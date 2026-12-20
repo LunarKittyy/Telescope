@@ -251,7 +251,7 @@ class DynamicUdpSimTest {
                 if (dynamic) { sndbufCap = MjpegServer.dynamicSendBuffer(encodedBps) * 2; paceBps = UdpVideoClient.paceFor(encodedBps, bitrate, if (controller!!.full && linkPace) udpLink.peakBps(now) else 0.0) }
                 val take = udpLink.take(now, frames.firstOrNull()?.let { now - it.atMs } ?: 0L)
                 if (take != null) {
-                    controller?.update(DynamicBitrate.Sample(now, take.queueMs, take.sentBytes, encoded, take.loss, take.routerMs, take.lossLately))?.let { bitrate = it }
+                    controller?.update(DynamicBitrate.Sample(now, take.queueMs, take.sentBytes, encoded, take.loss, take.routerMs, take.lossLately, take.slowReplies))?.let { bitrate = it }
                     encoded = 0
                 }
             }
@@ -296,7 +296,7 @@ class DynamicUdpSimTest {
         val r = simulate("Bunched", true, { Path(40.0, 40.0, loss = 0.002) }, 60, gate = gate,
             againMs = 400, giveUpMs = 800)  // what the desktop settles on for such a round trip (Trip in udp.rs)
         println("\nBunches 175 to 400 ms apart, 0.2% loss\n  $r\n  " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
-        assertTrue(r.bitrates.drop(20).average() > 4_000_000, "${r.bitrates}")
+        assertTrue(r.bitrates.drop(20).all { it in auto * 9 / 10..auto * 11 / 10 }, "about Auto, as each loss takes long to repair: ${r.bitrates}")
     }
 
     @Test

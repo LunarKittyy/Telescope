@@ -200,6 +200,7 @@ class MjpegServer(
         var loss = 0.0
         var routerMs = 0L
         var lossLately = 0.0
+        var slowReplies = false
         for (c in h264Clients) {
             c.limitBuffers(if (dynamicH264) dynamicSendBuffer(encodedBps) else 0)
             queueMs = maxOf(queueMs, c.queue.takeQueueMs())
@@ -215,13 +216,14 @@ class MjpegServer(
             loss = maxOf(loss, link.loss)
             routerMs = maxOf(routerMs, link.routerMs)
             lossLately = maxOf(lossLately, link.lossLately)
+            slowReplies = slowReplies || link.slowReplies
         }
         val encoded = encodedBytes
         // A report that's late (they come every 100 ms) leaves this sample out: its bytes count towards the next one
         if (sent == Long.MAX_VALUE && !first && udpClients.any { it.reporting }) return
         encodedBytes = 0
         if (sent == Long.MAX_VALUE || first) return  // the first one only starts the count
-        onH264Link(DynamicBitrate.Sample(now, queueMs, sent, encoded, loss, routerMs, lossLately))
+        onH264Link(DynamicBitrate.Sample(now, queueMs, sent, encoded, loss, routerMs, lossLately, slowReplies))
     }
 
     fun sendAudio(chunk: ByteArray) {

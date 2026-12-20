@@ -91,7 +91,8 @@ data class UdpReport(
 
 // What one desktop's reports say about the UDP link (lost datagrams, slower trips), taken each link sample; pure, so a JVM test
 class UdpLink {
-    data class Take(val queueMs: Long, val sentBytes: Long, val loss: Double, val routerMs: Long = 0, val lossLately: Double = loss)
+    data class Take(val queueMs: Long, val sentBytes: Long, val loss: Double, val routerMs: Long = 0, val lossLately: Double = loss,
+                    val slowReplies: Boolean = false)
 
     companion object {
         const val FLOOR_MS = 10_000L  // a frame's usual trip is the quickest one over this long
@@ -102,6 +103,9 @@ class UdpLink {
         const val PEAK_MS = 5_000L     // peakBps is the fastest the video came in over this long...
         const val PEAK_QUEUE_MS = 20L  // ...while every frame that came in meanwhile queued at least this long on the way
         const val PEAK_SPAN_MS = 250L  // over at least this long, so a report that came late doesn't read as a burst
+        const val SLOW_MS = 150L       // a report this much later than the quickest is slow...
+        const val SLOW_FOR_MS = 3_000L // ...and replies are, once such reports kept coming this long...
+        const val SLOW_GAP_MS = 2_000L // ...with no more than this between them
         private const val U32 = 0xFFFFFFFFL
         private const val KEEP = 120  // frames whose send time is kept, for the reports about them
     }
@@ -111,6 +115,9 @@ class UdpLink {
     }
     private var last: UdpReport? = null
     private val trips = ArrayDeque<LongArray>()  // (when, trip ms), rising: its first is the quickest lately
+    private val lags = ArrayDeque<LongArray>()   // the same for the reports' own way here
+    private var slowSinceMs = Long.MIN_VALUE / 2
+    private var slowMs = Long.MIN_VALUE / 2      // the last slow report
     // Since the last take
     private var expected = 0L
     private var got = 0L
@@ -171,6 +178,10 @@ class UdpLink {
         reporting = true
         fresh = true
         lastReportMs = nowMs
+        if (pastQuickest(lags, -desktopMs(r, nowMs), nowMs) >= SLOW_MS) {
+            if (nowMs - slowMs > SLOW_GAP_MS) slowSinceMs = nowMs
+            slowMs = nowMs
+        }
         trip(r, nowMs)
         if (peakClockMs >= PEAK_SPAN_MS) {
             // Only a stretch whose frames all queued on the way went as fast as the link goes; otherwise it has room
@@ -185,16 +196,26 @@ class UdpLink {
 
     private fun trip(r: UdpReport, nowMs: Long) {
         val at = sentAt[r.frame] ?: return
-        // From when the frame became whole on the desktop's clock: how long the report itself took says nothing about the video.
-        // The clocks have no common zero, so a trip only means something next to the quickest one.
-        if (clockFrom == null) clockFrom = r.clockMs - nowMs
-        val trip = (((r.clockMs - clockFrom!! - at) and U32).toInt() - r.sinceMs).toLong()
-        while (trips.isNotEmpty() && trips.last()[1] >= trip) trips.removeLast()
-        trips.addLast(longArrayOf(nowMs, trip))
-        while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()
-        extraMs = minOf(extraMs, trip - trips.first()[1])
-        if (r.frame != tripFrame) peakQueueMs = minOf(peakQueueMs, trip - trips.first()[1])  // a frame reported again says nothing new
+        // From when the frame became whole on the desktop's clock: how long the report itself took says nothing about the video
+        val trip = desktopMs(r, at) - r.sinceMs
+        val extra = pastQuickest(trips, trip, nowMs)
+        extraMs = minOf(extraMs, extra)
+        if (r.frame != tripFrame) peakQueueMs = minOf(peakQueueMs, extra)  // a frame reported again says nothing new
         tripFrame = r.frame
+    }
+
+    // The desktop's clock when it made the report, counted from sinceMs on this phone's. The clocks have no common zero: it only means something next to another.
+    private fun desktopMs(r: UdpReport, sinceMs: Long): Long {
+        val from = clockFrom ?: (r.clockMs - lastReportMs).also { clockFrom = it }
+        return ((r.clockMs - from - sinceMs) and U32).toInt().toLong()
+    }
+
+    // How much longer this one took than the quickest over FLOOR_MS
+    private fun pastQuickest(quickest: ArrayDeque<LongArray>, ms: Long, nowMs: Long): Long {
+        while (quickest.isNotEmpty() && quickest.last()[1] >= ms) quickest.removeLast()
+        quickest.addLast(longArrayOf(nowMs, ms))
+        while (nowMs - quickest.first()[0] > FLOOR_MS) quickest.removeFirst()
+        return ms - quickest.first()[1]
     }
 
     /** The fastest video came in lately while it queued on the way: a burst that filled the link shows its speed. 0 = not known. */
@@ -240,7 +261,8 @@ class UdpLink {
         staleMs = 0
         expected = 0; got = 0; bytes = 0; clockMs = 0; gaveUp = 0; fresh = false
         extraMs = Long.MAX_VALUE; waitMs = Long.MAX_VALUE
-        return if (first) null else Take(queue, sent, loss, router, if (gave) maxOf(lately, GAVE_UP_LOSS) else lately)  // the first one only starts the count
+        return if (first) null else Take(queue, sent, loss, router, if (gave) maxOf(lately, GAVE_UP_LOSS) else lately,
+            slowReplies = nowMs - slowMs <= SLOW_GAP_MS && slowMs - slowSinceMs >= SLOW_FOR_MS)  // the first one only starts the count
     }
 }
 

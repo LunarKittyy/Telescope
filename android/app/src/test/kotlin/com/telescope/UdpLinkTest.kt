@@ -1,6 +1,7 @@
 package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -93,6 +94,25 @@ class UdpLinkTest {
         link.sent(2, 100, 100)
         link.report(report(20, 20, clockMs = 99, frame = 2), 600)  // made 100 ms after the other (the clock wrapped), here 480 ms late
         assertEquals(0L, link.take(600, 0)!!.queueMs)
+    }
+
+    @Test
+    fun `replies are slow only while reports keep coming late`() {
+        val link = UdpLink()
+        var slow = false
+        fun second(s: Int, lateMs: Long) {  // ten reports, the last of which take lateMs longer
+            for (i in 0 until 10) {
+                val made = s * 1_000L + i * 100
+                link.report(report(made, made, clockMs = 70_000 + made), made + if (i > 6) lateMs else 5)
+            }
+            slow = link.take(s * 1_000L + 900 + lateMs, 0)?.slowReplies ?: false
+        }
+        second(0, 5); second(1, 400)
+        assertFalse(slow)  // one hiccup
+        for (s in 2..5) second(s, 300)
+        assertTrue(slow)
+        second(6, 5); second(7, 5); second(8, 5)
+        assertFalse(slow)
     }
 
     @Test

@@ -26,6 +26,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         val loss: Double = 0.0,  // over UDP, the share of datagrams that didn't arrive (UdpLink); 0 over TCP
         val routerMs: Long = 0,  // over UDP, how much of the queue is on the way (UdpLink), out of the phone's reach
         val lossLately: Double = loss,  // over UDP, the share lost over the last couple of seconds
+        val slowReplies: Boolean = false,  // over UDP, the desktop's reports keep coming late (UdpLink), and so do its asks for lost pieces
     )
 
     companion object {
@@ -48,6 +49,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val LOSS_CLEAR = 0.03      // under this lately it keeps up
         const val LOSS_CONGESTED = 0.08  // a queue of CONGESTED_MS
         const val LOSS_SEVERE = 0.25     // SEVERE_MS
+        // With slow replies every lost datagram holds the picture up, and more video loses more of them: no more than Auto then
+        const val SLOW_REPLIES_SHARE = 0.4  // of the ceiling, which is 2.5 times Auto (H264Stream.dynamicCeiling)
         const val DRAIN_MS = 2_000L      // over UDP a cut also drains a queue in the router in about this long
 
         /** How long a queue the sample amounts to: its own, or what its loss counts as, whichever is longer. */
@@ -167,6 +170,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             probing = false
             return set(next, force = true)
         }
+        val most = if (s.slowReplies) ceiling * SLOW_REPLIES_SHARE else ceiling.toDouble()
+        if (target > most) { lastStepMs = s.nowMs; return set(most, force = true) }
         if (s.queueMs > CLEAR_MS) { clearSinceMs = -1; return null }
         if (clearSinceMs < 0) clearSinceMs = s.nowMs
         val calm = s.nowMs - clearSinceMs >= STEP_MS && s.nowMs - lastCutMs >= HOLD_MS && s.nowMs - lastStepMs >= STEP_MS
@@ -186,7 +191,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             s.nowMs - lastCutMs >= probeMs -> { probing = true; target * (1 + minOf(0.15, 0.03 + 0.02 * climbs++)) }
             else -> return null
         }
-        next = maxOf(next, target)
+        next = maxOf(minOf(next, most), target)
         lastStepMs = s.nowMs
         return set(next, force = false)
     }
