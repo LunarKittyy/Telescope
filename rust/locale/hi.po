@@ -1605,6 +1605,9 @@ msgstr "डिवाइस"
 msgid "Device camera"
 msgstr "डिवाइस कैमरा"
 
+msgid "Devices and connection"
+msgstr "डिवाइस और कनेक्शन"
+
 msgid "Diagnostics"
 msgstr "डायग्नोस्टिक्स"
 
@@ -4041,6 +4044,9 @@ msgstr "पेयर किया गया."
 
 msgid "Pairing code"
 msgstr "पेयरिंग कोड"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "फ़ोन पेयर करना, डिवाइस चुनना और Wi-Fi या USB से किसी फ़ोन से कनेक्ट करना."
 
 msgid "Pairing required"
 msgstr "पेयरिंग ज़रूरी है"

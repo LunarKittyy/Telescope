@@ -1605,6 +1605,9 @@ msgstr "Dispositivo"
 msgid "Device camera"
 msgstr "Cámara del dispositivo"
 
+msgid "Devices and connection"
+msgstr "Dispositivos y conexión"
+
 msgid "Diagnostics"
 msgstr "Diagnóstico"
 
@@ -4041,6 +4044,9 @@ msgstr "Vinculado."
 
 msgid "Pairing code"
 msgstr "Código de vinculación"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "Vinculación de teléfonos, elección de un dispositivo y conexión a un teléfono por Wi-Fi o USB."
 
 msgid "Pairing required"
 msgstr "Se requiere vinculación"

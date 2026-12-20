@@ -187,7 +187,9 @@ export component Status inherits Rectangle {
     in property <string> horizontal: "start";
     out property <string> control-kind: "status";
     out property <color> ink: kind == "ok" ? Theme.ok : kind == "warn" ? Theme.warn : kind == "err" ? Theme.err : Theme.ink2;
-    height: Theme.row;
+    // Text too long for the row goes on to more lines and the status grows with it, in place of being cut short
+    in property <bool> wraps;
+    height: wraps ? max(Theme.row, label.preferred-height) : Theme.row;
     min-width: 0px;
     horizontal-stretch: 1;
     preferred-width: label.preferred-width;
@@ -207,11 +209,11 @@ export component Status inherits Rectangle {
         horizontal-alignment: root.horizontal == "end" ? right : root.horizontal == "center" ? center : left;
         vertical-alignment: center;
         overflow: elide;
-        wrap: no-wrap;
+        wrap: root.wraps ? word-wrap : no-wrap;
         accessible-role: none;
     }
     // A tooltip with the whole text when the text is cut short (and its sentence when it has one), and none when there is nothing more to say
-    out property <bool> elided: label.preferred-width > root.width + 0.5px;
+    out property <bool> elided: !wraps && label.preferred-width > root.width + 0.5px;
     if detail != "" || elided: Tip { says: root.text; detail: root.detail; inert: true; }
 }
 

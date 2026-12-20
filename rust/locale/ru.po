@@ -1608,6 +1608,9 @@ msgstr "Устройство"
 msgid "Device camera"
 msgstr "Камера устройства"
 
+msgid "Devices and connection"
+msgstr "Устройства и подключение"
+
 msgid "Diagnostics"
 msgstr "Диагностика"
 
@@ -4050,6 +4053,9 @@ msgstr "Сопряжено."
 
 msgid "Pairing code"
 msgstr "Код сопряжения"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "Сопряжение телефонов, выбор устройства и подключение к телефону по Wi-Fi или USB."
 
 msgid "Pairing required"
 msgstr "Требуется сопряжение"
