@@ -16,6 +16,10 @@ checked = "cf78e81a2"
 
 Every phone behaves differently and I only have a few to test on. Post in [Device compatibility](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility), even if all you tried was one stream. [Tested phones](@/reference/tested-phones.md) shows what's known so far.
 
+## Test the Mac version {#mac}
+
+The macOS app is a very early alpha and needs people with a Mac to try it. Email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) or message **lunarkittyy** on Discord and we can arrange something. It would help me a lot.
+
 ## Report a bug {#bugs}
 
 Press **Report a bug** under Updates & About in Settings (or in the About card of the phone app). It copies the details to paste into [a bug report](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml). Addresses, tokens and your home folder are stripped out.

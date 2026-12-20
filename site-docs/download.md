@@ -55,7 +55,9 @@ For an iPhone, iPad or another computer there's nothing to install. Stream [from
 
 ## macOS {#macos}
 
-A very early alpha, work in progress. There's no download.
+A very early alpha, work in progress. There's no public download yet.
+
+If you have a Mac and want to be a tester, email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) or message **lunarkittyy** on Discord and we can arrange something. It would help me a lot.
 
 ## Nightly and older versions {#nightly}
 
