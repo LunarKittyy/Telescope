@@ -91,6 +91,8 @@ export struct AddView {
     // What that kind found plugged in, and what the cable still needs ("" for nothing)
     step-plugged: [FoundRow],
     step-plugged-note: string,
+    // A line to run in a terminal, under what the step says ("" for none)
+    step-command: string,
     // Pairing a phone found on the network: the code both screens show ("123 456" or ""), how it stands, its kind ("", "ok",
     // "warn", "err"), whether Codes match is offered and whether Try again is
     code: string,
@@ -235,7 +237,7 @@ component KindRow inherits Rectangle {
                 overflow: elide;
                 accessible-role: none;
             }
-            Text {
+            if kind.sub != "": Text {
                 text: kind.sub;
                 font-family: Theme.font;
                 font-size: Theme.small;
@@ -505,6 +507,19 @@ component StepScroll inherits Rectangle {
     }
 }
 
+// The six digits to compare with the phone's.
+component PairCode inherits Text {
+    in property <string> code;
+    text: code;
+    font-family: Theme.font;
+    font-size: Theme.heading * 2;
+    font-weight: 600;
+    color: Theme.ink;
+    accessible-role: text;
+    accessible-label: @tr("Code");
+    accessible-value: code;
+}
+
 // What is inside the Add a source dialog, for both places that open it: the list of kinds, then the kind's own step. A kind that needs
 // more than one press adds its step here (an `if view.kind == "<id>"` block, its texts and the callbacks it needs); the phone's is the model.
 component AddSourceBody inherits VerticalLayout {
@@ -655,19 +670,41 @@ component AddSourceBody inherits VerticalLayout {
         // A phone found on the network: the code to compare with the phone's, and how the request stands
         if view.kind == "phone-network" && !view.paired: VerticalLayout {
             spacing: Theme.u(3);
-            if view.code != "": Text {
-                text: view.code;
-                font-family: Theme.font;
-                font-size: Theme.heading * 2;
-                font-weight: 600;
-                color: Theme.ink;
-                accessible-role: text;
-                accessible-label: @tr("Code");
-                accessible-value: view.code;
-            }
+            if view.code != "": PairCode { code: view.code; }
             Note {
                 text: view.pair-status;
                 kind: view.pair-status-kind == "" ? "status_dim" : "status_" + view.pair-status-kind;
+            }
+        }
+        // A phone on the cable without USB debugging: what to do next, the phones to pick from or the code both screens show
+        if view.kind == "phone-usb" && !view.paired: VerticalLayout {
+            spacing: Theme.u(5);
+            if view.code != "": PairCode { code: view.code; }
+            VerticalLayout {
+                spacing: Theme.u(2);
+                Note {
+                    text: view.pair-status;
+                    kind: view.pair-status-kind == "" || view.usb-action != "" ? "" : "status_" + view.pair-status-kind;
+                    font-weight: Theme.w-value;
+                }
+                if view.how-to != "": Note {
+                    text: view.how-to;
+                    kind: view.usb-action != "" && view.pair-status-kind != "" ? "status_" + view.pair-status-kind : "status_dim";
+                }
+            }
+            if view.step-command != "": CommandWell {
+                command: view.step-command;
+                copy(text) => { root.copy(text); }
+            }
+            if view.step-plugged.length > 0: ScrollList {
+                cap: 4 * (Theme.row + Theme.u(12)) + 3 * Theme.gap;
+                gap: Theme.gap;
+                gutter: view.step-plugged.length > 4;
+                for p in view.step-plugged: KindRow {
+                    kind: { id: p.id, title: p.name, sub: p.sub, icon: p.icon };
+                    hue: root.hue;
+                    picked => { root.pick(p.id); }
+                }
             }
         }
         if view.paired: HelpRow {
@@ -677,6 +714,7 @@ component AddSourceBody inherits VerticalLayout {
             kind: "status_ok";
             strong: true;
         }
+        if view.kind == "phone-usb" && view.paired && view.how-to != "": Note { text: view.how-to; }
     }
     buttons := DialogButtons {
         Button {
@@ -698,14 +736,21 @@ component AddSourceBody inherits VerticalLayout {
             enabled: root.address != "";
             clicked => { root.address-entered(root.address); }
         }
-        if view.kind == "phone-network" && view.confirm && !view.paired: Button {
+        if view.kind == "phone-usb" && view.usb-action != "": Button {
+            text: view.usb-action;
+            role: "primary";
+            dialog: true;
+            hue: root.hue;
+            clicked => { root.usb-action-clicked(); }
+        }
+        if (view.kind == "phone-network" || view.kind == "phone-usb") && view.confirm && !view.paired: Button {
             text: @tr("Codes match");
             role: "primary";
             dialog: true;
             hue: root.hue;
             clicked => { root.confirm(); }
         }
-        if view.kind == "phone-network" && view.retry && !view.paired: Button {
+        if (view.kind == "phone-network" || view.kind == "phone-usb") && view.retry && !view.paired: Button {
             text: @tr("Try again");
             role: "primary";
             dialog: true;
@@ -795,6 +840,7 @@ export component ConnectionCard inherits Card {
     in property <[FoundRow]> step-found;
     in property <[FoundRow]> step-plugged;
     in property <string> step-plugged-note;
+    in property <string> step-command;
     callback add-address(string);
     callback add-found(string);
     callback add-link;
@@ -981,7 +1027,7 @@ export component ConnectionCard inherits Card {
                         address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
                         field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
                         send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
-                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note,
+                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }

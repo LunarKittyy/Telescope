@@ -1,6 +1,7 @@
 //! The USB side: find a phone by its serial, switch it into accessory mode (Android Open Accessory, protocol 1 and 2) and open its
 //! bulk pipes. Only ever talks to the device whose serial it is given.
 
+use super::find::Facts;
 use super::mux::{Sink, Source};
 use super::wire::BATCH;
 use nusb::descriptors::TransferType;
@@ -9,6 +10,7 @@ use nusb::{DeviceInfo, ErrorKind, MaybeFuture};
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 use telescope_core::accessory::{PRODUCT_IDS, VENDOR_ID};
+use telescope_core::link::{CableAccess, CableRefused};
 
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(2);
 /// A write the phone doesn't take (its app died) fails after this.
@@ -40,8 +42,30 @@ pub enum Found {
     Absent,
 }
 
+pub fn is_accessory_id(vendor: u16, product: u16) -> bool {
+    vendor == VENDOR_ID && PRODUCT_IDS.contains(&product)
+}
+
 fn is_accessory(d: &DeviceInfo) -> bool {
-    d.vendor_id() == VENDOR_ID && PRODUCT_IDS.contains(&d.product_id())
+    is_accessory_id(d.vendor_id(), d.product_id())
+}
+
+/// Everything on the USB ports as the kernel describes it. Opens nothing.
+pub fn devices() -> Vec<Facts> {
+    if !crate::adb::REAL_DEVICES {
+        return Vec::new();
+    }
+    let text = |s: Option<&str>| s.unwrap_or_default().to_string();
+    nusb::list_devices().wait().into_iter().flatten().map(|d| Facts {
+        vendor: d.vendor_id(), product: d.product_id(), manufacturer: text(d.manufacturer_string()), name: text(d.product_string()),
+        serial: text(d.serial_number()),
+        interfaces: d.interfaces().map(|i| (i.class(), i.subclass(), i.protocol(), text(i.interface_string()))).collect(),
+    }).collect()
+}
+
+/// Whether the phone gives this computer its internet over USB, which switching it would cut.
+pub fn tethering(d: &DeviceInfo) -> bool {
+    d.interfaces().any(|i| matches!((i.class(), i.subclass(), i.protocol()), (0xe0, 0x01, 0x03) | (0xef, 0x04, 0x01) | (0x02, 0x06 | 0x0d, _)))
 }
 
 pub fn locate(serial: &str) -> Found {
@@ -64,12 +88,39 @@ pub fn locate(serial: &str) -> Found {
 pub enum Fail {
     /// No permission to open it. Not an error to show: the link just isn't used.
     Denied,
+    /// No permission to open the phone in its usual mode, so it can't be asked to switch.
+    Closed,
     /// A stream is starting or running over the cable, so the phone can't be switched now.
     Busy,
+    /// The rules don't let this user open a phone in accessory mode.
+    NoRule,
+    /// The phone switched and nothing answered: the question on it waits or was turned down, or Telescope isn't installed.
+    NoAnswer,
+    /// Unplugged.
+    Absent,
+    /// The phone has no accessory mode.
+    Unsupported,
+    /// Whoever asked for the link doesn't want it any more.
+    GivenUp,
     Other(String),
 }
 
 impl Fail {
+    /// What the window says about it. access: who may open a phone in accessory mode.
+    pub fn refused(&self, access: impl Fn() -> CableAccess) -> CableRefused {
+        match self {
+            Fail::Denied | Fail::NoRule if access() == CableAccess::SeatOnly => CableRefused::SeatOnly,
+            Fail::Denied | Fail::NoRule => CableRefused::NoRule,
+            Fail::Closed => CableRefused::Closed,
+            Fail::Busy => CableRefused::Busy,
+            Fail::NoAnswer => CableRefused::NoAnswer,
+            Fail::Absent => CableRefused::Unplugged,
+            Fail::Unsupported => CableRefused::Unsupported,
+            Fail::GivenUp => CableRefused::GivenUp,
+            Fail::Other(_) => CableRefused::Failed,
+        }
+    }
+
     fn of(what: &str, e: nusb::Error) -> Fail {
         if e.kind() == ErrorKind::PermissionDenied { Fail::Denied } else { Fail::Other(format!("{what}: {e}")) }
     }
@@ -82,8 +133,13 @@ impl Fail {
 impl std::fmt::Display for Fail {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Fail::Denied => f.write_str("no permission to open the device"),
+            Fail::Denied | Fail::Closed => f.write_str("no permission to open the device"),
             Fail::Busy => f.write_str("the cable is in use"),
+            Fail::NoRule => f.write_str("no permission to open an accessory"),
+            Fail::NoAnswer => f.write_str("the phone's app didn't answer (the prompt may be waiting)"),
+            Fail::Absent => f.write_str("not on the bus"),
+            Fail::Unsupported => f.write_str("the phone doesn't do accessory mode"),
+            Fail::GivenUp => f.write_str("not wanted any more"),
             Fail::Other(why) => f.write_str(why),
         }
     }
@@ -107,9 +163,9 @@ pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str, go: &mut dyn 
     let version = device
         .control_in(ControlIn { control_type: ControlType::Vendor, recipient: Recipient::Device, request: GET_PROTOCOL, value: 0, index: 0, length: 2 }, CONTROL_TIMEOUT)
         .wait()
-        .map_err(|e| Fail::transfer("protocol", e))?;
+        .map_err(|e| if e == TransferError::Stall { Fail::Unsupported } else { Fail::transfer("protocol", e) })?;
     if version.len() < 2 || u16::from_le_bytes([version[0], version[1]]) < 1 {
-        return Err(Fail::Other("the phone doesn't do accessory mode".into()));
+        return Err(Fail::Unsupported);
     }
     for (index, text) in [strings.manufacturer, strings.model, strings.description, strings.version, strings.uri, serial].into_iter().enumerate() {
         let mut data = text.as_bytes().to_vec();

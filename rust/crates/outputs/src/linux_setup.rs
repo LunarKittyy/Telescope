@@ -579,7 +579,9 @@ impl Setup<'_> {
         }
         let r = self.privileged(&steps, 30, &tr("Couldn't change the USB rule"));
         if !r.ok {
-            return r;
+            // By hand it may work, and a terminal shows more of what's wrong
+            let command = r.command.or_else(|| (r.message != CANCELLED).then(|| manual_command(&steps)));
+            return SetupResult { command, ..r };
         }
         ok(if on { tr("Wrote {path}").field("path", USB_RULE_PATH) } else { tr("Removed {path}").field("path", USB_RULE_PATH) })
     }
@@ -1366,6 +1368,14 @@ mod tests {
         let all = only_call(&g);
         assert!(all.contains("modprobe -r v4l2loopback") && all.contains(PERSIST_MODPROBE_CONF) && all.contains(USB_RULE_PATH), "{all}");
         assert!(all.find("modprobe -r").unwrap() < all.find(USB_RULE_PATH).unwrap(), "cameras first, then the rule");
+    }
+
+    #[test]
+    fn a_rule_that_couldnt_be_written_comes_with_the_command_and_a_no_doesnt() {
+        for (answer, command) in [((1, "", "read-only file system"), true), ((126, "", ""), false)] {
+            let r = setup(&Fake::with(&["pkexec"], &[answer])).set_usb_rule(true);
+            assert_eq!((r.ok, r.command.is_some_and(|c| c.contains(USB_RULE_PATH) && c.contains("sudo"))), (false, command), "{answer:?}");
+        }
     }
 
     #[test]

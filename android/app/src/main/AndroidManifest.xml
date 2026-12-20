@@ -51,6 +51,7 @@
         <activity
             android:name=".AccessoryActivity"
             android:exported="true"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay">

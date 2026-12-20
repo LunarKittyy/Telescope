@@ -108,6 +108,10 @@ msgstr "조합 키만으로는 단축키로 설정할 수 없어요. 다른 키�
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "더 최신 버전의 Telescope가 이미 설치되어 있어요. 현재 실행 중인 프로그램은 변경되지 않아요. 시작 메뉴에서 설치된 Telescope를 여세요."
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr ""
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "휴대폰의 ISO 범위를 벗어났거나 두 휴대폰 간에 공통 셔터 속도가 없어요. 가능한 범위 내에서 최대한 일치시켰어요."
 
@@ -227,6 +231,10 @@ msgstr "내 소스를 추가하고, 이름을 바꾸고, 숨기거나 제거하�
 
 msgid "Added"
 msgstr "추가됨"
+
+#, python-brace-format
+msgid "Added as {name}"
+msgstr ""
 
 msgid "Added plugins"
 msgstr "추가된 플러그인"
@@ -1287,6 +1295,10 @@ msgstr "업데이트를 확인할 수 없었어요."
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "업데이트를 확인할 수 없었어요. 인터넷 연결을 확인하세요."
 
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "Couldn't copy adb from there."
 msgstr "해당 위치에서 adb를 복사하지 못했어요."
 
@@ -2189,6 +2201,9 @@ msgstr "얼굴 기준 프레이밍"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "약 {mb} MB의 공간을 확보해요. 선택 플러그인을 켜면 파일이 다시 다운로드돼요."
 
+msgid "From now on it connects when you plug it in."
+msgstr ""
+
 msgid "From the camera"
 msgstr "카메라 처리"
 
@@ -2622,6 +2637,9 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
+msgstr ""
+
 msgid "Image"
 msgstr "이미지"
 
@@ -2790,6 +2808,9 @@ msgstr "카메라에서 JPEG 화질 설정됨"
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "미리보기에서 포커스 피킹, 지브라, 폴스 컬러, 스코프, 프레이밍 가이드, 수평계로 초점, 노출, 프레이밍 및 수평을 확인해요."
+
+msgid "Just one more step"
+msgstr ""
 
 msgid "Keep loud sounds from clipping"
 msgstr "큰 소리로 인한 클리핑 방지"
@@ -3027,6 +3048,9 @@ msgstr "구도를 잡는 데 도움이 되는 보조선이에요."
 msgid "Link"
 msgstr "링크"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr ""
+
 msgid "Listed every setting"
 msgstr "모든 설정 목록 조회함"
 
@@ -3113,6 +3137,9 @@ msgstr "Telescope의 새 버전을 찾아요."
 
 msgid "Look for a new version once a day"
 msgstr "하루에 한 번 새 버전 확인"
+
+msgid "Looking for phones…"
+msgstr ""
 
 msgid "Looks fine"
 msgstr "적절함"
@@ -3740,6 +3767,9 @@ msgstr "“{text}”와(과) 일치하는 항목이 없어요. 더 적은 단어
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "변경할 내용이 없어요. 이전에 적용된 자동 변경 사항이 제거되었어요."
 
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+msgstr ""
+
 msgid "Nothing to remove"
 msgstr "제거할 항목 없음"
 
@@ -3878,6 +3908,9 @@ msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수
 msgid "Only needed when the status isn't Ready."
 msgstr "상태가 준비됨이 아닐 때만 필요해요."
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "자동 노출에서만 사용해요."
 
@@ -3920,6 +3953,10 @@ msgstr "대본을 보려면 휴대폰에서 Telescope를 여세요."
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone}에서 Telescope를 열고 앱을 화면에 유지하세요. 휴대폰이 이 컴퓨터와 동일한 네트워크에 연결되어 있거나 USB 케이블로 연결되어 있어야 해요."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "로그인할 때 Telescope 열기"
@@ -4153,6 +4190,9 @@ msgstr "휴대폰 스트림이 필요해요."
 msgid "Phone with Telescope"
 msgstr "Telescope 휴대폰"
 
+msgid "Phone with Telescope over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
 msgstr "Telescope 휴대폰 · {ip}"
@@ -4258,6 +4298,9 @@ msgstr "스트리밍할 휴대폰 카메라를 고르세요."
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "두 대 이상의 휴대폰이 연결되어 있을 때 앱을 설치할 휴대폰 선택"
 
+msgid "Pick your phone."
+msgstr ""
+
 msgid "Picked"
 msgstr "선택한 색"
 
@@ -4323,6 +4366,9 @@ msgstr "다시 꽂아서 추가하세요"
 
 msgid "Plug it in, or pick another camera."
 msgstr "케이블을 연결하거나 다른 카메라를 선택하세요."
+
+msgid "Plug your phone in and unlock it."
+msgstr ""
 
 msgid "Plugged in"
 msgstr "꽂혀 있음"
@@ -6473,6 +6519,10 @@ msgstr "Telescope를 시작할 때 --action에 필요한 키를 설정 옆에 �
 msgid "Telescope didn't answer in time."
 msgstr "Telescope가 제시간에 응답하지 않았어요."
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr ""
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope에서 요청을 이해하지 못했어요. 실행 중인 Telescope가 이전 버전인가요? --action을 사용하려면 Telescope를 업데이트하세요."
 
@@ -6515,6 +6565,18 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone}의 Telescope가 답하기 전에 종료됐어요."
 
 #, python-brace-format
+msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "Telescope ran into a problem while starting and has to close.\n"
 "\n"
@@ -6542,6 +6604,9 @@ msgstr "이 사용자의 Telescope 명령에서 시작된 요청이 아니므로
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope가 기본값으로 시작되었으며 페어링된 휴대폰은 다시 페어링해야 해요."
 
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope 스트리밍 중지됨"
 
@@ -6556,6 +6621,10 @@ msgstr "Telescope가 설치되었지만 예상된 폴더 위치에 없어요. �
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescope가 시스템 전체에 설치돼 있어요. 패키지 관리자 등 설치한 방법 그대로 업데이트하세요."
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr ""
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7418,6 +7487,14 @@ msgstr "이 컴퓨터"
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr "이 컴퓨터는 이미 adb 없이 Telescope가 USB 케이블을 쓸 수 있어서 따로 설정할 것이 없어요."
 
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "이 컴퓨터에서 비디오 연결을 설정하지 못했어요."
 
@@ -7607,6 +7684,9 @@ msgstr "타이밍"
 msgid "Tint"
 msgstr "색조"
 
+msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgstr ""
+
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
 msgstr "여러 대의 카메라를 동시에 스트리밍하기 위해 Telescope에서 가상 카메라({names})를 추가해요."
@@ -7793,6 +7873,9 @@ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음"
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "adb가 설치될 때까지 USB를 사용할 수 없음 ('소스 추가'에서 설치 가능)"
 
+msgid "USB debugging can stay off"
+msgstr ""
+
 msgid "USB link"
 msgstr "USB 직결"
 
@@ -7852,6 +7935,10 @@ msgstr "언로드 중..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr "가상 카메라를 언로드하고, 시작할 때 이를 불러오는 파일과 USB 직결도 제거해요."
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "잠금 해제됨"
@@ -7983,6 +8070,9 @@ msgstr "내 adb 사용…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "스트리밍하는 동안 이 컴퓨터에서 브라우저 마이크를 사용해요. 다른 앱에는 “{name}”(으)로 표시돼요."
 
+msgid "Use the cable"
+msgstr ""
+
 msgid "Use the camera's own ISO."
 msgstr "카메라 자체의 ISO를 사용해요."
 
@@ -8004,6 +8094,10 @@ msgstr "내가 고른 크기 사용"
 
 msgid "Use zoom"
 msgstr "줌 사용"
+
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr ""
 
 msgid "Using adb"
 msgstr "adb 사용 중"
@@ -8165,6 +8259,9 @@ msgstr "휴대폰 카메라 대기 중... ({seconds}초)"
 
 msgid "Waiting for the picture"
 msgstr "화면을 기다리는 중"
+
+msgid "Waiting for your password…"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8974,6 +9071,9 @@ msgstr "중립"
 msgid "next"
 msgstr "다음"
 
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr ""
+
 msgid "no phone plugged in over USB"
 msgstr "USB로 연결된 휴대폰이 없음"
 
@@ -9572,6 +9672,10 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 배터리가 {level}%예요."
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} declined."
 msgstr "{phone}에서 거절했어요."
 
@@ -9588,8 +9692,20 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone}에서 '로컬 전용'이 켜져 있어요. USB로 페어링하거나 코드를 스캔하세요."
 
 #, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone}의 온도가 {temp}°C예요"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9610,6 +9726,10 @@ msgstr "{phone}이(가) 스트리밍을 중지함"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone}에서 {seconds}초 뒤부터 새 요청을 다시 받아요."
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

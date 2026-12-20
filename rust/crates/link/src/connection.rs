@@ -15,7 +15,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 use telescope_core::i18n::tr;
-use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
+use telescope_core::link::{CablePhone, PhoneStatus, Resolution, RoutePreference, UsbNote};
 use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
@@ -177,6 +177,10 @@ pub struct Connection {
     pub hidden_sources: Vec<String>,
     /// The names people gave sources that aren't phones, by id.
     pub source_names: BTreeMap<String, String>,
+    /// Linux: the serial number each phone has on a USB port, by phone id. Only these are asked for the direct cable link by themselves.
+    pub usb_serials: BTreeMap<String, String>,
+    /// Linux: plugged-in phones the window has asked about once, by serial number.
+    pub usb_asked: Vec<String>,
     pub selected_id: Option<String>,
     /// A saved pick of a source that hasn't shown up yet (a browser or webcam); kept and saved until it does or something else is picked.
     pub pending_pick: Option<String>,
@@ -237,7 +241,7 @@ impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
             computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
-            source_names: BTreeMap::new(), selected_id: None, pending_pick: None,
+            source_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
@@ -322,6 +326,12 @@ impl Connection {
         if !self.source_names.is_empty() {
             map.insert("source_names".into(), json!(self.source_names));
         }
+        if !self.usb_serials.is_empty() {
+            map.insert("usb_serials".into(), json!(self.usb_serials));
+        }
+        if !self.usb_asked.is_empty() {
+            map.insert("usb_asked".into(), json!(self.usb_asked));
+        }
         out
     }
 
@@ -352,6 +362,10 @@ impl Connection {
         self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
+        self.usb_serials = get("usb_serials").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(id, serial)| serial.as_str().filter(|s| !s.is_empty() && self.phone(Some(id)).is_some()).map(|s| (id.clone(), s.to_string())))
+            .collect();
+        self.usb_asked = get("usb_asked").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         let sel = get("selected_phone").and_then(Value::as_str);
         let known = sel.is_some_and(|s| self.phone(Some(s)).is_some() || source_known(s));
         self.selected_id = if known { sel.map(str::to_string) } else { self.phones.first().map(|p| p.id.clone()) };
@@ -784,8 +798,11 @@ impl Connection {
             // Pairing again replaced this computer's token on the phone
             existing.token = phone.token;
             existing.cert_sha256 = phone.cert_sha256;
-            existing.ips = phone.ips;
-            existing.active_ip = phone.active_ip;
+            // Over the direct cable link it comes without an address, and the ones that worked still may
+            if !phone.ips.is_empty() {
+                existing.ips = phone.ips;
+                existing.active_ip = phone.active_ip;
+            }
             return Paired { existing: true, reconnect };
         }
         self.phones.push(phone);
@@ -817,9 +834,40 @@ impl Connection {
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
             *slot = phone;
         }
+        self.usb_serials.remove(old_id);
         self.hide_names();
         self.release_stream(Some(old_id), false);
         self.paths.remove(old_id);
+    }
+
+    /// This saved phone answered on a USB port with this serial number; true when that's news to save. A serial number belongs to
+    /// one phone, so it moves to the last one that answered on it.
+    pub fn learn_usb_serial(&mut self, pid: &str, serial: &str) -> bool {
+        if serial.is_empty() || self.phone(Some(pid)).is_none() || self.usb_serials.get(pid).is_some_and(|s| s == serial) {
+            return false;
+        }
+        self.usb_serials.retain(|_, s| s != serial);
+        self.usb_serials.insert(pid.to_string(), serial.to_string());
+        true
+    }
+
+    /// A plugged-in phone that looks like a saved one whose USB serial number isn't known yet, with that one's name: worth one
+    /// question. They go by the name, or by there being only one of each.
+    pub fn phone_to_ask_about<'a>(&self, plugged: &'a [CablePhone]) -> Option<(&'a CablePhone, String)> {
+        let strangers: Vec<&CablePhone> = plugged.iter().filter(|p| !self.usb_serials.values().any(|s| *s == p.serial)).collect();
+        let waiting: Vec<&PairedPhone> = self.phones.iter().filter(|p| !self.usb_serials.contains_key(&p.id)).collect();
+        let alike = |usb: &CablePhone, saved: &PairedPhone| usb.name.to_lowercase().ends_with(&saved.name.to_lowercase());
+        let (usb, saved) = strangers.iter().find_map(|usb| waiting.iter().find(|p| alike(usb, p)).map(|p| (*usb, *p)))
+            .or(match (&strangers[..], &waiting[..]) {
+                ([usb], [saved]) => Some((*usb, *saved)),
+                _ => None,
+            })?;
+        (self.route_pref != RoutePreference::Wifi && !self.usb_asked.contains(&usb.serial)).then(|| (usb, saved.name.clone()))
+    }
+
+    /// The serial numbers that may be asked for the direct cable link by themselves: none with Connect via on Wi-Fi only.
+    pub fn cables_to_ask(&self) -> Vec<String> {
+        if self.route_pref == RoutePreference::Wifi { Vec::new() } else { self.usb_serials.values().cloned().collect() }
     }
 
     pub fn rename_phone(&mut self, pid: &str, name: &str) -> bool {
@@ -837,6 +885,7 @@ impl Connection {
         let phone = self.phone(Some(pid))?.clone();
         self.phones.retain(|p| p.id != pid);
         self.hidden_sources.retain(|h| h != pid);
+        self.usb_serials.remove(pid);
         self.hide_names();
         let reselect = (Some(pid) == self.selected_id.as_deref()).then(|| self.phones.first().map(|p| p.id.clone()));
         Some((phone, reselect))
@@ -1359,6 +1408,58 @@ mod tests {
         assert!(problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false).contains("Add a source can get"));
         assert!(crate::phones::usb_note_text(Some(UsbNote::NoAdb)).contains("Add a source can get it"));
         crate::platform::set_windows(None);
+    }
+
+    #[test]
+    fn a_serial_number_belongs_to_the_last_phone_that_answered_on_it() {
+        let (mut c, _) = model();
+        add(&mut c, "id-a");
+        add(&mut c, "id-b");
+        assert!(c.get_config().get("usb_serials").is_none(), "nothing learned, nothing written");
+        assert!(c.learn_usb_serial("id-a", "S1") && !c.learn_usb_serial("id-a", "S1"), "only news is saved");
+        assert!(!c.learn_usb_serial("stranger", "S9"), "a phone that isn't paired isn't remembered");
+        assert!(c.learn_usb_serial("id-b", "S1"));
+        assert_eq!(c.cables_to_ask(), ["S1"]);
+        let cfg = c.get_config();
+        assert_eq!(cfg["usb_serials"], json!({"id-b": "S1"}));
+        c.route_pref = RoutePreference::Wifi;
+        assert!(c.cables_to_ask().is_empty(), "Wi-Fi only leaves the cable alone");
+        let (mut other, _) = model();
+        let mut strange = cfg.clone();
+        strange["usb_serials"]["gone"] = json!("S7");
+        strange["usb_serials"]["id-a"] = json!(3);
+        other.set_config(&strange, |_| false);
+        assert_eq!(other.get_config(), cfg, "only serial numbers of saved phones are taken from the file");
+        other.forget_phone("id-b");
+        assert!(other.cables_to_ask().is_empty(), "a forgotten phone isn't asked any more");
+    }
+
+    #[test]
+    fn a_plugged_in_phone_that_may_be_a_saved_one_is_asked_about_once() {
+        let usb = |serial: &str, name: &str| CablePhone { serial: serial.into(), name: name.into() };
+        let asks = |c: &Connection, plugged: &[CablePhone]| c.phone_to_ask_about(plugged).map(|(p, name)| (p.serial.clone(), name));
+        let (mut c, _) = model();
+        assert_eq!(asks(&c, &[usb("S1", "Google Pixel 8")]), None, "no phone saved");
+        c.phones = vec![phone("id-a", "Pixel 8", &[])];
+        assert_eq!(asks(&c, &[usb("S1", "SAMSUNG Android")]), Some(("S1".into(), "Pixel 8".into())), "one of each");
+        assert_eq!(asks(&c, &[usb("S1", "SAMSUNG Android"), usb("S2", "Google Pixel 8")]), Some(("S2".into(), "Pixel 8".into())), "by its name");
+        assert_eq!(asks(&c, &[usb("S1", "SAMSUNG Android"), usb("S3", "Nokia")]), None, "either might be it");
+        c.usb_asked.push("S1".into());
+        assert_eq!(asks(&c, &[usb("S1", "SAMSUNG Android")]), None, "only once");
+        let (mut other, _) = model();
+        other.set_config(&c.get_config(), |_| false);
+        assert_eq!(other.usb_asked, ["S1"]);
+        c.learn_usb_serial("id-a", "S2");
+        assert_eq!(asks(&c, &[usb("S2", "Google Pixel 8"), usb("S9", "Nokia")]), None, "the saved phone is known, the other one is somebody else's");
+    }
+
+    #[test]
+    fn pairing_again_over_the_cable_keeps_the_addresses() {
+        let (mut c, _) = model();
+        c.on_phone_paired(phone("id-a", "A", &["10.0.0.5"]), |_| false);
+        c.on_phone_paired(PairedPhone { token: "new".into(), active_ip: None, ..phone("id-a", "A", &[]) }, |_| false);
+        let saved = c.phone(Some("id-a")).unwrap();
+        assert_eq!((saved.token.as_str(), saved.ips.clone()), ("new", vec!["10.0.0.5".to_string()]));
     }
 
     #[test]

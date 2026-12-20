@@ -108,6 +108,10 @@ msgstr "मॉडिफ़ायर अकेले शॉर्टकट नह
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "Telescope का नया वर्ज़न पहले से इंस्टॉल है. यह कॉपी बिना किसी बदलाव के छोड़ दी गई है. इंस्टॉल किए गए Telescope को स्टार्ट मेन्यू से खोलें."
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr ""
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "किसी फ़ोन की ISO रेंज खत्म हो गई या दोनों फ़ोनों में कोई समान शटर स्पीड नहीं है. मैच उतना ही करीब है जितना हो सका."
 
@@ -227,6 +231,10 @@ msgstr "अपने स्रोत जोड़ें, नाम बदले�
 
 msgid "Added"
 msgstr "जोड़े गए"
+
+#, python-brace-format
+msgid "Added as {name}"
+msgstr ""
 
 msgid "Added plugins"
 msgstr "जोड़े गए प्लगइन्स"
@@ -1288,6 +1296,10 @@ msgstr "अपडेट नहीं खोजे जा सके."
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "अपडेट नहीं खोजे जा सके. इंटरनेट कनेक्शन की जांच करें."
 
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "Couldn't copy adb from there."
 msgstr "वहां से adb कॉपी नहीं किया जा सका."
 
@@ -2192,6 +2204,9 @@ msgstr "चेहरे से फ़्रेमिंग"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "लगभग {mb} MB खाली करता है. कोई वैकल्पिक प्लगइन चालू करने पर फ़ाइलें फिर से डाउनलोड हो जाती हैं."
 
+msgid "From now on it connects when you plug it in."
+msgstr ""
+
 msgid "From the camera"
 msgstr "कैमरे से"
 
@@ -2625,6 +2640,9 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
+msgstr ""
+
 msgid "Image"
 msgstr "इमेज"
 
@@ -2796,6 +2814,9 @@ msgstr "JPEG क्वालिटी कैमरे द्वारा से�
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "प्रीव्यू पर फ़ोकस पीकिंग, ज़ेबरा, फ़ॉल्स कलर, स्कोप, फ़्रेमिंग गाइड और लेवल की मदद से फ़ोकस, एक्सपोज़र, फ़्रेमिंग और सीधे क्षितिज का अंदाज़ा लगाएं."
+
+msgid "Just one more step"
+msgstr ""
 
 msgid "Keep loud sounds from clipping"
 msgstr "तेज़ आवाज़ों को क्लिप होने से बचाएं"
@@ -3033,6 +3054,9 @@ msgstr "शॉट को फ़्रेम करने में मदद क
 msgid "Link"
 msgstr "लिंक"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr ""
+
 msgid "Listed every setting"
 msgstr "हर सेटिंग की सूची देखी"
 
@@ -3119,6 +3143,9 @@ msgstr "Telescope का नया वर्ज़न खोजें."
 
 msgid "Look for a new version once a day"
 msgstr "दिन में एक बार नए वर्ज़न की जांच करें"
+
+msgid "Looking for phones…"
+msgstr ""
 
 msgid "Looks fine"
 msgstr "ठीक लग रहा है"
@@ -3749,6 +3776,9 @@ msgstr "“{text}” से कुछ भी मेल नहीं खाता
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "कुछ भी बदलने की ज़रूरत नहीं है. ऑटो के पुराने बदलाव हटा दिए गए."
 
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+msgstr ""
+
 msgid "Nothing to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
 
@@ -3887,6 +3917,9 @@ msgstr "सिर्फ़ एक फ़ोन ही अपना कैमर�
 msgid "Only needed when the status isn't Ready."
 msgstr "सिर्फ़ तब ज़रूरी है जब स्थिति 'तैयार' न हो."
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "सिर्फ़ ऑटो एक्सपोज़र में इस्तेमाल होता है."
 
@@ -3929,6 +3962,10 @@ msgstr "स्क्रिप्ट देखने के लिए फ़ो�
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone} पर Telescope खोलें और ऐप को स्क्रीन पर रखें. फ़ोन को इस कंप्यूटर के समान नेटवर्क पर होना चाहिए, या USB केबल से जुड़ा होना चाहिए."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "साइन इन करते समय Telescope खोलें"
@@ -4162,6 +4199,9 @@ msgstr "फ़ोन स्ट्रीम आवश्यक है."
 msgid "Phone with Telescope"
 msgstr "Telescope वाला फ़ोन"
 
+msgid "Phone with Telescope over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
 msgstr "Telescope वाला फ़ोन · {ip}"
@@ -4267,6 +4307,9 @@ msgstr "फ़ोन का कौन-सा कैमरा स्ट्री�
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "एक से ज़्यादा फ़ोन कनेक्ट होने पर चुनें कि किस फ़ोन पर ऐप इंस्टॉल हो"
 
+msgid "Pick your phone."
+msgstr ""
+
 msgid "Picked"
 msgstr "चुना गया"
 
@@ -4332,6 +4375,9 @@ msgstr "इसे जोड़ने के लिए फ़ोन फिर स
 
 msgid "Plug it in, or pick another camera."
 msgstr "इसे प्लग इन करें, या कोई दूसरा कैमरा चुनें."
+
+msgid "Plug your phone in and unlock it."
+msgstr ""
 
 msgid "Plugged in"
 msgstr "प्लग इन"
@@ -6489,6 +6535,10 @@ msgstr "Telescope शुरू होते समय अपनी सेटि�
 msgid "Telescope didn't answer in time."
 msgstr "Telescope ने समय पर जवाब नहीं दिया."
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr ""
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope अनुरोध को समझ नहीं सका. क्या चल रहा Telescope कोई पुराना वर्ज़न है? --action का इस्तेमाल करने के लिए Telescope को अपडेट करें."
 
@@ -6531,6 +6581,18 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} पर Telescope जवाब से पहले बंद हो गई."
 
 #, python-brace-format
+msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "Telescope ran into a problem while starting and has to close.\n"
 "\n"
@@ -6558,6 +6620,9 @@ msgstr "Telescope ने अनुरोध को अस्वीकार क�
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope अपने डिफ़ॉल्ट के साथ शुरू हुआ और पेयर किए गए फ़ोनों को फिर से पेयर करने की ज़रूरत है."
 
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope ने स्ट्रीमिंग रोक दी"
 
@@ -6572,6 +6637,10 @@ msgstr "Telescope इंस्टॉल हो गया था लेकिन 
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescope पूरे सिस्टम के लिए इंस्टॉल हुआ था, इसलिए उसे उसी तरीके से अपडेट करें जिससे इंस्टॉल किया था, जैसे आपके पैकेज मैनेजर से."
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr ""
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7436,6 +7505,14 @@ msgstr "यह कंप्यूटर"
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr "यह कंप्यूटर पहले से Telescope को adb के बिना USB केबल इस्तेमाल करने देता है, कुछ सेटअप करने की ज़रूरत नहीं."
 
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "यह कंप्यूटर वीडियो कनेक्शन सेट नहीं कर सका."
 
@@ -7625,6 +7702,9 @@ msgstr "टाइमिंग"
 msgid "Tint"
 msgstr "टिंट"
 
+msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgstr ""
+
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
 msgstr "एक ही समय में कई कैमरे स्ट्रीम करने के लिए, Telescope और वर्चुअल कैमरे जोड़ता है ({names})."
@@ -7811,6 +7891,9 @@ msgstr "adb इंस्टॉल होने तक USB का इस्ते
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "adb इंस्टॉल होने तक USB का इस्तेमाल नहीं किया जा सकता (“स्रोत जोड़ें” से adb पाया जा सकता है)"
 
+msgid "USB debugging can stay off"
+msgstr ""
+
 msgid "USB link"
 msgstr "USB लिंक"
 
@@ -7870,6 +7953,10 @@ msgstr "अनलोड हो रहा है..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr "वर्चुअल कैमरे अनलोड करता है और शुरू होते समय उन्हें लोड करने वाली फ़ाइलें हटाता है, साथ ही USB लिंक भी."
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "अनलॉक है"
@@ -8001,6 +8088,9 @@ msgstr "अपने adb का इस्तेमाल करें…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "स्ट्रीमिंग के दौरान इस कंप्यूटर पर ब्राउज़र के माइक्रोफ़ोन का इस्तेमाल करें. ऐप्स इसे “{name}” के रूप में दिखाते हैं."
 
+msgid "Use the cable"
+msgstr ""
+
 msgid "Use the camera's own ISO."
 msgstr "कैमरे का अपना ISO इस्तेमाल करें."
 
@@ -8022,6 +8112,10 @@ msgstr "मेरा चुना हुआ साइज़ इस्तेम�
 
 msgid "Use zoom"
 msgstr "ज़ूम लगाएँ"
+
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr ""
 
 msgid "Using adb"
 msgstr "adb से जुड़ा"
@@ -8183,6 +8277,9 @@ msgstr "फ़ोन के कैमरे का इंतज़ार कि�
 
 msgid "Waiting for the picture"
 msgstr "तस्वीर का इंतज़ार है"
+
+msgid "Waiting for your password…"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8993,6 +9090,9 @@ msgstr "न्यूट्रल"
 msgid "next"
 msgstr "अगला"
 
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr ""
+
 msgid "no phone plugged in over USB"
 msgstr "USB पर कोई फ़ोन कनेक्ट नहीं है"
 
@@ -9596,6 +9696,10 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} की बैटरी {level}% पर है."
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} declined."
 msgstr "{phone} ने मना किया."
 
@@ -9612,8 +9716,20 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} पर “सिर्फ़ लोकल” चालू है. USB से पेयर करें, या कोड स्कैन करें."
 
 #, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone} का तापमान {temp}°C है"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9634,6 +9750,10 @@ msgstr "{phone} ने स्ट्रीमिंग रोक दी"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} {seconds} सेकंड में फिर से नए पेयरिंग अनुरोध लेगा."
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

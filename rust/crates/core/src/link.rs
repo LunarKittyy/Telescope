@@ -180,6 +180,12 @@ pub struct UsbHello {
     /// Its app can carry the session over the direct USB link.
     #[serde(default)]
     pub accessory: bool,
+    /// Its app pairs over the direct cable link too.
+    #[serde(default)]
+    pub pairs_over_cable: bool,
+    /// The session protocol its app speaks.
+    #[serde(default)]
+    pub protocol: i64,
 }
 
 /// A presence hint still requires the existing pinned HTTPS readiness check.
@@ -189,6 +195,35 @@ pub enum PresenceUpdate {
     Reachable { phone_id: String, address: String, addresses: Vec<String> },
     Degraded(String),
     Restored,
+}
+
+/// Linux: an Android phone on a USB port, as it names itself there. Seen without opening it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CablePhone {
+    pub serial: String,
+    pub name: String,
+}
+
+/// Why a phone picked for the direct cable link didn't get one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CableRefused {
+    /// The udev rule isn't set up.
+    NoRule,
+    /// Only whoever sits at this computer may use the cable.
+    SeatOnly,
+    /// This user may not open the phone in the USB mode it's in now.
+    Closed,
+    /// A stream runs over the cable.
+    Busy,
+    /// The phone's app didn't open: the question on the phone wasn't answered, or the app isn't there.
+    NoAnswer,
+    Unplugged,
+    /// The phone has no accessory mode.
+    Unsupported,
+    /// Taken back by whoever asked.
+    GivenUp,
+    Failed,
 }
 
 /// Linux: whether the udev rules let this user open a phone for the direct cable link.
@@ -266,6 +301,35 @@ pub trait Link: Send + Sync {
     /// The check the direct cable link makes before it switches a phone; None where it can't say. Touches no device. Blocking.
     fn cable_access(&self) -> Option<CableAccess> {
         None
+    }
+    /// Whether this build has the direct cable link at all (Linux), set up or not.
+    fn has_cable_link(&self) -> bool {
+        false
+    }
+    /// Linux: the Android phones on the USB ports, USB debugging or not. Opens none of them.
+    fn cable_phones(&self) -> Vec<CablePhone> {
+        Vec::new()
+    }
+    /// Linux: the serial numbers of paired phones that have been on this computer's cable. Only these are asked for the direct link by
+    /// themselves.
+    fn remember_cables(&self, _serials: Vec<String>) {}
+    /// Linux: phones that answered as paired ones on a cable since the last call: phone id and the cable's serial number.
+    fn learned_cables(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+    /// Linux: asks the remembered phones that are plugged in for the link. Blocking.
+    fn offer_cables(&self) {}
+    /// Linux: links a phone somebody picked. pairing: its app comes to the front for the question. Blocking, for about a minute while
+    /// the phone asks; give_up ends it.
+    fn link_cable(&self, _serial: &str, _pairing: bool, _give_up: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<(), CableRefused> {
+        Err(CableRefused::Failed)
+    }
+    /// Linux: ends the link to a phone that was picked and isn't remembered, and sends it back to its usual USB mode. Blocking.
+    fn unlink_cable(&self, _serial: &str) {}
+    /// Linux: ask_to_pair for the phone at the other end of the direct cable link, which said hello. Blocking.
+    fn ask_over_cable(&self, _serial: &str, _hello: &UsbHello, _computer_id: &str, _computer_name: &str)
+                      -> Result<std::sync::Arc<dyn NetworkPairing>, PairRefused> {
+        Err(PairRefused::Unreachable)
     }
     /// Everything adb sees on a cable, with model names. Blocking.
     fn usb_devices(&self) -> Vec<UsbDevice> {

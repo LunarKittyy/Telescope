@@ -31,6 +31,9 @@ object AccessoryLink {
 
     private const val ACTION_PERMISSION = "com.telescope.ACCESSORY_PERMISSION"
 
+    // What the desktop calls the link while pairing (rust/crates/link/src/aoa/mod.rs), as in "Open Telescope to handle ...?"
+    const val PAIRING = "pairing with a computer"
+
     enum class Reopen { NOTHING, ATTACH, ASK }
 
     // The permission question for the accessory plugged in now. A no holds until that one is unplugged, not for the next
@@ -123,6 +126,9 @@ object AccessoryLink {
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         usb.requestPermission(accessory, PendingIntent.getBroadcast(app, 0, Intent(ACTION_PERMISSION).setPackage(app.packageName), flags))
     }
+
+    // The computer names the link this way when a person there picked this phone to pair it. The question shows on the main screen
+    fun wantsPairing(description: String?): Boolean = description == PAIRING
 
     // The accessory attached, or the app was opened for it: a link already open is replaced, since the computer asked again
     @Synchronized
