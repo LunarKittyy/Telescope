@@ -86,7 +86,7 @@ Yes, if it can use a webcam. Telescope shows up there as an ordinary camera and 
 
 The phone app is Android only. An iPhone works [with the free LensLink app or from its browser](https://telescope.webcam/guides/iphone-webcam/).
 
-The desktop app on macOS is a very early alpha, work in progress. There's no download and other apps can't use it as a camera yet ([running it from source](docs/development/building.md#macos)). If you want to be a tester, [write to me](https://telescope.webcam/help-out/#mac) and we can arrange something. It would help me a lot.
+The desktop app on macOS is a very early alpha, work in progress. There's no download and other apps can't use it as a camera yet ([running it from source](docs/development/building.md#macos)). If you're a developer or like to tinker and have a Mac, you can [work on it with me](https://telescope.webcam/help-out/#mac).
 </details>
 
 <details>

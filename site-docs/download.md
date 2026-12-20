@@ -57,7 +57,7 @@ An iPhone or iPad works [with the free LensLink app or from its browser](@/guide
 
 A very early alpha, work in progress. There's no public download yet.
 
-If you have a Mac and want to be a tester, email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) or message **lunarkittyy** on Discord and we can arrange something. It would help me a lot.
+If you're a developer or like to tinker and have a Mac, you can [work on it with me](@/help-out.md#mac).
 
 ## Nightly and older versions {#nightly}
 

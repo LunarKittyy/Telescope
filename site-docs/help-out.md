@@ -16,9 +16,13 @@ checked = "6beabcc61"
 
 Every phone behaves differently and I only have a few to test on. Post in [Device compatibility](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility), even if all you tried was one stream. [Tested phones](@/reference/tested-phones.md) shows what's known so far.
 
-## Test the Mac version {#mac}
+## Work on the Mac version with me {#mac}
 
-The macOS app is a very early alpha and needs people with a Mac to try it. Email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) or message **lunarkittyy** on Discord and we can arrange something. It would help me a lot.
+The macOS app is a very early alpha and I'm looking for somebody with a Mac to build it with. This is for developers and people who like to tinker. You'd [run it from source](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/building.md#macos), find out why something breaks and fix what you can. Using coding agents for that is fine. You don't need to know Rust but you should be at home in a terminal.
+
+There's nothing to try for everybody else yet.
+
+Email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) or message **lunarkittyy** on Discord and tell me which Mac you have and what you'd like to work on.
 
 ## Report a bug {#bugs}
 
