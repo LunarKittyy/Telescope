@@ -4211,7 +4211,7 @@ mod tests {
     }
 
     fn usb_hello(id: &str, name: &str) -> UsbHello {
-        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false }
+        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false, pairs_over_cable: true, protocol: 1 }
     }
 
     #[test]
