@@ -8547,6 +8547,9 @@ msgstr "Cần có mật khẩu của bạn."
 msgid "Your password is required."
 msgstr "Cần có mật khẩu của bạn."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Không thể đọc cài đặt của bạn"
 

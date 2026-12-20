@@ -278,6 +278,9 @@ impl Link for SetupLink {
     fn pair(&self, _cid: &str, _name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         Err("no pairing here".into())
     }
+    fn cable_access(&self) -> Option<telescope_core::link::CableAccess> {
+        Some(telescope_core::link::CableAccess::NoRule)
+    }
     fn adb_available(&self) -> bool {
         true
     }
@@ -1063,6 +1066,21 @@ pub fn all() -> Vec<Scene> {
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
         Scene::new("banner-plugins-off-several", || turned_off(&["monitoring", "transforms", "presets"])),
+        // A paired phone on the cable, before the USB link is set up (Linux)
+        Scene::new("banner-usb-link", || {
+            let mut config = main_window_config(true);
+            config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+            let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("usb"), None)), ..phone_link(true, true, false) };
+            Setup {
+                then: Some(Box::new(|w| {
+                    wait(w, 400);
+                    w.emit(telescope_core::event::Event::UsbLinkPhone { plugged: true });
+                    wait(w, 600);
+                    telescope_shell::scenes::hold_still(w);
+                })),
+                ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
+            }
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];

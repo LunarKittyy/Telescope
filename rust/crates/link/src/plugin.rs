@@ -97,6 +97,8 @@ struct UsbAuto {
     /// Each waiting phone's own offer, which only that phone (that id and certificate) can take, through adb reverse.
     offers: HashMap<String, UsbOffer>,
     looking: bool,
+    /// What UsbLinkPhone last said.
+    linkable: bool,
 }
 
 struct UsbOffer {
@@ -872,6 +874,7 @@ impl ConnectionPlugin {
         auto.hellos.retain(|serial, _| present.contains(serial.as_str()));
         let mut rows = Vec::new();
         let mut wanted = Vec::new();
+        let mut linkable = false;
         for row in looked {
             let serial = row["serial"].as_str().unwrap_or_default().to_string();
             let hello: Option<UsbHello> = serde_json::from_value(row["hello"].clone()).ok();
@@ -880,6 +883,7 @@ impl ConnectionPlugin {
                 auto.hellos.insert(serial.clone(), hello.clone());
             }
             if auto.ids.get(&serial).is_some_and(|id| paired.contains(id)) {
+                linkable |= row["state"] == "device" && auto.hellos.get(&serial).is_some_and(|h| h.accessory);
                 auto.settled.insert(serial);
                 continue; // under Your sources
             }
@@ -902,6 +906,10 @@ impl ConnectionPlugin {
         if rows != auto.rows {
             auto.rows = rows;
             self.refresh_sources(host);
+        }
+        if linkable != self.usb_auto.linkable {
+            self.usb_auto.linkable = linkable;
+            host.emit(Event::UsbLinkPhone { plugged: linkable });
         }
         self.offer_usb(host, &wanted);
     }
@@ -4211,7 +4219,7 @@ mod tests {
     }
 
     fn usb_hello(id: &str, name: &str) -> UsbHello {
-        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false }
+        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false, accessory: false }
     }
 
     #[test]
@@ -4235,6 +4243,23 @@ mod tests {
         look(&mut e);
         assert!(two.revoked.load(std::sync::atomic::Ordering::SeqCst));
         assert!(e.ids().contains(&"two".to_string()));
+    }
+
+    #[test]
+    fn a_paired_phone_on_the_cable_that_can_do_the_usb_link_is_said_once() {
+        let said = |e: &Env| e.host.events.iter()
+            .filter_map(|ev| match ev { Event::UsbLinkPhone { plugged } => Some(*plugged), _ => None }).collect::<Vec<_>>();
+        for (accessory, expected) in [(true, vec![true, false]), (false, vec![])] {
+            let mut e = env();
+            e.add("px", "Pixel 8");
+            *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: String::new() }];
+            e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { accessory, ..usb_hello("px", "Pixel 8") });
+            look(&mut e);
+            look(&mut e);
+            e.link.usb.lock().unwrap().clear();
+            look(&mut e);
+            assert_eq!(said(&e), expected);
+        }
     }
 
     #[test]
