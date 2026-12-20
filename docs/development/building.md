@@ -56,6 +56,8 @@ cargo run -p telescope-app
 
 USB needs `adb` on the path (`brew install android-platform-tools`). `rust/tools/check_macos.sh` type-checks the workspace for macOS from Linux, with no Mac needed. It only type-checks. The `rust-macos.yml` workflow builds, starts and tests the app on GitHub's Apple Silicon runner.
 
+`rust/tools/bundle_macos.sh` makes a zipped `Telescope.app` for trying on a Mac without developer tools, on Apple Silicon with macOS 15 or newer. It takes an FFmpeg made by `tools/build_ffmpeg.sh macos`. The app is signed ad hoc and not notarised. macOS blocks its first launch until the person allows it under System Settings > Privacy & Security. The `macos-test-app.yml` workflow builds the zip and opens it on macOS 15, 26 and 27. It is a test build, not a download.
+
 ## The Windows 11 camera
 
 The camera Telescope installs on Windows 11 is a small C++ DLL in `rust/windows/virtualcamera/` (how it works is in [Architecture](architecture.md#the-windows-11-camera)). Builds need Visual Studio 2022 or its Build Tools with the C++ workload, a Windows 11 SDK and CMake (the C++ workload ships one). The DLL has the camera's wait screen built in. Because the app draws it itself, `rust/tools/build_windows.ps1` first runs `telescope-rs camera-wait-screen` and hands the file to CMake. To build the DLL alone from `rust/` in a Developer PowerShell:

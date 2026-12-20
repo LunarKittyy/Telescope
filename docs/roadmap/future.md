@@ -33,7 +33,7 @@ A very early alpha, work in progress and untested on real hardware. It isn't sup
 What's left:
 - Trying it on real hardware, which needs a tester with a Mac
 - A virtual camera that other apps can open ([design note](../development/macos-virtual-camera.md))
-- An app bundle, signing, notarisation and a release build
+- Developer ID signing, notarisation and a release build. There's only an ad hoc signed bundle for testing so far
 - A virtual microphone, the tray icon, global shortcuts and opening at sign-in
 - The graphics card's load in the Stats panel
 

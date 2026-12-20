@@ -1,0 +1,109 @@
+name: macOS test app
+
+# A zipped Telescope.app for trying on a real Mac. macOS is a very early alpha, work in progress. This is a test build and nothing links
+# to it. It is built on macOS 15, then opened on each newer macOS with Homebrew hidden (rust/tools/test_macos_app.sh).
+on:
+  pull_request:
+    paths:
+      - 'rust/tools/bundle_macos.sh'
+      - 'rust/tools/test_macos_app.sh'
+      - 'rust/tools/fake_usbmuxd.py'
+      - '.github/workflows/macos-test-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: macos-test-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (arm64)
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      RUST_MIN_STACK: 8388608
+    steps:
+      # The whole history, for the build number (the commit count)
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - id: cached
+        uses: actions/cache@v6
+        with:
+          path: ffmpeg
+          key: ffmpeg-macos-arm64-${{ hashFiles('rust/tools/build_ffmpeg.sh') }}
+
+      # The small LGPL FFmpeg the other packages ship. Homebrew's is GPL, brings dozens of libraries and needs the newest macOS
+      - name: Build FFmpeg
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          command -v pkg-config || brew install pkgconf
+          FFMPEG_JOBS=$(sysctl -n hw.ncpu) bash rust/tools/build_ffmpeg.sh macos ffmpeg
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: macos-app
+
+      # The one test that only means something on a Mac: the app finds its window files inside the bundle
+      - name: Test
+        working-directory: rust
+        run: cargo test -p telescope-ui-kit --locked
+
+      - name: Build and bundle
+        run: |
+          rust/tools/bundle_macos.sh --ffmpeg ffmpeg --out dist --build "$(git rev-list --count HEAD)" --commit "$(git rev-parse HEAD)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Telescope-macOS-test
+          path: dist/Telescope-macOS-test.zip
+          compression-level: 0
+          retention-days: 14
+
+  stranger:
+    name: open it (${{ matrix.runner }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is the image that runs macOS 27
+        runner: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      # No source tree for the app to fall back on: only the scripts and the test phone's fetcher
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            rust/tools
+            rust/crates/streams/tests/lenslink
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Telescope-macOS-test
+          path: download
+
+      - name: Fetch LensLink's test phone
+        run: python3 rust/crates/streams/tests/lenslink/fetch.py "$RUNNER_TEMP/lenslink"
+
+      - name: Open it as a stranger's Mac would
+        timeout-minutes: 15
+        run: |
+          test ! -e rust/crates/ui-kit
+          bash rust/tools/test_macos_app.sh download/Telescope-macOS-test.zip "$RUNNER_TEMP/lenslink" proof
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-${{ matrix.runner }}
+          path: proof
+          retention-days: 14
