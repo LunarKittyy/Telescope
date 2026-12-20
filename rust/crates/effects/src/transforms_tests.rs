@@ -1061,3 +1061,13 @@ fn a_stream_that_started_again_is_read_afresh_on_its_tile() {
     r.held(held(90));
     assert_eq!(r.turn(), Some(180));
 }
+
+#[test]
+fn auto_rotate_shows_only_with_a_paired_phone_picked() {
+    let mut rig = Rig::new();
+    assert_eq!(rig.plugin.card().unwrap().ui.props["phone-picked"], json!(true));
+    rig.event(Event::SourceSelected { source_id: "scrcpy".into() });
+    assert_eq!(rig.shown("phone-picked"), json!(false));
+    rig.event(Event::SourceSelected { source_id: String::new() });
+    assert_eq!(rig.shown("phone-picked"), json!(true));
+}

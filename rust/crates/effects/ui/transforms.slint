@@ -66,6 +66,7 @@ export component TransformsCard inherits Card {
     in property <int> rotation: 0;
     // 0 off, 1 flip upside down, 2 any way
     in property <int> auto-rotate: 1;
+    in property <bool> phone-picked: true;
     in property <float> zoom: 1;
     in property <float> zoom-min: 1;
     in property <float> zoom-default: 1;
@@ -174,7 +175,7 @@ export component TransformsCard inherits Card {
             picked(i) => { root.rotation-picked(i); }
         }
     }
-    RailRow {
+    if phone-picked: RailRow {
         icon: Icons.auto-rotate;
         label: @tr("Auto-rotate");
         hue: root.hue;
