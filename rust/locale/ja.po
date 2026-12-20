@@ -8002,6 +8002,9 @@ msgstr "ズームを使う"
 msgid "Using adb"
 msgstr "adb使用中"
 
+msgid "Using an iPhone?"
+msgstr "iPhoneをお使いですか？"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "{card}を使用中"
@@ -8864,9 +8867,6 @@ msgstr "Moblin搭載iPhone · USB"
 
 msgid "iPhone's IP address"
 msgstr "iPhoneのIPアドレス"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhoneなら「ブラウザー カメラ」を使ってください"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12075,6 +12075,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "戻す ダウングレード python 以前 古い バージョン 旧バージョン 元に戻す go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhoneなら「ブラウザー カメラ」を使ってください"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "ビルドされましたが、VA-APIを開けませんでした"

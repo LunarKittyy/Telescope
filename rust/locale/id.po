@@ -8002,6 +8002,9 @@ msgstr "Pakai zoom"
 msgid "Using adb"
 msgstr "Memakai adb"
 
+msgid "Using an iPhone?"
+msgstr "Pakai iPhone?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "Memakai {card}"
@@ -8864,9 +8867,6 @@ msgstr "iPhone dengan Moblin · USB"
 
 msgid "iPhone's IP address"
 msgstr "Alamat IP iPhone"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone? Gunakan kamera browser"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12075,6 +12075,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "kembali turunkan versi python versi lama sebelumnya urungkan rust go back downgrade python previous old version revert undo"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone? Gunakan kamera browser"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "berhasil di-build, tetapi VA-API tidak terbuka dengannya"

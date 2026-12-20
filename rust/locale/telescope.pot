@@ -7979,6 +7979,9 @@ msgstr ""
 msgid "Using adb"
 msgstr ""
 
+msgid "Using an iPhone?"
+msgstr ""
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr ""
@@ -8841,9 +8844,6 @@ msgid "iPhone with Moblin · USB"
 msgstr ""
 
 msgid "iPhone's IP address"
-msgstr ""
-
-msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"

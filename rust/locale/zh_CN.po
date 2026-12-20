@@ -8002,6 +8002,9 @@ msgstr "使用缩放"
 msgid "Using adb"
 msgstr "使用 adb"
 
+msgid "Using an iPhone?"
+msgstr "用 iPhone 吗？"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "正在使用 {card}"
@@ -8864,9 +8867,6 @@ msgstr "装有 Moblin 的 iPhone · USB"
 
 msgid "iPhone's IP address"
 msgstr "iPhone 的 IP 地址"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone 用户？请改用浏览器相机"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12075,6 +12075,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "回退 降级 旧版本 上一版本 恢复 撤销 go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone 用户？请改用浏览器相机"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "构建成功，但未能打开 VA-API"

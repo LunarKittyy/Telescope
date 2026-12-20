@@ -8020,6 +8020,9 @@ msgstr "Utiliser le zoom"
 msgid "Using adb"
 msgstr "Via adb"
 
+msgid "Using an iPhone?"
+msgstr "Vous utilisez un iPhone ?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "Utilise {card}"
@@ -8883,9 +8886,6 @@ msgstr "iPhone avec Moblin · USB"
 
 msgid "iPhone's IP address"
 msgstr "Adresse IP de l'iPhone"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone ? Utilisez la caméra du navigateur"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12103,6 +12103,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "revenir rétrograder python précédente ancienne version restaurer annuler rust go back downgrade previous old version revert undo"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone ? Utilisez la caméra du navigateur"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "la compilation a réussi, mais VA-API n'a pas pu s'ouvrir avec"

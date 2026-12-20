@@ -8002,6 +8002,9 @@ msgstr "Dùng thu phóng"
 msgid "Using adb"
 msgstr "Đang dùng adb"
 
+msgid "Using an iPhone?"
+msgstr "Đang dùng iPhone?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "Đang dùng {card}"
@@ -8864,9 +8867,6 @@ msgstr "iPhone với Moblin · USB"
 
 msgid "iPhone's IP address"
 msgstr "Địa chỉ IP của iPhone"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone? Hãy dùng camera trình duyệt"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12075,6 +12075,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "quay lại hạ cấp phiên bản cũ trước hoàn tác go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone? Hãy dùng camera trình duyệt"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "đã biên dịch xong, nhưng VA-API không mở cùng"

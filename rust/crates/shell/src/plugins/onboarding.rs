@@ -11,7 +11,6 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::host::RequestId;
 use telescope_core::text::{app_font, Face, Weight, BODY_AVERAGE_CHAR};
-use telescope_core::source::BROWSER_SOURCE;
 use telescope_core::version::release_asset_url;
 use telescope_core::{BusSender, Host};
 
@@ -222,7 +221,7 @@ impl Onboarding {
             let usb = self.installers.as_ref().is_some_and(|i| (i.usb_ready)());
             let mut s = tipped(step("Phone app", tr("Scan to download"), "status_dim", false, if usb { tr("Install over USB") } else { String::new() }, false),
                    tr("Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."));
-            s["link"] = json!(tr("iPhone? Use Browser camera"));
+            s["link"] = json!(tr("Using an iPhone?"));
             s
         };
         let pair = if no_phone {
@@ -365,7 +364,8 @@ impl Plugin for Onboarding {
                     host.copy_text(text);
                 }
             }
-            ("browser-camera", _) => host.emit(Event::SelectSource { source_id: BROWSER_SOURCE.into() }),
+            // Add a source has the ways for an iPhone
+            ("iphone", _) => host.emit(Event::AddPhoneRequested),
             ("step-clicked", Some(0)) if self.linux => {
                 self.vcam_checked = false;
                 self.render(host);
@@ -561,11 +561,11 @@ mod tests {
     }
 
     #[test]
-    fn the_browser_camera_link_picks_it() {
+    fn the_iphone_link_opens_add_a_source() {
         let mut env = Env::new();
-        assert_eq!(env.step(1)["link"], "iPhone? Use Browser camera");
-        env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "browser-camera".into(), args: vec![] });
-        assert!(env.host.events.iter().any(|e| matches!(e, Event::SelectSource { source_id } if source_id == BROWSER_SOURCE)));
+        assert_eq!(env.step(1)["link"], "Using an iPhone?");
+        env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "iphone".into(), args: vec![] });
+        assert!(env.host.events.iter().any(|e| matches!(e, Event::AddPhoneRequested)));
     }
 
     fn linux_vcam(env: &mut Env, state: VcamState) {
