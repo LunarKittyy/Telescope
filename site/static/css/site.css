@@ -1,7 +1,10 @@
 /* The whole website's stylesheet. docs/development/website.md says which kinds of page there are. */
-@font-face { font-family: "Bricolage Grotesque"; src: url(../fonts/bricolage-grotesque.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url(../fonts/bricolage-grotesque.woff2) format("woff2"); font-weight: 700 800; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url(../fonts/instrument-sans.woff2) format("woff2"); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+/* stand-ins of the same size until the fonts arrive, which keeps the page from jumping */
+@font-face { font-family: "Bricolage stand-in"; src: local("Arial Bold"), local("Arial"), local("Liberation Sans Bold"), local("Helvetica Bold"), local("Roboto Bold"), local("Roboto"); font-weight: 700 800; size-adjust: 94.1%; ascent-override: 98.8%; descent-override: 28.7%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument stand-in"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"), local("Roboto"); size-adjust: 102.2%; ascent-override: 94.9%; descent-override: 24.5%; line-gap-override: 0%; }
 :root {
   --night: #0f1216;
   --night-raised: #161a21;
@@ -12,8 +15,8 @@
   --lavender-light: #cdc4fa;
   --on-lavender: #17132a;
   --line: rgba(170, 156, 245, 0.24);
-  --display: "Bricolage Grotesque", Georgia, serif;
-  --body: "Instrument Sans", system-ui, sans-serif;
+  --display: "Bricolage Grotesque", "Bricolage stand-in", sans-serif;
+  --body: "Instrument Sans", "Instrument stand-in", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --t-xs: 0.8125rem;
   --t-sm: 0.9375rem;
