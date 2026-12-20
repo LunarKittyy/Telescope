@@ -16,16 +16,16 @@ covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/o
 checked = "6beabcc61"
 +++
 
-You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} asks what to add, and the **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
+You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} asks what kind of source it is first, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
 
 ## Phone with the Telescope app {#android}
 
 An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
 
-Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
+Pick **Android**, then **Telescope app**. Phones with Telescope open on your network show up at the top under **Found on your network** with an **Add** button, above the QR code, Pairing that way shows the same six-digit code on both screens. **Telescope app over USB** is for the cable without USB debugging, on Linux only. Open Telescope on the phone when it asks and accept. After that it connects every time the phone is plugged in. [The USB link](@/reference/linux.md#usb-link) has the catch. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
 
 {% <pictures> %}
-{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
+{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Telescope app outlined" /> }}
 {% </pictures> %}
 
 ## Browser camera {#browser-camera}
@@ -134,7 +134,7 @@ Odd names
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. The lens, zoom and exposure are set in LensLink, not from the computer yet.
 
 1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
-2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with LensLink**.
+2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
 3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
@@ -153,7 +153,7 @@ Telescope takes the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin)
 1. Plug the iPhone into the computer and tap **Trust** if it asks.
 2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**.
 3. In that stream's **Video** settings, set **Codec** to **H.264/AVC**. New ones start on H.265, which Telescope can't read. Then press **Go live**.
-4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with Moblin**, and press **Add** next to the phone under **Plugged in**.
+4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. Press **Add** next to the phone under **Plugged in**.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream). To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
@@ -174,11 +174,11 @@ It takes 8-bit H.264 only and has no sound, camera settings or photos. Encrypted
 
 ## Android through scrcpy {#android-through-scrcpy}
 
-The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
+The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
 
 **Over USB:**
 
-1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**{{ <button_icon name="plus" /> }}, **Phone with Telescope** and **Get adb from Google**.
+1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**{{ <button_icon name="plus" /> }}, **Android**, **Telescope app** and **Get adb from Google**.
 2. On the phone, [turn on USB debugging](@/guides/usb-debugging.md).
 3. Plug it in and allow the computer when the phone asks.
 4. Pick **Android through scrcpy** in the source picker and press **Start streaming**{{ <button_icon name="play" /> }}.

@@ -18,11 +18,11 @@ checked = "6beabcc61"
 
 ## Pairing {#pairing}
 
-On the computer click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**. Then either:
+On the computer click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app**. Then either:
 
 - **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
 - **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click its **Pair** button.
-- **No code:** open Telescope on the phone and it shows up under **Found on your network**. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
+- **No code:** open Telescope on the phone and it shows up at the top under **Found on your network**, above the QR code. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
@@ -58,7 +58,7 @@ USB needs:
 - `adb` on the computer (on Windows Telescope downloads it from Google after asking)
 - [USB debugging](@/guides/usb-debugging.md) on the phone and accepting the prompt it shows
 
-On Linux there's a second way over the cable: a direct USB link with a lower delay, without `adb`. See [the USB link](@/reference/linux.md#usb-link).
+On Linux there's a second way over the cable that needs neither `adb` nor USB debugging: pick **Android**, then **Telescope app over USB** under **Add a source**. See [the USB link](@/reference/linux.md#usb-link).
 
 ## Ports {#ports}
 

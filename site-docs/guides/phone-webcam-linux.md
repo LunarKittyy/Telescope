@@ -120,7 +120,7 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
@@ -134,7 +134,7 @@ Both have to be on the same Wi-Fi for this. Leave the window on the computer ope
 : Your computer's firewall may be blocking port 7479, or the Wi-Fi doesn't let devices talk to each other. [Pairing fails](@/troubleshooting/pairing-fails.md) goes through each one.
 
 I want to use a cable
-: Plug the phone in and click its **Pair** button in the same window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
+: Pick **Telescope app over USB** instead of **Telescope app** and open Telescope on the phone when it asks. That needs no `adb` or USB debugging. Linux asks once for a password. Or plug the phone in and click its **Pair** button in the same window, which needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 {% </trouble> %}
 
 ## Start streaming {#start .step}
