@@ -8,7 +8,7 @@ This page is for the ideas that don't come to mind first, from a phone on the ot
 Telescope doesn't care where the phone is as long as the two can reach each other. [Tailscale](https://tailscale.com) is the easy way to get there. It gives every device an address that works from anywhere and Telescope already knows how to use it.
 
 1. Install Tailscale on the phone and the computer and sign in to the same tailnet.
-2. Open Telescope on both and press **Add a source** and pick **Phone with Telescope**.
+2. Open Telescope on both and press **Add a source** and pick **Android** and **Telescope app**.
 3. Scan the code. The stream, the effects and the virtual camera work the same.
 
 Some things to do with that:

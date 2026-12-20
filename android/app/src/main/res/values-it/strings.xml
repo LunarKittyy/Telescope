@@ -74,7 +74,6 @@
     <string name="remove_all_title">Vuoi rimuovere tutti i computer?</string>
     <string name="remove_all_message">Nessuno di essi potrà usare la fotocamera di questo telefono finché non li associ di nuovo.</string>
     <string name="scan_prompt">Inquadra con la fotocamera il codice di associazione sul tuo computer</string>
-    <string name="scan_download_link">Quel codice scarica l\'app. Il codice di associazione si trova sul computer, in Aggiungi sorgente, Telefono con Telescope.</string>
     <string name="scan_not_pairing_code">Questo non è un codice di associazione di Telescope.</string>
     <string name="scan_other_version">Questo codice appartiene a una versione diversa di Telescope. Aggiorna l\'app sul computer e questa app alla stessa versione, poi riprova.</string>
     <string name="default_computer_name">Computer</string>

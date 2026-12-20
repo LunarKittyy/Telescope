@@ -74,7 +74,6 @@
     <string name="remove_all_title">¿Quieres quitar todas las computadoras?</string>
     <string name="remove_all_message">Ninguna podrá usar la cámara de este teléfono hasta que las vincules de nuevo.</string>
     <string name="scan_prompt">Apunta la cámara al código de vinculación en tu computadora</string>
-    <string name="scan_download_link">Ese código descarga la app. El que sirve para vincular está en la computadora, en Agregar fuente, Teléfono con Telescope.</string>
     <string name="scan_not_pairing_code">Ese no es un código de vinculación de Telescope.</string>
     <string name="scan_other_version">Este código es de una versión diferente de Telescope. Actualiza la app en tu computadora y esta app a la misma versión, y luego intenta de nuevo.</string>
     <string name="default_computer_name">Computadora</string>

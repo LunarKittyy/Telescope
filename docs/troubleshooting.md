@@ -83,7 +83,7 @@ Click **Retry**. If it fails again open an issue with your **Copy diagnostics** 
 ## Pairing and connecting
 
 **QR pairing fails ("Couldn't reach your computer.")**
-The phone and computer aren't on the same network, or the computer's firewall blocks port 7479 (TCP). Telescope shows a **Firewall** line under the code when it finds one in the way, see below. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the **Phone with Telescope** step of Add a source is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
+The phone and computer aren't on the same network, or the computer's firewall blocks port 7479 (TCP). Telescope shows a **Firewall** line under the code when it finds one in the way, see below. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the code under **Add a source**, **Android**, **Telescope app** is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
 
 **"Update Telescope on <computer> to keep using this phone with it" or "Update the Telescope app on <phone> to connect"**
 The two apps are on different versions from before Telescope moved its ports (they were 8765 to 8768 and are now 7479 to 7482). Update the one the message names, or both. Telescope on the computer and on the phone has to be the same version.

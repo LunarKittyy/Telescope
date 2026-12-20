@@ -74,7 +74,6 @@
     <string name="remove_all_title">Tüm bilgisayarları kaldırmak istiyor musun?</string>
     <string name="remove_all_message">Tekrar eşleştirene kadar hiçbiri bu telefonun kamerasını kullanamaz.</string>
     <string name="scan_prompt">Kamerayı bilgisayarındaki eşleştirme koduna doğrult</string>
-    <string name="scan_download_link">Bu kod uygulamayı indirmek içindir. Eşleştirme kodu bilgisayarda, Kaynak ekle penceresindeki Telescope\'lu telefon bölümünde.</string>
     <string name="scan_not_pairing_code">Bu bir Telescope eşleştirme kodu değil.</string>
     <string name="scan_other_version">Bu kod farklı bir Telescope sürümüne ait. Bilgisayarındaki uygulamayı ve bu uygulamayı aynı sürüme güncelle, ardından tekrar dene.</string>
     <string name="default_computer_name">Bilgisayar</string>

@@ -73,7 +73,6 @@
     <string name="remove_all_title">Ingin menghapus semua komputer?</string>
     <string name="remove_all_message">Tidak ada yang dapat menggunakan kamera ponsel ini sampai Anda menyandingkannya lagi.</string>
     <string name="scan_prompt">Arahkan kamera ke kode penyandingan di komputer Anda</string>
-    <string name="scan_download_link">Kode itu untuk mengunduh aplikasi. Kode penyandingan ada di komputer, di Tambahkan sumber lalu Ponsel dengan Telescope.</string>
     <string name="scan_not_pairing_code">Itu bukan kode penyandingan Telescope.</string>
     <string name="scan_other_version">Kode ini berasal dari versi Telescope yang berbeda. Perbarui aplikasi di komputer Anda dan aplikasi ini ke versi yang sama, lalu coba lagi.</string>
     <string name="default_computer_name">Komputer</string>

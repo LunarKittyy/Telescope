@@ -68,7 +68,7 @@ export component W inherits Window {
     in property <int> size;
     in property <bool> paired;
     in property <bool> open;
-    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; add-kind: "phone"; qr-cells: cells; qr-size: size; paired: root.paired; add-subtitle: "Open it"; }
+    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; add-kind: "phone"; back-shown: !paired; qr-cells: cells; qr-size: size; paired: root.paired; add-subtitle: "Open it"; }
 }"#);
     w.set_property("cells", from_json(&json!(cells))).unwrap();
     w.set_property("size", Value::Number(size as f64)).unwrap();
