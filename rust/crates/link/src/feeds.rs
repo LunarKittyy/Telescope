@@ -1,10 +1,13 @@
 //! A phone's video over TCP as media wants it: /v1/video.h264 in chunks as they arrive, /v1/video's multipart MJPEG one
 //! JPEG per packet.
 
+use crate::even::Bunches;
 use crate::https::{Aborter, PhoneAuth, Request, Response};
+use std::collections::VecDeque;
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use telescope_core::stats::{note_held, LinkInfo, Route};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 
 const CHUNK: usize = 64 * 1024;
@@ -51,11 +54,15 @@ fn end_of(e: std::io::Error, stop: &StopHandle) -> FeedEnd {
     if stop.stopped() { FeedEnd::Stopped } else { FeedEnd::Error(e.to_string()) }
 }
 
-/// /v1/video.h264 as it arrives: Annex-B in chunks that needn't line up with access units.
+/// /v1/video.h264 as it arrives: Annex-B in chunks that needn't line up with access units, until a network delivers it in bunches (Bunches).
 pub struct H264Feed {
     resp: Response,
     buf: Vec<u8>,
     stop: StopHandle,
+    /// None over a cable, where the stream goes on as it comes.
+    bunches: Option<Bunches>,
+    ready: VecDeque<(Packet, Option<u64>)>,
+    show_at: Option<u64>,
 }
 
 impl H264Feed {
@@ -66,18 +73,34 @@ impl H264Feed {
         if !resp.content_type().contains("video/h264") {
             return Err(format!("The phone answered with {} instead of H.264", resp.content_type()));
         }
-        Ok(H264Feed { resp, buf: vec![0; CHUNK], stop })
+        let cable = LinkInfo::of_url(url, false).route == Route::Usb;
+        Ok(H264Feed { resp, buf: vec![0; CHUNK], stop, bunches: (!cable).then(Bunches::new), ready: VecDeque::new(), show_at: None })
     }
 }
 
 impl VideoFeed for H264Feed {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
-        match self.resp.read(&mut self.buf) {
-            Ok(0) if self.stop.stopped() => Err(FeedEnd::Stopped),
-            Ok(0) => Err(FeedEnd::Closed),
-            Ok(n) => Ok(packet(self.buf[..n].to_vec())),
-            Err(e) => Err(end_of(e, &self.stop)),
+        loop {
+            if let Some((packet, show_at)) = self.ready.pop_front() {
+                self.show_at = show_at;
+                return Ok(packet);
+            }
+            let n = match self.resp.read(&mut self.buf) {
+                Ok(0) if self.stop.stopped() => return Err(FeedEnd::Stopped),
+                Ok(0) => return Err(FeedEnd::Closed),
+                Ok(n) => n,
+                Err(e) => return Err(end_of(e, &self.stop)),
+            };
+            let Some(bunches) = self.bunches.as_mut() else { return Ok(packet(self.buf[..n].to_vec())) };
+            let time_ns = telescope_core::time::monotonic_ns();
+            let frames = bunches.add(&self.buf[..n], time_ns as f64 / 1e9);
+            note_held((bunches.hold() * 1e9) as u64);
+            self.ready.extend(frames.into_iter().map(|(data, at)| (Packet { data, time_ns }, at.map(|at| (at * 1e9) as u64))));
         }
+    }
+
+    fn show_at_ns(&mut self) -> Option<u64> {
+        self.show_at.take()
     }
 
     fn stopper(&self) -> Box<dyn FeedStopper> {

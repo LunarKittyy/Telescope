@@ -183,7 +183,7 @@ fn run(link: Link, phone: Phone, seconds: f64, seed: u64) -> Outcome {
     let mut r = Reassembler::new();
     let mut key_asked = NEVER;
     let mut taken = 0;
-    let mut evener = Evener::default();
+    let mut evener = Evener::new(LATE_S);
     let mut held: VecDeque<(Option<f64>, f64)> = VecDeque::new();
     let mut head_since = None;
     // The camera: up to 3 frames queue, one goes out every half a frame at most
