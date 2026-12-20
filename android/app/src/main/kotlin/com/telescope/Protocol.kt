@@ -162,6 +162,7 @@ data class V1State(
     val codec: String = "mjpeg",
     val bitrate: Int = 0,
     val dynamic_bitrate: Boolean = false,  // takes bitrate -1 (Dynamic); older phones treat it as 0 (Auto)
+    val auto_follows: Boolean = false,  // on Auto over Wi-Fi the bitrate follows the link, up to Auto's; an older phone leaves it out
     val dynamic_fps: Int = 0,  // the rate Dynamic stepped down to for a slow link; 0 = the rate asked for
     val heat_fps: Int = 0,  // the rate Android's thermal status capped the camera at; 0 = not capped
     val heat_width: Int = 0,  // the size Android's thermal status dropped the stream to, below stream_width; 0 = not

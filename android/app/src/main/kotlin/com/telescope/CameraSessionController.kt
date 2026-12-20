@@ -213,12 +213,15 @@ class CameraSessionController(
     @Volatile private var askedWidth:   Int = initialStreamWidth
     @Volatile private var askedHeight:  Int = initialStreamHeight
     @Volatile private var codec: String = H264Stream.CODEC_MJPEG
-    @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps, H264Stream.DYNAMIC = dynamic
+    @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps (Auto), H264Stream.DYNAMIC = dynamic, H264Stream.STEADY = Auto that stays put
     // Cleaner video for a run that stacks frames: Dynamic with the encoder's whole range, whatever the bitrate asked for
     @Volatile var cleanVideo: Boolean = false
         private set
-    private val bitrateMode: Int get() = if (cleanVideo) H264Stream.DYNAMIC else requestedBitrate
-    /** Whether the bitrate follows the link now (Dynamic asked for, or cleaner video). */
+    // Whether the H.264 viewer came over Wi-Fi rather than USB: Auto then follows the link too, up to its own bitrate
+    @Volatile private var viewerOnWifi = false
+    private val autoFollows: Boolean get() = requestedBitrate == 0 && viewerOnWifi && !cleanVideo
+    private val bitrateMode: Int get() = if (cleanVideo || autoFollows) H264Stream.DYNAMIC else requestedBitrate
+    /** Whether the bitrate follows the link now (Dynamic asked for, Auto over Wi-Fi, or cleaner video). */
     val dynamicOn: Boolean get() = bitrateMode == H264Stream.DYNAMIC
     @Volatile private var dynamic: DynamicBitrate? = null
     // Dynamic's frame rate step, alongside its bitrate: only while Dynamic runs the H.264 stream
@@ -516,8 +519,12 @@ class CameraSessionController(
         if (bitrateMode != H264Stream.DYNAMIC) {
             return H264Stream.bitrateFor(requestedBitrate, streamWidth, streamHeight, currentPhoneFps)
         }
-        val ceiling = if (cleanVideo) H264Stream.cleanCeiling(H264Encoder.maxBitrate)
-            else H264Stream.dynamicCeiling(streamWidth, streamHeight, streamFps(), H264Encoder.maxBitrate)
+        val ceiling = when {
+            cleanVideo -> H264Stream.cleanCeiling(H264Encoder.maxBitrate)
+            // Auto over Wi-Fi: never more than Auto, only less while the link can't carry it
+            autoFollows -> H264Stream.defaultBitrate(streamWidth, streamHeight, streamFps())
+            else -> H264Stream.dynamicCeiling(streamWidth, streamHeight, streamFps(), H264Encoder.maxBitrate)
+        }
         // Kept across a new size or rate: the link is the same one.
         val d = dynamic?.also { it.rebound(ceiling) }
             ?: DynamicBitrate(H264Stream.defaultBitrate(streamWidth, streamHeight, currentPhoneFps), ceiling)
@@ -543,10 +550,22 @@ class CameraSessionController(
 
     fun setBitrate(bps: Int) {
         if (bps == requestedBitrate) return
-        if (bps == H264Stream.DYNAMIC && !cleanVideo) dynamic = null  // starts again from the default, like a new stream
+        if ((bps == H264Stream.DYNAMIC || bps == 0) && !cleanVideo) dynamic = null  // starts again from the default, like a new stream
         requestedBitrate = bps
         if (cleanVideo) return  // cleaner video holds the encoder; this applies once it ends
         val capped = dropFrameRate()
+        post { if (capped) reconfigureSession(); encoder?.setBitrate(currentBitrate()) }
+    }
+
+    /** The H.264 viewer came over Wi-Fi (true) or USB: on Auto that decides whether the bitrate follows the link. */
+    fun setViewerOnWifi(on: Boolean) {
+        if (on == viewerOnWifi) return
+        val was = dynamicOn
+        viewerOnWifi = on
+        if (was == dynamicOn) return
+        if (!cleanVideo) dynamic = null  // starts again from Auto's bitrate
+        android.util.Log.i(TAG, "Auto ${if (dynamicOn) "follows the Wi-Fi link" else "keeps its bitrate"}")
+        val capped = !dynamicOn && dropFrameRate()
         post { if (capped) reconfigureSession(); encoder?.setBitrate(currentBitrate()) }
     }
 
