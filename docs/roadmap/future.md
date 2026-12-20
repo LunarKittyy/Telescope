@@ -98,7 +98,7 @@ For 5.5:
 - [ ] **A torch button** in Preview on the phone
 - [ ] **Zoom on the Browser camera's page** where the browser allows it
 
-Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera, SRT with a passphrase, sound from capture cards.
+Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 
 ### Browser camera links you can bookmark
 
