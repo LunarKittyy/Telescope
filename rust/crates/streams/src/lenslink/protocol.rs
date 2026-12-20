@@ -72,7 +72,8 @@ impl Header {
 }
 
 pub(super) enum Message {
-    Hello { standby: bool },
+    /// `armed`: the phone takes start_stream while it's in standby.
+    Hello { standby: bool, armed: bool },
     /// `usable` is whether the picture is H.264 in standard colour, which is all this source shows.
     Config { usable: bool },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
@@ -127,7 +128,9 @@ fn hello(value: &Value) -> Result<Message, String> {
         None => false,
         Some(value) => value.as_bool().ok_or("invalid HELLO standby value")?,
     };
-    Ok(Message::Hello { standby })
+    // Apps from before arming always took it
+    let armed = value.get("armed") != Some(&Value::Bool(false));
+    Ok(Message::Hello { standby, armed })
 }
 
 fn config(value: &Value) -> Result<Message, String> {

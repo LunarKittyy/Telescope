@@ -22,16 +22,16 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 
 ## iPhone with LensLink
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's an early version in Telescope. You get the picture, the phone's mic and the Camera card, which shows the controls your iPhone has.
 
-1. Install LensLink on the iPhone, open it and start the camera. For Wi-Fi, the phone and the computer have to be on the same network.
+1. Install LensLink on the iPhone, open it and start the camera. If you tap **Arm Remote Start** there instead, Start in Telescope turns the camera on and Stop turns it off again. For Wi-Fi, the phone and the computer have to be on the same network.
 2. In Telescope choose **Add a source** and **iPhone with LensLink**.
 3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Phones found on the network are also listed in **Settings**, **Sources**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
 
 For a cable, plug the iPhone into the computer, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**. Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`. Cable and Wi-Fi are added separately, so one phone can be in the source picker twice.
 
-A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
+A phone added from the list is found again when its address changes. One added by address is only looked for at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. Resolution, frame rate and which microphone to use are set in LensLink. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
 
 ## iPhone with Moblin
 

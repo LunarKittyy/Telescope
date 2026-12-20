@@ -5894,6 +5894,9 @@ msgstr "Đang bắt đầu"
 msgid "Starting Telescope…"
 msgstr "Đang khởi động Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "Đang khởi động camera điện thoại..."
 

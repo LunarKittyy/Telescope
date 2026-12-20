@@ -5894,6 +5894,9 @@ msgstr "시작 중"
 msgid "Starting Telescope…"
 msgstr "Telescope 시작 중…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "휴대폰 카메라 시작 중..."
 

@@ -5908,6 +5908,9 @@ msgstr "Avvio in corso"
 msgid "Starting Telescope…"
 msgstr "Avvio di Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "Avvio della fotocamera del telefono..."
 

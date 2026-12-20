@@ -128,6 +128,8 @@ pub trait StreamSource: Send + Sync {
     fn url(&self) -> String;
     /// On the host's thread, at Start: get ready, or show a banner and return false.
     fn prepare(&self, interactive: bool) -> bool;
+    /// The person stopped its stream, whose connection is still there.
+    fn stopped(&self) {}
     /// A fresh feed of its video, and what codec it's in.
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String>;
     /// open_feed, which `open.stop()` ends while it's still opening; a source that can't be stopped there just opens.

@@ -5894,6 +5894,9 @@ msgstr "開始中"
 msgid "Starting Telescope…"
 msgstr "Telescopeを起動中…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "スマートフォンのカメラを起動中..."
 

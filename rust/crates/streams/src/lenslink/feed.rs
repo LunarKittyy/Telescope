@@ -33,8 +33,8 @@ pub(super) struct LensLinkFeed {
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection(), control).and_then(|mut feed| {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), control, usb).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -45,7 +45,7 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>) -> Result<Self, String> {
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool) -> Result<Self, String> {
         let control = control.connected(socket.writer());
         let mut feed = Self {
             socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic, control, state_logged: false,
@@ -53,6 +53,7 @@ impl LensLinkFeed {
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
         let mut waiting = false;
+        let mut starting = false;
         let mut state_seen = false;
         let mut unusable = false;
         loop {
@@ -62,10 +63,16 @@ impl LensLinkFeed {
                 received => received?,
             };
             match message {
-                Message::Hello { standby } => {
-                    hello = true;
+                Message::Hello { standby, armed } => {
+                    if !std::mem::replace(&mut hello, true) {
+                        feed.control.greet(usb);
+                    }
                     if standby {
-                        if !waiting {
+                        // A phone that won't start says it's in standby again
+                        let refused = std::mem::replace(&mut starting, armed && feed.control.start_camera());
+                        if starting {
+                            open.report_waiting(&tr("Starting the camera on the iPhone"));
+                        } else if !waiting || refused {
                             open.report_waiting(&tr("Start the camera in LensLink"));
                         }
                         progress = None;
@@ -76,6 +83,7 @@ impl LensLinkFeed {
                 }
                 Message::Config { usable } if hello => {
                     if usable {
+                        feed.control.camera_runs();
                         feed.usable = true;
                         return Ok(feed);
                     }

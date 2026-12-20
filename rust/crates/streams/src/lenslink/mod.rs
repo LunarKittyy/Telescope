@@ -142,6 +142,9 @@ pub struct LensLinkPlugin {
     /// The phones on USB cables.
     cable: Cabled,
     watch_usb: bool,
+    /// The source whose picture is in Telescope's own virtual camera, and whether an app is using that.
+    in_camera: String,
+    watched: bool,
 }
 
 impl LensLinkPlugin {
@@ -149,7 +152,7 @@ impl LensLinkPlugin {
     pub fn new(dev: Option<Target>) -> Self {
         Self {
             added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default(), controls: Mutex::default(),
-            cable: Cabled::new(KIND, Cables::default()), watch_usb: true,
+            cable: Cabled::new(KIND, Cables::default()), watch_usb: true, in_camera: String::new(), watched: false,
         }
     }
 
@@ -237,6 +240,13 @@ impl LensLinkPlugin {
                 icon: "video".into(),
             })
             .collect()
+    }
+
+    /// The on-air light of the phone an app is watching.
+    fn light_up(&self) {
+        for (source_id, control) in locked(&self.controls).iter() {
+            control.set_on_air(self.watched && *source_id == self.in_camera);
+        }
     }
 
     fn announce(&mut self, host: &mut dyn Host) {
@@ -397,11 +407,21 @@ impl Plugin for LensLinkPlugin {
             Event::SourceAddressEntered { kind, address, .. } if kind == KIND => self.add_typed(host, address),
             Event::FoundSourceAdded { source_id } => self.add_found(host, source_id),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
+            Event::CameraOpened { source_id, slot: 0, .. } => {
+                self.in_camera = source_id.clone();
+                self.light_up();
+            }
+            Event::CameraWatched { watched } => {
+                self.watched = *watched;
+                self.light_up();
+            }
             _ => {}
         }
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        self.watched = false;
+        self.light_up();
         self.watching = None;
         self.cable.stop(host);
         self.added.withdraw(host);
@@ -534,13 +554,17 @@ impl StreamSource for LensLinkSource {
         true
     }
 
+    fn stopped(&self) {
+        self.control.stop_camera();
+    }
+
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         self.open_feed_stoppable(&OpenStop::default())
     }
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic, &self.control));
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic, &self.control, self.target == Target::Usb));
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
         }

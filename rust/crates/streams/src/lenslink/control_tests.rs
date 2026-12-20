@@ -36,8 +36,14 @@ fn picture(state: &Value) -> Vec<u8> {
     [packet(1, false, HELLO), packet(8, false, state.to_string().as_bytes()), packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()
 }
 
-/// The next CONTROL command, whose header is checked byte for byte.
+/// The next CONTROL command after the greeting each connection starts with.
 fn command(socket: &mut TcpStream) -> Value {
+    let command = any_command(socket);
+    if command["cmd"] == "identify" { any_command(socket) } else { command }
+}
+
+/// The next CONTROL command, whose header is checked byte for byte.
+fn any_command(socket: &mut TcpStream) -> Value {
     let mut header = [0; 20];
     socket.read_exact(&mut header).unwrap();
     assert_eq!(&header[..8], b"OBSC\x01\x07\0\0");
@@ -233,4 +239,60 @@ fn a_write_that_doesnt_get_through_closes_the_connection() {
     assert!(socket.writer().write_all(&vec![0; 64 << 20], Instant::now() + Duration::from_millis(200)).is_err());
     assert!(started.elapsed() < Duration::from_secs(1));
     assert!(socket.read_until(&mut [0], None).is_err(), "the reader hears of it");
+}
+
+fn hello(extra: &str) -> Vec<u8> {
+    packet(1, false, format!(r#"{{"app":"LensLink","protocol":1,"kind":"camera"{extra}}}"#).as_bytes())
+}
+
+#[test]
+fn start_and_stop_reach_the_phones_camera_and_its_light() {
+    let (source, peer) = peer(move |mut socket| {
+        // Not armed: nothing but the greeting comes until it is
+        socket.write_all(&hello(r#","standby":true,"armed":false"#)).unwrap();
+        let greeting = any_command(&mut socket);
+        assert_eq!((&greeting["cmd"], &greeting["obs"], &greeting["transport"]), (&json!("identify"), &json!(""), &json!("lan")));
+        assert!(greeting["host"].as_str().is_some_and(|host| !host.contains('.')));
+        assert_eq!(any_command(&mut socket), json!({"cmd": "tally", "program": true, "preview": false, "sync": "off"}));
+        socket.write_all(&hello(r#","standby":true,"armed":true"#)).unwrap();
+        assert_eq!(any_command(&mut socket), json!({"cmd": "start_stream"}));
+        socket.write_all(&picture(&full())).unwrap();
+        assert_eq!(any_command(&mut socket)["program"], false);
+        assert_eq!(any_command(&mut socket), json!({"cmd": "stop_stream"}));
+    });
+    source.prepare(true);
+    source.control.set_on_air(true);
+    let feed = source.open_feed().unwrap().1;
+    source.control.set_on_air(false);
+    source.stopped();
+    drop(feed);
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_camera_started_on_the_phone_is_left_on_and_a_refusal_says_what_to_do() {
+    let (source, running) = peer(move |mut socket| {
+        socket.write_all(&picture(&full())).unwrap();
+        assert_eq!(any_command(&mut socket)["cmd"], "identify");
+        assert_eq!(socket.read(&mut [0]).unwrap_or(0), 0, "a command");
+    });
+    source.prepare(true);
+    let feed = source.open_feed().unwrap().1;
+    thread::sleep(Duration::from_millis(100));
+    source.stopped();
+    drop(feed);
+    running.join().unwrap();
+
+    let (source, refusing) = peer(move |mut socket| {
+        socket.write_all(&hello(r#","standby":true"#)).unwrap();
+        assert_eq!(command(&mut socket)["cmd"], "start_stream");
+        socket.write_all(&hello(r#","standby":true"#)).unwrap();
+        thread::sleep(Duration::from_millis(100));
+    });
+    source.prepare(true);
+    let said = Arc::new(Mutex::new(Vec::new()));
+    let hears = said.clone();
+    assert!(source.open_feed_stoppable(&OpenStop::with_waiting(move |text| locked(&hears).push(text.to_string()))).is_err());
+    assert_eq!(*locked(&said), ["Starting the camera on the iPhone", "Start the camera in LensLink"]);
+    refusing.join().unwrap();
 }

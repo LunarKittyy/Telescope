@@ -5908,6 +5908,9 @@ msgstr "शुरू हो रहा है"
 msgid "Starting Telescope…"
 msgstr "Telescope शुरू हो रहा है…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "फ़ोन का कैमरा शुरू हो रहा है..."
 

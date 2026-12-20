@@ -14,6 +14,8 @@ use telescope_core::source::ControlClient;
 const SEND_TIME: Duration = Duration::from_secs(3);
 /// Between two commands, so a dragged slider sends its newest value and not each one on the way.
 const PACE: Duration = Duration::from_millis(20);
+/// The most a Stop waits for its command to go out.
+const STOP_TIME: Duration = Duration::from_millis(100);
 /// The settings sent at the start are in the phone's state by then.
 const SETTLE: Duration = Duration::from_millis(1500);
 /// How long after a command a change in what it sets is still its doing.
@@ -41,6 +43,14 @@ struct Inner {
     sent: BTreeMap<&'static str, Instant>,
     /// Groups frozen where auto had them: the values that come back are the phone's.
     held: Vec<&'static str>,
+    /// The next armed standby phone is asked to start its camera, once per Start.
+    start: bool,
+    /// Its camera runs because we asked, so a Stop here turns it off again.
+    started: bool,
+    /// An app is using the virtual camera this phone's picture goes to.
+    on_air: bool,
+    /// The writer is in the middle of a command.
+    sending: bool,
     watcher: Option<Watcher>,
     /// Whether the watcher has had a whole state.
     told: bool,
@@ -95,6 +105,40 @@ impl Connection {
             self.control.changed.notify_all();
         }
     }
+}
+
+impl Connection {
+    /// Says who is calling, and whether the phone is on air: it forgets both with each connection.
+    pub(super) fn greet(&self, usb: bool) {
+        let host = telescope_core::redact::host_name().unwrap_or_default();
+        let host = telescope_core::names::clean_name(host.split('.').next().unwrap_or(""));
+        self.send(json!({"cmd": "identify", "host": host, "obs": "", "transport": if usb { "usb" } else { "lan" }}));
+        let on_air = self.control.lock().on_air;
+        if on_air {
+            self.send(tally(true));
+        }
+    }
+
+    /// Asks a phone in standby to start its camera, if a Start is still waiting for that.
+    pub(super) fn start_camera(&self) -> bool {
+        let mut inner = self.control.lock();
+        let start = std::mem::take(&mut inner.start);
+        inner.started |= start;
+        drop(inner);
+        if start {
+            self.send(json!({"cmd": "start_stream"}));
+        }
+        start
+    }
+
+    /// The phone streams. Stopped there later, it isn't started from here again.
+    pub(super) fn camera_runs(&self) {
+        self.control.lock().start = false;
+    }
+}
+
+fn tally(on_air: bool) -> Value {
+    json!({"cmd": "tally", "program": on_air, "preview": false, "sync": "off"})
 }
 
 /// What a body is about; a newer one of the same kind replaces one still waiting. None for what LensLink has no command for.
@@ -286,6 +330,28 @@ impl Control {
         inner.queue.clear();
         inner.held.clear();
         inner.sent.clear();
+        (inner.start, inner.started) = (true, false);
+    }
+
+    /// Turns the phone's camera off if it was turned on from here. The connection ends right after this, so the command gets a moment to go out.
+    pub(super) fn stop_camera(&self) {
+        let mut inner = self.lock();
+        inner.start = false;
+        if !std::mem::take(&mut inner.started) || !inner.connected {
+            return;
+        }
+        inner.first.push_back(json!({"cmd": "stop_stream"}));
+        self.changed.notify_all();
+        let _ = self.changed.wait_timeout_while(inner, STOP_TIME, |i| i.connected && (i.sending || !i.first.is_empty()));
+    }
+
+    pub(super) fn set_on_air(&self, on_air: bool) {
+        let mut inner = self.lock();
+        if std::mem::replace(&mut inner.on_air, on_air) != on_air && inner.connected {
+            inner.first.push_back(tally(on_air));
+            drop(inner);
+            self.changed.notify_all();
+        }
     }
 
     /// Follows a new connection, which gets the settings again once its state is known.
@@ -293,6 +359,7 @@ impl Control {
         let mut inner = self.lock();
         inner.connection += 1;
         inner.connected = true;
+        inner.sending = false;
         inner.now = None;
         inner.first.clear();
         inner.held.clear();
@@ -316,6 +383,8 @@ impl Control {
                             return;
                         }
                     }
+                    self.lock().sending = false;
+                    self.changed.notify_all();
                     std::thread::sleep(PACE);
                 }
                 Step::Tell(watcher, state, whole) => watcher(state, whole),
@@ -331,6 +400,7 @@ impl Control {
                 return None;
             }
             if let Some(command) = inner.first.pop_front() {
+                inner.sending = true;
                 return Some(Step::Send(vec![command]));
             }
             while let Some((_, body)) = inner.now.is_some().then(|| inner.queue.pop_front()).flatten() {
@@ -348,6 +418,7 @@ impl Control {
                         inner.held.push(group);
                     }
                 }
+                inner.sending = true;
                 return Some(Step::Send(commands));
             }
             let now = Instant::now();

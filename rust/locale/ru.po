@@ -5922,6 +5922,9 @@ msgstr "Запуск"
 msgid "Starting Telescope…"
 msgstr "Запуск Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "Запуск камеры телефона..."
 

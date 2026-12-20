@@ -5894,6 +5894,9 @@ msgstr "正在启动"
 msgid "Starting Telescope…"
 msgstr "正在启动 Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "正在启动手机相机..."
 
