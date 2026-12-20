@@ -108,6 +108,10 @@ msgstr "修飾キー単体ではショートカットに設定できません。
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "より新しいTelescopeが既にインストールされています。このTelescopeは変更されません。スタート メニューからインストール済みのTelescopeを開いてください。"
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr ""
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "一方のスマートフォンのISO感度範囲の上限/下限に達したか、2台のスマートフォンで共通のシャッター速度がありません。可能な限り近い値でマッチングされました。"
 
@@ -227,6 +231,10 @@ msgstr "ソースの追加、名前の変更、非表示、削除ができます
 
 msgid "Added"
 msgstr "追加済み"
+
+#, python-brace-format
+msgid "Added as {name}"
+msgstr ""
 
 msgid "Added plugins"
 msgstr "追加されたプラグイン"
@@ -1287,6 +1295,10 @@ msgstr "アップデートを確認できませんでした。"
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "アップデートを確認できませんでした。インターネット接続を確認してください。"
 
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "Couldn't copy adb from there."
 msgstr "そこからadbをコピーできませんでした。"
 
@@ -2189,6 +2201,9 @@ msgstr "顔でフレーミング"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "約{mb} MBの空き容量ができます。オプションのプラグインをオンにすると、ファイルが再度ダウンロードされます。"
 
+msgid "From now on it connects by itself when you plug it in."
+msgstr ""
+
 msgid "From the camera"
 msgstr "カメラから"
 
@@ -2622,6 +2637,9 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
+msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgstr ""
+
 msgid "Image"
 msgstr "画質"
 
@@ -2790,6 +2808,9 @@ msgstr "JPEG画質はカメラ側で設定されます"
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "プレビュー上のフォーカス ピーキング、ゼブラ、フォルス カラー、スコープ、フレーミング ガイド、水準器で、フォーカス、露出、フレーミング、水平を確認します。"
+
+msgid "Just one more step"
+msgstr ""
 
 msgid "Keep loud sounds from clipping"
 msgstr "大音量による音割れを防ぎます"
@@ -3027,6 +3048,9 @@ msgstr "構図を決めるための補助線です。"
 msgid "Link"
 msgstr "リンク"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr ""
+
 msgid "Listed every setting"
 msgstr "すべての設定を一覧表示"
 
@@ -3113,6 +3137,9 @@ msgstr "Telescopeの新しいバージョンを確認します。"
 
 msgid "Look for a new version once a day"
 msgstr "1日1回新バージョンを確認する"
+
+msgid "Looking for phones…"
+msgstr ""
 
 msgid "Looks fine"
 msgstr "良好"
@@ -3740,6 +3767,9 @@ msgstr "「{text}」に一致するものはありません。単語数を減ら
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "変更の必要はありません。「自動」による以前の変更は元に戻されました。"
 
+msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgstr ""
+
 msgid "Nothing to remove"
 msgstr "削除するものはありません"
 
@@ -3878,6 +3908,9 @@ msgstr "カメラをオフにしてマイクのみのストリーミングを継
 msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "露出の「自動」のときのみ使われます。"
 
@@ -3920,6 +3953,10 @@ msgstr "原稿を表示するにはスマートフォンでTelescopeを開いて
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone}でTelescopeを開き、アプリを画面に表示したままにしてください。スマートフォンはこのコンピューターと同じネットワーク上にあるか、USBケーブルで接続されている必要があります。"
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "サインイン時にTelescopeを開く"
@@ -4153,6 +4190,9 @@ msgstr "スマートフォンのストリームが必要です。"
 msgid "Phone with Telescope"
 msgstr "Telescope搭載スマートフォン"
 
+msgid "Phone with Telescope over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
 msgstr "Telescope搭載スマートフォン · {ip}"
@@ -4258,6 +4298,9 @@ msgstr "ストリーミングするスマートフォンのカメラを選んで
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "複数のスマートフォンが接続されている場合に、アプリをインストールするスマートフォンを選択します"
 
+msgid "Pick your phone."
+msgstr ""
+
 msgid "Picked"
 msgstr "抽出色"
 
@@ -4323,6 +4366,9 @@ msgstr "もう一度接続して追加してください"
 
 msgid "Plug it in, or pick another camera."
 msgstr "接続するか、別のカメラを選択してください。"
+
+msgid "Plug your phone in and unlock it."
+msgstr ""
 
 msgid "Plugged in"
 msgstr "USB接続中"
@@ -6473,6 +6519,10 @@ msgstr "起動時に--actionに必要なキーを設定ファイルに書き込�
 msgid "Telescope didn't answer in time."
 msgstr "Telescopeが時間内に応答しませんでした。"
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr ""
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescopeはリクエストを認識できませんでした。実行中のTelescopeは古いバージョンですか？--actionを使用するにはTelescopeをアップデートしてください。"
 
@@ -6515,6 +6565,18 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone}のTelescopeが、応答前に終了しました。"
 
 #, python-brace-format
+msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "Telescope ran into a problem while starting and has to close.\n"
 "\n"
@@ -6542,6 +6604,9 @@ msgstr "このユーザーのTelescopeコマンドから送信されたもので
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescopeはデフォルト状態で起動したため、ペアリング済みのスマートフォンを再度ペアリングする必要があります。"
 
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescopeがストリーミングを停止しました"
 
@@ -6556,6 +6621,10 @@ msgstr "Telescopeはインストールされましたが、フォルダーが想
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescopeはシステム全体にインストールされているため、パッケージ マネージャーなど、インストールしたときと同じ方法でアップデートしてください。"
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr ""
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7418,6 +7487,14 @@ msgstr "このコンピューター"
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr "このコンピューターでは、TelescopeがadbなしでUSBケーブルを使えるよう設定済みです。セットアップは不要です。"
 
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "このコンピューターで映像接続を設定できませんでした。"
 
@@ -7607,6 +7684,9 @@ msgstr "タイミング"
 msgid "Tint"
 msgstr "色合い"
 
+msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgstr ""
+
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
 msgstr "複数のカメラを同時にストリーミングするため、Telescopeは仮想カメラ（{names}）を追加します。"
@@ -7793,6 +7873,9 @@ msgstr "adbがインストールされるまでUSBは使用できません"
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "adbがインストールされるまでUSBは使用できません（「ソースを追加」から取得できます）"
 
+msgid "USB debugging can stay off"
+msgstr ""
+
 msgid "USB link"
 msgstr "USB接続"
 
@@ -7852,6 +7935,10 @@ msgstr "アンロード中..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr "仮想カメラをアンロードし、起動時にそれらを読み込むファイルと、USB接続を削除します。"
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "ロック解除"
@@ -7983,6 +8070,9 @@ msgstr "手持ちのadbを使用…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "ストリーミング中、ブラウザーのマイクをこのコンピューターで使用します。他のアプリには「{name}」として表示されます。"
 
+msgid "Use the cable"
+msgstr ""
+
 msgid "Use the camera's own ISO."
 msgstr "このカメラ自身のISOを使います。"
 
@@ -8004,6 +8094,10 @@ msgstr "選んだサイズを使う"
 
 msgid "Use zoom"
 msgstr "ズームを使う"
+
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr ""
 
 msgid "Using adb"
 msgstr "adb使用中"
@@ -8165,6 +8259,9 @@ msgstr "スマートフォンのカメラを待機中... ({seconds}秒)"
 
 msgid "Waiting for the picture"
 msgstr "映像を待っています"
+
+msgid "Waiting for your password…"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8971,6 +9068,9 @@ msgstr "ニュートラル"
 msgid "next"
 msgstr "次へ"
 
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr ""
+
 msgid "no phone plugged in over USB"
 msgstr "USB接続されているスマートフォンがありません"
 
@@ -9569,6 +9669,10 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone}のバッテリー残量は{level}%です。"
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} declined."
 msgstr "{phone}が拒否しました。"
 
@@ -9585,8 +9689,20 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone}で「ローカルのみ」がオンになっています。USB経由でペアリングするか、コードをスキャンしてください。"
 
 #, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone}の温度は{temp}°Cです"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9607,6 +9723,10 @@ msgstr "{phone}のストリーミングが停止しました"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone}は{seconds}秒後に、新しいペアリング要求を受け付けます。"
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

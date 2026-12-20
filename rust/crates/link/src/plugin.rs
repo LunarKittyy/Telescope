@@ -6,6 +6,7 @@ use telescope_core::source::BROWSER_SOURCE;
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
+use crate::cable_pair;
 use crate::firewall;
 use crate::net_pair;
 use crate::connection::{self, fix_actions, outdated_action, problem_text, route_text, status_line,
@@ -16,11 +17,11 @@ use crate::shared::{Shared, StartProblem, POST_CHANGED, POST_PRESENCE, POST_STAR
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
-use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
+use telescope_core::link::{CablePhone, FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
                            UsbHello};
 use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED, V4L2_PHONE_DEV};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
@@ -64,6 +65,14 @@ const P_USB_LOOK: &str = "usb_look";
 const P_FIREWALL: &str = "firewall";
 const P_FIREWALL_ALLOWED: &str = "firewall_allowed";
 const T_FIREWALL: &str = "firewall";
+/// The cable step's tick, its answers, and the cable's own look next to T_LOOK's.
+const T_CABLE: &str = "cable";
+const CABLE_MS: u64 = 1000;
+const P_CABLE_ACCESS: &str = "cable_access";
+const P_CABLE_SET_UP: &str = "cable_set_up";
+const P_CABLE_PHONES: &str = "cable_phones";
+const P_CABLE_NEWS: &str = "cable_news";
+const P_CABLE_LOOK: &str = "cable_look";
 /// How long the phone's step waits for a pairing before it names a firewall it can't read the rules of (ufw).
 const FIREWALL_WAIT_MS: u64 = 15_000;
 
@@ -213,6 +222,14 @@ pub struct ConnectionPlugin {
     net_asked: Arc<std::sync::Mutex<HashMap<u64, Arc<dyn NetworkPairing>>>>,
     net_tries: u64,
     usb_auto: UsbAuto,
+    /// Linux: the cable step while it's open, a look at the cable under way for it and one for the remembered phones.
+    cable: Option<cable_pair::Flow>,
+    cable_listing: bool,
+    cable_looking: bool,
+    /// The phone the "Use it over the cable?" banner is about, while it's up.
+    cable_question: Option<(CablePhone, Issue)>,
+    /// A phone that paired over the cable, and which cable, until it's saved.
+    cable_paired: Option<(String, String)>,
     /// What the firewall check reads and runs.
     firewall_sys: Arc<dyn firewall::System + Send + Sync>,
 }
@@ -232,6 +249,7 @@ impl ConnectionPlugin {
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
             found_phones: Vec::new(), net_flow: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
+            cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None,
             firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
         }
     }
@@ -841,6 +859,7 @@ impl ConnectionPlugin {
         for offer in offers {
             self.take_usb_paired(host, &offer);
         }
+        self.look_at_cable();
         if self.usb_auto.looking || !self.adb_available {
             return;
         }
@@ -890,6 +909,8 @@ impl ConnectionPlugin {
                 "unauthorized" => UsbRow::Unauthorized,
                 "device" if auto.settled.contains(&serial) => UsbRow::Removed,
                 "device" if hello.as_ref().is_some_and(|h| h.outdated) => UsbRow::Outdated,
+                // The cable step has this one
+                "device" if self.cable.as_ref().and_then(|c| c.busy_with()) == Some(serial.as_str()) => continue,
                 "device" if hello.as_ref().is_some_and(|h| h.pairable) => {
                     wanted.push(serial.clone());
                     UsbRow::Pairing
@@ -1093,11 +1114,267 @@ impl ConnectionPlugin {
         }
     }
 
+    // ── The direct cable link (Linux) ─────────────────────────────────────
+
+    /// Keeps the link told which phones may be asked for it by themselves, asks those that are plugged in, and hears which saved
+    /// phones answered on which cable.
+    fn look_at_cable(&mut self) {
+        if self.cable_looking || !self.link.has_cable_link() {
+            return;
+        }
+        self.cable_looking = true;
+        let link = self.link.clone();
+        let (serials, curious) = {
+            let c = self.conn();
+            (c.cables_to_ask(), c.phones.iter().any(|p| !c.usb_serials.contains_key(&p.id)) || self.cable_question.is_some())
+        };
+        self.spawn(P_CABLE_LOOK, move || {
+            link.remember_cables(serials);
+            link.offer_cables();
+            json!({"learned": link.learned_cables(), "phones": if curious { link.cable_phones() } else { Vec::new() }})
+        });
+    }
+
+    fn on_cable_look(&mut self, host: &mut dyn Host, data: &Value) {
+        self.cable_looking = false;
+        let learned: Vec<(String, String)> = serde_json::from_value(data["learned"].clone()).unwrap_or_default();
+        for (pid, serial) in learned {
+            self.learn_cable(host, &pid, &serial);
+        }
+        let phones: Vec<CablePhone> = serde_json::from_value(data["phones"].clone()).unwrap_or_default();
+        self.ask_about_cable(host, &phones);
+    }
+
+    fn learn_cable(&mut self, host: &mut dyn Host, pid: &str, serial: &str) {
+        if self.conn().learn_usb_serial(pid, serial) {
+            host.schedule_save();
+        }
+    }
+
+    /// A phone paired over Wi-Fi that shows up on the cable: whether it's that one is the person's to say, once.
+    fn ask_about_cable(&mut self, host: &mut dyn Host, phones: &[CablePhone]) {
+        if let Some((asked, issue)) = self.cable_question.clone() {
+            // Unplugged again, or linked meanwhile
+            let known = self.conn().usb_serials.values().any(|s| *s == asked.serial);
+            if known || !phones.iter().any(|p| p.serial == asked.serial) {
+                host.clear_issue(Some("usb_phone"), Some(&issue));
+                self.cable_question = None;
+            }
+            return;
+        }
+        // One adb reaches gets the link through adb's own check
+        let by_adb: HashSet<&str> = self.usb_auto.ids.keys().map(String::as_str).collect();
+        let strangers: Vec<CablePhone> = phones.iter().filter(|p| !by_adb.contains(p.serial.as_str())).cloned().collect();
+        let found = self.conn().phone_to_ask_about(&strangers).map(|(p, name)| (p.clone(), name));
+        let Some((phone, name)) = found.filter(|_| !self.add_open) else { return };
+        let issue = Issue {
+            title: tr("Use {phone} over the cable?").field("phone", &name),
+            text: tr("A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on.").field("phone", &name),
+            actions: vec![IssueAction { label: tr("Use the cable"), does: IssueDoes::Plugin { id: "usb_phone:yes".into() } }],
+            kind: "info".into(), details: String::new(), tell_dismiss: true,
+        };
+        host.show_issue("usb_phone", issue.clone());
+        self.conn().usb_asked.push(phone.serial.clone());
+        host.schedule_save();
+        self.cable_question = Some((phone, issue));
+    }
+
+    /// Add a source on the cable step. wanted: a phone picked already.
+    fn open_cable(&mut self, host: &mut dyn Host, wanted: Option<CablePhone>) {
+        self.end_pairing(host);
+        self.add_kind = cable_pair::KIND.into();
+        self.cable = Some(cable_pair::Flow::new(wanted));
+        self.render_add(host, true);
+        self.ask_cable_access();
+        self.list_cables();
+        host.schedule(CABLE_MS, T_CABLE);
+    }
+
+    fn ask_cable_access(&self) {
+        let link = self.link.clone();
+        self.spawn(P_CABLE_ACCESS, move || json!(link.cable_access()));
+    }
+
+    fn list_cables(&mut self) {
+        if !self.cable_listing {
+            self.cable_listing = true;
+            let link = self.link.clone();
+            self.spawn(P_CABLE_PHONES, move || json!(link.cable_phones()));
+        }
+    }
+
+    fn cable_tick(&mut self, host: &mut dyn Host) {
+        if self.cable.as_ref().is_none_or(|c| c.done()) {
+            return;
+        }
+        host.schedule(CABLE_MS, T_CABLE);
+        self.list_cables();
+        // The wait's second line comes with time
+        if self.cable.as_ref().is_some_and(|c| matches!(c.stage, cable_pair::Stage::Linking { .. })) {
+            self.render_add(host, self.add_open);
+        }
+    }
+
+    fn on_cable_access(&mut self, host: &mut dyn Host, data: &Value) {
+        let access = serde_json::from_value(data.clone()).ok().flatten();
+        let Some(flow) = self.cable.as_mut() else { return };
+        let wanted = flow.allowed(access).then(|| flow.picked.clone()).flatten();
+        self.render_add(host, self.add_open);
+        if let Some(phone) = wanted {
+            self.pick_cable(host, &phone.serial);
+        }
+    }
+
+    fn on_cable_phones(&mut self, host: &mut dyn Host, data: &Value) {
+        self.cable_listing = false;
+        let phones: Vec<CablePhone> = serde_json::from_value(data.clone()).unwrap_or_default();
+        let Some(flow) = self.cable.as_mut() else { return };
+        // Picked from the banner, before the list was in
+        let wanted = flow.picked.clone().filter(|p| flow.try_id == 0 && flow.stage == cable_pair::Stage::Pick && phones.contains(p));
+        if flow.found(phones) {
+            self.render_add(host, self.add_open);
+        }
+        if let Some(phone) = wanted {
+            self.pick_cable(host, &phone.serial);
+        }
+    }
+
+    /// Set up, clicked: the same action as the USB link row in Settings.
+    fn set_up_cable(&mut self, host: &mut dyn Host) {
+        let Some(outputs) = self.outputs.clone() else { return };
+        if self.cable.as_mut().is_some_and(|c| c.set_up()) {
+            self.render_add(host, self.add_open);
+            self.spawn(P_CABLE_SET_UP, move || json!(outputs.set_up(SetupAction::UsbRule { on: true }, &|_| {})));
+        }
+    }
+
+    fn on_cable_set_up(&mut self, host: &mut dyn Host, data: &Value) {
+        let Ok(result) = serde_json::from_value::<SetupResult>(data.clone()) else { return };
+        let Some(flow) = self.cable.as_mut() else { return };
+        if flow.was_set_up(result) {
+            self.ask_cable_access();
+        }
+        self.render_add(host, self.add_open);
+    }
+
+    fn pick_cable(&mut self, host: &mut dyn Host, serial: &str) {
+        let now = self.now();
+        let Some(flow) = self.cable.as_mut() else { return };
+        if !flow.pick(serial, now) {
+            return;
+        }
+        let (try_id, end) = (flow.try_id, flow.end.clone());
+        let job = {
+            let c = self.conn();
+            cable_pair::Job { serial: serial.to_string(), saved: c.phones.clone(), computer_id: c.computer_id.clone(), computer_name: c.computer_name.clone(),
+                              end, pace: if cfg!(test) { Duration::from_millis(2) } else { Duration::from_secs(1) } }
+        };
+        self.render_add(host, self.add_open);
+        let (link, poster) = (self.link.clone(), self.poster.clone());
+        std::thread::spawn(move || {
+            cable_pair::run(&*link, &job, &|news| {
+                if let Some(poster) = &poster {
+                    poster.post(P_CABLE_NEWS, json!({"try": try_id, "news": news}));
+                }
+            });
+        });
+    }
+
+    fn on_cable_news(&mut self, host: &mut dyn Host, data: &Value) {
+        let Ok(news) = serde_json::from_value::<cable_pair::News>(data["news"].clone()) else { return };
+        let now = self.now();
+        let Some(flow) = self.cable.as_mut() else { return };
+        let next = flow.news(data["try"].as_u64().unwrap_or_default(), news, now);
+        let serial = flow.picked.as_ref().map(|p| p.serial.clone()).unwrap_or_default();
+        self.render_add(host, self.add_open);
+        match next {
+            cable_pair::Next::Nothing => {}
+            cable_pair::Next::End => self.stop_cable_try(),
+            cable_pair::Next::Use(pid) => {
+                self.allow_the_cable(host);
+                self.cable_is_known(host, &pid, &serial);
+                self.select(host, Some(&pid), false, true);
+                self.check_status(host);
+            }
+            cable_pair::Next::Save(phone) => {
+                log::info!("Paired with {} over the cable", phone.name);
+                self.allow_the_cable(host);
+                self.cable_paired = Some((phone.id.clone(), serial));
+                self.phone_paired(host, phone);
+            }
+        }
+    }
+
+    /// Connect via on Wi-Fi only would leave the phone just picked on the cable unused.
+    fn allow_the_cable(&mut self, host: &mut dyn Host) {
+        if self.conn().route_pref == RoutePreference::Wifi {
+            self.set_route_preference(host, RoutePreference::Auto);
+        }
+    }
+
+    /// This saved phone answered on this cable, so the link may keep it.
+    fn cable_is_known(&mut self, host: &mut dyn Host, pid: &str, serial: &str) {
+        self.learn_cable(host, pid, serial);
+        self.link.remember_cables(self.conn().cables_to_ask());
+    }
+
+    /// Codes match, clicked on the cable step.
+    fn confirm_cable(&mut self, host: &mut dyn Host) {
+        let Some(flow) = self.cable.as_mut() else { return };
+        if !flow.confirmed() {
+            return;
+        }
+        let asked = flow.end.asked.lock().unwrap().clone();
+        self.render_add(host, self.add_open);
+        if let Some(asked) = asked {
+            std::thread::spawn(move || asked.confirm());
+        }
+    }
+
+    fn retry_cable(&mut self, host: &mut dyn Host) {
+        let Some(flow) = self.cable.as_mut() else { return };
+        if flow.stage == cable_pair::Stage::SeatOnly {
+            return self.ask_cable_access();
+        }
+        match flow.again() {
+            Some(serial) => self.pick_cable(host, &serial),
+            None => self.render_add(host, self.add_open),
+        }
+    }
+
+    /// The try ended here: its thread stops, and a request still up on the phone goes.
+    fn stop_cable_try(&self) {
+        let Some(flow) = &self.cable else { return };
+        flow.end.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(asked) = flow.end.asked.lock().unwrap().take() {
+            std::thread::spawn(move || asked.cancel());
+        }
+    }
+
+    /// The cable step closed. A phone that wasn't paired goes back to its usual USB mode.
+    fn end_cable(&mut self) {
+        let Some(flow) = self.cable.take() else { return };
+        if flow.done() {
+            return;
+        }
+        flow.end.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let asked = flow.end.asked.lock().unwrap().take();
+        if let Some(phone) = flow.picked.filter(|_| flow.try_id > 0) {
+            let link = self.link.clone();
+            std::thread::spawn(move || {
+                if let Some(asked) = asked {
+                    asked.cancel();
+                }
+                link.unlink_cable(&phone.serial);
+            });
+        }
+    }
+
     // ── Phones ────────────────────────────────────────────────────────────
 
     /// Add a source, on its list of kinds. Nothing is offered to a phone until the phone's step is picked.
     pub fn open_add_source(&mut self, host: &mut dyn Host) {
-        if self.add.is_some() || self.net_flow.is_some() {
+        if self.add.is_some() || self.net_flow.is_some() || self.cable.is_some() {
             self.end_pairing(host);
         }
         self.add_kind.clear();
@@ -1107,6 +1384,7 @@ impl ConnectionPlugin {
     /// Add a source on the phone's step, with the pairing code and the USB line.
     pub fn open_add_phone(&mut self, host: &mut dyn Host) {
         self.link.presence_hint();
+        self.end_cable();
         self.add_kind = "phone".into();
         if self.add.is_some() {
             self.render_add(host, true);
@@ -1236,6 +1514,8 @@ impl ConnectionPlugin {
             // A button stands in for Python's link, which Slint's Text can't show
             add.usb_text = without_links(&tr("adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."));
             add.usb_action = tr("Get adb from Google");
+        } else if self.link.has_cable_link() {
+            add.usb_text = tr("To pair over USB, click Back and pick Phone with Telescope over USB.");
         } else {
             add.usb_text = tr("adb is required for USB but isn't installed. Wi-Fi works without it.");
         }
@@ -1256,6 +1536,9 @@ impl ConnectionPlugin {
     /// address field. A new kind that needs only an address is just another plugin's offer.
     fn add_kinds(&self) -> Vec<Value> {
         let mut kinds = vec![json!({"id": "phone", "title": tr("Phone with Telescope"), "sub": "Android", "icon": "phone"})];
+        if self.link.has_cable_link() {
+            kinds.push(json!({"id": cable_pair::KIND, "title": tr("Phone with Telescope over USB"), "sub": tr("USB debugging can stay off"), "icon": "usb"}));
+        }
         if self.sources.iter().any(|s| s.id == BROWSER_SOURCE) {
             kinds.push(json!({"id": BROWSER_SOURCE, "title": tr("Browser camera"), "sub": tr("Any device with a browser"), "icon": "wifi"}));
         }
@@ -1290,6 +1573,32 @@ impl ConnectionPlugin {
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
+        put("step-command", json!(""));
+        if let Some(flow) = self.cable.as_ref().filter(|_| self.add_kind == cable_pair::KIND) {
+            let view = flow.view(self.now());
+            let saved = |serial: &str| {
+                let c = self.conn();
+                c.usb_serials.iter().find(|(_, s)| *s == serial).and_then(|(id, _)| c.phone(Some(id))).map(|p| tr("Added as {name}").field("name", &p.name))
+            };
+            let rows: Vec<Value> = view.rows.iter()
+                .map(|p| json!({"id": p.serial, "name": p.name, "sub": saved(&p.serial).unwrap_or_default(), "icon": "phone", "add-label": ""})).collect();
+            put("kind", json!(cable_pair::KIND));
+            put("title", json!(view.title));
+            put("kinds", json!(self.add_kinds()));
+            put("qr-size", json!(0));
+            put("paired", json!(!view.done.is_empty()));
+            put("result-text", json!(view.done));
+            put("code", json!(view.code));
+            put("pair-status", json!(view.status));
+            put("pair-status-kind", json!(view.kind));
+            put("how-to", json!(view.hint));
+            put("confirm", json!(view.confirm));
+            put("retry", json!(view.retry));
+            put("step-plugged", json!(rows));
+            put("step-command", json!(view.command));
+            put("usb-action", json!(if view.set_up { tr("Set up") } else { String::new() }));
+            return m;
+        }
         if let Some(flow) = self.net_flow.as_ref().filter(|_| self.add_kind == "phone-network") {
             let view = flow.view();
             let paired = flow.step == net_pair::Step::Paired;
@@ -1369,6 +1678,7 @@ impl ConnectionPlugin {
     fn kind_picked(&mut self, host: &mut dyn Host, kind: &str) {
         match kind {
             "phone" => self.open_add_phone(host),
+            cable_pair::KIND if self.link.has_cable_link() => self.open_cable(host, None),
             BROWSER_SOURCE => {
                 self.close_add(host);
                 self.conn().add_source(BROWSER_SOURCE);
@@ -1546,6 +1856,8 @@ impl ConnectionPlugin {
     /// Withdraws the pairing offer (taking in a phone that paired a moment before) and stops watching for a cable.
     fn end_pairing(&mut self, host: &mut dyn Host) {
         self.cancel_network();
+        self.end_cable();
+        host.cancel_schedule(T_CABLE);
         // Revoke the offer, then take in a phone that paired a moment before: it saved its token already
         if let Some(offer) = self.add.take().and_then(|add| add.offer.clone()) {
             offer.revoke();
@@ -1659,6 +1971,9 @@ impl ConnectionPlugin {
             }
             None => self.conn().on_phone_paired(phone, |id| host.is_streaming_from(Some(id))),
         };
+        if let Some((_, serial)) = self.cable_paired.take().filter(|(id, _)| *id == pid) {
+            self.cable_is_known(host, &pid, &serial);
+        }
         self.sync_presence();
         let shown = host.focused_source_id().or_else(|| self.conn().selected_id.clone());
         if shown.is_none() || shown.as_deref() == Some(pid.as_str()) || !host.is_streaming_from(shown.as_deref()) {
@@ -1886,6 +2201,11 @@ impl ConnectionPlugin {
             P_NET_ASKED => self.on_net_asked(host, data),
             P_NET_ANSWER => self.on_net_answer(host, data),
             P_USB_LOOK => self.on_usb_look(host, data),
+            P_CABLE_LOOK => self.on_cable_look(host, data),
+            P_CABLE_ACCESS => self.on_cable_access(host, data),
+            P_CABLE_PHONES => self.on_cable_phones(host, data),
+            P_CABLE_SET_UP => self.on_cable_set_up(host, data),
+            P_CABLE_NEWS => self.on_cable_news(host, data),
             P_FIREWALL => {
                 if let Some(add) = self.add.as_mut() {
                     add.firewall = serde_json::from_value(data.clone()).ok().flatten();
@@ -1942,6 +2262,7 @@ impl ConnectionPlugin {
                 self.look(host);
             }
             T_PAIR_POLL => self.poll_pairing(host),
+            T_CABLE => self.cable_tick(host),
             T_FIREWALL => self.firewall_tick(host),
             T_PAIR_USB if self.add.as_ref().is_some_and(|a| a.paired.is_none() && a.offer.is_some()) => {
                 host.schedule(PAIR_USB_POLL.as_millis() as u64, T_PAIR_USB);
@@ -2190,6 +2511,7 @@ impl Plugin for ConnectionPlugin {
     fn shutdown(&mut self, _host: &mut dyn Host) {
         self.add = None;
         self.cancel_network();
+        self.stop_cable_try();
         for (_, old) in self.usb_auto.offers.drain() {
             old.offer.revoke();
         }
@@ -2441,6 +2763,10 @@ impl Plugin for ConnectionPlugin {
                 self.set_route_preference(host, route_of_index(i));
             }
             ("card", "add-closed") | ("sources", "add-closed") => self.close_add(host),
+            ("card", "pick") | ("sources", "pick") if self.add_kind == cable_pair::KIND => self.pick_cable(host, &s(0)),
+            ("card", "usb-action-clicked") | ("sources", "usb-action-clicked") if self.add_kind == cable_pair::KIND => self.set_up_cable(host),
+            ("card", "add-confirm") | ("sources", "add-confirm") if self.add_kind == cable_pair::KIND => self.confirm_cable(host),
+            ("card", "add-retry") | ("sources", "add-retry") if self.add_kind == cable_pair::KIND => self.retry_cable(host),
             ("card", "pick") | ("sources", "pick") => self.pick_usb(host, &s(0)),
             ("card", "usb-action-clicked") | ("sources", "usb-action-clicked") => self.get_adb(host),
             ("card", "firewall-clicked") | ("sources", "firewall-clicked") => self.allow_through_firewall(host),
@@ -2516,6 +2842,10 @@ impl Plugin for ConnectionPlugin {
             (_, "add_phone") => self.open_add_phone(host),
             (_, "update") => self.update_action(host),
             (_, "switch_auto") => self.set_route_preference(host, RoutePreference::Auto),
+            ("usb_phone", "usb_phone:yes") => {
+                let wanted = self.cable_question.take().map(|(phone, _)| phone);
+                self.open_cable(host, wanted);
+            }
             ("same_phone", "same_phone:yes") => self.answer_same_phone(host, true),
             ("same_phone", "same_phone:no") | ("same_phone", "dismiss") => self.answer_same_phone(host, false),
             (_, id) if id.starts_with("route:") => {
@@ -2630,6 +2960,10 @@ impl crate::service::LinkService {
         ConnectionPlugin::new(self.clone(), self.shared())
     }
 }
+
+#[cfg(test)]
+#[path = "cable_tests.rs"]
+mod cable_tests;
 
 #[cfg(test)]
 #[path = "add_phone_tests.rs"]

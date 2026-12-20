@@ -108,6 +108,10 @@ msgstr "Tombol pengubah tidak dapat menjadi pintasan sendirian. Tambahkan tombol
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "Versi Telescope yang lebih baru sudah terinstal. Salinan ini dibiarkan tidak berubah. Buka Telescope yang terinstal dari menu Mulai."
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr ""
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "Rentang ISO salah satu ponsel habis atau kedua ponsel tidak memiliki kecepatan shutter yang sama. Hasil pencocokan sedekat mungkin yang dicapai."
 
@@ -227,6 +231,10 @@ msgstr "Tambahkan, ganti nama, sembunyikan, atau hapus sumber Anda."
 
 msgid "Added"
 msgstr "Ditambahkan"
+
+#, python-brace-format
+msgid "Added as {name}"
+msgstr ""
 
 msgid "Added plugins"
 msgstr "Plugin yang ditambahkan"
@@ -1287,6 +1295,10 @@ msgstr "Tidak dapat memeriksa pembaruan."
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "Tidak dapat memeriksa pembaruan. Periksa koneksi internet."
 
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "Couldn't copy adb from there."
 msgstr "Tidak dapat menyalin adb dari sana."
 
@@ -2189,6 +2201,9 @@ msgstr "Pembingkaian wajah"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "Mengosongkan sekitar {mb} MB. Mengaktifkan plugin opsional akan mengunduh file kembali."
 
+msgid "From now on it connects by itself when you plug it in."
+msgstr ""
+
 msgid "From the camera"
 msgstr "Dari kamera"
 
@@ -2622,6 +2637,9 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
+msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgstr ""
+
 msgid "Image"
 msgstr "Olah gambar"
 
@@ -2790,6 +2808,9 @@ msgstr "Kualitas JPEG diatur oleh kamera"
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "Nilai fokus, eksposur, pembingkaian, dan cakrawala lurus dengan focus peaking, zebra, false colour, scope, panduan pembingkaian, serta perata di pratinjau."
+
+msgid "Just one more step"
+msgstr ""
 
 msgid "Keep loud sounds from clipping"
 msgstr "Cegah suara keras dari kliping"
@@ -3027,6 +3048,9 @@ msgstr "Garis bantu untuk membingkai bidikan."
 msgid "Link"
 msgstr "Tautan"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr ""
+
 msgid "Listed every setting"
 msgstr "Melihat semua pengaturan"
 
@@ -3113,6 +3137,9 @@ msgstr "Cari versi baru Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Periksa versi baru sekali sehari"
+
+msgid "Looking for phones…"
+msgstr ""
 
 msgid "Looks fine"
 msgstr "Sudah bagus"
@@ -3740,6 +3767,9 @@ msgstr "Tidak ada yang cocok dengan “{text}”. Coba gunakan lebih sedikit kat
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Tidak ada yang perlu diubah. Perubahan sebelumnya oleh Otomatis telah dihapus."
 
+msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgstr ""
+
 msgid "Nothing to remove"
 msgstr "Tidak ada yang perlu dihapus"
 
@@ -3878,6 +3908,9 @@ msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikr
 msgid "Only needed when the status isn't Ready."
 msgstr "Hanya diperlukan saat statusnya bukan Siap."
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "Hanya dipakai pada Eksposur otomatis."
 
@@ -3920,6 +3953,10 @@ msgstr "Buka Telescope di ponsel untuk melihat naskah."
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "Buka Telescope di {phone} dan biarkan aplikasi tetap terbuka di layar. Ponsel harus berada di jaringan yang sama dengan komputer ini, atau terhubung dengan kabel USB."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "Buka Telescope saat saya masuk"
@@ -4153,6 +4190,9 @@ msgstr "Stream ponsel diperlukan."
 msgid "Phone with Telescope"
 msgstr "Ponsel dengan Telescope"
 
+msgid "Phone with Telescope over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
 msgstr "Ponsel dengan Telescope · {ip}"
@@ -4258,6 +4298,9 @@ msgstr "Pilih kamera ponsel mana yang akan di-streaming."
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Pilih ponsel mana yang menerima aplikasi saat lebih dari satu ponsel terhubung"
 
+msgid "Pick your phone."
+msgstr ""
+
 msgid "Picked"
 msgstr "Dipilih"
 
@@ -4323,6 +4366,9 @@ msgstr "Colokkan lagi untuk menambahkannya"
 
 msgid "Plug it in, or pick another camera."
 msgstr "Sambungkan, atau pilih kamera lain."
+
+msgid "Plug your phone in and unlock it."
+msgstr ""
 
 msgid "Plugged in"
 msgstr "Tercolok"
@@ -6473,6 +6519,10 @@ msgstr "Telescope tidak dapat menulis kunci yang dibutuhkan --action di sebelah 
 msgid "Telescope didn't answer in time."
 msgstr "Telescope tidak merespons tepat waktu."
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr ""
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope tidak memahami permintaan tersebut. Apakah Telescope yang berjalan adalah versi yang lebih lama? Perbarui Telescope untuk menggunakan --action."
 
@@ -6515,6 +6565,18 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope di {phone} ditutup sebelum sempat menjawab."
 
 #, python-brace-format
+msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "Telescope ran into a problem while starting and has to close.\n"
 "\n"
@@ -6542,6 +6604,9 @@ msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescop
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope dimulai dengan pengaturan default dan ponsel tersanding perlu disandingkan kembali."
 
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope menghentikan streaming"
 
@@ -6556,6 +6621,10 @@ msgstr "Telescope telah diinstal tetapi foldernya tidak berada di lokasi yang di
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescope dipasang untuk seluruh sistem, jadi perbaruilah dengan cara Anda memasangnya, misalnya lewat pengelola paket Anda."
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr ""
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7418,6 +7487,14 @@ msgstr "Komputer ini"
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr "Komputer ini sudah memungkinkan Telescope memakai kabel USB tanpa adb, tidak ada yang perlu disiapkan."
 
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Komputer ini tidak dapat menyiapkan koneksi video."
 
@@ -7607,6 +7684,9 @@ msgstr "Waktu"
 msgid "Tint"
 msgstr "Corak"
 
+msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgstr ""
+
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
 msgstr "Untuk streaming beberapa kamera secara bersamaan, Telescope menambahkan lebih banyak kamera virtual ({names})."
@@ -7793,6 +7873,9 @@ msgstr "USB tidak dapat digunakan hingga adb diinstal"
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "USB belum bisa dipakai sebelum adb terinstal (Tambahkan sumber bisa mendapatkannya)"
 
+msgid "USB debugging can stay off"
+msgstr ""
+
 msgid "USB link"
 msgstr "Koneksi USB"
 
@@ -7852,6 +7935,10 @@ msgstr "Membongkar..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr "Membongkar kamera virtual dan menghapus berkas yang memuatnya saat startup dan koneksi USB."
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Tidak terkunci"
@@ -7983,6 +8070,9 @@ msgstr "Gunakan adb saya sendiri…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "Gunakan mikrofon browser di komputer ini saat streaming. Aplikasi akan mencantumkannya sebagai “{name}”."
 
+msgid "Use the cable"
+msgstr ""
+
 msgid "Use the camera's own ISO."
 msgstr "Pakai ISO kamera sendiri."
 
@@ -8004,6 +8094,10 @@ msgstr "Pakai ukuran yang saya pilih"
 
 msgid "Use zoom"
 msgstr "Pakai zoom"
+
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr ""
 
 msgid "Using adb"
 msgstr "Memakai adb"
@@ -8165,6 +8259,9 @@ msgstr "Menunggu kamera ponsel... ({seconds} dtk)"
 
 msgid "Waiting for the picture"
 msgstr "Menunggu gambar"
+
+msgid "Waiting for your password…"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8971,6 +9068,9 @@ msgstr "netral"
 msgid "next"
 msgstr "berikutnya"
 
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr ""
+
 msgid "no phone plugged in over USB"
 msgstr "tidak ada ponsel yang terhubung melalui USB"
 
@@ -9569,6 +9669,10 @@ msgid "{phone} battery is at {level}%."
 msgstr "Baterai {phone} berada di tingkat {level}%."
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} declined."
 msgstr "{phone} menolak."
 
@@ -9585,8 +9689,20 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} mengaktifkan Hanya lokal. Sandingkan lewat USB atau pindai kodenya."
 
 #, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "Suhu {phone} {temp} °C"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9607,6 +9723,10 @@ msgstr "{phone} berhenti streaming"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} bisa menerima permintaan baru lagi dalam {seconds} dtk."
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

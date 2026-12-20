@@ -34,7 +34,37 @@ struct SceneLink {
     cable: &'static [(&'static str, &'static str)],
     /// A phone on the network, by its name.
     found: Option<&'static str>,
+    /// Linux's direct cable link, and how far Add a source gets with it.
+    aoa: Option<CableScene>,
 }
+
+/// How a phone on the cable without USB debugging goes in Add a source.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum CableScene {
+    /// The computer isn't set up: the step, its password question up, and no way to ask.
+    SetUp,
+    SetUpAsking,
+    SetUpFailed,
+    NoPhones,
+    Pick,
+    /// The phone asks whether to open Telescope, for a moment and for a while.
+    Opening,
+    OpeningSlow,
+    NotInFront,
+    Code,
+    Accept,
+    Declined,
+    NotOpened,
+    OldApp,
+    Done,
+}
+
+const CABLE_SCENES: [(&str, CableScene); 14] = {
+    use CableScene::*;
+    [("cable-set-up", SetUp), ("cable-set-up-asking", SetUpAsking), ("cable-set-up-failed", SetUpFailed), ("cable-no-phones", NoPhones),
+     ("cable-pick", Pick), ("cable-opening", Opening), ("cable-opening-slow", OpeningSlow), ("cable-not-in-front", NotInFront), ("cable-code", Code),
+     ("cable-accept", Accept), ("cable-declined", Declined), ("cable-not-opened", NotOpened), ("cable-old-app", OldApp), ("cable-done", Done)]
+};
 
 /// translation_scenes_connection.pairing_dialog's Server: a fixed payload, and nobody ever pairs.
 struct SceneOffer {
@@ -108,7 +138,41 @@ impl Link for SceneLink {
     }
     fn ask_to_pair(&self, phone: &FoundPhone, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
         // The name says how it goes
-        if phone.name == "Pixel 8" { Ok(Arc::new(SceneAsked)) } else { Err(PairRefused::Unavailable) }
+        if phone.name == "Pixel 8" { Ok(Arc::new(SceneAsked(None))) } else { Err(PairRefused::Unavailable) }
+    }
+    fn has_cable_link(&self) -> bool {
+        self.aoa.is_some()
+    }
+    fn cable_access(&self) -> Option<telescope_core::link::CableAccess> {
+        use telescope_core::link::CableAccess::{Allowed, NoRule};
+        self.aoa.map(|scene| if matches!(scene, CableScene::SetUp | CableScene::SetUpAsking | CableScene::SetUpFailed) { NoRule } else { Allowed })
+    }
+    fn cable_phones(&self) -> Vec<telescope_core::link::CablePhone> {
+        let phone = |i: u32, name: &str| telescope_core::link::CablePhone { serial: format!("{USB_SERIAL}{i}"), name: name.into() };
+        if self.aoa == Some(CableScene::NoPhones) { Vec::new() } else { vec![phone(1, "Fairphone 5"), phone(0, "Google Pixel 8")] }
+    }
+    fn link_cable(&self, _serial: &str, _pairing: bool, _give_up: Arc<std::sync::atomic::AtomicBool>) -> Result<(), telescope_core::link::CableRefused> {
+        match self.aoa {
+            Some(CableScene::Opening | CableScene::OpeningSlow) => loop {
+                std::thread::park();
+            },
+            Some(CableScene::NotOpened) => Err(telescope_core::link::CableRefused::NoAnswer),
+            _ => Ok(()),
+        }
+    }
+    fn usb_hello(&self, _serial: &str) -> Option<telescope_core::link::UsbHello> {
+        self.aoa.map(|scene| telescope_core::link::UsbHello {
+            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32), outdated: false,
+            pairs_over_cable: scene != CableScene::OldApp, protocol: telescope_link::session_client::SESSION_PROTOCOL,
+        })
+    }
+    fn ask_over_cable(&self, _serial: &str, _hello: &telescope_core::link::UsbHello, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
+        let phone = PairedPhone { id: "phone-1".into(), name: "Pixel 8".into(), token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: "ab".repeat(32) };
+        Ok(Arc::new(SceneAsked(match self.aoa {
+            Some(CableScene::Declined) => Some(PairAnswer::Declined),
+            Some(CableScene::Done) => Some(PairAnswer::Accepted { phone }),
+            _ => None,
+        })))
     }
     fn stills(&self) -> Option<Arc<dyn telescope_core::link::PhoneStills>> {
         self.stills.then(|| Arc::new(ScenePhoneStills) as Arc<dyn telescope_core::link::PhoneStills>)
@@ -118,8 +182,8 @@ impl Link for SceneLink {
     }
 }
 
-/// A pair request the phone shows its code for and never answers.
-struct SceneAsked;
+/// A pair request the phone shows its code for, and what it answers a moment later (None: nothing).
+struct SceneAsked(Option<PairAnswer>);
 
 impl NetworkPairing for SceneAsked {
     fn code(&self) -> String {
@@ -129,8 +193,14 @@ impl NetworkPairing for SceneAsked {
         true
     }
     fn wait(&self) -> PairAnswer {
-        loop {
-            std::thread::park();
+        match &self.0 {
+            Some(answer) => {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                answer.clone()
+            }
+            None => loop {
+                std::thread::park();
+            },
         }
     }
     fn cancel(&self) {}
@@ -153,6 +223,32 @@ impl Outputs for SceneOutputs {
     }
     fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
         Err("no virtual camera in scenes".into())
+    }
+}
+
+/// A computer whose USB link isn't set up: the password question stays up (asks), or there's no way to show one.
+struct RuleOutputs {
+    asks: bool,
+}
+
+impl Outputs for RuleOutputs {
+    fn slots(&self) -> Vec<Slot> {
+        Vec::new()
+    }
+    fn formats(&self) -> Vec<PixelFormat> {
+        Vec::new()
+    }
+    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        Err("no virtual camera in scenes".into())
+    }
+    fn set_up(&self, _action: telescope_core::output::SetupAction, _progress: &dyn Fn(&str)) -> telescope_core::output::SetupResult {
+        if self.asks {
+            loop {
+                std::thread::park();
+            }
+        }
+        telescope_core::output::SetupResult { ok: false, message: tr(telescope_outputs::linux_setup::NO_PROMPT),
+            command: Some(format!("echo '{}' | sudo tee {} > /dev/null && sudo udevadm control --reload-rules", telescope_core::accessory::RULE, telescope_core::accessory::RULE_PATH)) }
     }
 }
 
@@ -523,6 +619,8 @@ struct Changes {
     vcam_status: Option<fn() -> telescope_core::output::SetupStatus>,
     /// The firewall that keeps phones out (the firewall line in Add a source).
     firewall: SceneFirewall,
+    /// Whether the password question for the USB link comes up and stays, or can't (Add a source's cable step).
+    rule_asks: bool,
     /// How getting adb goes (the USB line in Add a source).
     download: Download,
 }
@@ -605,7 +703,8 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
-                    .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))),
+                    .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))
+                    .with_outputs(Arc::new(RuleOutputs { asks: changes.rule_asks }))),
                 Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
                 Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)
                     // A documentation address for where an SRT or RTMP app sends to
@@ -806,7 +905,7 @@ impl Backend for NoUpdates {
 }
 
 fn quiet() -> SceneLink {
-    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false, cable: &[], found: None }
+    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None }
 }
 
 fn res(status: PhoneStatus, route: Option<&str>, note: Option<UsbNote>) -> Resolution {
@@ -871,7 +970,7 @@ fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
 }
 
 fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
-    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false, cable: &[], found: None }
+    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false, cable: &[], found: None, aoa: None }
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
@@ -972,6 +1071,36 @@ fn phone_step(step: PhoneStep, small: bool) -> Setup {
     setup
 }
 
+/// Add a source on its cable step.
+fn cable_step(scene: CableScene, small: bool) -> Setup {
+    let mut setup = add_phone(false, true);
+    let link = SceneLink { aoa: Some(scene), ..phone_link(false, true, false) };
+    setup.services = Some(services_with(link, Changes { rule_asks: scene == CableScene::SetUpAsking, ..Changes::default() }));
+    if small {
+        (setup.page, setup.width, setup.height) = (Page::WindowTop, SMALLEST.0, SMALLEST.1);
+    }
+    setup.then = Some(Box::new(move |w| {
+        use CableScene::*;
+        w.call_ui("connection", "card", "add-source");
+        w.call_ui_with("connection", "card", "add-kind-picked", &[json!(telescope_link::cable_pair::KIND)]);
+        wait(w, 300);
+        match scene {
+            SetUpAsking | SetUpFailed => w.call_ui("connection", "card", "usb-action-clicked"),
+            SetUp | NoPhones | Pick => true,
+            _ => w.call_ui_with("connection", "card", "pick", &[json!(format!("{USB_SERIAL}0"))]),
+        };
+        wait(w, 300);
+        if matches!(scene, Accept | Done) {
+            w.call_ui("connection", "card", "add-confirm");
+        }
+        if scene == OpeningSlow {
+            wait(w, 11_000);
+        }
+        wait(w, 600);
+    }));
+    setup
+}
+
 /// Pairing a phone found on the network from the Sources tab: its code up, or the phone not taking the request.
 fn found_phone(name: &'static str, small: bool) -> Setup {
     let mut setup = add_phone(true, true);
@@ -998,9 +1127,16 @@ fn add_source_kinds() -> Setup {
     setup
 }
 
+/// The list of kinds on Linux, where a phone can be added with nothing but its cable.
+fn cable_kinds() -> Setup {
+    let mut setup = add_source_kinds();
+    setup.services = Some(services(SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) }));
+    setup
+}
+
 /// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add a source.
 fn adb_licence() -> Setup {
-    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false, cable: &[], found: None };
+    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None };
     let mut setup = add_phone(false, true);
     setup.services = Some(services(link));
     setup.then = Some(Box::new(|w| {
@@ -1225,7 +1361,7 @@ pub fn all() -> Vec<Scene> {
     for (id, answer, route, adb, windows) in card_states() {
         scenes.push(Scene::new(format!("connection-{id}"), move || {
             telescope_link::platform::set_windows(windows.then_some(true));
-            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false, cable: &[], found: None };
+            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None };
             Setup::window(Some(services(link)), with_route(main_window_config(true), route), WIDTH_THREE_COL, 700.0)
         }));
     }
@@ -1247,8 +1383,10 @@ pub fn all() -> Vec<Scene> {
     }));
     scenes.push(Scene::new("dialog-add-phone-done", || add_phone_pairing(true, true, true)));
     scenes.push(Scene::new("dialog-adb-licence", adb_licence));
+    scenes.push(Scene::new("cable-kinds", cable_kinds));
     for (small, suffix) in [(false, ""), (true, "-small")] {
         scenes.extend(PHONE_STEPS.iter().map(|&step| Scene::new(format!("{}{suffix}", step.id), move || phone_step(step, small))));
+        scenes.extend(CABLE_SCENES.iter().map(|&(id, scene)| Scene::new(format!("{id}{suffix}"), move || cable_step(scene, small))));
         for (id, name) in [("pair-found-code", "Pixel 8"), ("pair-found-refused", "Pixel 9")] {
             scenes.push(Scene::new(format!("{id}{suffix}"), move || found_phone(name, small)));
         }
@@ -1524,7 +1662,7 @@ fn setup_clip_scenes() -> Vec<Scene> {
             if stream {
                 config["plugin_configs"]["onboarding"] = json!({"streamed": true});
             }
-            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None } } else { quiet() };
+            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None } } else { quiet() };
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
                 if phone {
                     w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
