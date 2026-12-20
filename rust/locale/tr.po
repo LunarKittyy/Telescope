@@ -1605,6 +1605,9 @@ msgstr "Cihaz"
 msgid "Device camera"
 msgstr "Cihaz kamerası"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Tanılama"
 
@@ -4041,6 +4044,9 @@ msgstr "Eşleştirildi."
 
 msgid "Pairing code"
 msgstr "Eşleştirme kodu"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Eşleştirme gerekli"

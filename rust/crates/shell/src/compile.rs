@@ -30,6 +30,8 @@ pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &
         known.insert(Path::new(ROOT).join(path), translate(&text));
     }
     let known = Rc::new(known);
+    // The made-up document has texts of its own (the Settings rail, the top bar)
+    let doc = &translate(doc);
     // A plugin may use Slint's own widgets, which need the style's std-widgets-impl and can't have the kit's menus in its place: that
     // window keeps Slint's menus. A file only the loader reads shows it by failing, or by a panic for the widgets that are built in
     let stock = doc.contains("std-widgets") || known.values().any(|text| text.contains("std-widgets"));
@@ -107,6 +109,15 @@ pub fn spin_on<F: std::future::Future>(f: F) -> F::Output {
 mod tests {
     use super::*;
     use telescope_core::testing::scratch_dir;
+
+    #[test]
+    fn the_made_up_document_is_translated_too() {
+        telescope_core::i18n::set_translator(|m| (m == "Search settings").then(|| "Suchen".to_string()));
+        let doc = r#"export component Probe inherits Window { out property <string> says: @tr("Search settings"); }"#;
+        let ui = compile("probe.slint", doc, Vec::new(), "Probe").unwrap().create().unwrap();
+        assert_eq!(ui.get_property("says").unwrap(), slint_interpreter::Value::String("Suchen".into()));
+        telescope_core::i18n::set_translator(|_| None);
+    }
 
     /// Two plugin folders, as a plugin's card file would see them.
     fn folders() -> (PathBuf, PathBuf) {

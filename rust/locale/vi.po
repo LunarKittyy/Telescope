@@ -1602,6 +1602,9 @@ msgstr "Thiết bị"
 msgid "Device camera"
 msgstr "Camera thiết bị"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Chẩn đoán"
 
@@ -4032,6 +4035,9 @@ msgstr "Đã ghép đôi."
 
 msgid "Pairing code"
 msgstr "Mã ghép đôi"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Yêu cầu ghép đôi"

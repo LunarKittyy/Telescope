@@ -1596,6 +1596,9 @@ msgstr ""
 msgid "Device camera"
 msgstr ""
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr ""
 
@@ -4031,6 +4034,9 @@ msgid "Paired."
 msgstr ""
 
 msgid "Pairing code"
+msgstr ""
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr ""
 
 msgid "Pairing required"

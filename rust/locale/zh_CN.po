@@ -1602,6 +1602,9 @@ msgstr "设备"
 msgid "Device camera"
 msgstr "设备相机"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "诊断信息"
 
@@ -4032,6 +4035,9 @@ msgstr "已配对。"
 
 msgid "Pairing code"
 msgstr "配对码"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "需要配对"

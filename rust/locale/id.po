@@ -1602,6 +1602,9 @@ msgstr "Perangkat"
 msgid "Device camera"
 msgstr "Kamera perangkat"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Diagnostik"
 
@@ -4032,6 +4035,9 @@ msgstr "Tersanding."
 
 msgid "Pairing code"
 msgstr "Kode penyandingan"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Penyandingan diperlukan"

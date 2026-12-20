@@ -1608,6 +1608,9 @@ msgstr "Urządzenie"
 msgid "Device camera"
 msgstr "Kamera urządzenia"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Diagnostyka"
 
@@ -4050,6 +4053,9 @@ msgstr "Sparowano."
 
 msgid "Pairing code"
 msgstr "Kod parowania"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Wymagane parowanie"

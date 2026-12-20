@@ -254,9 +254,9 @@ export component CardOrderDialog inherits Rectangle {
                         Button { text: @tr("Done"); dialog: true; role: "primary"; clicked => { frame.leave(); } }
                     }
                     bar-space := Rectangle {
-                        height: root.bar-room * Theme.u(27);
+                        height: root.bar-room * bar.height;
                         clip: true;
-                        RestartBar {
+                        bar := RestartBar {
                             width: parent.width;
                             amount: root.bar-room;
                             open: root.pending;

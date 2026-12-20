@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
-use telescope_core::i18n::{tr, tr_ctx};
+use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
                            UsbHello};
 use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED, V4L2_PHONE_DEV};
@@ -2153,8 +2153,8 @@ impl Plugin for ConnectionPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
             name: NAME.into(),
-            title: "Devices and connection".into(),
-            about: "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB.".into(),
+            title: n_("Devices and connection").into(),
+            about: n_("Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB.").into(),
             category: "sources".into(),
             icon: "connection".into(),
             pinned: true,

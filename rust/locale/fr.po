@@ -1605,6 +1605,9 @@ msgstr "Appareil"
 msgid "Device camera"
 msgstr "Caméra de l'appareil"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Diagnostic"
 
@@ -4041,6 +4044,9 @@ msgstr "Associé."
 
 msgid "Pairing code"
 msgstr "Code d'association"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Association requise"

@@ -920,7 +920,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
     for t in 0..tabs {
         let footers: Vec<&Piece> = sections.iter().filter(|s| s.tab == t).filter_map(|s| s.footer.as_ref()).collect();
         let footer_h = if Some(t) == plugins_tab {
-            "(64px * footer-fold.lands) + (64px * download-fold.lands)".to_string()
+            "((root.bar-tall + 10px) * footer-fold.lands) + (64px * download-fold.lands)".to_string()
         } else {
             footers.iter().map(|f| format!("({}.preferred-height + 10px)", f.id)).chain(std::iter::once("0px".to_string())).collect::<Vec<_>>().join(" + ")
         };
@@ -939,9 +939,9 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
         out.push_str("    }\n");
         if Some(t) == plugins_tab {
             out.push_str(&format!(
-                "    if footer-fold.lands > 0 && !root.searching && root.current == {t}: RestartBar {{\n        x: 260px;\n        y: root.height - (16px + self.height) * footer-fold.lands;\n        width: min(root.width - 284px, SettingsLayout.content-max);\n        amount: footer-fold.lands;\n        open: root.footer-shown;\n        note: root.footer-note;\n        restart => {{ root.restart(); }}\n        revert => {{ root.revert(); }}\n    }}\n"));
+                "    if footer-fold.lands > 0 && !root.searching && root.current == {t}: RestartBar {{\n        x: 260px;\n        y: root.height - (16px + self.height) * footer-fold.lands;\n        width: min(root.width - 284px, SettingsLayout.content-max);\n        amount: footer-fold.lands;\n        init => {{ root.bar-tall = self.height; }}\n        changed height => {{ root.bar-tall = self.height; }}\n        open: root.footer-shown;\n        note: root.footer-note;\n        restart => {{ root.restart(); }}\n        revert => {{ root.revert(); }}\n    }}\n"));
             out.push_str(&format!(
-                "    if download-fold.lands > 0 && !root.searching && root.current == {t}: DownloadBanner {{\n        x: 260px;\n        y: root.height - 16px - 64px * footer-fold.lands - self.height;\n        width: min(root.width - 284px, SettingsLayout.content-max);\n        amount: download-fold.lands;\n        title: root.download-title;\n        percent: root.download-percent;\n        error: root.download-error;\n        detail: root.download-detail;\n    }}\n"));
+                "    if download-fold.lands > 0 && !root.searching && root.current == {t}: DownloadBanner {{\n        x: 260px;\n        y: root.height - 16px - (root.bar-tall + 10px) * footer-fold.lands - self.height;\n        width: min(root.width - 284px, SettingsLayout.content-max);\n        amount: download-fold.lands;\n        title: root.download-title;\n        percent: root.download-percent;\n        error: root.download-error;\n        detail: root.download-detail;\n    }}\n"));
         }
         let mut below = String::from("root.height - 16px");
         for f in footers.iter().rev() {
@@ -993,6 +993,8 @@ export component TelescopeSettings inherits Window {
     in-out property <int> plugin-filter;
     in property <bool> footer-shown;
     in property <string> footer-note;
+    // How tall the restart bar is, which grows with a long note
+    property <length> bar-tall: Theme.u(27);
     // A pack download's banner (the vision pack's): its name, how far it is (-1: not known) and what went wrong
     in property <bool> download-shown;
     in property <string> download-title;

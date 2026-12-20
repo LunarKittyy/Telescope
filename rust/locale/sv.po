@@ -1604,6 +1604,9 @@ msgstr "Enhet"
 msgid "Device camera"
 msgstr "Enhetskamera"
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr "Diagnostik"
 
@@ -4040,6 +4043,9 @@ msgstr "Parkopplad."
 
 msgid "Pairing code"
 msgstr "Parkopplingskod"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr ""
 
 msgid "Pairing required"
 msgstr "Parkoppling krävs"
