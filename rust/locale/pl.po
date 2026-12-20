@@ -6490,6 +6490,9 @@ msgstr ""
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope może pobrać adb od Google (około {size}) i zapisać je dla Twojego użytkownika. adb to oprogramowanie firmy Google objęte Umową licencyjną Android SDK (<a href=\"{url}\">przeczytaj ją tutaj</a>).<br><br>Połączenie przez Wi-Fi działa bez adb."
 
+msgid "Telescope can get adb from Google for you."
+msgstr ""
+
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope może używać kabla USB bez adb."
 
@@ -7632,8 +7635,8 @@ msgstr "Ten obiektyw robi jedno zdjęcie naraz"
 msgid "This mode sets its own exposure"
 msgstr "Ten tryb ustawia własną ekspozycję"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr "To wymaga adb. Zainstaluj narzędzia platformy Android albo na Windows pobierz adb w oknie Dodaj źródło."
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -11916,6 +11919,9 @@ msgstr "∞"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Ten obiektyw nie ma optycznej stabilizacji"
+
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "To wymaga adb. Zainstaluj narzędzia platformy Android albo na Windows pobierz adb w oknie Dodaj źródło."
 
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "Aplikacja na tym telefonie jest za stara na format Dynamiczny i używa opcji Auto do czasu aktualizacji."

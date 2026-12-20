@@ -6458,6 +6458,9 @@ msgstr ""
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope dapat mengunduh adb dari Google (sekitar {size}) dan menyimpannya untuk pengguna Anda. adb adalah software dari Google dan Lisensi Android SDK mereka berlaku (<a href=\"{url}\">baca di sini</a>).<br><br>Wi-Fi dapat berfungsi tanpa adb."
 
+msgid "Telescope can get adb from Google for you."
+msgstr ""
+
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope bisa memakai kabel USB tanpa adb."
 
@@ -7596,8 +7599,8 @@ msgstr "Lensa ini hanya mengambil satu foto dalam satu waktu"
 msgid "This mode sets its own exposure"
 msgstr "Mode ini mengatur eksposurnya sendiri"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr "Ini memerlukan adb. Instal Android platform-tools, atau di Windows dapatkan adb lewat Tambahkan sumber."
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -11860,6 +11863,9 @@ msgstr "∞"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Lensa ini tidak memiliki stabilisasi optik"
+
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "Ini memerlukan adb. Instal Android platform-tools, atau di Windows dapatkan adb lewat Tambahkan sumber."
 
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "Aplikasi ponsel ini terlalu lama untuk format Dinamis dan menggunakan Otomatis sampai diperbarui."
