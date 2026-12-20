@@ -177,6 +177,9 @@ pub struct UsbHello {
     /// Its app is from before pairing over the cable: it can't tell whether it's in front.
     #[serde(default)]
     pub outdated: bool,
+    /// Its app can carry the session over the direct USB link.
+    #[serde(default)]
+    pub accessory: bool,
 }
 
 /// A presence hint still requires the existing pinned HTTPS readiness check.

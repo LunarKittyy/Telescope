@@ -115,6 +115,25 @@ impl Line {
     }
 }
 
+/// The banner offering the USB link's Set up.
+const USB_OFFER: &str = "usb_offer";
+
+/// What decides whether that banner shows.
+#[derive(Default)]
+struct UsbOffer {
+    /// A paired phone that could use the link is on the cable.
+    plugged: bool,
+    /// The first-run checklist is on screen.
+    checklist: bool,
+    /// The banner has been shown this run.
+    shown: bool,
+    up: bool,
+    /// Its Set up was pressed, so a failure is said there too.
+    pressed: bool,
+    /// Saved: closed, or the USB rule was set up or removed by hand.
+    dismissed: bool,
+}
+
 /// What the cards show (AdvancedSettings' widgets), kept here so a section built later starts the same.
 #[derive(Clone, Debug)]
 pub struct Panel {
@@ -293,6 +312,7 @@ pub struct SetupPlugin {
     extras_request: Option<RequestId>,
     apk_pick: Option<RequestId>,
     adb_pick: Option<RequestId>,
+    usb_offer: UsbOffer,
 }
 
 impl SetupPlugin {
@@ -330,6 +350,7 @@ impl SetupPlugin {
             extras_request: None,
             apk_pick: None,
             adb_pick: None,
+            usb_offer: UsbOffer::default(),
         }
     }
 
@@ -688,6 +709,7 @@ impl SetupPlugin {
     }
 
     pub fn usb_clicked(&mut self, host: &mut dyn Host) {
+        self.usb_answered(host);
         self.panel.usb_enabled = false;
         self.panel.usb = Line::new(tr("Working..."), "status_dim");
         self.panel.usb_detail.clear();
@@ -695,7 +717,52 @@ impl SetupPlugin {
         self.set_up(host, "usb-rule", SetupAction::UsbRule { on });
     }
 
+    /// The person has dealt with the USB link, so it's not offered again.
+    fn usb_answered(&mut self, host: &mut dyn Host) {
+        self.clear_usb_offer(host);
+        if !std::mem::replace(&mut self.usb_offer.dismissed, true) {
+            host.schedule_save();
+        }
+    }
+
+    fn clear_usb_offer(&mut self, host: &mut dyn Host) {
+        self.usb_offer.pressed = false;
+        if std::mem::take(&mut self.usb_offer.up) {
+            host.clear_issue(Some(USB_OFFER), None);
+        }
+    }
+
+    /// Puts the banner up (once a run) or takes it down, by what is known now.
+    fn update_usb_offer(&mut self, host: &mut dyn Host) {
+        let o = &self.usb_offer;
+        let fits = self.linux && o.plugged && !o.checklist && !self.panel.usb_rule
+            && self.panel.usb_access == Some(CableAccess::NoRule) && !host.is_streaming() && !host.is_starting();
+        if fits && !o.shown && !o.dismissed {
+            self.usb_offer.shown = true;
+            self.show_usb_offer(host, tr("Your phone is on the cable. Telescope can use USB directly for less delay."), "",
+                                vec![IssueAction { label: tr("Set up"), does: IssueDoes::Plugin { id: "set-up".into() } }]);
+        } else if !fits && o.up && !o.pressed {
+            self.clear_usb_offer(host);
+        }
+    }
+
+    fn show_usb_offer(&mut self, host: &mut dyn Host, text: String, command: &str, actions: Vec<IssueAction>) {
+        self.usb_offer.up = true;
+        host.show_issue(USB_OFFER, Issue { title: tr("USB link"), text, actions, kind: "warn".into(), details: command.into(), tell_dismiss: true });
+    }
+
+    /// The banner's Set up: the Settings row's button, with how it goes said on the banner.
+    fn set_up_from_offer(&mut self, host: &mut dyn Host) {
+        if self.panel.usb_rule || !self.panel.usb_enabled {
+            return self.usb_answered(host);
+        }
+        self.usb_clicked(host);
+        self.usb_offer.pressed = true;
+        self.show_usb_offer(host, tr("Working..."), "", Vec::new());
+    }
+
     pub fn on_usb_result(&mut self, host: &mut dyn Host, ok: bool, msg: &str, command: &str) {
+        let pressed = self.usb_offer.pressed;
         self.panel.usb_command = command.into();
         if ok {
             self.panel.usb_removed = self.panel.usb_rule;
@@ -705,9 +772,19 @@ impl SetupPlugin {
             self.panel.usb = Line::new(tr("Failed - {message}").field("message", msg), if msg == CANCELLED { "status_dim" } else { "status_err" });
             self.panel.usb_detail = self.panel.usb.text.clone();
         }
+        if pressed && !ok && msg != CANCELLED {
+            let actions = if command.is_empty() { Vec::new() } else {
+                vec![IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }]
+            };
+            self.show_usb_offer(host, self.panel.usb.text.clone(), command, actions);
+            self.usb_offer.pressed = false;
+        } else if pressed {
+            self.clear_usb_offer(host);
+        }
     }
 
     pub fn remove_all_clicked(&mut self, host: &mut dyn Host) {
+        self.usb_answered(host);
         self.panel.all_enabled = false;
         self.panel.all = Line::new(tr("Working..."), "status_dim");
         self.set_up(host, "removed-all", SetupAction::RemoveAll);
@@ -1070,9 +1147,9 @@ impl SetupPlugin {
     /// What each section's Reset leaves alone: every setting the other sections own. Video also keeps the canvas that is applied, since only Apply changes it.
     fn reset_kept(section: &str) -> &'static [&'static str] {
         match section {
-            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language"],
-            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language"],
-            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter"],
+            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
+            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
+            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "usb_offer_dismissed"],
         }
     }
 
@@ -1245,6 +1322,7 @@ impl SetupPlugin {
             "usb-status" => {
                 let flag = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
                 self.show_usb_status(flag("usb_rule"), cable_in(data), flag("loaded") || flag("persisted"));
+                self.update_usb_offer(host);
                 vec!["virtual-camera"]
             }
             "v4l-loaded" | "v4l-unloaded" => {
@@ -1408,6 +1486,21 @@ impl Plugin for SetupPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         self.catch_up(host);
         match event {
+            Event::UsbLinkPhone { plugged } => {
+                self.usb_offer.plugged = *plugged;
+                // The rule and the access are read afresh, and the answer decides
+                if *plugged && self.linux && !self.usb_offer.dismissed && !self.usb_offer.shown {
+                    self.usb_check(host);
+                } else {
+                    self.update_usb_offer(host);
+                }
+            }
+            Event::SetupNeeded { showing } => {
+                self.usb_offer.checklist = *showing;
+                self.update_usb_offer(host);
+            }
+            Event::StreamStartBegan | Event::StreamStarted { .. } => self.clear_usb_offer(host),
+            Event::StreamStopped => self.update_usb_offer(host),
             Event::Posted { owner, token, data } if owner == NAME => {
                 let sections = self.on_posted(host, token, data);
                 self.refresh(host, &sections);
@@ -1438,6 +1531,23 @@ impl Plugin for SetupPlugin {
                         self.refresh(host, &["virtual-camera"]);
                     }
                 }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
+        if key != USB_OFFER {
+            return;
+        }
+        match id {
+            "set-up" => {
+                self.set_up_from_offer(host);
+                self.refresh(host, &["virtual-camera"]);
+            }
+            "dismiss" => {
+                self.usb_offer.up = false;
+                self.usb_answered(host);
             }
             _ => {}
         }
@@ -1585,6 +1695,9 @@ impl Plugin for SetupPlugin {
         if self.hw_choice == Some(false) {
             cfg["hw_decode_chosen"] = json!(true);
         }
+        if self.usb_offer.dismissed {
+            cfg["usb_offer_dismissed"] = json!(true);
+        }
         // Written only once chosen
         if !self.gpu_card.trim().is_empty() {
             cfg["gpu_card"] = json!(self.gpu_card.trim());
@@ -1629,6 +1742,7 @@ impl Plugin for SetupPlugin {
         };
         self.appearance = Appearance::from_json(cfg.get("appearance"));
         self.language = cfg.get("language").and_then(Value::as_str).unwrap_or("").to_string();
+        self.usb_offer.dismissed |= cfg.get("usb_offer_dismissed") == Some(&Value::Bool(true));
         self.pending = true;
         Ok(())
     }
