@@ -2201,7 +2201,7 @@ msgstr "얼굴 기준 프레이밍"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "약 {mb} MB의 공간을 확보해요. 선택 플러그인을 켜면 파일이 다시 다운로드돼요."
 
-msgid "From now on it connects by itself when you plug it in."
+msgid "From now on it connects when you plug it in."
 msgstr ""
 
 msgid "From the camera"
@@ -2637,7 +2637,7 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
-msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
 msgstr ""
 
 msgid "Image"
@@ -3776,7 +3776,7 @@ msgstr "“{text}”와(과) 일치하는 항목이 없어요. 더 적은 단어
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "변경할 내용이 없어요. 이전에 적용된 자동 변경 사항이 제거되었어요."
 
-msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 msgstr ""
 
 msgid "Nothing to remove"

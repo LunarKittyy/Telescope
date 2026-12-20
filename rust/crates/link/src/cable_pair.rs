@@ -409,17 +409,17 @@ impl Flow {
             Stage::SeatOnly => View { kind: "warn", retry: true,
                 status: tr("Only the person signed in at this computer can use a phone over USB. Sign in there and try again."), ..blank },
             Stage::Pick if self.phones.is_empty() => View { status: tr("Plug your phone in and unlock it."),
-                hint: tr("Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."), ..blank },
+                hint: tr("Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."), ..blank },
             Stage::Pick => View { status: tr("Pick your phone."), rows: self.phones.clone(), ..blank },
             Stage::Linking { since } => View {
                 status: tr("Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK.").field("phone", &name),
                 hint: if now - since < SLOW_S { String::new() }
-                    else { tr("If the phone says no app works with this accessory, install Telescope on it first.") },
+                    else { tr("If the phone finds no app for this accessory, install Telescope on it first.") },
                 ..blank
             },
             Stage::OpenApp => View { status: tr("Open Telescope on {phone}.").field("phone", &name), ..blank },
             Stage::Pairing(flow) if flow.step == net_pair::Step::Paired => View { done: tr("Paired with {name}").field("name", &name),
-                hint: tr("From now on it connects by itself when you plug it in."), ..blank },
+                hint: tr("From now on it connects when you plug it in."), ..blank },
             Stage::Pairing(flow) => {
                 let view = flow.view();
                 let status = match &flow.step {
@@ -430,7 +430,7 @@ impl Flow {
                 View { status, kind: view.kind, code: view.code, confirm: view.confirm, retry: view.retry, ..blank }
             }
             Stage::Connected => View { done: tr("{phone} is connected over the cable").field("phone", &name),
-                hint: tr("From now on it connects by itself when you plug it in."), ..blank },
+                hint: tr("From now on it connects when you plug it in."), ..blank },
             Stage::Failed { why, kind, retry } => View { status: why.clone(), kind, retry: *retry, ..blank },
         }
     }

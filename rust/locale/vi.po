@@ -2201,7 +2201,7 @@ msgstr "Căn khung theo khuôn mặt"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "Giải phóng khoảng {mb} MB. Bật một tiện ích bổ sung tùy chọn sẽ tải về lại các tệp."
 
-msgid "From now on it connects by itself when you plug it in."
+msgid "From now on it connects when you plug it in."
 msgstr ""
 
 msgid "From the camera"
@@ -2637,7 +2637,7 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
-msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
 msgstr ""
 
 msgid "Image"
@@ -3776,7 +3776,7 @@ msgstr "Không có kết quả khớp với “{text}”. Hãy thử dùng ít t
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Không cần thay đổi gì. Các thay đổi trước đó của tính năng Tự động đã bị xóa bỏ."
 
-msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 msgstr ""
 
 msgid "Nothing to remove"
