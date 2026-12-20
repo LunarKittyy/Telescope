@@ -161,6 +161,16 @@ export global Theme {
             : group == "extras" ? pick(#a3abbd, #b9bdcc, #a3abbd, #646c7c) : accent
     }
 
+    // What a source comes from in Add a source, one colour each; any other has none
+    public pure function system-hue(system: string) -> color {
+        system == "android" ? (own-hues ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2) : accent)
+            : system == "ios" ? (own-hues ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2) : accent)
+            : system == "browser" ? (own-hues ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2) : accent)
+            : system == "network" ? (own-hues ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2) : accent) : ink
+    }
+    // The soft tile behind such an icon, on a raised row
+    public pure function system-tile(hue: color) -> color { hue.mix(raise, 0.2) }
+
     // The colour a control takes while it rests: the card's colour, quietened
     public pure function muted(hue: color) -> color { contrast ? hue : hue.mix(card, 0.5) }
     // (higher contrast: the full colour) `muted` brought up towards the full colour by t (0 at rest, 1 held), for a colour that eases between the two

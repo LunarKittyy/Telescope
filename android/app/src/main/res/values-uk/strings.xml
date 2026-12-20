@@ -76,7 +76,6 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не створите пару.</string>
     <string name="scan_prompt">Наведіть камеру на код створення пари на комп\'ютері</string>
-    <string name="scan_download_link">Цей код завантажує додаток. Код для створення пари є на комп\'ютері: «Додати джерело», потім «Телефон з Telescope».</string>
     <string name="scan_not_pairing_code">Це не код створення пари Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>

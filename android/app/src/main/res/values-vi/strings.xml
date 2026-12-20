@@ -73,7 +73,6 @@
     <string name="remove_all_title">Gỡ bỏ tất cả máy tính?</string>
     <string name="remove_all_message">Không máy tính nào có thể sử dụng camera của điện thoại này cho đến khi bạn ghép đôi lại.</string>
     <string name="scan_prompt">Hướng camera vào mã ghép đôi trên máy tính của bạn</string>
-    <string name="scan_download_link">Mã này dùng để tải ứng dụng. Mã ghép đôi nằm trên máy tính, trong Thêm nguồn, mục Điện thoại có Telescope.</string>
     <string name="scan_not_pairing_code">Đó không phải là mã ghép đôi Telescope.</string>
     <string name="scan_other_version">Mã này thuộc về một phiên bản Telescope khác. Hãy cập nhật ứng dụng trên máy tính và ứng dụng này lên cùng một phiên bản rồi thử lại.</string>
     <string name="default_computer_name">Máy tính</string>

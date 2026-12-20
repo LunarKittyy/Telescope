@@ -25,7 +25,7 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
 
 1. Install LensLink on the iPhone, open it and start the camera. For Wi-Fi, the phone and the computer have to be on the same network.
-2. In Telescope choose **Add a source** and **iPhone with LensLink**.
+2. In Telescope choose **Add a source**, **iPhone and iPad** and **LensLink**.
 3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Phones found on the network are also listed in **Settings**, **Sources**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
 
@@ -39,7 +39,7 @@ A phone added from the list is found again when its address changes. One added b
 
 1. Plug the iPhone into the computer and tap **Trust** on any prompt.
 2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**. In that stream's **Video** settings set **Codec** to **H.264/AVC** (a new Mobcam stream starts on H.265), then press **Go live**.
-3. In Telescope choose **Add a source** and **iPhone with Moblin**, then press **Add** next to the phone under **Plugged in**.
+3. In Telescope choose **Add a source**, **iPhone and iPad** and **Moblin**, then press **Add** next to the phone under **Plugged in**.
 
 Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`. An added phone carries on when you plug it back in. To hide all of this, switch off **Moblin** in **Settings**, **Plugins**.
 
@@ -64,10 +64,10 @@ Pick **Add a source**, then **Network stream** and the protocol the app or camer
 
 Stream the camera and microphone of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
 
-1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Phone with Telescope** and click **Get adb from Google**
+1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Android** and **Telescope app** and click **Get adb from Google**
 2. On the phone, turn on **USB debugging** in Developer options
 3. Plug the phone in and allow this computer when the phone asks
-4. Pick **Android through scrcpy** in the source picker and press Start
+4. Pick **Android through scrcpy** in the source picker, or **Add a source**, **Android** and **scrcpy**, then press Start
 
 - **Over Wi-Fi** connect the phone with adb first ([how](#over-wi-fi))
 - **Phone, Camera, Resolution and Frame rate** are on the Android through scrcpy card and saved for each phone. Cameras, sizes and frame rates are the ones the phone reports. **Auto** resolution takes 1920×1080 where the camera has it

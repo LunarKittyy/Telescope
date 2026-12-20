@@ -201,8 +201,10 @@ impl LensLinkPlugin {
         }
         SourceKindOffer {
             id: KIND.into(),
-            title: tr("iPhone with LensLink"),
-            sub: tr("The LensLink camera app over Wi-Fi or USB"),
+            title: "LensLink".into(),
+            sub: tr("Over Wi-Fi or USB"),
+            systems: vec!["ios".into()],
+            source: String::new(),
             icon: "video".into(),
             how_to: tr("Install LensLink on the iPhone and start its camera."),
             card_hint: tr("Open LensLink on the iPhone and start the camera."),

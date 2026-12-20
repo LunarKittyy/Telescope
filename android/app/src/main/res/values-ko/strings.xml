@@ -73,7 +73,6 @@
     <string name="remove_all_title">모든 컴퓨터를 제거할까요?</string>
     <string name="remove_all_message">다시 페어링할 때까지 어떤 컴퓨터에서도 이 휴대폰의 카메라를 사용할 수 없어요.</string>
     <string name="scan_prompt">컴퓨터 화면의 페어링 코드를 카메라로 비춰 주세요</string>
-    <string name="scan_download_link">이 코드는 앱을 다운로드하는 용도예요. 페어링 코드는 컴퓨터의 \'소스 추가\' 창에서 \'Telescope 휴대폰\' 항목에 있어요.</string>
     <string name="scan_not_pairing_code">Telescope 페어링 코드가 아니에요.</string>
     <string name="scan_other_version">다른 Telescope 버전의 코드예요. 컴퓨터 앱과 이 앱을 동일한 버전으로 업데이트한 후 다시 시도해 보세요.</string>
     <string name="default_computer_name">컴퓨터</string>

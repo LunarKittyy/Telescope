@@ -73,7 +73,6 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
-    <string name="scan_download_link">そのコードはアプリをダウンロードします。ペアリング用のコードは、コンピューターの「ソースを追加」の「Telescope搭載スマートフォン」にあります。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>

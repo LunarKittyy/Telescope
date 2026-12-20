@@ -76,7 +76,6 @@
     <string name="remove_all_title">Убрать все компьютеры?</string>
     <string name="remove_all_message">Ни один из них не сможет использовать камеру этого телефона, пока ты не свяжешь их снова.</string>
     <string name="scan_prompt">Наведи камеру на код сопряжения на компьютере</string>
-    <string name="scan_download_link">Этот код скачивает приложение. Код для сопряжения есть на компьютере в разделе «Добавить источник», пункт «Телефон с Telescope».</string>
     <string name="scan_not_pairing_code">Это не код сопряжения Telescope.</string>
     <string name="scan_other_version">Этот код от другой версии Telescope. Обнови приложение на компьютере и это приложение до одинаковой версии, затем попробуй снова.</string>
     <string name="default_computer_name">Компьютер</string>

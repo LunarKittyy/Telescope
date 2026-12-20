@@ -350,9 +350,6 @@ msgstr "Bir uygulama kamerayı kullanıyor"
 msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "RTSP, SRT ya da RTMP üzerinden bir uygulama ya da kamera"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
 
@@ -422,6 +419,9 @@ msgstr "Tarayıcısı olan her cihaz"
 
 msgid "Any way"
 msgstr "Her yöne"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "Diyafram"
@@ -2818,6 +2818,9 @@ msgstr "Önizleme üzerindeki odak vurgulama, zebralar, sahte renk, skoplar, kad
 msgid "Just one more step"
 msgstr ""
 
+msgid "Just the cable, no USB debugging"
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "Yüksek seslerin kırpılmasını önle"
 
@@ -3561,6 +3564,12 @@ msgstr "{action} adında bir eylem yok. telescope --list-actions bunları listel
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Bir süredir telefondan yanıt alınamadı, hâlâ bekleniyor... ({seconds}s)"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "Hiçbir uygulama {time} boyunca kamerayı kullanmadı."
@@ -4049,6 +4058,15 @@ msgstr "Görüntünün odakta olan kısımlarının hatlarını belirginleştir.
 msgid "Outputting on {camera}."
 msgstr "{camera} üzerinde çıkış veriliyor."
 
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
+
 msgid "Over time"
 msgstr "Zamanla"
 
@@ -4193,14 +4211,14 @@ msgstr "Telefon mikrofonu"
 msgid "Phone only"
 msgstr "Sadece telefon"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "Telefon yayını gerekiyor."
 
 msgid "Phone with Telescope"
 msgstr "Telescope'lu telefon"
-
-msgid "Phone with Telescope over USB"
-msgstr ""
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
@@ -4575,6 +4593,9 @@ msgstr "RTSP adresi"
 
 msgid "RTSP camera"
 msgstr "RTSP kamerası"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Yarıçap"
@@ -6443,6 +6464,12 @@ msgstr "Telescope - Kaydetme başarısız oldu"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Video Önizlemesi"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope, Google'dan adb'yi indirip (yaklaşık {size}) kullanıcın için kaydedebilir. adb bir Google yazılımıdır ve Android SDK Lisansı geçerlidir (<a href=\"{url}\">buradan oku</a>).<br><br>Wi-Fi, adb olmadan da çalışır."
@@ -6735,14 +6762,8 @@ msgstr "Yapay zeka hiçbir şeyi değiştirmedi."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kamera kartında telefonun kendi Keskinleştirme ve Gürültü azaltma ayarları vardır. İkisini birden kullanmak daha kötü görünür."
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "LensLink kamera uygulaması, Wi-Fi ya da USB üzerinden"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "Sanal kamerayı sağlayan Linux bileşeni"
-
-msgid "The Moblin app over a USB cable"
-msgstr "USB kablosu üzerinden Moblin uygulaması"
 
 msgid "The On Air webhook failed"
 msgstr "Yayında web kancası başarısız oldu"
@@ -7702,7 +7723,7 @@ msgstr "Zamanlama"
 msgid "Tint"
 msgstr "Renk tonu"
 
-msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgid "To pair over USB, click Back and pick Telescope app over USB."
 msgstr ""
 
 #, python-brace-format
@@ -7890,9 +7911,6 @@ msgstr "adb yüklenene kadar USB kullanılamaz"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "adb yüklenene kadar USB kullanılamaz (Kaynak ekle adb'yi edinebilir)"
-
-msgid "USB debugging can stay off"
-msgstr ""
 
 msgid "USB link"
 msgstr "USB bağlantısı"
@@ -8478,6 +8496,9 @@ msgstr "Silme"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Eklentiler bölümünde Bekleme ekranı kapatıldığında, bunun yerine tüm görüntü bulanıklaştırılır."
 
+msgid "With a free app or the browser"
+msgstr ""
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout yakalama olmadan göndericiler kaynak listesinde yok ve Spout yakalama kartı da kayboldu."
 
@@ -8976,6 +8997,9 @@ msgstr "kısayol tuşu kısayollar tuş atama tuşlar bas konuş sesi kapat sess
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "donanım hızlandırma gpu grafik kartı ekran kartı kod çözme daha hızlı işlemci dizüstü hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone and iPad"
+msgstr ""
 
 msgid "iPhone with LensLink"
 msgstr "LensLink'li iPhone"
@@ -9696,7 +9720,7 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} pili %{level} seviyesinde."
 
 #, python-brace-format
-msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
 msgstr ""
 
 #, python-brace-format
@@ -9924,6 +9948,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "Bir AppImage, Python sürümüyle değiştirilemez. {version} sürümünden Telescope-linux.tar.gz dosyasını indir, arşivi aç ve klasördeki start.sh dosyasını çalıştır. Python sürümü Python 3.12 veya daha yenisini gerektirir ve aynı ayarlar klasörünü kullanır."
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT ya da RTMP üzerinden bir uygulama ya da kamera"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "Web kamerasını başka bir uygulama kullanıyor. Orada kapattığında burada başlar."
@@ -11591,6 +11618,12 @@ msgstr "∞"
 
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "Bu işlem başarısız oldu; ayrıntılar Tanılama bilgilerini kopyala seçeneğinde."
+
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "LensLink kamera uygulaması, Wi-Fi ya da USB üzerinden"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "USB kablosu üzerinden Moblin uygulaması"
 
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Yayında webhook'u ulaşmadı"

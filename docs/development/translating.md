@@ -108,7 +108,7 @@ Hand it one file and the notes above. Things worth asking for:
 
 - Translate `todo`'s output in chunks of a hundred entries or so, and paste the result back into the `.po`
 - Keep the app's tone short, plain and friendly, addressed to the person using it. Buttons are verbs ("Add a source", "Start streaming")
-- Use one word for each thing across both apps. "Add a source" and "Phone with Telescope" on the desktop and "Pair a computer" on the phone are names of buttons that the other app's texts refer to
+- Use one word for each thing across both apps. "Add a source" and "Telescope app" on the desktop and "Pair a computer" on the phone are names of buttons that the other app's texts refer to
 - Have a person who speaks the language read through it in the running app before it ships
 
 For bigger runs, [automation/translation](../../automation/translation/README.md) has the setup used for the languages so far, with a glossary per language, prompts and `kit.py` for what's left and for the checks no model needs to do.

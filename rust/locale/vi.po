@@ -350,9 +350,6 @@ msgstr "Một ứng dụng đang dùng camera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Một ứng dụng đang dùng camera hoặc mic đang bật"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "Ứng dụng hoặc camera qua RTSP, SRT hoặc RTMP"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "Một dòng nhỏ tùy chọn dưới tên của bạn, chẳng hạn như chức danh."
 
@@ -422,6 +419,9 @@ msgstr "Mọi thiết bị có trình duyệt"
 
 msgid "Any way"
 msgstr "Mọi hướng"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "Khẩu độ"
@@ -2812,6 +2812,9 @@ msgstr "Đánh giá khả năng lấy nét, độ phơi sáng, căn khung và đ
 msgid "Just one more step"
 msgstr ""
 
+msgid "Just the cable, no USB debugging"
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "Tránh cho âm thanh lớn bị vỡ tiếng"
 
@@ -3552,6 +3555,12 @@ msgstr "Không có hành động nào tên là {action}. Dùng lệnh telescope 
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Chưa nhận được phản hồi từ điện thoại, vẫn đang chờ... ({seconds}s)"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "Không có ứng dụng nào dùng camera trong {time}."
@@ -4040,6 +4049,15 @@ msgstr "Viền nổi các vùng đang nét trong ảnh."
 msgid "Outputting on {camera}."
 msgstr "Đang xuất ra {camera}."
 
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
+
 msgid "Over time"
 msgstr "Theo thời gian"
 
@@ -4184,14 +4202,14 @@ msgstr "Micrô điện thoại"
 msgid "Phone only"
 msgstr "Chỉ điện thoại"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "Cần có luồng phát từ điện thoại."
 
 msgid "Phone with Telescope"
 msgstr "Điện thoại có Telescope"
-
-msgid "Phone with Telescope over USB"
-msgstr ""
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
@@ -4566,6 +4584,9 @@ msgstr "Địa chỉ RTSP"
 
 msgid "RTSP camera"
 msgstr "Camera RTSP"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Bán kính"
@@ -6427,6 +6448,12 @@ msgstr "Telescope - Lưu thất bại"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Xem trước video"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope có thể tải về adb từ Google (khoảng {size}) và lưu cho người dùng của bạn. adb là phần mềm của Google và Giấy phép Android SDK của họ sẽ được áp dụng (<a href=\"{url}\">đọc tại đây</a>).<br><br>Wi-Fi vẫn hoạt động mà không cần adb."
@@ -6718,14 +6745,8 @@ msgstr "AI chưa thay đổi gì cả."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Thẻ Camera có sẵn tính năng Tăng độ nét và Giảm nhiễu của điện thoại. Sử dụng cả hai sẽ làm giảm chất lượng hình ảnh."
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "Ứng dụng camera LensLink qua Wi-Fi hoặc USB"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "Thành phần Linux cung cấp camera ảo"
-
-msgid "The Moblin app over a USB cable"
-msgstr "Ứng dụng Moblin qua cáp USB"
 
 msgid "The On Air webhook failed"
 msgstr "Webhook Đang lên sóng thất bại"
@@ -7684,7 +7705,7 @@ msgstr "Thời gian"
 msgid "Tint"
 msgstr "Sắc thái"
 
-msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgid "To pair over USB, click Back and pick Telescope app over USB."
 msgstr ""
 
 #, python-brace-format
@@ -7872,9 +7893,6 @@ msgstr "Không thể dùng USB cho đến khi cài đặt adb"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "Không thể dùng USB cho đến khi cài đặt adb (Thêm nguồn có thể tải adb)"
-
-msgid "USB debugging can stay off"
-msgstr ""
 
 msgid "USB link"
 msgstr "Liên kết USB"
@@ -8460,6 +8478,9 @@ msgstr "Quét xóa"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Khi đã tắt Màn hình chờ trong Tiện ích bổ sung, toàn bộ hình ảnh sẽ được làm mờ thay thế."
 
+msgid "With a free app or the browser"
+msgstr ""
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Nếu không có Thu hình Spout, các bộ gửi sẽ không còn trong danh sách chọn nguồn, và thẻ Thu hình Spout cũng biến mất."
 
@@ -8957,6 +8978,9 @@ msgstr "phím nóng gán phím nhấn để nói tắt tiếng thêm gỡ bỏ h
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "tăng tốc phần cứng card đồ họa giải mã nhanh hơn bộ xử lý máy tính xách tay hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone and iPad"
+msgstr ""
 
 msgid "iPhone with LensLink"
 msgstr "iPhone với LensLink"
@@ -9672,7 +9696,7 @@ msgid "{phone} battery is at {level}%."
 msgstr "Pin {phone} đang ở mức {level} %."
 
 #, python-brace-format
-msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
 msgstr ""
 
 #, python-brace-format
@@ -9897,6 +9921,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "Không thể đổi AppImage sang phiên bản Python. Hãy tải về Telescope-linux.tar.gz từ bản phát hành {version}, giải nén tệp lưu trữ và chạy start.sh trong thư mục. Phiên bản Python cần Python 3.12 trở lên và dùng chung thư mục cài đặt."
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "Ứng dụng hoặc camera qua RTSP, SRT hoặc RTMP"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "Một ứng dụng khác đang sử dụng webcam. Hãy đóng ứng dụng đó và webcam sẽ bắt đầu ở đây."
@@ -11563,6 +11590,12 @@ msgstr "∞"
 
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "Thao tác thất bại; Sao chép chẩn đoán có thông tin chi tiết."
+
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "Ứng dụng camera LensLink qua Wi-Fi hoặc USB"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "Ứng dụng Moblin qua cáp USB"
 
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Webhook Đang lên sóng không gửi được"

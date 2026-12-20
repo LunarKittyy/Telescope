@@ -350,9 +350,6 @@ msgstr "Приложение использует камеру"
 msgid "An app is using the camera or the mic is live"
 msgstr "Приложение использует камеру или включен микрофон"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "Приложение или камера по RTSP, SRT или RTMP"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необязательная мелкая строка под именем — например, должность."
 
@@ -422,6 +419,9 @@ msgstr "Любое устройство с браузером"
 
 msgid "Any way"
 msgstr "В любую сторону"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "Диафрагма"
@@ -2824,6 +2824,9 @@ msgstr "Оценивай фокус, экспозицию, кадрирован�
 msgid "Just one more step"
 msgstr ""
 
+msgid "Just the cable, no USB debugging"
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "Защита от перегрузки при громких звуках"
 
@@ -3570,6 +3573,12 @@ msgstr "Действия {action} не существует. Список дос
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Телефон ненадолго перестал отвечать, ожидание... ({seconds} с)"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "Ни одно приложение не использовало камеру в течение {time}."
@@ -4058,6 +4067,15 @@ msgstr "Обводить контуром участки картинки, ко�
 msgid "Outputting on {camera}."
 msgstr "Вывод на {camera}."
 
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
+
 msgid "Over time"
 msgstr "Во времени"
 
@@ -4202,14 +4220,14 @@ msgstr "Микрофон телефона"
 msgid "Phone only"
 msgstr "Только телефон"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "Требуется трансляция с телефона."
 
 msgid "Phone with Telescope"
 msgstr "Телефон с Telescope"
-
-msgid "Phone with Telescope over USB"
-msgstr ""
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
@@ -4584,6 +4602,9 @@ msgstr "Адрес RTSP"
 
 msgid "RTSP camera"
 msgstr "Камера RTSP"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Радиус"
@@ -6459,6 +6480,12 @@ msgstr "Telescope - не удалось сохранить"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - предпросмотр видео"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope может скачать adb от Google (около {size}) и сохранить его для твоего пользователя. adb - это ПО Google, на которое распространяется лицензия Android SDK (<a href=\"{url}\">текст лицензии</a>).<br><br>Wi-Fi работает без adb."
@@ -6752,14 +6779,8 @@ msgstr "ИИ ничего не менял."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "В карточке «Камера» есть собственные настройки «Резкость» и «Шумоподавление» телефона. Использование обоих вариантов ухудшает результат."
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "Приложение LensLink Camera по Wi-Fi или USB"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "Компонент Linux, обеспечивающий работу виртуальной камеры"
-
-msgid "The Moblin app over a USB cable"
-msgstr "Приложение Moblin по USB-кабелю"
 
 msgid "The On Air webhook failed"
 msgstr "Сбой вебхука «В эфире»"
@@ -7720,7 +7741,7 @@ msgstr "Синхронизация"
 msgid "Tint"
 msgstr "Оттенок"
 
-msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgid "To pair over USB, click Back and pick Telescope app over USB."
 msgstr ""
 
 #, python-brace-format
@@ -7908,9 +7929,6 @@ msgstr "USB недоступен, пока не установлен adb"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "USB недоступен, пока не установлен adb («Добавить источник» может его скачать)"
-
-msgid "USB debugging can stay off"
-msgstr ""
 
 msgid "USB link"
 msgstr "USB-связь"
@@ -8496,6 +8514,9 @@ msgstr "Смахивание"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Если плагин «Экран ожидания» выключен в Плагинах, вместо этого размывается вся картинка."
 
+msgid "With a free app or the browser"
+msgstr ""
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Без захвата Spout отправителей нет в списке источников, и карточки «Захват Spout» тоже нет."
 
@@ -8995,6 +9016,9 @@ msgstr "горячие клавиши сочетание клавиш бинд �
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "аппаратное ускорение видеокарта графический процессор декодирование быстрее процессор ноутбук hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone and iPad"
+msgstr ""
 
 msgid "iPhone with LensLink"
 msgstr "iPhone с LensLink"
@@ -9720,7 +9744,7 @@ msgid "{phone} battery is at {level}%."
 msgstr "Заряд батареи {phone} составляет {level} %."
 
 #, python-brace-format
-msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
 msgstr ""
 
 #, python-brace-format
@@ -9951,6 +9975,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "AppImage нельзя заменить версией на Python. Скачай Telescope-linux.tar.gz из релиза {version}, распакуй архив и запусти start.sh в этой папке. Версии на Python требуется Python 3.12 или новее, и она использует ту же папку настроек."
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "Приложение или камера по RTSP, SRT или RTMP"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "Веб-камеру использует другое приложение. Закрой его там, и трансляция начнется здесь."
@@ -11619,6 +11646,12 @@ msgstr "∞"
 
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "Произошла ошибка; подробности - в «Скопировать диагностику»."
+
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "Приложение LensLink Camera по Wi-Fi или USB"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "Приложение Moblin по USB-кабелю"
 
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Вебхук «В эфире» не прошел"

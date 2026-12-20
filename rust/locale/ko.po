@@ -350,9 +350,6 @@ msgstr "앱에서 카메라를 사용하는 중"
 msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "RTSP, SRT 또는 RTMP를 쓰는 앱이나 카메라"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
 
@@ -422,6 +419,9 @@ msgstr "브라우저가 있는 모든 기기"
 
 msgid "Any way"
 msgstr "어느 방향이든"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "조리개"
@@ -2812,6 +2812,9 @@ msgstr "미리보기에서 포커스 피킹, 지브라, 폴스 컬러, 스코프
 msgid "Just one more step"
 msgstr ""
 
+msgid "Just the cable, no USB debugging"
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "큰 소리로 인한 클리핑 방지"
 
@@ -3552,6 +3555,12 @@ msgstr "{action} 동작이 없어요. telescope --list-actions로 목록을 확�
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "휴대폰에서 잠시 응답이 없어요. 기다리는 중... ({seconds}초)"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "{time} 동안 카메라를 사용한 앱이 없어요."
@@ -4040,6 +4049,15 @@ msgstr "화면에서 초점이 맞은 부분의 윤곽을 표시해요."
 msgid "Outputting on {camera}."
 msgstr "{camera}로 출력 중이에요."
 
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
+
 msgid "Over time"
 msgstr "시간축"
 
@@ -4184,14 +4202,14 @@ msgstr "휴대폰 마이크"
 msgid "Phone only"
 msgstr "휴대폰 전용"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "휴대폰 스트림이 필요해요."
 
 msgid "Phone with Telescope"
 msgstr "Telescope 휴대폰"
-
-msgid "Phone with Telescope over USB"
-msgstr ""
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
@@ -4566,6 +4584,9 @@ msgstr "RTSP 주소"
 
 msgid "RTSP camera"
 msgstr "RTSP 카메라"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "반경"
@@ -6427,6 +6448,12 @@ msgstr "Telescope - 저장 실패"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - 비디오 미리보기"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope가 Google에서 adb를 다운로드하여(약 {size}) 사용자 계정에 저장할 수 있어요. adb는 Google의 소프트웨어이며 Android SDK 라이선스가 적용돼요(<a href=\"{url}\">여기에서 확인</a>).<br><br>Wi-Fi는 adb 없이도 작동해요."
@@ -6718,14 +6745,8 @@ msgstr "AI가 변경한 내용이 없어요."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "Wi-Fi 또는 USB로 연결하는 LensLink 카메라 앱"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "가상 카메라를 제공하는 Linux 구성 요소"
-
-msgid "The Moblin app over a USB cable"
-msgstr "USB 케이블로 연결하는 Moblin 앱"
 
 msgid "The On Air webhook failed"
 msgstr "온에어 웹후크 실패"
@@ -7684,7 +7705,7 @@ msgstr "타이밍"
 msgid "Tint"
 msgstr "색조"
 
-msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgid "To pair over USB, click Back and pick Telescope app over USB."
 msgstr ""
 
 #, python-brace-format
@@ -7872,9 +7893,6 @@ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "adb가 설치될 때까지 USB를 사용할 수 없음 ('소스 추가'에서 설치 가능)"
-
-msgid "USB debugging can stay off"
-msgstr ""
 
 msgid "USB link"
 msgstr "USB 직결"
@@ -8460,6 +8478,9 @@ msgstr "와이프"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화면이 흐려져요."
 
+msgid "With a free app or the browser"
+msgstr ""
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
 
@@ -8957,6 +8978,9 @@ msgstr "단축키 키 지정 키 바인딩 ptt 음소거 추가 제거 hotkey ho
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "하드웨어 가속 gpu 그래픽 카드 nvidia cuda amd intel vaapi d3d11 디코드 디코딩 h264 더 빠른 cpu 프로세서 노트북 4k hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone and iPad"
+msgstr ""
 
 msgid "iPhone with LensLink"
 msgstr "LensLink를 쓰는 iPhone"
@@ -9672,7 +9696,7 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 배터리가 {level}%예요."
 
 #, python-brace-format
-msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
 msgstr ""
 
 #, python-brace-format
@@ -9897,6 +9921,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "AppImage는 Python 버전으로 전환할 수 없어요. {version} 릴리스에서 Telescope-linux.tar.gz를 다운로드하고 압축을 푼 다음 해당 폴더에서 start.sh를 실행하세요. Python 버전은 Python 3.12 이상이 필요하며 동일한 설정 폴더를 사용해요."
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT 또는 RTMP를 쓰는 앱이나 카메라"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "다른 앱에서 웹캠을 사용 중이에요. 해당 앱에서 닫으면 여기에서 시작돼요."
@@ -11563,6 +11590,12 @@ msgstr "∞"
 
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "실패했어요. 자세한 내용은 '진단 정보 복사'에서 확인할 수 있어요."
+
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "Wi-Fi 또는 USB로 연결하는 LensLink 카메라 앱"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "USB 케이블로 연결하는 Moblin 앱"
 
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "온에어 웹훅이 전송되지 않았어요"

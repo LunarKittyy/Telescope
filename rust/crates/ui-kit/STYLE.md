@@ -51,6 +51,7 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 | `fill` | The one filled violet button (Start streaming) |
 | `ok`, `warn`, `err` | Status |
 | `plugin-hue(group)` | The card's own colour, by plugin group (camera, look, vision, preview, on_screen, sound, streaming, extras) |
+| `system-hue(system)`, `system-tile(hue)` | What a source comes from in Add a source (android, ios, browser, network) on its icon, and the tile under that icon on the first screen |
 
 Category colours remain. A card's hue goes on its icon and on its controls' active state. `Theme.muted(hue)` is the hue quietened for rest, `Theme.tint(hue)` the muted inside of an active control and `Theme.held(hue)` the same while it is held down.
 
@@ -63,7 +64,7 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 
 A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle.
 
-`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits.
+`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
 
 ## Type
 
@@ -135,7 +136,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
 | `list-row` | ListRow, DragRow | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place |
-| `dialog` | DialogFrame | title; `room` is how tall its inside may get before it has to scroll |
+| `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |

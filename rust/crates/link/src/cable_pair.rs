@@ -376,7 +376,7 @@ impl Flow {
             CableRefused::Busy => says(tr("{phone} is streaming over the cable. Stop the stream and try again."), "warn", true),
             CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."), "warn", true),
             CableRefused::Unplugged => says(tr("{phone} was unplugged. Plug it back in and try again."), "warn", true),
-            CableRefused::Unsupported => says(tr("{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."), "warn", false),
+            CableRefused::Unsupported => says(tr("{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."), "warn", false),
             CableRefused::GivenUp | CableRefused::Failed => says(tr("Couldn't connect to {phone}. Unplug it, plug it back in and try again."), "err", true),
         }
     }
@@ -394,7 +394,7 @@ impl Flow {
     }
 
     pub fn view(&self, now: f64) -> View {
-        let title = tr("Phone with Telescope over USB");
+        let title = tr("Telescope app over USB");
         let name = self.name();
         let blank = View { title: title.clone(), ..View::default() };
         match &self.stage {

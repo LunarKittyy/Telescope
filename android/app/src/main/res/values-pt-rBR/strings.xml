@@ -74,7 +74,6 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
-    <string name="scan_download_link">Este QR code baixa o app. O código de pareamento fica no computador, em Adicionar fonte, Celular com o Telescope.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>

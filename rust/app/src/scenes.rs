@@ -614,6 +614,8 @@ struct Changes {
     on_air: bool,
     /// The 3D and Browser camera plugins are there, with nothing that serves their pages.
     links: bool,
+    /// Every plugin with a source of its own is there (Browser camera, scrcpy, Moblin), with no server, adb or cables.
+    sources: bool,
     /// The Wait screen and Startup plugins are there, which put their cards on the Streaming page.
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
@@ -736,6 +738,12 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             plugins.extend(stats);
             if changes.mcp {
                 plugins.push(Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())));
+            }
+            if changes.sources {
+                let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
+                plugins.push(Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(nothing, Vec::new)));
+                plugins.push(Box::new(telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir())));
+                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery()));
             }
             if changes.streaming {
                 plugins.push(Box::new(telescope_outputs::wait_screen_plugin::WaitScreenPlugin::new(Arc::new(SceneOutputs))));
@@ -1119,22 +1127,36 @@ fn found_phone(name: &'static str, small: bool) -> Setup {
     setup
 }
 
-/// The Add a source dialog on its list of kinds, with the Browser camera's plugin on.
-fn add_source_kinds() -> Setup {
+/// Add a source on its first screen, or on one system's list ("android"), with every source plugin on and on Linux, where a phone can be
+/// added with nothing but its cable. appearance is what Settings saves for it.
+fn add_source(system: &'static str, appearance: Value, small: bool) -> Setup {
     let mut setup = add_phone(false, true);
+    let link = SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) };
+    setup.services = Some(services_with(link, Changes { sources: true, ..Changes::default() }));
+    setup.config["plugin_configs"]["setup"] = appearance;
+    if small {
+        (setup.page, setup.width, setup.height) = (Page::WindowTop, SMALLEST.0, SMALLEST.1);
+    }
     setup.then = Some(Box::new(move |w| {
-        w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![browser_camera()] });
         w.call_ui("connection", "card", "add-source");
+        if !system.is_empty() {
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!(format!("system:{system}"))]);
+        }
         wait(w, 200);
     }));
     setup
 }
 
-/// The list of kinds on Linux, where a phone can be added with nothing but its cable.
-fn cable_kinds() -> Setup {
-    let mut setup = add_source_kinds();
-    setup.services = Some(services(SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) }));
-    setup
+/// Both steps of Add a source in every look, in higher contrast, at the largest text and in the smallest window.
+fn add_source_scenes(scenes: &mut Vec<Scene>) {
+    for (page, system) in [("first", ""), ("android", "android"), ("ios", "ios")] {
+        for look in ["dark", "classic", "oled", "light"] {
+            scenes.push(Scene::new(format!("add-source-{page}-{look}"), move || add_source(system, json!({"look": look}), false)));
+            scenes.push(Scene::new(format!("add-source-{page}-{look}-contrast"), move || add_source(system, json!({"look": look, "appearance": {"contrast": true}}), false)));
+        }
+        scenes.push(Scene::new(format!("add-source-{page}-large"), move || add_source(system, json!({"appearance": {"text": "large"}}), false)));
+        scenes.push(Scene::new(format!("add-source-{page}-small"), move || add_source(system, json!({}), true)));
+    }
 }
 
 /// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add a source.
@@ -1386,7 +1408,7 @@ pub fn all() -> Vec<Scene> {
     for &(id, adb, network) in ADD_PHONE {
         scenes.push(Scene::new(id, move || add_phone(adb, network)));
     }
-    scenes.push(Scene::new("dialog-add-source", add_source_kinds));
+    add_source_scenes(&mut scenes);
     scenes.push(Scene::new("dialog-add-phone-firewall", || {
         let mut setup = add_phone(true, true);
         setup.services = Some(services_with(phone_link(true, true, false), Changes { firewall: SceneFirewall::Firewalld, ..Changes::default() }));
@@ -1401,7 +1423,6 @@ pub fn all() -> Vec<Scene> {
     }));
     scenes.push(Scene::new("dialog-add-phone-done", || add_phone_pairing(true, true, true)));
     scenes.push(Scene::new("dialog-adb-licence", adb_licence));
-    scenes.push(Scene::new("cable-kinds", cable_kinds));
     for (small, suffix) in [(false, ""), (true, "-small")] {
         scenes.extend(PHONE_STEPS.iter().map(|&step| Scene::new(format!("{}{suffix}", step.id), move || phone_step(step, small))));
         scenes.extend(CABLE_SCENES.iter().map(|&(id, scene)| Scene::new(format!("{id}{suffix}"), move || cable_step(scene, small))));
@@ -1908,11 +1929,6 @@ fn lenslink_scenes(scenes: &mut Vec<Scene>) {
         lenslink_setup(Page::Picker { label: "Source".into(), size: (420.0, 360.0) }, WIDTH_THREE_COL, 700.0, true, |_| {})
     }));
     scenes.push(Scene::new("lenslink-card", || lenslink_setup(Page::Card { plugin: "connection".into() }, CARD_WIDTH, 400.0, true, |_| {})));
-    scenes.push(Scene::new("lenslink-kinds", move || {
-        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
-            w.call_ui("connection", "card", "add-source");
-        })
-    }));
     scenes.push(Scene::new("lenslink-step", move || {
         lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
             w.call_ui("connection", "card", "add-source");
@@ -1991,9 +2007,6 @@ fn network_step(w: &std::rc::Rc<telescope_shell::window::Window>, choice: usize,
 
 fn network_scenes(scenes: &mut Vec<Scene>) {
     let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
-    scenes.push(Scene::new("network-kinds", move || {
-        network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| { w.call_ui("connection", "card", "add-source"); })
-    }));
     scenes.push(Scene::new("network-step-rtsp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, ""))));
     scenes.push(Scene::new("network-step-srt", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, ""))));
     scenes.push(Scene::new("network-step-rtmp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 2, ""))));

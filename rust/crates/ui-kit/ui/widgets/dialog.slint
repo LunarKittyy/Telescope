@@ -2,6 +2,8 @@
 // line under it. A plugin shows it inside a PopupWindow, over the rest of the window, so it carries its own edge.
 
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { IconButton } from "basics.slint";
 import { WindowBox } from "window-box.slint";
 import { TipLayer } from "tip.slint";
 import { Motion, Fade, Pop } from "motion.slint";
@@ -28,6 +30,9 @@ export component DialogFrame inherits Rectangle {
     in property <bool> dismissable;
     // True: a press beside the dialog does nothing (it stays up); `dismiss()` still closes it
     in property <bool> keep-open;
+    // A dialog of several steps: an arrow before the title that goes back one
+    in property <bool> back-shown;
+    callback back();
     callback dismissed();
     // A dialog pops in from a little under its size and fades in when it is made, and goes the same way: a card that closes it calls
     // `leave()` (instead of closing its pop-up) and closes the pop-up in `left`, which comes once the fade is over. A press on the window
@@ -116,12 +121,28 @@ export component DialogFrame inherits Rectangle {
         spacing: Theme.u(7);
         head := VerticalLayout {
             spacing: Theme.u(1);
-            Text {
-                text: title;
-                font-family: Theme.font;
-                font-size: 19px; // 14pt is 18.67px, drawn at 19
-                font-weight: 600;
-                color: Theme.ink;
+            HorizontalLayout {
+                spacing: Theme.u(5);
+                // It's taller than the title and reaches past it, so the rows below stay put as it comes and goes
+                if back-shown: Rectangle {
+                    width: Theme.row;
+                    IconButton {
+                        y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+                        icon: Icons.chevron-left;
+                        icon-size: Theme.u(8);
+                        label: @tr("Back");
+                        tip: @tr("Back");
+                        clicked => { root.back(); }
+                    }
+                }
+                Text {
+                    text: title;
+                    font-family: Theme.font;
+                    font-size: 19px; // 14pt is 18.67px, drawn at 19
+                    font-weight: 600;
+                    color: Theme.ink;
+                    horizontal-stretch: 1;
+                }
             }
             if subtitle != "": Text {
                 text: subtitle;
