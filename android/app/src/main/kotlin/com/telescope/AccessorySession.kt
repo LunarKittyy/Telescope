@@ -73,6 +73,7 @@ class AccessorySession(
         const val DATA = 10
         const val CLOSE = 11
         const val RESET = 14
+        const val RELEASE = 15
 
         // How many frames one connection may have waiting for its server before it is cut, so a server that stopped reading doesn't hold up the others
         const val BACKLOG = 128
@@ -128,6 +129,12 @@ class AccessorySession(
             // One write is one bulk transfer
             output.write(out, 0, HEADER + len)
         }
+    }
+
+    // Tells the computer the person wants the cable for files: it ends the link, sends this phone back to its usual USB mode and
+    // leaves it alone until it's unplugged
+    fun release() {
+        runCatching { send(RELEASE, 0, END, 0, 0) }
     }
 
     // A read of the accessory can't be interrupted, so a thread beside it notices the silence
