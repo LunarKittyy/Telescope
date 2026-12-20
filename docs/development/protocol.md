@@ -273,6 +273,8 @@ The clock and time bytes carry the usual H.264 emulation prevention (a `03` goes
 
 A newer phone adds a second message to the same SEI, before its trailing bits: the crop the camera reported for that frame (`CaptureResult`), in the terms of the `zoom` control.
 
+The desktop goes by these times to show frames that come late or in bunches at the pace they were captured, over UDP as [below](#get-v1videoudp-experimental) and over `/v1/video.h264` on Wi-Fi. There it cuts the stream after each frame's closing access unit delimiter while it holds frames, since a decoder given a bunch at once only shows the last of it. It starts holding at a frame 100 ms or more late, where UDP starts at 50, and an even stream goes to the decoder as it came. The phone's sound from `/v1/audio` waits as long as the picture is held, catching up or falling back in quiet moments.
+
 ```
 05            payload type 5, user_data_unregistered
 20            payload size, 32
