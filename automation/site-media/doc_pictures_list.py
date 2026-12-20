@@ -118,4 +118,4 @@ add("chroma-screen", "panel", "card/chroma_key-000.png", 0, 0, 800, (116, 132, 7
 add("mic-on", "panel", "card/microphone-000.png", 0, 0, 800, (622, 50, 752, 122))
 add("list-browser-camera", "panel", "app/sources-picker.png", 0, 272, 800, (42, 278, 540, 332), h=300)
 add("list-webcam", "panel", "app/sources-picker.png", 0, 272, 800, (42, 349, 540, 403), h=300)
-add("add-source-phone", "panel", "pairing/dialog-add-source.png", 0, 0, 920, (32, 104, 888, 236))
+add("add-source-phone", "panel", "pairing/dialog-add-source.png", 0, 0, 920, (32, 108, 888, 232))

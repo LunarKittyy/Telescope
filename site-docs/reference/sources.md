@@ -25,7 +25,7 @@ An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-f
 Pick **Android**, then **Telescope app**. Phones with Telescope open on your network show up at the top under **Found on your network** with an **Add** button, above the QR code, Pairing that way shows the same six-digit code on both screens. **Telescope app over USB** is for the cable without USB debugging, on Linux only. Open Telescope on the phone when it asks and accept. After that it connects every time the phone is plugged in. [The USB link](@/reference/linux.md#usb-link) has the catch. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
 
 {% <pictures> %}
-{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Telescope app outlined" /> }}
+{{ <picture src="steps/add-source-phone.webp" alt="The Android step of Add a source with Telescope app outlined" /> }}
 {% </pictures> %}
 
 ## Browser camera {#browser-camera}

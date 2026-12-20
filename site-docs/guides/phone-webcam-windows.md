@@ -89,7 +89,7 @@ Android won't install it
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
 {% <pictures> %}
-{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Telescope app outlined" /> }}
+{{ <picture src="steps/add-source-phone.webp" alt="The Android step of Add a source with Telescope app outlined" /> }}
 {% </pictures> %}
 
 {% <pictures> %}
