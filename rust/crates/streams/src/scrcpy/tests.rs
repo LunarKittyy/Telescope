@@ -550,3 +550,12 @@ fn a_running_mic_follows_the_picked_phone_and_waits_for_it() {
     assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://10.0.0.2:5555");
     assert_eq!(mics.open(SCRCPY_SOURCE).unwrap().err().as_deref(), Some("adb isn't installed"));
 }
+
+#[test]
+fn the_adb_banner_has_a_get_adb_button_only_on_windows() {
+    use telescope_core::ui::IssueDoes;
+    let windows = no_adb_issue(true);
+    assert_eq!(windows.actions.len(), 1);
+    assert_eq!(windows.actions[0].does, IssueDoes::Plugin { id: GET_ADB.into() });
+    assert!(no_adb_issue(false).actions.is_empty());
+}
