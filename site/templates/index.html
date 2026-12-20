@@ -92,8 +92,6 @@
 {%- set photo = get_image_metadata(path="static/media/pictures/wide.webp", allow_missing=true) %}
 {%- if photo %}
 <figure class="photo"><picture><source media="(max-width: 700px)" srcset="/media/pictures/wide-phone.webp"><img src="/media/pictures/wide.webp" width="{{ photo.width }}" height="{{ photo.height }}" alt="" loading="lazy"></picture></figure>
-{%- elif config.mode == "serve" %}
-<figure class="photo"><div class="photo-slot">A full-width photo goes here</div></figure>
 {%- endif %}
 
 <section aria-labelledby="flow-h">

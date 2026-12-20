@@ -125,9 +125,8 @@ img, video { display: block; max-width: 100%; }
 
 /* ---------- the full-width photo ---------- */
 .photo { margin: clamp(96px, 14vh, 160px) 0 0; }
-.photo img, .photo-slot { width: 100%; aspect-ratio: 21 / 9; max-height: 820px; object-fit: cover; }
-.photo-slot { display: grid; place-items: center; background: #1d2026; color: var(--ink-faint); font-size: var(--t-sm); }
-@media (max-width: 700px) { .photo img, .photo-slot { aspect-ratio: 4 / 5; max-height: none; } }
+.photo img { width: 100%; aspect-ratio: 21 / 9; max-height: 820px; object-fit: cover; }
+@media (max-width: 700px) { .photo img { aspect-ratio: 4 / 5; max-height: none; } }
 
 /* ---------- home ---------- */
 .home main > .photo + section { margin-top: clamp(96px, 14vh, 160px); }
