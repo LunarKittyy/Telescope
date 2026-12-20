@@ -40,6 +40,8 @@ data class Hello(
     val pairable: Boolean? = null,
     // 1: this app can carry the session over a USB accessory link (AccessoryLink); the desktop on Linux then asks the phone to switch.
     val accessory: Int = 0,
+    // It pairs over that link too. A field of its own: desktops from before it only know accessory 1
+    val accessoryPairing: Boolean = false,
 )
 
 // What a /v1/pair step answers: ok, or why not (error, and seconds to wait), plus the step's own fields

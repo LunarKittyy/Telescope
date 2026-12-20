@@ -300,7 +300,7 @@ class MainActivity : LookActivity() {
         super.onPause()
     }
 
-    // ── Pair requests from the network ───────────────────────────────────
+    // ── Pair requests from the network and the cable ───────────────────────────────────
 
     private var pairDialog: androidx.appcompat.app.AlertDialog? = null
     private var pairDialogSession: String? = null
