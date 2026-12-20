@@ -104,6 +104,12 @@ Avoid: 您, 该, 进行, 被 (unnatural passive), 软体, 硬体, 荧幕, 影片
 | UI control a shortcut can change | 控件 |
 | Get adb / Set up VA-API… | 获取 adb / 配置 VA-API… |
 | Start / Stop (short buttons) | 开始 / 停止 |
+| source / Add a source | 来源 / 添加来源 |
+| Phone with Telescope | 装有 Telescope 的手机 |
+| Hide from the picker | 从来源列表中隐藏 |
+| Codes match | 配对码一致 |
+| USB link | USB 直连 |
+| Network stream | 网络串流 |
 
 ## Framing speeds, slowest first (keep short)
 蜗牛, 树懒, 漫步, 从容, 沉稳, 稳健, 轻快, 敏捷, 飞速, 闪电

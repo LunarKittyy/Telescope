@@ -102,6 +102,12 @@ Avoid: remover, salvar, soportar, librería, customizar, resetear, accesar, perf
 | UI control a shortcut can change | control |
 | Get adb / Set up VA-API… | Obtener adb / Configurar VA-API… |
 | Start / Stop (short buttons) | Iniciar / Detener |
+| source / Add a source | Fuente / Agregar fuente |
+| Phone with Telescope | Teléfono con Telescope |
+| Hide from the picker | Ocultar del selector |
+| Codes match | Coinciden |
+| USB link | Enlace USB |
+| Network stream | Transmisión de red |
 
 ## Framing speeds, slowest first (keep short)
 Caracol, Lento, Pausado, Calmo, Sereno, Firme, Ágil, Rápido, Veloz, Rayo

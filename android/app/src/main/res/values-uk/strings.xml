@@ -76,11 +76,20 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не створите пару.</string>
     <string name="scan_prompt">Наведіть камеру на код створення пари на комп\'ютері</string>
+    <string name="scan_download_link">Цей код завантажує додаток. Код для створення пари є на комп\'ютері: «Додати джерело», потім «Телефон з Telescope».</string>
     <string name="scan_not_pairing_code">Це не код створення пари Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>
     <string name="paired_with">Створено пару з %1$s.</string>
     <string name="paired_with_your_computer">Створено пару з вашим комп\'ютером.</string>
+    <string name="pair_request_title">Створити пару з %1$s?</string>
+    <string name="pair_request_message">Приймайте, лише якщо %1$s показує той самий код.</string>
+    <string name="pair_request_again_title">Створити пару з %1$s знову?</string>
+    <string name="pair_request_again_message">Приймайте, лише якщо %1$s показує той самий код. Це замінить попередню пару.</string>
+    <string name="pair_request_finish">Тепер натисніть «Коди збігаються» на %1$s.</string>
+    <string name="pair_request_accept">Прийняти</string>
+    <string name="pair_request_decline">Відхилити</string>
+    <string name="pair_request_code_description">Код %1$s</string>
     <string name="pairing_failed">Не вдалося створити пару</string>
     <string name="pairing_unreachable">Не вдалося зв\'язатися з комп\'ютером.</string>
     <string name="pairing_no_address">У коді немає адреси, до якої цей телефон міг би підключитися.</string>
@@ -94,6 +103,7 @@
         <item quantity="many">• ще %1$d не перевірено - спроби припинено через %2$d с</item>
         <item quantity="other">• ще %1$d не перевірено - спроби припинено через %2$d с</item>
     </plurals>
+    <string name="pairing_advice">Перевірте, чи телефон і комп\'ютер у одній мережі Wi-Fi. Брандмауер комп\'ютера може блокувати Telescope. Якщо так, комп\'ютер покаже, як це дозволити. Увімкнений VPN може блокувати доступ до локальної мережі. Увімкніть у ньому опцію доступу до локальної мережі або призупиніть його. Або під\'єднайте телефон кабелем USB, щоб створити пару без сканування.</string>
     <string name="network_timed_out">час очікування вичерпано</string>
     <string name="network_no_route">немає маршруту до вузла</string>
     <string name="network_refused">з\'єднання відхилено</string>
@@ -185,6 +195,7 @@
     <string name="notif_channel_streaming_desc">Показується, коли камера транслює на комп\'ютер</string>
     <string name="notif_channel_waiting">Очікування на комп\'ютер</string>
     <string name="notif_channel_waiting_desc">Відображається, коли Telescope очікує на комп\'ютер, з яким створено пару, щоб запустити камеру</string>
+    <string name="notif_channel_usb">USB-з\'єднання з комп\'ютером</string>
     <string name="notif_streaming_title">Трансляція</string>
     <string name="notif_camera_streaming">Камера транслює</string>
     <string name="notif_streaming_usb">На %1$s через USB</string>
@@ -192,6 +203,7 @@
     <string name="notif_mic_streaming">Мікрофон транслює, камеру вимкнено</string>
     <string name="notif_camera_off">Камеру вимкнено</string>
     <string name="notif_waiting">Очікування на комп\'ютер</string>
+    <string name="notif_usb_link">Підключено до комп\'ютера через USB</string>
     <string name="notif_stop_waiting">Припинити очікування</string>
     <string name="computer_version_title">Підключення до комп\'ютера</string>
     <string name="computer_version_different">%1$s і цей телефон використовують різні версії додатка (%2$s і %3$s).</string>

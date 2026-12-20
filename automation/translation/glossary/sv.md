@@ -101,6 +101,12 @@ Avoid: ladda ned, mick, endast, denna, detta, dessa, erhålla, tillhandahålla, 
 | UI control a shortcut can change | reglage |
 | Get adb / Set up VA-API… | Hämta adb / Ställ in VA-API… |
 | Start / Stop (short buttons) | Starta / Stoppa |
+| source / Add a source | Källa / Lägg till en källa |
+| Phone with Telescope | Telefon med Telescope |
+| Hide from the picker | Dölj från listan |
+| Codes match | Koderna stämmer |
+| USB link | USB-länk |
+| Network stream | Nätverksström |
 
 ## Framing speeds, slowest first (keep short)
 Snigel, Slö, Maklig, Lugn, Sansad, Stadig, Rask, Snabb, Kvick, Blixt
