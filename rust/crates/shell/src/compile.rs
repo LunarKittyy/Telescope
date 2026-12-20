@@ -112,6 +112,7 @@ mod tests {
 
     #[test]
     fn the_made_up_document_is_translated_too() {
+        i_slint_backend_testing::init_no_event_loop();
         telescope_core::i18n::set_translator(|m| (m == "Search settings").then(|| "Suchen".to_string()));
         let doc = r#"export component Probe inherits Window { out property <string> says: @tr("Search settings"); }"#;
         let ui = compile("probe.slint", doc, Vec::new(), "Probe").unwrap().create().unwrap();
