@@ -122,6 +122,10 @@ impl Link {
 
     /// Ends the link: every connection and listener closes.
     pub fn close(&self) {
+        // So the phone can tell this from the person changing its USB mode
+        if !self.inner.is_dead() {
+            let _ = self.inner.send(Kind::Bye, 0, &[]);
+        }
         self.inner.die("closed");
     }
 
@@ -297,7 +301,7 @@ impl Inner {
                 self.released.store(true, Ordering::SeqCst);
                 self.die("the phone let go of the cable");
             }
-            Kind::Ping | Kind::Open | Kind::Reset => {}
+            Kind::Ping | Kind::Open | Kind::Reset | Kind::Bye => {}
         }
     }
 
@@ -398,13 +402,18 @@ pub mod tests {
         pub opened: Arc<Mutex<Vec<u16>>>,
         /// Frames the phone sends by itself.
         pub to_host: Sender<Vec<u8>>,
+        /// The computer said it ended the link itself.
+        pub bye: Arc<AtomicBool>,
+        /// Answers the first ping with a release, like an app the person already moved off accessory mode.
+        pub release_at_start: Arc<AtomicBool>,
     }
 
     pub fn fake_phone() -> (Box<dyn Sink>, Box<dyn Source>, Phone) {
         let (to_phone, phone_in) = channel::<Vec<u8>>();
         let (to_host, host_in) = channel::<Vec<u8>>();
-        let phone = Phone { silent: Arc::default(), opened: Arc::default(), to_host: to_host.clone() };
-        let (silent, opened) = (phone.silent.clone(), phone.opened.clone());
+        let phone = Phone { silent: Arc::default(), opened: Arc::default(), to_host: to_host.clone(), bye: Arc::default(), release_at_start: Arc::default() };
+        let (silent, opened, bye, release_at_start) = (phone.silent.clone(), phone.opened.clone(), phone.bye.clone(), phone.release_at_start.clone());
+        let mut released = false;
         std::thread::spawn(move || {
             let mut source = PipeSource(phone_in, Vec::new());
             let mut decoder = Decoder::default();
@@ -421,7 +430,14 @@ pub mod tests {
                         continue;
                     }
                     match frame.kind {
-                        Kind::Ping => { let _ = to_host.send(wire::encode(Kind::Pong, 0, &frame.payload)); }
+                        Kind::Ping => {
+                            let _ = to_host.send(wire::encode(Kind::Pong, 0, &frame.payload));
+                            if release_at_start.load(Ordering::SeqCst) && !released {
+                                released = true;
+                                let _ = to_host.send(wire::encode(Kind::Release, 0, &[]));
+                            }
+                        }
+                        Kind::Bye => bye.store(true, Ordering::SeqCst),
                         Kind::Open => {
                             let port = u16::from_le_bytes([frame.payload[0], frame.payload[1]]);
                             opened.lock().unwrap().push(port);
@@ -498,6 +514,26 @@ pub mod tests {
     fn a_phone_that_answers_makes_a_link() {
         let (link, _phone, _) = linked(quick());
         assert!(link.alive());
+    }
+
+    #[test]
+    fn ending_a_link_tells_the_phone_but_the_phone_letting_go_does_not() {
+        let (link, phone, _) = linked(quick());
+        link.close();
+        let until = Instant::now() + Duration::from_secs(2);
+        while !phone.bye.load(Ordering::SeqCst) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(phone.bye.load(Ordering::SeqCst), "told it was the computer");
+        let (link, phone, _) = linked(quick());
+        phone.to_host.send(wire::encode(Kind::Release, 0, &[])).unwrap();
+        let until = Instant::now() + Duration::from_secs(2);
+        while link.alive() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!link.alive() && link.released());
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!phone.bye.load(Ordering::SeqCst), "nothing to tell it");
     }
 
     #[test]

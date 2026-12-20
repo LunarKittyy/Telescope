@@ -18,8 +18,11 @@ pub enum Kind {
     Close,
     /// Computer to phone, first: forget every stream of an earlier link.
     Reset,
-    /// Phone to computer: the person wants the cable for files, so the link ends and the phone is left alone until it's replugged.
+    /// Phone to computer: the person wants the cable for files (the button, or File transfer picked on the phone), so the link ends and
+    /// the phone is left alone until it's replugged.
     Release,
+    /// Computer to phone: the computer ends the link itself and is about to give the phone back to its usual mode.
+    Bye,
 }
 
 impl Kind {
@@ -32,6 +35,7 @@ impl Kind {
             Kind::Close => 11,
             Kind::Reset => 14,
             Kind::Release => 15,
+            Kind::Bye => 16,
         }
     }
 
@@ -44,6 +48,7 @@ impl Kind {
             11 => Kind::Close,
             14 => Kind::Reset,
             15 => Kind::Release,
+            16 => Kind::Bye,
             _ => return None,
         })
     }

@@ -61,6 +61,9 @@ class AccessorySession(
     private val drainMs: Long = DRAIN_MS,
     private val silenceMs: Long = SILENCE_MS,
     private val onSilent: () -> Unit = {},
+    // The person already moved this phone to another USB mode: the first answer to the computer is a release
+    private val releaseAtStart: Boolean = false,
+    private val onBye: () -> Unit = {},
 ) {
     companion object {
         const val BATCH = 16384
@@ -74,6 +77,7 @@ class AccessorySession(
         const val CLOSE = 11
         const val RESET = 14
         const val RELEASE = 15
+        const val BYE = 16
 
         // How many frames one connection may have waiting for its server before it is cut, so a server that stopped reading doesn't hold up the others
         const val BACKLOG = 128
@@ -119,6 +123,7 @@ class AccessorySession(
     private val ended = CountDownLatch(1)
     @Volatile private var heard = System.nanoTime()
     @Volatile private var silent = false
+    private var releasedAtStart = false
     private val out = ByteArray(BATCH)
 
     private fun send(kind: Int, stream: Int, p: ByteArray, off: Int, len: Int) {
@@ -190,7 +195,14 @@ class AccessorySession(
 
     private fun frame(kind: Int, stream: Int, b: ByteArray, off: Int, len: Int) {
         when (kind) {
-            PING -> send(PONG, stream, b, off, len)
+            PING -> {
+                send(PONG, stream, b, off, len)
+                if (releaseAtStart && !releasedAtStart) {
+                    releasedAtStart = true
+                    release()
+                }
+            }
+            BYE -> onBye()
             OPEN -> if (len >= 2) open(stream, ByteBuffer.wrap(b, off, 2).order(ByteOrder.LITTLE_ENDIAN).getShort().toInt() and 0xFFFF)
             DATA -> conns[stream]?.let { if (!it.queue.offer(b.copyOfRange(off, off + len))) end(stream, it, tellComputer = true) }
             CLOSE -> conns.remove(stream)?.let(::drain)

@@ -58,8 +58,6 @@ struct Waits {
     /// How long a switch waits for a check to let go of the cable.
     claim: Duration,
     switch: Duration,
-    /// A phone that went back to its usual mode this soon after its link ended was switched by the person, not unplugged.
-    file_pick: Duration,
     reset: Duration,
     /// Once the window has gone, quitting waits this long at most for switches under way to be undone.
     rollback: Duration,
@@ -69,7 +67,7 @@ impl Default for Waits {
     fn default() -> Waits {
         let secs = Duration::from_secs;
         Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
-                claim: secs(2), switch: secs(10), file_pick: secs(20), reset: secs(20), rollback: secs(20) }
+                claim: secs(2), switch: secs(10), reset: secs(20), rollback: secs(20) }
     }
 }
 
@@ -193,10 +191,10 @@ struct Phone {
     denied: Option<u64>,
     /// Asked to switch by this run, so it may be an accessory because of it.
     switched: bool,
-    /// When the last link that worked ended on its own (not sent away by this).
-    last_end: Option<Instant>,
-    /// The person chose file transfer: left alone until the phone is unplugged.
+    /// The person took the cable for files (the phone said so): left alone until the phone is unplugged.
     released: bool,
+    /// Being sent back to its usual mode after that, so it's off the bus for a moment without being unplugged.
+    resetting: bool,
     /// Loopback ports the link handed out.
     ports: Vec<u16>,
 }
@@ -205,7 +203,7 @@ impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
                 ended: false, short: 0, not_before: None, denied: None, switched: false,
-                last_end: None, released: false, ports: Vec::new() }
+                released: false, resetting: false, ports: Vec::new() }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -308,7 +306,7 @@ impl Accessories {
         let ms = Duration::from_millis;
         shared.timing = Timing { beat: ms(30), dead_after: ms(200) };
         shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
-                               claim: ms(150), switch: ms(1000), file_pick: ms(2000), reset: ms(1000), rollback: ms(3000) };
+                               claim: ms(150), switch: ms(1000), reset: ms(1000), rollback: ms(3000) };
         self
     }
 
@@ -346,29 +344,27 @@ impl Accessories {
             // Gone from the bus, or a different seat than the last time: plugged in again
             let (seat, usual) = match shared.bus.place(serial) {
                 Place::Absent => {
-                    // A phone changing its USB mode is gone from the bus for a moment too: a recent end isn't forgotten yet
-                    let recent = phone.last_end.filter(|at| at.elapsed() < shared.waits.file_pick);
-                    *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, not_before: phone.not_before,
-                                     last_end: recent, released: phone.released && recent.is_some(), ..Phone::new() };
+                    // A phone being sent back to its usual mode is gone from the bus for a moment too
+                    if phone.resetting {
+                        return;
+                    }
+                    *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, not_before: phone.not_before, ..Phone::new() };
                     return;
                 }
                 Place::Accessory(seat) => (seat, false),
                 Place::Normal(seat) => (seat, true),
             };
             if phone.seat.as_ref().is_some_and(|last| *last != seat) {
+                // Another seat: plugged in again, even if it was too quick to be seen gone
+                phone.released = false;
                 phone.attempts = 0;
                 phone.failed_at = None;
             }
             phone.seat = Some(seat);
-            // A link that ended and the phone then came back in its usual mode: the person chose File transfer. Left alone until it
-            // is unplugged.
-            if usual && phone.last_end.is_some_and(|at| at.elapsed() < shared.waits.file_pick) {
-                phone.released = true;
-            }
+            // The phone let go of the cable: left alone until it is unplugged
             if phone.released {
                 return;
             }
-            phone.last_end = None;
             if changed {
                 (phone.attempts, phone.failed_at, phone.denied) = (0, None, None);
             }
@@ -431,10 +427,13 @@ impl Accessories {
             let plugged = self.plugged_in(serial);
             let mut phones = self.shared.phones.lock().unwrap();
             if let Some(phone) = phones.get_mut(serial) {
-                // Unplugged for good (not just changing its USB mode): offered again when it comes back
-                if !plugged && phone.last_end.is_none_or(|at| at.elapsed() >= self.shared.waits.file_pick) {
+                // Unplugged (not just being sent back to its usual mode): offered again when it comes back
+                let moved = match self.shared.bus.place(serial) {
+                    Place::Accessory(seat) | Place::Normal(seat) => phone.seat.as_ref().is_some_and(|last| *last != seat),
+                    Place::Absent => true,
+                };
+                if moved && !phone.resetting {
                     phone.released = false;
-                    phone.last_end = None;
                 }
                 if phone.released {
                     return false;
@@ -473,7 +472,7 @@ impl Accessories {
                     State::Up(..) | State::Linking => {}
                     State::Idle | State::Down => {
                         (phone.attempts, phone.failed_at, phone.not_before, phone.denied, phone.short) = (1, None, None, None, 0);
-                        (phone.released, phone.last_end) = (false, None);
+                        phone.released = false;
                         phone.state = State::Linking;
                         break phone.ended;
                     }
@@ -512,9 +511,6 @@ impl Accessories {
         let _work = Work::new(shared);
         link.close();
         retire(shared, serial, None);
-        if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial) {
-            phone.last_end = None;
-        }
         if let Err(why) = to_normal(shared, serial) {
             log::info!("The phone {serial} stays in accessory mode for now: {why}");
         }
@@ -885,9 +881,9 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
             return;
         }
         let old = std::mem::replace(&mut phone.state, State::Down);
-        phone.last_end = Some(Instant::now());
         if let State::Up(_, link) = &old {
             phone.released = link.released();
+            phone.resetting = phone.released;
         }
         let lived = phone.up_since.elapsed();
         // One that worked is tried again at once, one that fell straight over waits like any failed try
@@ -920,6 +916,12 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
         std::thread::Builder::new().name("aoa-release".into()).spawn(move || {
             if let Err(why) = to_normal(&shared, &serial) {
                 log::info!("The phone {serial} stays in accessory mode for now: {why}");
+            }
+            if let Some(phone) = shared.phones.lock().unwrap().get_mut(&serial) {
+                if let Place::Accessory(seat) | Place::Normal(seat) = shared.bus.place(&serial) {
+                    phone.seat = Some(seat);
+                }
+                phone.resetting = false;
             }
             drop(work);
         }).ok();
@@ -961,6 +963,13 @@ mod tests {
         asked_for: Mutex<Option<Purpose>>,
         /// Run once, from inside the next access_stamp.
         on_stamp: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+        /// What the phone's app remembers (AccessoryLink.Cable): the person moved it out of accessory mode and the cable hasn't been out since.
+        by_hand: AtomicBool,
+        cable_out: AtomicBool,
+        /// A link was started since accessory mode last ended.
+        armed: AtomicBool,
+        /// The latest link heard the computer end it.
+        bye: Mutex<Option<Arc<AtomicBool>>>,
     }
 
     impl FakePhone {
@@ -971,6 +980,7 @@ mod tests {
                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
                 reset_hangs: AtomicBool::new(false), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
                 access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), asked_for: Mutex::default(), on_stamp: Mutex::default(),
+                by_hand: AtomicBool::new(false), cable_out: AtomicBool::new(false), armed: AtomicBool::new(false), bye: Mutex::default(),
             })
         }
 
@@ -981,6 +991,9 @@ mod tests {
         /// The app is gone: nothing answers on any link, and nothing attaches until the phone is asked again.
         fn kill_app(&self) {
             self.app_attached.store(false, Ordering::SeqCst);
+            // What it remembered goes with it
+            self.by_hand.store(false, Ordering::SeqCst);
+            self.armed.store(false, Ordering::SeqCst);
             for silent in self.silent.lock().unwrap().iter() {
                 silent.store(true, Ordering::SeqCst);
             }
@@ -995,13 +1008,37 @@ mod tests {
             }
         }
 
-        /// The person picks File transfer in the phone's USB notification: it leaves accessory mode by itself.
-        fn pick_file_transfer(&self) {
-            self.kill_app();
+        /// Accessory mode ended, as the app finds out: the person changed the USB mode unless the cable was out or the computer said so.
+        fn accessory_gone(&self) {
+            let told = self.bye.lock().unwrap().as_ref().is_some_and(|bye| bye.load(Ordering::SeqCst));
+            if self.armed.swap(false, Ordering::SeqCst) && !self.cable_out.load(Ordering::SeqCst) && !told {
+                self.by_hand.store(true, Ordering::SeqCst);
+            }
+        }
+
+        /// The cable goes quiet and the phone is on the bus again a moment later, in its usual mode.
+        fn back_after(&self, gone_for: Duration) {
+            for silent in self.silent.lock().unwrap().iter() {
+                silent.store(true, Ordering::SeqCst);
+            }
             *self.place.lock().unwrap() = "gone";
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(gone_for);
             self.seat.fetch_add(1, Ordering::SeqCst);
             *self.place.lock().unwrap() = "normal";
+        }
+
+        /// The person picks File transfer in the phone's USB notification: it leaves accessory mode by itself, the cable stays in.
+        fn pick_file_transfer(&self) {
+            self.accessory_gone();
+            self.back_after(Duration::from_millis(100));
+        }
+
+        /// The cable is pulled and put back (a jiggle, another port).
+        fn replug(&self) {
+            self.cable_out.store(true, Ordering::SeqCst);
+            self.by_hand.store(false, Ordering::SeqCst);
+            self.accessory_gone();
+            self.back_after(Duration::from_millis(100));
         }
     }
 
@@ -1064,7 +1101,14 @@ mod tests {
             }
             let (sink, source, phone) = fake_phone();
             // An app that isn't attached takes nothing and answers nothing
-            phone.silent.store(!self.0.app_attached.load(Ordering::SeqCst), Ordering::SeqCst);
+            let attached = self.0.app_attached.load(Ordering::SeqCst);
+            phone.silent.store(!attached, Ordering::SeqCst);
+            if attached {
+                phone.release_at_start.store(self.0.by_hand.load(Ordering::SeqCst), Ordering::SeqCst);
+                *self.0.bye.lock().unwrap() = Some(phone.bye.clone());
+                self.0.cable_out.store(false, Ordering::SeqCst);
+                self.0.armed.store(true, Ordering::SeqCst);
+            }
             self.0.silent.lock().unwrap().push(phone.silent.clone());
             self.0.speakers.lock().unwrap().push(phone.to_host.clone());
             Ok((sink, source))
@@ -1077,6 +1121,9 @@ mod tests {
                 return Err(Fail::Other("reset: it didn't".into()));
             }
             self.0.resets.fetch_add(1, Ordering::SeqCst);
+            // The phone hears of the accessory leaving a good while after the frame before it
+            std::thread::sleep(Duration::from_millis(30));
+            self.0.accessory_gone();
             *self.0.place.lock().unwrap() = "normal";
             self.0.seat.fetch_add(1, Ordering::SeqCst);
             self.0.app_attached.store(self.0.attaches.load(Ordering::SeqCst), Ordering::SeqCst);
@@ -1322,6 +1369,34 @@ mod tests {
         assert!(phone.resets.load(Ordering::SeqCst) >= 1, "reset, then asked again");
     }
 
+    /// Offers until the phone has been switched `switches` times and is at rest in its usual mode, then a few more to see it left alone.
+    fn left_alone(aoa: &Accessories, phone: &FakePhone, switches: u32) {
+        wait_for("sent back", || {
+            aoa.offer("s");
+            phone.switches.load(Ordering::SeqCst) == switches && phone.at() == "normal" && !aoa.linked("s")
+        });
+        for _ in 0..8 {
+            aoa.offer("s");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        assert_eq!(phone.switches.load(Ordering::SeqCst), switches, "not switched again");
+        assert!(!aoa.waiting(), "nothing waits for it");
+    }
+
+    /// Unplugged for good, and plugged in again.
+    fn replugged(aoa: &Accessories, phone: &FakePhone) {
+        phone.replug();
+        assert_eq!(phone.at(), "normal");
+        phone.app_attached.store(true, Ordering::SeqCst);
+        assert!(aoa.waiting());
+        let before = phone.switches.load(Ordering::SeqCst);
+        wait_for("linked again", || {
+            aoa.offer("s");
+            aoa.linked("s")
+        });
+        assert_eq!(phone.switches.load(Ordering::SeqCst), before + 1);
+    }
+
     #[test]
     fn a_phone_the_person_moved_to_file_transfer_is_left_alone_until_unplugged() {
         let (aoa, phone) = rig("normal", true);
@@ -1330,22 +1405,27 @@ mod tests {
         wait_for("linked", || aoa.linked("s"));
         phone.pick_file_transfer();
         wait_for("ended", || !aoa.linked("s"));
-        for _ in 0..5 {
-            aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "not switched again");
-        assert!(!aoa.waiting(), "nothing waits for it");
-        // Unplugged for good, and plugged in again later
-        *phone.place.lock().unwrap() = "gone";
-        std::thread::sleep(Duration::from_millis(2100));
-        assert!(!aoa.waiting(), "unplugged");
-        *phone.place.lock().unwrap() = "normal";
-        phone.seat.fetch_add(1, Ordering::SeqCst);
-        phone.app_attached.store(true, Ordering::SeqCst);
-        assert!(aoa.waiting());
+        // The computer asks once more, the phone says no, and that's the end of it
+        left_alone(&aoa, &phone, 2);
+        assert!(phone.by_hand.load(Ordering::SeqCst));
+        replugged(&aoa, &phone);
+        assert!(!phone.by_hand.load(Ordering::SeqCst), "the phone forgot it with the cable");
+    }
+
+    #[test]
+    fn a_quick_unplug_and_replug_links_again_by_itself() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
         aoa.offer("s");
-        wait_for("linked again", || aoa.linked("s"));
+        wait_for("linked", || aoa.linked("s"));
+        phone.replug();
+        wait_for("ended", || !aoa.linked("s"));
+        assert!(!phone.by_hand.load(Ordering::SeqCst));
+        phone.app_attached.store(true, Ordering::SeqCst);
+        wait_for("linked again", || {
+            aoa.offer("s");
+            aoa.linked("s")
+        });
         assert_eq!(phone.switches.load(Ordering::SeqCst), 2);
     }
 
@@ -1358,15 +1438,25 @@ mod tests {
         phone.release();
         wait_for("sent back", || !aoa.linked("s") && phone.at() == "normal");
         assert!(phone.resets.load(Ordering::SeqCst) >= 1);
-        for _ in 0..5 {
+        left_alone(&aoa, &phone, 1);
+        assert!(phone.by_hand.load(Ordering::SeqCst), "the phone keeps it until the cable is out");
+        replugged(&aoa, &phone);
+    }
+
+    #[test]
+    fn a_phone_app_that_crashes_mid_link_is_linked_again() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        phone.kill_app();
+        wait_for("ended", || !aoa.linked("s"));
+        // It stays an accessory, nobody answers, so it's sent back and asked again
+        wait_for("linked again", || {
             aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert_eq!(phone.switches.load(Ordering::SeqCst), 1);
-        assert!(!aoa.waiting());
-        // Picked by hand on the computer it links again
-        aoa.link_now("s", Purpose::Link, wanted()).unwrap();
-        assert!(aoa.linked("s"));
+            aoa.linked("s")
+        });
+        assert!(!phone.by_hand.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -1403,6 +1493,7 @@ mod tests {
         aoa.shutdown(Instant::now() + Duration::from_secs(1));
         assert_eq!(phone.resets.load(Ordering::SeqCst), 1);
         assert!(!aoa.linked("s"));
+        assert!(!phone.by_hand.load(Ordering::SeqCst), "it was the computer's doing");
     }
 
     /// The forward table over a fake adb, with this cable link deciding through its gate.
