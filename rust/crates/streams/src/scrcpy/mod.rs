@@ -103,8 +103,18 @@ struct Plan {
     fps: u32,
 }
 
-/// The sizes worth offering: what H.264 encoders take, without the thumbnails.
+/// The sizes people know, 16:9 and 4:3. A phone lists dozens of others.
+const COMMON_SIZES: [(u32, u32); 9] = [(3840, 2160), (2560, 1920), (2560, 1440), (1920, 1440), (1920, 1080), (1600, 1200), (1280, 960), (1280, 720), (640, 480)];
+
+/// The sizes the card lists: the common ones this camera has, or all that work when it has hardly any of those.
 fn offered_sizes(camera: &Camera) -> Vec<(u32, u32)> {
+    let all = usable_sizes(camera);
+    let common: Vec<_> = all.iter().copied().filter(|s| COMMON_SIZES.contains(s)).collect();
+    if common.len() < 2 { all } else { common }
+}
+
+/// What H.264 encoders take, without the thumbnails.
+fn usable_sizes(camera: &Camera) -> Vec<(u32, u32)> {
     let mut sizes: Vec<(u32, u32)> = camera.sizes.iter().copied().filter(|&(w, h)| (640..=3840).contains(&w) && h <= 2160).collect();
     sizes.sort_by_key(|&(w, h)| std::cmp::Reverse((u64::from(w) * u64::from(h), w)));
     sizes.dedup();
@@ -135,7 +145,7 @@ fn plan(picked: &Picked, cameras: &[Camera]) -> Plan {
         let facing = if wanted == "front" { Facing::Front } else { Facing::Back };
         return Plan { camera: None, facing, size: picked.size.unwrap_or(DEFAULT_SIZE), fps: picked.fps.unwrap_or(DEFAULT_FPS) };
     };
-    let sizes = offered_sizes(camera);
+    let sizes = usable_sizes(camera);
     let size = picked.size.filter(|s| sizes.contains(s)).unwrap_or_else(|| auto_size(&sizes));
     let wanted_fps = picked.fps.unwrap_or(DEFAULT_FPS);
     let fps = if camera.fps.is_empty() || camera.fps.contains(&wanted_fps) {

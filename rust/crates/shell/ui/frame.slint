@@ -295,6 +295,13 @@ component BannerButton inherits Rectangle {
     }
 }
 
+// What a banner of each kind wears: "info" is calm, like a card; "warn" and "err" (anything else) are tinted in their colour
+global BannerTone {
+    public pure function ink(kind: string) -> color { kind == "info" ? Theme.ink2 : kind == "warn" ? Theme.warn : Theme.err }
+    public pure function fill(kind: string) -> color { kind == "info" ? Theme.card : ink(kind).mix(Theme.card, 0.14) }
+    public pure function rim(kind: string) -> color { kind == "info" ? Theme.card-outline : ink(kind).mix(Theme.card, 0.6) }
+}
+
 // What one banner says: its icon, words and buttons. The Banner draws two of these over each other to cross-fade a new message.
 component BannerBody inherits HorizontalLayout {
     in property <BannerData> data;
@@ -311,7 +318,7 @@ component BannerBody inherits HorizontalLayout {
     spacing: Theme.u(6);
     VerticalLayout {
         alignment: start;
-        Icon { source: Icons.v-alert; tint: data.kind == "warn" ? Theme.warn : Theme.err; width: Theme.u(10); height: Theme.u(10); accessible-role: none; }
+        Icon { source: data.kind == "info" ? Icons.info : Icons.v-alert; tint: BannerTone.ink(data.kind); width: Theme.u(10); height: Theme.u(10); accessible-role: none; }
     }
     VerticalLayout {
         horizontal-stretch: 1;
@@ -397,9 +404,9 @@ export component Banner inherits Rectangle {
         width: parent.width;
         height: unfold.value * root.words-h;
         border-radius: Theme.r-card;
-        background: (data.kind == "warn" ? Theme.warn : Theme.err).mix(Theme.card, 0.14);
+        background: BannerTone.fill(data.kind);
         rim-w: Theme.card-outline-w;
-        rim: (data.kind == "warn" ? Theme.warn : Theme.err).mix(Theme.card, 0.6);
+        rim: BannerTone.rim(data.kind);
         animate background { duration: Motion.tone-for(false); easing: Motion.tone; }
         clip: true;
         words := Rectangle {

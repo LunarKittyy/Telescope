@@ -171,9 +171,21 @@ fn a_start_asks_only_for_what_the_camera_has() {
     // A camera, size and rate picked on another phone
     let other = ask(Picked { camera: Some("id:7".into()), size: Some((800, 600)), fps: Some(60), ..Picked::default() });
     assert_eq!(other, Plan { camera: Some("0".into()), facing: Facing::Back, size: (1920, 1080), fps: 30 });
-    assert!(!offered_sizes(&cameras[0]).contains(&(4032, 3024)), "more than encoders take");
+    assert!(!usable_sizes(&cameras[0]).contains(&(4032, 3024)), "more than encoders take");
     let unknown = plan(&Picked { camera: Some("front".into()), ..Picked::default() }, &[]);
     assert!(server_options(&unknown, None).contains(&"camera_facing=front".to_string()));
+}
+
+#[test]
+fn the_card_lists_the_sizes_people_know() {
+    let camera = |sizes: &[(u32, u32)]| Camera { id: "0".into(), facing: Facing::Back, sizes: sizes.to_vec(), fps: vec![30] };
+    let many = camera(&[(3840, 2160), (3712, 2088), (3264, 1840), (2560, 1920), (1920, 1088), (1920, 1080), (1088, 1080), (1280, 720)]);
+    assert_eq!(offered_sizes(&many), [(3840, 2160), (2560, 1920), (1920, 1080), (1280, 720)]);
+    let odd = camera(&[(1920, 1080), (1696, 1680), (960, 960)]);
+    assert_eq!(offered_sizes(&odd), [(1696, 1680), (1920, 1080), (960, 960)], "hardly any common ones: all of them");
+    // An unusual size somebody picked before still goes to the phone
+    let picked = Picked { size: Some((3264, 1840)), ..Picked::default() };
+    assert_eq!(plan(&picked, &[many]).size, (3264, 1840));
 }
 
 #[test]

@@ -400,7 +400,7 @@ impl Link for LinkService {
         // Every app that pairs over the cable says whether it's in front when asked over USB, as this is
         let outdated = hello.get("pairable").is_none();
         Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
-                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated,
+                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated, accessory: hello["accessory"].as_i64() == Some(1),
                                               pairs_over_cable: hello["accessoryPairing"].as_bool() == Some(true),
                                               protocol: hello["protocol"].as_i64().unwrap_or_default() })
     }
