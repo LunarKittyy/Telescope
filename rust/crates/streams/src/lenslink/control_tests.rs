@@ -235,8 +235,10 @@ fn a_write_that_doesnt_get_through_closes_the_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let mut socket = DeadlineSocket::connect(listener.local_addr().unwrap(), Instant::now() + Duration::from_secs(2), &OpenStop::default()).unwrap();
     let _phone = listener.accept().unwrap();
+    let (writer, data) = (socket.writer(), vec![0; 1 << 20]);
     let started = Instant::now();
-    assert!(socket.writer().write_all(&vec![0; 64 << 20], Instant::now() + Duration::from_millis(200)).is_err());
+    // More than one write: Windows takes a whole one however large, and only the next finds the buffer full
+    assert!((0..64).any(|_| writer.write_all(&data, Instant::now() + Duration::from_millis(200)).is_err()));
     assert!(started.elapsed() < Duration::from_secs(1));
     assert!(socket.read_until(&mut [0], None).is_err(), "the reader hears of it");
 }
