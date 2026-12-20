@@ -76,15 +76,29 @@ Start with a stock Raspberry Pi OS Lite and a capture program that starts by its
 
 Decided but small enough that none of them needs its own release.
 
-### Sound from network streams and Moblin
+### Finishing the new sources
 
-Planned for 5.5. IP cameras and streaming apps usually send sound with the picture. Telescope takes the picture only and drops the rest.
+The sources that came with 5.4 stop short of what they could do.
 
-- [ ] **Network stream**: sound from RTSP, SRT and RTMP on the **Microphone** card, like a phone's mic. AAC first, then Opus and the G.711 many IP cameras use
-- [ ] **Moblin**: its USB stream carries sound already and Telescope skips it
-- [ ] In time with the picture. A stream without sound shows no microphone
+For 5.4.1:
 
-The bundled FFmpeg may need a few more audio decoders. Medium.
+- [ ] **Android through scrcpy**: pair a phone over Wireless debugging in Telescope, without a terminal
+- [ ] **The real frame rate** of network streams, Moblin and LensLink. They always claim 30 fps and a camera that runs at 25 reads as falling behind
+- [ ] **Clear messages** for a wrong RTSP password and for a port another program uses. Both blame the app now
+
+For 5.5:
+
+- [ ] **Sound** from network streams and Moblin on the **Microphone** card, in time with the picture. Both drop it now. AAC first, then Opus and the G.711 many IP cameras use
+- [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
+- [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
+- [ ] **RTSP over UDP** when a camera refuses TCP
+- [ ] **Changing a network stream's address** without removing it
+- [ ] **Keyboard shortcuts and the MCP server** for a webcam's controls
+- [ ] **Anti-flicker for webcams on Windows**, if Windows passes it on
+- [ ] **A torch button** in Preview on the phone
+- [ ] **Zoom on the Browser camera's page** where the browser allows it
+
+Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera, SRT with a passphrase, sound from capture cards.
 
 ### Browser camera links you can bookmark
 
@@ -99,9 +113,9 @@ Planned for 5.5. The link changes every time Telescope starts and an old laptop 
 
 Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
 
-### USB without adb
+### USB without adb on Windows
 
-USB pairing and the USB route need adb on the computer (which Windows downloads from Google after asking) and USB debugging switched on in the phone's Developer options. Android's Open Accessory mode would let the phone talk to the computer over the cable with neither. The computer sends a plugged-in phone a request to switch into accessory mode and the Telescope app opens. The catch is that it needs a libusb-style driver on Windows. The phone app also has to handle a second kind of connection beside adb's reverse port (`rust/crates/link/src/adb.rs` and `service.rs` on the desktop). Big. It needs real phones from several makers to try.
+Linux can talk to a plugged-in phone directly since 5.4. Windows still goes through adb, which Telescope downloads from Google after asking. The direct way needs a driver of its own there. Big.
 
 ### Windows decoding without a copy through memory
 

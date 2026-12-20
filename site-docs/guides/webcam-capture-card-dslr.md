@@ -49,7 +49,7 @@ The camera is reported as in use
 : Close the camera in the other app, including a browser tab with a call. Telescope starts as soon as it's free.
 
 The lights flicker or show bands
-: Change anti-flicker on the **Webcam** card to match your mains, 50 or 60 Hz.
+: On Linux, change anti-flicker on the **Webcam** card to match your mains, 50 or 60 Hz. Telescope can't set it on Windows yet. A shutter speed of 1/50 or 1/60 can help there if your webcam has manual exposure.
 {% </trouble> %}
 
 ## Capture card {#capture-card}

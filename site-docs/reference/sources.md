@@ -69,7 +69,7 @@ Picture settings
 : Exposure, gain, white balance, focus, zoom, anti-flicker and whatever else the camera offers, each with its own range. A manual slider is greyed out while its **Auto** is on. They're saved for each camera and applied every time it opens. **Reset**{{ <button_icon name="reset" /> }} restores the camera's own defaults.
 
   {% <fold title="Why anti-flicker starts where it does"> %}
-  Telescope guesses your mains frequency (50 or 60 Hz) from your time zone to stop lights flickering. On Windows some cameras don't offer anti-flicker or the frame rate setting.
+  Telescope guesses your mains frequency (50 or 60 Hz) from your time zone to stop lights flickering. Anti-flicker is only there on Linux for now. On Windows some cameras don't offer the frame rate setting either.
   {% </fold> %}
 
 Big sizes

@@ -28,8 +28,8 @@ They come in this order.
 - **LensLink** first, over Wi-Fi or USB, with the phone's mic. Its protocol is documented and carries lens and camera controls. Telescope has its own receiver, written from the protocol description.
 - **One network stream source** for the standard protocols: RTSP (Telescope pulls from the phone or camera), SRT and RTMP (the app sends to Telescope). That covers OctoStream, Phone RTSP Camera, Moblin, Larix and most IP cameras. The bundled FFmpeg gets its network and stream reading parts back for these protocols only, plus libsrt for SRT. Telescope only listens on a port while a source that needs one is added.
 - **Mobcam**, Moblin's USB mode, as the first way in over a cable. It needs usbmuxd on Linux and Apple's device driver on Windows.
-- **Audio** from these streams, for apps that send it, in sync with the picture.
-- **H.265** for apps that send it, with hardware decoding and a software fallback. The output is 8-bit as before.
+- **Audio** works for LensLink. The other streams get it in 5.5, see [Finishing the new sources](future.md#finishing-the-new-sources).
+- **H.265** comes in 5.5 too.
 
 Controls a stream doesn't offer are hidden, not faked. Packet sizes and framing have bounds, since a stream is untrusted input. Apps with no published protocol (Iriun, iVCam, Camo) are left out.
 
