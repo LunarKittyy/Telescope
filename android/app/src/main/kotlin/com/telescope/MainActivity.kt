@@ -178,7 +178,7 @@ class MainActivity : LookActivity() {
         btnPreview.setOnClickListener { startActivity(Intent(this, PreviewActivity::class.java)) }
         findViewById<View>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnBlackScreen.setOnClickListener { blackScreen.enter() }
-        // The label is short, so a long press says what it does
+        // Icon only, so a long press says what it does
         androidx.appcompat.widget.TooltipCompat.setTooltipText(btnBlackScreen, getString(R.string.black_screen_description))
         cardUpdate    = findViewById(R.id.cardUpdate)
         cardPortBusy  = findViewById(R.id.cardPortBusy)
