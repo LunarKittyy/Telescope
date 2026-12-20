@@ -469,13 +469,17 @@ impl ConnectionPlugin {
                "current": at.map_or(-1, |i| i as i64), "current-icon": at.map_or("phone", |i| self.picker_icons[i].as_str())})
     }
 
-    /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
-    fn refresh_sources(&mut self, host: &mut dyn Host) {
-        let phones = self.found_phones.iter().map(|f| {
+    /// Phones with Telescope open on this network, as rows of Found on your network.
+    fn found_phone_rows(&self) -> Vec<Value> {
+        self.found_phones.iter().map(|f| {
             json!({"id": format!("{FOUND_PHONE}{}", f.id), "name": f.name, "sub": tr("Phone with Telescope · {ip}").field("ip", &f.address),
                    "icon": "phone", "add-label": tr("Add {name}").field("name", &f.name)})
-        });
-        let found: Vec<Value> = phones.chain(self.found.iter().map(found_row)).collect();
+        }).collect()
+    }
+
+    /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
+    fn refresh_sources(&mut self, host: &mut dyn Host) {
+        let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(found_row)).collect();
         let (yours, plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
@@ -876,6 +880,9 @@ impl ConnectionPlugin {
         if found != self.found_phones {
             self.found_phones = found;
             self.refresh_sources(host);
+            if self.add_open && self.add_kind == "phone" {
+                self.render_add(host, true);
+            }
         }
         let offers: Vec<Arc<dyn PairingOffer>> = self.usb_auto.offers.values().map(|o| o.offer.clone()).collect();
         for offer in offers {
@@ -1688,6 +1695,7 @@ impl ConnectionPlugin {
             .collect();
         let paired = add.paired.is_some();
         put("kind", json!("phone"));
+        put("step-found", json!(self.found_phone_rows()));
         put("title", json!(tr("Telescope app")));
         put("kinds", json!(self.add_rows()));
         put("subtitle", json!(if paired { tr("You can start streaming now.") } else { tr("Open the app on the phone first.") }));
@@ -2899,7 +2907,6 @@ impl Plugin for ConnectionPlugin {
                 let show = event.args.get(1).and_then(Value::as_bool).unwrap_or(true);
                 self.set_visible(host, &s(0), show);
             }
-            ("card", "add-found") => host.emit(Event::FoundSourceAdded { source_id: s(0) }),
             ("card", "add-address") | ("sources", "add-address") if self.kinds.contains_key(&self.add_kind) => {
                 self.step_error.clear();
                 self.render_add(host, true);
@@ -2912,7 +2919,7 @@ impl Plugin for ConnectionPlugin {
                 self.render_add(host, true);
             }
             ("card", "add-copy") | ("sources", "add-copy") => host.copy_text(&s(0)),
-            ("sources", "add-found") => match s(0).strip_prefix(FOUND_PHONE).and_then(|id| self.found_phones.iter().find(|f| f.id == id)).cloned() {
+            ("card", "add-found") | ("sources", "add-found") => match s(0).strip_prefix(FOUND_PHONE).and_then(|id| self.found_phones.iter().find(|f| f.id == id)).cloned() {
                 Some(phone) => self.ask_found(host, phone),
                 None if s(0).starts_with(FOUND_PHONE) => {} // gone from the network since the row was drawn
                 None => host.emit(Event::FoundSourceAdded { source_id: s(0) }),
@@ -4670,6 +4677,24 @@ mod tests {
         assert!(e.ids().contains(&"px".to_string()));
         assert_eq!(e.props("sources")["found"], json!([]));
         assert!(!pairing.cancelled.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_phone_found_on_the_network_is_offered_on_the_telescope_app_step() {
+        let mut e = env();
+        *e.link.found.lock().unwrap() = vec![found_pixel()];
+        let pairing = Arc::new(FakePairing::default());
+        *e.link.pairing.lock().unwrap() = Some(pairing);
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        assert_eq!(e.props("card")["step-found"], json!([]), "nothing found yet");
+        look(&mut e);
+        let rows = e.props("card")["step-found"].clone();
+        assert_eq!((&rows[0]["name"], &rows[0]["add-label"]), (&json!("Pixel 8"), &json!("Add Pixel 8")), "the step lists it beside the code");
+        assert!(e.props("card")["qr-size"].as_u64().unwrap() > 0, "the code stays as the way when nothing shows");
+        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-found".into(), args: vec![rows[0]["id"].clone()] });
+        assert_eq!(e.props("card")["add-kind"], "phone-network");
+        e.settle();
+        assert_eq!(e.props("card")["code"], "123 456");
     }
 
     #[test]

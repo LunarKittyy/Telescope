@@ -376,11 +376,26 @@ component PhoneStep inherits VerticalLayout {
     callback usb-link-clicked;
     callback usb-pick-clicked;
     callback pick(string);
+    callback add-found(string);
     spacing: Theme.u(7);
+    // Phones with the app open on this network come first, the code is for when none shows
+    found := VerticalLayout {
+        spacing: Theme.u(2);
+        if view.step-found.length > 0: Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+        if view.step-found.length > 0: ScrollList {
+            cap: 4 * (Theme.row + Theme.u(6));
+            gutter: view.step-found.length > 4;
+            for f in view.step-found: FoundLine {
+                item: f;
+                hue: root.hue;
+                add => { root.add-found(f.id); }
+            }
+        }
+    }
     if view.qr-size > 0: HorizontalLayout {
         property <int> modules: view.qr-size + 8;
         property <length> beside: root.width - self.spacing - Theme.u(66);
-        property <length> under: root.room - help.preferred-height - root.spacing;
+        property <length> under: root.room - help.preferred-height - found.preferred-height - root.spacing * 2;
         spacing: Theme.u(10);
         Rectangle {
             width: code.width;
@@ -589,6 +604,7 @@ component AddSourceBody inherits VerticalLayout {
             usb-link-clicked => { root.usb-link-clicked(); }
             usb-pick-clicked => { root.usb-pick-clicked(); }
             pick(serial) => { root.pick(serial); }
+            add-found(id) => { root.add-found(id); }
         }
         if view.address-step: VerticalLayout {
             spacing: Theme.u(7);
