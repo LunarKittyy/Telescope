@@ -36,6 +36,8 @@ pub const QUIET_MAX_DBFS: f64 = -35.0;
 pub const AVERAGE_S: f64 = 0.5;
 /// Samples (2 ms) to fade out and back in around a gap or a jump.
 pub const FADE: usize = 96;
+/// Played sound kept, which a quiet moment repeats to fall back in line with a picture that's held.
+const PLAYED: usize = 100 * RATE / 1000;
 pub const LEAD_WINDOW_S: i64 = 10;
 /// How quickly a late burst stops counting.
 pub const LATE_FORGET_S: f64 = 5.0;
@@ -91,15 +93,15 @@ pub struct JitterBuffer {
     adaptive: bool,
     clock: Clock,
     buf: Vec<f32>,
-    /// Read position in buf; the sample before it stays for the interpolation.
+    /// Read position in buf; what was played last stays before it, at least a sample for the interpolation.
     pos: f64,
     odd: Vec<u8>,
     /// False until the target has built up, and again after running dry.
     playing: bool,
     /// How full it is on average, in samples.
     avg: f64,
-    /// (second, earliest arrival relative to the audio's own clock).
-    leads: VecDeque<(i64, f64)>,
+    /// (second, earliest arrival relative to the audio's own clock, by the first and by the last sample that came).
+    leads: VecDeque<(i64, f64, f64)>,
     /// How late audio has been arriving recently, in samples.
     late: f64,
     received: f64,
@@ -110,6 +112,12 @@ pub struct JitterBuffer {
     floor: f64,
     /// The next audio pushed starts another connection's: fade it in.
     fade_next: bool,
+    /// How long the picture is held back, in samples...
+    hold: f64,
+    /// ...and how far that went down lately, which isn't a reason to jump.
+    let_go: f64,
+    /// How late the next audio is on average, in samples.
+    avg_lag: f64,
     /// The last pop was a whole chunk of recorded audio, rather than refill silence.
     pub has_audio: bool,
 }
@@ -141,6 +149,9 @@ impl JitterBuffer {
             ran_dry: 0,
             floor: FULL_SCALE as f64,
             fade_next: false,
+            hold: 0.0,
+            let_go: 0.0,
+            avg_lag: 0.0,
             has_audio: false,
         }
     }
@@ -161,6 +172,27 @@ impl JitterBuffer {
         self.last_arrival = 0.0;
     }
 
+    /// The picture is held back this long: the sound waits as much longer, growing into it and out of it where it can't be heard.
+    pub fn follow_picture(&mut self, held_ms: usize) {
+        let hold = (held_ms * RATE / 1000) as f64;
+        self.let_go = (self.let_go + self.hold - hold).max(0.0);
+        if self.hold == 0.0 && hold > 0.0 {
+            self.avg_lag = self.lag();
+        }
+        self.hold = hold;
+    }
+
+    /// How late the next audio is already, in samples, against the earliest there was lately.
+    fn lag(&self) -> f64 {
+        let earliest = self.leads.iter().map(|l| l.2).fold(f64::INFINITY, f64::min);
+        if earliest.is_finite() { (self.clock)() * RATE as f64 - self.received - earliest } else { 0.0 }
+    }
+
+    /// How full it should be while the next audio is this late.
+    fn aim(&self, lag: f64) -> f64 {
+        (self.target as f64).max(self.base as f64 + self.hold - lag)
+    }
+
     pub fn push(&mut self, data: &[u8]) {
         let now = (self.clock)();
         let mut samples = take_samples(&mut self.odd, data);
@@ -176,14 +208,15 @@ impl JitterBuffer {
         }
         let n = samples.len();
         self.buf.extend_from_slice(&samples);
-        self.track_jitter(now); // by when this chunk's first sample arrived
+        self.track_jitter(now, n as f64); // by when this chunk's first sample arrived
         self.received += n as f64;
-        let hard = self.pos as i64 + self.target + self.max_extra + (MAX_BACKLOG_MS * RATE / 1000) as i64;
+        let hard = self.pos as i64 + self.target + (self.hold + self.let_go) as i64 + self.max_extra + (MAX_BACKLOG_MS * RATE / 1000) as i64;
         if self.buf.len() as i64 > hard {
             // The writer stalled (an idle output stops reading): never pile up more than this
             let drop = (self.buf.len() as i64 - hard) as usize;
-            self.buf.drain(..drop);
-            self.pos = (self.pos - drop as f64).max(1.0);
+            let played = self.pos as usize - 1;
+            self.buf.drain(..played + drop);
+            self.pos -= played as f64;
         }
     }
 
@@ -212,14 +245,14 @@ impl JitterBuffer {
         self.odd.clear();
     }
 
-    fn track_jitter(&mut self, now: f64) {
+    fn track_jitter(&mut self, now: f64, came: f64) {
         let lead = now * RATE as f64 - self.received; // the later audio arrives, the bigger this gets
         // The earliest arrival over the last LEAD_WINDOW_S, kept per second: audio lost on the way (a mic that
         // reopened, a backlog the phone dropped) shifts this for good, and a window lets that go
         let second = now as i64;
         match self.leads.back_mut() {
-            Some(last) if last.0 == second => last.1 = last.1.min(lead),
-            _ => self.leads.push_back((second, lead)),
+            Some(last) if last.0 == second => (last.1, last.2) = (last.1.min(lead), last.2.min(lead - came)),
+            _ => self.leads.push_back((second, lead, lead - came)),
         }
         while self.leads.front().is_some_and(|l| l.0 <= second - LEAD_WINDOW_S) {
             self.leads.pop_front();
@@ -241,7 +274,15 @@ impl JitterBuffer {
     pub fn pop(&mut self, m: usize) -> Vec<i16> {
         self.has_audio = false;
         let fill = self.buf.len() as f64 - self.pos;
-        let target = self.target as f64;
+        let part = (m as f64 / (AVERAGE_S * RATE as f64)).min(1.0);
+        // Bunches of audio make it fuller and emptier, so a held picture's delay is told from how full it is and how late the rest is
+        let (target, steady) = if self.hold > 0.0 {
+            let lag = self.lag();
+            self.avg_lag += (lag - self.avg_lag) * part;
+            (self.aim(lag), self.aim(self.avg_lag))
+        } else {
+            (self.target as f64, self.target as f64)
+        };
         let fade_in = if !self.playing {
             if fill < target {
                 return vec![0; m];
@@ -252,18 +293,27 @@ impl JitterBuffer {
         } else {
             false
         };
-        self.avg += (fill - self.avg) * (m as f64 / (AVERAGE_S * RATE as f64)).min(1.0);
-        let over_ms = (self.avg - target) * 1000.0 / RATE as f64;
+        self.avg += (fill - self.avg) * part;
+        let over_ms = (self.avg - steady) * 1000.0 / RATE as f64;
         let fast = ((over_ms - FAST_AFTER_MS) / (FAST_FULL_MS - FAST_AFTER_MS)).clamp(0.0, 1.0);
-        let ratio = 1.0 + ((self.avg - target) * SKEW_PER_SAMPLE).clamp(-MAX_SKEW, MAX_SKEW + (FAST_SKEW - MAX_SKEW) * fast);
+        let slow = if self.hold > 0.0 { ((-over_ms - FAST_AFTER_MS) / (FAST_FULL_MS - FAST_AFTER_MS)).clamp(0.0, 1.0) } else { 0.0 };
+        let ratio = 1.0 + ((self.avg - steady) * SKEW_PER_SAMPLE).clamp(-MAX_SKEW - (FAST_SKEW - MAX_SKEW) * slow, MAX_SKEW + (FAST_SKEW - MAX_SKEW) * fast);
         let after = fill - m as f64 * ratio;
         let mut skip = 0i64;
-        if after > target + self.max_extra as f64 {
+        self.let_go = (self.let_go - m as f64 * MAX_SKEW).max(0.0);
+        if after > target + self.max_extra as f64 + self.let_go {
             skip = (after - target) as i64; // far too much: jump back to the target
-            self.avg = target;
+            self.avg = steady;
         } else if after > target && over_ms > QUIET_SKIP_MS && self.quiet(self.pos as i64, (fill - target) as i64) {
             skip = (after - target) as i64; // a pause: jumping back to the target can't be heard
-            self.avg = target;
+            self.avg = steady;
+        } else if self.hold > 0.0 && -over_ms > QUIET_SKIP_MS {
+            // A pause with the picture behind: a bit of it again
+            let again = ((steady - self.avg) as i64).min(PLAYED as i64);
+            if self.pos as i64 > again && self.quiet(self.pos as i64 - again, again + m as i64) {
+                skip = -again;
+                self.avg += again as f64;
+            }
         }
         let at: Vec<f64> = (0..m).map(|i| self.pos + skip as f64 + ratio * i as f64).collect();
         let limit = self.buf.len() as f64 - 2.0; // cubic needs two samples ahead
@@ -302,7 +352,7 @@ impl JitterBuffer {
             out.resize(m, 0.0);
         } else {
             let end = self.pos + skip as f64 + ratio * m as f64;
-            let keep_from = end as i64 - 1;
+            let keep_from = (end as i64 - 1 - PLAYED as i64).max(0);
             self.buf.drain(..keep_from as usize);
             self.pos = end - keep_from as f64;
         }
@@ -601,6 +651,74 @@ pub(crate) mod tests {
         jb.push(&pcm(&speech(60 * MS, 200 * CHUNK)));
         let (_, fills) = feed(&mut jb, &c, 2.0, &speech);
         assert!(*fills.iter().min().unwrap() > 70);
+    }
+
+    /// Words of a steady tone with a 0.3 s pause after each.
+    fn words(n: usize, start: usize) -> Vec<f64> {
+        let (tone, quiet) = (sine(n, start, 300.0, 3000.0), room(n, start));
+        (0..n).map(|i| {
+            let at = (start + i) % (1100 * MS);
+            let loud = (at as f64 / (5 * MS) as f64).min((800 * MS) as f64 / (5 * MS) as f64 - at as f64 / (5 * MS) as f64).clamp(0.0, 1.0);
+            tone[i] * loud + quiet[i]
+        }).collect()
+    }
+
+    /// The picture's hold jumps to 250 ms, stays 60 s and goes back at 50 ms a second, as on a link that's uneven for a while.
+    fn held_at(t: f64) -> usize {
+        if t < 2.0 { 0 } else if t < 62.0 { 250 } else { (250.0 - (t - 62.0) * 50.0).max(0.0) as usize }
+    }
+
+    fn with_held_picture(make: &dyn Fn(usize, usize) -> Vec<f64>) -> (Vec<f32>, Vec<i64>) {
+        let c = TestClock::default();
+        let mut jb = jb(40, MAX_MS, &c, true);
+        let (mut out, mut fills) = (Vec::new(), Vec::new());
+        for i in 0..14_000 {
+            c.add(0.01);
+            jb.follow_picture(held_at(i as f64 / 100.0));
+            jb.push(&pcm(&make(CHUNK, i * CHUNK)));
+            out.extend(to_f(&jb.pop(CHUNK)));
+            fills.push(jb.buffered_ms());
+        }
+        assert_eq!(jb.ran_dry, 0);
+        (out, fills)
+    }
+
+    #[test]
+    fn speech_falls_in_line_with_a_held_picture_in_its_pauses() {
+        let (out, fills) = with_held_picture(&words);
+        assert!((25..=60).contains(&fills[199]));
+        assert!((260..=310).contains(&fills[600]), "{}", fills[600]); // within 4 s
+        assert!((260..=310).contains(&fills[6100]), "{}", fills[6100]);
+        assert!((20..=70).contains(&fills[7200]), "{}", fills[7200]); // 5 s after the picture
+        assert!(biggest_step(&out[RATE..]) < 400.0); // faded into a word's start at worst, where a cut is up to 6000
+    }
+
+    #[test]
+    fn sound_without_pauses_follows_a_held_picture_without_a_jump() {
+        let (out, fills) = with_held_picture(&|n, st| sine(n, st, 440.0, 10000.0));
+        assert!(fills[6100] > 240, "{}", fills[6100]);
+        assert!(*fills.last().unwrap() < 80, "{}", fills.last().unwrap());
+        assert!(fills[100..].windows(2).all(|w| (w[1] - w[0]).abs() <= 1));
+        assert!(biggest_step(&out[RATE..]) < 650.0);
+    }
+
+    #[test]
+    fn sound_that_comes_in_bunches_is_as_late_as_the_picture_and_no_later() {
+        let c = TestClock::default();
+        let mut jb = jb(40, MAX_MS, &c, true);
+        let (mut sent, mut late) = (0usize, Vec::new());
+        for i in 1..6_000usize {
+            c.add(0.01);
+            jb.follow_picture(200);
+            if i % 20 == 0 {
+                jb.push(&pcm(&words(i * CHUNK - sent, sent))); // 200 ms at once
+                sent = i * CHUNK;
+            }
+            jb.pop(CHUNK);
+            late.push((i * CHUNK - sent) as i64 / MS as i64 + jb.buffered_ms());
+        }
+        assert!(late[3_000..].iter().all(|l| (210..=270).contains(l)), "{:?} {:?}", late[3_000..].iter().min(), late[3_000..].iter().max());
+        assert_eq!(jb.ran_dry, 0);
     }
 
     #[test]

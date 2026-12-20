@@ -241,8 +241,10 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
         if s.stopped() || s.current.load(Ordering::SeqCst) != id {
             break None;
         }
+        let held_ms = (feed.picture_held_ns() / 1_000_000) as usize;
         {
             let mut buffer = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
+            buffer.follow_picture(held_ms);
             if feed.restarted() {
                 buffer.splice(); // fade across, and don't count the gap as audio running late
             }

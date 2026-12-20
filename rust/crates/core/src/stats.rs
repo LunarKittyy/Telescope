@@ -313,6 +313,8 @@ pub struct SourceStats {
     steps: Timers,
     /// Goes up whenever this stream's frame steps change.
     steps_epoch: AtomicU64,
+    /// How long the link holds the picture back at the moment to even it out, in nanoseconds.
+    held_ns: AtomicU64,
     meta: Mutex<Meta>,
 }
 
@@ -331,6 +333,7 @@ impl SourceStats {
             steps_on: AtomicU8::new(STEPS_UNKNOWN),
             steps: Timers::new(detailed),
             steps_epoch: AtomicU64::new(0),
+            held_ns: AtomicU64::new(0),
             meta: Mutex::new(Meta { source_id: source_id.into(), slot, url: String::new(), plugin_source: false, target_fps: 0, transport: None }),
         }
     }
@@ -392,6 +395,7 @@ impl SourceStats {
         meta.url = url.into();
         meta.plugin_source = plugin_source;
         meta.transport = None;
+        self.held_ns.store(0, Ordering::Relaxed);
     }
 
     pub fn set_target_fps(&self, fps: u32) {
@@ -484,6 +488,11 @@ pub fn steps_epoch() -> Option<u64> {
 /// The feed on this thread's stream carries its video this way now, whatever its URL said.
 pub fn note_transport(transport: Transport) {
     with_current(|s| s.meta.lock().unwrap_or_else(|p| p.into_inner()).transport = Some(transport));
+}
+
+/// The feed on this thread's stream holds its picture back this long now to even out an uneven link, which its sound has to follow.
+pub fn note_held(ns: u64) {
+    with_current(|s| s.held_ns.store(ns, Ordering::Relaxed));
 }
 
 /// Frames dropped for reason on this thread's stream. Nothing happens on a thread no stream is bound to.
@@ -736,6 +745,13 @@ impl Hub {
 
     pub fn unregister(&self, stats: &Arc<SourceStats>) {
         self.sources.lock().unwrap_or_else(|p| p.into_inner()).retain(|e| !Arc::ptr_eq(&e.stats, stats));
+    }
+
+    /// How long the picture of this source's stream is held back (note_held), 0 without a stream.
+    pub fn held_ns(&self, source_id: &str) -> u64 {
+        let sources = self.sources.lock().unwrap_or_else(|p| p.into_inner());
+        sources.iter().filter(|e| e.stats.meta.lock().unwrap_or_else(|p| p.into_inner()).source_id == source_id)
+            .map(|e| e.stats.held_ns.load(Ordering::Relaxed)).max().unwrap_or(0)
     }
 
     /// owner wants the expensive numbers (each plugin's frame step and hook times) measured, or lets go. They're only taken while someone does.

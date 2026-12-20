@@ -127,6 +127,7 @@ pub struct LinkAudio(pub Arc<dyn Link>);
 struct SessionFeed {
     feed: Box<dyn AudioFeed>,
     session: Box<dyn PhoneSession>,
+    source_id: String,
 }
 
 impl AudioFeed for SessionFeed {
@@ -140,6 +141,10 @@ impl AudioFeed for SessionFeed {
 
     fn restarted(&mut self) -> bool {
         self.feed.restarted()
+    }
+
+    fn picture_held_ns(&self) -> u64 {
+        telescope_core::stats::Hub::global().held_ns(&self.source_id)
     }
 }
 
@@ -156,11 +161,11 @@ impl AudioRoutes for LinkAudio {
             RouteSpec::Usb { serial } => format!("https://127.0.0.1/usb/{serial}/v1/audio"),
             RouteSpec::Network { address } => format!("https://{address}/v1/audio"),
         };
-        let link = self.0.clone();
+        let (link, source_id) = (self.0.clone(), source_id.to_string());
         let open: Opener = Arc::new(move |_| {
             let session = link.open_route(&phone, &route, "/v1/video.h264", None)?;
             match session.open_audio() {
-                Ok(feed) => Ok(Box::new(SessionFeed { feed, session }) as Box<dyn AudioFeed>),
+                Ok(feed) => Ok(Box::new(SessionFeed { feed, session, source_id: source_id.clone() }) as Box<dyn AudioFeed>),
                 Err(e) => {
                     session.release();
                     Err(e)

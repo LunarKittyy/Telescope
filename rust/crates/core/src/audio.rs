@@ -45,6 +45,10 @@ pub trait AudioFeed: Send {
     fn restarted(&mut self) -> bool {
         false
     }
+    /// How long the picture this sound goes with is held back at the moment, in nanoseconds, for the sound to wait as long.
+    fn picture_held_ns(&self) -> u64 {
+        0
+    }
 }
 
 /// Whose microphone a source brings, which is what the Microphone card calls it.

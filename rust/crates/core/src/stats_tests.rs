@@ -286,6 +286,19 @@ fn a_feed_that_fell_back_says_which_transport_it_really_uses() {
 }
 
 #[test]
+fn a_held_picture_is_told_by_its_source_and_let_go_on_a_new_route() {
+    let hub = Hub::new();
+    let (phone, _other) = (hub.register("phone", 0), hub.register("other", 1));
+    {
+        let _counting = bind(&phone);
+        note_held(200 * MS);
+    }
+    assert_eq!((hub.held_ns("phone"), hub.held_ns("other"), hub.held_ns("gone")), (200 * MS, 0, 0));
+    phone.set_link("https://127.0.0.1:40001/v1/video.h264", false);
+    assert_eq!(hub.held_ns("phone"), 0);
+}
+
+#[test]
 fn a_mean_never_passes_its_slowest() {
     let timer = Timer::default();
     timer.add(3 * MS);

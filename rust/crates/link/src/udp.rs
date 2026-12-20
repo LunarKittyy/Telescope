@@ -1,12 +1,13 @@
 //! Experimental H.264 over UDP for Wi-Fi (/v1/video.udp, docs/development/protocol.md), falling back to the TCP stream
 //! . Each packet handed on is one whole frame, in order.
 
+use crate::even::{captured, Evener};
 use crate::feeds::{H264Feed, StopHandle, MAX_FRAME_BYTES};
 use crate::https::{Aborter, PhoneAuth, Request, Url};
 use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -452,85 +453,6 @@ impl Reassembler {
     }
 }
 
-/// A frame this much later than the quickest is late; under it the camera's own pacing is enough.
-const LATE_S: f64 = 0.05;
-/// The longest frames are held to even them out.
-const MAX_EVEN_S: f64 = 0.25;
-/// How long a late spell counts, and how far back the quickest frame is looked for.
-const EVEN_WINDOW_S: f64 = 10.0;
-/// The hold goes back down this fast, in seconds a second: too slow to see.
-const EVEN_DOWN: f64 = 0.05;
-
-/// Holds frames back while a link delivers them unevenly, so they come out at the pace they were captured. One late spell alone holds nothing.
-#[derive(Default)]
-struct Evener {
-    /// (second, the quickest trip in it), on two clocks with no common zero.
-    quickest: VecDeque<(i64, f64)>,
-    /// (when, how late at most) of each late spell.
-    spells: VecDeque<(f64, f64)>,
-    in_spell: bool,
-    hold: f64,
-    last: Option<(f64, u8)>,
-}
-
-impl Evener {
-    /// When a frame captured at `captured` (the phone's clock number `clock`) that came whole at now should show, None for at once.
-    fn show_at(&mut self, now: f64, captured: f64, clock: u8) -> Option<f64> {
-        let since = match self.last {
-            Some((at, was)) if was == clock => now - at,
-            Some(_) => {
-                *self = Evener::default();
-                0.0
-            }
-            None => 0.0,
-        };
-        self.last = Some((now, clock));
-        let trip = now - captured;
-        match self.quickest.back_mut() {
-            Some(last) if last.0 == now as i64 => last.1 = last.1.min(trip),
-            _ => self.quickest.push_back((now as i64, trip)),
-        }
-        while self.quickest.front().is_some_and(|q| q.0 as f64 <= now - EVEN_WINDOW_S) {
-            self.quickest.pop_front();
-        }
-        let quickest = self.quickest.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
-        let late = trip - quickest;
-        if late < LATE_S {
-            self.in_spell = false;
-        } else if !std::mem::replace(&mut self.in_spell, true) {
-            self.spells.push_back((now, late));
-        } else if let Some(spell) = self.spells.back_mut() {
-            *spell = (now, spell.1.max(late));
-        }
-        while self.spells.front().is_some_and(|s| s.0 <= now - EVEN_WINDOW_S) {
-            self.spells.pop_front();
-        }
-        let (mut worst, mut second) = (0.0f64, 0.0f64);
-        for &(_, late) in &self.spells {
-            (worst, second) = if late > worst { (late, worst) } else { (worst, second.max(late)) };
-        }
-        self.hold = second.min(MAX_EVEN_S).max(self.hold - since * EVEN_DOWN);
-        (self.hold > 0.0).then_some(captured + quickest + self.hold)
-    }
-}
-
-/// When the phone captured a frame (seconds on its clock, and which clock), from the stamp in front of the picture.
-fn captured(frame: &[u8]) -> Option<(f64, u8)> {
-    const MARK: &[u8] = b"TELESCOPE-TIME11";
-    let head = &frame[..frame.len().min(512)];
-    let from = head.windows(MARK.len()).position(|w| w == MARK)? + MARK.len();
-    let (mut bytes, mut zeros) = ([0u8; 9], 0);
-    let mut rest = head[from..].iter();
-    for b in &mut bytes {
-        *b = *rest.next()?;
-        if zeros >= 2 && *b == 3 {
-            (*b, zeros) = (*rest.next()?, 0); // the 03 that keeps the time from looking like a start code
-        }
-        zeros = if *b == 0 { zeros + 1 } else { 0 };
-    }
-    Some((u64::from_be_bytes(bytes[1..].try_into().ok()?) as f64 / 1e9, bytes[0]))
-}
-
 /// What got through so far, for the phone's Dynamic: counts that only grow (wrapping at 32 bits).
 pub fn report(received: u64, highest: i64, frames: &Reassembler, now: f64) -> Vec<u8> {
     let since: u16 = if frames.whole < 0 { 0xFFFF } else { ((now - frames.whole_at) * 1000.0).clamp(0.0, 65535.0) as u16 };
@@ -554,6 +476,9 @@ pub fn nack(seq: u32, missing: &[u16]) -> Vec<u8> {
     }
     body
 }
+
+/// A frame this much later than the quickest is late; under it the camera's own pacing is enough.
+pub(crate) const LATE_S: f64 = 0.05;
 
 /// A timer that has never fired, so the first one is due at once.
 const NEVER: f64 = f64::NEG_INFINITY;
@@ -680,6 +605,7 @@ impl Udp {
         let time_ns = telescope_core::time::monotonic_ns();
         let now = time_ns as f64 / 1e9;
         self.show_at = captured(&data).and_then(|(at, clock)| self.evener.show_at(now, at, clock)).map(|at| (at * 1e9) as u64);
+        telescope_core::stats::note_held((self.evener.hold() * 1e9) as u64);
         Some(Packet { data, time_ns })
     }
 
@@ -754,7 +680,7 @@ impl UdpFeed {
         let now = clock(self.origin);
         let mut udp = Udp { sock, _response: Some(resp), phone: SocketAddr::new(ip, phone_port), seal_in: Seal::new(&key, TO_DESKTOP)?,
                             seal_out: Seal::new(&key, TO_PHONE)?, frames: Reassembler::new(), opened_at: now, received: 0,
-                            last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::default(), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
+                            last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::new(LATE_S), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
                             skipped: Arc::new(AtomicU32::new(0)) };
         udp.hello(now, true);
         self.udp = Some(udp);
@@ -764,6 +690,7 @@ impl UdpFeed {
     fn fall_back(&mut self) -> Result<(), String> {
         self.udp = None;
         telescope_core::stats::note_transport(telescope_core::stats::Transport::Tcp);
+        telescope_core::stats::note_held(0);
         if !self.fell_back {
             self.fell_back = true;
             log::info!("UDP video fell back to TCP");
@@ -844,6 +771,9 @@ impl VideoFeed for UdpFeed {
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {
+        if let Some(tcp) = self.tcp.as_mut() {
+            return tcp.show_at_ns();
+        }
         self.udp.as_mut()?.show_at.take()
     }
 
@@ -871,6 +801,7 @@ mod sim;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
     use std::io::Write;
     use std::net::TcpListener;
     use std::sync::atomic::Ordering;
@@ -1045,37 +976,6 @@ mod tests {
         assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
         assert_eq!(r.take(), Some((data, 1)));
-    }
-
-    /// Feeds frames 33 ms apart, each late by late(i) seconds, and returns how long each is held.
-    fn holds(frames: usize, late: impl Fn(usize) -> f64) -> Vec<f64> {
-        let (mut evener, mut came) = (Evener::default(), 0.0f64);
-        (0..frames).map(|i| {
-            let made = i as f64 / 30.0;
-            came = came.max(1000.0 + made + late(i));
-            evener.show_at(came, made, 0).map_or(0.0, |at| (at - came).max(0.0))
-        }).collect()
-    }
-
-    #[test]
-    fn only_a_link_that_keeps_being_late_holds_frames_back_and_it_stops_by_itself() {
-        assert!(holds(900, |i| (i % 4) as f64 * 0.01).iter().all(|h| *h == 0.0), "jitter under a frame or so");
-        assert!(holds(900, |i| if i == 300 { 1.0 } else { 0.0 }).iter().all(|h| *h == 0.0), "one stall");
-        // Every sixth frame 0.2 s late for 10 s, then a steady link
-        let held = holds(1200, |i| if i < 300 && i % 12 == 0 { 0.2 } else { 0.0 });
-        let most = held[..300].iter().copied().fold(0.0, f64::max);
-        assert!((0.15..=0.21).contains(&most), "{most}");
-        assert!(held[900..].iter().all(|h| *h == 0.0), "{:?}", &held[900..910]);
-        assert!(held[300..].windows(2).all(|w| w[1] <= w[0] + 1e-9), "it only goes down");
-        assert!(holds(900, |i| if i % 30 == 0 { 2.0 } else { 0.0 }).iter().all(|h| *h <= MAX_EVEN_S + 1e-9));
-    }
-
-    #[test]
-    fn the_capture_time_is_read_with_the_escapes_taken_out() {
-        let mut frame = [&[0u8, 0, 0, 1, 6, 5, 25][..], b"TELESCOPE-TIME11"].concat();
-        assert_eq!(captured(&frame), None);
-        frame.extend([1, 0, 0, 3, 0, 0, 3, 1, 2, 3, 4, 5, 0x80]);
-        assert_eq!(captured(&frame), Some((u64::from_be_bytes([0, 0, 0, 0, 1, 2, 3, 4]) as f64 / 1e9, 1)));
     }
 
     #[test]
@@ -1690,7 +1590,7 @@ mod tests {
             let origin = Instant::now();
             let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
                                 seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
-                                last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::default(), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
+                                last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::new(LATE_S), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
                                 skipped: Arc::new(AtomicU32::new(0)) };
             let sender = std::thread::spawn(move || {
                 let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
