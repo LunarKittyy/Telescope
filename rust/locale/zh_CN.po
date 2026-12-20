@@ -350,9 +350,6 @@ msgstr "有应用正在使用相机"
 msgid "An app is using the camera or the mic is live"
 msgstr "有应用正在使用相机或麦克风已开启"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "通过 RTSP、SRT 或 RTMP 的应用或相机"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "姓名下方可选的小字，如职位或头衔。"
 
@@ -422,6 +419,9 @@ msgstr "任何带浏览器的设备"
 
 msgid "Any way"
 msgstr "任意方向"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "光圈"
@@ -2812,6 +2812,9 @@ msgstr "通过预览中的峰值对焦、斑马线、伪色、示波器、构图
 msgid "Just one more step"
 msgstr ""
 
+msgid "Just the cable, no USB debugging"
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "防止大音量削波失真"
 
@@ -3552,6 +3555,12 @@ msgstr "不存在名为 {action} 的动作。使用 telescope --list-actions 可
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "手机暂时没有响应，仍在等待...（{seconds}s）"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "已持续 {time} 没有应用使用相机。"
@@ -4040,6 +4049,15 @@ msgstr "勾勒画面中合焦部分的边缘。"
 msgid "Outputting on {camera}."
 msgstr "正在输出到 {camera}。"
 
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
+
 msgid "Over time"
 msgstr "跨帧"
 
@@ -4184,14 +4202,14 @@ msgstr "手机麦克风"
 msgid "Phone only"
 msgstr "仅限手机"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "需要手机串流。"
 
 msgid "Phone with Telescope"
 msgstr "装有 Telescope 的手机"
-
-msgid "Phone with Telescope over USB"
-msgstr ""
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
@@ -4566,6 +4584,9 @@ msgstr "RTSP 地址"
 
 msgid "RTSP camera"
 msgstr "RTSP 相机"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -6427,6 +6448,12 @@ msgstr "Telescope - 保存失败"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - 视频预览"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope 可以从 Google 下载 adb（约 {size}）并为你的当前用户保存。adb 是 Google 的软件，适用其 Android SDK 许可协议（<a href=\"{url}\">在此阅读</a>）。<br><br>Wi-Fi 无需 adb 即可使用。"
@@ -6718,14 +6745,8 @@ msgstr "AI 尚未做任何更改。"
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "“相机”卡片中已有手机自带的“锐化”和“降噪”。两者同时开启效果会更差。"
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "通过 Wi-Fi 或 USB 的 LensLink 相机应用"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "提供虚拟相机的 Linux 组件"
-
-msgid "The Moblin app over a USB cable"
-msgstr "通过 USB 线的 Moblin 应用"
 
 msgid "The On Air webhook failed"
 msgstr "On Air Webhook 请求失败"
@@ -7684,7 +7705,7 @@ msgstr "时序"
 msgid "Tint"
 msgstr "色调"
 
-msgid "To pair over USB, click Back and pick Phone with Telescope over USB."
+msgid "To pair over USB, click Back and pick Telescope app over USB."
 msgstr ""
 
 #, python-brace-format
@@ -7872,9 +7893,6 @@ msgstr "安装 adb 前无法使用 USB"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
 msgstr "安装 adb 前无法使用 USB（“添加来源”中可以获取）"
-
-msgid "USB debugging can stay off"
-msgstr ""
 
 msgid "USB link"
 msgstr "USB 直连"
@@ -8460,6 +8478,9 @@ msgstr "擦除"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整个画面。"
 
+msgid "With a free app or the browser"
+msgstr ""
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
 
@@ -8954,6 +8975,9 @@ msgstr "热键 快捷键 按键绑定 一键对讲 静音 添加 移除 hotkey h
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "硬解 硬件加速 显卡 解码 更快 处理器 笔记本 hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone and iPad"
+msgstr ""
 
 msgid "iPhone with LensLink"
 msgstr "装有 LensLink 的 iPhone"
@@ -9669,7 +9693,7 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 电量为 {level}%。"
 
 #, python-brace-format
-msgid "{phone} can't connect this way. Click Back and pick Phone with Telescope to pair it over Wi-Fi."
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
 msgstr ""
 
 #, python-brace-format
@@ -9894,6 +9918,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "AppImage 无法直接切换为 Python 版本。请从 {version} 发布页面下载 Telescope-linux.tar.gz，解压归档并运行文件夹中的 start.sh。Python 版本需要 Python 3.12 或更高版本，并使用相同的设置文件夹。"
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "通过 RTSP、SRT 或 RTMP 的应用或相机"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "其他应用正在使用摄像头。在对应应用中将其关闭即可在此启动。"
@@ -11560,6 +11587,12 @@ msgstr "∞"
 
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "操作失败。复制诊断信息可查看详情。"
+
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "通过 Wi-Fi 或 USB 的 LensLink 相机应用"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "通过 USB 线的 Moblin 应用"
 
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "On Air Webhook 发送失败"

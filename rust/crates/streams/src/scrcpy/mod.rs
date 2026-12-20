@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 use telescope_core::adb::{wireless, Device};
 use telescope_core::audio::{AudioFeed, SourceAudio};
-use telescope_core::event::Event;
+use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
@@ -788,6 +788,14 @@ impl ScrcpyPlugin {
     }
 }
 
+/// Its row in Add a source, which picks the one source.
+fn offer() -> Event {
+    Event::SourceKindOffered { offer: SourceKindOffer {
+        id: PLUGIN_NAME.into(), title: PLUGIN_NAME.into(), sub: tr("No app needed, with USB debugging"), icon: "phone".into(),
+        systems: vec!["android".into()], source: SCRCPY_SOURCE.into(), ..SourceKindOffer::default()
+    } }
+}
+
 impl Plugin for ScrcpyPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
@@ -808,6 +816,11 @@ impl Plugin for ScrcpyPlugin {
         self.background = OpenStop::default();
         *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = host.poster();
         host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
+        host.emit(offer());
+    }
+
+    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        host.emit(offer());
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
@@ -816,6 +829,7 @@ impl Plugin for ScrcpyPlugin {
         host.cancel_schedule(T_SCAN);
         host.clear_issue(Some(PLUGIN_NAME), None);
         host.remove_stream_source(SCRCPY_SOURCE);
+        host.emit(Event::SourceKindRemoved { kind: PLUGIN_NAME.into() });
     }
 
     fn card(&mut self) -> Option<CardSpec> {

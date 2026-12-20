@@ -298,7 +298,7 @@ fn a_computer_without_the_rule_gets_one_more_step_first() {
     assert_eq!((r.view().command.as_str(), r.view().set_up, r.props()["step-command"].as_str()), ("sudo tee", true, Some("sudo tee")));
     *r.rule.result.lock().unwrap() = SetupResult { ok: true, message: "ok".into(), command: None };
     r.ui("usb-action-clicked", "");
-    r.until("the list, by itself", |r| r.view().title == "Phone with Telescope over USB" && r.view().rows.len() == 1);
+    r.until("the list, by itself", |r| r.view().title == "Telescope app over USB" && r.view().rows.len() == 1);
     assert!(r.rule.asked.lock().unwrap().iter().all(|a| *a == SetupAction::UsbRule { on: true }));
     assert!(r.link.linked.lock().unwrap().is_empty(), "nothing is switched before somebody picks it");
 }
@@ -418,7 +418,7 @@ fn going_back_takes_the_request_back_and_lets_the_phone_go() {
 
 #[test]
 fn only_linux_offers_it() {
-    let kinds = |r: &Rig| r.plugin.add_kinds().iter().map(|k| k["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let kinds = |r: &Rig| r.plugin.add_kinds().iter().map(|k| k.id.clone()).collect::<Vec<_>>();
     let mut r = Rig::new(CableAccess::Allowed);
     assert_eq!(kinds(&r), ["phone", "phone-usb"]);
     r.link.none.store(true, SeqCst);

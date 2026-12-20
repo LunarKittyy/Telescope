@@ -267,17 +267,21 @@ fn allow_tells_a_no_from_a_failure_and_a_yes_clears_the_line() {
 
 #[test]
 fn browser_camera_is_a_kind_and_picking_it_adds_it_and_ends_the_pairing() {
+    let rows = |r: &Rig| r.prop("add-kinds").as_array().unwrap().iter().map(|k| k["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
     let mut r = Rig::open(&[]);
     r.ui("add-closed", vec![]);
     r.ui("add-source", vec![]);
-    assert_eq!(r.prop("add-kinds").as_array().unwrap().len(), 1, "its plugin is off");
+    assert_eq!(rows(&r), ["system:android"], "its plugin is off");
     r.ui("add-closed", vec![]);
     let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }];
     r.plugin.on_event(&mut r.host, &Event::StreamSourcesChanged { sources });
+    let offer = SourceKindOffer { id: "browser".into(), systems: vec!["android".into(), "browser".into()], source: "browser".into(), ..Default::default() };
+    r.plugin.on_event(&mut r.host, &Event::SourceKindOffered { offer });
     r.ui("add-source", vec![]);
-    assert_eq!(r.prop("add-kinds").as_array().unwrap().iter().map(|k| k["id"].clone()).collect::<Vec<_>>(), [json!("phone"), json!("browser")]);
+    assert_eq!(rows(&r), ["system:android", "system:browser"]);
     r.add_phone();
     r.ui("add-back", vec![]);
+    assert_eq!(rows(&r), ["phone", "browser"]);
     r.ui("add-kind-picked", vec![json!("browser")]);
     assert_eq!(r.prop("add-open"), json!(false));
     assert_eq!(r.shared.picked_source().as_deref(), Some("browser"));

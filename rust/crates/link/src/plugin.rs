@@ -156,6 +156,25 @@ struct SamePhone {
     issue: Issue,
 }
 
+/// What a row of Add a source's first screen starts its id with when it is a system.
+const SYSTEM: &str = "system:";
+
+/// What people have to stream from, as Add a source's first screen asks it. Which kinds belong to one is the kind's to say
+/// (SourceKindOffer::systems).
+struct System {
+    id: &'static str,
+    title: String,
+    sub: String,
+    icon: &'static str,
+}
+
+fn systems() -> [System; 4] {
+    [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
+     System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
+     System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
+     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT or RTMP"), icon: "stream" }]
+}
+
 pub struct ConnectionPlugin {
     link: Arc<dyn Link>,
     shared: Arc<Shared>,
@@ -176,8 +195,9 @@ pub struct ConnectionPlugin {
     /// (kind, text) from the last phone update.
     update_note: Option<(String, String)>,
     add: Option<AddPhone>,
-    /// Add a source is open, and which kind's step it is on ("" for the list of kinds).
+    /// Add a source is open, whose list of kinds it's on or came through ("" for the first screen) and which kind's step it is on ("" for a list).
     add_open: bool,
+    add_system: String,
     add_kind: String,
     /// What was found on the network, and how each source that isn't a phone says it is doing.
     found: Vec<FoundSource>,
@@ -244,7 +264,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -1372,12 +1392,13 @@ impl ConnectionPlugin {
 
     // ── Phones ────────────────────────────────────────────────────────────
 
-    /// Add a source, on its list of kinds. Nothing is offered to a phone until the phone's step is picked.
+    /// Add a source, on its first screen. Nothing is offered to a phone until the phone's step is picked.
     pub fn open_add_source(&mut self, host: &mut dyn Host) {
         if self.add.is_some() || self.net_flow.is_some() || self.cable.is_some() {
             self.end_pairing(host);
         }
         self.add_kind.clear();
+        self.add_system.clear();
         self.render_add(host, true);
     }
 
@@ -1515,7 +1536,7 @@ impl ConnectionPlugin {
             add.usb_text = without_links(&tr("adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."));
             add.usb_action = tr("Get adb from Google");
         } else if self.link.has_cable_link() {
-            add.usb_text = tr("To pair over USB, click Back and pick Phone with Telescope over USB.");
+            add.usb_text = tr("To pair over USB, click Back and pick Telescope app over USB.");
         } else {
             add.usb_text = tr("adb is required for USB but isn't installed. Wi-Fi works without it.");
         }
@@ -1532,18 +1553,37 @@ impl ConnectionPlugin {
         c.added_sources.iter().any(|a| a == BROWSER_SOURCE) && !c.hidden_sources.iter().any(|h| h == BROWSER_SOURCE)
     }
 
-    /// The kinds Add a source offers: the phone and the Browser camera, then what plugins offer (SourceKindOffered), whose step is an
-    /// address field. A new kind that needs only an address is just another plugin's offer.
-    fn add_kinds(&self) -> Vec<Value> {
-        let mut kinds = vec![json!({"id": "phone", "title": tr("Phone with Telescope"), "sub": "Android", "icon": "phone"})];
+    /// The kinds Add a source offers: the phone's own, then what plugins offer (SourceKindOffered). A new kind is just another plugin's offer.
+    fn add_kinds(&self) -> Vec<SourceKindOffer> {
+        let own = |id: &str, title: String, sub: String, icon: &str| SourceKindOffer { id: id.into(), title, sub, icon: icon.into(),
+            systems: vec!["android".into()], ..SourceKindOffer::default() };
+        let mut kinds = vec![own("phone", tr("Telescope app"), tr("Over Wi-Fi or USB debugging"), "phone")];
         if self.link.has_cable_link() {
-            kinds.push(json!({"id": cable_pair::KIND, "title": tr("Phone with Telescope over USB"), "sub": tr("USB debugging can stay off"), "icon": "usb"}));
+            kinds.push(own(cable_pair::KIND, tr("Telescope app over USB"), tr("Just the cable, no USB debugging"), "usb"));
         }
-        if self.sources.iter().any(|s| s.id == BROWSER_SOURCE) {
-            kinds.push(json!({"id": BROWSER_SOURCE, "title": tr("Browser camera"), "sub": tr("Any device with a browser"), "icon": "wifi"}));
-        }
-        kinds.extend(self.kinds.values().map(|k| json!({"id": k.id, "title": k.title, "sub": k.sub, "icon": k.icon})));
+        kinds.extend(self.kinds.values().filter(|k| k.source.is_empty() || self.sources.iter().any(|s| s.id == k.source)).cloned());
         kinds
+    }
+
+    /// The ways to add something from this system, the ones made for it before the ones that suit several.
+    fn ways(&self, system: &str) -> Vec<SourceKindOffer> {
+        let mut ways = self.add_kinds();
+        ways.retain(|k| k.systems.iter().any(|s| s == system));
+        ways.sort_by_key(|k| k.systems.len());
+        ways
+    }
+
+    /// The rows of the list Add a source is on: a system's kinds, or the first screen's systems and the kinds that name none.
+    fn add_rows(&self) -> Vec<Value> {
+        let row = |k: &SourceKindOffer, system: &str, tile: bool| json!({"id": k.id, "title": k.title, "sub": k.sub, "icon": k.icon, "system": system, "tile": tile});
+        if !self.add_system.is_empty() {
+            return self.ways(&self.add_system).iter().map(|k| row(k, &self.add_system, false)).collect();
+        }
+        let systems = systems();
+        let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty())
+            .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": s.sub, "icon": s.icon, "system": s.id, "tile": true})).collect();
+        rows.extend(self.add_kinds().iter().filter(|k| !k.systems.iter().any(|named| systems.iter().any(|s| s.id == named))).map(|k| row(k, "", true)));
+        rows
     }
 
     /// The Add a source dialog as the card and the Sources tab show it (the tab takes it as one `add`).
@@ -1574,6 +1614,14 @@ impl ConnectionPlugin {
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
         put("step-command", json!(""));
+        put("back-shown", json!(match self.add_kind.as_str() {
+            "" => !self.add_system.is_empty(),
+            // Opened from the Sources tab, with no step before it
+            "phone-network" => false,
+            "phone" => self.add.as_ref().is_none_or(|a| a.paired.is_none()),
+            cable_pair::KIND => self.cable.as_ref().is_none_or(|c| !c.done()),
+            _ => true,
+        }));
         if let Some(flow) = self.cable.as_ref().filter(|_| self.add_kind == cable_pair::KIND) {
             let view = flow.view(self.now());
             let saved = |serial: &str| {
@@ -1584,7 +1632,7 @@ impl ConnectionPlugin {
                 .map(|p| json!({"id": p.serial, "name": p.name, "sub": saved(&p.serial).unwrap_or_default(), "icon": "phone", "add-label": ""})).collect();
             put("kind", json!(cable_pair::KIND));
             put("title", json!(view.title));
-            put("kinds", json!(self.add_kinds()));
+            put("kinds", json!(self.add_rows()));
             put("qr-size", json!(0));
             put("paired", json!(!view.done.is_empty()));
             put("result-text", json!(view.done));
@@ -1604,7 +1652,7 @@ impl ConnectionPlugin {
             let paired = flow.step == net_pair::Step::Paired;
             put("kind", json!("phone-network"));
             put("title", json!(tr("Pair with {phone}").field("phone", &flow.phone.name)));
-            put("kinds", json!(self.add_kinds()));
+            put("kinds", json!(self.add_rows()));
             put("qr-size", json!(0));
             put("paired", json!(paired));
             put("result-text", json!(if paired { tr("Paired with {name}").field("name", &flow.phone.name) } else { String::new() }));
@@ -1617,8 +1665,12 @@ impl ConnectionPlugin {
         }
         let Some(add) = self.add.as_ref().filter(|_| self.add_kind == "phone") else {
             put("kind", json!(step.map_or("", |k| k.id.as_str())));
-            put("title", json!(step.map_or_else(|| tr("Add a source"), |k| k.title.clone())));
-            put("kinds", json!(self.add_kinds()));
+            put("title", json!(match (step, systems().into_iter().find(|s| s.id == self.add_system)) {
+                (Some(kind), _) => kind.title.clone(),
+                (None, Some(system)) => system.title,
+                (None, None) => tr("Add a source"),
+            }));
+            put("kinds", json!(self.add_rows()));
             put("paired", json!(false));
             put("qr-size", json!(0));
             return m;
@@ -1628,8 +1680,8 @@ impl ConnectionPlugin {
             .collect();
         let paired = add.paired.is_some();
         put("kind", json!("phone"));
-        put("title", json!(tr("Phone with Telescope")));
-        put("kinds", json!(self.add_kinds()));
+        put("title", json!(tr("Telescope app")));
+        put("kinds", json!(self.add_rows()));
         put("subtitle", json!(if paired { tr("You can start streaming now.") } else { tr("Open the app on the phone first.") }));
         put("qr-cells", json!(add.qr.0));
         put("qr-size", json!(add.qr.1));
@@ -1658,6 +1710,9 @@ impl ConnectionPlugin {
         self.add_open = open;
         if !open {
             self.add_kind.clear();
+            self.add_system.clear();
+        } else if self.add_kind.is_empty() && !self.add_system.is_empty() && self.ways(&self.add_system).is_empty() {
+            self.add_system.clear(); // the last way went with its plugin
         }
         let view = self.add_view();
         // The card's props are flat, the tab's are one `add`
@@ -1674,18 +1729,22 @@ impl ConnectionPlugin {
         host.set_ui_props("sources", &json!({"add-open": open, "add": view}));
     }
 
-    /// A kind was picked in the list of kinds.
+    /// A row was picked: a system opens its list, or its one way directly, and a kind opens its step.
     fn kind_picked(&mut self, host: &mut dyn Host, kind: &str) {
+        if let Some(system) = kind.strip_prefix(SYSTEM) {
+            let ways = self.ways(system);
+            self.add_system = system.into();
+            return match ways.as_slice() {
+                [only] => self.kind_picked(host, &only.id),
+                _ => self.render_add(host, true),
+            };
+        }
         match kind {
             "phone" => self.open_add_phone(host),
             cable_pair::KIND if self.link.has_cable_link() => self.open_cable(host, None),
-            BROWSER_SOURCE => {
-                self.close_add(host);
-                self.conn().add_source(BROWSER_SOURCE);
-                self.conn().set_visible(BROWSER_SOURCE, true);
-                host.save_now();
-                self.refresh_picker(host);
-                self.select(host, Some(BROWSER_SOURCE), false, true);
+            other if self.kinds.get(other).is_some_and(|k| !k.source.is_empty()) => {
+                let source = self.kinds[other].source.clone();
+                self.add_offered(host, &source);
             }
             other if self.kinds.contains_key(other) => {
                 self.add_kind = other.to_string();
@@ -1698,9 +1757,35 @@ impl ConnectionPlugin {
         }
     }
 
-    /// Back from a kind's step to the list of kinds; the pairing offer is withdrawn.
+    /// Adds a source a plugin offers already (back in the picker if it was removed or hidden) and picks it.
+    fn add_offered(&mut self, host: &mut dyn Host, source: &str) {
+        self.close_add(host);
+        // What's found on this computer is listed by itself
+        if self.sources.iter().any(|s| s.id == source && s.about.added) {
+            self.conn().add_source(source);
+        }
+        self.conn().set_visible(source, true);
+        host.save_now();
+        self.refresh_picker(host);
+        self.select(host, Some(source), false, true);
+    }
+
+    /// One step back: from a kind's step to its system's list, from there (or with only one way in the list) to the first screen. The
+    /// pairing offer is withdrawn.
     fn add_back(&mut self, host: &mut dyn Host) {
         self.end_pairing(host);
+        if self.add_kind.is_empty() {
+            self.add_system.clear();
+        } else {
+            if self.add_system.is_empty() {
+                // Opened straight on the step
+                let systems = self.add_kinds().into_iter().find(|k| k.id == self.add_kind).map(|k| k.systems).unwrap_or_default();
+                self.add_system = systems.into_iter().find(|named| self::systems().iter().any(|s| s.id == named)).unwrap_or_default();
+            }
+            if self.ways(&self.add_system).len() < 2 {
+                self.add_system.clear();
+            }
+        }
         self.add_kind.clear();
         self.render_add(host, true);
     }
@@ -2552,8 +2637,8 @@ impl Plugin for ConnectionPlugin {
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
-            Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.add_kinds().iter().any(|k| k["id"] == BROWSER_SOURCE) => {
-                self.kind_picked(host, BROWSER_SOURCE);
+            Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
+                self.add_offered(host, BROWSER_SOURCE);
             }
             Event::SelectSource { source_id } => self.select(host, Some(source_id.as_str()).filter(|s| !s.is_empty()), false, false),
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
@@ -2566,6 +2651,9 @@ impl Plugin for ConnectionPlugin {
                 self.refresh_picker(host);
                 self.render(host);
                 self.announce_source(host);
+                if self.add_open {
+                    self.render_add(host, true);
+                }
             }
             Event::RememberedSources { sources } => {
                 self.remembered = sources.clone();
@@ -4090,17 +4178,130 @@ mod tests {
         assert_eq!(e.props("card")["add-open"], true);
         assert_eq!(e.props("card")["add-kind"], "");
         assert_eq!(e.props("card")["add-title"], "Add a source");
-        assert_eq!(e.props("card")["add-kinds"][0]["id"], "phone");
+        assert_eq!(e.props("card")["add-kinds"][0]["id"], "system:android");
         assert!(!e.host.is_scheduled(T_PAIR_POLL), "no pairing offer on the list of kinds");
         e.ui("card", "add-kind-picked", vec![json!("phone")]);
         assert_eq!(e.props("card")["add-kind"], "phone");
         assert!(e.host.is_scheduled(T_PAIR_POLL));
         e.ui("card", "add-back", vec![]);
-        assert_eq!(e.props("card")["add-open"], true, "Back goes to the kinds");
+        assert_eq!(e.props("card")["add-open"], true, "Back goes to the first screen, since the app is the only way here");
         assert_eq!(e.props("card")["add-kind"], "");
         assert!(!e.host.is_scheduled(T_PAIR_POLL));
         e.ui("card", "add-closed", vec![]);
         assert_eq!(e.props("card")["add-open"], false);
+    }
+
+    fn add_rows(e: &mut Env) -> Vec<String> {
+        e.props("card")["add-kinds"].as_array().unwrap().iter().map(|k| k["id"].as_str().unwrap().to_string()).collect()
+    }
+
+    fn offer_kind(e: &mut Env, id: &str, systems: &[&str]) {
+        let offer = SourceKindOffer { id: id.into(), title: id.to_uppercase(), systems: systems.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+    }
+
+    fn pick_row(e: &mut Env, id: &str) {
+        e.ui("card", "add-kind-picked", vec![json!(id)]);
+    }
+
+    /// What the dialog is on: its kind, its title and whether there's a step before it.
+    fn add_page(e: &mut Env) -> (String, String, bool) {
+        let card = e.props("card");
+        (card["add-kind"].as_str().unwrap().into(), card["add-title"].as_str().unwrap().into(), card["back-shown"].as_bool().unwrap())
+    }
+
+    #[test]
+    fn a_system_opens_its_list_and_back_goes_one_step_at_a_time() {
+        let mut e = env();
+        offer_kind(&mut e, "both", &["android", "ios"]);
+        offer_kind(&mut e, "cam", &["android"]);
+        offer_kind(&mut e, "lens", &["ios"]);
+        e.ui("card", "add-source", vec![]);
+        assert_eq!(add_rows(&mut e), ["system:android", "system:ios"]);
+        assert_eq!(add_page(&mut e), ("".into(), "Add a source".into(), false));
+        pick_row(&mut e, "system:android");
+        assert_eq!(add_rows(&mut e), ["phone", "cam", "both"], "what suits several systems comes last");
+        assert_eq!(add_page(&mut e), ("".into(), "Android".into(), true));
+        let row = e.props("card")["add-kinds"][2].clone();
+        assert_eq!((&row["system"], &row["tile"]), (&json!("android"), &json!(false)), "its icon wears the list's colour");
+        pick_row(&mut e, "both");
+        assert_eq!(add_page(&mut e), ("both".into(), "BOTH".into(), true));
+        e.ui("card", "add-back", vec![]);
+        assert_eq!(add_page(&mut e), ("".into(), "Android".into(), true));
+        e.ui("card", "add-back", vec![]);
+        assert_eq!(add_page(&mut e), ("".into(), "Add a source".into(), false));
+        // Closed on a list, it opens on the first screen again
+        pick_row(&mut e, "system:ios");
+        e.ui("card", "add-closed", vec![]);
+        e.ui("card", "add-source", vec![]);
+        assert_eq!(add_page(&mut e).1, "Add a source");
+    }
+
+    #[test]
+    fn a_step_opened_straight_away_goes_back_through_its_systems_list() {
+        let mut e = env();
+        offer_kind(&mut e, "cam", &["android"]);
+        e.plugin.on_event(&mut e.host, &Event::AddPhoneRequested);
+        assert_eq!(add_page(&mut e), ("phone".into(), "Telescope app".into(), true));
+        e.ui("card", "add-back", vec![]);
+        assert_eq!(add_page(&mut e), ("".into(), "Android".into(), true));
+        assert!(!e.host.is_scheduled(T_PAIR_POLL), "the offer is withdrawn");
+    }
+
+    #[test]
+    fn a_system_with_one_way_opens_it_and_one_with_none_is_left_out() {
+        let mut e = env();
+        offer_kind(&mut e, "lens", &["ios"]);
+        offer_kind(&mut e, "other", &["ios"]);
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:ios");
+        // Its plugin is switched off while the list shows
+        e.plugin.on_event(&mut e.host, &Event::SourceKindRemoved { kind: "other".into() });
+        assert_eq!(add_rows(&mut e), ["lens"]);
+        e.ui("card", "add-back", vec![]);
+        pick_row(&mut e, "system:ios");
+        assert_eq!(add_page(&mut e), ("lens".into(), "LENS".into(), true), "no list of one");
+        e.ui("card", "add-back", vec![]);
+        assert_eq!(add_page(&mut e).1, "Add a source");
+        pick_row(&mut e, "system:ios");
+        e.plugin.on_event(&mut e.host, &Event::SourceKindRemoved { kind: "lens".into() });
+        assert_eq!(add_page(&mut e), ("".into(), "Add a source".into(), false));
+        assert_eq!(add_rows(&mut e), ["system:android"]);
+    }
+
+    #[test]
+    fn a_kind_that_names_no_system_this_version_knows_has_a_row_on_the_first_screen() {
+        let mut e = env();
+        // What an added plugin from before systems sends
+        let old = json!({"event": "source_kind_offered", "offer": {"id": "cam", "title": "IP camera", "sub": "", "icon": "video", "how_to": "", "field_label": "Address"}});
+        e.plugin.on_event(&mut e.host, &serde_json::from_value(old).unwrap());
+        offer_kind(&mut e, "later", &["fridge"]);
+        e.ui("card", "add-source", vec![]);
+        assert_eq!(add_rows(&mut e), ["system:android", "cam", "later"]);
+        pick_row(&mut e, "later");
+        e.ui("card", "add-back", vec![]);
+        assert_eq!(add_page(&mut e), ("".into(), "Add a source".into(), false));
+    }
+
+    #[test]
+    fn a_kind_for_a_source_thats_there_picks_it_and_brings_a_hidden_one_back() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let offer = SourceKindOffer { id: "cable".into(), systems: vec!["android".into()], source: "cable-cam".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:android");
+        assert_eq!(add_page(&mut e).0, "phone", "the source isn't there yet");
+        e.ui("card", "add-closed", vec![]);
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cable-cam".into(), name: "Cable".into(), ..Default::default() }] });
+        e.ui("sources", "visible-changed", vec![json!("cable-cam"), json!(false)]);
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:android");
+        pick_row(&mut e, "cable");
+        assert_eq!(e.props("card")["add-open"], false);
+        assert_eq!(e.shared.picked_source().as_deref(), Some("cable-cam"));
+        assert_eq!(e.props("header")["names"], json!(["Pixel", "Cable", "Add a source"]));
+        assert!(e.plugin.get_config().get("added_sources").is_none(), "what's found on this computer isn't added");
     }
 
     #[test]
@@ -4384,6 +4585,8 @@ mod tests {
         assert_eq!(e.props("header")["names"], json!(["Pixel", "Add a source"]));
         assert_eq!(e.plugin.get_config()["added_sources"], json!([]));
         assert_eq!(e.props("sources")["yours"].as_array().unwrap().len(), 1);
+        let offer = SourceKindOffer { id: "browser".into(), source: "browser".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
         e.ui("sources", "add-source", vec![]);
         e.ui("sources", "add-kind-picked", vec![json!("browser")]);
         assert_eq!(e.props("header")["names"], json!(["Pixel", "Browser camera", "Add a source"]));

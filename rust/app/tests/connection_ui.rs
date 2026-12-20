@@ -395,16 +395,70 @@ export component W inherits Window {
         w.set_property("usb", Value::String(usb.as_str().into())).unwrap();
         w.set_property("open", Value::Bool(true)).unwrap();
         draw();
-        let [code, blocked, allow, cable, get, back] = ["Pairing code", "Blocked", "Allow", &usb, "Get it", "Back"].map(|label| place(&w, label));
+        let [code, blocked, allow, cable, get, close] = ["Pairing code", "Blocked", "Allow", &usb, "Get it", "Close"].map(|label| place(&w, label));
         assert!(code[3] < allow[1], "{words}: the code {code:?} runs into Allow {allow:?}");
         assert!(allow[3] < cable[1], "{words}: Allow {allow:?} runs into the USB words {cable:?}");
         assert!(blocked[0] == cable[0] && code[0] < blocked[0], "{words}: {code:?} {blocked:?} {cable:?}");
-        assert!(allow[2] == get[2] && get[2] == back[2], "{words}: the buttons end at {allow:?} {get:?} {back:?}");
+        assert!(allow[2] == get[2] && get[2] == close[2], "{words}: the buttons end at {allow:?} {get:?} {close:?}");
         assert!(cable[2] <= get[0], "{words}: the USB words {cable:?} run under their button {get:?}");
-        assert!(back[3] <= 520.0, "{words}: Back {back:?} is off the window");
-        // Short enough to fit without scrolling, the words end above Back
-        assert!(words > 60 || cable[3] < back[1], "{words}: the USB words {cable:?} run into Back {back:?}");
+        assert!(close[3] <= 520.0, "{words}: Close {close:?} is off the window");
+        // Short enough to fit without scrolling, the words end above Close
+        assert!(words > 60 || cable[3] < close[1], "{words}: the USB words {cable:?} run into Close {close:?}");
     }
+}
+
+fn long_rows_in_add_a_source_grow_and_the_keys_stay_in_the_dialog_as_its_pages_turn() {
+    let w = window(r#"import { ConnectionCard, AddKind } from "plugin/connection.slint";
+import { WindowBox } from "@ui-kit/ui-kit.slint";
+export { WindowBox }
+export component W inherits Window {
+    width: 560px;
+    height: 520px;
+    in property <bool> open;
+    in property <[AddKind]> rows;
+    in property <bool> back;
+    out property <string> heard;
+    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; add-title: "Title"; add-kinds: rows; back-shown: back;
+        add-kind-picked(id) => { heard += "picked " + id + ";"; }
+        add-back => { heard += "back;"; }
+        add-closed => { heard += "closed;"; } }
+}"#);
+    let draw = || { for _ in 0..3 { offscreen::pump(); offscreen::draw(w.window(), 560.0, 520.0, 1.0); } };
+    let heard = || w.get_property("heard").unwrap();
+    let press = |key: slint::SharedString| {
+        w.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: key.clone() });
+        w.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: key });
+        draw();
+    };
+    w.set_global_property("WindowBox", "width", Value::Number(560.0)).unwrap();
+    w.set_global_property("WindowBox", "height", Value::Number(520.0)).unwrap();
+    let long = ["Verbindungsmöglichkeiten"; 8].join(" ");
+    let row = |id: &str, sub: &str| json!({"id": id, "title": id, "sub": sub, "icon": "phone", "system": "android", "tile": true});
+    w.set_property("rows", from_json(&json!([row("short", "Words"), row("long", &long), row("last", "Words")]))).unwrap();
+    w.set_property("open", Value::Bool(true)).unwrap();
+    draw();
+    let [short, grown, last] = ["short", "long", "last"].map(|label| place(&w, label));
+    assert!(grown[3] - grown[1] > short[3] - short[1] + 10.0, "{short:?} {grown:?}");
+    assert!(last[1] > grown[3], "{grown:?} runs into {last:?}");
+    assert!(ElementHandle::find_by_accessible_label(&w, "Back").next().is_none(), "nothing to go back to");
+
+    // A row picked by keyboard leaves the keys with the dialog: the next page starts at its arrow, and Escape closes it
+    press(slint::platform::Key::Tab.into());
+    press(" ".into());
+    assert_eq!(heard(), Value::String("picked short;".into()));
+    w.set_property("back", Value::Bool(true)).unwrap();
+    w.set_property("rows", from_json(&json!([row("other", "Words")]))).unwrap();
+    draw();
+    assert_eq!(place(&w, "other")[3] - place(&w, "other")[1], short[3] - short[1]);
+    press(slint::platform::Key::Tab.into());
+    press(" ".into());
+    assert_eq!(heard(), Value::String("picked short;back;".into()));
+    press(slint::platform::Key::Escape.into());
+    for _ in 0..30 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        draw();
+    }
+    assert_eq!(heard(), Value::String("picked short;back;closed;".into()));
 }
 
 // Slint's platform belongs to the thread that set it, so they take turns on one test
@@ -414,6 +468,7 @@ fn connection_dialogs() {
     lots_of_phones_scroll_instead_of_growing_the_dialog();
     plugging_in_after_it_opened_grows_the_dialog_to_fit();
     the_phone_step_lines_up_and_keeps_its_rows_apart_in_the_smallest_window();
+    long_rows_in_add_a_source_grow_and_the_keys_stay_in_the_dialog_as_its_pages_turn();
     the_choice_field_says_when_its_list_opens_and_closes();
     your_sources_ask_before_they_rename_or_remove();
     the_virtual_camera_question_comes_with_the_startup_choice();

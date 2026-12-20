@@ -157,7 +157,8 @@ impl NetworkStreamPlugin {
         SourceKindOffer {
             id: KIND.into(),
             title: tr("Network stream"),
-            sub: tr("An app or camera over RTSP, SRT or RTMP"),
+            sub: tr("RTSP, SRT or RTMP"),
+            systems: vec!["network".into()],
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
