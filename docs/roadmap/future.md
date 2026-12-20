@@ -76,6 +76,17 @@ Start with a stock Raspberry Pi OS Lite and a capture program that starts by its
 
 Decided but small enough that none of them needs its own release.
 
+### Browser camera links you can bookmark
+
+The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add keeps its own link instead. You bookmark it once on that device, open it and it connects as the same camera with its settings.
+
+- The link is saved with the camera. **New link** still replaces it and removing the camera ends it
+- Two devices with different links never take over each other's camera
+- The address in the link has to stay the same too. That covers the port and the computer's address changing. The certificate stays too and the browser only warns the first time
+- Opening the bookmark before Telescope runs shows a page error. Once the page is open it waits for Telescope and connects
+
+A saved link works for as long as it exists, like a password. The card says that next to it. Small to medium.
+
 ### USB without adb
 
 USB pairing and the USB route need adb on the computer (which Windows downloads from Google after asking) and USB debugging switched on in the phone's Developer options. Android's Open Accessory mode would let the phone talk to the computer over the cable with neither. The computer sends a plugged-in phone a request to switch into accessory mode and the Telescope app opens. The catch is that it needs a libusb-style driver on Windows. The phone app also has to handle a second kind of connection beside adb's reverse port (`rust/crates/link/src/adb.rs` and `service.rs` on the desktop). Big. It needs real phones from several makers to try.
