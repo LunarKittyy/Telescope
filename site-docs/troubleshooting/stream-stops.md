@@ -45,11 +45,11 @@ A stream that's still running picks up again once the phone is back. Click **Sta
 
 ## You reinstalled the phone app {#reinstalled}
 
-A reinstall (or **Clear data**) gives the phone a new identity. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**, and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
+A reinstall (or **Clear data**) gives the phone a new identity. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. Pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
 
 ## "Pairing required" {#pairing-required}
 
-This computer was removed on the phone. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**, and pair again. The phone's settings are still on the computer.
+This computer was removed on the phone. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. Pair again. The phone's settings are still on the computer.
 
 {% <pictures> %}
 {{ <picture src="steps/pairing-required.webp" alt="The Connection card saying Pairing required, with the plus button outlined" /> }}

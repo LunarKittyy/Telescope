@@ -41,7 +41,7 @@ Try LensLink first. Somebody else makes the app and Telescope's support for it i
 ## With the LensLink app {#lenslink}
 
 1. Get [LensLink from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera.
-2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with LensLink**.
+2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
 3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if it asks, then press **Add** under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
@@ -121,4 +121,4 @@ Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're usin
 
 ## If you already stream with Moblin {#moblin}
 
-[Moblin](https://github.com/eerimoq/moblin) can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
+[Moblin](https://github.com/eerimoq/moblin) can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.

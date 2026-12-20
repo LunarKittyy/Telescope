@@ -65,7 +65,7 @@ A phone left outside needs power and a dry spot. **Wait for my computer** in the
 {% </pictures> %}
 
 1. Install Tailscale on the phone and the computer and sign in to the same account.
-2. Open Telescope on both, click **Add a source**{{ <button_icon name="plus" /> }}, pick **Phone with Telescope** and scan the code with the phone.
+2. Open Telescope on both, click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and **Telescope app** and scan the code with the phone.
 3. Stream as usual.
 
 **A phone left at the cottage.** Plug it into power, switch on **Wait for my computer** and start its camera from your desk. [Away from home](@/guides/away-from-home.md) has the ports and checks.

@@ -70,7 +70,7 @@ Adding a phone under **Found on your network** works with these ports closed, an
 
 Scan it from inside the Telescope phone app, with **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }}. The phone's own camera app can't read the pairing code.
 
-Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**.
+Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Android**, then **Telescope app**.
 
 {% <pictures> %}
 {{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add a source button under it" caption="This code only downloads the app" /> }}

@@ -31,7 +31,7 @@ Install Tailscale on the computer and the phone and sign in. Each gets an addres
 
 ## Pair {#pair .step}
 
-Open Telescope on both. On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
+Open Telescope on both. On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
