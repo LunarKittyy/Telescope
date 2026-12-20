@@ -29,8 +29,8 @@ pub struct Strings {
     pub model: &'static str,
     pub description: &'static str,
     pub version: &'static str,
-    /// Shown by a phone that has no app for this accessory.
-    pub uri: &'static str,
+    /// Shown by a phone that has no app for this accessory: where the app can be downloaded.
+    pub uri: String,
 }
 
 /// Where a phone is on the bus right now.
@@ -167,7 +167,7 @@ pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str, go: &mut dyn 
     if version.len() < 2 || u16::from_le_bytes([version[0], version[1]]) < 1 {
         return Err(Fail::Unsupported);
     }
-    for (index, text) in [strings.manufacturer, strings.model, strings.description, strings.version, strings.uri, serial].into_iter().enumerate() {
+    for (index, text) in [strings.manufacturer, strings.model, strings.description, strings.version, strings.uri.as_str(), serial].into_iter().enumerate() {
         let mut data = text.as_bytes().to_vec();
         data.push(0);
         device

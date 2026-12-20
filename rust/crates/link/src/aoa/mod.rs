@@ -275,7 +275,7 @@ pub fn strings(dev: bool, purpose: Purpose) -> Strings {
         model: if dev { "TelescopeDev" } else { "Telescope" },
         description: if purpose == Purpose::Pair { "pairing with a computer" } else { "Telescope USB link" },
         version: "1",
-        uri: "https://github.com/LunarKittyy/Telescope",
+        uri: telescope_core::version::release_asset_url("Telescope.apk"),
     }
 }
 
