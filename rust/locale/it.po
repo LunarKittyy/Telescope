@@ -2204,7 +2204,7 @@ msgstr "Inquadratura per volto"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "Libera circa {mb} MB. L'attivazione di un plugin opzionale scaricherà nuovamente i file."
 
-msgid "From now on it connects by itself when you plug it in."
+msgid "From now on it connects when you plug it in."
 msgstr ""
 
 msgid "From the camera"
@@ -2640,7 +2640,7 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
-msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
 msgstr ""
 
 msgid "Image"
@@ -3776,7 +3776,7 @@ msgstr "Nessun risultato per “{text}”. Prova a usare meno parole o descrivi 
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Non serve alcuna modifica. Le modifiche precedenti di Auto sono state rimosse."
 
-msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 msgstr ""
 
 msgid "Nothing to remove"

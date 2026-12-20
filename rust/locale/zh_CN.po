@@ -2201,7 +2201,7 @@ msgstr "按脸部构图"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "释放约 {mb} MB 空间。开启可选插件将重新下载这些文件。"
 
-msgid "From now on it connects by itself when you plug it in."
+msgid "From now on it connects when you plug it in."
 msgstr ""
 
 msgid "From the camera"
@@ -2637,7 +2637,7 @@ msgstr "ISO"
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
-msgid "If the phone says no app works with this accessory, install Telescope on it first."
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
 msgstr ""
 
 msgid "Image"
@@ -3767,7 +3767,7 @@ msgstr "没有与“{text}”匹配的结果。请尝试减少词数，或描述
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
 
-msgid "Nothing showing up? Some cables only charge, so try another one. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 msgstr ""
 
 msgid "Nothing to remove"

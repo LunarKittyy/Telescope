@@ -324,7 +324,15 @@ fn no_phone_on_the_cable_says_what_to_try_until_one_shows_up() {
     r.says("Plug your phone in");
     assert!(r.view().hint.contains("only charge") && r.view().hint.contains("File transfer"));
     *r.link.phones.lock().unwrap() = phones;
-    r.tick(T_CABLE);
+    // The timer repeats: a look that's still running skips one
+    for _ in 0..200 {
+        r.tick(T_CABLE);
+        r.pump();
+        if !r.view().rows.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
     r.says("Pick your phone");
 }
 
