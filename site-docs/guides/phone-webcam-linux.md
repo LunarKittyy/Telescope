@@ -111,7 +111,7 @@ If you can't install the app on this phone at all, one with Android 12 or newer 
 
 {% <trouble> %}
 I have an iPhone
-: Use [its browser](@/guides/iphone-webcam.md) instead. There's nothing to install on the phone.
+: Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
 
 Android won't install it
 : See [Android blocks the install](@/troubleshooting/install-blocked.md#android).

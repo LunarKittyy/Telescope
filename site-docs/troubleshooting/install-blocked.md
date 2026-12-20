@@ -82,4 +82,4 @@ If you can't install the app on this phone at all, one with Android 12 or newer 
 
 ## Back to setup {#back}
 
-Carry on with [Windows](@/guides/phone-webcam-windows.md) or [Linux](@/guides/phone-webcam-linux.md#phone). An iPhone streams [from its browser](@/guides/iphone-webcam.md) with nothing to install.
+Carry on with [Windows](@/guides/phone-webcam-windows.md) or [Linux](@/guides/phone-webcam-linux.md#phone). For an iPhone there's [the LensLink app or its browser](@/guides/iphone-webcam.md).

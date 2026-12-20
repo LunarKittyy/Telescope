@@ -133,7 +133,7 @@ Odd names
 
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic, without camera controls.
 
-1. Install it on the iPhone, open it and start the camera. For Wi-Fi, both need to be on the same network.
+1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with LensLink**.
 3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.

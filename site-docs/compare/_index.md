@@ -35,7 +35,7 @@ groups = []
 
 ## Where the others win {#others}
 
-- **iPhone app and macOS.** Telescope's phone app is Android only and the desktop app runs on Windows and Linux. An iPhone can [stream from its browser](@/guides/iphone-webcam.md) with nothing to install, but a native app does more.
+- **iPhone app and macOS.** Telescope's phone app is Android only and the desktop app runs on Windows and Linux. An iPhone can stream [with the LensLink app or from its browser](@/guides/iphone-webcam.md), without camera controls on the computer.
 - **Tested on more phones.** They've been around for years and an unusual phone is more likely to work first time with them.
 - **Camo's free version** has manual controls, every lens and all frame rates, with no watermark or ads.
 

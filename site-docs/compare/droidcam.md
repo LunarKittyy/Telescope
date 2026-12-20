@@ -22,7 +22,7 @@ checked = "cf78e81a2"
 
 ## Where DroidCam is the better pick {#droidcam}
 
-- **A native iPhone app.** Telescope's phone app is Android only. An iPhone can stream from its [browser](@/guides/iphone-webcam.md), with less control.
+- **A native iPhone app.** Telescope's phone app is Android only. An iPhone can stream [with the LensLink app or from its browser](@/guides/iphone-webcam.md), with less control.
 - **A Mac.** DroidCam works there through its OBS plugin. Telescope on macOS is a very early alpha, work in progress.
 - **OBS only setups.** Its plugin puts the phone straight into OBS as a source, up to 4K.
 - **A long history.** It's one of the original phone webcam apps and has millions of downloads.
