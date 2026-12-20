@@ -1603,7 +1603,7 @@ msgid "Device camera"
 msgstr "기기 카메라"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "기기 및 연결"
 
 msgid "Diagnostics"
 msgstr "진단"
@@ -4037,7 +4037,7 @@ msgid "Pairing code"
 msgstr "페어링 코드"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "휴대폰 페어링, 기기 선택, Wi-Fi 또는 USB를 통한 휴대폰 연결이에요."
 
 msgid "Pairing required"
 msgstr "페어링 필요"

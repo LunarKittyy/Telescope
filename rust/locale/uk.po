@@ -1609,7 +1609,7 @@ msgid "Device camera"
 msgstr "Камера пристрою"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "Пристрої та підключення"
 
 msgid "Diagnostics"
 msgstr "Діагностика"
@@ -4055,7 +4055,7 @@ msgid "Pairing code"
 msgstr "Код створення пари"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "Створення пари з телефонами, вибір пристрою і підключення до телефону через Wi-Fi або USB."
 
 msgid "Pairing required"
 msgstr "Потрібно створити пару"

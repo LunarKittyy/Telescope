@@ -1603,7 +1603,7 @@ msgid "Device camera"
 msgstr "Camera thiết bị"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "Thiết bị và kết nối"
 
 msgid "Diagnostics"
 msgstr "Chẩn đoán"
@@ -4037,7 +4037,7 @@ msgid "Pairing code"
 msgstr "Mã ghép đôi"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối với điện thoại qua Wi-Fi hoặc USB."
 
 msgid "Pairing required"
 msgstr "Yêu cầu ghép đôi"

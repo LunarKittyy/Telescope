@@ -1603,7 +1603,7 @@ msgid "Device camera"
 msgstr "设备相机"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "设备与连接"
 
 msgid "Diagnostics"
 msgstr "诊断信息"
@@ -4037,7 +4037,7 @@ msgid "Pairing code"
 msgstr "配对码"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接手机。"
 
 msgid "Pairing required"
 msgstr "需要配对"

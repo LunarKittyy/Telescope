@@ -1603,7 +1603,7 @@ msgid "Device camera"
 msgstr "デバイス カメラ"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "デバイスと接続"
 
 msgid "Diagnostics"
 msgstr "診断情報"
@@ -4037,7 +4037,7 @@ msgid "Pairing code"
 msgstr "ペアリング コード"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでのスマートフォンへの接続。"
 
 msgid "Pairing required"
 msgstr "ペアリングが必要"

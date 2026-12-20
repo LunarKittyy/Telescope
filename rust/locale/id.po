@@ -1603,7 +1603,7 @@ msgid "Device camera"
 msgstr "Kamera perangkat"
 
 msgid "Devices and connection"
-msgstr ""
+msgstr "Perangkat dan koneksi"
 
 msgid "Diagnostics"
 msgstr "Diagnostik"
@@ -4037,7 +4037,7 @@ msgid "Pairing code"
 msgstr "Kode penyandingan"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "Penyandingan ponsel, pemilihan perangkat, dan koneksi ke ponsel melalui Wi-Fi atau USB."
 
 msgid "Pairing required"
 msgstr "Penyandingan diperlukan"
