@@ -85,6 +85,7 @@ For 5.4.1:
 - [ ] **Android through scrcpy**: pair a phone over Wireless debugging in Telescope, without a terminal
 - [ ] **The real frame rate** of network streams, Moblin and LensLink. They always claim 30 fps and a camera that runs at 25 reads as falling behind
 - [ ] **Steadier picture on uneven Wi-Fi** from Telescope's own app, like far from the router or over the phone's hotspot
+- [ ] **The USB link without adb** (Linux) offered where you see it. It only shows up in Settings now and a phone on the cable quietly stays on adb. **Set up** belongs on the Connection card while a phone is plugged in
 - [ ] **Clear messages** for a wrong RTSP password and for a port another program uses. Both blame the app now
 
 For 5.5:
@@ -114,6 +115,10 @@ Planned for 5.5. The link changes every time Telescope starts and an old laptop 
 - [ ] A page that's already open waits for Telescope and connects when it starts
 
 Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
+
+### USB without USB debugging on Linux
+
+The USB link doesn't use adb once it runs, but Telescope finds the phone and pairs over adb the first time. A phone with Telescope installed could be found and paired over the direct link alone. Nobody would need USB debugging for a cable then. Medium.
 
 ### USB without adb on Windows
 
