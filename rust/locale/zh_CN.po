@@ -3606,8 +3606,8 @@ msgstr "无麦克风：{problem}"
 msgid "No phone"
 msgstr "未检测到手机"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "画面有部分被隐藏时不会拍照。"
@@ -4036,8 +4036,8 @@ msgstr "在平板电脑、手机或另一台电脑上的浏览器中打开提示
 msgid "Option"
 msgstr "选项"
 
-msgid "Or plug the phone in over USB."
-msgstr "或者通过 USB 连接手机。"
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
@@ -4378,6 +4378,9 @@ msgstr "插入 iPhone。如果已插入，请确认已安装 usbmuxd。"
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "插入 iPhone。在 Moblin 中新建 Mobcam 串流，将视频编码设为 H.264/AVC，然后点击 Go live。"
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "重新插入即可添加"
@@ -5103,8 +5106,8 @@ msgstr "用手机扫描二维码，或在耳机浏览器中输入链接。"
 msgid "Scan to download"
 msgstr "扫码下载"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "用手机相机扫码，然后打开 Telescope.apk。Android 会请你允许浏览器安装应用。如果 Google Play 保护机制提示未知应用，请点击“更多详情”，再点击“仍然安装”。通过 USB 安装可以跳过大部分步骤。"
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "示波器"
@@ -8738,6 +8741,10 @@ msgid "adb install failed"
 msgstr "adb 安装失败"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "使用 USB 需要 adb，Telescope 可以<a href=\"{link}\">从 Google 获取</a>。Wi-Fi 无需 adb 即可使用。"
 
@@ -10805,6 +10812,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "未检测到人脸，已根据背景和整体亮度调整。"
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
+
 #~ msgid "No phone yet"
 #~ msgstr "还没有手机"
 
@@ -10969,6 +10979,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "或通过 USB 数据线连接。"
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "或者通过 USB 连接手机。"
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "或用 USB 线连接手机，通过 USB 配对。"
@@ -11198,6 +11211,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "扫码下载并安装 Telescope.apk。这是下载链接，不是配对码。"
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "用手机相机扫码，然后打开 Telescope.apk。Android 会请你允许浏览器安装应用。如果 Google Play 保护机制提示未知应用，请点击“更多详情”，再点击“仍然安装”。通过 USB 安装可以跳过大部分步骤。"
 
 #~ msgid "Scroll notes"
 #~ msgstr "滚动提词"

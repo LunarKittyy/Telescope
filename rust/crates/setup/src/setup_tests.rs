@@ -213,8 +213,8 @@ fn dialog_preset_visibility_and_apply_callback() {
 #[test]
 fn v4l_status_states() {
     for (ready, loaded, taken, obs_node, text, kind) in [(true, true, false, true, "Ready:", "status_ok"), (true, true, false, false, "Ready", "status_ok"),
-                                                         (false, true, true, true, "another config", "status_warn"), (false, true, false, true, "Not loaded", "status_err"),
-                                                         (false, false, false, false, "Not loaded", "status_err")] {
+                                                         (false, true, true, true, "another config", "status_warn"), (false, true, false, true, "Not loaded", "status_dim"),
+                                                         (false, false, false, false, "Not loaded", "status_dim")] {
         let mut r = Rig::linux();
         *r.outputs.status.lock().unwrap() = SetupStatus { taken, obs_node, ..status(ready, loaded, false) };
         r.ui("virtual-camera", "check-clicked", vec![]);
@@ -277,6 +277,7 @@ fn windows_setup_status() {
         assert_eq!(r.plugin.panel.uc.text, uc_text);
         assert_eq!(r.plugin.panel.uc_button, button);
         assert_eq!(r.plugin.panel.adb.text, adb_text);
+        assert_ne!(r.plugin.panel.adb.kind, "status_err", "adb is optional, so a missing one isn't an error");
     }
 }
 
@@ -1185,7 +1186,7 @@ fn remove_all_is_one_action_and_only_offered_when_both_are_there() {
     assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::RemoveAll]);
     assert_eq!(r.plugin.camera_props()["all-shown"], json!(false));
     assert_eq!(r.plugin.panel.usb.kind, "status_dim");
-    assert_eq!(r.plugin.panel.v4l.kind, "status_err", "the camera line follows the fresh look");
+    assert_eq!(r.plugin.panel.v4l.kind, "status_dim", "the camera line follows the fresh look");
 }
 
 #[test]

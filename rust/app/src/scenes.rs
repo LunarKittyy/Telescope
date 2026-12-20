@@ -1020,15 +1020,18 @@ struct PhoneStep {
     cable: &'static [(&'static str, &'static str)],
     /// The phone clicked to pair over the cable.
     picked: Option<&'static str>,
+    /// The computer has the direct cable link (Linux).
+    cable_link: bool,
 }
 
 const PHONE_STEPS: &[PhoneStep] = &{
     const LINUX: PhoneStep = PhoneStep { id: "", windows: false, adb: true, firewall: SceneFirewall::Nothing, allow: false, usb_clicks: 0,
-                                         download: Download::Fails, cable: &[], picked: None };
+                                         download: Download::Fails, cable: &[], picked: None, cable_link: false };
     const WINDOWS: PhoneStep = PhoneStep { windows: true, adb: false, ..LINUX };
     const BLOCKED: SceneFirewall = SceneFirewall::Windows(None);
     [
         PhoneStep { id: "pair-ready", ..LINUX },
+        PhoneStep { id: "pair-ready-cable", cable_link: true, ..LINUX },
         PhoneStep { id: "pair-firewall", firewall: BLOCKED, adb: true, ..WINDOWS },
         PhoneStep { id: "pair-firewall-no-adb", firewall: BLOCKED, ..WINDOWS },
         PhoneStep { id: "pair-firewall-asking", firewall: BLOCKED, allow: true, ..WINDOWS },
@@ -1050,7 +1053,7 @@ const PHONE_STEPS: &[PhoneStep] = &{
 
 fn phone_step(step: PhoneStep, small: bool) -> Setup {
     let mut setup = add_phone(step.adb, true);
-    let link = SceneLink { cable: step.cable, ..phone_link(step.adb, true, false) };
+    let link = SceneLink { cable: step.cable, aoa: step.cable_link.then_some(CableScene::NoPhones), ..phone_link(step.adb, true, false) };
     setup.services = Some(services_with(link, Changes { firewall: step.firewall, download: step.download, ..Changes::default() }));
     if small {
         (setup.page, setup.width, setup.height) = (Page::WindowTop, SMALLEST.0, SMALLEST.1);

@@ -3606,8 +3606,8 @@ msgstr "マイクがありません: {problem}"
 msgid "No phone"
 msgstr "スマートフォンなし"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "USB接続のスマートフォンが見つかりません。接続し、スマートフォンに表示されたらUSBデバッグを許可してください。"
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "映像の一部が隠れている間は、写真を撮影しませんでした。"
@@ -4036,8 +4036,8 @@ msgstr "タブレット、スマートフォン、または別のコンピュー
 msgid "Option"
 msgstr "オプション"
 
-msgid "Or plug the phone in over USB."
-msgstr "または、USB経由でスマートフォンを接続してください。"
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "他のアプリはこのドライバーを介してTelescopeをウェブカメラとして認識します。インストールには管理者権限が必要です。"
@@ -4378,6 +4378,9 @@ msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケー
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "もう一度接続して追加してください"
@@ -5103,8 +5106,8 @@ msgstr "スマートフォンでコードをスキャンするか、リンクを
 msgid "Scan to download"
 msgstr "スキャンしてダウンロード"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "スマートフォンのカメラでスキャンし、Telescope.apkを開いてください。Androidから、ブラウザーによるインストールの許可を求められます。Google Play プロテクトが不明なアプリの警告を表示したら、「詳細」をタップしてから「それでもインストール」をタップしてください。USBでインストールすると、この手順の大半は不要です。"
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "スコープ"
@@ -8738,6 +8741,10 @@ msgid "adb install failed"
 msgstr "adbインストールに失敗しました"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "USBを使用するにはadbが必要ですが、Telescopeで<a href=\"{link}\">Googleから取得</a>できます。Wi-Fiならadbなしでも動作します。"
 
@@ -10805,6 +10812,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "顔が検出されなかったため、背景と明るさを基準にしました。"
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "USB接続のスマートフォンが見つかりません。接続し、スマートフォンに表示されたらUSBデバッグを許可してください。"
+
 #~ msgid "No phone yet"
 #~ msgstr "スマートフォンがありません"
 
@@ -10969,6 +10979,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "またはUSBで接続してください。"
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "または、USB経由でスマートフォンを接続してください。"
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "または、スマートフォンをUSBケーブルで接続してUSB経由でペアリングしてください。"
@@ -11198,6 +11211,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "スマートフォンのカメラアプリでこれをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。これはダウンロードリンクであり、ペアリング コードではありません。"
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "スマートフォンのカメラでスキャンし、Telescope.apkを開いてください。Androidから、ブラウザーによるインストールの許可を求められます。Google Play プロテクトが不明なアプリの警告を表示したら、「詳細」をタップしてから「それでもインストール」をタップしてください。USBでインストールすると、この手順の大半は不要です。"
 
 #~ msgid "Scroll notes"
 #~ msgstr "ノートをスクロール"

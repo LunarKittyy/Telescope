@@ -1410,6 +1410,12 @@ impl ConnectionPlugin {
         self.render_add(host, true);
     }
 
+    /// Add a source on one system's list of ways.
+    pub fn open_add_system(&mut self, host: &mut dyn Host, system: &str) {
+        self.open_add_source(host);
+        self.kind_picked(host, &format!("{SYSTEM}{system}"));
+    }
+
     /// Add a source on the phone's step, with the pairing code and the USB line.
     pub fn open_add_phone(&mut self, host: &mut dyn Host) {
         self.link.presence_hint();
@@ -1525,9 +1531,19 @@ impl ConnectionPlugin {
         }
     }
 
+    /// The USB line while no phone is on the cable: what the cable needs on this system.
+    fn usb_idle_text(&self) -> String {
+        if self.link.has_cable_link() {
+            tr("Plug in with USB debugging on, or click Back and pick Telescope app over USB.")
+        } else {
+            tr("Or plug the phone in over USB. This needs USB debugging.")
+        }
+    }
+
     fn start_usb(&mut self, host: &mut dyn Host) {
         let adb = self.link.adb_available();
         self.adb_available = adb;
+        let idle = self.usb_idle_text();
         let Some(add) = self.add.as_mut() else { return };
         add.usb_action.clear();
         add.usb_pick_action.clear();
@@ -1535,13 +1551,13 @@ impl ConnectionPlugin {
             // Reopened mid-download: its progress shows on the next step
             add.usb_text = tr("Getting adb from Google…");
         } else if adb {
-            add.usb_text = tr("Or plug the phone in over USB.");
+            add.usb_text = idle;
             add.usb_kind = "status_dim";
             host.schedule(PAIR_USB_POLL.as_millis() as u64, T_PAIR_USB);
             self.poll_usb();
         } else if crate::platform::windows() {
             // A button stands in for Python's link, which Slint's Text can't show
-            add.usb_text = without_links(&tr("adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."));
+            add.usb_text = without_links(&tr("adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."));
             add.usb_action = tr("Get adb from Google");
         } else if self.link.has_cable_link() {
             add.usb_text = tr("To pair over USB, click Back and pick Telescope app over USB.");
@@ -1800,6 +1816,7 @@ impl ConnectionPlugin {
 
     fn on_usb_state(&mut self, host: &mut dyn Host, data: &Value) {
         let Ok(states) = serde_json::from_value::<Vec<UsbDevice>>(data.clone()) else { return };
+        let idle = self.usb_idle_text();
         let Some(add) = self.add.as_mut() else { return };
         if add.paired.is_some() || add.offer.is_none() {
             return;
@@ -1821,7 +1838,7 @@ impl ConnectionPlugin {
             add.usb_text = tr("Allow USB debugging on the phone.");
             add.usb_kind = "status_warn";
         } else {
-            add.usb_text = tr("Or plug the phone in over USB.");
+            add.usb_text = idle;
             add.usb_kind = "status_dim";
         }
         self.render_add(host, true);
@@ -2642,6 +2659,7 @@ impl Plugin for ConnectionPlugin {
             }
             Event::StreamTransportChanged => self.refresh_transport(host),
             Event::AddPhoneRequested => self.open_add_phone(host),
+            Event::AddIphoneRequested => self.open_add_system(host, "ios"),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
@@ -4246,6 +4264,18 @@ mod tests {
     }
 
     #[test]
+    fn the_iphone_request_opens_the_iphone_list() {
+        let mut e = env();
+        offer_kind(&mut e, "cam", &["android"]);
+        offer_kind(&mut e, "lens", &["ios"]);
+        offer_kind(&mut e, "other", &["ios"]);
+        e.plugin.on_event(&mut e.host, &Event::AddIphoneRequested);
+        assert_eq!(add_page(&mut e), ("".into(), "iPhone and iPad".into(), true));
+        assert_eq!(add_rows(&mut e), ["lens", "other"]);
+        assert!(!e.host.is_scheduled(T_PAIR_POLL), "no pairing code for an iPhone");
+    }
+
+    #[test]
     fn a_step_opened_straight_away_goes_back_through_its_systems_list() {
         let mut e = env();
         offer_kind(&mut e, "cam", &["android"]);
@@ -5502,7 +5532,7 @@ mod tests {
         usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
         e.ui("card", "pick", vec![json!("s1")]);
         usb_state(&mut e, json!([]));
-        assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB.");
+        assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB. This needs USB debugging.");
         usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
         assert_eq!(e.props("card")["usb-text"], "Pick a phone to pair over USB.");
     }
@@ -5603,7 +5633,7 @@ mod tests {
         *e.link.adb.lock().unwrap() = true;
         release.send(()).unwrap();
         e.settle_until(|e| e.host.is_scheduled(T_PAIR_USB));
-        assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB.");
+        assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB. This needs USB debugging.");
     }
 
     #[test]

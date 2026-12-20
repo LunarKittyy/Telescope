@@ -164,6 +164,8 @@ events! {
     /// Number of paired phones, emitted whenever the list changes.
     "phones_changed" => PhonesChanged { count: u32 },
     "add_phone_requested" => AddPhoneRequested,
+    /// Open Add a source on the iPhone and iPad list.
+    "add_iphone_requested" => AddIphoneRequested,
     /// A paired phone whose app can do the direct USB link is plugged in and adb sees it (true), or no longer is.
     "usb_link_phone" => UsbLinkPhone { plugged: bool },
     /// Open the first-run checklist again, phone steps included, or close it if that's how it opened.

@@ -477,7 +477,7 @@ impl PluginContext {
         let needs = match name {
             "focus_point" | "meter_point" | "resolution_change_requested" => PHONE,
             "select_source" => STREAMS,
-            "update_requested" | "add_phone_requested" | "setup_guide_requested" => APP,
+            "update_requested" | "add_phone_requested" | "add_iphone_requested" | "setup_guide_requested" => APP,
             "forget_source_requested" => SETTINGS,
             "cover_requested" | "timer_fired" | "posted" | "preview_picked" | "view_taken" => {
                 return Err(format!("host.emit can't send {name}: it speaks for one plugin, and that isn't an added plugin"));
