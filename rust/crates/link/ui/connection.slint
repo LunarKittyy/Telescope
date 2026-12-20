@@ -379,10 +379,14 @@ component PhoneStep inherits VerticalLayout {
     callback add-found(string);
     spacing: Theme.u(7);
     // Phones with the app open on this network come first, the code is for when none shows
-    found := VerticalLayout {
+    // Its height is kept for the code's size, and with none found it takes no room at all
+    property <length> found-height;
+    if view.step-found.length > 0: VerticalLayout {
         spacing: Theme.u(2);
-        if view.step-found.length > 0: Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
-        if view.step-found.length > 0: ScrollList {
+        init => { root.found-height = self.preferred-height; }
+        changed preferred-height => { root.found-height = self.preferred-height; }
+        Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+        ScrollList {
             cap: 4 * (Theme.row + Theme.u(6));
             gutter: view.step-found.length > 4;
             for f in view.step-found: FoundLine {
@@ -395,7 +399,7 @@ component PhoneStep inherits VerticalLayout {
     if view.qr-size > 0: HorizontalLayout {
         property <int> modules: view.qr-size + 8;
         property <length> beside: root.width - self.spacing - Theme.u(66);
-        property <length> under: root.room - help.preferred-height - found.preferred-height - root.spacing * 2;
+        property <length> under: root.room - help.preferred-height - (view.step-found.length > 0 ? root.found-height + root.spacing : 0) - root.spacing;
         spacing: Theme.u(10);
         Rectangle {
             width: code.width;
