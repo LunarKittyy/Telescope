@@ -36,7 +36,7 @@ const SUDO_NEEDS: &str = n_("Your password (pkexec or sudo) is required because 
 
 pub const AUTHOR_URL: &str = "https://github.com/LunarKittyy";
 pub const BUG_REPORT_URL: &str = "https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml";
-pub const HELP_URL: &str = "https://github.com/LunarKittyy/Telescope/blob/master/docs/troubleshooting.md";
+pub const HELP_URL: &str = "https://telescope.webcam/troubleshooting/";
 pub const TRANSLATE_URL: &str = "https://github.com/LunarKittyy/Telescope/blob/master/docs/development/translating.md";
 
 /// The Linux devices and the message a refused password prompt comes back with (the outputs crate has the same).

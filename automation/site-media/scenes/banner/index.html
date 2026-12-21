@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- The README banner and GitHub's social preview, 1280x640. banner.py photographs it: ?kind=readme has round, see-through corners, ?kind=social square ones -->
+<meta charset="utf-8"><title>Banner</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root {
+    --picture: url(../../../../site/media/pictures/lens-23.webp); /* what the camera sees, 16:9 */
+    --app: url(../../../../site/media/hero/app.webp);
+    --camera: url(../../../../site/media/hero/camera-card-23.webp);
+    --sky: url(../../../../site/media/sky/sky.webp);
+    --grain: url(../../../../site/media/sky/grain.png);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; }
+  #banner { position: relative; isolation: isolate; width: 1280px; height: 640px; overflow: hidden; background: #0f1216; color: #e6e8ee; -webkit-font-smoothing: antialiased; }
+  .readme #banner { border-radius: 18px; }
+  .sky { position: absolute; inset: 0; z-index: -2; opacity: 0.34; background: var(--grain), var(--sky) 60px -330px / 1280px auto no-repeat; }
+  .lockup { position: absolute; left: 62px; top: 46px; display: flex; align-items: center; gap: 20px; font: 800 104px/1 "Bricolage Grotesque"; font-variation-settings: "opsz" 72; letter-spacing: -0.045em; }
+  .lockup svg { flex: none; width: 86px; }
+  .tagline { position: absolute; left: 66px; top: 168px; font: 600 50px/1.12 "Bricolage Grotesque"; font-variation-settings: "opsz" 48; letter-spacing: -0.02em; }
+
+  /* the app's window in its own pixels, scaled as a whole */
+  .app { position: absolute; left: 64px; top: 258px; width: 1640px; height: 740px; transform: scale(0.7024); transform-origin: 0 0; border-radius: 12px; overflow: hidden; background: var(--app) 0 0 / 100% 100%; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 34px 80px rgba(0, 0, 0, 0.55); }
+  .feed { position: absolute; background: var(--picture) 50% 50% / cover; }
+  .feed { left: 432px; top: 141.7px; width: 762px; height: 428.6px; }
+  .camera-card { position: absolute; left: 1211px; top: 76px; width: 412px; height: 254px; background: var(--camera) 0 0 / 100% 100%; }
+  .glow { position: absolute; z-index: -1; left: 120px; top: 270px; width: 1040px; height: 420px; background: var(--picture) 50% 50% / 100% 100%; filter: blur(80px) saturate(1.8) brightness(1.2); opacity: 0.5; }
+  /* GitHub's repository card shows only the middle band of the social preview, about 80px off the top and bottom */
+  .social .lockup { top: 92px; font-size: 86px; gap: 16px; }
+  .social .lockup svg { width: 72px; }
+  .social .tagline { top: 194px; font-size: 42px; }
+  .social .app { top: 264px; }
+  .social .glow { top: 276px; }
+</style>
+<div id="banner">
+  <div class="sky"></div>
+  <div class="glow"></div>
+  <div class="lockup"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#aa9cf5"/><circle cx="32" cy="32" r="14" fill="#0f1216"/><ellipse cx="27" cy="27" rx="4" ry="2.6" fill="#fff" fill-opacity="0.3" transform="rotate(-30 27 27)"/></svg>Telescope</div>
+  <p class="tagline">A camera studio for Linux and Windows.</p>
+  <div class="app"><div class="feed"></div><div class="camera-card"></div></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search), root = document.documentElement;
+  root.className = q.get("kind") || "readme";
+  if (q.get("picture")) root.style.setProperty("--picture", `url("${q.get("picture")}")`);
+  window.READY = document.fonts.ready;
+</script>

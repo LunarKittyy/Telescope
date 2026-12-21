@@ -105,13 +105,16 @@ pub(super) struct FakePhone {
     client: Arc<Mutex<Option<TcpStream>>>,
     /// What to send; a test changes it mid-stream.
     pub video: Arc<Mutex<Video>>,
+    /// The port it listens on, chosen by the system when it started.
+    pub port: u16,
     thread: Option<thread::JoinHandle<()>>,
 }
 
 impl FakePhone {
-    /// Listens on the port and streams to one computer after another until dropped.
-    pub(super) fn start(port: u16, video: Video) -> Self {
-        let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    /// Listens on a free port and streams to one computer after another until dropped.
+    pub(super) fn start(video: Video) -> Self {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();
         let stopped = Arc::new(AtomicBool::new(false));
         let client = Arc::new(Mutex::new(None));
@@ -131,7 +134,7 @@ impl FakePhone {
                 }
             })
         };
-        Self { stopped, client, video, thread: Some(thread) }
+        Self { stopped, client, video, port, thread: Some(thread) }
     }
 }
 

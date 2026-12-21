@@ -41,7 +41,7 @@
             android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Telescope.AppTitle" />
 
-        <!-- Only while streaming (MainActivity.updateStatusText); left of Preview so Preview keeps the corner -->
+        <!-- Left of Preview so Preview keeps the corner -->
         <com.telescope.LookButton
             android:id="@+id/btnBlackScreen"
             android:layout_width="48dp"
