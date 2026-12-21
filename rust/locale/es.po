@@ -2622,13 +2622,13 @@ msgid "How thick the border is."
 msgstr "Qué tan grueso es el borde."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Cómo solucionarlo"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Cómo superar Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "Cómo activar la depuración por USB"
 
 msgid "How wide the picture is compared to its height."
 msgstr "El ancho de la imagen en comparación con su altura."
@@ -4110,7 +4110,7 @@ msgid "Pairing code"
 msgstr "Código de vinculación"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "¿No funciona la vinculación?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Vinculación de teléfonos, elección de un dispositivo y conexión a un teléfono por Wi-Fi o USB."
@@ -5183,13 +5183,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot bloqueó la cámara virtual porque esta computadora no confía en la clave con la que está firmado su módulo. Secure Boot en la documentación explica los pasos para registrar esa clave."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot todavía no confía en la clave con la que está firmado v4l2loopback. Registra la clave y luego reinicia."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot todavía no confía en la clave con la que está firmado v4l2loopback. Ejecuta esto, elige una contraseña, reinicia y elige Enroll MOK en la pantalla azul."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot solo carga módulos firmados, y v4l2loopback no está firmado. Activa la firma de módulos para DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Consulta datos de la transmisión en tiempo real: fotogramas entrantes y salientes, fotogramas perdidos y el motivo, enlace y tasa de bits, cuánto tarda cada paso y qué recursos usa la app."
@@ -6312,7 +6312,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Desactiva los complementos integrados opcionales y activa los demás."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Cambiar a Auto"
 
 msgid "Switch to Dynamic"
 msgstr "Cambiar a Dinámico"
@@ -6942,7 +6942,7 @@ msgstr "La computadora es demasiado lenta para los efectos en uso."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "La conexión está configurada solo en USB: {why}. Cambia a Auto para usar Wi-Fi."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8369,7 +8369,7 @@ msgid "What the shortcut does"
 msgstr "Qué hace el atajo"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Qué instalar en tu distribución"
 
 msgid "What your phones call this computer."
 msgstr "Cómo llaman tus teléfonos a esta computadora."
