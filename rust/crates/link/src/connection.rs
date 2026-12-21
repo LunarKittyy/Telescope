@@ -1402,7 +1402,7 @@ mod tests {
     fn local_only_on_windows_without_adb_points_at_add_phone() {
         let _lock = crate::platform::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let without = problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false);
-        assert_eq!(without.contains("Add a source can get"), cfg!(windows));
+        assert_eq!(without.contains("Add a source can get"), cfg!(any(windows, target_os = "macos")));
         assert!(!problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", true).contains("adb"));
         crate::platform::set_windows(Some(true));
         assert!(problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false).contains("Add a source can get"));

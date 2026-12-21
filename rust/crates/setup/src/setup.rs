@@ -366,6 +366,8 @@ impl SetupPlugin {
     /// The Linux or Windows cards, whichever this computer is.
     pub fn for_platform(mut self, linux: bool) -> SetupPlugin {
         self.linux = linux;
+        // A rig stands in for Windows or Linux, whatever this machine is
+        self.mac = false;
         self
     }
 

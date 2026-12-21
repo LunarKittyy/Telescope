@@ -5721,7 +5721,7 @@ mod tests {
 
         // An adb.exe the person has already, which doesn't work out here
         e.ui("card", "usb-pick-clicked", vec![]);
-        assert!(e.called("pick_file Open Pick adb.exe or the platform-tools zip"));
+        assert!(e.called(&format!("pick_file Open Pick {} or the platform-tools zip", adb_download::Target::here().exe)));
         let request = e.plugin.adb_asked.unwrap();
         e.plugin.on_event(&mut e.host, &Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": "/nonexistent/adb.exe"}) });
         assert!(e.host.calls.iter().any(|c| c.contains("Copying adb…")));

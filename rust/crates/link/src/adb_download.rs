@@ -302,7 +302,7 @@ fn download(target: &Target, web: &dyn Fetch, dest: &Path, say: &dyn Fn(&str), r
         Ok(archive) => archive,
         Err(failed) => {
             log::warn!("adb index: {}", describe(&failed));
-            return Err(offline(&failed).unwrap_or_else(|| tr("Google's list of downloads has an unexpected format. Try again later.")));
+            return Err(offline(target, &failed).unwrap_or_else(|| tr("Google's list of downloads has an unexpected format. Try again later.")));
         }
     };
 
@@ -321,7 +321,7 @@ fn download(target: &Target, web: &dyn Fetch, dest: &Path, say: &dyn Fn(&str), r
         .and_then(|mut file| fetch(web, &archive.url, &mut file, archive.size));
     if let Err(failed) = fetched {
         log::warn!("adb download: {}", describe(&failed));
-        return Err(offline(&failed).unwrap_or_else(|| tr("Couldn't download adb. Try again.")));
+        return Err(offline(target, &failed).unwrap_or_else(|| tr("Couldn't download adb. Try again.")));
     }
     let size = std::fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
     if size != archive.size || sha1_of(&zip_path).as_deref() != Some(archive.sha1.as_str()) {
@@ -454,13 +454,13 @@ fn use_own_adb_for(target: &Target, source: &Path, dest: Option<&Path>) -> Resul
 }
 
 /// A plain sentence for a network failure, None for anything else.
-fn offline(failed: &Failed) -> Option<String> {
+fn offline(target: &Target, failed: &Failed) -> Option<String> {
     let Failed::Fetch(e) = failed else { return None };
     Some(match e {
         FetchError::Certificate(_) => tr("Telescope couldn't verify Google's certificate. Nothing was downloaded. Security software or a network that inspects HTTPS can cause this."),
         FetchError::Offline(_) => tr("Couldn't reach Google. Check the internet connection and try again."),
         FetchError::Http(code @ (403 | 404 | 451)) => tr("Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead.")
-            .field("code", code.to_string()).field("file", Target::here().exe),
+            .field("code", code.to_string()).field("file", target.exe),
         FetchError::Http(code) => tr("Google's server returned error {code}. Try again later.").field("code", code.to_string()),
         FetchError::Other(_) => return None,
     })
@@ -540,6 +540,15 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     const ZIP_NAME: &str = "platform-tools_r37.0.1-win.zip";
+
+    // The fixtures are Windows ones, so these run as the Windows target wherever the tests run
+    fn download_adb(web: &dyn Fetch, dest: Option<&Path>, say: &dyn Fn(&str)) -> Result<String, String> {
+        download_with(&WINDOWS, web, dest, say, &rename)
+    }
+
+    fn use_own_adb(source: &Path, dest: Option<&Path>) -> Result<String, String> {
+        use_own_adb_for(&WINDOWS, source, dest)
+    }
 
     // The shape of Google's repository2-3.xml (trimmed from the real one: namespaces, the unprefixed remotePackage)
     const INDEX: &str = r#"<?xml version='1.0' encoding='utf-8'?>
