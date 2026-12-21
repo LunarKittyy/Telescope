@@ -4124,6 +4124,9 @@ msgstr "Associé à {name}"
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
 msgstr ""
 
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Associé."
 
@@ -4152,6 +4155,9 @@ msgstr "L'association avec {phone} a échoué."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Association de {phone}. Gardez l'application ouverte."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Panoramique"

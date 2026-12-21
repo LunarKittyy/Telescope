@@ -2051,7 +2051,7 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     }));
 }
 
-/// Add a source's step that pairs a phone for Wireless debugging, empty, filled in and refused.
+/// Add a source's step that pairs a phone for Wireless debugging, empty, filled in, working and refused.
 fn scrcpy_pair_scenes(scenes: &mut Vec<Scene>) {
     let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
     fn open(w: &std::rc::Rc<telescope_shell::window::Window>, fill: bool) {
@@ -2073,6 +2073,12 @@ fn scrcpy_pair_scenes(scenes: &mut Vec<Scene>) {
     }
     scenes.push(Scene::new("scrcpy-pair-step", move || setup(dialog(), |w| open(w, false))));
     scenes.push(Scene::new("scrcpy-pair-step-filled", move || setup(dialog(), |w| open(w, true))));
+    scenes.push(Scene::new("scrcpy-pair-step-busy", move || {
+        setup(dialog(), |w| {
+            open(w, true);
+            w.emit(telescope_core::Event::SourceStepBusy { kind: telescope_streams::scrcpy::PAIR_KIND.into(), text: "Pairing…".into() });
+        })
+    }));
     scenes.push(Scene::new("scrcpy-pair-step-error", move || {
         setup(dialog(), |w| {
             open(w, true);

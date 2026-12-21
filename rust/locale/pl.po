@@ -4133,6 +4133,9 @@ msgstr "Sparowano z {name}"
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
 msgstr ""
 
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Sparowano."
 
@@ -4161,6 +4164,9 @@ msgstr "Parowanie z {phone} się nie udało."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Parowanie z {phone}. Nie zamykaj aplikacji."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Przesunięcie"

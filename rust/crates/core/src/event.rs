@@ -296,6 +296,9 @@ events! {
     "source_added" => SourceAdded { source_id: String },
     /// The address wasn't taken: why, in the person's language.
     "source_refused" => SourceRefused { kind: String, text: String },
+    /// A kind's step is working on what was entered: text is a short line for where an error would show ("Pairing…"), and its fields and
+    /// button wait. An empty text ends it; SourceAdded and SourceRefused end it too.
+    "source_step_busy" => SourceStepBusy { kind: String, text: String },
     /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
     /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
     "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },

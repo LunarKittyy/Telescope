@@ -625,6 +625,33 @@ fn the_pairing_step_is_offered_and_answers_a_bad_form() {
     host.events.clear();
     plugin.on_event(&mut host, &Event::SourceAddressEntered { kind: PAIR_KIND.into(), address: "192.168.1.20:37099 12".into(), choice: String::new() });
     assert!(host.events.iter().any(|e| matches!(e, Event::SourceRefused { kind, .. } if kind == PAIR_KIND)));
+    assert!(!host.events.iter().any(|e| matches!(e, Event::SourceStepBusy { .. })), "a bad form never starts the work");
     plugin.shutdown(&mut host);
     assert!(host.events.iter().any(|e| matches!(e, Event::SourceKindRemoved { kind } if kind == PAIR_KIND)));
+}
+
+#[test]
+fn the_pairing_step_says_what_it_is_doing_and_stops_when_it_has_an_answer() {
+    let mut host = telescope_core::testing::FakeHost::default();
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, std::env::temp_dir());
+    plugin.setup(&mut host);
+    let busy = |host: &telescope_core::testing::FakeHost| host.events.iter().filter_map(|e| match e {
+        Event::SourceStepBusy { kind, text } if kind == PAIR_KIND => Some(text.clone()),
+        _ => None,
+    }).collect::<Vec<_>>();
+    let posted = |token: &str, data: serde_json::Value| Event::Posted { owner: PLUGIN_NAME.into(), token: token.into(), data };
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("pair_stage", json!({"text": "Connecting…"})));
+    assert_eq!(busy(&host), ["Connecting…"]);
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("paired", json!({"ok": false, "text": "Paired, but the phone didn't show up."})));
+    assert_eq!(busy(&host), [""], "the line goes before the error shows");
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceRefused { text, .. } if text.starts_with("Paired, but the phone"))));
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("paired", json!({"ok": true, "text": ""})));
+    assert_eq!(busy(&host), [""]);
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceAdded { .. })));
 }

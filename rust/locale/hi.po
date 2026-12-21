@@ -4124,6 +4124,9 @@ msgstr "{name} के साथ पेयर किया गया"
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
 msgstr ""
 
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "पेयर किया गया."
 
@@ -4152,6 +4155,9 @@ msgstr "{phone} के साथ पेयरिंग नहीं हो स�
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone} पेयर हो रहा है. ऐप खुला रखें."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "पैन"

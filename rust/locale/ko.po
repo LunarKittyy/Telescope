@@ -4115,6 +4115,9 @@ msgstr "{name}과(와) 페어링됨"
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
 msgstr ""
 
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "페어링됨."
 
@@ -4143,6 +4146,9 @@ msgstr "{phone} 페어링이 되지 않았어요."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone} 페어링 중이에요. 앱을 열어 두세요."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "팬"

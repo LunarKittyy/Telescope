@@ -40,6 +40,7 @@ const P_CHANGED: &str = "changed";
 const P_CHOSEN: &str = "chosen";
 const P_NO_ADB: &str = "no_adb";
 const P_PAIRED: &str = "paired";
+const P_STAGE: &str = "pair_stage";
 /// The Add a source step that pairs a phone for Wireless debugging.
 pub const PAIR_KIND: &str = "scrcpy-pair";
 /// How long after pairing the phone may take to show its Wireless debugging address.
@@ -362,6 +363,13 @@ impl Shared {
         }
     }
 
+    /// Posts to the plugin if it still listens.
+    fn tell(&self, token: &str, data: Value) {
+        if let Some(poster) = self.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            poster.post(token, data);
+        }
+    }
+
     /// Pairs with the phone's pairing address and connects to its Wireless debugging address, whose port is another one.
     fn pair_and_connect(&self, address: &str, code: &str, open: &OpenStop) -> Result<(), String> {
         if (self.adb.find)().is_none() {
@@ -377,18 +385,25 @@ impl Shared {
             }
         };
         // The phone takes a moment to advertise once paired
+        self.tell(P_STAGE, json!({"text": tr("Connecting…")}));
+        let mut seen = false;
         for _ in 0..ADVERT_TRIES {
             if open.stopped() {
                 return Ok(());
             }
             if let Some(target) = self.adb.services(open).ok().and_then(|out| protocol::connect_target(&out, address, name.as_deref())) {
+                seen = true;
                 if self.adb.connect(&target, open).is_ok_and(|out| protocol::connected(&out)) {
                     return Ok(());
                 }
             }
             std::thread::sleep(Duration::from_millis(750));
         }
-        Err(tr("Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."))
+        Err(if seen {
+            tr("Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again.")
+        } else {
+            tr("Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again.")
+        })
     }
 
     /// Asks adb for its phones and follows the picked one if it has another address now.
@@ -649,11 +664,11 @@ impl ScrcpyPlugin {
         ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
     }
 
-    /// Pairs the phone and connects to it on a thread of its own; the answer comes back as a post with {"ok", "text"}.
-    fn pair(&self, typed: &str) -> Result<(), String> {
+    /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
+    fn pair(&self, typed: &str) -> Result<bool, String> {
         let (address, code) = protocol::pair_input(typed)?;
         if self.shared.pairing.swap(true, Ordering::SeqCst) {
-            return Ok(());
+            return Ok(false);
         }
         let (shared, quit) = (self.shared.clone(), self.background.clone());
         std::thread::spawn(move || {
@@ -666,11 +681,9 @@ impl ScrcpyPlugin {
                 Ok(()) => (true, String::new()),
                 Err(text) => (false, text),
             };
-            if let Some(poster) = shared.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                poster.post(P_PAIRED, json!({"ok": ok, "text": text}));
-            }
+            shared.tell(P_PAIRED, json!({"ok": ok, "text": text}));
         });
-        Ok(())
+        Ok(true)
     }
 
     /// The phone's mic, for the Microphone plugin.
@@ -940,12 +953,16 @@ impl Plugin for ScrcpyPlugin {
             return;
         }
         match event {
-            Event::SourceAddressEntered { kind, address, .. } if kind == PAIR_KIND => {
-                if let Err(text) = self.pair(address) {
-                    host.emit(Event::SourceRefused { kind: PAIR_KIND.into(), text });
-                }
+            Event::SourceAddressEntered { kind, address, .. } if kind == PAIR_KIND => match self.pair(address) {
+                Ok(true) => host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: tr("Pairing…") }),
+                Ok(false) => {}
+                Err(text) => host.emit(Event::SourceRefused { kind: PAIR_KIND.into(), text }),
+            },
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_STAGE => {
+                host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: data["text"].as_str().unwrap_or_default().into() });
             }
             Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_PAIRED => {
+                host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: String::new() });
                 if data["ok"].as_bool() == Some(true) {
                     host.emit(Event::SourceAdded { source_id: SCRCPY_SOURCE.into() });
                 } else {

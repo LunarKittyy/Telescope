@@ -220,6 +220,8 @@ pub struct ConnectionPlugin {
     /// What each kind found plugged in, with its note about the cable.
     plugged: BTreeMap<String, (Vec<FoundSource>, String)>,
     step_error: String,
+    /// What the open step is busy with ("Pairing…"), "" when it isn't.
+    step_busy: String,
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
@@ -278,7 +280,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -1659,6 +1661,7 @@ impl ConnectionPlugin {
         put("send-to-before", json!(before));
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
+        put("step-busy", json!(if step.is_some() { self.step_busy.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
@@ -1803,6 +1806,7 @@ impl ConnectionPlugin {
             other if self.kinds.contains_key(other) => {
                 self.add_kind = other.to_string();
                 self.step_error.clear();
+                self.step_busy.clear();
                 self.step_choice = 0;
                 self.render_add(host, true);
                 host.emit(Event::SourceKindStepOpened { kind: other.to_string() });
@@ -2763,6 +2767,7 @@ impl Plugin for ConnectionPlugin {
                 self.show_found(host);
             }
             Event::SourceAdded { source_id } => {
+                self.step_busy.clear();
                 if self.add_open {
                     self.close_add(host);
                 }
@@ -2774,6 +2779,13 @@ impl Plugin for ConnectionPlugin {
             Event::SourceRefused { kind, text } => {
                 if self.add_open && self.add_kind == *kind {
                     self.step_error = text.clone();
+                    self.step_busy.clear();
+                    self.render_add(host, true);
+                }
+            }
+            Event::SourceStepBusy { kind, text } => {
+                if self.add_open && self.add_kind == *kind {
+                    self.step_busy = text.clone();
                     self.render_add(host, true);
                 }
             }
@@ -4066,6 +4078,27 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_step_shows_what_it_is_busy_with_in_place_of_its_error_until_it_has_an_answer() {
+        use telescope_core::event::SourceKindOffer;
+        let mut e = env();
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer: SourceKindOffer { id: "cam".into(), title: "Cam".into(), ..Default::default() } });
+        e.ui("card", "add-source", vec![]);
+        e.ui("card", "add-kind-picked", vec![json!("cam")]);
+        assert_eq!(e.props("card")["step-busy"], "");
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Old problem".into() });
+        e.ui("card", "add-address", vec![json!("x")]);
+        assert_eq!(e.props("card")["error"], "", "pressing again takes the old problem away");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "cam".into(), text: "Pairing…".into() });
+        assert_eq!(e.props("card")["step-busy"], "Pairing…");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "other".into(), text: "Nope".into() });
+        assert_eq!(e.props("card")["step-busy"], "Pairing…", "another kind's step doesn't show here");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "cam".into(), text: "Connecting…".into() });
+        assert_eq!(e.props("card")["step-busy"], "Connecting…");
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "No luck".into() });
+        assert_eq!((&e.props("card")["step-busy"], &e.props("card")["error"]), (&json!(""), &json!("No luck")));
     }
 
     #[test]
