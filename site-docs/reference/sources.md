@@ -138,7 +138,11 @@ Odd names
 3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if prompted, then press **Add** next to it under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
-Over Wi-Fi, a phone you added from the list is found again if its address changes. One you typed in stays at that address. A phone on a cable reconnects when you plug it back in. Cable and Wi-Fi are added separately.
+Over Wi-Fi, a phone you added from the list is found again if its address changes. If your network blocks that search, the phone is tried at the address it had last. One you typed in is always tried at that address. A phone on a cable reconnects when you plug it back in. Cable and Wi-Fi are added separately.
+
+The first time you open LensLink, a prompt offers it access to your local network. Allow it, or the phone won't show up in the list. If you tapped **Don't Allow**, turn **Local Network** back on for LensLink in the iPhone's Settings. You can also type the phone's IP address, which skips the search. It's under **Settings**, **Wi-Fi** on the iPhone, in the network's details.
+
+For a cable, unlock the iPhone and use a cable that carries data. Some cheap ones only charge. LensLink has to be open on the screen, since iOS stops an app that goes to the background.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
 
@@ -148,14 +152,14 @@ LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Tel
 
 For an iPhone you already stream with.
 
-Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
+Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls. Mobcam needs Moblin 34.2137.0 or newer.
 
-1. Plug the iPhone into the computer and tap **Trust** if prompted.
-2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**.
+1. Unlock the iPhone, plug it into the computer with a data cable and tap **Trust** if prompted.
+2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**. Set its URL to `mobcam://localhost:7790`. The port has to be 7790, the one the USB link goes to.
 3. In that stream's **Video** settings, set **Codec** to **H.264/AVC**. New ones start on H.265, which Telescope can't read. Then press **Go live**.
 4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. Press **Add** next to the phone under **Plugged in**.
 
-The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream). To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+Moblin has to be open on the screen, since iOS stops an app that goes to the background. The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream), which needs a separate SRT or RTMP stream in Moblin. The Mobcam stream doesn't work there. To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
 ## Network stream {#network-stream}
 

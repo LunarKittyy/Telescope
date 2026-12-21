@@ -2328,11 +2328,11 @@ msgstr "अपने चेहरे पर एक्सपोज़र मा�
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "वापस एक कैमरे पर जाएं. बाकी कैमरों को फिर से सेट अप करने के लिए 'कैमरा जोड़ें' का इस्तेमाल करें."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें. इसका वीडियो कोडेक H.264/AVC होना चाहिए."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "अगली लाइन पर जाएं."
@@ -2758,6 +2758,9 @@ msgstr "v4l2loopback पैकेज इंस्टॉल करें. Fedora 
 
 msgid "Install updates without asking"
 msgstr "बिना पूछे अपडेट इंस्टॉल करें"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "इंस्टॉल हो गया"
@@ -4431,8 +4434,8 @@ msgstr "iPhone लगाएं. अगर वह पहले से लगा �
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone लगाएं. अगर वह पहले से लगा है, तो जांचें कि usbmuxd इंस्टॉल है."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone लगाएं. Moblin में एक Mobcam स्ट्रीम बनाएं, उसका वीडियो कोडेक H.264/AVC सेट करें और “Go live” दबाएं."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB डीबगिंग चालू करके लगाएँ, या वापस पर क्लिक करके USB से Telescope ऐप चुनें."
@@ -6855,6 +6858,9 @@ msgstr "USB नियम इंस्टॉल नहीं है"
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USB नियम हटाया नहीं जा सका: {message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows का वह हिस्सा जो वर्चुअल कैमरा उपलब्ध कराता है"
@@ -10439,6 +10445,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope के पुराने Python वर्ज़न पर वापस जाएं"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें. इसका वीडियो कोडेक H.264/AVC होना चाहिए."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera} पर जाता है."
@@ -11178,6 +11190,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "हर फ़्रेम के मोशन को इतनी अतिरिक्त बार चलाता है"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone लगाएं. Moblin में एक Mobcam स्ट्रीम बनाएं, उसका वीडियो कोडेक H.264/AVC सेट करें और “Go live” दबाएं."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "आपके जोड़े गए प्लगइन्स बाकियों के साथ लिस्ट होते हैं, जिन पर 'जोड़ा गया' मार्क होता है."

@@ -1,7 +1,7 @@
 //! What the plugins for camera apps on an iPhone share for its USB cable: one watcher of usbmuxd, the Plugged in rows in Add a
 //! source and the card's line while the cable doesn't get through.
 
-use crate::usbmux::{self, Daemon, Device, Error};
+use crate::usbmux::{self, Cable, Daemon, Device, Error};
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -50,6 +50,8 @@ pub(crate) enum State {
     Unknown,
     /// The service can't be reached.
     Unreachable,
+    /// The service answers with something that can't be used.
+    Broken,
     Phones(Vec<Plugged>),
 }
 
@@ -110,8 +112,9 @@ impl Cables {
             let Some(shared) = weak.upgrade() else { return };
             let known = locked(&shared).state.clone();
             let now = match attached {
-                None => State::Unreachable,
-                Some(devices) => State::Phones(devices.into_iter().map(|device| {
+                Cable::Missing => State::Unreachable,
+                Cable::Broken => State::Broken,
+                Cable::Phones(devices) => State::Phones(devices.into_iter().map(|device| {
                     // A phone that was here already keeps the name it gave
                     let name = match &known {
                         State::Phones(phones) => phones.iter().find(|p| p.device == device).map(|p| p.name.clone()),
@@ -160,11 +163,14 @@ pub(crate) struct Cabled {
     /// The added phones whose card says their cable is missing, with what it says.
     away: BTreeMap<String, String>,
     pub windows: bool,
+    /// Whether the service's program is there to be started, which only Linux can lack.
+    pub installed: bool,
 }
 
 impl Cabled {
     pub fn new(kind: &'static str, cables: Cables) -> Self {
-        Self { kind, cables, following: None, away: BTreeMap::new(), windows: cfg!(windows) }
+        let installed = cables.daemon().installed();
+        Self { kind, cables, following: None, away: BTreeMap::new(), windows: cfg!(windows), installed }
     }
 
     /// Follows which phones are on a cable, posting `token` to the plugin when that changes.
@@ -209,6 +215,8 @@ impl Cabled {
     pub fn note(&self) -> String {
         match self.state() {
             State::Unreachable if self.windows => tr("Install Apple Devices or iTunes to use a USB cable."),
+            State::Unreachable if !self.installed => tr("Install usbmuxd to use a USB cable."),
+            State::Broken => Error::Protocol(String::new()).what_to_do(String::new()),
             _ => String::new(),
         }
     }
@@ -220,6 +228,7 @@ impl Cabled {
             let problem = match &state {
                 State::Unknown => None,
                 State::Unreachable => Some(Error::Daemon(io::ErrorKind::NotFound.into())),
+                State::Broken => Some(Error::Protocol(String::new())),
                 State::Phones(phones) => (!phones.iter().any(|p| p.device.udid == udid)).then_some(Error::NoDevice),
             };
             let detail = problem.map(|error| error.what_to_do(String::new()));

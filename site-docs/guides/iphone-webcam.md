@@ -49,10 +49,10 @@ Pick the lens, zoom and exposure in LensLink. Telescope can't change those from 
 
 {% <trouble> %}
 The iPhone isn't in the list
-: Check that LensLink is open with its camera running and that both are on the same network. You can also type the iPhone's IP address.
+: Check that LensLink is open with its camera running and that both are on the same network. The iPhone also has to allow **Local Network** for LensLink in its Settings. If it doesn't, type the iPhone's IP address.
 
 It doesn't show up on the cable
-: Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`.
+: Unlock the iPhone and use a cable that carries data. LensLink has to be open on the screen. Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`.
 
 Telescope shows a message about the format
 : Turn off HEVC, HDR and Log in LensLink.
@@ -121,4 +121,4 @@ Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're usin
 
 ## If you already stream with Moblin {#moblin}
 
-[Moblin](https://github.com/eerimoq/moblin) can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
+[Moblin](https://github.com/eerimoq/moblin) 34.2137.0 or newer can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.

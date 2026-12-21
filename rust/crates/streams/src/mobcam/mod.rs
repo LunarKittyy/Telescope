@@ -87,8 +87,8 @@ impl MobcamPlugin {
             systems: vec!["ios".into()],
             source: String::new(),
             icon: "video".into(),
-            how_to: tr("Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."),
-            card_hint: tr("Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."),
+            how_to: tr("Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."),
+            card_hint: tr("Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."),
             link_text: tr("Get Moblin"),
             link_url: APP_URL.into(),
             // A cable is the only way to the phone, so there's no address to type
@@ -223,7 +223,7 @@ impl MobcamSource {
             if open.stopped() {
                 return "Mobcam: stopped".into();
             }
-            *problem = cable::problem(&self.usb, self.udid(), &error, "Moblin", tr("Go live in Moblin with the Mobcam stream"), open);
+            *problem = cable::problem(&self.usb, self.udid(), &error, "Moblin", tr("Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"), open);
             format!("Mobcam: {error}")
         })
     }

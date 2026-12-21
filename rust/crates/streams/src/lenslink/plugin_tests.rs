@@ -119,7 +119,7 @@ fn an_ipv4_mapped_address_is_kept_as_ipv4() {
 }
 
 #[test]
-fn a_followed_phone_that_stops_announcing_is_not_looked_for_at_its_old_address() {
+fn a_followed_phone_that_stops_announcing_is_waited_for_before_its_old_address_is_tried() {
     let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
@@ -143,6 +143,24 @@ fn a_followed_phone_that_stops_announcing_is_not_looked_for_at_its_old_address()
     // Whoever has its old address now is another phone
     plugin.on_event(&mut host, &entered("192.168.1.30"));
     assert_eq!(plugin.added.saved.len(), 2);
+}
+
+#[test]
+fn a_network_that_stays_silent_gets_the_last_known_address() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
+    plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
+    announce(&mut plugin, &mut host, &[]);
+    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.30:9979".parse().unwrap());
+}
+
+#[test]
+fn an_ipv6_address_from_bonjour_is_kept_on_the_added_phone() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    announce(&mut plugin, &mut host, &[seen("Test iPhone", "2001:db8::7")]);
+    plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
+    assert_eq!(plugin.added.saved[0].address, Some("2001:db8::7".parse().unwrap()));
 }
 
 #[test]

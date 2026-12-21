@@ -2325,11 +2325,11 @@ msgstr "Quay lại đo độ phơi sáng trên khuôn mặt của bạn."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Quay về một camera. Dùng Thêm camera để thiết lập lại các camera khác."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam. Bộ mã hóa video phải là H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Sang dòng tiếp theo."
@@ -2755,6 +2755,9 @@ msgstr "Cài đặt gói v4l2loopback. Fedora và Nobara: v4l2loopback (từ RPM
 
 msgid "Install updates without asking"
 msgstr "Cài đặt bản cập nhật mà không cần hỏi"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "Đã cài đặt"
@@ -4422,8 +4425,8 @@ msgstr "Cắm iPhone vào. Nếu đã cắm rồi, kiểm tra xem đã cài iTun
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Cắm iPhone vào. Nếu đã cắm rồi, kiểm tra xem usbmuxd đã được cài chưa."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Cắm khi đã bật gỡ lỗi USB, hoặc nhấn Quay lại rồi chọn Ứng dụng Telescope qua USB."
@@ -6838,6 +6841,9 @@ msgstr "Quy tắc USB chưa được cài đặt"
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
 msgstr "Chưa thể gỡ quy tắc USB: {message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "Thành phần Windows cung cấp camera ảo"
@@ -10412,6 +10418,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Quay lại phiên bản Python cũ hơn của Telescope"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam. Bộ mã hóa video phải là H.264/AVC."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "Xuất ra {camera}."
@@ -11151,6 +11163,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Phát lại chuyển động của mỗi khung hình thêm chừng này lần"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Các tiện ích bạn thêm được liệt kê cùng các tiện ích khác và có nhãn Đã thêm."

@@ -2325,11 +2325,11 @@ msgstr "顔の露出測光に戻ります。"
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください。映像コーデックはH.264/AVCにする必要があります。"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
@@ -2755,6 +2755,9 @@ msgstr "v4l2loopbackパッケージをインストールしてください。Fed
 
 msgid "Install updates without asking"
 msgstr "確認なしでアップデートをインストール"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "インストール済み"
@@ -4422,8 +4425,8 @@ msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケー
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケーブルで接続されている場合は、usbmuxdがインストールされているか確認してください。"
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB デバッグをオンにして接続するか、「戻る」をクリックして「Telescope アプリ（USB 経由）」を選択してください。"
@@ -6838,6 +6841,9 @@ msgstr "USBルールはインストールされていません"
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USBルールを削除できませんでした：{message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "仮想カメラを提供するWindowsコンポーネント"
@@ -10412,6 +10418,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "以前のPython版Telescopeに戻す"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください。映像コーデックはH.264/AVCにする必要があります。"
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera}に出力されます。"
@@ -11151,6 +11163,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "各フレームの動きを指定した回数分繰り返します"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "追加したプラグインは「追加済み」の印が付いて他と一緒に一覧表示されます。"

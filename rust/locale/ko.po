@@ -2325,11 +2325,11 @@ msgstr "얼굴 기준 노출 측광으로 돌아가요."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려면 카메라 추가를 사용하세요."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Moblin에서 Mobcam 스트림으로 'Go live'를 누르세요"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Moblin에서 Mobcam 스트림으로 'Go live'를 누르세요. 비디오 코덱은 H.264/AVC여야 해요."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "다음 줄로 가요."
@@ -2755,6 +2755,9 @@ msgstr "v4l2loopback 패키지를 설치하세요. Fedora 및 Nobara: v4l2loopba
 
 msgid "Install updates without asking"
 msgstr "확인 없이 업데이트 설치"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "설치됨"
@@ -4422,8 +4425,8 @@ msgstr "iPhone을 꽂으세요. 이미 꽂혀 있다면 iTunes 또는 Apple Devi
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone을 꽂으세요. 이미 꽂혀 있다면 usbmuxd가 설치돼 있는지 확인하세요."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone을 꽂으세요. Moblin에서 Mobcam 스트림을 만들고, 비디오 코덱을 H.264/AVC로 설정한 뒤 'Go live'를 누르세요."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB 디버깅을 켜고 연결하거나, 뒤로를 누른 다음 USB로 Telescope 앱을 선택해 주세요."
@@ -6838,6 +6841,9 @@ msgstr "USB 규칙이 설치되지 않았어요"
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USB 규칙을 제거하지 못했어요: {message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "가상 카메라를 제공하는 Windows 구성 요소"
@@ -10412,6 +10418,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope의 이전 Python 버전으로 돌아가기"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Moblin에서 Mobcam 스트림으로 'Go live'를 누르세요"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Moblin에서 Mobcam 스트림으로 'Go live'를 누르세요. 비디오 코덱은 H.264/AVC여야 해요."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera}(으)로 출력돼요."
@@ -11151,6 +11163,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "각 프레임의 움직임을 이 횟수만큼 추가로 반복해요"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone을 꽂으세요. Moblin에서 Mobcam 스트림을 만들고, 비디오 코덱을 H.264/AVC로 설정한 뒤 'Go live'를 누르세요."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "추가한 플러그인은 '추가됨' 표시와 함께 다른 플러그인들과 나란히 나열돼요."
