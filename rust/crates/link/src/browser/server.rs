@@ -248,7 +248,9 @@ impl PageHandler for Handler {
         match request.path() {
             "/ws" => {
                 if !websocket_request(request) {
-                    return Reply::text(400, "WebSocket only");
+                    // The page asks this way why its socket fails: an old code is told apart from a link that works
+                    let old = request.param("token").is_some_and(|token| !self.0.token_ok(token));
+                    return if old { Reply::text(403, "This link has expired. Scan the code on the computer again.") } else { Reply::text(400, "WebSocket only") };
                 }
                 stats.note(Step::Refused);
                 Reply::text(403, "This link has expired. Scan the code on the computer again.")

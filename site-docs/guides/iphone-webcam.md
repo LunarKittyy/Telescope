@@ -98,7 +98,7 @@ Tap **Start** on the page and let it use the camera and microphone. Telescope st
 
 {{ <shot src="steps/browser-page.webp" alt="The page in the phone's browser, with a short note and a Start button at the bottom" /> }}
 
-Leave the page open with the screen on. Switching apps or locking the phone pauses the camera until you return to the page.
+Leave the page open with the screen on. Switching apps or locking the phone pauses the camera. The page then shows that capture is paused, with a **Resume** button. Open the page again and tap it. If the picture keeps stopping, turn off Low Power Mode and set Auto-Lock to a longer time in the iPhone's Settings. [The browser camera doesn't work](@/troubleshooting/browser-camera.md#locked) has the steps.
 
 ### What you can do from the page {#page}
 
