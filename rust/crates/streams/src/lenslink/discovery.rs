@@ -10,6 +10,8 @@ use telescope_core::names::clean_name;
 
 const SERVICE_TYPE: &str = "_lenslink._tcp.local.";
 const POLL: Duration = Duration::from_millis(100);
+/// How many phones the watch keeps, so a busy network can't bloat the list.
+const MAX_PHONES: usize = 64;
 
 /// A phone that announced itself.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -49,7 +51,7 @@ fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Se
         while let Ok(event) = events.recv() {
             let moved = match event {
                 ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), info.get_addresses_v4())
-                    .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
+                    .is_some_and(|phone| remember(&mut phones, info.get_fullname(), phone)),
                 ServiceEvent::ServiceRemoved(_, fullname) => phones.remove(&fullname).is_some(),
                 _ => false,
             };
@@ -59,6 +61,14 @@ fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Se
         }
     });
     Some(Watcher { daemon })
+}
+
+/// Keeps a phone and says whether the list changed. A new phone is dropped when the list is full.
+fn remember(phones: &mut BTreeMap<String, Found>, fullname: &str, phone: Found) -> bool {
+    if !phones.contains_key(fullname) && phones.len() >= MAX_PHONES {
+        return false;
+    }
+    phones.insert(fullname.to_string(), phone.clone()).as_ref() != Some(&phone)
 }
 
 /// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
@@ -103,6 +113,20 @@ fn find_type(service_type: &str, open: &OpenStop, wait: Duration, settle: Durati
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_watch_drops_new_phones_but_still_updates_known_ones() {
+        let phone = |n: u8| Found { name: format!("p{n}"), address: Ipv4Addr::new(10, 0, 0, n) };
+        let mut phones = BTreeMap::new();
+        for n in 0..MAX_PHONES {
+            assert!(remember(&mut phones, &format!("name{n}"), phone(1)));
+        }
+        assert!(!remember(&mut phones, "extra", phone(2)));
+        assert_eq!(phones.len(), MAX_PHONES);
+        assert!(remember(&mut phones, "name3", phone(2)));
+        assert_eq!(phones["name3"], phone(2));
+        assert!(!remember(&mut phones, "name3", phone(2)));
+    }
 
     #[test]
     fn an_announcement_gives_the_instance_name_and_the_best_address() {
