@@ -2618,6 +2618,15 @@ msgstr "请求的发送方式"
 msgid "How thick the border is."
 msgstr "边框的粗细。"
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "画面的宽度与高度之比。"
 
@@ -4091,6 +4100,9 @@ msgstr "已配对。"
 msgid "Pairing code"
 msgstr "配对码"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接手机。"
 
@@ -5158,14 +5170,14 @@ msgstr "Secure Boot 阻止了虚拟相机，因为这台电脑不信任其模块
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot 阻止了虚拟相机，因为这台电脑不信任其模块的签名密钥。文档中的“Secure Boot”一节有导入此密钥的步骤。"
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。文档中的“Secure Boot”一节有导入它的步骤。"
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -6284,8 +6296,8 @@ msgstr "是否要开启 {plugin}？"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "关闭可选的内置插件，并开启其余内置插件。"
 
-msgid "Switch to Automatic"
-msgstr "切换到“自动”"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "切换至“动态”"
@@ -6912,8 +6924,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "电脑太慢，无法运行正在使用的效果。"
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "连接方式设为仅限 USB：{why}。如需改用 Wi-Fi，请切换到“自动”。"
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7912,9 +7924,6 @@ msgstr "USB 需要 adb，可以在“添加来源”中获取。"
 msgid "USB not available"
 msgstr "USB 不可用"
 
-msgid "USB only"
-msgstr "仅限 USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8341,6 +8350,9 @@ msgstr "指示牌亮起或熄灭时发送的内容。"
 msgid "What the shortcut does"
 msgstr "快捷键的功能"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "手机上显示的这台电脑名称。"
 
@@ -8428,9 +8440,6 @@ msgstr "白平衡"
 
 msgid "White balance mode"
 msgstr "白平衡模式"
-
-msgid "Wi-Fi only"
-msgstr "仅限 Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi 或网络"
@@ -11227,6 +11236,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "搜索：静音、缩放、曝光、预设…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。文档中的“Secure Boot”一节有导入它的步骤。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+
 #~ msgid "Send notes"
 #~ msgstr "发送提词"
 
@@ -11483,6 +11498,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "关闭调色以查看相机的原始色彩"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "切换到“自动”"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "切换到前置相机，让手机屏幕正对你。"
 
@@ -11641,6 +11659,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "编解码器：手机在发送前压缩画面的方式。"
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "连接方式设为仅限 USB：{why}。如需改用 Wi-Fi，请切换到“自动”。"
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "当前显示默认画面。请另选一张图片。"
@@ -11925,6 +11947,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB 连接需要 adb，可以通过“添加手机”获取。"
 
+#~ msgid "USB only"
+#~ msgstr "仅限 USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "解压副本"
 
@@ -12044,6 +12069,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "选择要串流的手机"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "仅限 Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "手里拿着东西时请加大范围"

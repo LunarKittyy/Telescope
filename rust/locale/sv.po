@@ -2620,6 +2620,15 @@ msgstr "Hur begäran skickas"
 msgid "How thick the border is."
 msgstr "Hur tjock ramen är."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "Hur bred bilden är i förhållande till höjden."
 
@@ -4099,6 +4108,9 @@ msgstr "Parkopplad."
 msgid "Pairing code"
 msgstr "Parkopplingskod"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Parkoppling av telefoner, val av enhet och anslutning till en telefon via Wi-Fi eller USB."
 
@@ -5169,14 +5181,14 @@ msgstr "Secure Boot blockerade den virtuella kameran eftersom den här datorn in
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot blockerade den virtuella kameran eftersom den här datorn inte litar på nyckeln som dess modul är signerad med. Avsnittet Secure Boot i dokumentationen har stegen för att registrera nyckeln."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Kör det här, välj ett lösenord, starta om och välj Enroll MOK på den blå skärmen."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Avsnittet Secure Boot i dokumentationen har stegen för att registrera den."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Se siffror om strömmen medan den körs: bildrutor in och ut, tappade bildrutor och varför, anslutningen och bithastigheten, hur lång tid varje steg tar och vad appen använder."
@@ -6298,8 +6310,8 @@ msgstr "Vill du slå på {plugin}?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Stäng av de valfria inbyggda tilläggen och slå på resten."
 
-msgid "Switch to Automatic"
-msgstr "Byt till Automatiskt"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "Byt till Dynamisk"
@@ -6928,8 +6940,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "Datorn är för långsam för effekterna som används."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "Anslutningen är inställd på Bara USB: {why}. Byt till Automatiskt för att använda Wi-Fi i stället."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7929,9 +7941,6 @@ msgstr "USB kräver adb, som Lägg till en källa kan hämta."
 msgid "USB not available"
 msgstr "USB inte tillgängligt"
 
-msgid "USB only"
-msgstr "Bara USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8358,6 +8367,9 @@ msgstr "Vad som skickas när skylten tänds eller släcks."
 msgid "What the shortcut does"
 msgstr "Vad kortkommandot gör"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Vad dina telefoner kallar den här datorn."
 
@@ -8445,9 +8457,6 @@ msgstr "Vitbalans"
 
 msgid "White balance mode"
 msgstr "Vitbalansläge"
-
-msgid "Wi-Fi only"
-msgstr "Bara Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi eller nätverk"
@@ -11253,6 +11262,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "Sök: tysta, zoom, exponering, förinställning…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Avsnittet Secure Boot i dokumentationen har stegen för att registrera den."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
+
 #~ msgid "Send notes"
 #~ msgstr "Skicka anteckningar"
 
@@ -11509,6 +11524,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "Stäng av färgsättningen för att se kamerans egna färger"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "Byt till Automatiskt"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Växla till den främre kameran för att ha telefonens skärm vänd mot dig."
 
@@ -11668,6 +11686,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "Kodeken: hur telefonen komprimerar bilden innan den skickas."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "Anslutningen är inställd på Bara USB: {why}. Byt till Automatiskt för att använda Wi-Fi i stället."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "Standardbilden visas. Välj en annan."
@@ -11952,6 +11974,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB behöver adb, som Lägg till telefon kan hämta."
 
+#~ msgid "USB only"
+#~ msgstr "Bara USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Uppackad kopia"
 
@@ -12071,6 +12096,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "Vilken telefon du strömmar från"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Bara Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "Vidga bilden för något i handen"

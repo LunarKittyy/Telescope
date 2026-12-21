@@ -377,6 +377,7 @@ component PhoneStep inherits VerticalLayout {
     callback usb-pick-clicked;
     callback pick(string);
     callback add-found(string);
+    callback link-clicked;
     spacing: Theme.u(7);
     // Phones with the app open on this network come first, the code is for when none shows
     // Its height is kept for the code's size, and with none found it takes no room at all
@@ -487,6 +488,16 @@ component PhoneStep inherits VerticalLayout {
             if view.picks.length > 0: UsbPicks {
                 picks: view.picks;
                 pick(serial) => { root.pick(serial); }
+            }
+        }
+        // Where to look when the phone can't reach this computer
+        if view.link-text != "": HorizontalLayout {
+            alignment: start;
+            LinkText {
+                text: view.link-text;
+                url: view.link-url;
+                font-size: Theme.body;
+                opened => { root.link-clicked(); }
             }
         }
     }
@@ -609,6 +620,7 @@ component AddSourceBody inherits VerticalLayout {
             usb-pick-clicked => { root.usb-pick-clicked(); }
             pick(serial) => { root.pick(serial); }
             add-found(id) => { root.add-found(id); }
+            link-clicked => { root.link-clicked(); }
         }
         if view.address-step: VerticalLayout {
             spacing: Theme.u(7);

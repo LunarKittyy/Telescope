@@ -2621,6 +2621,15 @@ msgstr "रिक्वेस्ट कैसे भेजी जाती ह�
 msgid "How thick the border is."
 msgstr "बॉर्डर कितना मोटा है."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "तस्वीर अपनी ऊंचाई की तुलना में कितनी चौड़ी है."
 
@@ -4100,6 +4109,9 @@ msgstr "पेयर किया गया."
 msgid "Pairing code"
 msgstr "पेयरिंग कोड"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "फ़ोन पेयर करना, डिवाइस चुनना और Wi-Fi या USB से किसी फ़ोन से कनेक्ट करना."
 
@@ -5170,14 +5182,14 @@ msgstr "Secure Boot ने वर्चुअल कैमरा ब्लॉक
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot ने वर्चुअल कैमरा ब्लॉक कर दिया, क्योंकि यह कंप्यूटर उस कुंजी पर भरोसा नहीं करता जिससे उसका मॉड्यूल साइन किया गया है. उस कुंजी को जोड़ने के चरण दस्तावेज़ में Secure Boot वाले भाग में हैं."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. यह चलाएं, एक पासवर्ड चुनें, रीस्टार्ट करें और नीली स्क्रीन पर “Enroll MOK” चुनें."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. उसे जोड़ने के चरण दस्तावेज़ में Secure Boot वाले भाग में हैं."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और यह v4l2loopback साइन किया हुआ नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें, दस्तावेज़ में Secure Boot वाला भाग देखें."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "चलते समय स्ट्रीम के आंकड़े देखें: आने और जाने वाले फ़्रेम, ड्रॉप हुए फ़्रेम और उनका कारण, लिंक और बिटरेट, प्रत्येक चरण में लगने वाला समय और ऐप क्या इस्तेमाल करता है."
@@ -6299,8 +6311,8 @@ msgstr "क्या आप {plugin} को चालू करना चाह�
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "वैकल्पिक इन-बिल्ट प्लगइन्स को बंद करें और बाकी को चालू करें."
 
-msgid "Switch to Automatic"
-msgstr "ऑटोमैटिक पर स्विच करें"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "डाइनैमिक पर स्विच करें"
@@ -6929,8 +6941,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "इस्तेमाल हो रहे इफ़ेक्ट के लिए कंप्यूटर बहुत धीमा है."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "कनेक्शन सिर्फ़ USB पर सेट है: {why}. इसके बजाय Wi-Fi का इस्तेमाल करने के लिए ऑटोमैटिक पर स्विच करें."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7930,9 +7942,6 @@ msgstr "USB के लिए adb चाहिए, जो “स्रोत ज�
 msgid "USB not available"
 msgstr "USB उपलब्ध नहीं है"
 
-msgid "USB only"
-msgstr "सिर्फ़ USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8359,6 +8368,9 @@ msgstr "साइन चालू या बंद होने पर क्य
 msgid "What the shortcut does"
 msgstr "शॉर्टकट क्या करता है"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "आपके फ़ोन इस कंप्यूटर को किस नाम से बुलाते हैं."
 
@@ -8446,9 +8458,6 @@ msgstr "व्हाइट बैलेंस"
 
 msgid "White balance mode"
 msgstr "व्हाइट बैलेंस मोड"
-
-msgid "Wi-Fi only"
-msgstr "सिर्फ़ Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi या नेटवर्क"
@@ -11254,6 +11263,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "खोजें: म्यूट, ज़ूम, एक्सपोज़र, प्रीसेट…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. उसे जोड़ने के चरण दस्तावेज़ में Secure Boot वाले भाग में हैं."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और यह v4l2loopback साइन किया हुआ नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें, दस्तावेज़ में Secure Boot वाला भाग देखें."
+
 #~ msgid "Send notes"
 #~ msgstr "नोट्स भेजें"
 
@@ -11510,6 +11525,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "कैमरे के अपने रंग देखने के लिए ग्रेडिंग बंद करें"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "ऑटोमैटिक पर स्विच करें"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "फ़्रंट कैमरे पर स्विच करें ताकि फ़ोन की स्क्रीन आपके सामने हो."
 
@@ -11669,6 +11687,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "कोडेक: भेजने से पहले फ़ोन तस्वीर को कैसे कंप्रेस करता है."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "कनेक्शन सिर्फ़ USB पर सेट है: {why}. इसके बजाय Wi-Fi का इस्तेमाल करने के लिए ऑटोमैटिक पर स्विच करें."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "डिफ़ॉल्ट स्क्रीन दिख रही है. कोई दूसरी चुनें."
@@ -11953,6 +11975,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB के लिए adb की ज़रूरत है, जिसे 'फ़ोन जोड़ें' से पाया जा सकता है."
 
+#~ msgid "USB only"
+#~ msgstr "सिर्फ़ USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "अनज़िप की गई कॉपी"
 
@@ -12072,6 +12097,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "किस फ़ोन से स्ट्रीम करना है"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "सिर्फ़ Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "हाथ में मौजूद किसी चीज़ के लिए फ़्रेम चौड़ा करें"

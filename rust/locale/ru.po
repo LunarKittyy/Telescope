@@ -2624,6 +2624,15 @@ msgstr "Способ отправки запроса"
 msgid "How thick the border is."
 msgstr "Толщина рамки."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "Ширина картинки по отношению к ее высоте."
 
@@ -4109,6 +4118,9 @@ msgstr "Сопряжено."
 msgid "Pairing code"
 msgstr "Код сопряжения"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Сопряжение телефонов, выбор устройства и подключение к телефону по Wi-Fi или USB."
 
@@ -5182,14 +5194,14 @@ msgstr "Secure Boot заблокировал виртуальную камеру
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot заблокировал виртуальную камеру: компьютер не доверяет ключу, которым подписан её модуль. Шаги, как добавить этот ключ, есть в документации, в разделе Secure Boot."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Выполни это, придумай пароль, перезагрузи компьютер и на синем экране выбери Enroll MOK."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Шаги, как его добавить, есть в документации, в разделе Secure Boot."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot загружает только подписанные модули, а этот v4l2loopback не подписан. Включи подпись модулей для DKMS, см. раздел Secure Boot в документации."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Смотри показатели трансляции в реальном времени: входящие и исходящие кадры, пропущенные кадры и их причину, соединение и битрейт, длительность каждого шага и использование ресурсов приложением."
@@ -6314,8 +6326,8 @@ msgstr "Включить {plugin}?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Выключить необязательные встроенные плагины и включить остальные."
 
-msgid "Switch to Automatic"
-msgstr "Переключить на «Автоматически»"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "Переключить на Динамический"
@@ -6946,8 +6958,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "Компьютер слишком медленный для используемых эффектов."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "Для подключения выбрано «Только USB»: {why}. Переключись на «Автоматически», чтобы использовать Wi-Fi."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7948,9 +7960,6 @@ msgstr "Для USB нужен adb, его можно скачать в «Доб�
 msgid "USB not available"
 msgstr "USB недоступен"
 
-msgid "USB only"
-msgstr "Только USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8377,6 +8386,9 @@ msgstr "Что отправляется при включении или вык�
 msgid "What the shortcut does"
 msgstr "Действие горячей клавиши"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Как телефоны называют этот компьютер."
 
@@ -8464,9 +8476,6 @@ msgstr "Баланс белого"
 
 msgid "White balance mode"
 msgstr "Режим баланса белого"
-
-msgid "Wi-Fi only"
-msgstr "Только Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi или сеть"
@@ -11281,6 +11290,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "Поиск: звук, зум, экспозиция, пресет…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Шаги, как его добавить, есть в документации, в разделе Secure Boot."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot загружает только подписанные модули, а этот v4l2loopback не подписан. Включи подпись модулей для DKMS, см. раздел Secure Boot в документации."
+
 #~ msgid "Send notes"
 #~ msgstr "Отправить заметки"
 
@@ -11537,6 +11552,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "Выключить цветокоррекцию, чтобы увидеть исходные цвета камеры"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "Переключить на «Автоматически»"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Переключись на фронтальную камеру, чтобы экран телефона был направлен на тебя."
 
@@ -11697,6 +11715,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "Кодек: то, как телефон сжимает картинку перед отправкой."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "Для подключения выбрано «Только USB»: {why}. Переключись на «Автоматически», чтобы использовать Wi-Fi."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "Показывается экран по умолчанию. Выбери другое изображение."
@@ -11981,6 +12003,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "Для USB требуется adb, его можно скачать через «Добавить телефон»."
 
+#~ msgid "USB only"
+#~ msgstr "Только USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Распакованная копия"
 
@@ -12100,6 +12125,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "С какого телефона вести трансляцию"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Только Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "Расширять кадр, если что-то в руке"
