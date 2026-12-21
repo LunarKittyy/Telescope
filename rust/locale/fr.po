@@ -1355,7 +1355,7 @@ msgstr "Impossible de joindre vb-audio.com. Vérifiez la connexion Internet et r
 
 #, python-brace-format
 msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
-msgstr ""
+msgstr "Impossible de joindre {phone} avec adb. Débranchez-le, rebranchez-le, puis cliquez de nouveau sur Associer."
 
 #, python-brace-format
 msgid "Couldn't reach {phone}."
@@ -1880,7 +1880,7 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "Saisissez d'abord une adresse commençant par http:// ou https://."
 
 msgid "Enter the address and the six-digit code the phone shows."
-msgstr ""
+msgstr "Saisissez l'adresse et le code à six chiffres affiché par le téléphone."
 
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Saisissez l'adresse de la caméra, par exemple rtsp://192.168.1.20:8554/stream."
@@ -2146,7 +2146,7 @@ msgid "Follow your body"
 msgstr "Suivre votre corps"
 
 msgid "For Android through scrcpy over Wi-Fi"
-msgstr ""
+msgstr "Pour Android, via scrcpy en Wi-Fi"
 
 msgid "Format"
 msgstr "Format"
@@ -2329,10 +2329,10 @@ msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Revenir à une seule caméra. Utilisez Ajouter une caméra pour reconfigurer les autres."
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
-msgstr ""
+msgstr "Dans Moblin, appuyez sur Démarrer pour un flux Mobcam sur le port 7790 (mobcam://localhost:7790)"
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr ""
+msgstr "Dans Moblin, appuyez sur Démarrer pour un flux Mobcam sur le port 7790 (mobcam://localhost:7790). Son codec vidéo doit être H.264/AVC."
 
 msgid "Go to the next line."
 msgstr "Aller à la ligne suivante."
@@ -2351,11 +2351,11 @@ msgstr "Nombre d'or"
 
 #, python-brace-format
 msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
-msgstr ""
+msgstr "Google a refusé le téléchargement (erreur {code}). Google bloque les téléchargements Android dans certains pays. Si vous obtenez platform-tools autrement, choisissez plutôt {file} ou l'archive zip de platform-tools."
 
 #, python-brace-format
 msgid "Google's download doesn't have {file} in it anymore."
-msgstr ""
+msgstr "Le téléchargement de Google ne contient plus {file}."
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "La licence de Google ne permet pas d'intégrer adb. Téléchargez-le ou choisissez une copie existante."
@@ -2642,7 +2642,7 @@ msgid "How to turn on USB debugging"
 msgstr "Comment activer le débogage USB"
 
 msgid "How to use scrcpy over Wi-Fi"
-msgstr ""
+msgstr "Comment utiliser scrcpy en Wi-Fi"
 
 msgid "How wide the picture is compared to its height."
 msgstr "La largeur de l'image par rapport à sa hauteur."
@@ -2761,7 +2761,7 @@ msgid "Install updates without asking"
 msgstr "Installer les mises à jour sans demander"
 
 msgid "Install usbmuxd to use a USB cable."
-msgstr ""
+msgstr "Installez usbmuxd pour utiliser un câble USB."
 
 msgid "Installed"
 msgstr "Installé"
@@ -3812,7 +3812,7 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Aucune modification nécessaire. Les ajustements précédents d'Auto ont été annulés."
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr ""
+msgstr "Rien ne s'affiche ? Essayez un autre câble, certains ne servent qu'à charger. Sur le téléphone, appuyez sur la notification USB et choisissez Transfert de fichiers pour que l'ordinateur le voie. Ensuite, Telescope prend le relais sur le câble."
 
 msgid "Nothing to remove"
 msgstr "Rien à retirer"
@@ -3927,7 +3927,7 @@ msgid "On the phone"
 msgstr "Sur le téléphone"
 
 msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
-msgstr ""
+msgstr "Sur le téléphone, ouvrez Options pour les développeurs, puis Débogage sans fil, et appuyez sur Associer l'appareil avec un code d'association. Saisissez l'adresse et le code qu'il affiche."
 
 msgid "On this computer"
 msgstr "Sur cet ordinateur"
@@ -4109,10 +4109,10 @@ msgid "Page failed to start"
 msgstr "Échec du chargement de la page"
 
 msgid "Pair"
-msgstr ""
+msgstr "Associer"
 
 msgid "Pair a phone for Wireless debugging"
-msgstr ""
+msgstr "Associer un téléphone pour le débogage sans fil"
 
 msgid "Pair over Wi-Fi"
 msgstr "Associer via Wi-Fi"
@@ -4130,16 +4130,16 @@ msgid "Paired with {name}"
 msgstr "Associé à {name}"
 
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
-msgstr ""
+msgstr "Association réussie, mais Telescope n'a pas pu se connecter. Vérifiez que le débogage sans fil est toujours activé, puis réessayez."
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
-msgstr ""
+msgstr "Association réussie, mais le téléphone n'apparaît pas. Vérifiez que le téléphone et cet ordinateur sont sur le même Wi-Fi et que le débogage sans fil reste activé, puis réessayez."
 
 msgid "Paired."
 msgstr "Associé."
 
 msgid "Pairing address"
-msgstr ""
+msgstr "Adresse d'association"
 
 msgid "Pairing code"
 msgstr "Code d'association"
@@ -4165,7 +4165,7 @@ msgid "Pairing {phone}. Keep the app open."
 msgstr "Association de {phone}. Gardez l'application ouverte."
 
 msgid "Pairing…"
-msgstr ""
+msgstr "Association…"
 
 msgid "Pan"
 msgstr "Panoramique"
@@ -4349,7 +4349,7 @@ msgid "Pick a source"
 msgstr "Choisir une source"
 
 msgid "Pick an adb or platform-tools zip you already have."
-msgstr ""
+msgstr "Choisissez une archive zip d'adb ou de platform-tools déjà sur votre ordinateur."
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "Choisissez un fichier adb.exe ou une archive zip platform-tools que vous avez déjà."
@@ -4380,7 +4380,7 @@ msgstr "Choisissez votre téléphone."
 
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
-msgstr ""
+msgstr "Choisissez {file} ou l'archive zip de platform-tools"
 
 msgid "Picked"
 msgstr "Prélevé"
@@ -4440,7 +4440,7 @@ msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Branchez l'iPhone. S'il est déjà branché, vérifiez que usbmuxd est installé."
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr ""
+msgstr "Branchez l'iPhone. Dans Moblin, créez un flux Mobcam avec l'URL mobcam://localhost:7790, réglez son codec vidéo sur H.264/AVC, puis appuyez sur Démarrer."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Branchez-le avec le débogage USB activé, ou cliquez sur Retour et choisissez Application Telescope par USB."
@@ -4491,7 +4491,7 @@ msgstr "Port d'écoute"
 
 #, python-brace-format
 msgid "Port {port} is already used by another program. Close it or pick another port."
-msgstr ""
+msgstr "Le port {port} est déjà utilisé par un autre programme. Fermez ce programme ou choisissez un autre port."
 
 msgid "Position"
 msgstr "Position"
@@ -6542,7 +6542,7 @@ msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope peut utiliser le câble USB sans adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
-msgstr ""
+msgstr "Telescope ne trouve pas adb. Fermez cette fenêtre et utilisez Obtenir adb sur la carte."
 
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope ne peut pas synchroniser les images selon leur heure de capture (les deux téléphones doivent utiliser une version plus récente de l'application mobile). L'image la plus récente de chacun est utilisée."
@@ -6576,7 +6576,7 @@ msgid "Telescope can't update itself in place because this folder also holds som
 msgstr "Telescope ne peut pas se mettre à jour sur place car ce dossier contient également un de vos éléments nommé {name}. Décompressez le téléchargement dans un dossier séparé."
 
 msgid "Telescope can't update itself on a Mac yet."
-msgstr ""
+msgstr "Telescope ne peut pas encore se mettre à jour sur Mac."
 
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope n'a pas pu vous demander votre mot de passe ici. Exécutez cette commande dans un terminal, puis réessayez."
@@ -6679,7 +6679,7 @@ msgstr "L'application Telescope sur {phone} s'est fermée avant de répondre."
 
 #, python-brace-format
 msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
-msgstr ""
+msgstr "Telescope ne répond pas sur {phone}. Sur le téléphone, faites glisser Telescope hors des applications récentes. Débranchez ensuite le téléphone, rebranchez-le et réessayez."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6872,7 +6872,7 @@ msgid "The USB rule wasn't removed: {message}"
 msgstr "La règle USB n'a pas été supprimée : {message}"
 
 msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
-msgstr ""
+msgstr "Le service USB de cet ordinateur a renvoyé une réponse inexploitable. Débranchez l'iPhone et rebranchez-le."
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "Le composant Windows fournissant la caméra virtuelle"
@@ -6884,7 +6884,7 @@ msgid "The address has to start with http:// or https://"
 msgstr "L'adresse doit commencer par http:// ou https://"
 
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
-msgstr ""
+msgstr "L'adresse ressemble à 192.168.1.20:37099, avec le port après les deux-points. Copiez-la depuis l'écran d'association du téléphone."
 
 msgid "The address of this computer that the link uses."
 msgstr "L'adresse de cet ordinateur utilisée par le lien."
@@ -6956,7 +6956,7 @@ msgid "The camera took too long to take the photo. The photo is saved and you ge
 msgstr "La caméra a mis trop de temps pour prendre la photo. La photo est enregistrée et vous recevez une notification si elle finit par arriver."
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
-msgstr ""
+msgstr "La caméra a refusé le nom d'utilisateur ou le mot de passe. Vérifiez-les dans l'adresse du flux."
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Le mode de la caméra ne permet pas ce réglage."
@@ -6981,7 +6981,7 @@ msgstr ""
 "Laissez la page ouverte et l'écran allumé."
 
 msgid "The code is six digits."
-msgstr ""
+msgstr "Le code contient six chiffres."
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Le codec correspond à la façon dont le téléphone compresse l'image avant de l'envoyer."
@@ -7513,7 +7513,7 @@ msgid "Theme, colours, sizes, motion and language."
 msgstr "Thème, couleurs, tailles, animations et langue."
 
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
-msgstr ""
+msgstr "Il n'existe pas encore de mise à jour pour Mac. Téléchargez les nouvelles versions sur le site de Telescope."
 
 msgid "There are none to remove"
 msgstr "Il n'y en a aucune à retirer"
@@ -7650,7 +7650,7 @@ msgstr "Ce fichier ne contient pas adb.exe."
 
 #, python-brace-format
 msgid "This file doesn't contain {file}."
-msgstr ""
+msgstr "Ce fichier ne contient pas {file}."
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "Ce fichier est trop volumineux pour être une LUT utilisable par Telescope."
@@ -8419,7 +8419,7 @@ msgid "Webcams"
 msgstr "Webcams"
 
 msgid "Webcams and capture cards can't be used on a Mac yet."
-msgstr ""
+msgstr "Les webcams et les cartes d'acquisition vidéo ne sont pas encore utilisables sur Mac."
 
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "Webcams, caméras et téléphones connectés à cet ordinateur. Brancher l'un d'eux l'ajoute ici."
@@ -8446,7 +8446,7 @@ msgid "What to install on your distro"
 msgstr "Quoi installer sur votre distribution"
 
 msgid "What to try"
-msgstr ""
+msgstr "Pistes à essayer"
 
 msgid "What your phones call this computer."
 msgstr "Le nom que vos téléphones donnent à cet ordinateur."
@@ -8709,7 +8709,7 @@ msgid "Writing"
 msgstr "Écriture"
 
 msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
-msgstr ""
+msgstr "Code incorrect ou fenêtre d'association fermée sur le téléphone. Rouvrez-la et saisissez le nouveau code."
 
 #, python-brace-format
 msgid "Wrote {first} and {second}"
@@ -8849,7 +8849,7 @@ msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in a
 msgstr "adb n'a pas pu ouvrir de connexion avec le téléphone. Débranchez-le, rebranchez-le et réessayez."
 
 msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
-msgstr ""
+msgstr "adb n'a pas pu associer le téléphone. Vérifiez que les deux appareils sont sur le même réseau et que l'adresse est celle affichée à l'écran d'association."
 
 msgid "adb install failed"
 msgstr "échec de l'installation par adb"
@@ -9595,7 +9595,7 @@ msgstr "{file} n'est pas valide."
 
 #, python-brace-format
 msgid "{file} or platform-tools zip ({file} *.zip)"
-msgstr ""
+msgstr "{file} ou archive zip de platform-tools ({file} *.zip)"
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -9836,7 +9836,7 @@ msgstr "{phone} n'a pas répondu."
 
 #, python-brace-format
 msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
-msgstr ""
+msgstr "L'association avec {phone} a échoué. Ouvrez Telescope sur le téléphone, gardez-la affichée à l'écran et cliquez de nouveau sur Associer."
 
 #, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
@@ -9848,7 +9848,7 @@ msgstr "« Local uniquement » est activé sur {phone}. Faites l'association p
 
 #, python-brace-format
 msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
-msgstr ""
+msgstr "Le débogage USB est activé sur {phone}. Cliquez sur Retour, puis choisissez Application Telescope pour l'associer par le câble."
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

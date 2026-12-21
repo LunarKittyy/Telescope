@@ -1355,7 +1355,7 @@ msgstr "vb-audio.com adresine ulaşılamadı. İnternet bağlantını kontrol et
 
 #, python-brace-format
 msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
-msgstr ""
+msgstr "{phone} adb üzerinden ulaşılamadı. Telefonu çıkarıp yeniden tak ve Eşleştir'e tekrar tıkla."
 
 #, python-brace-format
 msgid "Couldn't reach {phone}."
@@ -1880,7 +1880,7 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
 
 msgid "Enter the address and the six-digit code the phone shows."
-msgstr ""
+msgstr "Telefonun gösterdiği adresi ve altı haneli kodu gir."
 
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
@@ -2146,7 +2146,7 @@ msgid "Follow your body"
 msgstr "Vücudunu takip et"
 
 msgid "For Android through scrcpy over Wi-Fi"
-msgstr ""
+msgstr "Android için, Wi-Fi üzerinden scrcpy"
 
 msgid "Format"
 msgstr "Biçim"
@@ -2329,10 +2329,10 @@ msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Tek kameraya geri dön. Diğerlerini tekrar kurmak için Kamera ekle'yi kullan."
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
-msgstr ""
+msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790)"
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr ""
+msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790). Video kodeki H.264/AVC olmalı."
 
 msgid "Go to the next line."
 msgstr "Sonraki satıra git."
@@ -2351,11 +2351,11 @@ msgstr "Altın oran"
 
 #, python-brace-format
 msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
-msgstr ""
+msgstr "Google indirmeyi reddetti (hata {code}). Google bazı ülkelerde Android indirmelerini engelliyor. platform-tools'u başka bir yoldan alırsan {file} dosyasını ya da zip dosyasını elle seç."
 
 #, python-brace-format
 msgid "Google's download doesn't have {file} in it anymore."
-msgstr ""
+msgstr "Google'dan indirilen arşivde artık {file} yok."
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Google'ın lisansı adb'yi paket olarak eklemeye izin vermez. İndir veya sende olan bir kopyayı seç."
@@ -2642,7 +2642,7 @@ msgid "How to turn on USB debugging"
 msgstr "USB hata ayıklama nasıl açılır"
 
 msgid "How to use scrcpy over Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi üzerinden scrcpy kullanım kılavuzu"
 
 msgid "How wide the picture is compared to its height."
 msgstr "Görüntünün yüksekliğine göre ne kadar geniş olduğu."
@@ -2761,7 +2761,7 @@ msgid "Install updates without asking"
 msgstr "Güncellemeleri sormadan yükle"
 
 msgid "Install usbmuxd to use a USB cable."
-msgstr ""
+msgstr "USB kablosunu kullanmak için usbmuxd'yi yükle."
 
 msgid "Installed"
 msgstr "Yüklendi"
@@ -3812,7 +3812,7 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr ""
+msgstr "Hiçbir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve bilgisayarın görebilmesi için Dosya aktarımını seç. Bundan sonra kabloyu Telescope devralır."
 
 msgid "Nothing to remove"
 msgstr "Kaldırılacak bir şey yok"
@@ -3927,7 +3927,7 @@ msgid "On the phone"
 msgstr "Telefonda"
 
 msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
-msgstr ""
+msgstr "Telefonda Geliştirici seçenekleri'ni aç, Kablosuz hata ayıklama'ya gir ve Eşleme kodu ile cihaz eşle'ye dokun. Telefonun gösterdiği adresi ve kodu yaz."
 
 msgid "On this computer"
 msgstr "Bu bilgisayarda"
@@ -4109,10 +4109,10 @@ msgid "Page failed to start"
 msgstr "Sayfa başlatılamadı"
 
 msgid "Pair"
-msgstr ""
+msgstr "Eşleştir"
 
 msgid "Pair a phone for Wireless debugging"
-msgstr ""
+msgstr "Kablosuz hata ayıklama için telefonu eşleştir"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
@@ -4130,16 +4130,16 @@ msgid "Paired with {name}"
 msgstr "{name} ile eşleştirildi"
 
 msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
-msgstr ""
+msgstr "Eşleştirildi, ama Telescope bağlanamadı. Kablosuz hata ayıklamanın hâlâ açık olduğunu denetle, sonra tekrar dene."
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
-msgstr ""
+msgstr "Eşleştirildi, ama telefon görünmedi. Telefonun ve bu bilgisayarın aynı Wi-Fi ağında olduğunu ve Kablosuz hata ayıklamanın açık kaldığını denetle, sonra tekrar dene."
 
 msgid "Paired."
 msgstr "Eşleştirildi."
 
 msgid "Pairing address"
-msgstr ""
+msgstr "Eşleştirme adresi"
 
 msgid "Pairing code"
 msgstr "Eşleştirme kodu"
@@ -4165,7 +4165,7 @@ msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone} eşleştiriliyor. Uygulamayı açık tut."
 
 msgid "Pairing…"
-msgstr ""
+msgstr "Eşleştiriliyor…"
 
 msgid "Pan"
 msgstr "Kaydırma"
@@ -4349,7 +4349,7 @@ msgid "Pick a source"
 msgstr "Bir kaynak seç"
 
 msgid "Pick an adb or platform-tools zip you already have."
-msgstr ""
+msgstr "Zaten bilgisayarında olan bir adb ya da platform-tools zip dosyasını seç."
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "Elinde zaten bulunan bir adb.exe veya platform-tools zip dosyasını seç."
@@ -4380,7 +4380,7 @@ msgstr "Telefonunu seç."
 
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
-msgstr ""
+msgstr "{file} ya da platform-tools zip dosyasını seç"
 
 msgid "Picked"
 msgstr "Seçilen"
@@ -4440,7 +4440,7 @@ msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone'u tak. Zaten takılıysa usbmuxd'nin yüklü olduğundan emin ol."
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr ""
+msgstr "iPhone'u bilgisayara tak. Moblin'de mobcam://localhost:7790 adresiyle bir Mobcam yayını oluştur, video kodekini H.264/AVC'ye ayarla ve Canlı yayına geç'e bas."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB hata ayıklama açıkken tak ya da Geri'ye tıklayıp Telescope uygulamasını USB üzerinden seç."
@@ -4491,7 +4491,7 @@ msgstr "Dinlenecek bağlantı noktası"
 
 #, python-brace-format
 msgid "Port {port} is already used by another program. Close it or pick another port."
-msgstr ""
+msgstr "Bağlantı noktası {port} zaten başka bir program tarafından kullanılıyor. O programı kapat ya da başka bir bağlantı noktası seç."
 
 msgid "Position"
 msgstr "Konum"
@@ -6542,7 +6542,7 @@ msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope USB kabloyu adb olmadan kullanabilir."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
-msgstr ""
+msgstr "Telescope adb'yi bulamıyor. Bunu kapat ve karttaki adb'yi edin düğmesine bas."
 
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (her iki telefonda da daha yeni telefon uygulaması olmalı). Her birinin en yenisi kullanılır."
@@ -6576,7 +6576,7 @@ msgid "Telescope can't update itself in place because this folder also holds som
 msgstr "Bu klasörde sana ait {name} adlı bir şey de bulunduğundan Telescope yerinde güncellenemiyor. İndirilen dosyayı ayrı bir klasöre aç."
 
 msgid "Telescope can't update itself on a Mac yet."
-msgstr ""
+msgstr "Telescope, Mac'te henüz kendini güncelleyemiyor."
 
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope burada parolanı soramadı. Bunu bir uçbirimde çalıştır, ardından tekrar dene."
@@ -6679,7 +6679,7 @@ msgstr "{phone} üzerindeki Telescope yanıt vermeden kapandı."
 
 #, python-brace-format
 msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
-msgstr ""
+msgstr "{phone} üzerindeki telefon uygulaması yanıt vermiyor. Telefonda Telescope'u son uygulamalardan kaydırıp kapat. Sonra telefonu çıkar, yeniden tak ve tekrar dene."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6872,7 +6872,7 @@ msgid "The USB rule wasn't removed: {message}"
 msgstr "USB kuralı kaldırılamadı: {message}"
 
 msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
-msgstr ""
+msgstr "Bu bilgisayardaki USB servisi kullanılamayan bir yanıt verdi. iPhone'u çıkarıp yeniden tak."
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "Sanal kamerayı sağlayan Windows bileşeni"
@@ -6884,7 +6884,7 @@ msgid "The address has to start with http:// or https://"
 msgstr "Adresin http:// veya https:// ile başlaması gerekir"
 
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
-msgstr ""
+msgstr "Adres 192.168.1.20:37099 gibi görünür, bağlantı noktası iki noktadan sonra gelir. Adresi eşleştirme ekranından kopyala."
 
 msgid "The address of this computer that the link uses."
 msgstr "Bağlantının kullandığı, bu bilgisayara ait adres."
@@ -6956,7 +6956,7 @@ msgid "The camera took too long to take the photo. The photo is saved and you ge
 msgstr "Kameranın fotoğrafı çekmesi çok uzun sürdü. Fotoğraf kaydedildi ve yine de ulaşırsa bildirim alırsın."
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
-msgstr ""
+msgstr "Kamera kullanıcı adını ya da şifreyi reddetti. Yayın adresindeki bilgileri denetle."
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kameranın modu bu ayara izin vermiyor."
@@ -6981,7 +6981,7 @@ msgstr ""
 "Ekran açıkken sayfayı açık tut."
 
 msgid "The code is six digits."
-msgstr ""
+msgstr "Kod altı rakamdan oluşur."
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Kodek, telefonun görüntüyü göndermeden önce nasıl sıkıştırdığıdır."
@@ -7513,7 +7513,7 @@ msgid "Theme, colours, sizes, motion and language."
 msgstr "Tema, renkler, boyutlar, hareket ve dil."
 
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
-msgstr ""
+msgstr "Mac için henüz güncelleme yok. Yeni sürümleri Telescope web sitesinden indir."
 
 msgid "There are none to remove"
 msgstr "Kaldırılacak hiçbir şey yok"
@@ -7650,7 +7650,7 @@ msgstr "Bu dosya adb.exe içermiyor."
 
 #, python-brace-format
 msgid "This file doesn't contain {file}."
-msgstr ""
+msgstr "Bu dosyada {file} yok."
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "Bu dosya, Telescope'un kullanabileceği bir LUT olamayacak kadar büyük."
@@ -8419,7 +8419,7 @@ msgid "Webcams"
 msgstr "Web kameraları"
 
 msgid "Webcams and capture cards can't be used on a Mac yet."
-msgstr ""
+msgstr "Web kameraları ve yakalama kartları henüz Mac'te kullanılamıyor."
 
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "Bu bilgisayara bağlı web kameraları, kameralar ve telefonlar. Birini takınca burada görünür."
@@ -8446,7 +8446,7 @@ msgid "What to install on your distro"
 msgstr "Dağıtımında neyi kurmalısın"
 
 msgid "What to try"
-msgstr ""
+msgstr "Neler denenebilir"
 
 msgid "What your phones call this computer."
 msgstr "Telefonlarının bu bilgisayara verdiği ad."
@@ -8709,7 +8709,7 @@ msgid "Writing"
 msgstr "Yazı"
 
 msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
-msgstr ""
+msgstr "Yanlış kod girildi ya da telefondaki eşleştirme penceresi kapandı. Pencereyi yeniden aç ve yeni kodu gir."
 
 #, python-brace-format
 msgid "Wrote {first} and {second}"
@@ -8849,7 +8849,7 @@ msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in a
 msgstr "adb telefonla bağlantı kuramadı. Çıkar, tekrar tak ve tekrar dene."
 
 msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
-msgstr ""
+msgstr "adb telefonu eşleştiremedi. Bilgisayarla telefonun aynı ağda olduğunu ve adresin telefondaki eşleştirme ekranında yazanla aynı olduğunu denetle."
 
 msgid "adb install failed"
 msgstr "adb install başarısız oldu"
@@ -9595,7 +9595,7 @@ msgstr "{file} geçerli değil."
 
 #, python-brace-format
 msgid "{file} or platform-tools zip ({file} *.zip)"
-msgstr ""
+msgstr "{file} ya da platform-tools zip ({file} *.zip)"
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -9836,7 +9836,7 @@ msgstr "{phone} yanıt vermedi."
 
 #, python-brace-format
 msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
-msgstr ""
+msgstr "{phone} eşleştirilemedi. Telefonda Telescope'u aç, ekranda açık tut ve Eşleştir'e tekrar tıkla."
 
 #, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
@@ -9848,7 +9848,7 @@ msgstr "{phone} üzerinde Sadece yerel açık. USB üzerinden eşleştir ya da k
 
 #, python-brace-format
 msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
-msgstr ""
+msgstr "{phone} üzerinde USB hata ayıklaması açık. Kablo üzerinden eşleştirmek için Geri'ye tıkla ve Telescope uygulamasını seç."
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
