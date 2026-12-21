@@ -26,10 +26,17 @@ use telescope_core::link::{CablePhone, FoundPhone, Link, NetworkPairing, PairAns
 use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED, V4L2_PHONE_DEV};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::{PairedPhone, RouteSpec};
+use telescope_core::version::site_page;
 use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "connection";
 const UI: &str = include_str!("../ui/connection.slint");
+const USB_NEEDS_DEBUGGING: &str = n_("Or plug the phone in over USB. This needs USB debugging.");
+const USB_DEBUGGING_OR_CABLE: &str = n_("Plug in with USB debugging on, or click Back and pick Telescope app over USB.");
+const ALLOW_USB_DEBUGGING: &str = n_("Allow USB debugging on the phone.");
+/// The website's pages for the pairing step: when pairing fails, and turning on USB debugging.
+const PAIRING_FAILS_PAGE: &str = "troubleshooting/pairing-fails/";
+const USB_DEBUGGING_PAGE: &str = "guides/usb-debugging/";
 /// The pairing server's answer is looked for this often while Add a source is open.
 const PAIR_POLL_MS: u64 = 250;
 /// The USB offer goes out again this often: the broadcast only lands while the app is on screen.
@@ -757,9 +764,13 @@ impl ConnectionPlugin {
                 kind: "warn".into(), details: command, tell_dismiss: false,
             });
         } else if result.message != SETUP_CANCELLED {
-            let again = IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: self.vcam_source.clone(), before: None } };
+            let mut actions = vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: self.vcam_source.clone(), before: None } }];
+            // Linux's page covers the missing package, Secure Boot and other apps holding the camera
+            if !crate::platform::windows() {
+                actions.push(IssueAction { label: tr("How to fix it"), does: IssueDoes::OpenUrl { url: site_page("troubleshooting/virtual-camera-wont-load/") } });
+            }
             host.show_issue("start", Issue {
-                title: tr("Couldn't set up the virtual camera"), text: result.message, actions: vec![again],
+                title: tr("Couldn't set up the virtual camera"), text: result.message, actions,
                 kind: "err".into(), details: String::new(), tell_dismiss: false,
             });
         }
@@ -1546,9 +1557,9 @@ impl ConnectionPlugin {
     /// The USB line while no phone is on the cable: what the cable needs on this system.
     fn usb_idle_text(&self) -> String {
         if self.link.has_cable_link() {
-            tr("Plug in with USB debugging on, or click Back and pick Telescope app over USB.")
+            tr(USB_DEBUGGING_OR_CABLE)
         } else {
-            tr("Or plug the phone in over USB. This needs USB debugging.")
+            tr(USB_NEEDS_DEBUGGING)
         }
     }
 
@@ -1727,9 +1738,12 @@ impl ConnectionPlugin {
         put("usb-kind", json!(add.usb_kind));
         put("usb-action", json!(add.usb_action));
         put("usb-pick-action", json!(add.usb_pick_action));
-        put("usb-link-text", json!(add.licence.as_ref().map(|l| l.0.as_str()).unwrap_or_default()));
-        put("usb-link-url", json!(adb_download::LICENSE_URL));
-        put("usb-link-tail", json!(add.licence.as_ref().map(|l| l.1.as_str()).unwrap_or_default()));
+        let (link_text, link_url, link_tail) = usb_link(add);
+        put("usb-link-text", json!(link_text));
+        put("usb-link-url", json!(link_url));
+        put("usb-link-tail", json!(link_tail));
+        put("link-text", json!(tr("Pairing doesn't work?")));
+        put("link-url", json!(site_page(PAIRING_FAILS_PAGE)));
         put("usb-after", json!(add.licence.as_ref().map(|l| l.2.as_str()).unwrap_or_default()));
         put("picks", json!(picks));
         put("paired", json!(paired));
@@ -1848,7 +1862,7 @@ impl ConnectionPlugin {
             add.usb_text = tr("Pick a phone to pair over USB.");
             add.usb_kind = "status_dim";
         } else if add.usb_states.iter().any(|d| d.state == "unauthorized") {
-            add.usb_text = tr("Allow USB debugging on the phone.");
+            add.usb_text = tr(ALLOW_USB_DEBUGGING);
             add.usb_kind = "status_warn";
         } else {
             add.usb_text = idle;
@@ -2516,6 +2530,18 @@ fn fix_does(fix: Fix, source_id: &str) -> IssueDoes {
 }
 
 /// Text with its <a href="..."> tags taken out.
+/// The link on the USB line, with its address and the rest of its sentence: adb's licence while that's asked, how to turn on USB
+/// debugging while the line asks for it, else none.
+fn usb_link(add: &AddPhone) -> (String, String, String) {
+    if let Some((text, tail, _)) = &add.licence {
+        return (text.clone(), adb_download::LICENSE_URL.into(), tail.clone());
+    }
+    if [USB_NEEDS_DEBUGGING, USB_DEBUGGING_OR_CABLE, ALLOW_USB_DEBUGGING].iter().any(|t| tr(t) == add.usb_text) {
+        return (tr("How to turn on USB debugging"), site_page(USB_DEBUGGING_PAGE), String::new());
+    }
+    Default::default()
+}
+
 fn without_links(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -2897,7 +2923,11 @@ impl Plugin for ConnectionPlugin {
             ("card", "pick") | ("sources", "pick") => self.pick_usb(host, &s(0)),
             ("card", "usb-action-clicked") | ("sources", "usb-action-clicked") => self.get_adb(host),
             ("card", "firewall-clicked") | ("sources", "firewall-clicked") => self.allow_through_firewall(host),
-            ("card", "usb-link-clicked") | ("sources", "usb-link-clicked") => host.open_url(adb_download::LICENSE_URL),
+            ("card", "usb-link-clicked") | ("sources", "usb-link-clicked") => {
+                if let Some((_, url, _)) = self.add.as_ref().map(usb_link).filter(|l| !l.1.is_empty()) {
+                    host.open_url(&url);
+                }
+            }
             ("card", "usb-pick-clicked") | ("sources", "usb-pick-clicked") => self.pick_adb(host),
             ("card", "vcam-answered") => {
                 let answer = |i: usize| event.args.get(i).and_then(Value::as_bool).unwrap_or(false);
@@ -2953,6 +2983,7 @@ impl Plugin for ConnectionPlugin {
                     self.ask_found(host, phone);
                 }
             }
+            ("card", "add-link") | ("sources", "add-link") if self.add_kind == "phone" => host.open_url(&site_page(PAIRING_FAILS_PAGE)),
             ("card", "add-link") | ("sources", "add-link") => {
                 if let Some(kind) = self.kinds.get(&self.add_kind) {
                     host.open_url(&kind.link_url);
@@ -3683,6 +3714,8 @@ mod tests {
         e.answer_vcam(true, true);
         assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
         assert_eq!(e.start_issue().unwrap().title, "Couldn't set up the virtual camera");
+        assert!(e.start_issue().unwrap().actions.iter().any(|a| matches!(&a.does, IssueDoes::OpenUrl { url } if url.contains("virtual-camera-wont-load"))),
+                "a link to what to try");
         assert!(!e.called("start_again"));
 
         e.host.issues.clear();
@@ -4155,7 +4188,7 @@ mod tests {
         e.shared.conn().route_pref = RoutePreference::Usb;
         e.link.answer(Resolution::new(PhoneStatus::UsbNeedsAttention));
         e.ask_start();
-        assert_eq!(e.labels("start"), ["Switch to Automatic", "Try again"]);
+        assert_eq!(e.labels("start"), ["Switch to Auto", "Try again"]);
         e.press("start", 0);
         assert_eq!(e.shared.conn().route_pref, RoutePreference::Auto);
         assert_eq!(e.count("start_again"), 1);
@@ -5181,7 +5214,7 @@ mod tests {
         assert_eq!(e.props("card")["route-current"], 0);
         let issue = e.issue("route").unwrap();
         assert_eq!(issue.title, "Can't reach Pixel over Wi-Fi");
-        assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Automatic."));
+        assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Auto."));
         e.link.answer(ready(wifi())); // on the same Wi-Fi now
         e.press("route", 0);
         std::thread::sleep(Duration::from_millis(50));
@@ -5221,7 +5254,7 @@ mod tests {
         assert_eq!(e.count("reconnect_stream"), 1);
         e.plugin.set_route_preference(&mut e.host, RoutePreference::Wifi);
         assert_eq!(e.props("card")["route-current"], 2);
-        assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi only");
+        assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi");
     }
 
     #[test]
@@ -5579,6 +5612,11 @@ mod tests {
         e.ui("card", "pick", vec![json!("s1")]);
         usb_state(&mut e, json!([]));
         assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB. This needs USB debugging.");
+        assert_eq!(e.props("card")["usb-link-text"], "How to turn on USB debugging");
+        e.ui("card", "usb-link-clicked", vec![]);
+        assert!(e.host.calls.iter().any(|c| c == &format!("open_url {}", site_page(USB_DEBUGGING_PAGE))), "{:?}", e.host.calls);
+        e.ui("card", "add-link", vec![]);
+        assert!(e.host.calls.iter().any(|c| c == &format!("open_url {}", site_page(PAIRING_FAILS_PAGE))), "the pairing step's help");
         usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
         assert_eq!(e.props("card")["usb-text"], "Pick a phone to pair over USB.");
     }

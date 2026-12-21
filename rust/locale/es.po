@@ -2621,6 +2621,15 @@ msgstr "Cómo se envía la solicitud"
 msgid "How thick the border is."
 msgstr "Qué tan grueso es el borde."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "El ancho de la imagen en comparación con su altura."
 
@@ -4100,6 +4109,9 @@ msgstr "Vinculado."
 msgid "Pairing code"
 msgstr "Código de vinculación"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Vinculación de teléfonos, elección de un dispositivo y conexión a un teléfono por Wi-Fi o USB."
 
@@ -5170,14 +5182,14 @@ msgstr "Secure Boot bloqueó la cámara virtual porque esta computadora no conf�
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot bloqueó la cámara virtual porque esta computadora no confía en la clave con la que está firmado su módulo. Secure Boot en la documentación explica los pasos para registrar esa clave."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot todavía no confía en la clave con la que está firmado v4l2loopback. Ejecuta esto, elige una contraseña, reinicia y elige Enroll MOK en la pantalla azul."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot todavía no confía en la clave con la que está firmado v4l2loopback. Secure Boot en la documentación explica los pasos para registrarla."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot solo carga módulos firmados, y este v4l2loopback no está firmado. Activa la firma de módulos para DKMS; mira Secure Boot en la documentación."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Consulta datos de la transmisión en tiempo real: fotogramas entrantes y salientes, fotogramas perdidos y el motivo, enlace y tasa de bits, cuánto tarda cada paso y qué recursos usa la app."
@@ -6299,8 +6311,8 @@ msgstr "¿Quieres activar {plugin}?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Desactiva los complementos integrados opcionales y activa los demás."
 
-msgid "Switch to Automatic"
-msgstr "Cambiar a Automático"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "Cambiar a Dinámico"
@@ -6929,8 +6941,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "La computadora es demasiado lenta para los efectos en uso."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "La conexión está configurada en Solo USB: {why}. Cambia a Automático para usar Wi-Fi en su lugar."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7930,9 +7942,6 @@ msgstr "USB necesita adb, que Agregar fuente puede obtener."
 msgid "USB not available"
 msgstr "USB no disponible"
 
-msgid "USB only"
-msgstr "Solo USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8359,6 +8368,9 @@ msgstr "Lo que se envía cuando el cartel se activa o se desactiva."
 msgid "What the shortcut does"
 msgstr "Qué hace el atajo"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Cómo llaman tus teléfonos a esta computadora."
 
@@ -8446,9 +8458,6 @@ msgstr "Balance de blancos"
 
 msgid "White balance mode"
 msgstr "Modo de balance de blancos"
-
-msgid "Wi-Fi only"
-msgstr "Solo Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi o red"
@@ -11254,6 +11263,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "Buscar: silenciar, zoom, exposición, preajuste…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot todavía no confía en la clave con la que está firmado v4l2loopback. Secure Boot en la documentación explica los pasos para registrarla."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot solo carga módulos firmados, y este v4l2loopback no está firmado. Activa la firma de módulos para DKMS; mira Secure Boot en la documentación."
+
 #~ msgid "Send notes"
 #~ msgstr "Enviar notas"
 
@@ -11510,6 +11525,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "Desactiva la gradación para ver los colores propios de la cámara"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "Cambiar a Automático"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Cambia a la cámara frontal para que la pantalla del teléfono quede frente a ti."
 
@@ -11669,6 +11687,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "El códec: cómo comprime la imagen el teléfono antes de enviarla."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "La conexión está configurada en Solo USB: {why}. Cambia a Automático para usar Wi-Fi en su lugar."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "Se muestra la pantalla predeterminada. Elige otra."
@@ -11953,6 +11975,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB necesita adb, que Agregar teléfono puede obtener."
 
+#~ msgid "USB only"
+#~ msgstr "Solo USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Copia descomprimida"
 
@@ -12072,6 +12097,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "Desde qué teléfono transmitir"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Solo Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "Ampliar para mostrar algo en la mano"

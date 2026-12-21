@@ -149,7 +149,7 @@ impl Fix {
             Fix::AddPhone => tr("Add a source"),
             Fix::UpdateDesktop => tr("Update this app"),
             Fix::UpdateOverUsb => tr("Update over USB"),
-            Fix::SwitchToAutomatic => tr("Switch to Automatic"),
+            Fix::SwitchToAutomatic => tr("Switch to Auto"),
             Fix::TryAgain => tr("Try again"),
         }
     }
@@ -983,9 +983,9 @@ pub fn status_name(status: PhoneStatus) -> &'static str {
 /// The Connect via choices as the card names them.
 pub fn route_choice_label(pref: RoutePreference) -> String {
     match pref {
-        RoutePreference::Auto => tr("Automatic"),
-        RoutePreference::Usb => tr("USB only"),
-        RoutePreference::Wifi => tr("Wi-Fi only"),
+        RoutePreference::Auto => tr("Auto"),
+        RoutePreference::Usb => "USB".into(),
+        RoutePreference::Wifi => "Wi-Fi".into(),
     }
 }
 
@@ -1035,7 +1035,7 @@ pub fn problem_text(res: &Resolution, phone: &str, adb_available: bool) -> Strin
         }
         PhoneStatus::UsbNeedsAttention => {
             let why = Some(usb_note_text(res.usb_note)).filter(|w| !w.is_empty()).unwrap_or_else(|| tr("the phone isn't answering over USB"));
-            tr("The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead.").field("why", &why)
+            tr("The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead.").field("why", &why)
         }
         PhoneStatus::PhoneOutdated => with_phone(tr("The Telescope app on {phone} is older than this one. Update it on the phone."), phone),
         PhoneStatus::DesktopOutdated => with_phone(tr("The Telescope app on {phone} is newer than this one. Update Telescope on this computer."), phone),
@@ -1392,7 +1392,7 @@ mod tests {
         assert!(text(PhoneStatus::NotPaired).contains("Add a source"));
         assert!(text(PhoneStatus::LocalOnly).contains("Local only"));
         let forced = problem_text(&Resolution { usb_note: Some(UsbNote::AppClosed), ..Resolution::new(PhoneStatus::UsbNeedsAttention) }, "Pixel", true);
-        assert!(forced.contains("isn't open") && forced.contains("Automatic"));
+        assert!(forced.contains("isn't open") && forced.contains("Auto"));
         assert!(text(PhoneStatus::PhoneOutdated).contains("Update it on the phone"));
         assert!(text(PhoneStatus::DesktopOutdated).contains("on this computer"));
         assert_eq!(problem_text(&ready(wifi()), "Pixel", true), "");
@@ -1816,7 +1816,7 @@ mod tests {
         let outcome = c.on_route_probed(probe_id, &phone.id, preference, &Resolution::new(PhoneStatus::Unreachable), true, 1.0);
         let ProbeOutcome::Refuse { title, text, .. } = outcome else { panic!("{outcome:?}") };
         assert_eq!(title, "Can't reach Pixel over Wi-Fi");
-        assert!(text.contains("The stream is still running over USB and Connect via is still set to Automatic."));
+        assert!(text.contains("The stream is still running over USB and Connect via is still set to Auto."));
         assert_eq!(c.route_pref, RoutePreference::Auto);
         // Try again, on the same Wi-Fi now
         let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Wifi, true, 2.0) else { panic!() };
@@ -1893,7 +1893,7 @@ mod tests {
                    [Fix::SwitchToAutomatic, Fix::TryAgain]);
         assert_eq!(fix_actions(&Resolution::new(PhoneStatus::DesktopOutdated), RoutePreference::Auto, false, true), [Fix::UpdateDesktop]);
         assert_eq!(fix_actions(&Resolution::new(PhoneStatus::Unreachable), RoutePreference::Auto, false, true), [Fix::TryAgain]);
-        assert_eq!(Fix::SwitchToAutomatic.label(), "Switch to Automatic");
+        assert_eq!(Fix::SwitchToAutomatic.label(), "Switch to Auto");
     }
 
     #[test]

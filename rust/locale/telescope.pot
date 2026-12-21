@@ -2612,6 +2612,15 @@ msgstr ""
 msgid "How thick the border is."
 msgstr ""
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr ""
 
@@ -4091,6 +4100,9 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr ""
 
@@ -5161,13 +5173,13 @@ msgstr ""
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr ""
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr ""
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr ""
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
 msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
@@ -6290,7 +6302,7 @@ msgstr ""
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr ""
 
-msgid "Switch to Automatic"
+msgid "Switch to Auto"
 msgstr ""
 
 msgid "Switch to Dynamic"
@@ -6903,7 +6915,7 @@ msgid "The computer is too slow for the effects in use."
 msgstr ""
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr ""
 
 #, python-brace-format
@@ -7889,9 +7901,6 @@ msgstr ""
 msgid "USB not available"
 msgstr ""
 
-msgid "USB only"
-msgstr ""
-
 msgid "Ultra HDR"
 msgstr ""
 
@@ -8318,6 +8327,9 @@ msgstr ""
 msgid "What the shortcut does"
 msgstr ""
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr ""
 
@@ -8404,9 +8416,6 @@ msgid "White balance"
 msgstr ""
 
 msgid "White balance mode"
-msgstr ""
-
-msgid "Wi-Fi only"
 msgstr ""
 
 msgid "Wi-Fi or network"

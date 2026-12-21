@@ -2618,6 +2618,15 @@ msgstr "リクエストの送信方法"
 msgid "How thick the border is."
 msgstr "枠線の太さです。"
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "画像の高さに対する幅の比率です。"
 
@@ -4091,6 +4100,9 @@ msgstr "ペアリング済み。"
 msgid "Pairing code"
 msgstr "ペアリング コード"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでのスマートフォンへの接続。"
 
@@ -5158,14 +5170,14 @@ msgstr "このコンピューターは仮想カメラのモジュールの署名
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "このコンピューターは仮想カメラのモジュールの署名に使われている鍵を信頼していないため、Secure Bootが仮想カメラをブロックしました。この鍵を登録する手順は、ドキュメントのSecure Bootの項目にあります。"
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。この鍵を登録する手順は、ドキュメントのSecure Bootの項目にあります。"
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Bootは署名済みのモジュールだけを読み込みますが、このv4l2loopbackには署名がありません。DKMSでモジュール署名をオンにしてください。ドキュメントのSecure Bootの項目も参照してください。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -6284,8 +6296,8 @@ msgstr "{plugin}をオンにしますか？"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "オプションの組み込みプラグインをオフにし、残りをオンにします。"
 
-msgid "Switch to Automatic"
-msgstr "「自動」に切り替え"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "「ダイナミック」に切り替え"
@@ -6912,8 +6924,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "使用中の効果に対して、コンピューターの処理能力が足りません。"
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "接続が「USBのみ」に設定されています: {why}。Wi-Fiを使用するには「自動」に切り替えてください。"
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7912,9 +7924,6 @@ msgstr "USBにはadbが必要です。adbは「ソースを追加」から取得
 msgid "USB not available"
 msgstr "USBが利用できません"
 
-msgid "USB only"
-msgstr "USBのみ"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8341,6 +8350,9 @@ msgstr "サインがオンまたはオフになったときに送信される内
 msgid "What the shortcut does"
 msgstr "ショートカットの動作"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "スマートフォンに表示される、このコンピューターの名前。"
 
@@ -8428,9 +8440,6 @@ msgstr "ホワイト バランス"
 
 msgid "White balance mode"
 msgstr "ホワイト バランス モード"
-
-msgid "Wi-Fi only"
-msgstr "Wi-Fiのみ"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fiまたはネットワーク"
@@ -11227,6 +11236,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "検索: ミュート、ズーム、露出、プリセット…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。この鍵を登録する手順は、ドキュメントのSecure Bootの項目にあります。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Bootは署名済みのモジュールだけを読み込みますが、このv4l2loopbackには署名がありません。DKMSでモジュール署名をオンにしてください。ドキュメントのSecure Bootの項目も参照してください。"
+
 #~ msgid "Send notes"
 #~ msgstr "ノートを送信"
 
@@ -11483,6 +11498,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "グレーディングをオフにして、カメラ本来の色を確認"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "「自動」に切り替え"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "スマートフォンの画面を自分に向けるには、前面カメラに切り替えてください。"
 
@@ -11641,6 +11659,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "コーデック: スマートフォンが画像を送信する前に圧縮する方式です。"
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "接続が「USBのみ」に設定されています: {why}。Wi-Fiを使用するには「自動」に切り替えてください。"
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "標準の画面を表示しています。別の画像を選択してください。"
@@ -11925,6 +11947,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB接続にはadbが必要です。「スマートフォンを追加」から取得できます。"
 
+#~ msgid "USB only"
+#~ msgstr "USBのみ"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "展開済みのTelescope"
 
@@ -12044,6 +12069,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "ストリーミング元のスマートフォン"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Wi-Fiのみ"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "手に持った物に合わせて画角を広げる"

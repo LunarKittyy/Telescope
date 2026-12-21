@@ -2618,6 +2618,15 @@ msgstr "요청 전송 방식"
 msgid "How thick the border is."
 msgstr "테두리의 두께예요."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "세로 대비 가로의 비율이에요."
 
@@ -4091,6 +4100,9 @@ msgstr "페어링됨."
 msgid "Pairing code"
 msgstr "페어링 코드"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "휴대폰 페어링, 기기 선택, Wi-Fi 또는 USB를 통한 휴대폰 연결이에요."
 
@@ -5158,14 +5170,14 @@ msgstr "이 컴퓨터가 모듈 서명 키를 신뢰하지 않아서 Secure Boot
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "이 컴퓨터가 모듈 서명 키를 신뢰하지 않아서 Secure Boot가 가상 카메라를 막았어요. 문서의 Secure Boot 항목에 이 키를 등록하는 방법이 나와 있어요."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot가 v4l2loopback의 서명 키를 아직 신뢰하지 않아요. 이 명령을 실행하고 비밀번호를 정한 뒤 다시 시작하고, 파란 부팅 화면에서 'Enroll MOK'를 고르세요."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot가 v4l2loopback의 서명 키를 아직 신뢰하지 않아요. 문서의 Secure Boot 항목에 등록 방법이 나와 있어요."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot는 서명된 모듈만 불러오는데 이 v4l2loopback에는 서명이 없어요. DKMS의 모듈 서명을 켜세요. 문서의 Secure Boot 항목을 참고하세요."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "스트림 실행 중 수치 확인: 입출력 프레임, 드롭된 프레임 및 원인, 연결 상태와 비트레이트, 각 단계 소요 시간 및 앱 사용량."
@@ -6284,8 +6296,8 @@ msgstr "{plugin}을(를) 켤까요?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "선택적 기본 제공 플러그인은 끄고 나머지는 켜요."
 
-msgid "Switch to Automatic"
-msgstr "'자동'으로 전환"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "동적으로 전환"
@@ -6912,8 +6924,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "사용 중인 효과에 비해 컴퓨터가 너무 느려요."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "연결이 USB 전용으로 설정되어 있어요: {why}. Wi-Fi를 대신 사용하려면 '자동'으로 전환하세요."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7912,9 +7924,6 @@ msgstr "USB에는 adb가 필요해요. adb는 '소스 추가'에서 설치할 �
 msgid "USB not available"
 msgstr "USB를 사용할 수 없음"
 
-msgid "USB only"
-msgstr "USB 전용"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8341,6 +8350,9 @@ msgstr "표시등이 켜지거나 꺼질 때 전송되는 내용이에요."
 msgid "What the shortcut does"
 msgstr "단축키 동작"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "휴대폰에서 이 컴퓨터를 부르는 이름이에요."
 
@@ -8428,9 +8440,6 @@ msgstr "화이트 밸런스"
 
 msgid "White balance mode"
 msgstr "화이트 밸런스 모드"
-
-msgid "Wi-Fi only"
-msgstr "Wi-Fi 전용"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi 또는 네트워크"
@@ -11227,6 +11236,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "검색: 음소거, 줌, 노출, 프리셋…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot가 v4l2loopback의 서명 키를 아직 신뢰하지 않아요. 문서의 Secure Boot 항목에 등록 방법이 나와 있어요."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot는 서명된 모듈만 불러오는데 이 v4l2loopback에는 서명이 없어요. DKMS의 모듈 서명을 켜세요. 문서의 Secure Boot 항목을 참고하세요."
+
 #~ msgid "Send notes"
 #~ msgstr "노트 보내기"
 
@@ -11483,6 +11498,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "카메라 본래의 색상을 보려면 그레이딩을 끄세요"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "'자동'으로 전환"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "휴대폰 화면이 앞을 향하도록 전면 카메라로 전환하세요."
 
@@ -11641,6 +11659,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "코덱: 휴대폰이 화면을 보내기 전에 압축하는 방식이에요."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "연결이 USB 전용으로 설정되어 있어요: {why}. Wi-Fi를 대신 사용하려면 '자동'으로 전환하세요."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "기본 화면이 표시되고 있어요. 다른 이미지를 선택하세요."
@@ -11925,6 +11947,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB 연결에는 adb가 필요해요. '휴대폰 추가'에서 설치할 수 있어요."
 
+#~ msgid "USB only"
+#~ msgstr "USB 전용"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "압축 해제된 복사본"
 
@@ -12044,6 +12069,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "스트리밍할 휴대폰 선택"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Wi-Fi 전용"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "손에 든 물건이 있으면 화각 넓히기"

@@ -2618,6 +2618,15 @@ msgstr "Cách thức gửi yêu cầu"
 msgid "How thick the border is."
 msgstr "Độ dày của đường viền."
 
+msgid "How to fix it"
+msgstr ""
+
+msgid "How to get past Secure Boot"
+msgstr ""
+
+msgid "How to turn on USB debugging"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "Độ rộng của ảnh so với chiều cao."
 
@@ -4091,6 +4100,9 @@ msgstr "Đã ghép đôi."
 msgid "Pairing code"
 msgstr "Mã ghép đôi"
 
+msgid "Pairing doesn't work?"
+msgstr ""
+
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối với điện thoại qua Wi-Fi hoặc USB."
 
@@ -5158,14 +5170,14 @@ msgstr "Secure Boot đã chặn camera ảo vì máy tính này không tin khóa
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot đã chặn camera ảo vì máy tính này không tin khóa mà mô-đun được ký bằng. Phần Secure Boot trong tài liệu có các bước để đăng ký khóa đó."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr ""
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Chạy lệnh này, chọn mật khẩu, khởi động lại rồi chọn Enroll MOK trên màn hình xanh."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Phần Secure Boot trong tài liệu có các bước để đăng ký khóa này."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot chỉ nạp mô-đun đã ký, mà v4l2loopback này chưa được ký. Bật ký mô-đun cho DKMS, xem Secure Boot trong tài liệu."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -6284,8 +6296,8 @@ msgstr "Bật {plugin}?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Tắt các tiện ích bổ sung tích hợp sẵn tùy chọn và bật phần còn lại."
 
-msgid "Switch to Automatic"
-msgstr "Chuyển sang Tự động"
+msgid "Switch to Auto"
+msgstr ""
 
 msgid "Switch to Dynamic"
 msgstr "Chuyển sang Linh hoạt"
@@ -6912,8 +6924,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "Máy tính quá chậm cho các hiệu ứng đang dùng."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "Kết nối đang đặt thành Chỉ USB: {why}. Chuyển sang Tự động để sử dụng Wi-Fi."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7912,9 +7924,6 @@ msgstr "USB cần adb, bạn có thể tải adb trong Thêm nguồn."
 msgid "USB not available"
 msgstr "USB không khả dụng"
 
-msgid "USB only"
-msgstr "Chỉ USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -8341,6 +8350,9 @@ msgstr "Nội dung được gửi khi biển báo bật hoặc tắt."
 msgid "What the shortcut does"
 msgstr "Chức năng của phím tắt"
 
+msgid "What to install on your distro"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Tên các điện thoại của bạn dùng để gọi máy tính này."
 
@@ -8428,9 +8440,6 @@ msgstr "Cân bằng trắng"
 
 msgid "White balance mode"
 msgstr "Chế độ cân bằng trắng"
-
-msgid "Wi-Fi only"
-msgstr "Chỉ Wi-Fi"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi hoặc mạng"
@@ -11227,6 +11236,12 @@ msgstr "∞"
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "Tìm kiếm: tắt tiếng, thu phóng, độ phơi sáng, cài đặt sẵn…"
 
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Phần Secure Boot trong tài liệu có các bước để đăng ký khóa này."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot chỉ nạp mô-đun đã ký, mà v4l2loopback này chưa được ký. Bật ký mô-đun cho DKMS, xem Secure Boot trong tài liệu."
+
 #~ msgid "Send notes"
 #~ msgstr "Gửi ghi chú"
 
@@ -11483,6 +11498,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "Tắt hiệu ứng chỉnh màu để xem màu gốc của camera"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "Chuyển sang Tự động"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Chuyển sang camera trước để màn hình điện thoại hướng về phía bạn."
 
@@ -11641,6 +11659,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "Codec: cách điện thoại nén ảnh trước khi gửi đi."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "Kết nối đang đặt thành Chỉ USB: {why}. Chuyển sang Tự động để sử dụng Wi-Fi."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "Đang hiện màn hình mặc định. Hãy chọn hình khác."
@@ -11925,6 +11947,9 @@ msgstr "∞"
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB cần adb, bạn có thể lấy qua mục Thêm điện thoại."
 
+#~ msgid "USB only"
+#~ msgstr "Chỉ USB"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Bản sao đã giải nén"
 
@@ -12044,6 +12069,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "Chọn điện thoại để truyền phát"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Chỉ Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "Mở rộng khi cầm vật trên tay"
