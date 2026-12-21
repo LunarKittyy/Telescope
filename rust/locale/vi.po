@@ -110,7 +110,7 @@ msgstr "Một phiên bản Telescope mới hơn đã được cài đặt. Bản
 
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
-msgstr ""
+msgstr "Điện thoại đang được cắm. Nếu đó là {phone}, Telescope có thể dùng cáp thay vì Wi-Fi từ giờ."
 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "Một điện thoại đã vượt quá dải ISO hoặc hai điện thoại không có chung tốc độ màn trập. Mức độ khớp hiện tại là mức tối ưu nhất có thể."
@@ -234,7 +234,7 @@ msgstr "Đã thêm"
 
 #, python-brace-format
 msgid "Added as {name}"
-msgstr ""
+msgstr "Đã thêm là {name}"
 
 msgid "Added plugins"
 msgstr "Tiện ích bổ sung đã thêm"
@@ -421,7 +421,7 @@ msgid "Any way"
 msgstr "Mọi hướng"
 
 msgid "Anything with a browser"
-msgstr ""
+msgstr "Mọi thứ có trình duyệt"
 
 msgid "Aperture"
 msgstr "Khẩu độ"
@@ -1297,7 +1297,7 @@ msgstr "Không thể kiểm tra bản cập nhật. Hãy kiểm tra kết nối 
 
 #, python-brace-format
 msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "Không thể kết nối với {phone}. Rút cáp ra, cắm lại và thử lại."
 
 msgid "Couldn't copy adb from there."
 msgstr "Không thể sao chép adb từ vị trí đó."
@@ -2202,7 +2202,7 @@ msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files 
 msgstr "Giải phóng khoảng {mb} MB. Bật một tiện ích bổ sung tùy chọn sẽ tải về lại các tệp."
 
 msgid "From now on it connects when you plug it in."
-msgstr ""
+msgstr "Từ giờ, máy sẽ kết nối khi bạn cắm vào."
 
 msgid "From the camera"
 msgstr "Từ camera"
@@ -2638,7 +2638,7 @@ msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
 msgid "If the phone finds no app for this accessory, install Telescope on it first."
-msgstr ""
+msgstr "Nếu điện thoại không tìm thấy ứng dụng cho thiết bị phụ kiện này, hãy cài Telescope lên đó trước."
 
 msgid "Image"
 msgstr "Hình ảnh"
@@ -2810,10 +2810,10 @@ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking,
 msgstr "Đánh giá khả năng lấy nét, độ phơi sáng, căn khung và đường chân trời thẳng với tính năng viền lấy nét, sọc vằn, màu giả, biểu đồ phạm vi, đường căn khung và thước thủy trên khung xem trước."
 
 msgid "Just one more step"
-msgstr ""
+msgstr "Chỉ còn một bước"
 
 msgid "Just the cable, no USB debugging"
-msgstr ""
+msgstr "Chỉ cáp, không gỡ lỗi USB"
 
 msgid "Keep loud sounds from clipping"
 msgstr "Tránh cho âm thanh lớn bị vỡ tiếng"
@@ -3052,7 +3052,7 @@ msgid "Link"
 msgstr "Liên kết"
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
-msgstr ""
+msgstr "Linux phải cho phép Telescope dùng điện thoại qua USB. Sẽ hỏi mật khẩu một lần."
 
 msgid "Listed every setting"
 msgstr "Đã liệt kê mọi cài đặt"
@@ -3142,7 +3142,7 @@ msgid "Look for a new version once a day"
 msgstr "Tìm phiên bản mới mỗi ngày một lần"
 
 msgid "Looking for phones…"
-msgstr ""
+msgstr "Đang tìm điện thoại…"
 
 msgid "Looks fine"
 msgstr "Trông ổn"
@@ -3556,10 +3556,10 @@ msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Chưa nhận được phản hồi từ điện thoại, vẫn đang chờ... ({seconds}s)"
 
 msgid "No app needed, over Wi-Fi"
-msgstr ""
+msgstr "Không cần ứng dụng, qua Wi-Fi"
 
 msgid "No app needed, with USB debugging"
-msgstr ""
+msgstr "Không cần ứng dụng, có gỡ lỗi USB"
 
 #, python-brace-format
 msgid "No app used the camera for {time}."
@@ -3607,7 +3607,7 @@ msgid "No phone"
 msgstr "Không có máy"
 
 msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
-msgstr ""
+msgstr "Không tìm thấy điện thoại qua USB. Bật gỡ lỗi USB trong Tùy chọn nhà phát triển, cắm điện thoại và cho phép máy tính này."
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Không chụp ảnh khi một phần hình ảnh đang bị che."
@@ -3777,7 +3777,7 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Không cần thay đổi gì. Các thay đổi trước đó của tính năng Tự động đã bị xóa bỏ."
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr ""
+msgstr "Không thấy gì? Thử cáp khác, một số cáp chỉ sạc. Trên điện thoại, chạm vào thông báo USB rồi chọn Truyền tệp."
 
 msgid "Nothing to remove"
 msgstr "Không có gì để gỡ bỏ"
@@ -3918,7 +3918,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
-msgstr ""
+msgstr "Chỉ người đăng nhập trên máy tính này mới dùng được điện thoại qua USB. Hãy đăng nhập ở đó rồi thử lại."
 
 msgid "Only used in Auto exposure."
 msgstr "Chỉ dùng khi phơi sáng tự động."
@@ -3965,7 +3965,7 @@ msgstr "Hãy mở Telescope trên {phone} và giữ ứng dụng trên màn hìn
 
 #, python-brace-format
 msgid "Open Telescope on {phone}."
-msgstr ""
+msgstr "Mở Telescope trên {phone}."
 
 msgid "Open Telescope when I sign in"
 msgstr "Mở Telescope khi tôi đăng nhập"
@@ -4037,7 +4037,7 @@ msgid "Option"
 msgstr "Tùy chọn"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
-msgstr ""
+msgstr "Hoặc cắm điện thoại qua USB. Cần bật gỡ lỗi USB."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
@@ -4050,13 +4050,13 @@ msgid "Outputting on {camera}."
 msgstr "Đang xuất ra {camera}."
 
 msgid "Over USB"
-msgstr ""
+msgstr "Qua USB"
 
 msgid "Over Wi-Fi or USB"
-msgstr ""
+msgstr "Qua Wi-Fi hoặc USB"
 
 msgid "Over Wi-Fi or USB debugging"
-msgstr ""
+msgstr "Qua Wi-Fi hoặc gỡ lỗi USB"
 
 msgid "Over time"
 msgstr "Theo thời gian"
@@ -4203,7 +4203,7 @@ msgid "Phone only"
 msgstr "Chỉ điện thoại"
 
 msgid "Phone or tablet"
-msgstr ""
+msgstr "Điện thoại, tablet"
 
 msgid "Phone stream required."
 msgstr "Cần có luồng phát từ điện thoại."
@@ -4317,7 +4317,7 @@ msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Chọn điện thoại nhận ứng dụng khi có nhiều hơn một điện thoại được cắm vào"
 
 msgid "Pick your phone."
-msgstr ""
+msgstr "Chọn điện thoại."
 
 msgid "Picked"
 msgstr "Đã chọn"
@@ -4380,7 +4380,7 @@ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video code
 msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "Cắm khi đã bật gỡ lỗi USB, hoặc nhấn Quay lại rồi chọn Ứng dụng Telescope qua USB."
 
 msgid "Plug it in again to add it"
 msgstr "Cắm lại để thêm"
@@ -4389,7 +4389,7 @@ msgid "Plug it in, or pick another camera."
 msgstr "Hãy cắm thiết bị vào, hoặc chọn camera khác."
 
 msgid "Plug your phone in and unlock it."
-msgstr ""
+msgstr "Cắm điện thoại và mở khóa."
 
 msgid "Plugged in"
 msgstr "Đã cắm"
@@ -4589,7 +4589,7 @@ msgid "RTSP camera"
 msgstr "Camera RTSP"
 
 msgid "RTSP, SRT or RTMP"
-msgstr ""
+msgstr "RTSP, SRT hoặc RTMP"
 
 msgid "Radius"
 msgstr "Bán kính"
@@ -5107,7 +5107,7 @@ msgid "Scan to download"
 msgstr "Quét để tải về"
 
 msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
-msgstr ""
+msgstr "Quét bằng camera điện thoại rồi mở Telescope.apk. Android sẽ hỏi có cho phép cài đặt từ trình duyệt không. Nếu Play Protect cảnh báo ứng dụng không rõ, nhấn Chi tiết hơn, rồi Vẫn cài đặt. Cài qua USB thì bỏ qua bước này, nhưng cần bật gỡ lỗi USB."
 
 msgid "Scope"
 msgstr "Scope"
@@ -6452,17 +6452,17 @@ msgid "Telescope - Video Preview"
 msgstr "Telescope - Xem trước video"
 
 msgid "Telescope app"
-msgstr ""
+msgstr "Ứng dụng Telescope"
 
 msgid "Telescope app over USB"
-msgstr ""
+msgstr "Ứng dụng Telescope qua USB"
 
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope có thể tải về adb từ Google (khoảng {size}) và lưu cho người dùng của bạn. adb là phần mềm của Google và Giấy phép Android SDK của họ sẽ được áp dụng (<a href=\"{url}\">đọc tại đây</a>).<br><br>Wi-Fi vẫn hoạt động mà không cần adb."
 
 msgid "Telescope can get adb from Google for you."
-msgstr ""
+msgstr "Telescope có thể tải adb từ Google cho bạn."
 
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope có thể dùng cáp USB mà không cần adb."
@@ -6554,7 +6554,7 @@ msgstr "Telescope không phản hồi kịp thời."
 
 #, python-brace-format
 msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr ""
+msgstr "Telescope không mở được trên {phone}. Hãy kiểm tra đã cài chưa, mở khóa điện thoại rồi thử lại."
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope không hiểu yêu cầu. Có phải Telescope đang chạy là phiên bản cũ hơn không? Hãy cập nhật Telescope để dùng --action."
@@ -6599,15 +6599,15 @@ msgstr "Telescope trên {phone} đã đóng trước khi có câu trả lời."
 
 #, python-brace-format
 msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr ""
+msgstr "Telescope trên {phone} không phản hồi. Đóng ứng dụng trên điện thoại, rút điện thoại ra, cắm lại và thử lại."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
-msgstr ""
+msgstr "Telescope trên {phone} mới hơn bản này. Cập nhật Telescope trên máy tính này."
 
 #, python-brace-format
 msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
-msgstr ""
+msgstr "Telescope trên {phone} quá cũ cho việc này. Cập nhật trên điện thoại rồi thử lại."
 
 #, python-brace-format
 msgid ""
@@ -6638,7 +6638,7 @@ msgid "Telescope started with its defaults and paired phones need pairing again.
 msgstr "Telescope đã khởi động với các giá trị mặc định và các điện thoại đã ghép đôi cần được ghép đôi lại."
 
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
-msgstr ""
+msgstr "Telescope vẫn không dùng được cáp. Gỡ liên kết USB trong Cài đặt, rồi thiết lập lại ở đây."
 
 msgid "Telescope stopped streaming"
 msgstr "Telescope đã dừng truyền phát"
@@ -6657,7 +6657,7 @@ msgstr "Telescope được cài đặt cho toàn hệ thống, nên hãy cập n
 
 #, python-brace-format
 msgid "Telescope wasn't open on {phone}. Open it there and try again."
-msgstr ""
+msgstr "Telescope chưa mở trên {phone}. Mở ở đó rồi thử lại."
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7516,11 +7516,11 @@ msgstr "Máy tính này đã cho phép Telescope dùng cáp USB mà không cần
 
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
-msgstr ""
+msgstr "Máy tính này chưa kết nối được với {phone}. Mở khóa điện thoại, chạm vào thông báo USB, chọn Truyền tệp rồi thử lại."
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "Máy tính này không mở được {phone}. Rút cáp ra, cắm lại và thử lại."
 
 msgid "This computer couldn't set up the video connection."
 msgstr "Máy tính này không thể thiết lập kết nối video."
@@ -7603,7 +7603,7 @@ msgid "This mode sets its own exposure"
 msgstr "Chế độ này tự đặt độ phơi sáng"
 
 msgid "This needs adb, which comes with Android's platform tools."
-msgstr ""
+msgstr "Cần adb, có trong bộ công cụ nền tảng của Android."
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7712,7 +7712,7 @@ msgid "Tint"
 msgstr "Sắc thái"
 
 msgid "To pair over USB, click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "Để ghép đôi qua USB, nhấn Quay lại rồi chọn Ứng dụng Telescope qua USB."
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -7962,7 +7962,7 @@ msgstr "Gỡ nạp các camera ảo, đồng thời xóa các tệp tự nạp c
 
 #, python-brace-format
 msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
-msgstr ""
+msgstr "Mở khóa {phone}. Khi được hỏi có mở Telescope không, tick Luôn mở rồi nhấn OK."
 
 msgid "Unlocked"
 msgstr "Đã mở khóa"
@@ -8095,7 +8095,7 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "Sử dụng micrô của trình duyệt trên máy tính này khi đang truyền phát. Các ứng dụng liệt kê mic này là “{name}”."
 
 msgid "Use the cable"
-msgstr ""
+msgstr "Dùng cáp"
 
 msgid "Use the camera's own ISO."
 msgstr "Dùng ISO của chính camera."
@@ -8121,7 +8121,7 @@ msgstr "Dùng thu phóng"
 
 #, python-brace-format
 msgid "Use {phone} over the cable?"
-msgstr ""
+msgstr "Dùng {phone} qua cáp?"
 
 msgid "Using adb"
 msgstr "Đang dùng adb"
@@ -8285,7 +8285,7 @@ msgid "Waiting for the picture"
 msgstr "Đang chờ hình ảnh"
 
 msgid "Waiting for your password…"
-msgstr ""
+msgstr "Đang chờ mật khẩu…"
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8485,7 +8485,7 @@ msgid "With Wait screen switched off in Plugins the whole picture gets blurred i
 msgstr "Khi đã tắt Màn hình chờ trong Tiện ích bổ sung, toàn bộ hình ảnh sẽ được làm mờ thay thế."
 
 msgid "With a free app or the browser"
-msgstr ""
+msgstr "Với ứng dụng miễn phí hoặc trình duyệt"
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Nếu không có Thu hình Spout, các bộ gửi sẽ không còn trong danh sách chọn nguồn, và thẻ Thu hình Spout cũng biến mất."
@@ -8672,7 +8672,7 @@ msgid "Your password is required."
 msgstr "Cần có mật khẩu của bạn."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
-msgstr ""
+msgstr "Điện thoại đang nối cáp. Telescope có thể dùng USB trực tiếp để giảm độ trễ."
 
 msgid "Your settings couldn't be read"
 msgstr "Không thể đọc cài đặt của bạn"
@@ -8745,7 +8745,7 @@ msgstr "cài đặt qua adb thất bại"
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
-msgstr ""
+msgstr "Cần adb để dùng USB, và Telescope có thể <a href=\"{link}\">tải về từ Google</a>. Điện thoại cần bật gỡ lỗi USB. Wi-Fi thì không cần."
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
@@ -8990,7 +8990,7 @@ msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decod
 msgstr "tăng tốc phần cứng card đồ họa giải mã nhanh hơn bộ xử lý máy tính xách tay hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
 msgid "iPhone and iPad"
-msgstr ""
+msgstr "iPhone và iPad"
 
 msgid "iPhone with LensLink"
 msgstr "iPhone với LensLink"
@@ -9106,7 +9106,7 @@ msgid "next"
 msgstr "tiếp theo"
 
 msgid "no phone is connected over USB (Add a source can connect one)"
-msgstr ""
+msgstr "chưa cắm điện thoại qua USB (Thêm nguồn có thể kết nối một cái)"
 
 msgid "no phone plugged in over USB"
 msgstr "chưa cắm điện thoại qua USB"
@@ -9707,7 +9707,7 @@ msgstr "Pin {phone} đang ở mức {level} %."
 
 #, python-brace-format
 msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
-msgstr ""
+msgstr "{phone} không kết nối được theo cách này. Nhấn Quay lại rồi chọn Ứng dụng Telescope để ghép đôi qua Wi-Fi."
 
 #, python-brace-format
 msgid "{phone} declined."
@@ -9727,7 +9727,7 @@ msgstr "{phone} đang bật Chỉ nội bộ. Hãy ghép đôi qua USB hoặc qu
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
-msgstr ""
+msgstr "{phone} đã thay đổi từ khi bạn ghép đôi. Xóa trong Cài đặt, mục Nguồn, rồi thêm lại."
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9735,11 +9735,11 @@ msgstr "{phone} đang ở mức {temp} °C"
 
 #, python-brace-format
 msgid "{phone} is connected over the cable"
-msgstr ""
+msgstr "{phone} đang kết nối qua cáp"
 
 #, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
-msgstr ""
+msgstr "{phone} đang truyền phát qua cáp. Dừng truyền phát rồi thử lại."
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9763,7 +9763,7 @@ msgstr "{phone} sẽ nhận yêu cầu mới sau {seconds} giây."
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
-msgstr ""
+msgstr "{phone} đã được rút ra. Cắm lại rồi thử lại."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

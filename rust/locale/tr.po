@@ -110,7 +110,7 @@ msgstr "Daha yeni bir Telescope zaten yüklü. Bu kopya değiştirilmeden bırak
 
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
-msgstr ""
+msgstr "Bir telefon takılı. {phone} ise Telescope bundan sonra Wi-Fi yerine kabloyu kullanabilir."
 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "Bir telefonun ISO aralığı yetmedi veya iki telefonun ortak bir enstantane hızı yok. Eşleme olabildiğince yakın yapıldı."
@@ -234,7 +234,7 @@ msgstr "Eklendi"
 
 #, python-brace-format
 msgid "Added as {name}"
-msgstr ""
+msgstr "{name} olarak eklendi"
 
 msgid "Added plugins"
 msgstr "Eklenen eklentiler"
@@ -421,7 +421,7 @@ msgid "Any way"
 msgstr "Her yöne"
 
 msgid "Anything with a browser"
-msgstr ""
+msgstr "Tarayıcısı olan her şey"
 
 msgid "Aperture"
 msgstr "Diyafram"
@@ -1298,7 +1298,7 @@ msgstr "Güncellemeler denetlenemedi. İnternet bağlantını kontrol et."
 
 #, python-brace-format
 msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "{phone} bağlanamadı. Çıkarıp tekrar tak ve yeniden dene."
 
 msgid "Couldn't copy adb from there."
 msgstr "adb oradan kopyalanamadı."
@@ -2205,7 +2205,7 @@ msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files 
 msgstr "Yaklaşık {mb} MB yer açar. İsteğe bağlı bir eklentiyi açmak dosyaları tekrar indirir."
 
 msgid "From now on it connects when you plug it in."
-msgstr ""
+msgstr "Bundan sonra takıldığında bağlanır."
 
 msgid "From the camera"
 msgstr "Kameradan"
@@ -2641,7 +2641,7 @@ msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
 msgid "If the phone finds no app for this accessory, install Telescope on it first."
-msgstr ""
+msgstr "Telefon bu aksesuar için bir uygulama bulamazsa önce Telescope'u kur."
 
 msgid "Image"
 msgstr "Görüntü işleme"
@@ -2816,10 +2816,10 @@ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking,
 msgstr "Önizleme üzerindeki odak vurgulama, zebralar, sahte renk, skoplar, kadraj kılavuzları ve su terazisiyle odak, pozlama, kadrajlama ve düz ufuk çizgisini değerlendir."
 
 msgid "Just one more step"
-msgstr ""
+msgstr "Bir adım daha"
 
 msgid "Just the cable, no USB debugging"
-msgstr ""
+msgstr "Sadece kablo, USB hata ayıklama yok"
 
 msgid "Keep loud sounds from clipping"
 msgstr "Yüksek seslerin kırpılmasını önle"
@@ -3058,7 +3058,7 @@ msgid "Link"
 msgstr "Bağlantı"
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
-msgstr ""
+msgstr "Linux, Telescope'un telefonunu USB üzerinden kullanmasına izin vermeli. Bir kez şifre sorar."
 
 msgid "Listed every setting"
 msgstr "Her ayarı listeledi"
@@ -3148,7 +3148,7 @@ msgid "Look for a new version once a day"
 msgstr "Günde bir kez yeni bir sürüm ara"
 
 msgid "Looking for phones…"
-msgstr ""
+msgstr "Telefonlar aranıyor…"
 
 msgid "Looks fine"
 msgstr "İyi görünüyor"
@@ -3565,10 +3565,10 @@ msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Bir süredir telefondan yanıt alınamadı, hâlâ bekleniyor... ({seconds}s)"
 
 msgid "No app needed, over Wi-Fi"
-msgstr ""
+msgstr "Uygulama gerekmez, Wi-Fi üzerinden"
 
 msgid "No app needed, with USB debugging"
-msgstr ""
+msgstr "Uygulama gerekmez, USB hata ayıklamayla"
 
 #, python-brace-format
 msgid "No app used the camera for {time}."
@@ -3616,7 +3616,7 @@ msgid "No phone"
 msgstr "Telefon yok"
 
 msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
-msgstr ""
+msgstr "USB üzerinden telefon bulunamadı. Geliştirici seçeneklerinde USB hata ayıklamayı aç, telefonu tak ve bu bilgisayara izin ver."
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Görüntünün bir kısmı gizliyken fotoğraf çekilmedi."
@@ -3786,7 +3786,7 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr ""
+msgstr "Bir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve Dosya aktarımı'nı seç."
 
 msgid "Nothing to remove"
 msgstr "Kaldırılacak bir şey yok"
@@ -3927,7 +3927,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Sadece durum Hazır olmadığında gerekir."
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
-msgstr ""
+msgstr "USB üzerinden telefon kullanmaya sadece bu bilgisayarda oturum açmış kişi izinlidir. Orada oturum aç ve yeniden dene."
 
 msgid "Only used in Auto exposure."
 msgstr "Sadece otomatik pozlamada kullanılır."
@@ -3974,7 +3974,7 @@ msgstr "{phone} üzerinde Telescope'u aç ve uygulamayı ekranda tut. Telefonun 
 
 #, python-brace-format
 msgid "Open Telescope on {phone}."
-msgstr ""
+msgstr "{phone} üzerinde Telescope'u aç."
 
 msgid "Open Telescope when I sign in"
 msgstr "Oturum açtığımda Telescope'u aç"
@@ -4046,7 +4046,7 @@ msgid "Option"
 msgstr "Seçenek"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
-msgstr ""
+msgstr "Ya da telefonu USB ile tak. Bunun için USB hata ayıklama gerekir."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Diğer uygulamalar Telescope'u bu sürücü sayesinde bir web kamerası olarak görür. Yüklemek için yönetici erişimi gerekir."
@@ -4059,13 +4059,13 @@ msgid "Outputting on {camera}."
 msgstr "{camera} üzerinde çıkış veriliyor."
 
 msgid "Over USB"
-msgstr ""
+msgstr "USB üzerinden"
 
 msgid "Over Wi-Fi or USB"
-msgstr ""
+msgstr "Wi-Fi veya USB üzerinden"
 
 msgid "Over Wi-Fi or USB debugging"
-msgstr ""
+msgstr "Wi-Fi veya USB hata ayıklama üzerinden"
 
 msgid "Over time"
 msgstr "Zamanla"
@@ -4212,7 +4212,7 @@ msgid "Phone only"
 msgstr "Sadece telefon"
 
 msgid "Phone or tablet"
-msgstr ""
+msgstr "Telefon veya tablet"
 
 msgid "Phone stream required."
 msgstr "Telefon yayını gerekiyor."
@@ -4326,7 +4326,7 @@ msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Birden fazla telefon takılı olduğunda uygulamanın hangi telefona yükleneceğini seç"
 
 msgid "Pick your phone."
-msgstr ""
+msgstr "Telefonunu seç."
 
 msgid "Picked"
 msgstr "Seçilen"
@@ -4389,7 +4389,7 @@ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video code
 msgstr "iPhone'u tak. Moblin'de bir Mobcam yayını oluştur, video kodekini H.264/AVC yap ve Go live düğmesine bas."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "USB hata ayıklama açıkken tak ya da Geri'ye tıklayıp Telescope uygulamasını USB üzerinden seç."
 
 msgid "Plug it in again to add it"
 msgstr "Eklemek için yeniden tak"
@@ -4398,7 +4398,7 @@ msgid "Plug it in, or pick another camera."
 msgstr "Cihazı tak veya başka bir kamera seç."
 
 msgid "Plug your phone in and unlock it."
-msgstr ""
+msgstr "Telefonu tak ve kilidini aç."
 
 msgid "Plugged in"
 msgstr "Takılı"
@@ -4598,7 +4598,7 @@ msgid "RTSP camera"
 msgstr "RTSP kamerası"
 
 msgid "RTSP, SRT or RTMP"
-msgstr ""
+msgstr "RTSP, SRT veya RTMP"
 
 msgid "Radius"
 msgstr "Yarıçap"
@@ -5119,7 +5119,7 @@ msgid "Scan to download"
 msgstr "İndirmek için tara"
 
 msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
-msgstr ""
+msgstr "Telefonun kamerasıyla tara ve Telescope.apk'yı aç. Android, tarayıcıdan yükleme izni isteyecek. Play Protect bilinmeyen bir uygulama konusunda uyarırsa Ayrıntılar'a, sonra Yine de yükle'ye dokun. USB ile yüklemede bu adım atlanır ama USB hata ayıklama açık olmalı."
 
 msgid "Scope"
 msgstr "Skop"
@@ -6468,17 +6468,17 @@ msgid "Telescope - Video Preview"
 msgstr "Telescope - Video Önizlemesi"
 
 msgid "Telescope app"
-msgstr ""
+msgstr "Telescope uygulaması"
 
 msgid "Telescope app over USB"
-msgstr ""
+msgstr "Telescope uygulaması USB üzerinden"
 
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope, Google'dan adb'yi indirip (yaklaşık {size}) kullanıcın için kaydedebilir. adb bir Google yazılımıdır ve Android SDK Lisansı geçerlidir (<a href=\"{url}\">buradan oku</a>).<br><br>Wi-Fi, adb olmadan da çalışır."
 
 msgid "Telescope can get adb from Google for you."
-msgstr ""
+msgstr "Telescope adb'yi senin için Google'dan alabilir."
 
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope USB kabloyu adb olmadan kullanabilir."
@@ -6570,7 +6570,7 @@ msgstr "Telescope zamanında yanıt vermedi."
 
 #, python-brace-format
 msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr ""
+msgstr "Telescope {phone} üzerinde açılmadı. Kurulu olduğundan emin ol, telefonun kilidini aç ve yeniden dene."
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope isteği anlamadı. Çalışan Telescope eski bir sürüm mü? --action kullanmak için Telescope'u güncelle."
@@ -6615,15 +6615,15 @@ msgstr "{phone} üzerindeki Telescope yanıt vermeden kapandı."
 
 #, python-brace-format
 msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr ""
+msgstr "{phone} üzerindeki Telescope yanıt vermiyor. Telefonda kapat, telefonu çıkarıp tekrar tak ve yeniden dene."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
-msgstr ""
+msgstr "{phone} üzerindeki Telescope bu sürümden daha yeni. Bu bilgisayardaki Telescope'u güncelle."
 
 #, python-brace-format
 msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
-msgstr ""
+msgstr "{phone} üzerindeki Telescope bunun için çok eski. Telefonda güncelleyip yeniden dene."
 
 #, python-brace-format
 msgid ""
@@ -6654,7 +6654,7 @@ msgid "Telescope started with its defaults and paired phones need pairing again.
 msgstr "Telescope varsayılanlarıyla başlatıldı ve eşleştirilmiş telefonların yeniden eşleştirilmesi gerekiyor."
 
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
-msgstr ""
+msgstr "Telescope hâlâ kabloyu kullanamıyor. Ayarlar'da USB bağlantısını kaldır, sonra buradan yeniden kur."
 
 msgid "Telescope stopped streaming"
 msgstr "Telescope yayını durdurdu"
@@ -6673,7 +6673,7 @@ msgstr "Telescope tüm sistem için kuruldu; bu yüzden onu kurduğun şekilde g
 
 #, python-brace-format
 msgid "Telescope wasn't open on {phone}. Open it there and try again."
-msgstr ""
+msgstr "Telescope {phone} üzerinde açık değildi. Orada aç ve yeniden dene."
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7534,11 +7534,11 @@ msgstr "Bu bilgisayar, Telescope'un USB kabloyu adb olmadan kullanmasına zaten 
 
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
-msgstr ""
+msgstr "Bu bilgisayar henüz {phone} telefonuna ulaşamıyor. Kilidini aç, USB bildirimine dokun, Dosya aktarımı'nı seç ve yeniden dene."
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "Bu bilgisayar {phone} telefonunu açamadı. Çıkarıp tekrar tak ve yeniden dene."
 
 msgid "This computer couldn't set up the video connection."
 msgstr "Bu bilgisayar video bağlantısını kuramadı."
@@ -7621,7 +7621,7 @@ msgid "This mode sets its own exposure"
 msgstr "Bu mod kendi pozlamasını ayarlar"
 
 msgid "This needs adb, which comes with Android's platform tools."
-msgstr ""
+msgstr "Bunun için Android'in platform araçlarıyla gelen adb gerekiyor."
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7730,7 +7730,7 @@ msgid "Tint"
 msgstr "Renk tonu"
 
 msgid "To pair over USB, click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "USB ile eşleştirmek için Geri'ye tıkla ve Telescope uygulaması USB üzerinden seçeneğini seç."
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -7980,7 +7980,7 @@ msgstr "Sanal kameraları kaldırır, açılışta yüklenen dosyaları ve USB b
 
 #, python-brace-format
 msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
-msgstr ""
+msgstr "{phone} telefonunun kilidini aç. Telescope'u açmak istediğinde Her zaman aç'ı işaretle ve Tamam'a dokun."
 
 msgid "Unlocked"
 msgstr "Kilidi açık"
@@ -8113,7 +8113,7 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "Yayın yaparken bu bilgisayarda tarayıcının mikrofonunu kullan. Uygulamalar bunu “{name}” olarak listeler."
 
 msgid "Use the cable"
-msgstr ""
+msgstr "Kabloyu kullan"
 
 msgid "Use the camera's own ISO."
 msgstr "Kameranın kendi ISO değerini kullan."
@@ -8139,7 +8139,7 @@ msgstr "Yakınlaştır"
 
 #, python-brace-format
 msgid "Use {phone} over the cable?"
-msgstr ""
+msgstr "{phone} kabloyla kullanılsın mı?"
 
 msgid "Using adb"
 msgstr "adb kullanılıyor"
@@ -8303,7 +8303,7 @@ msgid "Waiting for the picture"
 msgstr "Görüntü bekleniyor"
 
 msgid "Waiting for your password…"
-msgstr ""
+msgstr "Şifren bekleniyor…"
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8503,7 +8503,7 @@ msgid "With Wait screen switched off in Plugins the whole picture gets blurred i
 msgstr "Eklentiler bölümünde Bekleme ekranı kapatıldığında, bunun yerine tüm görüntü bulanıklaştırılır."
 
 msgid "With a free app or the browser"
-msgstr ""
+msgstr "Ücretsiz bir uygulama veya tarayıcıyla"
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout yakalama olmadan göndericiler kaynak listesinde yok ve Spout yakalama kartı da kayboldu."
@@ -8691,7 +8691,7 @@ msgid "Your password is required."
 msgstr "Parolan gerekiyor."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
-msgstr ""
+msgstr "Telefon kabloda. Telescope daha az gecikme için USB'yi doğrudan kullanabilir."
 
 msgid "Your settings couldn't be read"
 msgstr "Ayarların okunamadı"
@@ -8764,7 +8764,7 @@ msgstr "adb install başarısız oldu"
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
-msgstr ""
+msgstr "USB için adb gerekir ve Telescope bunu <a href=\"{link}\">Google'dan alabilir</a>. Telefonda USB hata ayıklama açık olmalı. Wi-Fi bunsuz çalışır."
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
@@ -9009,7 +9009,7 @@ msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decod
 msgstr "donanım hızlandırma gpu grafik kartı ekran kartı kod çözme daha hızlı işlemci dizüstü hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
 msgid "iPhone and iPad"
-msgstr ""
+msgstr "iPhone ve iPad"
 
 msgid "iPhone with LensLink"
 msgstr "LensLink'li iPhone"
@@ -9125,7 +9125,7 @@ msgid "next"
 msgstr "sonraki"
 
 msgid "no phone is connected over USB (Add a source can connect one)"
-msgstr ""
+msgstr "USB üzerinden telefon takılı değil (Kaynak ekle bir tane bağlayabilir)"
 
 msgid "no phone plugged in over USB"
 msgstr "USB üzerinden bağlı telefon yok"
@@ -9731,7 +9731,7 @@ msgstr "{phone} pili %{level} seviyesinde."
 
 #, python-brace-format
 msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
-msgstr ""
+msgstr "{phone} bu yolla bağlanamıyor. Geri'ye tıkla ve Telescope uygulamasını seçerek Wi-Fi üzerinden eşleştir."
 
 #, python-brace-format
 msgid "{phone} declined."
@@ -9751,7 +9751,7 @@ msgstr "{phone} üzerinde Sadece yerel açık. USB üzerinden eşleştir ya da k
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
-msgstr ""
+msgstr "{phone} eşleştirdiğinden beri değişti. Ayarlar'da Kaynaklar altından kaldır, sonra yeniden ekle."
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9759,11 +9759,11 @@ msgstr "{phone} sıcaklığı {temp} °C"
 
 #, python-brace-format
 msgid "{phone} is connected over the cable"
-msgstr ""
+msgstr "{phone} kablo üzerinden bağlı"
 
 #, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
-msgstr ""
+msgstr "{phone} kablo üzerinden yayın yapıyor. Yayını durdur ve yeniden dene."
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9787,7 +9787,7 @@ msgstr "{phone} {seconds} saniye sonra yeniden istek kabul edecek."
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
-msgstr ""
+msgstr "{phone} çıkarıldı. Yeniden tak ve tekrar dene."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

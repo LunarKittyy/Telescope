@@ -74,6 +74,7 @@
     <string name="remove_all_title">सभी कंप्यूटर हटाएं?</string>
     <string name="remove_all_message">जब तक आप इन्हें फिर से पेयर नहीं करते, इनमें से कोई भी इस फ़ोन के कैमरे का उपयोग नहीं कर पाएगा.</string>
     <string name="scan_prompt">कैमरे को अपने कंप्यूटर पर दिख रहे पेयरिंग कोड की तरफ़ करें</string>
+    <string name="scan_download_link">यह कोड ऐप डाउनलोड करता है. पेयर करने के लिए वाला कोड कंप्यूटर पर स्रोत जोड़ें, Android, Telescope ऐप में है.</string>
     <string name="scan_not_pairing_code">वह Telescope पेयरिंग कोड नहीं है.</string>
     <string name="scan_other_version">यह कोड Telescope के किसी दूसरे वर्शन का है. अपने कंप्यूटर के ऐप और इस ऐप को एक ही वर्शन पर अपडेट करें, फिर कोशिश करें.</string>
     <string name="default_computer_name">कंप्यूटर</string>
@@ -199,6 +200,7 @@
     <string name="notif_camera_off">कैमरा बंद है</string>
     <string name="notif_waiting">आपके कंप्यूटर का इंतज़ार किया जा रहा है</string>
     <string name="notif_usb_link">USB के ज़रिए आपके कंप्यूटर से जुड़ा है</string>
+    <string name="notif_usb_files">फ़ाइलों के लिए USB इस्तेमाल करें</string>
     <string name="notif_stop_waiting">इंतज़ार करना बंद करें</string>
     <string name="computer_version_title">कंप्यूटर कनेक्शन</string>
     <string name="computer_version_different">%1$s और इस फ़ोन के ऐप वर्शन अलग हैं (%2$s और %3$s).</string>
