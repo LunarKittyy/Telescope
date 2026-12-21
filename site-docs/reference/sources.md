@@ -16,7 +16,7 @@ covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/o
 checked = "6beabcc61"
 +++
 
-You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} asks what kind of source it is first, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
+You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
 
 ## Phone with the Telescope app {#android}
 
@@ -135,22 +135,22 @@ Odd names
 
 1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
-3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**.
+3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if prompted, then press **Add** next to it under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
 Over Wi-Fi, a phone you added from the list is found again if its address changes. One you typed in stays at that address. A phone on a cable reconnects when you plug it back in. Cable and Wi-Fi are added separately.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
 
-LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope asks. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope shows a message about the format. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
 ## iPhone with Moblin {#moblin}
 
 For an iPhone you already stream with.
 
-Telescope takes the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
+Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
 
-1. Plug the iPhone into the computer and tap **Trust** if it asks.
+1. Plug the iPhone into the computer and tap **Trust** if prompted.
 2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**.
 3. In that stream's **Video** settings, set **Codec** to **H.264/AVC**. New ones start on H.265, which Telescope can't read. Then press **Go live**.
 4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. Press **Add** next to the phone under **Plugged in**.
@@ -170,7 +170,7 @@ SRT
 RTMP
 : The app sends to Telescope. Keep port 1935 or pick another and copy the address into the app. Any app path and stream key work.
 
-It takes 8-bit H.264 only and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
+It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
 ## Android through scrcpy {#android-through-scrcpy}
 
@@ -180,7 +180,7 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 
 1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**{{ <button_icon name="plus" /> }}, **Android**, **Telescope app** and **Get adb from Google**.
 2. On the phone, [turn on USB debugging](@/guides/usb-debugging.md).
-3. Plug it in and allow the computer when the phone asks.
+3. Plug it in and allow the computer when the phone prompts you.
 4. Pick **Android through scrcpy** in the source picker and press **Start streaming**{{ <button_icon name="play" /> }}.
 
 **Over Wi-Fi** (both devices on the same network):
@@ -190,7 +190,7 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 3. adb finds the phone and connects. If it isn't on the card after a few seconds, run `adb connect <address>` with the **IP address & Port** from the Wireless debugging screen, which isn't the pairing port.
 4. Pick **Android through scrcpy** and start streaming.
 
-If you've already ticked **Always allow from this computer** for USB debugging, go straight to `adb connect`. On Windows the adb that Telescope fetched is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`. The phone takes a new port each time Wireless debugging is switched on, and Telescope follows it. You only pair once.
+If you've already ticked **Always allow from this computer** for USB debugging, go straight to `adb connect`. On Windows the adb that Telescope fetched is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`. The phone uses a new port each time Wireless debugging is switched on, and Telescope follows it. You only pair once.
 
 You choose the phone, camera, resolution and frame rate on the **Android through scrcpy** card. **Auto** takes 1920x1080 where the camera has it. The phone's mic works from the **Microphone** card while the camera is streaming. Mic only isn't available. You don't get zoom, exposure, focus, photos or the phone's warnings. Effects on the computer work. If the phone is unplugged, apps see the wait screen until it's back. If the Telescope app on that phone is already using the camera, this waits for it.
 

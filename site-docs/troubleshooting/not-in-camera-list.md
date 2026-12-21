@@ -73,7 +73,7 @@ Then the camera isn't there for any app. [The virtual camera won't load](@/troub
 {% <tab key="windows" name="Windows"> %}
 ### The camera driver isn't installed {#driver}
 
-Open Settings{{ <button_icon name="sliders" /> }} in Telescope and go to **Virtual camera & phone**{{ <button_icon name="phone" /> }}. If it offers **Install driver**, click it and allow the admin prompt.
+Open Settings{{ <button_icon name="sliders" /> }} in Telescope and go to **Virtual camera & phone**{{ <button_icon name="phone" /> }}. Click **Install driver** if it's shown and allow the admin prompt.
 
 {% <pictures> %}
 {{ <picture src="steps/driver-install.webp" alt="The Virtual camera card in settings with Install driver marked and Not installed under it" caption="In Telescope's settings" /> }}

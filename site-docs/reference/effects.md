@@ -111,7 +111,7 @@ Saved sets
 The phone's screen stays on, black behind the text. With the phone sideways in a holder, the text sits next to the lens. On the phone, Back closes the notes until you send again, and stopping the stream removes them.
 
 {% <fold title="The notes don't appear"> %}
-Android only lets an app open a screen while it's in front. Open Telescope on the phone when the card asks. With Preview open on the phone, the notes wait until you close it.
+An app can only open a screen on Android while it's in front. Open Telescope on the phone when the card shows that it's needed. With Preview open on the phone, the notes wait until you close it.
 {% </fold> %}
 
 ## Name tag {#name-tag}

@@ -58,7 +58,7 @@ Then click **Start streaming**{{ <button_icon name="play" /> }} again. You can a
 
 Secure Boot is on and the computer doesn't trust the key the module is signed with. You have to enrol that key once.
 
-1. Queue the key. It asks you to make up a password that you need once after the restart.
+1. Queue the key and make up a password that you need once after the restart.
 
 {% <tabs group="distro" label="Your distro"> %}
 {% <tab key="debian" name="Debian, Ubuntu, Mint"> %}

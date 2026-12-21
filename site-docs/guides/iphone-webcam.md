@@ -42,7 +42,7 @@ Try LensLink first. Somebody else makes the app and Telescope's support for it i
 
 1. Get [LensLink from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
-3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if it asks, then press **Add** under **Plugged in**.
+3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if prompted, then press **Add** under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
 Pick the lens, zoom and exposure in LensLink. Telescope can't change those from the computer yet.
@@ -54,7 +54,7 @@ The iPhone isn't in the list
 It doesn't show up on the cable
 : Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`.
 
-Telescope asks for another format
+Telescope shows a message about the format
 : Turn off HEVC, HDR and Log in LensLink.
 {% </trouble> %}
 

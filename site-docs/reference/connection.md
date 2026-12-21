@@ -136,7 +136,7 @@ When Telescope finds a firewall in the way itself, it shows a **Firewall** line 
 
 ## Versions {#versions}
 
-The phone and the computer need the same version. One of them asks you to update if they differ. [Updates](@/reference/updates.md#versions) has more.
+The phone and the computer need the same version. One of them shows a prompt to update if they differ. [Updates](@/reference/updates.md#versions) has more.
 
 ## Tailscale {#tailscale}
 

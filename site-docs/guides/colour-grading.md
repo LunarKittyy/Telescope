@@ -27,7 +27,7 @@ To switch it on, click the settings button{{ <button_icon name="sliders" /> }} n
 
 ## Try Auto {#auto .step}
 
-While streaming, press **Auto**{{ <button_icon name="sparkle" /> }} at the top of the card. The colours are worked out from about a second of the picture. The first time it asks to download the part that finds faces, for natural skin.
+While streaming, press **Auto**{{ <button_icon name="sparkle" /> }} at the top of the card. The colours are worked out from about a second of the picture. The first time, Telescope shows a prompt to download the part that finds faces, for natural skin.
 
 {% <trouble> %}
 The button reads **Looks fine**

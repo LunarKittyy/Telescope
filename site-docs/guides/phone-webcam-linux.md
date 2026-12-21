@@ -100,7 +100,7 @@ Telescope opens with a checklist. Point the phone's camera at the code under **P
 
 {{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add a source button under Add your phone" /> }}
 
-The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+The app isn't from the Play Store. Android shows a prompt before installing it. Allow installs from your browser when prompted. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
 {% <pictures> %}
 {{ <picture src="steps/android-allow-source.webp" alt="Android's settings page with Allow from this source switched on" caption="Allow your browser" /> }}
@@ -134,12 +134,12 @@ Both have to be on the same Wi-Fi for this. Leave the window on the computer ope
 : Your computer's firewall may be blocking port 7479, or the Wi-Fi doesn't let devices talk to each other. [Pairing fails](@/troubleshooting/pairing-fails.md) goes through each one.
 
 I want to use a cable
-: Pick **Telescope app over USB** instead of **Telescope app** and open Telescope on the phone when it asks. That needs no `adb` or USB debugging. Linux asks once for a password. Or plug the phone in and click its **Pair** button in the same window, which needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
+: Pick **Telescope app over USB** instead of **Telescope app** and open Telescope on the phone when prompted. That needs no `adb` or USB debugging. You enter a password once. Or plug the phone in and click its **Pair** button in the same window, which needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 {% </trouble> %}
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time it asks for your password to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

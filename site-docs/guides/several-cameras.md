@@ -33,7 +33,7 @@ Click the settings button{{ <button_icon name="sliders" /> }} next to **Start st
 
 Start the first one as usual. Then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and pick another phone, browser or webcam. Do that for each camera, up to four.
 
-The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and asks for your password on Linux or for permission on Windows.
+The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and shows a password prompt on Linux or a permission prompt on Windows.
 
 A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
 

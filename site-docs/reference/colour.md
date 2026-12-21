@@ -30,7 +30,7 @@ Vibrance{{ <button_icon name="sparkle" /> }}
 : Like Saturation but pushes dull colours more than strong ones and goes easy on skin. Drag it left to calm loud colours.
 
 Auto{{ <button_icon name="sparkle" /> }}
-: Sets Temperature, Tint, Gamma, Gain, Lift, Contrast, Highlights and Saturation from about a second of the picture. You need to be streaming. It asks to download the face finder the first time. **Looks fine** means nothing needed fixing.
+: Sets Temperature, Tint, Gamma, Gain, Lift, Contrast, Highlights and Saturation from about a second of the picture. You need to be streaming. Telescope shows a prompt to download the face finder the first time. **Looks fine** means nothing needed fixing.
 
 Curves
 : The RGB curves (together, or red, green and blue on their own), Hue vs sat and Hue vs hue. On the last two, pulling a hue up gives it more colour or turns it towards the next hue. Click to add a point, double-click a point to remove it.

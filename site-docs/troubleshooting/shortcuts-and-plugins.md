@@ -39,7 +39,7 @@ Windows gives the key to the other program, even with Telescope in front. Pick a
 Keys that work everywhere go through your desktop. Not every desktop has that.
 
 Plasma, GNOME or Hyprland
-: It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop asks once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
+: It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop shows its prompt once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
 
 {% <pictures> %}
 {{ <picture src="steps/shortcut-open.webp" alt="The Keyboard shortcuts page with the Open button outlined" /> }}
@@ -50,7 +50,7 @@ Other desktops
 
 [Keyboard shortcuts](@/reference/desktop-app.md#keyboard-shortcuts) has the rest.
 
-## A plugin asks for a download, or the download fails {#download}
+## A plugin shows a download prompt or the download fails {#download}
 
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
 

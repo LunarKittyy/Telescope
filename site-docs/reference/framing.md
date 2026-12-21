@@ -129,11 +129,11 @@ The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a 
 
 If zoom or Auto framing pushes part of the sheet off screen, the card warns you.
 
-Each phone remembers its corners and presets save them.
+The corners are saved for each phone and presets save them too.
 
 ## The vision download {#the-vision-download}
 
-Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope asks to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
+Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope shows a prompt to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
 
 It only works on 64-bit Intel and AMD computers for now.
 

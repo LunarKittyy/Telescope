@@ -36,8 +36,8 @@ The browser says the file isn't commonly downloaded
 {{ <picture src="steps/win-edge-keep-anyway.webp" alt="The next question with a Delete button, its arrow clicked and Keep anyway marked under it" caption="Keep anyway, behind the arrow next to Delete" /> }}
 {% </pictures> %}
 
-Windows asks for admin
-: Click **Yes**. The installer asks if you install for everyone on the computer and shows up as an unknown publisher. The camera driver asks too, under the name **Windows PowerShell**.
+Windows shows an admin prompt
+: Click **Yes**. The installer shows a prompt about installing for everyone on the computer and appears as an unknown publisher. The camera driver shows a prompt too, under the name **Windows PowerShell**.
 
 {% <pictures> %}
 {{ <picture src="steps/win-admin-installer.webp" alt="The admin question for TelescopeSetup.exe with Publisher: Unknown and Yes marked" caption="The installer" /> }}
@@ -74,7 +74,7 @@ Android won't let the browser install apps
 Play Protect warns about an unknown app
 : Tap **More details**, then **Install anyway**. Letting it scan the app first works too.
 
-To skip the browser altogether, use **Install over USB** in Telescope's setup checklist. It needs a cable, `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. The phone asks once whether to trust the computer.
+To skip the browser altogether, use **Install over USB** in Telescope's setup checklist. It needs a cable, `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. The phone shows a prompt once about trusting the computer.
 
 If you can't install the app on this phone at all, one with Android 12 or newer can stream without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls. See [Android through scrcpy](@/reference/sources.md#android-through-scrcpy).
 
