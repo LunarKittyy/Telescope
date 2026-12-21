@@ -40,7 +40,7 @@ The tests want `node` on the path, as the page of the Browser camera is checked 
 
 Tests don't touch your phones. A test build doesn't look for `adb`. To give it one anyway, name it with `TELESCOPE_ADB`.
 
-Linux still needs the [virtual camera setup](../setup.md) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
+Linux still needs the [virtual camera setup](https://telescope.webcam/reference/linux/) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
 
 ### macOS
 
@@ -84,11 +84,11 @@ Run both from the repository root.
 - The dev app has its own data, pairings and phone identity. The dev desktop stores its config and log in a profile folder in your temp dir, runs alongside the real desktop, writes no menu or sign-in entries and uses its own virtual mic ("Telescope Microphone (dev)")
 - **Install over USB** installs the dev APK once `assembleDev` or `installDev` has built it
 - Without `--keep` the profile is fresh on every run and you pair again each time. With it the profile remains (in `telescope-dev-profile-<user>` under your temp dir) until `telescope-rs dev --reset`
-- On Linux the desktop may switch a plugged-in phone into USB accessory mode (see [the USB link](../setup.md#the-usb-link-without-adb-optional)). With several phones on the cable, `TELESCOPE_AOA_SERIAL=<usb serial>` limits that to one of them `TELESCOPE_ADB=/nonexistent` makes the desktop act as if there were no adb, to try a phone as if its USB debugging were off.
+- On Linux the desktop may switch a plugged-in phone into USB accessory mode (see [the USB link](https://telescope.webcam/reference/linux/#usb-link)). With several phones on the cable, `TELESCOPE_AOA_SERIAL=<usb serial>` limits that to one of them. `TELESCOPE_ADB=/nonexistent` makes the desktop act as if there were no adb, to try a phone as if its USB debugging were off.
 - `--plugin FOLDER` loads a plugin you're writing straight from its folder and restarts the dev desktop on every save. See [Writing a plugin](writing-plugins.md#checking-your-plugin)
 - `--lenslink IP` adds a LensLink Camera source (an iPhone app that streams over Wi-Fi or USB) pointed at that phone, without saving it. `--lenslink` alone (or `--lenslink auto`) connects to the first phone that announces itself on the network. `--lenslink usb` uses the iPhone on a cable through usbmuxd (Linux) or Apple's device service (Windows, installed by iTunes or Apple Devices). The Microphone card takes the phone's mic while **Send phone mic to OBS** is on in LensLink. **Add a source** adds phones on the network or on a cable without the flag and keeps what you add. `USBMUXD_SOCKET_ADDRESS` (`host:port` or `UNIX:/path`) points Telescope at another usbmuxd, as with libimobiledevice
 - `--mobcam` adds a Moblin source that takes the first iPhone on a USB cable that answers, without saving it. Add a source already adds plugged-in iPhones with Moblin. Both go through usbmuxd (Linux) or Apple's device service (Windows, installed by iTunes or Apple Devices), and `USBMUXD_SOCKET_ADDRESS` points them at another one. In Moblin, create a Mobcam stream, pick H.264/AVC (its default is H.265) and go live
-- `--rtsp URL`, `--srt-listen PORT` or `--rtmp-listen PORT` (one at a time) adds a [Network stream](../features/sources.md#network-stream) source to the source picker without saving it:
+- `--rtsp URL`, `--srt-listen PORT` or `--rtmp-listen PORT` (one at a time) adds a [Network stream](https://telescope.webcam/reference/sources/#network-stream) source to the source picker without saving it:
   - `--rtsp rtsp://192.168.1.20:8554/stream` pulls from a phone or camera over TCP. A user name and password go in the address (`rtsp://user:password@host/path`) and never show in the log
   - `--srt-listen 9000` listens for an app sending SRT (MPEG-TS) to that UDP port. The app has to be the caller and can't use a passphrase
   - `--rtmp-listen 1935` listens for one app publishing RTMP to that TCP port, with any application path and stream key (`rtmp://this-computer:1935/live/key`)
@@ -109,6 +109,14 @@ ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -pix_fmt yuyv422 -f v4l2 /
 ```
 
 `-c:v mjpeg` instead of `-pix_fmt yuyv422` makes it an MJPEG camera. Stopping ffmpeg unplugs it.
+
+`telescope mcp` (the [MCP server](https://telescope.webcam/reference/mcp/)) speaks the protocol on stdin and stdout. You can try it by hand while Telescope is running with the plugin switched on:
+
+```bash
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | telescope mcp
+```
+
+A dev desktop (`telescope-rs dev`) has its own socket. Start the command with the same `TELESCOPE_RS_PROFILE` and it talks to that one.
 
 Some things are shared because there's only one of them:
 

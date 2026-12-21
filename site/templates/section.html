@@ -1,0 +1,16 @@
+{# The list of everything in guides, troubleshooting or reference #}
+{% extends "base.html" %}
+{% block main %}
+<main class="doc" id="main">
+  <aside class="side"><details open><summary>All pages in {{ section.extra.nav }}</summary><nav aria-label="Pages in this section">
+{{ <page_list section={section} /> }}
+  </nav></details></aside>
+  <header class="head"><h1>{{ section.extra.h1 }}</h1>
+    <p class="lede">{{ <prose html={section.extra.lede | markdown(inline=true)} /> }}</p>
+  </header>
+  <div class="body index">
+{{ <prose html={section.content} /> }}
+{{ <page_list section={section} plain={false} /> }}
+  </div>
+</main>
+{% endblock main %}

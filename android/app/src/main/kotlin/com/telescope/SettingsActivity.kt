@@ -238,7 +238,7 @@ class SettingsActivity : LookActivity() {
         private const val VERSION_TAPS_TO_REVEAL = 5
         private const val VERSION_TAP_WINDOW_MS = 3_000L
         private const val AUTHOR_URL = "https://github.com/LunarKittyy"
-        private const val HELP_URL = "https://github.com/${UpdateLogic.REPO}/blob/master/docs/troubleshooting.md"
+        private const val HELP_URL = "https://telescope.webcam/troubleshooting/"
         private const val BUG_REPORT_URL = "https://github.com/${UpdateLogic.REPO}/issues/new?template=bug.yml"
     }
 }

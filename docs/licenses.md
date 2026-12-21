@@ -54,4 +54,10 @@ Source: <https://github.com/IBM/plex>
 
 **RNNoise** - the microphone's noise reduction. Copyright (c) Xiph.Org Foundation, Mozilla Corporation and others. BSD 3-Clause.
 
+**three.js** (`site/static/js/three/`) - draws the planet on the website's "page not found" page, not in either app. Copyright (c) 2010-2026 three.js authors. MIT License, the text is in `LICENSE` next to it.
+Source: <https://github.com/mrdoob/three.js>
+
+**Bricolage Grotesque**, **Instrument Sans** and **JetBrains Mono** (`site/static/fonts/`) - the website's fonts, not in either app. SIL Open Font License 1.1, each with its licence text and copyright line next to it.
+Sources: <https://github.com/ateliertriay/bricolage>, <https://github.com/Instrument/instrument-sans> and <https://github.com/JetBrains/JetBrainsMono>
+
 **Rust dependencies** - every crate in the program, with the exact versions pinned in `rust/Cargo.lock`. The notices file lists each one's licence.

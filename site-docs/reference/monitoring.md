@@ -1,0 +1,76 @@
++++
+title = "On Air sign and monitoring: Telescope"
+description = "On Air sign, stream statistics, frame rate and latency."
+weight = 10
+
+[extra]
+nav = "On Air sign and monitoring"
+group = "Sources and outputs"
+hint = "See that you're live and how the stream is doing"
+h1 = "On Air sign and monitoring"
+lede = "Let the people around you know you're on camera and check how the stream is doing."
+describes = "5.4"
+next = ["troubleshooting/lag-and-low-fps.md", "troubleshooting/report-a-bug.md", "reference/sound.md"]
+covers = ["rust/crates/effects/src/on_air*", "rust/crates/outputs/src/wait_screen*", "rust/crates/setup/src/adjustments.rs"]
+checked = "6beabcc61"
++++
+
+## On Air sign {#on-air-sign}
+
+Switch it on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**On screen**), then press **Restart now**. It gets its own **On Air**{{ <button_icon name="bell" /> }} tab.
+
+On air when
+: By default, when an app is using the camera, even if it only sees the waiting screen. It can also count the mic being live, only the mic, or any stream.
+
+  {% <fold title="Why the sign waits a moment"> %}
+  It comes on after a second and goes off after six, because apps like to close and reopen the camera when you change their settings.
+  {% </fold> %}
+
+Sign on another device
+: A big On air or Off air page for an old tablet or phone on your network. Scan the code and tap to make it full screen. The link stays the same after a restart until you press **New link**. The browser warns about the certificate the first time. After updating from an old version, scan the code again.
+
+Webhook
+: Sends a request when you go on or off air, for Home Assistant, a smart plug and the like. POST sends what you put in **Going on air** or **Going off air** (`{"on_air": true}` if empty), GET adds it to the address. **Send a test** tries it at once.
+
+  {% <fold title="If the webhook stops answering"> %}
+  You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first.
+  {% </fold> %}
+
+While you're on air an **On air** button shows next to the settings button{{ <button_icon name="sliders" /> }}.
+
+{{ <shot src="steps/onair.webp" alt="The sign page in red with ON AIR in large letters" /> }}
+
+## Monitoring {#monitoring}
+
+Frame rate
+: Frames per second and throughput are in the bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
+
+Dropped connection
+: It reconnects over any connection it has, such as Wi-Fi once the cable is out. After 10 seconds apps get a waiting screen instead of a frozen frame, and after 30 a banner reports that the phone can't be reached.
+
+Battery and heat
+: Alerts for the phone's battery and temperature can notify you, stop the stream or both, with **Start anyway** if you want to carry on. A hot phone lowers its frame rate, then its picture size, and pauses the camera when very hot (Android 10 and newer).
+
+Stats
+: A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
+
+Adjustments
+: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each.
+
+  {% <fold title="What it may change"> %}
+  - Heavy effects work less often while frames run late or the computer is saving power.
+  - Auto framing follows your face instead of your body.
+  - Effects move to the processor while the graphics card is busy.
+  - **Dynamic** lowers the bitrate or frame rate.
+  - A hot phone lowers its frame rate.
+  - Video decoding moves back to the processor.
+  - The phone sends a smaller picture than the camera can use anyway, such as 4K into a 1080p camera. Your choice stays saved.
+  {% </fold> %}
+
+  {% <fold title="The falling behind banner"> %}
+  If the stream still loses more than a tenth of its frames with effects as light as they go, a banner names the likely cause, such as another program, battery saver or a costly effect. These readings aren't saved, logged or sent anywhere.
+  {% </fold> %}
+
+## Reporting a problem {#report}
+
+**Log**, **Diagnostics** and **Bug reports** are under Updates & About in Settings. Addresses, tokens and your home folder are stripped out.
