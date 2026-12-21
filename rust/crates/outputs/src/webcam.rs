@@ -1061,8 +1061,14 @@ impl Plugin for WebcamPlugin {
         PluginInfo {
             name: NAME.into(),
             title: n_("Webcams").into(),
-            about: n_("Stream from webcams and capture cards plugged into this computer.").into(),
+            // A Mac has no way to open one yet, and an empty list would look like no camera is plugged in
+            about: if cfg!(target_os = "macos") {
+                n_("Webcams and capture cards can't be used on a Mac yet.").into()
+            } else {
+                n_("Stream from webcams and capture cards plugged into this computer.").into()
+            },
             when_off: n_("Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too.").into(),
+            limited: cfg!(target_os = "macos"),
             category: "sources".into(),
             icon: "video".into(),
             pinned: true,

@@ -113,7 +113,7 @@ The reason is on its tile. A plugin may need a built-in one, such as "Needs Phot
 | Other users on this computer could change it | Fix the folder's permissions or install it again |
 | It contains a link to somewhere else | Plugins have to be plain files and folders |
 | It contains compiled code | Plugins have to be source code |
-| Two files have names that differ only in capitals | Rename one and zip it again |
+| Two files have names that differ only in capitals or accents | Rename one and zip it again |
 | The `.zip` doesn't hold one folder named as the plugin | Zip the plugin's folder itself |
 
 ## Writing your own {#writing}

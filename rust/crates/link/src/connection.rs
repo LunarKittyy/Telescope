@@ -1028,7 +1028,7 @@ pub fn problem_text(res: &Resolution, phone: &str, adb_available: bool) -> Strin
         PhoneStatus::NotPaired => with_phone(tr("{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."), phone),
         PhoneStatus::LocalOnly => {
             let mut text = with_phone(tr("{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."), phone);
-            if crate::platform::windows() && !adb_available {
+            if crate::platform::gets_adb() && !adb_available {
                 text += &format!(" {}", tr("USB needs adb, which Add a source can get."));
             }
             text
@@ -1402,7 +1402,7 @@ mod tests {
     fn local_only_on_windows_without_adb_points_at_add_phone() {
         let _lock = crate::platform::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let without = problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false);
-        assert_eq!(without.contains("Add a source can get"), cfg!(windows));
+        assert_eq!(without.contains("Add a source can get"), cfg!(any(windows, target_os = "macos")));
         assert!(!problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", true).contains("adb"));
         crate::platform::set_windows(Some(true));
         assert!(problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false).contains("Add a source can get"));

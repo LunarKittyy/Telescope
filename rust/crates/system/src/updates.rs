@@ -762,7 +762,14 @@ pub fn install_appimage(new: &Path, current: &Path, extracted: bool, build: i64,
     Ok(InstallResult { relaunch, skipped: Vec::new() })
 }
 
+#[cfg(target_os = "macos")]
+pub fn install(_archive: &Path, _directory: &Path, _build: i64) -> Result<InstallResult> {
+    // Only Linux and Windows builds are released, and one of theirs would break an app bundle
+    Err(UpdateError(tr("Telescope can't update itself on a Mac yet.")))
+}
+
 /// build: the one being installed, so a roll-back knows not to offer it again.
+#[cfg(not(target_os = "macos"))]
 pub fn install(archive: &Path, directory: &Path, build: i64) -> Result<InstallResult> {
     let mv: Mover = &mut |a, b| std::fs::rename(a, b);
     #[cfg(windows)]

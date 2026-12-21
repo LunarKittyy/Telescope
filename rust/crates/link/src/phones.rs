@@ -759,7 +759,7 @@ fn pick_wifi_answer(results: Vec<Option<Option<Resolution>>>) -> Resolution {
 /// Why the connection isn't using USB, in the words the window shows.
 pub fn usb_note_text(note: Option<UsbNote>) -> String {
     match note {
-        Some(UsbNote::NoAdb) if crate::platform::windows() => tr("USB can't be used until adb is installed (Add a source can get it)"),
+        Some(UsbNote::NoAdb) if crate::platform::gets_adb() => tr("USB can't be used until adb is installed (Add a source can get it)"),
         // adb isn't needed there: the direct cable link has no phone, or one it was never shown
         Some(UsbNote::NoAdb) if cfg!(target_os = "linux") => tr("no phone is connected over USB (Add a source can connect one)"),
         Some(UsbNote::NoAdb) => tr("USB can't be used until adb is installed"),
