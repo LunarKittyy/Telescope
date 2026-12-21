@@ -1882,6 +1882,9 @@ msgstr ""
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
 
+msgid "Enter the stream's new address."
+msgstr ""
+
 msgid "Even"
 msgstr ""
 

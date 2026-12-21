@@ -1652,7 +1652,7 @@ impl ConnectionPlugin {
         // Changing an address keeps the way it is reached
         put("choices", json!(step.filter(|_| !editing).map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
         put("choice", json!(self.step_choice));
-        put("how-to", choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)));
+        put("how-to", if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));

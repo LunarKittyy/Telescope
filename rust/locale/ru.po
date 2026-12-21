@@ -1894,6 +1894,9 @@ msgstr "Введи адрес камеры, например rtsp://192.168.1.20
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Введи IP-адрес iPhone, например 192.168.1.20."
 
+msgid "Enter the stream's new address."
+msgstr ""
+
 msgid "Even"
 msgstr "Равномерно"
 

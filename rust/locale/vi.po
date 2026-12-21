@@ -1888,6 +1888,9 @@ msgstr "Nhập địa chỉ camera, ví dụ rtsp://192.168.1.20:8554/stream."
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Nhập địa chỉ IP của iPhone, ví dụ 192.168.1.20."
 
+msgid "Enter the stream's new address."
+msgstr ""
+
 msgid "Even"
 msgstr "Đều"
 

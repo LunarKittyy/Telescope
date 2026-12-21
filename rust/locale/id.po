@@ -1888,6 +1888,9 @@ msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Masukkan alamat IP iPhone, misalnya 192.168.1.20."
 
+msgid "Enter the stream's new address."
+msgstr ""
+
 msgid "Even"
 msgstr "Merata"
 

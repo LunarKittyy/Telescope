@@ -2052,7 +2052,7 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
             let mut setup = network_setup(Page::Settings("sources".into()), 940.0, 830.0, |_| {});
             setup.config["plugin_configs"]["network_stream"]["streams"][0]["address"] = json!("rtsp://admin:hunter2@192.0.2.20:8554/stream");
             setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "edit-address".into()),
-                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: String::new(), owner: String::new() };
+                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: "DialogFrame".into(), owner: "Rectangle".into() };
             setup
         }));
     }

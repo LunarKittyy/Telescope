@@ -1891,6 +1891,9 @@ msgstr "कैमरे का पता डालें, जैसे rtsp://19
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone का IP पता डालें, जैसे 192.168.1.20."
 
+msgid "Enter the stream's new address."
+msgstr ""
+
 msgid "Even"
 msgstr "समान"
 
