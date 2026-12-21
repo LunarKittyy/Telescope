@@ -1270,6 +1270,22 @@ pub fn all() -> Vec<Scene> {
                 ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
             }
         }),
+        // The command banner a start without pkexec shows, with the whole command in view
+        Scene::new("banner-command", || Setup {
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::show_banner(w, "vcam", telescope_core::ui::Issue {
+                    title: "Run this in a terminal".into(),
+                    text: "Telescope can't ask for your password here.".into(),
+                    actions: vec![telescope_core::ui::IssueAction { label: "Copy command".into(), does: telescope_core::ui::IssueDoes::OpenUrl { url: "copy:x".into() } }],
+                    kind: "warn".into(),
+                    details: "echo 'options v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1\n' | sudo tee /etc/modprobe.d/99-telescope-v4l2loopback.conf > /dev/null && echo 'v4l2loopback\n' | sudo tee /etc/modules-load.d/99-telescope-v4l2loopback.conf > /dev/null && sudo modprobe v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1 || sudo sh -c 'rm -f /etc/modprobe.d/99-telescope-v4l2loopback.conf; false'".into(),
+                    tell_dismiss: false,
+                });
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
