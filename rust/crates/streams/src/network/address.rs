@@ -95,6 +95,37 @@ pub fn shown(stream: &NetworkStream) -> String {
     }
 }
 
+/// What stands in for a password in the field Change address opens on.
+const HIDDEN_PASSWORD: &str = "*****";
+
+/// The (user, password) part of an address and the rest after it, split at the last `@` of the part before the path.
+fn split_login(url: &str) -> Option<(&str, &str, &str)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let at = rest[..end].rfind('@')?;
+    Some((scheme, &rest[..at], &rest[at + 1..]))
+}
+
+/// The address for Change address to open on: the password is swapped for stars and everything else stays, so it can be edited.
+pub fn with_password_hidden(url: &str) -> String {
+    match split_login(url) {
+        Some((scheme, login, rest)) if login.contains(':') => {
+            let user = login.split_once(':').map_or(login, |(user, _)| user);
+            format!("{scheme}://{user}:{HIDDEN_PASSWORD}@{rest}")
+        }
+        _ => url.to_string(),
+    }
+}
+
+/// What was typed, with the stars of with_password_hidden put back as the password the address had.
+pub fn with_password_back(typed: &str, saved: &str) -> String {
+    let typed = typed.trim();
+    let (Some((scheme, login, rest)), Some((_, saved_login, _))) = (split_login(typed), split_login(saved)) else { return typed.to_string() };
+    match (login.split_once(':'), saved_login.split_once(':')) {
+        (Some((user, HIDDEN_PASSWORD)), Some((_, password))) => format!("{scheme}://{user}:{password}@{rest}"),
+        _ => typed.to_string(),
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -159,5 +190,26 @@ mod tests {
         assert_eq!(shown(&rtsp("rtsp://10.0.0.5/ch1")), "rtsp://10.0.0.5/ch1");
         assert_eq!(shown(&NetworkStream::SrtListen { port: 9000 }), "srt://0.0.0.0:9000");
         assert_eq!(shown(&NetworkStream::RtmpListen { port: 1935 }), "rtmp://0.0.0.0:1935");
+    }
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::*;
+
+    #[test]
+    fn a_password_is_hidden_in_the_field_and_comes_back_when_left_alone() {
+        let saved = "rtsp://admin:p%40ss@192.0.2.20:8554/live?token=1";
+        let hidden = with_password_hidden(saved);
+        assert_eq!(hidden, "rtsp://admin:*****@192.0.2.20:8554/live?token=1");
+        assert!(!hidden.contains("p%40ss"));
+        assert_eq!(with_password_back(&hidden, saved), saved);
+        assert_eq!(with_password_back(" rtsp://admin:*****@192.0.2.99/x ", saved), "rtsp://admin:p%40ss@192.0.2.99/x");
+        // A new password, no login or no password to begin with are left as typed
+        assert_eq!(with_password_back("rtsp://admin:new@192.0.2.20/x", saved), "rtsp://admin:new@192.0.2.20/x");
+        assert_eq!(with_password_back("rtsp://192.0.2.20/x", saved), "rtsp://192.0.2.20/x");
+        assert_eq!(with_password_hidden("rtsp://192.0.2.20/x@y"), "rtsp://192.0.2.20/x@y");
+        assert_eq!(with_password_hidden("rtsp://admin@192.0.2.20/x"), "rtsp://admin@192.0.2.20/x");
+        assert_eq!(with_password_back("rtsp://admin:*****@192.0.2.20/x", "rtsp://192.0.2.20/x"), "rtsp://admin:*****@192.0.2.20/x");
     }
 }

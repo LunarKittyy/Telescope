@@ -408,6 +408,9 @@ msgstr "Một ứng dụng khác có thể đang dùng webcam. Hãy tắt webcam
 msgid "Another app on the phone is using the camera"
 msgstr "Một ứng dụng khác trên điện thoại đang sử dụng camera"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Một chương trình khác đang chiếm card đồ họa."
 
@@ -867,6 +870,13 @@ msgstr "Thứ tự thẻ"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Chữ thập tâm"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Đổi cách đặt tên cho nguồn này."
@@ -4428,6 +4438,9 @@ msgstr "Tiện ích bổ sung…"
 
 msgid "Point focus"
 msgstr "Lấy nét điểm"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Tách cửa sổ"

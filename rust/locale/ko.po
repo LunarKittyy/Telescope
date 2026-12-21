@@ -408,6 +408,9 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "다른 프로그램이 그래픽 카드를 계속 점유하고 있어요."
 
@@ -867,6 +870,13 @@ msgstr "카드 순서"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "중앙 십자선"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "이 소스의 이름을 바꾸세요."
@@ -4428,6 +4438,9 @@ msgstr "플러그인…"
 
 msgid "Point focus"
 msgstr "포인트 초점"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "창 분리"

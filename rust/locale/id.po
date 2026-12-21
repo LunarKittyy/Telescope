@@ -408,6 +408,9 @@ msgstr "Aplikasi lain mungkin sedang menggunakan webcam. Tutup webcam di aplikas
 msgid "Another app on the phone is using the camera"
 msgstr "Aplikasi lain di ponsel sedang menggunakan kamera"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
 
@@ -867,6 +870,13 @@ msgstr "Urutan kartu"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Silang tengah"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Ubah nama tampilan sumber ini."
@@ -4428,6 +4438,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Fokus titik"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Pisahkan jendela"

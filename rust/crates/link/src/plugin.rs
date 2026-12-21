@@ -213,6 +213,9 @@ pub struct ConnectionPlugin {
     add_open: bool,
     add_system: String,
     add_kind: String,
+    /// Add a source is Change address on this source, with the address its field starts with.
+    editing: Option<String>,
+    edit_text: String,
     /// What was found on the network, and how each source that isn't a phone says it is doing.
     found: Vec<FoundSource>,
     /// Kinds of source other plugins offer in Add a source, by id, and why the address on the open one's step wasn't taken.
@@ -278,7 +281,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -521,8 +524,10 @@ impl ConnectionPlugin {
                 let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
-                    yours.push(source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
-                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
+                    let mut row = source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
+                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source"));
+                    row["address-editable"] = json!(kind.addressable.contains(&s.id));
+                    yours.push(row);
                 } else if about.added || listed {
                     if !listed {
                         continue; // the Browser camera taken off the list, or a browser that streamed (which has its own line below)
@@ -1642,27 +1647,31 @@ impl ConnectionPlugin {
         put("address-step", json!(step.is_some()));
         let text = |f: fn(&SourceKindOffer) -> &String| json!(step.map_or("", |k| f(k)));
         let choice = step.and_then(|k| k.choices.get(self.step_choice));
-        put("choices", json!(step.map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
+        let editing = self.editing.is_some() && step.is_some();
+        put("editing", json!(editing));
+        // Changing an address keeps the way it is reached
+        put("choices", json!(step.filter(|_| !editing).map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
         put("choice", json!(self.step_choice));
         put("how-to", choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)));
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
         put("placeholder", choice.map_or_else(|| text(|k| &k.placeholder), |c| json!(c.placeholder)));
-        put("field-value", json!(choice.map_or("", |c| c.value.as_str())));
+        put("field-value", json!(if editing { self.edit_text.as_str() } else { choice.map_or("", |c| c.value.as_str()) }));
         // The window joins the two halves round what's typed
         let send_to = choice.map_or("", |c| c.send_to.as_str());
         let (before, after) = send_to.split_once("{entered}").unwrap_or((send_to, ""));
         put("send-to-before", json!(before));
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
-        put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
+        put("step-found", json!(if step.is_some() && !editing { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
         put("step-command", json!(""));
         put("back-shown", json!(match self.add_kind.as_str() {
             "" => !self.add_system.is_empty(),
+            _ if editing => false,
             // Opened from the Sources tab, with no step before it
             "phone-network" => false,
             "phone" => self.add.as_ref().is_none_or(|a| a.paired.is_none()),
@@ -1713,6 +1722,7 @@ impl ConnectionPlugin {
         let Some(add) = self.add.as_ref().filter(|_| self.add_kind == "phone") else {
             put("kind", json!(step.map_or("", |k| k.id.as_str())));
             put("title", json!(match (step, systems().into_iter().find(|s| s.id == self.add_system)) {
+                (Some(_), _) if editing => tr("Change address"),
                 (Some(kind), _) => kind.title.clone(),
                 (None, Some(system)) => system.title,
                 (None, None) => tr("Add a source"),
@@ -1767,15 +1777,20 @@ impl ConnectionPlugin {
         }
         let view = self.add_view();
         // The card's props are flat, the tab's are one `add`
+        if !open {
+            self.editing = None;
+        }
         let mut flat = Map::new();
         for (k, v) in &view {
             let key = match k.as_str() {
+                "editing" => continue, // only the Sources tab changes an address
                 "kind" | "title" | "kinds" | "subtitle" => format!("add-{k}"),
                 _ => k.clone(),
             };
             flat.insert(key, v.clone());
         }
-        flat.insert("add-open".into(), json!(open));
+        // Change address is a dialog of the Sources tab only
+        flat.insert("add-open".into(), json!(open && self.editing.is_none()));
         host.set_ui_props("card", &Value::Object(flat));
         host.set_ui_props("sources", &json!({"add-open": open, "add": view}));
     }
@@ -2605,6 +2620,7 @@ fn found_row(f: &FoundSource) -> Value {
 fn source_row(id: &str, name: &str, sub: &str, icon: &str, status: (&str, &str), editable: bool, removable: bool, hidden: bool, confirm: String, confirm_title: String) -> Value {
     json!({"id": id, "name": name, "sub": sub, "icon": icon, "status": status.0, "status-kind": status.1,
            "editable": editable, "removable": removable, "hideable": true, "hidden": hidden,
+           "address-editable": false, "address-label": tr("Change address of {name}").field("name", name),
            "edit-label": tr("Edit {name}").field("name", name), "remove-label": tr("Remove {name}").field("name", name),
            "eye-label": if hidden { tr("Show {name} in the picker").field("name", name) } else { tr("Hide {name} from the picker").field("name", name) },
            "confirm-title": confirm_title, "confirm": confirm})
@@ -2758,6 +2774,24 @@ impl Plugin for ConnectionPlugin {
                 }
                 self.refresh_picker(host);
                 self.show_found(host);
+            }
+            Event::SourceAddressOffered { source_id, kind, choice, address } if self.kinds.contains_key(kind) => {
+                self.end_pairing(host);
+                self.add_system.clear();
+                self.add_kind = kind.clone();
+                self.step_choice = self.kinds[kind].choices.iter().position(|c| c.id == *choice).unwrap_or(0);
+                self.step_error.clear();
+                self.editing = Some(source_id.clone());
+                self.edit_text = address.clone();
+                self.add_open = true;
+                self.render_add(host, true);
+            }
+            Event::SourceEdited { source_id } => {
+                if self.editing.as_deref() == Some(source_id.as_str()) {
+                    self.close_add(host);
+                }
+                self.refresh_picker(host);
+                self.refresh_sources(host);
             }
             Event::SourceAdded { source_id } => {
                 if self.add_open {
@@ -2955,6 +2989,7 @@ impl Plugin for ConnectionPlugin {
             ("header", "manage") => host.open_settings("sources"),
             ("sources", "rename") if !s(1).trim().is_empty() => self.rename_source(host, &s(0), s(1).trim()),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
+            ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
             ("sources", "remove") => self.remove_row(host, &s(0)),
             ("sources", "visible-changed") => {
                 let show = event.args.get(1).and_then(Value::as_bool).unwrap_or(true);
@@ -2963,6 +2998,9 @@ impl Plugin for ConnectionPlugin {
             ("card", "add-address") | ("sources", "add-address") if self.kinds.contains_key(&self.add_kind) => {
                 self.step_error.clear();
                 self.render_add(host, true);
+                if let Some(source_id) = self.editing.clone() {
+                    return host.emit(Event::SourceAddressChanged { source_id, address: s(0) });
+                }
                 let choice = self.kinds[&self.add_kind].choices.get(self.step_choice).map(|c| c.id.clone()).unwrap_or_default();
                 host.emit(Event::SourceAddressEntered { kind: self.add_kind.clone(), address: s(0), choice });
             }
@@ -4063,6 +4101,51 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn change_address_opens_the_step_filled_in_saves_and_closes() {
+        use telescope_core::event::{KindChoice, KindSource, SourceKindOffer};
+        let mut e = env();
+        let choice = |id: &str, value: &str| KindChoice { id: id.into(), title: id.to_uppercase(), how_to: format!("How {id}"), field_label: format!("Label {id}"), value: value.into(), ..Default::default() };
+        let offer = SourceKindOffer { id: "cam".into(), title: "IP camera".into(), choices: vec![choice("one", ""), choice("two", "9000")],
+            sources: vec![KindSource { id: "cam:1".into(), sub: "Port 9000".into() }, KindSource { id: "cam:2".into(), sub: "Other".into() }],
+            addressable: vec!["cam:1".into()], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![
+            SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }, SourceName { id: "cam:2".into(), name: "Gate".into(), ..Default::default() }] });
+        e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+        // Only the addressable row has the button
+        let rows = e.props("sources")["yours"].clone();
+        let editable: Vec<_> = rows.as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap().to_string(), r["address-editable"].clone())).collect();
+        assert!(editable.contains(&("cam:1".into(), json!(true))) && editable.contains(&("cam:2".into(), json!(false))), "{editable:?}");
+
+        e.ui("sources", "edit-address", vec![json!("cam:1")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressRequested { source_id } if source_id == "cam:1")));
+        e.plugin.on_event(&mut e.host, &Event::SourceAddressOffered { source_id: "cam:1".into(), kind: "cam".into(), choice: "two".into(), address: "9000".into() });
+        let add = e.props("sources")["add"].clone();
+        assert_eq!((&e.props("sources")["add-open"], &add["editing"], &add["title"], &add["field-value"], &add["choice"], &add["back-shown"]),
+                   (&json!(true), &json!(true), &json!("Change address"), &json!("9000"), &json!(1), &json!(false)));
+        assert_eq!(add["choices"], json!([]), "the way it is reached stays");
+        assert_eq!(e.props("card")["add-open"], false, "the card's own dialog stays shut");
+
+        // Save asks for the change instead of adding, and a refusal shows on the step
+        e.ui("sources", "add-address", vec![json!("80")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressChanged { source_id, address } if source_id == "cam:1" && address == "80")));
+        assert!(!e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { .. })));
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Enter a port".into() });
+        assert_eq!(e.props("sources")["add"]["error"], "Enter a port");
+
+        let selected = e.plugin.conn().selected_id.clone();
+        e.plugin.on_event(&mut e.host, &Event::SourceEdited { source_id: "cam:1".into() });
+        assert_eq!(e.props("sources")["add-open"], false);
+        assert_eq!(e.plugin.conn().selected_id, selected, "the pick is left alone");
+        // The next Add a source is an ordinary one
+        e.ui("sources", "add-source", vec![]);
+        e.ui("sources", "add-kind-picked", vec![json!("cam")]);
+        assert_eq!(e.props("sources")["add"]["editing"], false);
+        e.ui("sources", "add-address", vec![json!("9001")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { address, .. } if address == "9001")));
     }
 
     #[test]

@@ -79,6 +79,9 @@ pub struct SourceKindOffer {
     /// of the ones above.
     #[serde(default)]
     pub choices: Vec<KindChoice>,
+    /// The ids of its sources whose address can be changed in place (SourceAddressRequested); their rows in Sources get a button for it.
+    #[serde(default)]
+    pub addressable: Vec<String>,
 }
 
 /// One choice on a SourceKindOffer's step.
@@ -288,6 +291,15 @@ events! {
     "source_added" => SourceAdded { source_id: String },
     /// The address wasn't taken: why, in the person's language.
     "source_refused" => SourceRefused { kind: String, text: String },
+    /// Change address was pressed on one of a kind's addressable sources: its plugin answers with SourceAddressOffered.
+    "source_address_requested" => SourceAddressRequested { source_id: String },
+    /// What an addressable source has now, for its step to open on: the id of its choice and the address as it may be shown, which hides
+    /// a password (SourceAddressChanged takes it back as it was shown).
+    "source_address_offered" => SourceAddressOffered { source_id: String, kind: String, choice: String, address: String },
+    /// Save was pressed on that step: its plugin answers with SourceEdited or SourceRefused. The source keeps its id, name and settings.
+    "source_address_changed" => SourceAddressChanged { source_id: String, address: String },
+    /// A source got the address asked for in SourceAddressChanged.
+    "source_edited" => SourceEdited { source_id: String },
     /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
     /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
     "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },

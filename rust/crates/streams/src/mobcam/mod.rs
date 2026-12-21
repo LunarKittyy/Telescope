@@ -96,6 +96,7 @@ impl MobcamPlugin {
             placeholder: String::new(),
             sources,
             choices: Vec::new(),
+            addressable: Vec::new(),
         }
     }
 

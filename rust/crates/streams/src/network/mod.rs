@@ -84,6 +84,14 @@ fn detail(stream: &NetworkStream) -> String {
     }
 }
 
+/// What a stream is kept as in the settings file: the camera's address with its password, or the port.
+fn address_of(stream: &NetworkStream) -> String {
+    match stream {
+        NetworkStream::Rtsp { url } => url.clone(),
+        NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
+    }
+}
+
 /// What someone entered on the kind's step, if it can be used, or why not in their language.
 fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
     if protocol == "rtsp" {
@@ -142,6 +150,7 @@ impl NetworkStreamPlugin {
         let mut sources: Vec<KindSource> = self.added.saved.iter()
             .filter_map(|s| Some(KindSource { id: s.id.clone(), sub: detail(&s.stream().ok()?) }))
             .collect();
+        let addressable = self.added.saved.iter().map(|s| s.id.clone()).collect();
         sources.extend(self.added.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
         // The best of this computer's addresses, looked up each time the step opens
         let ip = self.web.as_ref().and_then(|w| w.addresses().into_iter().next());
@@ -168,6 +177,7 @@ impl NetworkStreamPlugin {
                 listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
             ],
             sources,
+            addressable,
             ..SourceKindOffer::default()
         }
     }
@@ -184,10 +194,7 @@ impl NetworkStreamPlugin {
         if let Some(there) = self.added.saved.iter().find(|s| s.stream().as_ref() == Ok(&stream)) {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
-        let address = match &stream {
-            NetworkStream::Rtsp { url } => url.clone(),
-            NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
-        };
+        let address = address_of(&stream);
         let numbered = self.added.saved.iter().any(|s| s.protocol == protocol);
         let saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, numbered };
         let Some(source) = self.source(&saved) else { return };
@@ -195,6 +202,41 @@ impl NetworkStreamPlugin {
         self.added.add(host, saved, source);
         self.announce(host);
         host.emit(Event::SourceAdded { source_id });
+    }
+
+    /// Change address was pressed: the step opens on what the stream has now, with its password hidden.
+    fn offer_address(&self, host: &mut dyn Host, source_id: &str) {
+        let Some(saved) = self.added.saved.iter().find(|s| s.id == source_id) else { return };
+        let address = if saved.protocol == "rtsp" { address::with_password_hidden(&saved.address) } else { saved.address.clone() };
+        host.emit(Event::SourceAddressOffered { source_id: source_id.into(), kind: KIND.into(), choice: saved.protocol.clone(), address });
+    }
+
+    /// Save on Change address: the stream keeps its id, name and settings and runs on the new address, restarting if it was running.
+    fn change_address(&mut self, host: &mut dyn Host, source_id: &str, text: &str) {
+        let Some(at) = self.added.saved.iter().position(|s| s.id == source_id) else { return };
+        let protocol = self.added.saved[at].protocol.clone();
+        let typed = if protocol == "rtsp" { address::with_password_back(text, &self.added.saved[at].address) } else { text.to_string() };
+        let refuse = |host: &mut dyn Host, text: String| host.emit(Event::SourceRefused { kind: KIND.into(), text });
+        let stream = match entered(&protocol, &typed) {
+            Ok(stream) => stream,
+            Err(text) => return refuse(host, text),
+        };
+        if self.added.saved.iter().any(|s| s.id != source_id && s.stream().as_ref() == Ok(&stream)) {
+            return refuse(host, tr("Another network stream already uses this address."));
+        }
+        let address = address_of(&stream);
+        if self.added.saved[at].address != address {
+            self.added.saved[at].address = address;
+            if let Some(source) = self.source(&self.added.saved[at]) {
+                host.add_stream_source(source);
+            }
+            host.save_now();
+            if host.is_streaming_from(Some(source_id)) {
+                host.reconnect_source(source_id);
+            }
+            self.announce(host);
+        }
+        host.emit(Event::SourceEdited { source_id: source_id.into() });
     }
 
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
@@ -243,6 +285,8 @@ impl Plugin for NetworkStreamPlugin {
         match event {
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
             Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
+            Event::SourceAddressRequested { source_id } => self.offer_address(host, source_id),
+            Event::SourceAddressChanged { source_id, address } => self.change_address(host, source_id, address),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
             _ => {}
         }

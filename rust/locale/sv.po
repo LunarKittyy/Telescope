@@ -407,6 +407,9 @@ msgstr "En annan app kan använda webbkameran. Stäng webbkameran i den appen oc
 msgid "Another app on the phone is using the camera"
 msgstr "En annan app på telefonen använder kameran"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Ett annat program håller grafikkortet upptaget."
 
@@ -867,6 +870,13 @@ msgstr "Kortordning"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Centrumkors"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Ändra hur den här källan heter."
@@ -4436,6 +4446,9 @@ msgstr "Tillägg…"
 
 msgid "Point focus"
 msgstr "Punktfokus"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Eget fönster"

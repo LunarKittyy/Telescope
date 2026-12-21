@@ -25,7 +25,10 @@ export struct SourceRow {
     // The eye: false for a browser that streamed once, which isn't in the picker to hide
     hideable: bool,
     hidden: bool,
+    // Change address: a network stream whose address can be changed in place
+    address-editable: bool,
     // Screen readers' names for its buttons
+    address-label: string,
     edit-label: string,
     remove-label: string,
     eye-label: string,
@@ -80,6 +83,8 @@ export struct AddView {
     paired: bool,
     // A kind another plugin offers, whose step is an address field
     address-step: bool,
+    // The step is Change address on a source there already: it saves instead of adding
+    editing: bool,
     choices: [string],
     choice: int,
     how-to: string,
@@ -627,7 +632,7 @@ component AddSourceBody inherits VerticalLayout {
         if view.address-step: VerticalLayout {
             spacing: Theme.u(7);
             init => { root.address = view.field-value; }
-            if view.choices.length > 1: Segmented {
+            if view.choices.length > 1 && !view.editing: Segmented {
                 items: view.choices;
                 current: view.choice;
                 label: @tr("Protocol");
@@ -778,7 +783,7 @@ component AddSourceBody inherits VerticalLayout {
             clicked => { root.closed(); }
         }
         if view.address-step && view.field-label != "": Button {
-            text: @tr("Add");
+            text: view.editing ? @tr("Save") : @tr("Add");
             role: "primary";
             dialog: true;
             hue: root.hue;
@@ -1076,7 +1081,7 @@ export component ConnectionCard inherits Card {
                         pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
                         firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
                         firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
-                        address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
+                        address-step: root.address-step, editing: false, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
                         field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
                         send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
                         step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
@@ -1231,6 +1236,7 @@ component SourceLine inherits Rectangle {
     in property <SourceRow> item;
     in property <color> hue;
     callback edit;
+    callback edit-address;
     callback remove;
     callback toggle;
     height: Theme.row + Theme.u(6);
@@ -1300,6 +1306,13 @@ component SourceLine inherits Rectangle {
                 tip-detail: @tr("Change how this source is named.");
                 clicked => { root.edit(); }
             }
+            if item.address-editable: IconButton {
+                icon: Icons.link;
+                label: item.address-label;
+                tip: @tr("Change address");
+                tip-detail: @tr("Point this source at another address. Its name and settings stay.");
+                clicked => { root.edit-address(); }
+            }
             if item.removable: IconButton {
                 icon: Icons.trash;
                 label: item.remove-label;
@@ -1329,6 +1342,7 @@ export component SourcesTab inherits VerticalLayout {
     callback add-found(string);
     callback add-source;
     callback rename(string, string);
+    callback edit-address(string);
     callback remove(string);
     callback visible-changed(string, bool);
     callback rename-computer(string);
@@ -1410,6 +1424,7 @@ export component SourcesTab inherits VerticalLayout {
                 item: r;
                 hue: root.hue;
                 edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
+                edit-address => { root.edit-address(r.id); }
                 remove => { root.removing = r; confirm-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
             }

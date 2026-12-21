@@ -2045,6 +2045,17 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
         network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
     }));
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
+    // Change address on the RTSP stream and on the SRT one, from the Sources tab
+    for (id, stream) in [("network-edit-rtsp", "network:1"), ("network-edit-srt", "network:2")] {
+        scenes.push(Scene::new(id, move || {
+            // The camera's password shows as stars
+            let mut setup = network_setup(Page::Settings("sources".into()), 940.0, 830.0, |_| {});
+            setup.config["plugin_configs"]["network_stream"]["streams"][0]["address"] = json!("rtsp://admin:hunter2@192.0.2.20:8554/stream");
+            setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "edit-address".into()),
+                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: String::new(), owner: String::new() };
+            setup
+        }));
+    }
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
     }));

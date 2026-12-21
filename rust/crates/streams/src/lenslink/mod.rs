@@ -214,6 +214,7 @@ impl LensLinkPlugin {
             placeholder: "192.168.1.20".into(),
             sources,
             choices: Vec::new(),
+            addressable: Vec::new(),
         }
     }
 

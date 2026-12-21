@@ -408,6 +408,9 @@ msgstr "हो सकता है कि कोई अन्य ऐप वे�
 msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
 
@@ -868,6 +871,13 @@ msgstr "कार्ड का क्रम"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "सेंटर क्रॉस"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "इस स्रोत का नाम बदलें."
@@ -4437,6 +4447,9 @@ msgstr "प्लगइन्स…"
 
 msgid "Point focus"
 msgstr "पॉइंट फ़ोकस"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "अलग विंडो में खोलें"

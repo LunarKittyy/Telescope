@@ -408,6 +408,9 @@ msgstr "Otra app podría estar usando la cámara web. Cierra la cámara web en e
 msgid "Another app on the phone is using the camera"
 msgstr "Otra app en el teléfono está usando la cámara"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Otro programa mantiene ocupada la tarjeta gráfica."
 
@@ -868,6 +871,13 @@ msgstr "Orden de las tarjetas"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Cruz central"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Cambia cómo se llama esta fuente."
@@ -4437,6 +4447,9 @@ msgstr "Complementos…"
 
 msgid "Point focus"
 msgstr "Enfoque puntual"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Abrir en ventana separada"
