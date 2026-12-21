@@ -74,7 +74,7 @@
     <string name="remove_all_title">Vuoi rimuovere tutti i computer?</string>
     <string name="remove_all_message">Nessuno di essi potrà usare la fotocamera di questo telefono finché non li associ di nuovo.</string>
     <string name="scan_prompt">Inquadra con la fotocamera il codice di associazione sul tuo computer</string>
-    <string name="scan_download_link">Quel codice scarica l\'app. Il codice di associazione si trova sul computer, in Aggiungi sorgente, Telefono con Telescope.</string>
+    <string name="scan_download_link">Questo codice scarica l\'app. Quello per associare è sul computer, in Aggiungi sorgente, Android, App Telescope.</string>
     <string name="scan_not_pairing_code">Questo non è un codice di associazione di Telescope.</string>
     <string name="scan_other_version">Questo codice appartiene a una versione diversa di Telescope. Aggiorna l\'app sul computer e questa app alla stessa versione, poi riprova.</string>
     <string name="default_computer_name">Computer</string>
@@ -200,6 +200,7 @@
     <string name="notif_camera_off">Fotocamera non attiva</string>
     <string name="notif_waiting">In attesa del tuo computer</string>
     <string name="notif_usb_link">Collegato al computer via USB</string>
+    <string name="notif_usb_files">Usa USB per i file</string>
     <string name="notif_stop_waiting">Interrompi attesa</string>
     <string name="computer_version_title">Connessione al computer</string>
     <string name="computer_version_different">%1$s e questo telefono hanno versioni dell\'app diverse (%2$s e %3$s).</string>

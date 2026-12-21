@@ -13,6 +13,43 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
+// Which loopback connections are the cable link's own. Any app on the phone can connect to the session server from loopback too, and
+// only a computer may ask to pair. Each of the link's sockets is bound first and its port noted before it connects. The system gives
+// that port to nobody else until the socket closes, which drops the note first. So a match is this link's connection for certain.
+object CableConnections {
+    private val ours = ConcurrentHashMap.newKeySet<Pair<Int, Int>>()
+    private val LOOPBACK: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+
+    private class Noted : Socket() {
+        @Volatile var key: Pair<Int, Int>? = null
+
+        override fun close() {
+            key?.let(ours::remove)
+            super.close()
+        }
+    }
+
+    fun connect(port: Int): Socket {
+        val s = Noted()
+        try {
+            s.reuseAddress = false
+            s.bind(InetSocketAddress(LOOPBACK, 0))
+            val key = s.localPort to port
+            s.key = key
+            ours.add(key)
+            s.tcpNoDelay = true
+            s.connect(InetSocketAddress(LOOPBACK, port), 3000)
+        } catch (e: Exception) {
+            s.close()
+            throw e
+        }
+        return s
+    }
+
+    // Asked by a server about a connection it just accepted. The note is good for one connection
+    fun take(accepted: Socket): Boolean = accepted.inetAddress == LOOPBACK && ours.remove(accepted.port to accepted.localPort)
+}
+
 // The phone's end of the USB cable link (the computer's end is link/src/aoa in the desktop app). The computer opens connections to
 // this phone's own loopback ports and the bytes go back and forth in frames: 0xA5, kind, stream (u16), length (u32, little endian),
 // payload, at most 16384 bytes a frame. Nothing here knows about USB: the streams are the accessory's file descriptor, or pipes in tests.
@@ -36,6 +73,7 @@ class AccessorySession(
         const val DATA = 10
         const val CLOSE = 11
         const val RESET = 14
+        const val RELEASE = 15
 
         // How many frames one connection may have waiting for its server before it is cut, so a server that stopped reading doesn't hold up the others
         const val BACKLOG = 128
@@ -49,17 +87,7 @@ class AccessorySession(
 
         private val END = ByteArray(0)
 
-        fun connectToLoopback(port: Int): Socket {
-            val s = Socket()
-            try {
-                s.tcpNoDelay = true
-                s.connect(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 3000)
-            } catch (e: Exception) {
-                s.close()
-                throw e
-            }
-            return s
-        }
+        fun connectToLoopback(port: Int): Socket = CableConnections.connect(port)
     }
 
     private class Conn(val socket: Socket) {
@@ -101,6 +129,12 @@ class AccessorySession(
             // One write is one bulk transfer
             output.write(out, 0, HEADER + len)
         }
+    }
+
+    // Tells the computer the person wants the cable for files: it ends the link, sends this phone back to its usual USB mode and
+    // leaves it alone until it's unplugged
+    fun release() {
+        runCatching { send(RELEASE, 0, END, 0, 0) }
     }
 
     // A read of the accessory can't be interrupted, so a thread beside it notices the silence

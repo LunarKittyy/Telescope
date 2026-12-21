@@ -104,7 +104,7 @@
     <string name="remove_all_title">Remove all computers?</string>
     <string name="remove_all_message">None of them will be able to use this phone\'s camera until you pair them again.</string>
     <string name="scan_prompt">Point the camera at the pairing code on your computer</string>
-    <string name="scan_download_link">That code downloads the app. The one for pairing is on the computer under Add a source, Phone with Telescope.</string>
+    <string name="scan_download_link">That code downloads the app. The one for pairing is on the computer under Add a source, Android, Telescope app.</string>
     <string name="scan_not_pairing_code">That\'s not a Telescope pairing code.</string>
     <string name="scan_other_version">This code is from a different Telescope version. Update the app on your computer and this app to the same version, then try again.</string>
     <!-- Name saved for a computer that didn't send one -->
@@ -270,6 +270,7 @@
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
     <string name="notif_usb_link">Linked to your computer over USB</string>
+    <string name="notif_usb_files">Use USB for files</string>
     <string name="notif_stop_waiting">Stop waiting</string>
     <string name="computer_version_title">Computer connection</string>
     <string name="computer_version_different">%1$s and this phone have different app versions (%2$s and %3$s).</string>

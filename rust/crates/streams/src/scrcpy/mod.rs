@@ -24,12 +24,12 @@ use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 use telescope_core::adb::{wireless, Device};
 use telescope_core::audio::{AudioFeed, SourceAudio};
-use telescope_core::event::Event;
+use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -39,6 +39,7 @@ const P_DEVICES: &str = "devices";
 const P_CHANGED: &str = "changed";
 const P_CHOSEN: &str = "chosen";
 const P_NO_ADB: &str = "no_adb";
+const GET_ADB: &str = "get_adb";
 /// How often the phones adb sees are listed while this source is picked or streaming.
 const SCAN_MS: u64 = 2000;
 const DEFAULT_FPS: u32 = 30;
@@ -103,8 +104,18 @@ struct Plan {
     fps: u32,
 }
 
-/// The sizes worth offering: what H.264 encoders take, without the thumbnails.
+/// The sizes people know, 16:9 and 4:3. A phone lists dozens of others.
+const COMMON_SIZES: [(u32, u32); 9] = [(3840, 2160), (2560, 1920), (2560, 1440), (1920, 1440), (1920, 1080), (1600, 1200), (1280, 960), (1280, 720), (640, 480)];
+
+/// The sizes the card lists: the common ones this camera has, or all that work when it has hardly any of those.
 fn offered_sizes(camera: &Camera) -> Vec<(u32, u32)> {
+    let all = usable_sizes(camera);
+    let common: Vec<_> = all.iter().copied().filter(|s| COMMON_SIZES.contains(s)).collect();
+    if common.len() < 2 { all } else { common }
+}
+
+/// What H.264 encoders take, without the thumbnails.
+fn usable_sizes(camera: &Camera) -> Vec<(u32, u32)> {
     let mut sizes: Vec<(u32, u32)> = camera.sizes.iter().copied().filter(|&(w, h)| (640..=3840).contains(&w) && h <= 2160).collect();
     sizes.sort_by_key(|&(w, h)| std::cmp::Reverse((u64::from(w) * u64::from(h), w)));
     sizes.dedup();
@@ -135,7 +146,7 @@ fn plan(picked: &Picked, cameras: &[Camera]) -> Plan {
         let facing = if wanted == "front" { Facing::Front } else { Facing::Back };
         return Plan { camera: None, facing, size: picked.size.unwrap_or(DEFAULT_SIZE), fps: picked.fps.unwrap_or(DEFAULT_FPS) };
     };
-    let sizes = offered_sizes(camera);
+    let sizes = usable_sizes(camera);
     let size = picked.size.filter(|s| sizes.contains(s)).unwrap_or_else(|| auto_size(&sizes));
     let wanted_fps = picked.fps.unwrap_or(DEFAULT_FPS);
     let fps = if camera.fps.is_empty() || camera.fps.contains(&wanted_fps) {
@@ -529,7 +540,8 @@ impl StreamSource for ScrcpySource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("phone", tr("Android phone"))
+        // Added from Add a source, as the Browser camera is: with no phone and no adb it would only be in the way
+        SourceAbout { icon: "phone".into(), description: tr("Android phone"), added: true }
     }
 
     fn url(&self) -> String {
@@ -726,7 +738,7 @@ impl ScrcpyPlugin {
         let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
         let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
         let (kind, text, hint) = if !found {
-            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
+            ("status_warn", tr("adb not found"), no_adb_text(cfg!(windows)))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
         } else if status != Some("device") && state.device.as_deref().is_some_and(wireless) {
@@ -788,6 +800,24 @@ impl ScrcpyPlugin {
     }
 }
 
+/// Windows can get adb from Google in Add a source, other systems have it installed or not.
+fn no_adb_text(windows: bool) -> String {
+    if windows { tr("Telescope can get adb from Google for you.") } else { tr("This needs adb, which comes with Android's platform tools.") }
+}
+
+fn no_adb_issue(windows: bool) -> Issue {
+    let actions = if windows { vec![IssueAction { label: tr("Get adb"), does: IssueDoes::Plugin { id: GET_ADB.into() } }] } else { Vec::new() };
+    Issue { title: tr("adb isn't installed"), text: no_adb_text(windows), actions, kind: "warn".into(), details: String::new(), tell_dismiss: false }
+}
+
+/// Its row in Add a source, which picks the one source.
+fn offer() -> Event {
+    Event::SourceKindOffered { offer: SourceKindOffer {
+        id: PLUGIN_NAME.into(), title: PLUGIN_NAME.into(), sub: tr("No app needed, with USB debugging"), icon: "phone".into(),
+        systems: vec!["android".into()], source: SCRCPY_SOURCE.into(), ..SourceKindOffer::default()
+    } }
+}
+
 impl Plugin for ScrcpyPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
@@ -808,6 +838,11 @@ impl Plugin for ScrcpyPlugin {
         self.background = OpenStop::default();
         *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = host.poster();
         host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
+        host.emit(offer());
+    }
+
+    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        host.emit(offer());
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
@@ -816,6 +851,7 @@ impl Plugin for ScrcpyPlugin {
         host.cancel_schedule(T_SCAN);
         host.clear_issue(Some(PLUGIN_NAME), None);
         host.remove_stream_source(SCRCPY_SOURCE);
+        host.emit(Event::SourceKindRemoved { kind: PLUGIN_NAME.into() });
     }
 
     fn card(&mut self) -> Option<CardSpec> {
@@ -852,16 +888,20 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, Issue {
-                        title: tr("adb isn't installed"),
-                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."),
-                        actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-                    }),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(cfg!(windows))),
                     _ => {}
                 }
                 self.render(host);
             }
             _ => {}
+        }
+    }
+
+    fn on_issue_action(&mut self, host: &mut dyn Host, _key: &str, id: &str) {
+        // The step that has the Get adb button
+        if id == GET_ADB {
+            host.clear_issue(Some(PLUGIN_NAME), None);
+            host.emit(Event::AddPhoneRequested);
         }
     }
 

@@ -27,7 +27,13 @@ class AccessoryService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_FILES) {
+            // From the notification, with the service already in the foreground
+            AccessoryLink.release()
+            return START_NOT_STICKY
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val files = PendingIntent.getService(this, 1, Intent(this, AccessoryService::class.java).setAction(ACTION_FILES), PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Telescope")
             .setContentText(getString(R.string.notif_usb_link))
@@ -35,6 +41,7 @@ class AccessoryService : Service() {
             .setColor(lookColor(R.attr.tsAccent))
             .setContentIntent(open)
             .setOngoing(true)
+            .addAction(0, getString(R.string.notif_usb_files), files)
             .build()
         try {
             // Must come first: Android stops an app whose foreground service doesn't promote itself in time
@@ -55,6 +62,7 @@ class AccessoryService : Service() {
     companion object {
         private const val TAG = "AccessoryService"
         private const val CHANNEL_ID = "telescope_usb"
+        private const val ACTION_FILES = "com.telescope.USB_FOR_FILES"
         private const val NOTIF_ID = 3  // 1 is the stream's, 2 waiting's
 
         // Starts that haven't reached the foreground yet

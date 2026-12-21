@@ -73,7 +73,7 @@
     <string name="remove_all_title">移除所有电脑？</string>
     <string name="remove_all_message">重新配对前，所有电脑都将无法使用这台手机的相机。</string>
     <string name="scan_prompt">将相机对准电脑上的配对码</string>
-    <string name="scan_download_link">这个码用来下载应用。配对码在电脑上：“添加来源”里的“装有 Telescope 的手机”。</string>
+    <string name="scan_download_link">这个代码用于下载应用。配对用的代码在电脑的“添加来源”→“Android”→“Telescope 应用”里。</string>
     <string name="scan_not_pairing_code">这不是 Telescope 配对码。</string>
     <string name="scan_other_version">此配对码来自不同的 Telescope 版本。请把电脑端和手机端更新到同一版本，然后重试。</string>
     <string name="default_computer_name">电脑</string>
@@ -198,6 +198,7 @@
     <string name="notif_camera_off">相机已关闭</string>
     <string name="notif_waiting">正在等待电脑</string>
     <string name="notif_usb_link">已通过 USB 连接到电脑</string>
+    <string name="notif_usb_files">用 USB 传输文件</string>
     <string name="notif_stop_waiting">停止等待</string>
     <string name="computer_version_title">电脑连接</string>
     <string name="computer_version_different">%1$s 与这部手机的应用版本不同（%2$s 和 %3$s）。</string>

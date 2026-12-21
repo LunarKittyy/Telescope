@@ -427,6 +427,25 @@ fn auto_detect_lists_cameras_that_can_do_live_view() {
 }
 
 #[test]
+fn a_phone_sharing_its_files_isnt_a_camera() {
+    let root = usb_tree("vendor", &[("5-1", 5, 4, "")]);
+    std::fs::write(root.join("5-1/idVendor"), "2d95\n").unwrap();
+    let vendor = usb_vendor("usb:005,004", &root);
+    assert_eq!(vendor.as_deref(), Some("2d95"));
+    assert!(!is_camera("USB PTP Class Camera", vendor.as_deref()));
+    assert!(!is_camera("Google Inc Pixel (PTP)", Some("18d1")));
+    assert!(!is_camera("Apple iPhone (PTP mode)", Some("05ac")));
+    assert!(!is_camera("Samsung Galaxy models (MTP)", Some("04e8")));
+    assert!(is_camera("Samsung NX1", Some("04e8")));
+    // A Canon too new for libgphoto2's list
+    assert!(is_camera("USB PTP Class Camera", Some("04a9")));
+    assert!(is_camera("Nikon DSC D5100 (PTP mode)", Some("04b0")));
+    // sysfs doesn't know the port
+    assert!(is_camera("Nikon DSC D5100", None) && !is_camera("USB PTP Class Camera", None));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_dslr_is_a_webcam_with_one_mjpeg_mode() {
     let found: Vec<Detected> = parse_auto_detect(DETECTED).into_iter().map(|(model, port)| Detected { model, port, identity: String::new() }).collect();
     let devices = gphoto_devices(&found);

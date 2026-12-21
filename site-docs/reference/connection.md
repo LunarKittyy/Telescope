@@ -58,7 +58,7 @@ USB needs:
 - `adb` on the computer (on Windows Telescope downloads it from Google after asking)
 - [USB debugging](@/guides/usb-debugging.md) on the phone and accepting the prompt it shows
 
-On Linux there's a second way over the cable that needs neither `adb` nor USB debugging: pick **Android**, then **Telescope app over USB** under **Add a source**. See [the USB link](@/reference/linux.md#usb-link).
+On Linux there's a second way over the cable for a phone with USB debugging off, which needs no `adb`: pick **Android**, then **Telescope app over USB** under **Add a source**. See [the USB link](@/reference/linux.md#usb-link).
 
 ## Ports {#ports}
 

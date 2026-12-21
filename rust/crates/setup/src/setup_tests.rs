@@ -213,8 +213,8 @@ fn dialog_preset_visibility_and_apply_callback() {
 #[test]
 fn v4l_status_states() {
     for (ready, loaded, taken, obs_node, text, kind) in [(true, true, false, true, "Ready:", "status_ok"), (true, true, false, false, "Ready", "status_ok"),
-                                                         (false, true, true, true, "another config", "status_warn"), (false, true, false, true, "Not loaded", "status_err"),
-                                                         (false, false, false, false, "Not loaded", "status_err")] {
+                                                         (false, true, true, true, "another config", "status_warn"), (false, true, false, true, "Not loaded", "status_dim"),
+                                                         (false, false, false, false, "Not loaded", "status_dim")] {
         let mut r = Rig::linux();
         *r.outputs.status.lock().unwrap() = SetupStatus { taken, obs_node, ..status(ready, loaded, false) };
         r.ui("virtual-camera", "check-clicked", vec![]);
@@ -277,6 +277,7 @@ fn windows_setup_status() {
         assert_eq!(r.plugin.panel.uc.text, uc_text);
         assert_eq!(r.plugin.panel.uc_button, button);
         assert_eq!(r.plugin.panel.adb.text, adb_text);
+        assert_ne!(r.plugin.panel.adb.kind, "status_err", "adb is optional, so a missing one isn't an error");
     }
 }
 
@@ -1185,7 +1186,7 @@ fn remove_all_is_one_action_and_only_offered_when_both_are_there() {
     assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::RemoveAll]);
     assert_eq!(r.plugin.camera_props()["all-shown"], json!(false));
     assert_eq!(r.plugin.panel.usb.kind, "status_dim");
-    assert_eq!(r.plugin.panel.v4l.kind, "status_err", "the camera line follows the fresh look");
+    assert_eq!(r.plugin.panel.v4l.kind, "status_dim", "the camera line follows the fresh look");
 }
 
 #[test]
@@ -1250,4 +1251,117 @@ fn removing_the_rule_says_a_plugged_in_phone_keeps_access() {
     *r.outputs.status.lock().unwrap() = pieces(false, true);
     r.ui("virtual-camera", "usb-clicked", vec![]);
     assert_eq!(r.plugin.panel.usb.text, "Set up");
+}
+
+// ── The banner that offers the USB link's Set up ──
+
+/// A Linux rig with a phone that just turned up on the cable and no USB rule.
+fn offered(access: Option<CableAccess>, rule: bool) -> Rig {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(true, rule);
+    *r.link.cable.lock().unwrap() = access;
+    plug(&mut r, true);
+    r
+}
+
+fn plug(r: &mut Rig, plugged: bool) {
+    hear(r, Event::UsbLinkPhone { plugged });
+}
+
+fn hear(r: &mut Rig, event: Event) {
+    r.plugin.on_event(&mut r.host, &event);
+    r.deliver();
+}
+
+fn offer(r: &Rig) -> Option<&Issue> {
+    r.host.issues.iter().find(|(key, _)| key == USB_OFFER).map(|(_, issue)| issue)
+}
+
+fn press(r: &mut Rig, id: &str) {
+    r.plugin.on_issue_action(&mut r.host, USB_OFFER, id);
+    r.deliver();
+}
+
+#[test]
+fn the_usb_link_is_offered_only_where_setting_it_up_would_help() {
+    use CableAccess::{Allowed, NoRule, SeatOnly};
+    let r = offered(Some(NoRule), false);
+    let issue = offer(&r).expect("offered");
+    assert_eq!((issue.kind.as_str(), issue.tell_dismiss, issue.actions[0].label.as_str()), ("info", true, "Set up"));
+    for (access, rule) in [(Some(Allowed), false), (Some(Allowed), true), (Some(SeatOnly), false), (Some(NoRule), true), (None, false)] {
+        assert!(offer(&offered(access, rule)).is_none(), "{access:?}, rule {rule}");
+    }
+}
+
+#[test]
+fn the_offer_waits_for_streams_and_the_checklist_and_leaves_with_the_cable() {
+    for (streaming, starting) in [(true, false), (false, true)] {
+        let mut r = Rig::linux();
+        *r.outputs.status.lock().unwrap() = pieces(true, false);
+        *r.link.cable.lock().unwrap() = Some(CableAccess::NoRule);
+        (r.host.streaming, r.host.starting) = (streaming, starting);
+        plug(&mut r, true);
+        assert!(offer(&r).is_none());
+    }
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(true, false);
+    *r.link.cable.lock().unwrap() = Some(CableAccess::NoRule);
+    hear(&mut r, Event::SetupNeeded { showing: true });
+    plug(&mut r, true);
+    assert!(offer(&r).is_none(), "the checklist is up");
+    hear(&mut r, Event::SetupNeeded { showing: false });
+    assert!(offer(&r).is_some());
+    plug(&mut r, false);
+    assert!(offer(&r).is_none(), "unplugged");
+    plug(&mut r, true);
+    assert!(offer(&r).is_none(), "once a run");
+
+    let mut r = offered(Some(CableAccess::NoRule), false);
+    hear(&mut r, Event::StreamStartBegan);
+    assert!(offer(&r).is_none(), "a stream is starting");
+}
+
+#[test]
+fn set_up_on_the_offer_is_the_settings_rows_action_and_says_how_it_went() {
+    for (answer, left) in [
+        (SetupResult { ok: true, message: String::new(), command: None }, None),
+        (SetupResult { ok: false, message: CANCELLED.into(), command: None }, None),
+        (SetupResult { ok: false, message: "denied".into(), command: Some("sudo sh".into()) }, Some("Failed - denied")),
+    ] {
+        let mut r = offered(Some(CableAccess::NoRule), false);
+        *r.outputs.answer.lock().unwrap() = Some(answer);
+        press(&mut r, "set-up");
+        assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::UsbRule { on: true }]);
+        assert_eq!(offer(&r).map(|i| i.text.as_str()), left);
+        assert_eq!(offer(&r).map(|i| i.kind.as_str()), left.map(|_| "warn"), "a failure is a warning");
+        // Onboarding says this whenever it redraws; a failure stays up through it
+        hear(&mut r, Event::SetupNeeded { showing: false });
+        assert_eq!(offer(&r).map(|i| i.text.as_str()), left);
+        assert_eq!(r.plugin.get_config()["usb_offer_dismissed"], json!(true), "answered, so never asked again");
+    }
+}
+
+#[test]
+fn a_closed_offer_stays_closed_over_a_restart_and_a_reset() {
+    let mut r = offered(Some(CableAccess::NoRule), false);
+    press(&mut r, "dismiss");
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["usb_offer_dismissed"], json!(true));
+    let mut next = Rig::linux();
+    next.plugin.set_config(&saved).unwrap();
+    next.plugin.set_config(&json!({})).unwrap();
+    *next.outputs.status.lock().unwrap() = pieces(true, false);
+    *next.link.cable.lock().unwrap() = Some(CableAccess::NoRule);
+    plug(&mut next, true);
+    assert!(offer(&next).is_none());
+    next.ui("video", "reset-clicked", vec![]);
+    assert_eq!(next.plugin.get_config()["usb_offer_dismissed"], json!(true));
+}
+
+#[test]
+fn using_the_rows_button_takes_the_offer_down() {
+    let mut r = offered(Some(CableAccess::NoRule), false);
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert!(offer(&r).is_none());
+    assert_eq!(r.plugin.get_config()["usb_offer_dismissed"], json!(true));
 }

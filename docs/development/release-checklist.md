@@ -98,13 +98,14 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With the phone on a tailnet the desktop isn't on, the line under the Connection status shows the phone's Wi-Fi address (not `100.64/10`) after Wi-Fi pairing and the stream works.
 - [ ] On the Automatic route, plugged in uses USB and unplugged uses Wi-Fi. Plugged in with the app closed, or with a different phone on the cable, uses Wi-Fi and the card explains why.
 - [ ] Pulling the cable mid-stream on USB carries on over Wi-Fi and plugging it back in can use USB again.
-- [ ] Connect via USB only / Wi-Fi only is honoured, including reporting a missing cable instead of falling back (the banner's Switch to Automatic works).
+- [ ] Connect via USB only / Wi-Fi only is honoured, including reporting a missing cable instead of falling back (the banner's Switch to Auto works).
 - [ ] With Local only on and no cable, the desktop shows that the phone accepts USB only and Start doesn't open the camera. Plug in and it streams over USB. A second machine on the network can't reach the phone.
 - [ ] After the phone gets a new IP from the router, the desktop finds it again (mDNS) without re-pairing.
 - [ ] With both apps on this build, presence on UDP 7483 finds a phone that gets a new IP again without re-pairing. With UDP 7483 blocked, the stream still starts over HTTPS.
 - [ ] USB-only viewers hold no Wi-Fi performance lock.
 - [ ] With the window closed to the tray, a phone waiting and Automatic streaming off, the phone stops getting checked (no new `/v1/ping` in its logs) and opening the window checks it straight away.
-- [ ] On Linux with the USB link set up, a paired phone on the cable shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. Without the setup the cable still works through adb.
+- [ ] On Linux with the USB link set up, a phone with USB debugging off that was paired with **Telescope app over USB** shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. A phone with USB debugging on is never switched: it pairs and streams through adb and stays in `adb devices` throughout.
+- [ ] On Linux with USB debugging off on the phone, **Telescope app over USB** under **Add a source**, **Android** pairs it with the code on both screens. It then streams over USB and connects after a replug and a restart of Telescope without a click. A computer without the USB rule shows **Just one more step** first, and cancelling the password leaves that step there. A phone paired over Wi-Fi gets a banner the first time it is plugged in.
 
 ### Streaming
 
@@ -204,11 +205,11 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone with LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
+- [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone and iPad**, **LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
 - [ ] `dev --keep --lenslink <phone ip>` and plain `--lenslink` still list a LensLink Camera source that streams.
 - [ ] Turn the Microphone card on with **Send phone mic to OBS** on in LensLink. The phone's voice comes out of the virtual mic for a few minutes without clicks or gaps and the meter moves. Turning that toggle off brings up a hint on the card to turn it on. The sound returns within seconds of doing so.
-- [ ] With the iPhone on a cable and Wi-Fi off, **Add a source**, **iPhone with LensLink** lists it under Plugged in with its name. **Add** picks it, picture and mic arrive and it is still there after a restart. Unplug the cable, then close LensLink. The card or the waiting screen shows what to do each time and streaming resumes once it's done. Reset **Location & Privacy** on the iPhone and tap Trust only when asked. Check Windows with Apple Devices installed, and without it the page asks for Apple Devices or iTunes.
+- [ ] With the iPhone on a cable and Wi-Fi off, **Add a source**, **iPhone and iPad**, **LensLink** lists it under Plugged in with its name. **Add** picks it, picture and mic arrive and it is still there after a restart. Unplug the cable, then close LensLink. The card or the waiting screen shows what to do each time and streaming resumes once it's done. Reset **Location & Privacy** on the iPhone and tap Trust only when asked. Check Windows with Apple Devices installed, and without it the page asks for Apple Devices or iTunes.
 - [ ] With two iPhones plugged in, each added one streams from its own phone.
 - [ ] `dev --keep --lenslink usb` still streams from the iPhone on a cable.
 
@@ -224,7 +225,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone with Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
+- [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
 - [ ] Change the resolution in Moblin and the picture carries on at the new size. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
 - [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
 - [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.

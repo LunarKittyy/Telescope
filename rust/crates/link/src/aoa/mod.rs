@@ -1,6 +1,8 @@
 //! Linux: the phone's session and video over the USB cable without adb forward, through Android Open Accessory.
 //!
-//! Once a paired phone has answered over adb and isn't streaming, the phone is asked to switch into accessory mode. Telescope's app
+//! A phone is asked to switch into accessory mode by itself only when it was on this computer's cable before and its serial number
+//! was kept (remember). Any other phone only when somebody picked it (link_now). Never one that adb uses or could use (adb_leaves):
+//! switching it would cut adb off under whatever runs over it, a pairing or a stream included. Telescope's app
 //! opens by itself (the first time the phone asks to), and from then on forwards to the phone's ports are loopback listeners here
 //! that carry their bytes over the accessory's bulk pipes. That link has a lower and steadier round trip than adb's. Everything
 //! about it can fail without anyone noticing: a missing udev rule, a phone that doesn't ask, an app that was closed. Then
@@ -10,6 +12,7 @@
 //! claimed (phones.rs SwitchGate: no stream starting or running), only when this user can open the accessory afterwards, and
 //! a switch that leads nowhere is undone.
 
+pub mod find;
 mod mux;
 mod rules;
 mod usb;
@@ -23,7 +26,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use telescope_core::link::CableAccess;
+use telescope_core::link::{CableAccess, CablePhone};
 pub use usb::Fail;
 use usb::{Found, Strings};
 
@@ -47,6 +50,8 @@ struct Waits {
     stable: Duration,
     /// A phone just asked to switch may be showing "Open Telescope?" and wait for a tap.
     prompt: Duration,
+    /// The same for a phone somebody picked, who may have to find it, unlock it and read the question first.
+    picked: Duration,
     /// A phone that was in accessory mode already has an app attached or doesn't.
     attached: Duration,
     /// The same, after a link that worked ended: most likely the app is gone.
@@ -62,7 +67,7 @@ struct Waits {
 impl Default for Waits {
     fn default() -> Waits {
         let secs = Duration::from_secs;
-        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), prompt: secs(25), attached: secs(4), returning: secs(1),
+        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
                 claim: secs(2), switch: secs(10), reset: secs(20), rollback: secs(20) }
     }
 }
@@ -86,14 +91,45 @@ pub trait Bus: Send + Sync {
     fn access_stamp(&self) -> u64;
     /// Asks a phone in its usual mode to come back as an accessory; it re-enumerates afterwards. `go` is called right before the
     /// request that switches it: false stops there, and after true the phone may switch whatever this returns.
-    fn switch(&self, serial: &str, go: &mut dyn FnMut() -> bool) -> Result<(), Fail>;
+    fn switch(&self, serial: &str, purpose: Purpose, go: &mut dyn FnMut() -> bool) -> Result<(), Fail>;
     fn open(&self, serial: &str) -> Result<(Box<dyn mux::Sink>, Box<dyn mux::Source>), Fail>;
     /// The USB reset that takes a phone out of accessory mode; it re-enumerates afterwards.
     fn reset(&self, serial: &str) -> Result<(), Fail>;
+    /// Whether the phone shares its internet with this computer over the cable.
+    fn tethering(&self, _serial: &str) -> bool {
+        false
+    }
+    /// The Android phones on the USB ports, told without opening any.
+    fn phones(&self) -> Vec<CablePhone> {
+        Vec::new()
+    }
+    /// Whether the phone, in its usual mode, has USB debugging on: adb's interface is there. Told without opening it.
+    fn debugging(&self, _serial: &str) -> bool {
+        false
+    }
+    /// What adb lists on the cable right now: (serial, state).
+    fn adb_states(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+}
+
+/// Whether adb leaves this phone to the accessory link. debugging: adb's interface is on it. adb_state: what adb lists for it,
+/// None when it isn't listed. One adb uses (or is connecting to) never is. One waiting for this computer to be allowed is, as
+/// before. One with debugging on that adb doesn't list isn't either: adb may be starting again, or another adb has it.
+fn adb_leaves(debugging: bool, adb_state: Option<&str>) -> bool {
+    match adb_state {
+        Some(state) => state == "unauthorized" || state.starts_with("no permissions"),
+        None => !debugging,
+    }
+}
+
+fn state_of<'a>(adb: &'a [(String, String)], serial: &str) -> Option<&'a str> {
+    adb.iter().find(|(s, _)| s == serial).map(|(_, state)| state.as_str())
 }
 
 struct RealBus {
-    strings: Strings,
+    /// Asks for the dev app, which runs next to the real one.
+    dev: bool,
 }
 
 fn seat_of(d: &nusb::DeviceInfo) -> Seat {
@@ -117,9 +153,26 @@ impl Bus for RealBus {
         rules::stamp()
     }
 
-    fn switch(&self, serial: &str, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
+    fn switch(&self, serial: &str, purpose: Purpose, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
         let Found::Normal(info) = usb::locate(serial) else { return Err(Fail::Other("the phone isn't in its usual mode".into())) };
-        usb::request(&info, &self.strings, serial, go)
+        usb::request(&info, &strings(self.dev, purpose), serial, go)
+    }
+
+    fn tethering(&self, serial: &str) -> bool {
+        matches!(usb::locate(serial), Found::Normal(info) if usb::tethering(&info))
+    }
+
+    fn phones(&self) -> Vec<CablePhone> {
+        find::phones_in(&usb::devices())
+    }
+
+    fn debugging(&self, serial: &str) -> bool {
+        matches!(usb::locate(serial), Found::Normal(info) if usb::debugging(&info))
+    }
+
+    fn adb_states(&self) -> Vec<(String, String)> {
+        let adb = crate::adb::Adb::system();
+        if adb.available() { adb.device_states() } else { Vec::new() }
     }
 
     fn open(&self, serial: &str) -> Result<(Box<dyn mux::Sink>, Box<dyn mux::Source>), Fail> {
@@ -170,6 +223,8 @@ struct Phone {
     denied: Option<u64>,
     /// Asked to switch by this run, so it may be an accessory because of it.
     switched: bool,
+    /// The person chose file transfer: left alone until the phone is unplugged.
+    released: bool,
     /// Loopback ports the link handed out.
     ports: Vec<u16>,
 }
@@ -178,7 +233,7 @@ impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
                 ended: false, short: 0, not_before: None, denied: None, switched: false,
-                ports: Vec::new() }
+                released: false, ports: Vec::new() }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -192,6 +247,8 @@ impl Phone {
 struct Shared {
     bus: Box<dyn Bus>,
     phones: Mutex<HashMap<String, Phone>>,
+    /// Serial numbers of paired phones that have been on this computer's cable: the only ones asked to switch without adb or a click.
+    remembered: Mutex<HashSet<String>>,
     /// Loopback ports this hands out, to tell them from adb's when one is given back.
     ports: Mutex<HashSet<u16>>,
     only: Option<String>,
@@ -229,14 +286,24 @@ pub struct Accessories {
     shared: Arc<Shared>,
 }
 
-/// Names the phone app the accessory is for: a dev build runs next to the real one and answers to its own model.
-pub fn strings(dev: bool) -> Strings {
+/// Why a phone is asked to switch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// For a phone that's paired: its app stays out of the way.
+    Link,
+    /// Somebody picked this phone to pair it: its app comes to the front, where the question is asked.
+    Pair,
+}
+
+/// Names the phone app the accessory is for: a dev build runs next to the real one and answers to its own model. The phone asks
+/// "Open Telescope to handle <description>?", and the app knows by it what the link is for (AccessoryLink.kt, PAIRING).
+pub fn strings(dev: bool, purpose: Purpose) -> Strings {
     Strings {
         manufacturer: "Telescope",
         model: if dev { "TelescopeDev" } else { "Telescope" },
-        description: "Telescope USB link",
+        description: if purpose == Purpose::Pair { "pairing with a computer" } else { "Telescope USB link" },
         version: "1",
-        uri: "https://github.com/LunarKittyy/Telescope",
+        uri: telescope_core::version::release_asset_url("Telescope.apk"),
     }
 }
 
@@ -245,13 +312,13 @@ impl Accessories {
     pub fn system() -> Accessories {
         let only = std::env::var("TELESCOPE_AOA_SERIAL").ok().filter(|s| !s.is_empty());
         let dev = telescope_core::config::dev_profile().is_some();
-        Accessories::with_bus(Box::new(RealBus { strings: strings(dev) }), only)
+        Accessories::with_bus(Box::new(RealBus { dev }), only)
     }
 
     pub fn with_bus(bus: Box<dyn Bus>, only: Option<String>) -> Accessories {
         Accessories {
             shared: Arc::new(Shared {
-                bus, phones: Mutex::default(), ports: Mutex::default(), only, timing: Timing::default(), waits: Waits::default(),
+                bus, phones: Mutex::default(), remembered: Mutex::default(), ports: Mutex::default(), only, timing: Timing::default(), waits: Waits::default(),
                 gate: OnceLock::new(), quitting: AtomicBool::new(false), refused: Mutex::default(), working: Mutex::new(0),
                 worked: Condvar::new(),
             }),
@@ -268,7 +335,7 @@ impl Accessories {
         let shared = Arc::get_mut(&mut self.shared).unwrap();
         let ms = Duration::from_millis;
         shared.timing = Timing { beat: ms(30), dead_after: ms(200) };
-        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), prompt: ms(500), attached: ms(300), returning: ms(150),
+        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
                                claim: ms(150), switch: ms(1000), reset: ms(1000), rollback: ms(3000) };
         self
     }
@@ -279,7 +346,7 @@ impl Accessories {
         self
     }
 
-    /// A paired phone answered over adb and isn't streaming: time to get it on the cable link, if it isn't. Returns at once.
+    /// A remembered phone adb doesn't reach: time to get it on the cable link, if it isn't. Returns at once.
     pub fn offer(&self, serial: &str) {
         let shared = &self.shared;
         if shared.only.as_deref().is_some_and(|only| only != serial) || shared.quitting.load(Ordering::SeqCst) {
@@ -319,6 +386,9 @@ impl Accessories {
                 phone.failed_at = None;
             }
             phone.seat = Some(seat);
+            if phone.released {
+                return;
+            }
             if changed {
                 (phone.attempts, phone.failed_at, phone.denied) = (0, None, None);
             }
@@ -346,7 +416,7 @@ impl Accessories {
         let spawned = std::thread::Builder::new().name("aoa-link".into()).spawn({
             let shared = shared.clone();
             move || {
-                attempt(&shared, &serial, ended);
+                let _ = attempt(&shared, &serial, ended, &Ask::by_itself());
                 drop(work);
             }
         });
@@ -355,19 +425,134 @@ impl Accessories {
         }
     }
 
-    /// The phones on the cable link, given what adb lists. One linked earlier that adb no longer lists (debugging switched
-    /// off) is offered the link again, as nothing else would.
+    /// The paired phones that have been on this computer's cable, by serial number. One taken off the list isn't asked again.
+    pub fn remember(&self, serials: impl IntoIterator<Item = String>) {
+        let serials: HashSet<String> = serials.into_iter().collect();
+        let mut remembered = self.shared.remembered.lock().unwrap();
+        for (serial, phone) in self.shared.phones.lock().unwrap().iter_mut() {
+            if remembered.contains(serial) && !serials.contains(serial) {
+                phone.known = false;
+            }
+        }
+        *remembered = serials;
+    }
+
+    /// The Android phones on the USB ports.
+    pub fn phones(&self) -> Vec<CablePhone> {
+        let mut phones = self.shared.bus.phones();
+        phones.retain(|p| self.shared.only.as_ref().is_none_or(|only| *only == p.serial));
+        phones
+    }
+
+    /// Whether a remembered phone is plugged in, has no link and wasn't left alone for its files.
+    pub fn waiting(&self) -> bool {
+        let remembered = self.shared.remembered.lock().unwrap().clone();
+        remembered.iter().any(|serial| {
+            let plugged = self.plugged_in(serial);
+            let mut phones = self.shared.phones.lock().unwrap();
+            if let Some(phone) = phones.get_mut(serial) {
+                // Unplugged: offered again when it comes back
+                if !plugged {
+                    phone.released = false;
+                }
+                if phone.released {
+                    return false;
+                }
+            }
+            drop(phones);
+            plugged && !self.linked(serial)
+        })
+    }
+
+    /// Whether a phone with this serial number is on a USB port, so it's no wireless adb name.
+    pub fn plugged_in(&self, serial: &str) -> bool {
+        !matches!(self.shared.bus.place(serial), Place::Absent)
+    }
+
+    /// Links a phone somebody picked, however the tries before went, and says why when it doesn't come up. Blocking, for as long as
+    /// the question on the phone may take. give_up ends it early, and the phone goes back to its usual mode.
+    pub fn link_now(&self, serial: &str, purpose: Purpose, give_up: Arc<AtomicBool>) -> Result<(), Fail> {
+        let shared = &self.shared;
+        if shared.only.as_deref().is_some_and(|only| only != serial) {
+            return Err(Fail::Absent);
+        }
+        let ask = Ask { purpose, prompt: shared.waits.picked, give_up };
+        let until = Instant::now() + shared.waits.picked;
+        let ended = loop {
+            if ask.over(shared) {
+                return Err(Fail::GivenUp);
+            }
+            retire(shared, serial, None);
+            {
+                let mut phones = shared.phones.lock().unwrap();
+                let phone = phones.entry(serial.to_string()).or_insert_with(Phone::new);
+                match phone.state {
+                    State::Up(..) if phone.up().is_some() => return Ok(()),
+                    // A try of its own is under way, and may be all it takes
+                    State::Up(..) | State::Linking => {}
+                    State::Idle | State::Down => {
+                        (phone.attempts, phone.failed_at, phone.not_before, phone.denied, phone.short) = (1, None, None, None, 0);
+                        phone.released = false;
+                        phone.state = State::Linking;
+                        break phone.ended;
+                    }
+                }
+            }
+            if Instant::now() >= until {
+                return Err(Fail::Busy);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let _work = Work::new(shared);
+        attempt(shared, serial, ended, &ask)?;
+        if purpose == Purpose::Pair && !shared.remembered.lock().unwrap().contains(serial) {
+            // Nobody's phone yet: it isn't asked again by itself should this link end
+            if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial) {
+                phone.known = false;
+            }
+        }
+        Ok(())
+    }
+
+    /// Ends the link to a phone that was picked and then not paired, and sends it back to its usual mode.
+    pub fn let_go(&self, serial: &str) {
+        let shared = &self.shared;
+        let link = {
+            let mut phones = shared.phones.lock().unwrap();
+            let Some(phone) = phones.get_mut(serial).filter(|p| !p.known) else { return };
+            if shared.remembered.lock().unwrap().contains(serial) {
+                return;
+            }
+            match &phone.state {
+                State::Up(_, link) => link.clone(),
+                _ => return,
+            }
+        };
+        let _work = Work::new(shared);
+        link.close();
+        retire(shared, serial, None);
+        if let Err(why) = to_normal(shared, serial) {
+            log::info!("The phone {serial} stays in accessory mode for now: {why}");
+        }
+    }
+
+    /// The phones on the cable link, given what adb lists. One linked earlier or remembered that adb leaves alone (debugging is
+    /// off) is offered the link, as nothing else would. Not one that shares its internet over the cable, which that would cut.
     pub fn reachable(&self, adb: &[(String, String)]) -> Vec<String> {
-        let (mut linked, mut lost) = (Vec::new(), Vec::new());
+        let mut linked = Vec::new();
+        let mut lost = self.shared.remembered.lock().unwrap().clone();
         for (serial, phone) in self.shared.phones.lock().unwrap().iter() {
             if phone.up().is_some() {
                 linked.push(serial.clone());
-            } else if phone.known && !adb.iter().any(|(s, state)| s == serial && state == "device") {
-                lost.push(serial.clone());
+            } else if phone.known {
+                lost.insert(serial.clone());
             }
         }
+        lost.retain(|serial| !linked.contains(serial) && adb_leaves(self.shared.bus.debugging(serial), state_of(adb, serial)));
         for serial in lost {
-            self.offer(&serial);
+            if !self.shared.bus.tethering(&serial) {
+                self.offer(&serial);
+            }
         }
         linked.sort();
         linked
@@ -492,14 +677,31 @@ fn finish(shared: &Shared, serial: &str, generation: u64, linked: Option<Arc<Lin
     None
 }
 
-fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool) {
+/// How a phone is being asked for its link.
+struct Ask {
+    purpose: Purpose,
+    prompt: Duration,
+    give_up: Arc<AtomicBool>,
+}
+
+impl Ask {
+    fn by_itself() -> Ask {
+        Ask { purpose: Purpose::Link, prompt: Duration::ZERO, give_up: Arc::default() }
+    }
+
+    fn over(&self, shared: &Shared) -> bool {
+        shared.quitting.load(Ordering::SeqCst) || self.give_up.load(Ordering::SeqCst)
+    }
+}
+
+fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool, ask: &Ask) -> Result<(), Fail> {
     let generation = {
         let mut phones = shared.phones.lock().unwrap();
         let phone = phones.entry(serial.to_string()).or_insert_with(Phone::new);
         phone.generation += 1;
         phone.generation
     };
-    match try_link(shared, serial, generation, ended) {
+    let failed = match try_link(shared, serial, generation, ended, ask) {
         Ok((link, claim)) => {
             log::info!("USB accessory link to {serial} is up");
             if let Some(link) = finish(shared, serial, generation, Some(Arc::new(link))) {
@@ -508,10 +710,14 @@ fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool) {
             }
             // Only now: a start waiting on the cable finds the link published
             drop(claim);
+            return Ok(());
         }
-        // The next offer finds the cable free, or doesn't
-        Err(Fail::Busy) => not_a_try(shared, serial),
-        Err(Fail::Denied) => {
+        Err(e) => e,
+    };
+    match &failed {
+        // The next offer finds the cable free, or doesn't. adb using it isn't the link failing either
+        Fail::Busy | Fail::GivenUp | Fail::Debugging => not_a_try(shared, serial),
+        Fail::Denied | Fail::Closed => {
             log::info!("USB accessory link isn't used: no permission to open the phone (the udev rule isn't installed)");
             // Asking again would only meet the same wall, until what this user may open changes
             let stamp = shared.bus.access_stamp();
@@ -520,30 +726,34 @@ fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool) {
             }
             finish(shared, serial, generation, None);
         }
-        Err(e) => {
+        e => {
             log::info!("USB accessory link to {serial} didn't come up: {e}");
             finish(shared, serial, generation, None);
         }
     }
+    Err(failed)
 }
 
 /// A new link, and the cable still claimed when it was just switched.
 type Linked = (Link, Option<SwitchClaim>);
 
-fn try_link(shared: &Arc<Shared>, serial: &str, generation: u64, ended: bool) -> Result<Linked, Fail> {
+fn try_link(shared: &Arc<Shared>, serial: &str, generation: u64, ended: bool, ask: &Ask) -> Result<Linked, Fail> {
     match shared.bus.place(serial) {
-        Place::Absent => Err(Fail::Other("not on the bus".into())),
-        Place::Normal(_) => switch_and_link(shared, serial, generation),
+        Place::Absent => Err(Fail::Absent),
+        Place::Normal(_) => switch_and_link(shared, serial, generation, ask),
         Place::Accessory(_) => {
             let link = open_link(shared, serial, generation)?;
             let wait = if ended { shared.waits.returning } else { shared.waits.attached };
-            if link.handshake(wait, || shared.quitting.load(Ordering::SeqCst)) {
+            if link.handshake(wait, || ask.over(shared)) {
                 return Ok((link, None));
             }
             drop(link);
+            if ask.give_up.load(Ordering::SeqCst) {
+                return Err(Fail::GivenUp);
+            }
             // In accessory mode with nobody attached (the app was closed, or started after): back to normal mode and ask again
             to_normal(shared, serial)?;
-            switch_and_link(shared, serial, generation)
+            switch_and_link(shared, serial, generation, ask)
         }
     }
 }
@@ -582,16 +792,20 @@ fn to_normal(shared: &Shared, serial: &str) -> Result<(), Fail> {
 }
 
 /// Asks a phone in its usual mode to switch and links it. Whatever goes wrong after asking, it's sent back.
-fn switch_and_link(shared: &Arc<Shared>, serial: &str, generation: u64) -> Result<Linked, Fail> {
+fn switch_and_link(shared: &Arc<Shared>, serial: &str, generation: u64, ask: &Ask) -> Result<Linked, Fail> {
     if shared.quitting.load(Ordering::SeqCst) {
         return Err(Fail::Other("quitting".into()));
     }
     // Without permission it could be neither opened nor reset afterwards
     if !shared.bus.accessible() {
-        return Err(Fail::Other("no permission to open an accessory".into()));
+        return Err(Fail::NoRule);
+    }
+    // Asked last, right before the switch, whoever wanted it
+    if !adb_leaves(shared.bus.debugging(serial), state_of(&shared.bus.adb_states(), serial)) {
+        return Err(Fail::Debugging);
     }
     let mut claim = claim(shared, serial)?;
-    let linked = link_switched(shared, serial, generation, &mut claim);
+    let linked = link_switched(shared, serial, generation, &mut claim, ask);
     match linked {
         Ok(link) => Ok((link, claim)),
         Err(e) => {
@@ -610,11 +824,11 @@ fn switch_and_link(shared: &Arc<Shared>, serial: &str, generation: u64) -> Resul
     }
 }
 
-fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mut Option<SwitchClaim>) -> Result<Link, Fail> {
-    let quitting = || shared.quitting.load(Ordering::SeqCst);
+fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mut Option<SwitchClaim>, ask: &Ask) -> Result<Link, Fail> {
+    let over = || ask.over(shared);
     let mut sent = false;
-    let asked = shared.bus.switch(serial, &mut || {
-        sent = !quitting();
+    let asked = shared.bus.switch(serial, ask.purpose, &mut || {
+        sent = !over();
         sent
     });
     if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial).filter(|_| sent) {
@@ -622,28 +836,41 @@ fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mu
     }
     if let Err(e) = asked {
         if !sent {
-            return Err(e);
+            return Err(match e {
+                _ if ask.give_up.load(Ordering::SeqCst) => Fail::GivenUp,
+                Fail::Denied => Fail::Closed,
+                e => e,
+            });
         }
         // The phone may have taken the request all the same, and switch a moment later
         log::info!("Asking {serial} to switch ended in an error, waiting to see whether it did: {e}");
     }
     // Waited for even when quitting: it has to be there to be sent back
     if !wait_for_place(shared, shared.waits.switch, serial, |p| matches!(p, Place::Accessory(_))) {
-        return Err(Fail::Other("the phone didn't come back as an accessory".into()));
+        return Err(match shared.bus.place(serial) {
+            Place::Absent => Fail::Absent,
+            _ => Fail::Other("the phone didn't come back as an accessory".into()),
+        });
     }
-    let until = Instant::now() + shared.waits.prompt;
+    let until = Instant::now() + shared.waits.prompt.max(ask.prompt);
     let mut link = open_link(shared, serial, generation)?;
     // An app that's been allowed before attaches by itself in this first wait, with the cable held for it
     let mut wait = shared.waits.attached;
     loop {
-        if link.handshake(wait, quitting) {
+        if link.handshake(wait, over) {
             return Ok(link);
         }
         // The prompt may be waiting for a tap. adb works in accessory mode too, so streams needn't wait for it
         drop(claim.take());
         wait = until.saturating_duration_since(Instant::now());
-        if quitting() || wait.is_zero() {
-            return Err(Fail::Other("the phone's app didn't answer (the prompt may be waiting)".into()));
+        if over() {
+            return Err(Fail::GivenUp);
+        }
+        if wait.is_zero() {
+            return Err(Fail::NoAnswer);
+        }
+        if matches!(shared.bus.place(serial), Place::Absent) {
+            return Err(Fail::Absent);
         }
         // Nobody reading the pipe ends the link; the app may still come
         if !link.alive() {
@@ -665,19 +892,22 @@ fn open_link(shared: &Arc<Shared>, serial: &str, generation: u64) -> Result<Link
 }
 
 /// The link of this generation is gone, and its ports with it.
-fn link_ended(shared: &Shared, serial: &str, generation: u64) {
+fn link_ended(shared: &Arc<Shared>, serial: &str, generation: u64) {
     retire(shared, serial, Some(generation));
 }
 
 /// Takes a link that's gone out of the phone's state, forwards and all: the given generation, or whichever has died.
-fn retire(shared: &Shared, serial: &str, generation: Option<u64>) {
-    let old = {
+fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
+    let (old, released) = {
         let mut phones = shared.phones.lock().unwrap();
         let Some(phone) = phones.get_mut(serial) else { return };
         if !matches!(&phone.state, State::Up(g, link) if generation.map_or_else(|| !link.alive(), |ours| *g == ours)) {
             return;
         }
         let old = std::mem::replace(&mut phone.state, State::Down);
+        if let State::Up(_, link) = &old {
+            phone.released = link.released();
+        }
         let lived = phone.up_since.elapsed();
         // One that worked is tried again at once, one that fell straight over waits like any failed try
         if lived >= shared.waits.healthy {
@@ -695,12 +925,23 @@ fn retire(shared: &Shared, serial: &str, generation: Option<u64>) {
         if let Some(gate) = shared.gate.get() {
             gate.mark_dead(serial, &ports);
         }
-        old
+        (old, phone.released)
     };
     // Outside the lock: both can call back into the state
     drop(old);
     if let Some(gate) = shared.gate.get() {
         gate.drop_idle(serial);
+    }
+    // The person wants the cable for files: the phone goes back to its usual mode, and isn't switched again
+    if released && !shared.quitting.load(Ordering::SeqCst) {
+        let work = Work::new(shared);
+        let (shared, serial) = (shared.clone(), serial.to_string());
+        std::thread::Builder::new().name("aoa-release".into()).spawn(move || {
+            if let Err(why) = to_normal(&shared, &serial) {
+                log::info!("The phone {serial} stays in accessory mode for now: {why}");
+            }
+            drop(work);
+        }).ok();
     }
 }
 
@@ -708,6 +949,7 @@ fn retire(shared: &Shared, serial: &str, generation: Option<u64>) {
 mod tests {
     use super::*;
     use super::mux::tests::fake_phone;
+    use telescope_core::link::CableRefused;
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     /// A phone on a fake bus: where it is, whether its app is attached, and how often it was switched and reset.
@@ -721,6 +963,7 @@ mod tests {
         switches: AtomicU32,
         resets: AtomicU32,
         silent: Mutex<Vec<Arc<AtomicBool>>>,
+        speakers: Mutex<Vec<std::sync::mpsc::Sender<Vec<u8>>>>,
         /// No udev rule: not to be switched at all.
         no_rule: AtomicBool,
         /// Switches all right, but the accessory can't be opened (no active seat, say).
@@ -733,6 +976,12 @@ mod tests {
         start_errors: AtomicBool,
         access: AtomicU32,
         reset_fails: AtomicBool,
+        tethers: AtomicBool,
+        /// USB debugging is on: adb's interface is there.
+        debugging: AtomicBool,
+        /// What adb lists for it, if anything.
+        adb_state: Mutex<Option<&'static str>>,
+        asked_for: Mutex<Option<Purpose>>,
         /// Run once, from inside the next access_stamp.
         on_stamp: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     }
@@ -741,10 +990,11 @@ mod tests {
         fn new(place: &'static str, attached: bool) -> Arc<FakePhone> {
             Arc::new(FakePhone {
                 place: Mutex::new(place), seat: AtomicU32::new(1), app_attached: AtomicBool::new(attached), denied: AtomicBool::new(false),
-                attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(),
+                attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(), speakers: Mutex::default(),
                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
                 reset_hangs: AtomicBool::new(false), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
-                access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), on_stamp: Mutex::default(),
+                access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), debugging: AtomicBool::new(false), adb_state: Mutex::default(),
+                asked_for: Mutex::default(), on_stamp: Mutex::default(),
             })
         }
 
@@ -757,6 +1007,15 @@ mod tests {
             self.app_attached.store(false, Ordering::SeqCst);
             for silent in self.silent.lock().unwrap().iter() {
                 silent.store(true, Ordering::SeqCst);
+            }
+        }
+    }
+
+    impl FakePhone {
+        /// The person taps "Use USB for files" on the phone.
+        fn release(&self) {
+            for speaker in self.speakers.lock().unwrap().iter() {
+                let _ = speaker.send(wire::encode(wire::Kind::Release, 0, &[]));
             }
         }
     }
@@ -782,7 +1041,20 @@ mod tests {
             }
             self.0.access.load(Ordering::SeqCst).into()
         }
-        fn switch(&self, _serial: &str, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
+        fn phones(&self) -> Vec<CablePhone> {
+            ["a", "s"].map(|serial| CablePhone { serial: serial.into(), name: "Pixel 8".into() }).into()
+        }
+        fn tethering(&self, _serial: &str) -> bool {
+            self.0.tethers.load(Ordering::SeqCst)
+        }
+        fn debugging(&self, _serial: &str) -> bool {
+            self.0.debugging.load(Ordering::SeqCst) && self.0.at() == "normal"
+        }
+        fn adb_states(&self) -> Vec<(String, String)> {
+            self.0.adb_state.lock().unwrap().iter().map(|state| ("s".to_string(), state.to_string())).collect()
+        }
+        fn switch(&self, _serial: &str, purpose: Purpose, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
+            *self.0.asked_for.lock().unwrap() = Some(purpose);
             std::thread::sleep(Duration::from_millis(self.0.switch_takes.load(Ordering::SeqCst).into()));
             if self.0.denied.load(Ordering::SeqCst) {
                 return Err(Fail::Denied);
@@ -815,6 +1087,7 @@ mod tests {
             // An app that isn't attached takes nothing and answers nothing
             phone.silent.store(!self.0.app_attached.load(Ordering::SeqCst), Ordering::SeqCst);
             self.0.silent.lock().unwrap().push(phone.silent.clone());
+            self.0.speakers.lock().unwrap().push(phone.to_host.clone());
             Ok((sink, source))
         }
         fn reset(&self, _serial: &str) -> Result<(), Fail> {
@@ -857,6 +1130,191 @@ mod tests {
         let port = aoa.forward("s", 7480).expect("a port");
         assert!(aoa.unforward(port));
         assert!(!aoa.unforward(port), "given back once");
+    }
+
+    fn wanted() -> Arc<AtomicBool> {
+        Arc::default()
+    }
+
+    #[test]
+    fn a_phone_nobody_paired_or_picked_is_never_switched() {
+        let (aoa, phone) = rig("normal", true);
+        assert_eq!(aoa.phones().len(), 2, "they can be listed");
+        for _ in 0..3 {
+            assert!(aoa.reachable(&[]).is_empty());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!aoa.waiting());
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_remembered_phone_links_by_itself_without_adb() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        assert!(aoa.waiting());
+        aoa.reachable(&[]);
+        wait_for("linked", || aoa.reachable(&[]) == ["s"]);
+        assert_eq!(*phone.asked_for.lock().unwrap(), Some(Purpose::Link), "its app stays out of the way");
+        assert!(!aoa.waiting());
+        // Plugged in again later
+        phone.kill_app();
+        *phone.place.lock().unwrap() = "gone";
+        wait_for("gone", || !aoa.linked("s"));
+        aoa.reachable(&[]);
+        // Long enough to be told from a phone changing its USB mode
+        std::thread::sleep(Duration::from_millis(2100));
+        aoa.reachable(&[]);
+        *phone.place.lock().unwrap() = "normal";
+        phone.seat.fetch_add(1, Ordering::SeqCst);
+        phone.app_attached.store(true, Ordering::SeqCst);
+        wait_for("linked again", || aoa.reachable(&[]) == ["s"]);
+    }
+
+    #[test]
+    fn a_remembered_phone_adb_lists_is_left_to_the_check_over_adb() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        aoa.reachable(&[("s".into(), "device".into())]);
+        settle();
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
+        aoa.reachable(&[("s".into(), "unauthorized".into())]);
+        wait_for("linked", || aoa.linked("s"));
+    }
+
+    #[test]
+    fn adb_leaves_a_phone_only_when_it_cant_use_it() {
+        assert!(adb_leaves(false, None), "debugging off");
+        assert!(!adb_leaves(true, Some("device")));
+        assert!(!adb_leaves(false, Some("device")), "listed is enough, whatever the interfaces say");
+        assert!(!adb_leaves(true, Some("offline")), "adb is connecting to it");
+        assert!(!adb_leaves(true, Some("authorizing")));
+        assert!(adb_leaves(true, Some("unauthorized")), "nobody allowed this computer");
+        assert!(adb_leaves(true, Some("no permissions (missing udev rules?)")));
+        assert!(!adb_leaves(true, None), "debugging on and adb not listing it: adb starting again, or another adb has it");
+    }
+
+    #[test]
+    fn a_phone_adb_uses_is_never_switched() {
+        let (aoa, phone) = rig("normal", true);
+        phone.debugging.store(true, Ordering::SeqCst);
+        *phone.adb_state.lock().unwrap() = Some("device");
+        aoa.remember(["s".to_string()]);
+        // Listed as usable, then adb restarting (another adb of another version, say) and listing nothing for a moment
+        aoa.reachable(&[("s".into(), "device".into())]);
+        aoa.reachable(&[("s".into(), "offline".into())]);
+        aoa.reachable(&[]);
+        // A try that got under way before adb listed it stops right before the switch
+        aoa.offer("s");
+        settle();
+        let why = aoa.link_now("s", Purpose::Pair, wanted()).unwrap_err();
+        assert_eq!(why.refused(|| CableAccess::Allowed), CableRefused::Debugging, "picked in Telescope app over USB");
+        *phone.adb_state.lock().unwrap() = None;
+        assert!(matches!(aoa.link_now("s", Purpose::Pair, wanted()), Err(Fail::Debugging)), "adb not listing it doesn't make it free");
+        assert_eq!((phone.switches.load(Ordering::SeqCst), aoa.linked("s")), (0, false));
+        assert!(aoa.waiting(), "nothing counted against it once adb lets go");
+    }
+
+    #[test]
+    fn a_remembered_phone_with_debugging_on_that_this_computer_may_not_use_links() {
+        let (aoa, phone) = rig("normal", true);
+        phone.debugging.store(true, Ordering::SeqCst);
+        *phone.adb_state.lock().unwrap() = Some("unauthorized");
+        aoa.remember(["s".to_string()]);
+        aoa.reachable(&[("s".into(), "unauthorized".into())]);
+        wait_for("linked", || aoa.linked("s"));
+    }
+
+    #[test]
+    fn a_phone_that_shares_its_internet_over_the_cable_isnt_switched_by_itself() {
+        let (aoa, phone) = rig("normal", true);
+        phone.tethers.store(true, Ordering::SeqCst);
+        aoa.remember(["s".to_string()]);
+        aoa.reachable(&[]);
+        settle();
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
+        assert!(aoa.link_now("s", Purpose::Link, wanted()).is_ok(), "somebody picked it");
+    }
+
+    #[test]
+    fn a_forgotten_phone_isnt_asked_again() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        aoa.reachable(&[]);
+        wait_for("linked", || aoa.linked("s"));
+        aoa.remember([]);
+        phone.kill_app();
+        wait_for("noticed", || !aoa.linked("s"));
+        aoa.reachable(&[]);
+        settle();
+        assert_eq!((phone.switches.load(Ordering::SeqCst), aoa.linked("s")), (1, false));
+    }
+
+    #[test]
+    fn a_picked_phone_is_asked_however_the_tries_before_went() {
+        let (aoa, phone) = rig("normal", false);
+        let aoa = aoa.waits(|w| w.cooldown = Duration::from_secs(60));
+        phone.attaches.store(false, Ordering::SeqCst);
+        aoa.offer("s");
+        wait_for("turned down", || phone.resets.load(Ordering::SeqCst) == 1);
+        assert!(matches!(aoa.link_now("s", Purpose::Pair, wanted()), Err(Fail::NoAnswer)));
+        assert_eq!((phone.at(), phone.switches.load(Ordering::SeqCst)), ("normal", 2), "and it's sent back");
+        phone.app_attached.store(true, Ordering::SeqCst);
+        assert!(aoa.link_now("s", Purpose::Pair, wanted()).is_ok() && aoa.linked("s"));
+        assert_eq!(*phone.asked_for.lock().unwrap(), Some(Purpose::Pair));
+        assert!(aoa.link_now("s", Purpose::Pair, wanted()).is_ok(), "linked already");
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn a_picked_phone_that_cant_be_linked_says_why() {
+        let says = |change: &dyn Fn(&FakePhone)| {
+            let (aoa, phone) = rig("normal", true);
+            change(&phone);
+            let why = aoa.link_now("s", Purpose::Pair, wanted()).unwrap_err().refused(|| CableAccess::NoRule);
+            (why, phone.switches.load(Ordering::SeqCst), phone.at())
+        };
+        assert_eq!(says(&|p| p.no_rule.store(true, Ordering::SeqCst)), (CableRefused::NoRule, 0, "normal"));
+        assert_eq!(says(&|p| p.denied.store(true, Ordering::SeqCst)), (CableRefused::Closed, 0, "normal"));
+        assert_eq!(says(&|p| *p.place.lock().unwrap() = "gone"), (CableRefused::Unplugged, 0, "gone"));
+        let (aoa, _) = rig("normal", true);
+        let (tunnels, _) = tunnels_for(&aoa);
+        tunnels.acquire("s", 8080).unwrap();
+        assert!(matches!(aoa.link_now("s", Purpose::Pair, wanted()), Err(Fail::Busy)), "a stream runs over the cable");
+        assert_eq!(Fail::NoRule.refused(|| CableAccess::SeatOnly), CableRefused::SeatOnly);
+    }
+
+    #[test]
+    fn a_picked_phone_that_wasnt_paired_goes_back_and_is_left_alone() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.link_now("s", Purpose::Pair, wanted()).unwrap();
+        aoa.let_go("s");
+        assert_eq!((aoa.linked("s"), phone.at()), (false, "normal"));
+        aoa.reachable(&[]);
+        settle();
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "nobody paired it, so nothing asks it again");
+        aoa.link_now("s", Purpose::Pair, wanted()).unwrap();
+        aoa.remember(["s".to_string()]);
+        aoa.let_go("s");
+        assert!(aoa.linked("s"), "paired meanwhile: it stays");
+    }
+
+    #[test]
+    fn giving_up_on_a_picked_phone_sends_it_back_at_once() {
+        let (aoa, phone) = rig("normal", false);
+        let aoa = aoa.waits(|w| w.picked = Duration::from_secs(30));
+        phone.attaches.store(false, Ordering::SeqCst);
+        let give_up = wanted();
+        let stop = give_up.clone();
+        std::thread::scope(|s| {
+            let picked = s.spawn(|| aoa.link_now("s", Purpose::Pair, stop));
+            wait_for("switched", || phone.at() == "accessory");
+            give_up.store(true, Ordering::SeqCst);
+            let before = Instant::now();
+            assert!(matches!(picked.join().unwrap(), Err(Fail::GivenUp)));
+            assert!(before.elapsed() < Duration::from_secs(5));
+        });
+        assert_eq!(phone.at(), "normal");
     }
 
     #[test]
@@ -926,6 +1384,45 @@ mod tests {
         aoa.offer("s");
         wait_for("linked again", || aoa.linked("s"));
         assert!(phone.resets.load(Ordering::SeqCst) >= 1, "reset, then asked again");
+    }
+
+    #[test]
+    fn a_quick_unplug_and_replug_links_again() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        phone.kill_app();
+        *phone.place.lock().unwrap() = "gone";
+        wait_for("ended", || !aoa.linked("s"));
+        aoa.offer("s");
+        *phone.place.lock().unwrap() = "normal";
+        phone.seat.fetch_add(1, Ordering::SeqCst);
+        phone.app_attached.store(true, Ordering::SeqCst);
+        assert!(aoa.waiting());
+        aoa.offer("s");
+        wait_for("linked again", || aoa.linked("s"));
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_phone_that_lets_go_is_sent_back_and_left_alone_until_unplugged() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.remember(["s".to_string()]);
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        phone.release();
+        wait_for("sent back", || !aoa.linked("s") && phone.at() == "normal");
+        assert!(phone.resets.load(Ordering::SeqCst) >= 1);
+        for _ in 0..5 {
+            aoa.offer("s");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 1);
+        assert!(!aoa.waiting());
+        // Picked by hand on the computer it links again
+        aoa.link_now("s", Purpose::Link, wanted()).unwrap();
+        assert!(aoa.linked("s"));
     }
 
     #[test]
@@ -1138,6 +1635,7 @@ mod tests {
         wait_for("noticed", || !aoa.linked("s"));
         *phone.place.lock().unwrap() = "gone";
         assert!(aoa.reachable(&[]).is_empty());
+        std::thread::sleep(Duration::from_millis(2100));
         *phone.place.lock().unwrap() = "normal";
         phone.seat.fetch_add(1, Ordering::SeqCst);
         phone.app_attached.store(true, Ordering::SeqCst);

@@ -74,7 +74,7 @@
     <string name="remove_all_title">Retirer tous les ordinateurs ?</string>
     <string name="remove_all_message">Aucun d\'eux ne pourra utiliser la caméra de ce téléphone tant que vous ne les aurez pas associés à nouveau.</string>
     <string name="scan_prompt">Pointez la caméra vers le code d\'association sur votre ordinateur</string>
-    <string name="scan_download_link">Ce code télécharge l\'application. Le code d\'association se trouve sur l\'ordinateur, dans « Ajouter une source », sous « Téléphone avec Telescope ».</string>
+    <string name="scan_download_link">Ce code télécharge l\'application. Celui pour l\'association se trouve sur l\'ordinateur, dans Ajouter une source, Android, Application Telescope.</string>
     <string name="scan_not_pairing_code">Ce n\'est pas un code d\'association Telescope.</string>
     <string name="scan_other_version">Ce code provient d\'une version différente de Telescope. Mettez à jour l\'application sur votre ordinateur et cette application vers la même version, puis réessayez.</string>
     <string name="default_computer_name">Ordinateur</string>
@@ -200,6 +200,7 @@
     <string name="notif_camera_off">Caméra éteinte</string>
     <string name="notif_waiting">En attente de votre ordinateur</string>
     <string name="notif_usb_link">Liaison établie avec votre ordinateur par USB</string>
+    <string name="notif_usb_files">Utiliser l\'USB pour les fichiers</string>
     <string name="notif_stop_waiting">Arrêter d\'attendre</string>
     <string name="computer_version_title">Connexion à l\'ordinateur</string>
     <string name="computer_version_different">%1$s et ce téléphone utilisent des versions différentes de l\'application (%2$s et %3$s).</string>

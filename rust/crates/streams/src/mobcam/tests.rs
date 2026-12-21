@@ -4,18 +4,20 @@ use super::fake_phone;
 use crate::usbmux::fake::{self, usb_phone, Phone};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::{mpsc, Arc};
 use std::thread;
 use telescope_core::media::{DecodeOptions, FeedEnd, FrameReader, Media};
 
 /// A source whose one iPhone's cable leads to `port` on this computer.
 fn source(port: u16) -> MobcamSource {
-    let mux = fake::start(vec![usb_phone(1)], move |socket| fake::proxy(socket, port));
-    MobcamSource::new(mux.daemon.clone())
+    source_at(Arc::new(AtomicU16::new(port)))
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+/// Like `source`, with a port that can change when the phone comes back on another one.
+fn source_at(port: Arc<AtomicU16>) -> MobcamSource {
+    let mux = fake::start(vec![usb_phone(1)], move |socket| fake::proxy(socket, port.load(Ordering::SeqCst)));
+    MobcamSource::new(mux.daemon.clone())
 }
 
 /// What the stream's worker does: asks the source for a feed until a phone answers, and decodes it.
@@ -66,10 +68,9 @@ fn pictures(reader: &mut dyn FrameReader, count: usize, expected: (u32, u32)) {
 #[test]
 fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     let Some(video) = Video::encode(320, 240) else { return };
-    let port = free_port();
-    let source = source(port);
-
-    let phone = FakePhone::start(port, video.clone());
+    let phone = FakePhone::start(video.clone());
+    let port = Arc::new(AtomicU16::new(phone.port));
+    let source = source_at(port.clone());
     let mut reader = open(&source);
     pictures(&mut *reader, 45, (320, 240));
 
@@ -84,7 +85,9 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     };
     assert!(matches!(end, FeedEnd::Error(_) | FeedEnd::Closed), "{end:?}");
 
-    let phone = FakePhone::start(port, video);
+    // The phone comes back on whichever port is free, which the cable follows
+    let phone = FakePhone::start(video);
+    port.store(phone.port, Ordering::SeqCst);
     let mut reader = open(&source);
     pictures(&mut *reader, 45, (320, 240));
 
@@ -109,9 +112,8 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
 #[test]
 fn a_new_video_config_mid_stream_changes_the_picture_size() {
     let (Some(first), Some(second)) = (Video::encode(320, 240), Video::encode(480, 270)) else { return };
-    let port = free_port();
-    let phone = FakePhone::start(port, first);
-    let mut reader = open(&source(port));
+    let phone = FakePhone::start(first);
+    let mut reader = open(&source(phone.port));
     pictures(&mut *reader, 5, (320, 240));
     *phone.video.lock().unwrap() = second;
     guarded(&mut *reader, |reader| {
@@ -276,9 +278,8 @@ fn bunched_up(clock_us: u64) {
 #[test]
 fn a_picture_comes_out_of_the_decoder_as_soon_as_it_arrives() {
     let Some(video) = Video::encode(320, 240) else { return };
-    let port = free_port();
-    let _phone = FakePhone::start(port, video);
-    let (codec, mut feed) = source(port).open_feed().unwrap();
+    let phone = FakePhone::start(video);
+    let (codec, mut feed) = source(phone.port).open_feed().unwrap();
     let mut decoder = telescope_media::FfmpegMedia.decoder(codec, &DecodeOptions::default()).unwrap();
     for number in 1..=15 {
         let packet = feed.read().unwrap();

@@ -82,8 +82,10 @@ impl MobcamPlugin {
         sources.extend(self.added.dev.map(|()| cabled(SOURCE_ID)));
         SourceKindOffer {
             id: KIND.into(),
-            title: tr("iPhone with Moblin"),
-            sub: tr("The Moblin app over a USB cable"),
+            title: "Moblin".into(),
+            sub: tr("Over USB"),
+            systems: vec!["ios".into()],
+            source: String::new(),
             icon: "video".into(),
             how_to: tr("Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."),
             card_hint: tr("Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."),

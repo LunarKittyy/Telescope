@@ -74,7 +74,7 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
-    <string name="scan_download_link">Este QR code baixa o app. O código de pareamento fica no computador, em Adicionar fonte, Celular com o Telescope.</string>
+    <string name="scan_download_link">Esse código baixa o app. O de parear está no computador, em Adicionar fonte, Android, App do Telescope.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>
@@ -200,6 +200,7 @@
     <string name="notif_camera_off">Câmera desligada</string>
     <string name="notif_waiting">Aguardando seu computador</string>
     <string name="notif_usb_link">Conectado ao seu computador por USB</string>
+    <string name="notif_usb_files">Usar USB para arquivos</string>
     <string name="notif_stop_waiting">Parar de aguardar</string>
     <string name="computer_version_title">Conexão com o computador</string>
     <string name="computer_version_different">%1$s e este celular têm versões diferentes do app (%2$s e %3$s).</string>

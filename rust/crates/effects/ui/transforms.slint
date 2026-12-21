@@ -66,6 +66,7 @@ export component TransformsCard inherits Card {
     in property <int> rotation: 0;
     // 0 off, 1 flip upside down, 2 any way
     in property <int> auto-rotate: 1;
+    in property <bool> phone-picked: true;
     in property <float> zoom: 1;
     in property <float> zoom-min: 1;
     in property <float> zoom-default: 1;
@@ -154,46 +155,51 @@ export component TransformsCard inherits Card {
             }
         }
     }
-    RailRow {
-        icon: Icons.rotate;
-        label: @tr("Rotation");
-        hue: root.hue;
-        enabled: active;
-        changed: rotation != 0;
-        Segmented {
-            hue: root.hue;
-            items: ["0\u{b0}", "90\u{b0}", "180\u{b0}", "270\u{b0}"];
-            disabled: [!active, !active, !active, !active];
-            has-icons: [false, false, false, false];
-            icons: [Icons.colour, Icons.colour, Icons.colour, Icons.colour];
+    UnfoldGroup {
+        RailRow {
+            icon: Icons.rotate;
             label: @tr("Rotation");
-            tips: [@tr("Rotation"), @tr("Rotation"), @tr("Rotation"), @tr("Rotation")];
-            shortcut: "transforms.rotation";
-            setting: "transforms.rotation";
-            current: rotation;
-            picked(i) => { root.rotation-picked(i); }
-        }
-    }
-    RailRow {
-        icon: Icons.auto-rotate;
-        label: @tr("Auto-rotate");
-        hue: root.hue;
-        enabled: active;
-        changed: auto-rotate != 1;
-        Segmented {
             hue: root.hue;
-            items: [@tr("Off"), @tr("Flip upside down"), @tr("Any way")];
-            disabled: [!active, !active, !active];
-            has-icons: [false, false, false];
-            icons: [Icons.colour, Icons.colour, Icons.colour];
-            label: @tr("Auto-rotate");
-            tips: [@tr("Auto-rotate"), @tr("Auto-rotate"), @tr("Auto-rotate")];
-            tip-details: [@tr("Keep the picture as it is when the phone is turned."),
-                          @tr("Turn the picture over when the phone is turned upside down."),
-                          @tr("Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens.")];
-            setting: "transforms.auto_rotate";
-            current: auto-rotate;
-            picked(i) => { root.auto-rotate-picked(i); }
+            enabled: active;
+            changed: rotation != 0;
+            Segmented {
+                hue: root.hue;
+                items: ["0\u{b0}", "90\u{b0}", "180\u{b0}", "270\u{b0}"];
+                disabled: [!active, !active, !active, !active];
+                has-icons: [false, false, false, false];
+                icons: [Icons.colour, Icons.colour, Icons.colour, Icons.colour];
+                label: @tr("Rotation");
+                tips: [@tr("Rotation"), @tr("Rotation"), @tr("Rotation"), @tr("Rotation")];
+                shortcut: "transforms.rotation";
+                setting: "transforms.rotation";
+                current: rotation;
+                picked(i) => { root.rotation-picked(i); }
+            }
+        }
+        Unfolding {
+            open: phone-picked;
+            RailRow {
+                icon: Icons.auto-rotate;
+                label: @tr("Auto-rotate");
+                hue: root.hue;
+                enabled: active;
+                changed: auto-rotate != 1;
+                Segmented {
+                    hue: root.hue;
+                    items: [@tr("Off"), @tr("Flip upside down"), @tr("Any way")];
+                    disabled: [!active, !active, !active];
+                    has-icons: [false, false, false];
+                    icons: [Icons.colour, Icons.colour, Icons.colour];
+                    label: @tr("Auto-rotate");
+                    tips: [@tr("Auto-rotate"), @tr("Auto-rotate"), @tr("Auto-rotate")];
+                    tip-details: [@tr("Keep the picture as it is when the phone is turned."),
+                                  @tr("Turn the picture over when the phone is turned upside down."),
+                                  @tr("Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens.")];
+                    setting: "transforms.auto_rotate";
+                    current: auto-rotate;
+                    picked(i) => { root.auto-rotate-picked(i); }
+                }
+            }
         }
     }
     RailRow {

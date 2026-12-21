@@ -107,6 +107,10 @@ msgstr "En modifierartangent kan inte vara ett kortkommando på egen hand. Lägg
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "Ett nyare Telescope är redan installerat. Den här kopian lämnas oförändrad. Öppna det installerade Telescope från Start-menyn."
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr ""
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "En telefon nådde gränsen för sitt ISO-omfång eller så har de två telefonerna ingen gemensam slutartid. Matchningen är så nära det gick att komma."
 
@@ -227,6 +231,10 @@ msgstr "Lägg till, byt namn på, dölj eller ta bort dina källor."
 msgid "Added"
 msgstr "Tillagda"
 
+#, python-brace-format
+msgid "Added as {name}"
+msgstr ""
+
 msgid "Added plugins"
 msgstr "Tillagda tillägg"
 
@@ -341,9 +349,6 @@ msgstr "En app använder kameran"
 msgid "An app is using the camera or the mic is live"
 msgstr "En app använder kameran, eller mikrofonen är igång"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr "En app eller kamera över RTSP, SRT eller RTMP"
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "En valfri mindre rad under ditt namn, som din roll."
 
@@ -413,6 +418,9 @@ msgstr "Alla enheter med en webbläsare"
 
 msgid "Any way"
 msgstr "Åt alla håll"
+
+msgid "Anything with a browser"
+msgstr ""
 
 msgid "Aperture"
 msgstr "Bländare"
@@ -1287,6 +1295,10 @@ msgstr "Kunde inte söka efter uppdateringar."
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "Kunde inte söka efter uppdateringar. Kontrollera internetanslutningen."
 
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "Couldn't copy adb from there."
 msgstr "Kunde inte kopiera adb därifrån."
 
@@ -1339,6 +1351,10 @@ msgstr "Kunde inte nå telefonen. Öppna Telescope på den och försök igen."
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Kunde inte nå vb-audio.com. Kontrollera internetanslutningen och försök igen."
+
+#, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't reach {phone}."
@@ -2191,6 +2207,9 @@ msgstr "Inramning efter ansikte"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "Frigör cirka {mb} MB. Om du slår på ett valfritt tillägg laddas filerna ner igen."
 
+msgid "From now on it connects when you plug it in."
+msgstr ""
+
 msgid "From the camera"
 msgstr "Från kameran"
 
@@ -2605,6 +2624,15 @@ msgstr "Hur begäran skickas"
 msgid "How thick the border is."
 msgstr "Hur tjock ramen är."
 
+msgid "How to fix it"
+msgstr "Så här åtgärdar du det"
+
+msgid "How to get past Secure Boot"
+msgstr "Så kringgår du Secure Boot"
+
+msgid "How to turn on USB debugging"
+msgstr "Så slår du på USB-felsökning"
+
 msgid "How wide the picture is compared to its height."
 msgstr "Hur bred bilden är i förhållande till höjden."
 
@@ -2623,6 +2651,9 @@ msgstr "ISO"
 #, python-brace-format
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
+
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
+msgstr ""
 
 msgid "Image"
 msgstr "Bildbehandling"
@@ -2795,6 +2826,12 @@ msgstr "JPEG-kvalitet ställs in av kameran"
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "Bedöm fokus, exponering, inramning och en rak horisont med fokuspeaking, sebror, falska färger, scoper, inramningsguider och ett vattenpass på förhandsvisningen."
+
+msgid "Just one more step"
+msgstr ""
+
+msgid "Just the cable, no USB debugging"
+msgstr ""
 
 msgid "Keep loud sounds from clipping"
 msgstr "Förhindra att starka ljud klipper"
@@ -3032,6 +3069,9 @@ msgstr "Linjer som hjälper till att rama in bilden."
 msgid "Link"
 msgstr "Länk"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr ""
+
 msgid "Listed every setting"
 msgstr "Listade alla inställningar"
 
@@ -3118,6 +3158,9 @@ msgstr "Sök efter en ny version av Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Sök efter en ny version en gång om dagen"
+
+msgid "Looking for phones…"
+msgstr ""
 
 msgid "Looks fine"
 msgstr "Ser bra ut"
@@ -3533,6 +3576,12 @@ msgstr "Ingen åtgärd som heter {action}. telescope --list-actions listar dem."
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "Inget svar från telefonen på ett tag, väntar fortfarande... ({seconds}s)"
 
+msgid "No app needed, over Wi-Fi"
+msgstr ""
+
+msgid "No app needed, with USB debugging"
+msgstr ""
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "Ingen app har använt kameran på {time}."
@@ -3578,8 +3627,8 @@ msgstr "Ingen mikrofon: {problem}"
 msgid "No phone"
 msgstr "Ingen telefon"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "Ingen telefon hittades via USB. Koppla in den och tillåt USB-felsökning när telefonen frågar."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Inget foto togs medan en del av bilden är dold."
@@ -3748,6 +3797,9 @@ msgstr "Inget matchar “{text}”. Prova med färre ord eller beskriv vad den g
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Inget behöver ändras. Autos tidigare ändringar togs bort."
 
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+msgstr ""
+
 msgid "Nothing to remove"
 msgstr "Inget att ta bort"
 
@@ -3886,6 +3938,9 @@ msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrof
 msgid "Only needed when the status isn't Ready."
 msgstr "Behövs bara när statusen inte är Redo."
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "Används bara när exponeringen är automatisk."
 
@@ -3928,6 +3983,10 @@ msgstr "Öppna Telescope på telefonen för att se manuset."
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "Öppna Telescope på {phone} och ha appen framme på skärmen. Telefonen måste vara på samma nätverk som den här datorn, eller ansluten med en USB-kabel."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "Öppna Telescope när jag loggar in"
@@ -3998,8 +4057,8 @@ msgstr "Öppna skylten i en webbläsare på en surfplatta, en telefon eller en a
 msgid "Option"
 msgstr "Alternativ"
 
-msgid "Or plug the phone in over USB."
-msgstr "Eller anslut telefonen via USB."
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Andra appar ser Telescope som en webbkamera via den här drivrutinen. Att installera den kräver administratörsbehörighet."
@@ -4010,6 +4069,15 @@ msgstr "Markera delarna av bilden som är i fokus."
 #, python-brace-format
 msgid "Outputting on {camera}."
 msgstr "Matar ut på {camera}."
+
+msgid "Over USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB"
+msgstr ""
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr ""
 
 msgid "Over time"
 msgstr "Över tid"
@@ -4043,6 +4111,9 @@ msgstr "Parkopplad."
 
 msgid "Pairing code"
 msgstr "Parkopplingskod"
+
+msgid "Pairing doesn't work?"
+msgstr "Parkopplingen fungerar inte?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Parkoppling av telefoner, val av enhet och anslutning till en telefon via Wi-Fi eller USB."
@@ -4155,6 +4226,9 @@ msgstr "Telefonmikrofon"
 msgid "Phone only"
 msgstr "Bara telefon"
 
+msgid "Phone or tablet"
+msgstr ""
+
 msgid "Phone stream required."
 msgstr "Telefonström krävs."
 
@@ -4266,6 +4340,9 @@ msgstr "Välj vilken av telefonens kameror som ska strömmas."
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Välj vilken telefon som får appen när fler än en är ansluten"
 
+msgid "Pick your phone."
+msgstr ""
+
 msgid "Picked"
 msgstr "Vald"
 
@@ -4326,11 +4403,17 @@ msgstr "Koppla in iPhonen. Om den redan är inkopplad, kontrollera att usbmuxd �
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "Koppla in iPhonen. Skapa en Mobcam-ström i Moblin, ställ in videokodeken på H.264/AVC och tryck på Go live."
 
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
+
 msgid "Plug it in again to add it"
 msgstr "Koppla in den igen för att lägga till den"
 
 msgid "Plug it in, or pick another camera."
 msgstr "Koppla in den, eller välj en annan kamera."
+
+msgid "Plug your phone in and unlock it."
+msgstr ""
 
 msgid "Plugged in"
 msgstr "Inkopplad"
@@ -4528,6 +4611,9 @@ msgstr "RTSP-adress"
 
 msgid "RTSP camera"
 msgstr "RTSP-kamera"
+
+msgid "RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Radie"
@@ -5047,8 +5133,8 @@ msgstr "Skanna koden med en telefon eller skriv in länken i headsetets webbläs
 msgid "Scan to download"
 msgstr "Skanna för att ladda ner"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "Skanna med telefonens kamera och öppna Telescope.apk. Android frågar om du vill tillåta installation från webbläsaren. Om Play Protect varnar för en okänd app trycker du på Mer information och sedan på Installera ändå. Installera via USB hoppar över det mesta av det här."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -5099,14 +5185,14 @@ msgstr "Secure Boot blockerade den virtuella kameran eftersom den här datorn in
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr "Secure Boot blockerade den virtuella kameran eftersom den här datorn inte litar på nyckeln som dess modul är signerad med. Avsnittet Secure Boot i dokumentationen har stegen för att registrera nyckeln."
 
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr "Secure Boot litar ännu inte på nyckeln som v4l2loopback är signerad med. Registrera nyckeln och starta sedan om."
+
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Kör det här, välj ett lösenord, starta om och välj Enroll MOK på den blå skärmen."
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Avsnittet Secure Boot i dokumentationen har stegen för att registrera den."
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr "Secure Boot laddar bara signerade moduler, och v4l2loopback är inte signerad. Slå på modulsignering för DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Se siffror om strömmen medan den körs: bildrutor in och ut, tappade bildrutor och varför, anslutningen och bithastigheten, hur lång tid varje steg tar och vad appen använder."
@@ -6228,8 +6314,8 @@ msgstr "Vill du slå på {plugin}?"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Stäng av de valfria inbyggda tilläggen och slå på resten."
 
-msgid "Switch to Automatic"
-msgstr "Byt till Automatiskt"
+msgid "Switch to Auto"
+msgstr "Byt till Auto"
 
 msgid "Switch to Dynamic"
 msgstr "Byt till Dynamisk"
@@ -6396,9 +6482,18 @@ msgstr "Telescope - Kunde inte spara"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Videoförhandsvisning"
 
+msgid "Telescope app"
+msgstr ""
+
+msgid "Telescope app over USB"
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope kan ladda ner adb från Google (cirka {size}) och spara det för din användare. adb är Googles programvara och deras Android SDK-licens gäller (<a href=\"{url}\">läs den här</a>).<br><br>Wi-Fi fungerar utan adb."
+
+msgid "Telescope can get adb from Google for you."
+msgstr ""
 
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope kan använda USB-kabeln utan adb."
@@ -6488,6 +6583,10 @@ msgstr "Telescope kunde inte skriva nyckeln som --action behöver bredvid sina i
 msgid "Telescope didn't answer in time."
 msgstr "Telescope svarade inte i tid."
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr ""
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope förstod inte begäran. Är det Telescope som körs en äldre version? Uppdatera Telescope för att använda --action."
 
@@ -6530,6 +6629,18 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope på {phone} stängdes innan något svar kom."
 
 #, python-brace-format
+msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "Telescope ran into a problem while starting and has to close.\n"
 "\n"
@@ -6557,6 +6668,9 @@ msgstr "Telescope avvisade begäran eftersom den inte kom från den här använd
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope startade med standardinställningarna och parkopplade telefoner måste parkopplas igen."
 
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope slutade strömma"
 
@@ -6571,6 +6685,10 @@ msgstr "Telescope installerades men dess mapp fanns inte där den förväntades.
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescope installerades för hela systemet, så uppdatera det på samma sätt som du installerade det, till exempel via din pakethanterare."
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr ""
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6665,14 +6783,8 @@ msgstr "AI:n har inte ändrat något."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kortet Kamera har telefonens egen skärpning och brusreducering. Att använda båda ser sämre ut."
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr "LensLink-kameraappen via Wi-Fi eller USB"
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "Linux-delen som ger den virtuella kameran"
-
-msgid "The Moblin app over a USB cable"
-msgstr "Moblin-appen via USB-kabel"
 
 msgid "The On Air webhook failed"
 msgstr "On Air-webhooken misslyckades"
@@ -6832,8 +6944,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "Datorn är för långsam för effekterna som används."
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "Anslutningen är inställd på Bara USB: {why}. Byt till Automatiskt för att använda Wi-Fi i stället."
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr "Anslutningen är bara inställd på USB: {why}. Byt till Auto för att använda Wi-Fi i stället."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -7435,6 +7547,14 @@ msgstr "Den här datorn"
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr "Den här datorn låter redan Telescope använda USB-kabeln utan adb. Det finns inget att ställa in."
 
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Den här datorn kunde inte upprätta videoanslutningen."
 
@@ -7515,8 +7635,8 @@ msgstr "Det här objektivet tar ett foto i taget"
 msgid "This mode sets its own exposure"
 msgstr "Det här läget ställer in sin egen exponering"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr "Det här kräver adb. Installera Androids plattformsverktyg, eller hämta adb via Lägg till en källa på Windows."
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7623,6 +7743,9 @@ msgstr "Tajming"
 
 msgid "Tint"
 msgstr "Färgton"
+
+msgid "To pair over USB, click Back and pick Telescope app over USB."
+msgstr ""
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -7822,9 +7945,6 @@ msgstr "USB kräver adb, som Lägg till en källa kan hämta."
 msgid "USB not available"
 msgstr "USB inte tillgängligt"
 
-msgid "USB only"
-msgstr "Bara USB"
-
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
 
@@ -7869,6 +7989,10 @@ msgstr "Laddar ur..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr "Laddar ur de virtuella kamerorna och tar bort filerna som laddar dem vid uppstart samt USB-länken."
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Upplåst"
@@ -8000,6 +8124,9 @@ msgstr "Använd min egen adb…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "Använd webbläsarens mikrofon på den här datorn under strömning. Appar visar den som “{name}”."
 
+msgid "Use the cable"
+msgstr ""
+
 msgid "Use the camera's own ISO."
 msgstr "Använd kamerans egna ISO."
 
@@ -8021,6 +8148,10 @@ msgstr "Använd storleken jag valde"
 
 msgid "Use zoom"
 msgstr "Använd zoom"
+
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr ""
 
 msgid "Using adb"
 msgstr "Använder adb"
@@ -8183,6 +8314,9 @@ msgstr "Väntar på telefonens kamera... ({seconds}s)"
 msgid "Waiting for the picture"
 msgstr "Väntar på bilden"
 
+msgid "Waiting for your password…"
+msgstr ""
+
 #, python-brace-format
 msgid "Waiting for {name}"
 msgstr "Väntar på {name}"
@@ -8236,6 +8370,9 @@ msgstr "Vad som skickas när skylten tänds eller släcks."
 
 msgid "What the shortcut does"
 msgstr "Vad kortkommandot gör"
+
+msgid "What to install on your distro"
+msgstr "Vad du ska installera på din distribution"
 
 msgid "What your phones call this computer."
 msgstr "Vad dina telefoner kallar den här datorn."
@@ -8325,9 +8462,6 @@ msgstr "Vitbalans"
 msgid "White balance mode"
 msgstr "Vitbalansläge"
 
-msgid "Wi-Fi only"
-msgstr "Bara Wi-Fi"
-
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi eller nätverk"
 
@@ -8379,6 +8513,9 @@ msgstr "Svep"
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Med Väntebild avstängd i Tillägg blir hela bilden oskarp i stället."
+
+msgid "With a free app or the browser"
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Utan Spout-fångst finns inte Spout-sändarna i källistan och kortet Spout-fångst försvinner också."
@@ -8565,6 +8702,9 @@ msgstr "Ditt lösenord behövs."
 msgid "Your password is required."
 msgstr "Ditt lösenord krävs."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Dina inställningar kunde inte läsas"
 
@@ -8633,6 +8773,10 @@ msgstr "adb kunde inte öppna en anslutning till telefonen. Koppla ur den, koppl
 
 msgid "adb install failed"
 msgstr "adb install misslyckades"
+
+#, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
@@ -8876,6 +9020,9 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "maskinvaruacceleration hårdvaruacceleration gpu grafikkort nvidia cuda amd intel vaapi d3d11 avkoda avkodning h264 snabbare cpu processor bärbar dator laptop 4k hw accel graphics card decode decoding h.264 va-api"
 
+msgid "iPhone and iPad"
+msgstr ""
+
 msgid "iPhone with LensLink"
 msgstr "iPhone med LensLink"
 
@@ -8988,6 +9135,9 @@ msgstr "neutral"
 
 msgid "next"
 msgstr "nästa"
+
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr ""
 
 msgid "no phone plugged in over USB"
 msgstr "ingen telefon är inkopplad via USB"
@@ -9592,12 +9742,20 @@ msgid "{phone} battery is at {level}%."
 msgstr "Batteriet i {phone} är på {level} %."
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} declined."
 msgstr "{phone} nekade."
 
 #, python-brace-format
 msgid "{phone} didn't answer."
 msgstr "{phone} svarade inte."
+
+#, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
@@ -9608,8 +9766,24 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} har Bara lokalt på. Parkoppla via USB eller skanna koden."
 
 #, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone} är på {temp} °C"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9630,6 +9804,10 @@ msgstr "{phone} slutade strömma"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} tar emot nya förfrågningar igen om {seconds} s."
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -9800,6 +9978,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "En AppImage kan inte bytas ut mot Python-versionen. Ladda ner Telescope-linux.tar.gz från utgåvan {version}, packa upp arkivet och kör start.sh i mappen. Python-versionen kräver Python 3.12 eller senare och använder samma inställningsmapp."
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "En app eller kamera över RTSP, SRT eller RTMP"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "En annan app använder webbkameran. Stäng den där så startar den här."
@@ -10681,6 +10862,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Inget ansikte hittades, så det utgick från bakgrunden och ljusstyrkan."
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "Ingen telefon hittades via USB. Koppla in den och tillåt USB-felsökning när telefonen frågar."
+
 #~ msgid "No phone yet"
 #~ msgstr "Ingen telefon än"
 
@@ -10845,6 +11029,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "Eller anslut den via USB."
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "Eller anslut telefonen via USB."
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "Eller koppla in telefonen med en USB-kabel för att parkoppla den via USB."
@@ -11075,6 +11262,9 @@ msgstr "∞"
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Skanna den här med telefonens kameraapp för att ladda ner Telescope.apk och öppna den sedan för att installera. Det är en nedladdningslänk, inte parkopplingskoden."
 
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "Skanna med telefonens kamera och öppna Telescope.apk. Android frågar om du vill tillåta installation från webbläsaren. Om Play Protect varnar för en okänd app trycker du på Mer information och sedan på Installera ändå. Installera via USB hoppar över det mesta av det här."
+
 #~ msgid "Scroll notes"
 #~ msgstr "Rulla anteckningar"
 
@@ -11083,6 +11273,12 @@ msgstr "∞"
 
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "Sök: tysta, zoom, exponering, förinställning…"
+
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Avsnittet Secure Boot i dokumentationen har stegen för att registrera den."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
 
 #~ msgid "Send notes"
 #~ msgstr "Skicka anteckningar"
@@ -11340,6 +11536,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "Stäng av färgsättningen för att se kamerans egna färger"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "Byt till Automatiskt"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Växla till den främre kameran för att ha telefonens skärm vänd mot dig."
 
@@ -11468,6 +11667,12 @@ msgstr "∞"
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "Det misslyckades. Detaljerna får du med Kopiera diagnostik."
 
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "LensLink-kameraappen via Wi-Fi eller USB"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "Moblin-appen via USB-kabel"
+
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "On Air-webhooken gick inte fram"
 
@@ -11493,6 +11698,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "Kodeken: hur telefonen komprimerar bilden innan den skickas."
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "Anslutningen är inställd på Bara USB: {why}. Byt till Automatiskt för att använda Wi-Fi i stället."
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "Standardbilden visas. Välj en annan."
@@ -11732,6 +11941,9 @@ msgstr "∞"
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Det här objektivet har ingen optisk stabilisering"
 
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "Det här kräver adb. Installera Androids plattformsverktyg, eller hämta adb via Lägg till en källa på Windows."
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "Appen på den här telefonen är för gammal för Dynamisk och använder Auto tills den uppdateras."
 
@@ -11773,6 +11985,9 @@ msgstr "∞"
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB behöver adb, som Lägg till telefon kan hämta."
+
+#~ msgid "USB only"
+#~ msgstr "Bara USB"
 
 #~ msgid "Unzipped copy"
 #~ msgstr "Uppackad kopia"
@@ -11893,6 +12108,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "Vilken telefon du strömmar från"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "Bara Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "Vidga bilden för något i handen"

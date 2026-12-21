@@ -310,6 +310,15 @@ class AccessorySessionTest {
     }
 
     @Test
+    fun `the app comes up only for a computer that wants to pair`() {
+        assertTrue(AccessoryLink.wantsPairing("pairing with a computer"))
+        assertTrue(!AccessoryLink.wantsPairing("Telescope USB link"))
+        assertTrue(!AccessoryLink.wantsPairing(null))
+        val desktop = java.io.File("../../rust/crates/link/src/aoa/mod.rs").readText()
+        assertTrue(desktop.contains("\"${AccessoryLink.PAIRING}\""), "the desktop names it the same")
+    }
+
+    @Test
     fun `the accessory this build answers to is the one its filter names`() {
         for ((dir, buildType) in listOf("main" to "debug", "main" to "release", "dev" to "dev")) {
             val filter = java.io.File("src/$dir/res/xml/accessory_filter.xml").readText()
