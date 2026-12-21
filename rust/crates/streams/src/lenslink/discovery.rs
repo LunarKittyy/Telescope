@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn a_full_watch_drops_new_phones_but_still_updates_known_ones() {
-        let phone = |n: u8| Found { name: format!("p{n}"), address: Ipv4Addr::new(10, 0, 0, n) };
+        let phone = |n: u8| Found { name: format!("p{n}"), address: std::net::Ipv4Addr::new(10, 0, 0, n).into() };
         let mut phones = BTreeMap::new();
         for n in 0..MAX_PHONES {
             assert!(remember(&mut phones, &format!("name{n}"), phone(1)));
