@@ -1872,6 +1872,9 @@ msgstr "1024부터 65535까지의 포트 번호를 입력하세요."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "카메라 주소를 입력하세요(예: rtsp://192.168.1.20:8554/stream)."
 
@@ -2134,6 +2137,9 @@ msgstr "한 사람만 따라가기"
 
 msgid "Follow your body"
 msgstr "전신 따라가기"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "형식"
@@ -2625,6 +2631,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3900,6 +3909,9 @@ msgstr "화면 표시"
 msgid "On the phone"
 msgstr "휴대폰에 표시 중"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "이 컴퓨터"
 
@@ -4079,6 +4091,12 @@ msgstr "페이지"
 msgid "Page failed to start"
 msgstr "페이지 시작 실패"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi로 페어링"
 
@@ -4094,8 +4112,14 @@ msgstr "{phone} 페어링"
 msgid "Paired with {name}"
 msgstr "{name}과(와) 페어링됨"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "페어링됨."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "페어링 코드"
@@ -6479,6 +6503,9 @@ msgstr "Telescope가 Google에서 adb를 가져올 수 있어요."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope가 adb 없이 USB 케이블을 쓸 수 있어요."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어요(두 휴대폰 모두 최신 휴대폰 앱이 필요해요). 각 스트림의 최신 화면이 사용돼요."
 
@@ -6811,6 +6838,9 @@ msgstr "작업에 실패했어요. 자세한 내용은 진단 정보 복사에�
 msgid "The address has to start with http:// or https://"
 msgstr "주소는 http:// 또는 https://로 시작해야 해요"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "링크가 사용하는 이 컴퓨터의 주소예요."
 
@@ -6901,6 +6931,9 @@ msgstr ""
 "iPhone: '세부사항 보기'를 탭한 다음 '이 웹사이트 방문'을 탭하세요.\n"
 "Chrome: '고급'을 탭한 다음 '계속 진행'을 탭하세요.\n"
 "화면을 켠 채로 페이지를 계속 열어두세요."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "코덱은 휴대폰이 화면을 전송하기 전에 압축하는 방식이에요."
@@ -8613,6 +8646,9 @@ msgstr "재부팅 후에도 커널 모듈이 로드되도록 /etc/modprobe.d/ �
 msgid "Writing"
 msgstr "글씨"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} 및 {second} 작성됨"
@@ -8748,6 +8784,9 @@ msgstr "adb android 디버그 브리지 usb 페어링 다운로드 받기 platfo
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb가 휴대폰과의 연결을 열 수 없었어요. 케이블을 분리했다가 다시 연결한 후 시도해 보세요."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb 설치 실패"

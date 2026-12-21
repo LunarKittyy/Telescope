@@ -1874,6 +1874,9 @@ msgstr "Ange ett portnummer från 1024 till 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Ange först en adress som börjar med http:// eller https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Ange kamerans adress, till exempel rtsp://192.168.1.20:8554/stream."
 
@@ -2136,6 +2139,9 @@ msgstr "Följ en person"
 
 msgid "Follow your body"
 msgstr "Följ din kropp"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Format"
@@ -2627,6 +2633,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3908,6 +3917,9 @@ msgstr "På skärmen"
 msgid "On the phone"
 msgstr "På telefonen"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "På den här datorn"
 
@@ -4087,6 +4099,12 @@ msgstr "Sida"
 msgid "Page failed to start"
 msgstr "Sidan kunde inte starta"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Parkoppla via Wi-Fi"
 
@@ -4102,8 +4120,14 @@ msgstr "Parkoppla {phone}"
 msgid "Paired with {name}"
 msgstr "Parkopplad med {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Parkopplad."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Parkopplingskod"
@@ -6494,6 +6518,9 @@ msgstr ""
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope kan använda USB-kabeln utan adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope kan inte matcha bilderna efter när de togs (båda telefonerna behöver den nyare telefonappen). Den senaste av varje används."
 
@@ -6827,6 +6854,9 @@ msgstr "Åtgärden misslyckades. Kopiera diagnostik innehåller detaljerna."
 msgid "The address has to start with http:// or https://"
 msgstr "Adressen måste börja med http:// eller https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Adressen till den här datorn som länken använder."
 
@@ -6917,6 +6947,9 @@ msgstr ""
 "iPhone: tryck på Visa detaljer och sedan på besöka den här webbplatsen.\n"
 "Chrome: tryck på Avancerat och sedan på Fortsätt.\n"
 "Låt sidan vara öppen med skärmen på."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Kodeken är hur telefonen komprimerar bilden innan den skickas."
@@ -8630,6 +8663,9 @@ msgstr "Skriv inställningen till /etc/modprobe.d/ och /etc/modules-load.d/ så 
 msgid "Writing"
 msgstr "Text"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Skrev {first} och {second}"
@@ -8766,6 +8802,9 @@ msgstr "adb android debug bridge usb parkoppling ladda ned hämta skaffa platfor
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb kunde inte öppna en anslutning till telefonen. Koppla ur den, koppla in den igen och försök igen."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb install misslyckades"

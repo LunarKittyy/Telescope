@@ -72,6 +72,14 @@ pub struct SourceKindOffer {
     pub field_label: String,
     #[serde(default)]
     pub placeholder: String,
+    /// A second field under the address, for a code. The label and what it shows while empty; "" for none. Its Add button says action_label
+    /// ("" for Add) and the step sends "<address> <code>" as the address.
+    #[serde(default)]
+    pub code_label: String,
+    #[serde(default)]
+    pub code_placeholder: String,
+    #[serde(default)]
+    pub action_label: String,
     /// Its sources now, each with the dim line under its name in Sources.
     #[serde(default)]
     pub sources: Vec<KindSource>,

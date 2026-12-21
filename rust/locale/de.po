@@ -1875,6 +1875,9 @@ msgstr "Gib eine Portnummer von 1024 bis 65535 ein."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Gib zuerst eine Adresse ein, die mit http:// oder https:// beginnt."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Gib die Adresse der Kamera ein, zum Beispiel rtsp://192.168.1.20:8554/stream."
 
@@ -2137,6 +2140,9 @@ msgstr "Eine Person verfolgen"
 
 msgid "Follow your body"
 msgstr "Deinem Körper folgen"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Format"
@@ -2628,6 +2634,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3909,6 +3918,9 @@ msgstr "Auf dem Bildschirm"
 msgid "On the phone"
 msgstr "Auf dem Smartphone"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "Auf diesem Computer"
 
@@ -4088,6 +4100,12 @@ msgstr "Seite"
 msgid "Page failed to start"
 msgstr "Seite konnte nicht gestartet werden"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Über Wi-Fi koppeln"
 
@@ -4103,8 +4121,14 @@ msgstr "{phone} koppeln"
 msgid "Paired with {name}"
 msgstr "Mit {name} gekoppelt"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Gekoppelt."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Kopplungscode"
@@ -6495,6 +6519,9 @@ msgstr "Telescope kann adb für dich von Google holen."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope kann das USB-Kabel ohne adb nutzen."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope kann die Bilder nicht anhand ihres Aufnahmezeitpunkts abgleichen (beide Smartphones benötigen die neuere Smartphone-App). Es wird jeweils das neueste Bild verwendet."
 
@@ -6828,6 +6855,9 @@ msgstr "Die Aktion ist fehlgeschlagen. Diagnosedaten kopieren enthält die Detai
 msgid "The address has to start with http:// or https://"
 msgstr "Die Adresse muss mit http:// oder https:// beginnen"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Die Adresse dieses Computers, die der Link verwendet."
 
@@ -6918,6 +6948,9 @@ msgstr ""
 "iPhone: Tippe auf „Details einblenden“, dann auf „diese Website besuchen“.\n"
 "Chrome: Tippe auf „Erweitert“, dann auf „Weiter“.\n"
 "Lass die Seite bei eingeschaltetem Bildschirm geöffnet."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Der Codec bestimmt, wie das Smartphone das Bild vor dem Senden komprimiert."
@@ -8631,6 +8664,9 @@ msgstr "Die Einstellung nach /etc/modprobe.d/ und /etc/modules-load.d/ schreiben
 msgid "Writing"
 msgstr "Schrift"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} und {second} geschrieben"
@@ -8767,6 +8803,9 @@ msgstr "adb android debug bridge usb kopplung herunterladen holen platform-tools
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb konnte keine Verbindung zum Smartphone herstellen. Ziehe es ab, schließe es wieder an und versuche es erneut."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb-Installation fehlgeschlagen"

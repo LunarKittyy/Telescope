@@ -1872,6 +1872,9 @@ msgstr "1024から65535までのポート番号を入力してください。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "カメラのアドレスを入力してください。例: rtsp://192.168.1.20:8554/stream。"
 
@@ -2134,6 +2137,9 @@ msgstr "1人を追跡"
 
 msgid "Follow your body"
 msgstr "全身を追跡"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "形式"
@@ -2625,6 +2631,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3900,6 +3909,9 @@ msgstr "画面表示"
 msgid "On the phone"
 msgstr "スマートフォンに表示中"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "このコンピューター"
 
@@ -4079,6 +4091,12 @@ msgstr "ページ"
 msgid "Page failed to start"
 msgstr "ページの起動に失敗しました"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
 
@@ -4094,8 +4112,14 @@ msgstr "{phone}をペアリング"
 msgid "Paired with {name}"
 msgstr "{name}とペアリングしました"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "ペアリング済み。"
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "ペアリング コード"
@@ -6479,6 +6503,9 @@ msgstr "Telescope は Google から adb を取得できます。"
 msgid "Telescope can use the USB cable without adb."
 msgstr "TelescopeはadbなしでUSBケーブルを使えます。"
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
 
@@ -6811,6 +6838,9 @@ msgstr "操作に失敗しました。詳細は「診断情報をコピー」で
 msgid "The address has to start with http:// or https://"
 msgstr "アドレスはhttp://またはhttps://で始まる必要があります"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "リンクが使用するこのコンピューターのアドレスです。"
 
@@ -6901,6 +6931,9 @@ msgstr ""
 "iPhone: 「詳細を表示」をタップし、次に「このWebサイトを閲覧」をタップします。\n"
 "Chrome: 「詳細設定」をタップし、次に「アクセスする」をタップします。\n"
 "画面をオンにしたままページを開き続けてください。"
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "コーデックは、スマートフォンが送信前に画像を圧縮する方法です。"
@@ -8613,6 +8646,9 @@ msgstr "再起動後もモジュールがロードされるよう、/etc/modprob
 msgid "Writing"
 msgstr "文字"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first}と{second}を書き込みました"
@@ -8748,6 +8784,9 @@ msgstr "adb android debug bridge usb ペアリング ダウンロード 取得 p
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adbがスマートフォンへの接続を開けませんでした。一度ケーブルを抜いて差し直し、再試行してください。"
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adbインストールに失敗しました"

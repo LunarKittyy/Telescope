@@ -1875,6 +1875,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "कैमरे का पता डालें, जैसे rtsp://192.168.1.20:8554/stream."
 
@@ -2137,6 +2140,9 @@ msgstr "एक व्यक्ति को फ़ॉलो करें"
 
 msgid "Follow your body"
 msgstr "अपने शरीर को फ़ॉलो करें"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "फ़ॉर्मेट"
@@ -2628,6 +2634,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3909,6 +3918,9 @@ msgstr "स्क्रीन पर"
 msgid "On the phone"
 msgstr "फ़ोन पर है"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "इस कंप्यूटर पर"
 
@@ -4088,6 +4100,12 @@ msgstr "पेज"
 msgid "Page failed to start"
 msgstr "पेज शुरू होने में विफल रहा"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
 
@@ -4103,8 +4121,14 @@ msgstr "{phone} पेयर करें"
 msgid "Paired with {name}"
 msgstr "{name} के साथ पेयर किया गया"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "पेयर किया गया."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "पेयरिंग कोड"
@@ -6495,6 +6519,9 @@ msgstr "Telescope आपके लिए Google से adb ला सकता �
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope adb के बिना USB केबल इस्तेमाल कर सकता है."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "तस्वीरें कब ली गई थीं, इसके आधार पर Telescope उनका मिलान नहीं कर सकता (दोनों फ़ोनों में नया फ़ोन ऐप होना चाहिए). प्रत्येक की सबसे नई तस्वीर का इस्तेमाल किया जाता है."
 
@@ -6828,6 +6855,9 @@ msgstr "कार्रवाई पूरी नहीं हो सकी. ड
 msgid "The address has to start with http:// or https://"
 msgstr "एड्रेस http:// या https:// से शुरू होना चाहिए"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "इस कंप्यूटर का पता जिसका लिंक इस्तेमाल करता है."
 
@@ -6918,6 +6948,9 @@ msgstr ""
 "iPhone: 'विवरण दिखाएं' पर टैप करें, फिर 'यह वेबसाइट देखें' पर.\n"
 "Chrome: 'उन्नत' पर टैप करें, फिर 'आगे बढ़ें' पर.\n"
 "स्क्रीन चालू रखते हुए पेज खुला रखें."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "कोडेक वह तरीका है जिससे फ़ोन तस्वीर भेजने से पहले उसे कंप्रेस करता है."
@@ -8631,6 +8664,9 @@ msgstr "सेटिंग को /etc/modprobe.d/ और /etc/modules-load.d/ �
 msgid "Writing"
 msgstr "लिखावट"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} और {second} लिखे गए"
@@ -8767,6 +8803,9 @@ msgstr "पेयरिंग डाउनलोड केबल adb android deb
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb फ़ोन से कनेक्शन नहीं खोल सका. इसे अनप्लग करें, फिर से लगाएं और फिर कोशिश करें."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb install विफल रहा"

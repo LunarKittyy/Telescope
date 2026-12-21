@@ -1878,6 +1878,9 @@ msgstr "Введи номер порта от 1024 до 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Сначала укажи адрес, начинающийся с http:// или https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Введи адрес камеры, например rtsp://192.168.1.20:8554/stream."
 
@@ -2140,6 +2143,9 @@ msgstr "Следить за одним человеком"
 
 msgid "Follow your body"
 msgstr "Следовать за телом"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Формат"
@@ -2631,6 +2637,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3918,6 +3927,9 @@ msgstr "На экране"
 msgid "On the phone"
 msgstr "На телефоне"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "На этом компьютере"
 
@@ -4097,6 +4109,12 @@ msgstr "Страница"
 msgid "Page failed to start"
 msgstr "Не удалось запустить страницу"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Сопрячь по Wi-Fi"
 
@@ -4112,8 +4130,14 @@ msgstr "Сопрячь {phone}"
 msgid "Paired with {name}"
 msgstr "Сопряжено с {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Сопряжено."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Код сопряжения"
@@ -6511,6 +6535,9 @@ msgstr "Telescope может скачать adb от Google за тебя."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope может работать с USB-кабелем без adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope не может сопоставить картинки по времени съемки (на обоих телефонах нужно обновить приложение). Используются самые свежие кадры с каждого."
 
@@ -6845,6 +6872,9 @@ msgstr "Не удалось выполнить действие. Подробн�
 msgid "The address has to start with http:// or https://"
 msgstr "Адрес должен начинаться с http:// или https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Адрес этого компьютера, используемый в ссылке."
 
@@ -6935,6 +6965,9 @@ msgstr ""
 "iPhone: нажми «Подробнее», затем «посетить этот сайт».\n"
 "Chrome: нажми «Дополнительные», затем «Перейти на сайт».\n"
 "Не закрывай страницу и держи экран включенным."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Кодек определяет, как телефон сжимает картинку перед отправкой."
@@ -8649,6 +8682,9 @@ msgstr "Записать настройку в /etc/modprobe.d/ и /etc/modules-
 msgid "Writing"
 msgstr "Текст"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Записано: {first} и {second}"
@@ -8786,6 +8822,9 @@ msgstr "adb android отладка мост usb сопряжение скача�
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb не удалось установить соединение с телефоном. Отключи его, подключи снова и повтори попытку."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "ошибка adb install"

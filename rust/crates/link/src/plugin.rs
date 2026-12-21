@@ -1649,6 +1649,9 @@ impl ConnectionPlugin {
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
         put("placeholder", choice.map_or_else(|| text(|k| &k.placeholder), |c| json!(c.placeholder)));
+        put("code-label", text(|k| &k.code_label));
+        put("code-placeholder", text(|k| &k.code_placeholder));
+        put("step-action", text(|k| &k.action_label));
         put("field-value", json!(choice.map_or("", |c| c.value.as_str())));
         // The window joins the two halves round what's typed
         let send_to = choice.map_or("", |c| c.send_to.as_str());

@@ -1872,6 +1872,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
@@ -2134,6 +2137,9 @@ msgstr "Ikuti satu orang"
 
 msgid "Follow your body"
 msgstr "Ikuti tubuh Anda"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Format"
@@ -2625,6 +2631,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3900,6 +3909,9 @@ msgstr "Di layar"
 msgid "On the phone"
 msgstr "Di ponsel"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "Di komputer ini"
 
@@ -4079,6 +4091,12 @@ msgstr "Halaman"
 msgid "Page failed to start"
 msgstr "Halaman gagal dimulai"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Sandingkan via Wi-Fi"
 
@@ -4094,8 +4112,14 @@ msgstr "Sandingkan {phone}"
 msgid "Paired with {name}"
 msgstr "Tersanding dengan {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Tersanding."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Kode penyandingan"
@@ -6479,6 +6503,9 @@ msgstr "Telescope bisa mengambil adb dari Google."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope bisa memakai kabel USB tanpa adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope tidak dapat mencocokkan gambar berdasarkan waktu pengambilannya (kedua ponsel memerlukan aplikasi ponsel yang lebih baru). Gambar terbaru dari masing-masing ponsel yang digunakan."
 
@@ -6811,6 +6838,9 @@ msgstr "Tindakan gagal. Salin diagnostik berisi detailnya."
 msgid "The address has to start with http:// or https://"
 msgstr "Alamat harus diawali dengan http:// atau https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Alamat komputer ini yang digunakan oleh tautan."
 
@@ -6901,6 +6931,9 @@ msgstr ""
 "iPhone: ketuk Tampilkan Detail, lalu kunjungi situs web ini.\n"
 "Chrome: ketuk Lanjutan, lalu Lanjutkan.\n"
 "Biarkan halaman tetap terbuka dengan layar aktif."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Codec adalah cara ponsel mengompresi gambar sebelum mengirimkannya."
@@ -8613,6 +8646,9 @@ msgstr "Tulis pengaturan ke /etc/modprobe.d/ dan /etc/modules-load.d/ agar modul
 msgid "Writing"
 msgstr "Tulisan"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Berhasil menulis {first} dan {second}"
@@ -8748,6 +8784,9 @@ msgstr "penyandingan unduh dapatkan kabel sendiri adb android debug bridge usb p
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb tidak dapat membuka koneksi ke ponsel. Cabut kabel, hubungkan kembali, lalu coba lagi."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb install gagal"
