@@ -78,7 +78,7 @@ No. It goes straight from the phone to your computer, over USB or your own netwo
 <details>
 <summary><b>Will it work with Discord / Zoom / Teams / OBS / my browser?</b></summary>
 
-Yes, if it can use a webcam. Telescope is listed there as an ordinary camera and you pick it like any other camera. The exception is Chrome on Linux, [which doesn't list it](https://telescope.webcam/troubleshooting/not-in-camera-list/). Use Firefox or the call's desktop app there.
+Yes, if it can use a webcam. Telescope is listed there as an ordinary camera and you pick it like any other. The exception is Chrome on Linux, [which doesn't list it](https://telescope.webcam/troubleshooting/not-in-camera-list/). Use Firefox or the call's desktop app there.
 </details>
 
 <details>
