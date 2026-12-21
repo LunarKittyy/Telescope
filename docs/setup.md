@@ -92,11 +92,11 @@ sudo dracut --force
 
 ### The USB link without adb (optional)
 
-With a phone on the cable, Telescope can talk to it over USB directly instead of through `adb forward`, which has a lower and steadier delay. It needs a udev rule so your user may open the phone once it's in accessory mode. The rule gives that access only to the person logged in at the computer itself. Over SSH with nobody at the desk, Telescope uses adb. Click **Set up** on the **USB link** row under Virtual camera & phone in Settings, or let the prompt that loads the virtual camera write it too. Both ask for your password once. If neither has happened, Telescope also offers **Set up** in a banner, once, when your paired phone is on the cable. **Remove** takes the rule away again, though a phone that's plugged in keeps access until it's unplugged. **Remove all** (shown while the virtual camera and the rule are both there) removes both at once. The rule and the virtual camera don't depend on each other.
+A phone with USB debugging off can still use the cable. Telescope talks to it over USB directly, through Android's accessory mode, once you've added it with **Telescope app over USB**. A phone with USB debugging on goes through adb instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a udev rule so your user may open the phone once it's in accessory mode. The rule gives that access only to the person logged in at the computer itself. Over SSH with nobody at the desk, only adb works. Click **Set up** on the **USB link** row under Virtual camera & phone in Settings, or let the prompt that loads the virtual camera write it too. Both ask for your password once. If neither has happened, Telescope also offers **Set up** in a banner, once, when your paired phone is on the cable. **Remove** takes the rule away again, though a phone that's plugged in keeps access until it's unplugged. **Remove all** (shown while the virtual camera and the rule are both there) removes both at once. The rule and the virtual camera don't depend on each other.
 
 The row shows **Ready** when Telescope can use the cable, and **Already allowed** when a rule that isn't Telescope's (from your distro, for example) does the job. Hover any other word to see what to do.
 
-Without such a rule Telescope uses adb as before. Telescope's rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
+Without such a rule only phones with USB debugging on can use the cable. Telescope's rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 
 ```
 SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"

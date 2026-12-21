@@ -63,6 +63,11 @@ pub fn devices() -> Vec<Facts> {
     }).collect()
 }
 
+/// Whether the phone has USB debugging on: adb's interface is among its own.
+pub fn debugging(d: &DeviceInfo) -> bool {
+    d.interfaces().any(|i| (i.class(), i.subclass(), i.protocol()) == super::find::ADB)
+}
+
 /// Whether the phone gives this computer its internet over USB, which switching it would cut.
 pub fn tethering(d: &DeviceInfo) -> bool {
     d.interfaces().any(|i| matches!((i.class(), i.subclass(), i.protocol()), (0xe0, 0x01, 0x03) | (0xef, 0x04, 0x01) | (0x02, 0x06 | 0x0d, _)))
@@ -102,6 +107,8 @@ pub enum Fail {
     Unsupported,
     /// Whoever asked for the link doesn't want it any more.
     GivenUp,
+    /// USB debugging is on and adb has the phone, or may: switching it would cut adb off.
+    Debugging,
     Other(String),
 }
 
@@ -117,6 +124,7 @@ impl Fail {
             Fail::Absent => CableRefused::Unplugged,
             Fail::Unsupported => CableRefused::Unsupported,
             Fail::GivenUp => CableRefused::GivenUp,
+            Fail::Debugging => CableRefused::Debugging,
             Fail::Other(_) => CableRefused::Failed,
         }
     }
@@ -140,6 +148,7 @@ impl std::fmt::Display for Fail {
             Fail::Absent => f.write_str("not on the bus"),
             Fail::Unsupported => f.write_str("the phone doesn't do accessory mode"),
             Fail::GivenUp => f.write_str("not wanted any more"),
+            Fail::Debugging => f.write_str("USB debugging is on and adb uses the phone"),
             Fail::Other(why) => f.write_str(why),
         }
     }
