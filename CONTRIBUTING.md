@@ -46,7 +46,7 @@ Run the checks for what you changed before opening a pull request:
 - Desktop: `cargo nextest run --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings` in `rust/`
 - Android: `./gradlew lintDebug testDebugUnitTest` in `android/`
 
-Keep the diff to your change. Don't reformat lines you didn't touch and only write comments that explain a non-obvious why. If something users see changes, update `docs/` in the same pull request.
+Keep the diff to your change. Don't reformat lines you didn't touch and only write comments that explain a non-obvious why. If something users see changes, update the website's pages in `site-docs/` in the same pull request ([Website](docs/development/website.md)). Developer docs are in `docs/`.
 
 ### Commits
 
@@ -62,7 +62,7 @@ New texts go through `strings.xml` on the phone and `tr()` on the desktop so the
 
 - Tooltips and descriptions describe what you can do with a control, in the imperative ("Set the gain back to default", not "Puts the gain back").
 - Statuses state what's true or what's needed ("Restart required", not "Waits for a restart").
-- One sentence is usually enough. Explanations and edge cases go in `docs/`.
+- One sentence is usually enough. Explanations and edge cases go on the website (`site-docs/`).
 - British spelling (colour, centre).
 
 ### Using AI tools
@@ -77,7 +77,7 @@ Every doc starts with a hidden line naming the code it describes and the commit 
 <!-- covers: rust/crates/link/src/pairing.rs android/app/src/main/kotlin/com/telescope/Pairing.kt; checked: 1cbb8644b -->
 ```
 
-`python3 tools/docs_fresh.py` lists the docs whose covered code changed since then, with the commits. If you changed code a doc talks about, read that doc. Fix what's out of date, then run `python3 tools/docs_fresh.py --bump docs/the-doc.md` to move `checked` up to the current commit. Do that when the doc was already right too, to save the next person from re-reading it for nothing. Bump after committing the code because it uses the current commit, then commit the doc with its new line.
+`python3 tools/docs_fresh.py` lists the docs whose covered code changed since then, with the commits. If you changed code a doc talks about, read that doc. Fix what's out of date, then run `python3 tools/docs_fresh.py --bump docs/the-doc.md` to move `checked` up to the current commit. The website's pages in `site-docs/` have `covers` and `checked` at the top too and work the same way. Do that when the doc was already right too, to save the next person from re-reading it for nothing. Bump after committing the code because it uses the current commit, then commit the doc with its new line.
 
 A new doc needs its line (`covers` can be empty if no code stands behind it). `python3 tools/docs_fresh.py --paths` checks the lines and that every file a doc mentions exists and CI runs it. The flagged list shows up in the pull request's job summary and does not fail a pull request.
 

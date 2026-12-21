@@ -26,6 +26,20 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 
 ## More platforms and devices
 
+### Everything LensLink can do
+
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is the first way we point iPhone people to. Telescope only takes its picture and mic so far. Its [protocol](https://github.com/MyNamesEMurray/LensLink/blob/main/docs/PROTOCOL.md) has commands for nearly everything on the phone and reports which ones the phone supports. With those it can work like a phone with our own app.
+
+- [ ] **The Camera card**: lens, zoom, ISO and shutter (each on auto or by hand), brightness, focus, white balance with a grey card, stabilisation, anti-flicker, flash. Saved per phone and in presets, with keyboard shortcuts and the MCP server like the rest
+- [ ] **Click the picture** to set the white balance there
+- [ ] **Quality**: resolution, frame rate and bitrate from the **Video** settings
+- [ ] **Microphone**: choose which of the phone's mics to use
+- [ ] **Start and stop** the camera from the computer with LensLink's remote start
+- [ ] **On-air light** on the phone while an app uses the camera, plus the computer's name in LensLink
+- [ ] **H.265**, which LensLink needs for HDR and Log
+
+A control the phone doesn't report is hidden. The camera controls come first. They can be built against LensLink's own test phone and need a real iPhone before they leave Lab. Medium.
+
 ### macOS
 
 A very early alpha, work in progress and untested on real hardware. It isn't supported and there's no download. The desktop builds from source ([how](../development/building.md#macos)), and the `rust-macos.yml` workflow builds, starts and tests it on GitHub's Apple Silicon runner. Decoding (in software or with VideoToolbox), the preview and the effects are in place, but nobody has tried them on a Mac with a phone.
@@ -62,9 +76,48 @@ Start with a stock Raspberry Pi OS Lite and a capture program that starts by its
 
 Decided but small enough that none of them needs its own release.
 
-### USB without adb
+### Finishing the new sources
 
-USB pairing and the USB route need adb on the computer (which Windows downloads from Google after asking) and USB debugging switched on in the phone's Developer options. Android's Open Accessory mode would let the phone talk to the computer over the cable with neither. The computer sends a plugged-in phone a request to switch into accessory mode and the Telescope app opens. The catch is that it needs a libusb-style driver on Windows. The phone app also has to handle a second kind of connection beside adb's reverse port (`rust/crates/link/src/adb.rs` and `service.rs` on the desktop). Big. It needs real phones from several makers to try.
+The sources that came with 5.4 stop short of what they could do.
+
+For 5.4.1:
+
+- [ ] **Android through scrcpy**: pair a phone over Wireless debugging in Telescope, without a terminal
+- [ ] **The real frame rate** of network streams, Moblin and LensLink. They always claim 30 fps and a camera that runs at 25 reads as falling behind
+- [ ] **Steadier picture on uneven Wi-Fi** from Telescope's own app, like far from the router or over the phone's hotspot
+- [ ] **Clear messages** for a wrong RTSP password and for a port another program uses. Both blame the app now
+
+For 5.5:
+
+- [ ] **Sound** from network streams and Moblin on the **Microphone** card, in time with the picture. Both drop it now. AAC first, then Opus and the G.711 many IP cameras use
+- [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
+- [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
+- [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
+- [ ] **RTSP over UDP** when a camera refuses TCP
+- [ ] **Changing a network stream's address** without removing it
+- [ ] **Keyboard shortcuts and the MCP server** for a webcam's controls
+- [ ] **Anti-flicker for webcams on Windows**, if Windows passes it on
+- [ ] **A torch button** in Preview on the phone
+- [ ] **Zoom on the Browser camera's page** where the browser allows it
+
+Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
+
+### Browser camera links you can bookmark
+
+Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
+
+- [ ] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card says that a saved link works like a password
+- [ ] Two devices with different links never take over each other's camera
+- [ ] The link to bookmark has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
+- [ ] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
+- [ ] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
+- [ ] A page that's already open waits for Telescope and connects when it starts
+
+Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
+
+### USB without adb on Windows
+
+Linux can talk to a plugged-in phone directly since 5.4. Windows still goes through adb, which Telescope downloads from Google after asking. The direct way needs a driver of its own there. Big.
 
 ### Windows decoding without a copy through memory
 

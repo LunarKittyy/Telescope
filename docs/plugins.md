@@ -1,4 +1,4 @@
-<!-- covers: ; checked: d369c8664 -->
+<!-- covers: ; checked: 134bc7ce8 -->
 # Moved
 
-This page is now [Plugins](features/plugins.md).
+Moved to [Plugins](https://telescope.webcam/reference/plugins/) on telescope.webcam. To write your own, see [Writing a plugin](development/writing-plugins.md).

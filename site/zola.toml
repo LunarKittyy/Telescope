@@ -1,0 +1,20 @@
+# telescope.webcam. Build it with `python3 tools/site.py build` from the repo, which links site-docs/ to content/ first.
+base_url = "https://telescope.webcam"
+title = "Telescope"
+description = "A free, open source camera studio for Linux and Windows. Use your phone as a webcam and microphone, or a webcam or capture card, with colour grading and effects live."
+build_search_index = true
+
+[markdown]
+# Settings lists and the questions in folds are written as "Name", then ": what it does"
+definition_list = true
+external_links_external = false
+
+[search]
+index_format = "fuse_json"
+include_description = true
+
+[extra]
+repo = "https://github.com/LunarKittyy/Telescope"
+discord = "lunarkittyy"
+# Shown in the footer under Contact. Leave it empty to hide it
+email = "lunarkittyy@telescope.webcam"

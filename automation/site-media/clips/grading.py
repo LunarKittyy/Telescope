@@ -6,7 +6,7 @@ from lib import *
 def frames(name): return sorted((SEQ / name).glob("f*.png"))
 
 
-TEAL, ORANGE, N = (0.40, -0.28), (-0.24, 0.28), 48
+TEAL, ORANGE, N = (0.52, -0.36), (-0.32, 0.36), 48
 CARDS = WORK / "cards-grading"
 def render_cards():
     lines = []

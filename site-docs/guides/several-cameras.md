@@ -1,0 +1,66 @@
++++
+title = "Multi-camera studio for Linux and Windows: Telescope"
+description = "Run up to four cameras and put them in one picture, with layouts and transitions."
+weight = 13
+
+[extra]
+nav = "Several cameras in one picture"
+group = "More cameras"
+hint = "Side by side, in a corner or in your own layout"
+h1 = "Several cameras in one picture"
+lede = "Put your face and your desk on screen at once, show two angles, or send up to four cameras to OBS separately."
+next = ["guides/desk-and-whiteboard.md", "guides/presets-and-shortcuts.md", "guides/obs.md", "reference/layouts.md"]
+covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*"]
+checked = "e4e9dc258"
++++
+
+{% <needs> %}
+**You need**
+
+- Telescope set up with one camera already working
+- Up to three more: a phone, a [laptop or tablet](@/guides/laptop-tablet-webcam.md) or a [webcam](@/guides/webcam-capture-card-dslr.md)
+{% </needs> %}
+
+{{ <shot src="one-picture-poster.webp" alt="One picture with a plush moth filling the frame and a small view of a handwritten page in the bottom right corner" /> }}
+
+## Switch on one picture {#switch-on .step}
+
+Skip this if you only want each camera to stay separate.
+
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming**, then click **Restart now**. The **One picture** card appears after the restart.
+
+## Start your cameras {#cameras .step}
+
+Start the first one as usual. Then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and pick another phone, browser or webcam. Do that for each camera, up to four.
+
+The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and asks for your password on Linux or for permission on Windows.
+
+A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
+
+{% <trouble> %}
+The phone won't join
+: It needs to be paired first. A webcam that another app is using can't start either.
+{% </trouble> %}
+
+## Arrange them {#arrange .step}
+
+Turn on the switch on the **One picture** card. **Start from** gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
+
+Click **Edit picture…**{{ <button_icon name="pencil" /> }} to fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
+
+The combined picture goes out on the **Telescope** camera, the one your apps already use.
+
+## Save layouts and switch between them {#layouts .step}
+
+Save a layout under a name on the card, then make another. Picking one plays a **Transition**, and you can choose which. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
+
+With two saved layouts you can also turn on **Auto director**, which switches to your desk when it sees your hands there.
+
+## Show your desk or a whiteboard {#desk}
+
+Set [Desk mode](@/guides/desk-and-whiteboard.md) on the desk camera's tile to straighten the page or board, then place it in the picture. Every effect belongs to the camera you set it on. Your face isn't touched.
+
+{% <trouble> %}
+The picture froze
+: It pauses while the camera going to **Telescope** is off, or while no stream goes there. It also needs at least two of its cameras running.
+{% </trouble> %}

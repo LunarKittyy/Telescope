@@ -1,0 +1,98 @@
++++
+title = "Desktop app and shortcuts: Telescope"
+description = "System tray, start at login, keyboard shortcuts and push to talk."
+weight = 11
+
+[extra]
+nav = "Desktop app and shortcuts"
+group = "The app"
+hint = "Tray, starting with the computer and keyboard shortcuts"
+h1 = "Desktop app"
+lede = "How the app starts and hides, how it looks and the keys that drive it."
+describes = "5.4"
+meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
+next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
+covers = ["rust/crates/system/src", "rust/crates/shell/src"]
+checked = "6beabcc61"
++++
+
+## Starting and hiding {#system}
+
+Automatic streaming
+: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
+
+  After you press **Stop**{{ <button_icon name="stop" /> }} it waits until the phone or app goes away and returns.
+
+Open Telescope when I sign in
+: Under **General**{{ <button_icon name="sliders" /> }}. Starts quietly in the tray.
+
+Closing the window
+: While streaming, Telescope hides to the tray. In the tray it checks the phone less often to save its battery.
+
+Wait screen
+: What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
+
+When Start can't go ahead
+: A banner explains the reason and has a button that fixes it.
+
+Preview
+: Stops drawing while the window is minimised, in the tray or (on Windows) fully hidden behind another window, such as a game. Apps reading the camera still get every frame.
+
+## Resetting {#reset}
+
+Every card has a Reset button{{ <button_icon name="reset" /> }} in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
+
+**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
+
+## Cards and look {#look}
+
+The **Look** section of **General**{{ <button_icon name="sliders" /> }} has:
+
+Look and card colours
+: **Dark**, **Classic**, **OLED** or **Light**. **Monochrome** gives every card the app's purple.
+
+Corners, text size and density
+: **Sharp**, **Default** or **Round**; **Small**, **Default** or **Large**; **Compact**, **Default** or **Comfortable**.
+
+Higher contrast
+: Brighter text and lines in all four looks.
+
+Motion
+: Follows the system, or **Full**, **Reduced** or **Off**.
+
+Tooltips
+: **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
+
+{% <fold title="Folding and reordering cards"> %}
+Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.
+
+Right-click a card's header and pick **Reorder cards**, or open **Layout** under **General**{{ <button_icon name="sliders" /> }}. Drag cards up, down or to the other side. On a focused row Alt+Up and Alt+Down move it and Alt+Left and Alt+Right change sides. **Reset order** restores the default. Click **Restart now** to use the new order or **Revert** to drop it.
+{% </fold> %}
+
+## Keyboard shortcuts {#keyboard-shortcuts}
+
+The **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} tab in Settings binds a key to almost any control. You can also right-click a control to add one for it.
+
+Each shortcut has its own settings. One key can raise exposure by 1 while another lowers it by 0.3. A switch can toggle or work only while the key is held, like **Mute** as push to talk.
+
+**Notify when one runs** shows a quick confirmation while Telescope is in the background. It's off by default.
+
+Shortcuts also work while another app is in front:
+
+| System | How |
+|---|---|
+| Windows | Telescope claims the key. If another app already has it, Windows gives it to that app. Pick another key |
+| Linux | Through the desktop's global shortcuts support (Plasma 5.27 or later, GNOME 48 or later, Hyprland). The desktop asks you to confirm and may pick different keys. **Open** next to **Desktop shortcut settings** changes them |
+| Other desktops | Only inside Telescope. For keys that work everywhere, bind a command in the desktop's keyboard settings |
+
+{% <fold title="Running actions from the command line"> %}
+Right-click a shortcut and pick **Copy command line**, or use `telescope --action ID name=value`, for example `telescope --action microphone.mute mode=toggle`. `--list-actions` lists every action.
+{% </fold> %}
+
+## Finding settings {#search}
+
+**Search settings** is focused when Settings opens and finds things by what they do ("gpu" leads to **Hardware acceleration**).
+
+## Plugins and MCP {#plugins}
+
+Most of the app is plugins: see [plugins](@/reference/plugins.md). An AI app can read and change settings through the [MCP server](@/reference/mcp.md).
