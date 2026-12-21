@@ -95,7 +95,7 @@ Those networks usually stop devices from talking to each other. Use a network yo
 
 ## Pair over a cable instead {#usb}
 
-Plug the phone in and click its **Pair** button in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
+Plug the phone in and click the **Pair** button with its name in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 
 {% <pictures> %}
 {{ <picture src="steps/pair-usb.webp" alt="The pairing window with a Pair button for the phone that's plugged in" /> }}

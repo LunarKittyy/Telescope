@@ -104,7 +104,7 @@ Both have to be on the same Wi-Fi. Leave the window on the computer open until t
 : Windows blocks the phone when the Wi-Fi is set to **Public**. [Pairing fails](@/troubleshooting/pairing-fails.md) shows how to change that.
 
 I want to use a cable
-: Plug the phone in and click its **Pair** button in the same window. Telescope offers to download Google's `adb`. [Turn USB debugging on](@/guides/usb-debugging.md) in the phone. See [USB](@/reference/connection.md#usb).
+: Plug the phone in and click the **Pair** button with its name in the same window. Telescope offers to download Google's `adb`. [Turn USB debugging on](@/guides/usb-debugging.md) in the phone. See [USB](@/reference/connection.md#usb).
 {% </trouble> %}
 
 ## Start streaming {#start .step}

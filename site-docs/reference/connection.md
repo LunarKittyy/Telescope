@@ -21,7 +21,7 @@ checked = "6beabcc61"
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app**. Then either:
 
 - **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
-- **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click its **Pair** button.
+- **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click the **Pair** button with its name.
 - **No code:** open Telescope on the phone and it shows up at the top under **Found on your network**, above the QR code. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
 
 {% <pictures> %}
