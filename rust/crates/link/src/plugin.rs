@@ -41,6 +41,8 @@ const USB_DEBUGGING_PAGE: &str = "guides/usb-debugging/";
 const PAIR_POLL_MS: u64 = 250;
 /// The USB offer goes out again this often: the broadcast only lands while the app is on screen.
 const OFFER_AGAIN_S: f64 = 4.0;
+/// How often a saved phone on a cable is asked whether it still knows this computer.
+const STALE_CHECK_S: f64 = 10.0;
 
 // Timer tokens
 const T_POLL: &str = "poll";
@@ -109,6 +111,10 @@ struct UsbAuto {
     ids: HashMap<String, String>,
     /// Serials seen paired while plugged in: never offered again until they are unplugged, so removing one doesn't add it back.
     settled: HashSet<String>,
+    /// Serials whose saved phone answered that it no longer knows this computer: they pair again like new ones.
+    stale: HashSet<String>,
+    /// When each saved phone on a cable was last asked whether it still knows this computer.
+    checked: HashMap<String, Instant>,
     last_offer: HashMap<String, Instant>,
     /// Who each serial's app said it is, with the certificate it answered with.
     hellos: HashMap<String, UsbHello>,
@@ -917,14 +923,30 @@ impl ConnectionPlugin {
         }
         self.usb_auto.looking = true;
         let link = self.link.clone();
-        let paired: HashSet<String> = self.conn().phones.iter().map(|p| p.id.clone()).collect();
+        let saved: HashMap<String, PairedPhone> = self.conn().phones.iter().map(|p| (p.id.clone(), p.clone())).collect();
         let known = self.usb_auto.ids.clone();
+        let stale = self.usb_auto.stale.clone();
+        let due: HashSet<String> = known.keys()
+            .filter(|serial| self.usb_auto.checked.get(*serial).is_none_or(|t| t.elapsed().as_secs_f64() >= STALE_CHECK_S))
+            .cloned().collect();
         self.spawn(P_USB_LOOK, move || {
             let rows: Vec<Value> = link.usb_devices().into_iter().map(|d| {
-                // A paired phone's id is known already; only the others are asked who they are, each time, since their app comes and goes
-                let hello = (d.state == "device" && !known.get(&d.serial).is_some_and(|id| paired.contains(id)))
+                let mut gone = None;
+                let up = d.state == "device";
+                let mut hello = (up && !known.get(&d.serial).is_some_and(|id| saved.contains_key(id)))
                     .then(|| link.usb_hello(&d.serial)).flatten();
-                json!({"serial": d.serial, "model": d.model, "state": d.state, "hello": hello})
+                // A saved phone may have forgotten this computer (removed on the phone only): it's asked now and then, and
+                // again each look while it has, until it's paired again
+                let id = hello.as_ref().map(|h| h.phone_id.clone()).or_else(|| known.get(&d.serial).cloned());
+                if let (true, Some(phone)) = (up, id.as_ref().and_then(|id| saved.get(id))) {
+                    if hello.is_some() || stale.contains(&d.serial) || due.contains(&d.serial) {
+                        gone = Some(link.usb_unpaired(phone));
+                        if gone == Some(true) && hello.is_none() {
+                            hello = link.usb_hello(&d.serial);
+                        }
+                    }
+                }
+                json!({"serial": d.serial, "model": d.model, "state": d.state, "hello": hello, "forgotten": gone})
             }).collect();
             json!(rows)
         });
@@ -939,6 +961,8 @@ impl ConnectionPlugin {
         let auto = &mut self.usb_auto;
         auto.ids.retain(|serial, _| present.contains(serial.as_str()));
         auto.settled.retain(|serial| present.contains(serial.as_str()));
+        auto.stale.retain(|serial| present.contains(serial.as_str()));
+        auto.checked.retain(|serial, _| present.contains(serial.as_str()));
         auto.last_offer.retain(|serial, _| present.contains(serial.as_str()));
         auto.hellos.retain(|serial, _| present.contains(serial.as_str()));
         let mut rows = Vec::new();
@@ -951,7 +975,17 @@ impl ConnectionPlugin {
                 auto.ids.insert(serial.clone(), hello.phone_id.clone());
                 auto.hellos.insert(serial.clone(), hello.clone());
             }
-            if auto.ids.get(&serial).is_some_and(|id| paired.contains(id)) {
+            if let Some(forgotten) = row["forgotten"].as_bool() {
+                auto.checked.insert(serial.clone(), Instant::now());
+                // Saved here and not valid on the phone: no longer settled, the offer replaces the saved phone
+                if forgotten {
+                    auto.stale.insert(serial.clone());
+                    auto.settled.remove(&serial);
+                } else {
+                    auto.stale.remove(&serial);
+                }
+            }
+            if auto.ids.get(&serial).is_some_and(|id| paired.contains(id)) && !auto.stale.contains(&serial) {
                 linkable |= row["state"] == "device" && auto.hellos.get(&serial).is_some_and(|h| h.accessory);
                 auto.settled.insert(serial);
                 continue; // under Your sources
@@ -3203,6 +3237,8 @@ mod tests {
         hellos: Mutex<HashMap<String, UsbHello>>,
         /// Each plugged-in phone's own offer, with the hello it was made for.
         usb_offers: Mutex<Vec<(UsbHello, Arc<FakeOffer>)>>,
+        /// Saved phones that answer on a cable and no longer know this computer.
+        forgotten: Mutex<Vec<String>>,
     }
 
     /// A request a phone on the network took: it answers from `answers`, then keeps saying Pending a little later each time.
@@ -3242,7 +3278,7 @@ mod tests {
                 checks: Mutex::default(), installs: Mutex::default(), offered_as: Mutex::default(),
                 presence_generation: Mutex::default(), presence_updates: Mutex::default(),
                 presence_credentials: Mutex::default(), found: Mutex::default(), refuse: Mutex::default(), pairing: Mutex::default(),
-                usb: Mutex::default(), hellos: Mutex::default(), usb_offers: Mutex::default(),
+                usb: Mutex::default(), hellos: Mutex::default(), usb_offers: Mutex::default(), forgotten: Mutex::default(),
             })
         }
 
@@ -3334,6 +3370,9 @@ mod tests {
         }
         fn usb_hello(&self, serial: &str) -> Option<UsbHello> {
             self.hellos.lock().unwrap().get(serial).cloned()
+        }
+        fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
+            self.forgotten.lock().unwrap().contains(&phone.id)
         }
         fn pair_over_usb(&self, _cid: &str, _name: &str, hello: &UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
             let offer = Arc::new(FakeOffer::default());
@@ -4960,6 +4999,64 @@ mod tests {
         look(&mut e);
         let saved = e.plugin.conn().phone(Some("galaxy")).unwrap().cert_sha256.clone();
         assert_eq!(saved, "ab".repeat(32));
+    }
+
+
+    fn on_cable(e: &mut Env, id: &str) {
+        *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: String::new() }];
+        e.link.hellos.lock().unwrap().insert("s1".into(), usb_hello(id, "Galaxy S10+"));
+    }
+
+    #[test]
+    fn a_saved_phone_that_forgot_this_computer_pairs_again_over_the_cable() {
+        let mut e = env();
+        e.add("galaxy", "Galaxy S10+");
+        on_cable(&mut e, "galaxy");
+        e.link.forgotten.lock().unwrap().push("galaxy".into());
+        look(&mut e);
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(plugged(&e), [("Galaxy S10+".to_string(), "Adding…".to_string())]);
+        let offer = e.link.usb_offers.lock().unwrap()[0].1.clone();
+        assert_eq!(*offer.offered.lock().unwrap(), ["s1"]);
+
+        // Still forgotten on the next look: the same offer stays, no second one
+        look(&mut e);
+        assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
+
+        // It paired: the saved phone is replaced and the phone is settled again
+        *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), ..phone("galaxy", "Galaxy S10+") });
+        e.link.forgotten.lock().unwrap().clear();
+        look(&mut e);
+        look(&mut e);
+        assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "new");
+        assert!(plugged(&e).is_empty());
+        assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_saved_phone_that_knows_this_computer_is_left_alone_on_the_cable() {
+        let mut e = env();
+        e.add("galaxy", "Galaxy S10+");
+        on_cable(&mut e, "galaxy");
+        look(&mut e);
+        look(&mut e);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(e.link.usb_offers.lock().unwrap().is_empty());
+        assert!(plugged(&e).is_empty());
+        assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "tok");
+    }
+
+    #[test]
+    fn a_phone_still_holding_a_computer_that_removed_it_pairs_again_over_the_cable() {
+        let mut e = env();
+        e.add("galaxy", "Galaxy S10+");
+        e.ui("sources", "remove", vec![json!("galaxy")]);
+        e.settle();
+        on_cable(&mut e, "galaxy");
+        look(&mut e);
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(plugged(&e), [("Galaxy S10+".to_string(), "Adding…".to_string())]);
+        assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
     }
 
     fn plugged(e: &Env) -> Vec<(String, String)> {

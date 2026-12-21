@@ -269,6 +269,10 @@ pub trait Link: Send + Sync {
     fn usb_hello(&self, _serial: &str) -> Option<UsbHello> {
         None
     }
+    /// A saved phone that answers on a cable but has forgotten this computer (its token no longer works). Blocking.
+    fn usb_unpaired(&self, _phone: &PairedPhone) -> bool {
+        false
+    }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;
     /// An offer for one plugged-in phone only: reached through adb reverse alone, taken only by the phone hello said

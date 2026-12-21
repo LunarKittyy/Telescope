@@ -405,6 +405,10 @@ impl Link for LinkService {
                                               protocol: hello["protocol"].as_i64().unwrap_or_default() })
     }
 
+    fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
+        self.check(phone, RoutePreference::Usb).status == PhoneStatus::NotPaired
+    }
+
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
         Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
