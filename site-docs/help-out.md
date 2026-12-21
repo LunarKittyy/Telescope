@@ -26,7 +26,7 @@ Email me at [lunarkittyy@telescope.webcam](mailto:lunarkittyy@telescope.webcam) 
 
 ## Report a bug {#bugs}
 
-Press **Report a bug** under Updates & About in Settings (or in the About card of the phone app). It copies the details to paste into [a bug report](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml). Addresses, tokens and your home folder are stripped out.
+Press **Report a bug** under Updates & About in Settings (or in the About card of the phone app) to copy the details and paste them into [a bug report](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml). Addresses, tokens and your home folder are stripped out.
 
 ## Translate {#translate}
 

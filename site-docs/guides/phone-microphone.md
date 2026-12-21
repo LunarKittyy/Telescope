@@ -28,7 +28,7 @@ checked = "6beabcc61"
 Most desktops need nothing extra. Telescope makes its own microphone called **Telescope Microphone**.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
-Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows asks for admin access and VB-Audio asks you to restart. Restart, then switch the microphone off and on again in Telescope.
+Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows shows an admin prompt and VB-Audio's setup prompts you to restart. Restart, then switch the microphone off and on again in Telescope.
 
 {% <pictures> %}
 {{ <picture src="steps/mic-install-cable.webp" alt="The Microphone card saying VB-Cable required, with the Install VB-Cable button outlined" /> }}
@@ -38,7 +38,7 @@ Windows needs a virtual cable to carry the sound. On the Microphone card press *
 
 ## Switch the microphone on {#switch-on .step}
 
-Switch on the **Microphone** card, then start streaming. The phone asks for permission to record the first time.
+Switch on the **Microphone** card, then start streaming. The first time, the phone shows a permission prompt for recording.
 
 {% <pictures> %}
 {{ <picture src="steps/mic-on.webp" alt="The Microphone card with its switch outlined and on" /> }}
@@ -84,4 +84,4 @@ The app doesn't list the microphone
 
 ## Want only the mic? {#mic-only .step}
 
-Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. Telescope remembers that for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
+Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.

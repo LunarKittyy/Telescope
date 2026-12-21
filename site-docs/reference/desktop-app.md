@@ -82,7 +82,7 @@ Shortcuts also work while another app is in front:
 | System | How |
 |---|---|
 | Windows | Telescope claims the key. If another app already has it, Windows gives it to that app. Pick another key |
-| Linux | Through the desktop's global shortcuts support (Plasma 5.27 or later, GNOME 48 or later, Hyprland). The desktop asks you to confirm and may pick different keys. **Open** next to **Desktop shortcut settings** changes them |
+| Linux | Through the desktop's global shortcuts support (Plasma 5.27 or later, GNOME 48 or later, Hyprland). The desktop shows a confirmation and may pick different keys. **Open** next to **Desktop shortcut settings** changes them |
 | Other desktops | Only inside Telescope. For keys that work everywhere, bind a command in the desktop's keyboard settings |
 
 {% <fold title="Running actions from the command line"> %}

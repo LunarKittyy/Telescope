@@ -1,6 +1,6 @@
 +++
 title = "How Telescope compares with DroidCam, Iriun and Camo"
-description = "What DroidCam, Iriun and Camo keep for their paid versions and what Telescope does for free, plus where the others are the better pick."
+description = "What DroidCam, Iriun and Camo charge for and what's free in Telescope, plus where the others are the better pick."
 sort_by = "weight"
 template = "compare.html"
 aliases = ["compare.html"]
@@ -8,7 +8,7 @@ aliases = ["compare.html"]
 [extra]
 nav = "Compare"
 h1 = "How Telescope compares"
-lede = "DroidCam, Iriun and Camo each keep something for their paid version, like higher resolutions, manual controls or a picture without a watermark. In Telescope all of it is free. The table goes by each app's own website and store pages, linked at the bottom."
+lede = "DroidCam, Iriun and Camo each charge for something extra, like higher resolutions, manual controls or a picture without a watermark. In Telescope all of it is free. The table is based on each app's own website and store pages, linked at the bottom."
 groups = []
 +++
 
@@ -26,12 +26,12 @@ groups = []
 
 ## Where Telescope is different {#different}
 
-- **Your lenses.** Pick the ultra-wide, main or telephoto yourself, if your phone lets other apps use it. Zooming in switches to the telephoto once your framing fits inside it, and the picture gets sharper instead of blurrier.
+- **Your lenses.** Pick the ultra-wide, main or telephoto yourself, if your phone makes it available to other apps. Zooming in switches to the telephoto once your framing fits inside it, and the picture gets sharper instead of blurrier.
 - **Manual control** of ISO, shutter, focus, white balance and noise reduction from the computer, while it streams.
 - **Use only what you need.** Switch off the rest and you have a webcam with automatic exposure and focus. Auto framing, chroma key and colour grading are there for tinkering, and plugins can add more.
-- **Up to four cameras at once** from phones, tablets or laptops, each showing up as its own webcam.
+- **Up to four cameras at once** from phones, tablets or laptops, each as a separate webcam.
 - **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for.
-- **Made on Linux.** The phone's mic shows up as Telescope Microphone, with nothing extra to install on most desktops.
+- **Made on Linux.** The phone's mic appears as Telescope Microphone, with nothing extra to install on most desktops.
 
 ## Where the others win {#others}
 

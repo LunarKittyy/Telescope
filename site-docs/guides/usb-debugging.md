@@ -8,7 +8,7 @@ nav = "Turn on USB debugging"
 group = "Set up"
 hint = "What a cable needs, on any Android phone"
 h1 = "Turn on USB debugging"
-lede = "This lets Telescope use a cable with your phone. It takes about a minute and you only do it once."
+lede = "Turn on USB debugging to use Telescope with your phone over a cable. It takes about a minute and you only do it once."
 next = ["reference/connection.md", "guides/phone-webcam-windows.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/link/src/adb.rs"]
 checked = "6beabcc61"
@@ -26,7 +26,7 @@ Android hides them until you tap the build number seven times. Open **Settings**
 | OnePlus, OPPO, realme | **About device**, **Version**, **Build number** |
 | Anything else | Search for "build number" in Settings |
 
-Keep tapping until it says you're a developer. It can ask for your PIN first.
+Keep tapping until you see that you're a developer. Enter your PIN first if you're asked for it.
 
 It looks like this on plain Android. Other phones are close:
 
@@ -53,13 +53,13 @@ USB debugging is greyed out on a Samsung
 
 ## Plug it in and allow the computer {#allow .step}
 
-Unlock the phone and connect it to the computer. The phone asks **Allow USB debugging?** Tick **Always allow from this computer** and tap **Allow**.
+Unlock the phone and connect it to the computer. The phone shows **Allow USB debugging?** Tick **Always allow from this computer** and tap **Allow**.
 
 {% <pictures> %}
 {{ <picture src="steps/usb-allow.webp" alt="The Allow USB debugging question with Always allow from this computer ticked and Allow marked" caption="On the phone's screen" /> }}
 {% </pictures> %}
 
-The computer needs `adb` too. On Windows, Telescope offers to download it. On Linux, install your distro's Android platform tools.
+The computer needs `adb` too. On Windows, Telescope shows a prompt to download it. On Linux, install your distro's Android platform tools.
 
 {% <trouble> %}
 The phone doesn't ask
@@ -74,5 +74,5 @@ Telescope can't install its app on a Xiaomi
 
 ## Turn it off again {#turn-off}
 
-A computer you've allowed can install apps on the phone and read files from it. Only allow your own. Switch USB debugging off when you don't use the cable or if a banking app refuses to open with it on. Telescope still works over Wi-Fi.
+A computer you've allowed can install apps on the phone and read files from it. Only allow your own. Switch USB debugging off when you don't use the cable or if a banking app won't open with it on. Telescope still works over Wi-Fi.
 

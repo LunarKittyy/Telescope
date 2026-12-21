@@ -75,7 +75,7 @@ On Linux there's nothing to install. On Windows this works with Nikon and Canon 
 2. It shows up in the source picker next to the webcams. Pick it.
 3. Click **Start streaming**{{ <button_icon name="play" /> }}.
 
-The **Webcam** card shows what the camera lets you change right now, such as white balance, focus, aperture and exposure compensation. ISO and shutter speed aren't offered during live view.
+The **Webcam** card shows what you can change on the camera right now, such as white balance, focus, aperture and exposure compensation. ISO and shutter speed aren't offered during live view.
 
 {{ <shot src="steps/webcam-dslr.webp" alt="The Webcam card for a DSLR, with a near to far focus slider, a Focus button, aperture, exposure and white balance" /> }}
 

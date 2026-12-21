@@ -18,7 +18,7 @@ checked = "6beabcc61"
 
 ## The driver {#driver}
 
-The setup checklist installs the camera with one click. Windows asks for admin, also if you installed Telescope without it.
+The setup checklist installs the camera with one click. Windows shows an admin prompt, also if you installed Telescope without it.
 
 Windows 11
 : Telescope's own camera, listed as **Telescope (Windows Virtual Camera)**. Every app sees it. It goes in `C:\Program Files\Telescope\VirtualCamera`.

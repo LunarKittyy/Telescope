@@ -1,5 +1,5 @@
 <!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 6beabcc61 -->
-<p align="center"><img src="docs/assets/banner.png" alt="Telescope, a camera studio for Linux and Windows. The desktop app uses a phone as a webcam, with its picture in the middle and the lenses, ISO and shutter on the right." width="720"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="Telescope, a camera studio for Linux and Windows. The desktop app with a phone used as a webcam, its picture in the middle and the lenses, ISO and shutter on the right." width="720"></p>
 
 <p align="center">English · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a></p>
 
@@ -37,12 +37,12 @@ This is how to use your phone as a webcam. [Webcams, capture cards and older DSL
 1. **Get the desktop app.**
    - **Windows:** run `TelescopeSetup.exe`. It isn't signed yet. When **Windows protected your PC** comes up, click **More info**, then **Run anyway**. ([Windows guide](https://telescope.webcam/guides/phone-webcam-windows/))
    - **Linux:** install `v4l2loopback` from your distro for the virtual camera. Then allow `Telescope-x86_64.AppImage` to run as a program (in its Properties or with `chmod +x`) and open it. ([Linux guide](https://telescope.webcam/guides/phone-webcam-linux/) with the commands for your distro)
-2. **Follow the checklist it opens with.** It sets up the virtual camera, puts the phone app on your phone with a QR code and pairs the two. Android asks you to allow installs from your browser. Tap **More details**, then **Install anyway** if Play Protect warns you. ([More about the Android app](https://telescope.webcam/download/#android))
+2. **Follow the checklist it opens with.** It sets up the virtual camera, puts the phone app on your phone with a QR code and pairs the two. You need to allow installs from your browser. Tap **More details**, then **Install anyway** if Play Protect warns you. ([More about the Android app](https://telescope.webcam/download/#android))
 3. **Pick Telescope as the camera** in Discord, Zoom, OBS or another app. Quit and reopen an app that was already running. ([Not in the list?](https://telescope.webcam/troubleshooting/not-in-camera-list/))
 
 ## More than a webcam
 
-Run up to four cameras at once, each as its own webcam. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
+Run up to four cameras at once, each as a separate webcam. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
 
 <table>
   <tr>
@@ -78,7 +78,7 @@ No. It goes straight from the phone to your computer, over USB or your own netwo
 <details>
 <summary><b>Will it work with Discord / Zoom / Teams / OBS / my browser?</b></summary>
 
-Yes, if it can use a webcam. Telescope shows up there as an ordinary camera and you pick it like any other one. The exception is Chrome on Linux, [which doesn't list it](https://telescope.webcam/troubleshooting/not-in-camera-list/). Use Firefox or the call's desktop app there.
+Yes, if it can use a webcam. Telescope is listed there as an ordinary camera and you pick it like any other. The exception is Chrome on Linux, [which doesn't list it](https://telescope.webcam/troubleshooting/not-in-camera-list/). Use Firefox or the call's desktop app there.
 </details>
 
 <details>

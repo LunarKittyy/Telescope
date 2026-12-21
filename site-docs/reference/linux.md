@@ -35,7 +35,7 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 | Nobara | `v4l2loopback` |
 | Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
 
-Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
+Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
 
 Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
@@ -79,9 +79,9 @@ sudo pacman -S android-tools     # Arch
 
 Telescope can talk to a phone with USB debugging off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
 
-It works without [USB debugging](@/guides/usb-debugging.md). Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when it asks and accept. After that the phone connects every time it's plugged in.
+It works without [USB debugging](@/guides/usb-debugging.md). Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when prompted and accept. After that the phone connects every time it's plugged in.
 
-Linux has to allow it once. The dialog offers it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too. If neither has happened, Telescope offers **Set up** once in a banner when your paired phone is on the cable.
+Linux has to allow it once. The dialog includes it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too. If neither has happened, a banner with **Set up** shows once when your paired phone is on the cable.
 
 The row then shows **Ready**. **Already allowed** means a rule from your distro does the job and there's nothing to set up. If it shows anything else, hover it to see what to do.
 
@@ -95,7 +95,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="ua
 
 Without the rule, only phones with USB debugging on can use the cable.
 
-The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. The phone shows a quiet notification while the link is up and returns to normal USB when you quit Telescope.
+The first time, the phone shows a prompt to open Telescope for the USB link. Tick **Always open**. The phone shows a quiet notification while the link is up and returns to normal USB when you quit Telescope.
 
 While Telescope uses the cable like this, the phone's file transfer doesn't work. Picking **File transfer** in Android's own USB menu still gets switched back. To copy files, tap **Use USB for files** in Telescope's notification on the phone. That gives the cable back until you unplug the phone and plug it in again. A stream then goes over Wi-Fi if **Connect via** allows it.
 

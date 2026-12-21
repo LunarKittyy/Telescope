@@ -73,7 +73,7 @@ Shared plugins come as a `.zip` file.
 **A plugin is a script that runs inside Telescope.** It can't open files, start programs or use the network, but it can change what your camera shows, control your phone and show notifications. Only install ones from someone you trust.
 
 Updating
-: Install the new `.zip` the same way. Telescope asks before replacing the old one, keeps its settings and leaves the new version off until you decide to trust it.
+: Install the new `.zip` the same way. Telescope shows a prompt before replacing the old one, keeps its settings and leaves the new version off until you decide to trust it.
 
 Changed files
 : If a plugin's files change after you switched it on, Telescope won't run it until you switch it on again.
@@ -94,7 +94,7 @@ A plugin that gives a link to its source shows it next to its author. For plugin
 {% <fold title="Installing plugin updates without asking"> %}
 **Install updates without asking**, under **Added plugins**, installs new versions of the plugins you've switched on and switches them on again before you've seen them. Whoever controls a plugin's repository, including anyone who gets into the author's account, can then run new code on your computer. It's off by default and Telescope asks before turning it on. Leave it off unless you trust everyone behind your plugins.
 
-The new version runs from the next start, and the bar at the bottom counts it. Each release gets one try. If it fails or turns out to be a different plugin, Telescope waits for the next one.
+The new version runs from the next start, and the bar at the bottom counts it. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
 {% </fold> %}
 
 ## When a plugin crashes {#when-a-plugin-crashes}
@@ -103,7 +103,7 @@ It's switched off until you next start Telescope and a banner names it. Whatever
 
 ## When an added plugin won't switch on {#when-an-added-plugin-wont-switch-on}
 
-The reason is on its tile. A plugin may need a built-in one, such as "Needs Photos, which is switched off. Switch it on too." Switching off a built-in that an added plugin needs asks first.
+The reason is on its tile. A plugin may need a built-in one, such as "Needs Photos, which is switched off. Switch it on too." Switching off a built-in that an added plugin needs shows a confirmation first.
 
 | Message | What to do |
 |---|---|

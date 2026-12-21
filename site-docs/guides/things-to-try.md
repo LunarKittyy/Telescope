@@ -54,11 +54,11 @@ Point the phone at a bird feeder or a garden path and let Phototrap take a burst
 {{ <picture src="steps/phototrap-zone.webp" alt="The Phototrap card with the Draw zone button outlined" /> }}
 {% </pictures> %}
 
-A phone left outside needs power and a dry spot. **Wait for my computer** in the phone app lets you start it from your desk.
+A phone left outside needs power and a dry spot. With **Wait for my computer** in the phone app you can start it from your desk.
 
 ### Use a phone from far away {#use-a-phone-from-far-away}
 
-[Tailscale](https://tailscale.com) gives the phone and the computer addresses that work from anywhere and Telescope knows how to use them.
+[Tailscale](https://tailscale.com) gives the phone and the computer addresses that work from anywhere and Telescope can use them.
 
 {% <pictures> %}
 {{ <picture src="steps/far-away.webp" alt="A phone at the cottage and a computer at home, connected" /> }}

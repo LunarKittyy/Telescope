@@ -93,7 +93,7 @@ Lens correction{{ <button_icon name="distortion" /> }}
 The **Presets**{{ <button_icon name="bookmark" /> }} button saves your camera, output and transform settings under a name, along with the picture effects that are on. A webcam's size, frame rate and picture settings, the microphone's gain, **Auto level** and noise reduction (not whether it's on) and a Spout sender's frame rate are saved too. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
 
 {% <fold title="What a preset leaves out"> %}
-Layouts you saved for several cameras in one picture aren't part of it. When the Save box asks, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
+Layouts you saved for several cameras in one picture aren't part of it. When the Save box shows the choice, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
 
 A preset only changes the source it was saved for.
 {% </fold> %}
@@ -110,7 +110,7 @@ Canvas size
 : The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own (with even numbers).
 
   {% <fold title="Changing it on Linux"> %}
-  It reloads the driver and asks for your password once. Close OBS first. If the driver can't be reloaded the size stays as it was.
+  It reloads the driver and you enter your password once. Close OBS first. If the driver can't be reloaded the size stays as it was.
   {% </fold> %}
 
 {% <pictures> %}

@@ -35,7 +35,7 @@
     <h1>Telescope</h1>
     <div>
       <p class="tagline">A camera studio for Linux and Windows.</p>
-      <p class="sub">It takes your phone, a webcam or a camera and shows up as a webcam in Discord, Zoom, OBS and other apps. Free and open source, without a watermark.</p>
+      <p class="sub">Use your phone, a webcam or any other camera in Discord, Zoom, OBS and other apps. Free and open source, without a watermark.</p>
       <div class="downloads" id="downloads">
         <div class="dl-row">
           <a class="dl" data-os="linux" data-primary="Download for Linux" href="{{ config.extra.repo }}/releases/latest/download/Telescope-x86_64.AppImage">Linux</a>
@@ -47,8 +47,8 @@
     </div>
     <div class="dl-next" role="status" hidden></div>
         <template data-for="linux"><b>Downloading Telescope for Linux.</b> Allow the file to run as a program in its Properties, then open it. It needs one package for the virtual camera. <a href="/guides/phone-webcam-linux/">Set it up on Linux</a></template>
-        <template data-for="windows"><b>Downloading Telescope for Windows.</b> Windows can show that it protected your PC because the installer isn't signed. Click <b>More info</b>, then <b>Run anyway</b>. <a href="/guides/phone-webcam-windows/">Set it up on Windows</a></template>
-        <template data-for="android"><b>Downloading the Android app.</b> Android asks you to allow installs from your browser the first time. You also need the desktop app on your computer. <a href="/troubleshooting/install-blocked/">If Android blocks it</a></template>
+        <template data-for="windows"><b>Downloading Telescope for Windows.</b> Windows can show a &ldquo;Windows protected your PC&rdquo; message because the installer isn't signed. Click <b>More info</b>, then <b>Run anyway</b>. <a href="/guides/phone-webcam-windows/">Set it up on Windows</a></template>
+        <template data-for="android"><b>Downloading the Android app.</b> The first time, you need to allow installs from your browser. You also need the desktop app on your computer. <a href="/troubleshooting/install-blocked/">If Android blocks it</a></template>
   </div>
   <div class="studio">
     <div class="glow" aria-hidden="true"><div><img src="/media/pictures/lens-23.webp" alt=""></div></div>
@@ -71,11 +71,11 @@
 
 <section id="setup" aria-labelledby="phone-h"><span id="connect"></span><span id="get"></span>
   <h2 id="phone-h">Use your phone as a webcam</h2>
-  <p class="lede">Telescope takes the phone's camera over Wi&#8209;Fi or a USB cable, and the apps on your computer see a normal webcam.</p>
+  <p class="lede">Stream the phone's camera over Wi&#8209;Fi or a USB cable and pick it in the apps on your computer like a normal webcam.</p>
   <div class="phone-grid">
     <figure class="clip"><video data-steps src="/media/setup.mp4" poster="/media/setup-poster.webp" muted loop playsinline preload="metadata" aria-label="The desktop app's checklist, the phone scanning the pairing code and a video call picking Telescope as its camera"></video></figure>
     <ol class="chapters">
-      <li data-at="0 23"><h3>Get the desktop app</h3><p>It opens with a checklist that gets your computer ready. You're asked for your password or admin rights once.</p></li>
+      <li data-at="0 23"><h3>Get the desktop app</h3><p>The app opens with a checklist for getting your computer ready and you enter your password or give admin rights once.</p></li>
       <li data-at="1.9"><h3>Add your phone</h3><p>Scan one code to get the phone app and a second one to pair the phone with the computer.</p></li>
       <li data-at="15.2"><h3>Pick Telescope in your app</h3><p>Start streaming, then choose <b>Telescope</b> as the camera like any other webcam.</p></li>
     </ol>
@@ -105,7 +105,7 @@
       <li><a href="/guides/webcam-capture-card-dslr/#capture-card">Camera with HDMI</a><span>Through a capture card</span></li>
       <li><a href="/guides/webcam-capture-card-dslr/#dslr">Older DSLR</a><span>Over USB, with a small picture</span></li>
     </ul></div>
-    <div class="mid"><b>Telescope</b><span>shows up as a webcam</span></div>
+    <div class="mid"><b>Telescope</b><span>appears as a webcam</span></div>
     <div><h3 id="out-h">Apps</h3><ul aria-labelledby="out-h">
       <li><a href="/guides/pick-telescope-in-your-app/#discord">Discord</a></li>
       <li><a href="/guides/pick-telescope-in-your-app/#zoom">Zoom</a></li>
@@ -114,7 +114,7 @@
       <li><a href="/guides/pick-telescope-in-your-app/#browser">Calls in a browser</a><span>On Linux use Firefox</span></li>
     </ul></div>
   </div>
-  <p class="flow-note">Up to four cameras can run at the same time, each as its own webcam or all in one picture.</p>
+  <p class="flow-note">Up to four cameras can run at the same time, each as a separate webcam or all in one picture.</p>
 </section>
 
 <section id="plugins" aria-labelledby="stage-h"><span id="controls"></span><span id="more"></span>
@@ -123,10 +123,10 @@
     <div class="tablist" role="tablist" aria-labelledby="stage-h"><button type="button" role="tab" id="st0" aria-controls="stage-panel" data-clip="lenses" data-alt="Switching between the ultra-wide, main and telephoto lens" aria-selected="true">Lenses</button><button type="button" role="tab" id="st1" aria-controls="stage-panel" data-clip="grading" data-alt="Colour wheels changing the look of the live picture" aria-selected="false">Colour</button><button type="button" role="tab" id="st2" aria-controls="stage-panel" data-clip="framing" data-alt="Auto framing zooming in to keep a plush moth in the shot" aria-selected="false">Framing</button><button type="button" role="tab" id="st3" aria-controls="stage-panel" data-clip="chroma" data-alt="A lilac paper backdrop swapped for a picture of a planet" aria-selected="false">Background</button><button type="button" role="tab" id="st4" aria-controls="stage-panel" data-clip="desk" data-alt="A handwritten page being straightened to face the camera" aria-selected="false">Desk</button><button type="button" role="tab" id="st5" aria-controls="stage-panel" data-clip="one-picture" data-alt="Two cameras combined, first as a corner picture and then side by side" aria-selected="false">Layouts</button><button type="button" role="tab" id="st6" aria-controls="stage-panel" data-clip="fun" data-alt="Retro looks on the live picture, one after another" aria-selected="false">Fun</button></div>
     <div class="stage-view" id="stage-panel" role="tabpanel" aria-label="What it does">
       <figure class="clip"><video src="/media/lenses.mp4" data-name="lenses" poster="/media/lenses-poster.webp" muted loop playsinline preload="metadata" aria-label="Switching between the ultra-wide, main and telephoto lens"></video></figure>
-      <div class="stage-text"><div><h3>Pick the lens and set the exposure</h3><p>Switch between the ultra-wide, main and telephoto lens where the phone allows it. ISO, shutter, focus and white balance can be set from the computer too.</p><p><a href="/reference/camera/">All camera settings</a></p></div><div hidden><h3>Grade the colour while you're live</h3><p>Colour wheels, curves and LUT files change the look of the picture as you stream. Each camera keeps its own.</p><p><a href="/guides/colour-grading/">Colour grade your picture</a></p></div><div hidden><h3>Move around and stay in the shot</h3><p>Auto framing zooms and pans to follow you. It can keep two people in the picture together.</p><p><a href="/reference/framing/">How Auto framing works</a></p></div><div hidden><h3>Blur the room or replace it</h3><p>It works with or without a green screen. The first time it asks to download the part that finds people.</p><p><a href="/guides/background/">Blur or replace the background</a></p></div><div hidden><h3>Show a page the right way round</h3><p>Desk mode straightens anything flat the camera looks at, like a page, a drawing or a whiteboard.</p><p><a href="/guides/desk-and-whiteboard/">Show paper or a whiteboard</a></p></div><div hidden><h3>Put several cameras in one picture</h3><p>Run up to four cameras and arrange them side by side, in a corner or in a layout of your own, with transitions between them.</p><p><a href="/guides/several-cameras/">Several cameras in one picture</a></p></div><div hidden><h3>Put a VHS look on the picture</h3><p>That's one of the looks in the Fun pack, next to a 1998 webcam, clones, an invisibility cloak and lots more.</p><p><a href="/reference/effects/">Everything in the Fun pack</a></p></div></div>
+      <div class="stage-text"><div><h3>Pick the lens and set the exposure</h3><p>Switch between the ultra-wide, main and telephoto lens where the phone allows it. ISO, shutter, focus and white balance can be set from the computer too.</p><p><a href="/reference/camera/">All camera settings</a></p></div><div hidden><h3>Grade the colour while you're live</h3><p>Colour wheels, curves and LUT files change the look of the picture as you stream. Each camera has separate colour settings.</p><p><a href="/guides/colour-grading/">Colour grade your picture</a></p></div><div hidden><h3>Move around and stay in the shot</h3><p>Auto framing zooms and pans to follow you and can keep two people in the picture together.</p><p><a href="/reference/framing/">How Auto framing works</a></p></div><div hidden><h3>Blur the room or replace it</h3><p>It works with or without a green screen. The first time, Telescope shows a prompt to download the part that finds people.</p><p><a href="/guides/background/">Blur or replace the background</a></p></div><div hidden><h3>Show a page the right way round</h3><p>Desk mode straightens anything flat the camera looks at, like a page, a drawing or a whiteboard.</p><p><a href="/guides/desk-and-whiteboard/">Show paper or a whiteboard</a></p></div><div hidden><h3>Put several cameras in one picture</h3><p>Run up to four cameras and arrange them side by side, in a corner or in your own layout, with transitions between them.</p><p><a href="/guides/several-cameras/">Several cameras in one picture</a></p></div><div hidden><h3>Put a VHS look on the picture</h3><p>That's one of the looks in the Fun pack, next to a 1998 webcam, clones, an invisibility cloak and lots more.</p><p><a href="/reference/effects/">Everything in the Fun pack</a></p></div></div>
     </div>
   </div>
-  <p class="stage-note">Most of these are plugins, which are parts of Telescope you can switch on and off. You can also <a href="/reference/plugins/">install ones other people made</a>.</p>
+  <p class="stage-note">Most of these are plugins, which are parts of Telescope you can switch on and off. You can also <a href="/reference/plugins/">install plugins other people made</a>.</p>
 </section>
 
 <section class="ask" id="faq">
@@ -134,7 +134,7 @@
     <h2>Questions people ask</h2>
     <details class="fold"><summary>Is it actually free?</summary><p>Yes, every feature and every resolution, without a watermark or ads. <a href="/compare/">The comparison page</a> shows what other phone webcam apps charge for and what's free in them. There's <a href="https://ko-fi.com/lunarkittyy">Ko-fi</a> if you want to chip in anyway.</p></details>
     <details class="fold"><summary>Where does my video go?</summary><p>Straight from the phone to your computer, encrypted. The apps don't track you and only go online to look for updates or to fetch an extra part you ask for. <a href="/reference/privacy/">Privacy and permissions</a> has the details.</p></details>
-    <details class="fold"><summary>Will it work with my phone?</summary><p>The Android app needs Android 8 or newer. Phone makers decide which lenses other apps can use, and <a href="/troubleshooting/missing-lenses-and-controls/">this page explains what varies</a>. An iPhone works <a href="/guides/iphone-webcam/">with the LensLink app or from its browser</a>.</p></details>
+    <details class="fold"><summary>Will it work with my phone?</summary><p>The Android app needs Android 8 or newer. Phone makers decide which lenses other apps can use and <a href="/troubleshooting/missing-lenses-and-controls/">what varies is explained here</a>. An iPhone works <a href="/guides/iphone-webcam/">with the LensLink app or from its browser</a>.</p></details>
     <details class="fold"><summary>Is there a Mac version?</summary><p>Not one you can download yet. It's a very early alpha, work in progress. If you're a developer or like to tinker and have a Mac, you can <a href="/help-out/#mac">work on it with me</a>.</p></details>
   </div>
   <div>

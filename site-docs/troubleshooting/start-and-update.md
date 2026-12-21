@@ -65,7 +65,7 @@ You can't write to the folder it runs from. Move the app to one where you can, l
 
 A copy that came from a package manager is updated there.
 
-## Windows asks about the firewall again after an update {#firewall-again}
+## The Windows firewall prompt shows again after an update {#firewall-again}
 
 The update turned your unzipped copy into an installed one. Windows treats that as a new app. Click **Allow**, like the first time.
 

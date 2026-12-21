@@ -34,7 +34,7 @@ Run it. Windows can show **Windows protected your PC** because the installer isn
 {{ <picture src="steps/win-smartscreen-run.webp" alt="The same window with Run anyway outlined" caption="Then" /> }}
 {% </pictures> %}
 
-The first time Telescope opens, Windows can ask whether it may use the network. Click **Allow**.
+The first time Telescope opens, Windows can show a prompt asking whether it may use the network. Click **Allow**.
 
 {% <pictures> %}
 {{ <picture src="steps/win-firewall-allow.webp" alt="Windows asking whether Telescope may use the network, with Allow outlined" /> }}
@@ -66,7 +66,7 @@ The install fails
 
 Point the phone's camera at the code under **Phone app** in the same checklist to download it.
 
-The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+The app isn't from the Play Store. Android shows a prompt before installing it. Allow installs from your browser when prompted. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
 {% <pictures> %}
 {{ <picture src="steps/android-allow-source.webp" alt="Android's settings page with Allow from this source switched on" caption="Allow your browser" /> }}
@@ -104,7 +104,7 @@ Both have to be on the same Wi-Fi. Leave the window on the computer open until t
 : Windows blocks the phone when the Wi-Fi is set to **Public**. [Pairing fails](@/troubleshooting/pairing-fails.md) shows how to change that.
 
 I want to use a cable
-: Plug the phone in and click the **Pair** button with its name in the same window. Telescope offers to download Google's `adb`. [Turn USB debugging on](@/guides/usb-debugging.md) in the phone. See [USB](@/reference/connection.md#usb).
+: Plug the phone in and click the **Pair** button with its name in the same window. Telescope shows a prompt to download Google's `adb`. [Turn USB debugging on](@/guides/usb-debugging.md) in the phone. See [USB](@/reference/connection.md#usb).
 {% </trouble> %}
 
 ## Start streaming {#start .step}
