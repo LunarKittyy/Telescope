@@ -17,7 +17,8 @@ pub struct Facts {
     pub interfaces: Vec<(u8, u8, u8, String)>,
 }
 
-const ADB: (u8, u8, u8) = (0xff, 0x42, 0x01);
+/// adb's interface: a phone with USB debugging on.
+pub(super) const ADB: (u8, u8, u8) = (0xff, 0x42, 0x01);
 /// Pictures and files: a phone's File transfer or Photos, a camera, a music player.
 const MEDIA: (u8, u8, u8) = (0x06, 0x01, 0x01);
 

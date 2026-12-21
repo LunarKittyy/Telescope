@@ -6,3 +6,5 @@ paths-ignore:
   - 'automation/**'
   - 'android/app/src/test/**'
   - 'android/app/src/androidTest/**'
+  # Somebody else's library, used as released
+  - 'site/static/js/three/**'

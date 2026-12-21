@@ -69,6 +69,8 @@ const P_NET_ASKED: &str = "net_asked";
 const P_NET_ANSWER: &str = "net_answer";
 /// How long one plugged-in phone's offer is good for before a new one replaces it.
 const USB_OFFER_LIFE_S: f64 = 30.0;
+/// A phone picked in Add a source has this long to pair over USB before the step says it didn't and lets it be picked again.
+const USB_PAIR_WAIT_S: f64 = 30.0;
 const P_USB_LOOK: &str = "usb_look";
 const P_FIREWALL: &str = "firewall";
 const P_FIREWALL_ALLOWED: &str = "firewall_allowed";
@@ -135,6 +137,11 @@ struct AddPhone {
     usb_pick_action: String,
     usb_states: Vec<UsbDevice>,
     chosen: Option<String>,
+    /// When the phone was picked, and whether an offer has reached it since (adb put it on its screen).
+    chosen_at: Instant,
+    reached: Arc<std::sync::atomic::AtomicBool>,
+    /// The picked phone that didn't pair in time, and what the step says about it until the next pick.
+    gave_up: Option<(String, String)>,
     last_offer: HashMap<String, Instant>,
     /// Paired: the phone's name.
     paired: Option<String>,
@@ -1455,7 +1462,8 @@ impl ConnectionPlugin {
         };
         let mut add = AddPhone {
             offer: None, qr: (Vec::new(), 0), wifi_text: String::new(), usb_text: String::new(), usb_kind: "status_dim",
-            usb_action: String::new(), usb_pick_action: String::new(), usb_states: Vec::new(), chosen: None, last_offer: HashMap::new(), paired: None,
+            usb_action: String::new(), usb_pick_action: String::new(), usb_states: Vec::new(), chosen: None, chosen_at: Instant::now(), reached: Arc::default(),
+            gave_up: None, last_offer: HashMap::new(), paired: None,
             confirming: false, licence: None, firewall: None, firewall_due: false, firewall_busy: false, firewall_allowed: None,
         };
         match self.link.pair(&cid, &cname) {
@@ -1854,11 +1862,28 @@ impl ConnectionPlugin {
         if add.chosen.as_ref().is_some_and(|c| !usable.iter().any(|(s, _)| s == c)) {
             add.chosen = None;
         }
+        let name_of = |serial: &str| usable.iter().find(|(s, _)| s == serial).map(|(_, n)| n.clone()).unwrap_or_default();
+        // However adb fails it (another adb, the phone switched away), the step ends instead of waiting for ever
+        if let Some(chosen) = add.chosen.clone().filter(|_| add.chosen_at.elapsed().as_secs_f64() >= USB_PAIR_WAIT_S) {
+            let text = if add.reached.load(std::sync::atomic::Ordering::SeqCst) {
+                tr("{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again.")
+            } else {
+                tr("Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again.")
+            };
+            log::info!("Pairing over USB stopped waiting: {}", if add.reached.load(std::sync::atomic::Ordering::SeqCst) { "the phone didn't answer" } else { "no offer got through adb" });
+            add.gave_up = Some((chosen.clone(), text.field("phone", name_of(&chosen))));
+            add.chosen = None;
+        }
+        if add.gave_up.as_ref().is_some_and(|(s, _)| !usable.iter().any(|(u, _)| u == s)) {
+            add.gave_up = None;
+        }
         if let Some(chosen) = add.chosen.clone() {
-            let name = usable.iter().find(|(s, _)| *s == chosen).map(|(_, n)| n.clone()).unwrap_or_default();
-            add.usb_text = tr("Pairing {phone}. Keep the app open.").field("phone", &name);
+            add.usb_text = tr("Pairing {phone}. Keep the app open.").field("phone", name_of(&chosen));
             add.usb_kind = "status_dim";
             self.send_offer(&chosen);
+        } else if let Some((_, text)) = &add.gave_up {
+            add.usb_text = text.clone();
+            add.usb_kind = "status_warn";
         } else if !usable.is_empty() {
             add.usb_text = tr("Pick a phone to pair over USB.");
             add.usb_kind = "status_dim";
@@ -1879,9 +1904,11 @@ impl ConnectionPlugin {
             return;
         }
         add.last_offer.insert(serial.to_string(), Instant::now());
-        let serial = serial.to_string();
+        let (serial, reached) = (serial.to_string(), add.reached.clone());
         std::thread::spawn(move || {
-            offer.offer_to(&serial, crate::adb::pair_broadcast_package());
+            if offer.offer_to(&serial, crate::adb::pair_broadcast_package()) {
+                reached.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
         });
     }
 
@@ -1891,6 +1918,7 @@ impl ConnectionPlugin {
             return;
         }
         add.chosen = Some(serial.to_string());
+        (add.chosen_at, add.reached, add.gave_up) = (Instant::now(), Arc::default(), None);
         add.last_offer.remove(serial);
         let states = json!(add.usb_states);
         self.on_usb_state(host, &states);
@@ -5617,6 +5645,32 @@ mod tests {
         // Sent again only after a few seconds: the next poll doesn't repeat it straight away
         usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
         assert_eq!(offered(&e), vec!["s1".to_string()]);
+    }
+
+    #[test]
+    fn a_picked_phone_that_never_pairs_ends_with_what_to_do() {
+        let mut e = env();
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        let pixel = json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]);
+        usb_state(&mut e, pixel.clone());
+        e.ui("card", "pick", vec![json!("s1")]);
+        assert_eq!(offered(&e), vec!["s1".to_string()]);
+        let long_ago = Instant::now() - Duration::from_secs_f64(USB_PAIR_WAIT_S + 1.0);
+        e.plugin.add.as_mut().unwrap().chosen_at = long_ago;
+        usb_state(&mut e, pixel.clone());
+        assert_eq!(e.props("card")["usb-text"], "Pixel 8 didn't pair. Open Telescope on it, keep it on screen and click Pair again.");
+        assert_eq!((e.props("card")["usb-kind"].clone(), e.props("card")["picks"][0]["enabled"].clone()), (json!("status_warn"), json!(true)));
+        usb_state(&mut e, pixel.clone());
+        assert_eq!(e.props("card")["usb-kind"], "status_warn", "it stays said until the next pick");
+        // Nothing got through adb at all: another adb took over, or the phone left adb's hands
+        e.ui("card", "pick", vec![json!("s1")]);
+        assert_eq!(e.props("card")["usb-text"], "Pairing Pixel 8. Keep the app open.");
+        std::thread::sleep(Duration::from_millis(50));
+        let add = e.plugin.add.as_mut().unwrap();
+        add.reached.store(false, std::sync::atomic::Ordering::SeqCst);
+        add.chosen_at = long_ago;
+        usb_state(&mut e, pixel);
+        assert_eq!(e.props("card")["usb-text"], "Couldn't reach Pixel 8 through adb. Unplug it, plug it back in and click Pair again.");
     }
 
     #[test]

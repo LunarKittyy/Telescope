@@ -1354,6 +1354,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "Não foi possível acessar vb-audio.com. Verifique a conexão com a internet e tente novamente."
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "Não foi possível alcançar {phone}."
 
@@ -9754,12 +9758,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone} não respondeu."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} não reconhece mais este computador (o computador foi removido no celular, ou o app foi reinstalado). Clique em Adicionar fonte para parear de novo."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} está com Apenas local ativado. Pareie pelo USB ou escaneie o código."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

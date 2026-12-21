@@ -53,7 +53,7 @@ Background's **High quality** option runs Robust Video Matting (the model, GPL-3
 
 ### The scrcpy server
 
-[Android through scrcpy](../features/sources.md#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
+[Android through scrcpy](https://telescope.webcam/reference/sources/#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
 
 1. Run `python3 rust/tools/update_scrcpy.py <version>`. It downloads the server, checks it against the release's `SHA256SUMS.txt`, replaces the file and the licence and changes the version everywhere it's named.
 2. Read the [release notes](https://github.com/Genymobile/scrcpy/releases) of every version in between and compare scrcpy's [developer guide](https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md) and server code between the two tags. The protocol is internal to scrcpy and can change in any release. Check:
@@ -117,4 +117,8 @@ None of these publish anything or block a pull request.
 
 ### `pages.yml`
 
-Publishes `site/`, the landing page, to GitHub Pages on pushes to `master` that touch `site/**`, on each release, and every 6 hours so the README's download and release badges stay current. There's no build step. The deploy is tried up to three times, 15 and then 60 seconds apart, because GitHub sometimes hasn't listed the just-uploaded site yet or refuses a deploy for a moment. The repository's Pages source has to be set to **GitHub Actions**. The page is served at `telescope.webcam`, set under Settings → Pages (not a `CNAME` file, which Actions deploys ignore), with DNS in Cloudflare as an unproxied CNAME to `lunarkittyy.github.io`.
+Builds the website with `tools/site.py check` and publishes it to GitHub Pages on pushes to `master` that touch `site/` or `site-docs/`, on each release, and every 6 hours so the README's download and release badges stay current. It writes the badges' `release.json` and `downloads.json` first because the pages read the current version from `release.json`. The deploy is tried up to three times, 15 and then 60 seconds apart, because GitHub sometimes hasn't listed the new upload yet or refuses a deploy for a moment. The repository's Pages source has to be set to **GitHub Actions**. The page is served at `telescope.webcam`, set under Settings → Pages (not a `CNAME` file, which Actions deploys ignore), with DNS in Cloudflare as an unproxied CNAME to `lunarkittyy.github.io`.
+
+### `site.yml`
+
+Builds the website on pull requests that touch it and runs the same checks without publishing anything. The built site is attached to the run. [Website](website.md) has the details.
