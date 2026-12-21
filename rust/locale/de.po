@@ -2322,11 +2322,11 @@ msgstr "Die Belichtung wieder auf deinem Gesicht messen."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Zurück zu einer Kamera. Mit Kamera hinzufügen richtest du die anderen wieder ein."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "In Moblin mit dem Mobcam-Stream auf „Go live“ tippen"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Tippe in Moblin mit dem Mobcam-Stream auf „Go live“. Dessen Videocodec muss H.264/AVC sein."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Zur nächsten Zeile gehen."
@@ -2749,6 +2749,9 @@ msgstr "Installiere das Paket v4l2loopback. Fedora und Nobara: v4l2loopback (aus
 
 msgid "Install updates without asking"
 msgstr "Updates ohne Nachfragen installieren"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "Installiert"
@@ -4401,8 +4404,8 @@ msgstr "Stecke das iPhone ein. Falls es schon eingesteckt ist, prüfe, ob iTunes
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Stecke das iPhone ein. Falls es schon eingesteckt ist, prüfe, ob usbmuxd installiert ist."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "Stecke das iPhone ein. Erstelle in Moblin einen Mobcam-Stream, stelle dessen Videocodec auf H.264/AVC und tippe auf „Go live“."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Steck es mit eingeschaltetem USB-Debugging ein, oder klicke auf Zurück und wähle Telescope-App über USB."
@@ -6822,6 +6825,9 @@ msgstr "Die USB-Regel ist nicht installiert"
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
 msgstr "Die USB-Regel wurde nicht entfernt: {message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "Der Windows-Teil, der die virtuelle Kamera bereitstellt"
@@ -10391,6 +10397,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Zur älteren Python-Version von Telescope zurückkehren"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "In Moblin mit dem Mobcam-Stream auf „Go live“ tippen"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Tippe in Moblin mit dem Mobcam-Stream auf „Go live“. Dessen Videocodec muss H.264/AVC sein."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "Wird auf {camera} ausgegeben."
@@ -11127,6 +11139,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Gibt die Bewegung jedes Frames so oft zusätzlich wieder"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Stecke das iPhone ein. Erstelle in Moblin einen Mobcam-Stream, stelle dessen Videocodec auf H.264/AVC und tippe auf „Go live“."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Hinzugefügte Plugins werden zusammen mit den anderen aufgeführt und als „Hinzugefügt“ gekennzeichnet."

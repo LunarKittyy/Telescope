@@ -2313,10 +2313,10 @@ msgstr ""
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr ""
 
 msgid "Go to the next line."
@@ -2739,6 +2739,9 @@ msgid "Install the v4l2loopback package. Fedora and Nobara: v4l2loopback (from R
 msgstr ""
 
 msgid "Install updates without asking"
+msgstr ""
+
+msgid "Install usbmuxd to use a USB cable."
 msgstr ""
 
 msgid "Installed"
@@ -4392,7 +4395,7 @@ msgstr ""
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
 msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
@@ -6799,6 +6802,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
 msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
