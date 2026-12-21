@@ -4447,6 +4447,10 @@ msgstr "Apri l'anteprima in una finestra separata"
 msgid "Port to listen on"
 msgstr "Porta in ascolto"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Posizione"
 
@@ -6896,6 +6900,9 @@ msgstr "La fotocamera ha inviato solo una parte della foto. La parte ricevuta è
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La fotocamera ha impiegato troppo tempo per scattare la foto. La foto verrà salvata e riceverai una notifica se dovesse comunque arrivare."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "La modalità della fotocamera non consente questa impostazione."

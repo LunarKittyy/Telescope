@@ -628,3 +628,11 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(sizes.last(), Some(&(640, 360)), "pictures seen: {sizes:?}");
 }
+
+#[test]
+fn a_port_another_program_holds_is_said_so() {
+    let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+    let port = held.local_addr().unwrap().port();
+    let result = FfmpegMedia.open_network_stream(&NetworkStream::RtmpListen { port }, &OpenStop::default(), &NetworkNotes::default());
+    assert!(matches!(result, Err(NetworkError::PortInUse(p)) if p == port), "{:?}", result.map(|_| ()));
+}

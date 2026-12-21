@@ -27,6 +27,8 @@ pub(super) struct LensLinkFeed {
     usable: bool,
     /// This connection's audio.
     mic: mic::Connection,
+    /// The rate the phone's VIDEO_CONFIG says.
+    stated: Option<f64>,
 }
 
 impl LensLinkFeed {
@@ -44,7 +46,7 @@ impl LensLinkFeed {
 
     fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic,
+            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic, stated: None,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -70,9 +72,10 @@ impl LensLinkFeed {
                     }
                     waiting = standby;
                 }
-                Message::Config { usable } if hello => {
+                Message::Config { usable, fps } if hello => {
                     if usable {
                         feed.usable = true;
+                        feed.stated = fps;
                         return Ok(feed);
                     }
                     // The answer to a format request may follow, and so may the STATE that makes one
@@ -136,12 +139,13 @@ impl LensLinkFeed {
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
                 // What we asked for: the picture starts again from a fresh keyframe
-                Message::Config { usable } if self.expecting_format() => {
+                Message::Config { usable, fps } if self.expecting_format() => {
+                    self.stated = fps.or(self.stated);
                     self.synced &= usable && self.usable;
                     self.usable = usable;
                     self.video_by = Instant::now() + if usable { VIDEO_TIME } else { HANDSHAKE_TIME };
                 }
-                Message::Config { usable: false } => return Err(protocol::UNSUPPORTED.into()),
+                Message::Config { usable: false, .. } => return Err(protocol::UNSUPPORTED.into()),
                 Message::Config { .. } if self.saw_video => return Err("VIDEO_CONFIG changed during video".into()),
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
                 Message::Config { .. } | Message::Skipped => {}
@@ -167,6 +171,10 @@ impl Protocol for LensLinkFeed {
 
     fn ended(&mut self) {
         self.mic.end();
+    }
+
+    fn stated_fps(&self) -> Option<f64> {
+        self.stated
     }
 }
 

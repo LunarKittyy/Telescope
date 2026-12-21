@@ -205,11 +205,13 @@ struct MobcamSource {
     usb: usbmux::Daemon,
     /// Why the last open failed, when the phone itself has to change something.
     problem: Mutex<String>,
+    /// The sender's rate as the last feed found it.
+    rate: crate::feed::LastRate,
 }
 
 impl MobcamSource {
     fn new(usb: usbmux::Daemon) -> Self {
-        Self { saved: None, usb, problem: Mutex::new(String::new()) }
+        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default() }
     }
 
     fn udid(&self) -> Option<&str> {
@@ -260,7 +262,9 @@ impl StreamSource for MobcamSource {
             problem = tr("The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin.");
         }
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
-        Ok((Codec::H264, Box::new(opened?)))
+        let opened = opened?;
+        self.rate.remember(&opened);
+        Ok((Codec::H264, Box::new(opened)))
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
@@ -268,7 +272,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn fps(&self) -> u32 {
-        30
+        self.rate.fps()
     }
 
     fn waiting_text(&self) -> String {

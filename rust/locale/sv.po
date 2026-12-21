@@ -4446,6 +4446,10 @@ msgstr "Öppna förhandsvisningen i eget fönster"
 msgid "Port to listen on"
 msgstr "Port att lyssna på"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Position"
 
@@ -6895,6 +6899,9 @@ msgstr "Kameran skickade bara en del av fotot. Den del som kom fram sparas."
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Det tog för lång tid för kameran att ta fotot. Fotot sparas och du får en avisering om det ändå kommer fram."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kamerans läge tillåter inte den inställningen."

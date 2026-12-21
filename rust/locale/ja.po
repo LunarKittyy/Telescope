@@ -4438,6 +4438,10 @@ msgstr "プレビューを別ウィンドウで表示"
 msgid "Port to listen on"
 msgstr "待ち受けポート"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
@@ -6879,6 +6883,9 @@ msgstr "カメラから写真の一部のみが送信されました。届いた
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "写真の撮影に時間がかかりすぎました。写真は保存され、後から届いた場合は通知が表示されます。"
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "カメラのモードにより、その設定は許可されていません。"

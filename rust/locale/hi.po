@@ -4447,6 +4447,10 @@ msgstr "प्रीव्यू को अलग विंडो में ख�
 msgid "Port to listen on"
 msgstr "सुनने के लिए पोर्ट"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "पोजीशन"
 
@@ -6896,6 +6900,9 @@ msgstr "कैमरे ने फ़ोटो का केवल कुछ ह
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "कैमरे ने फ़ोटो लेने में बहुत ज़्यादा समय लिया. फ़ोटो सेव कर ली गई है और यदि यह आती है तो आपको सूचना मिलेगी."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "कैमरा का मोड उस सेटिंग की अनुमति नहीं देता."

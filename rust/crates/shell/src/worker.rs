@@ -506,6 +506,8 @@ struct Shared {
     /// What this stream counts into for the stats.
     stats: Arc<SourceStats>,
     last_arrival_fps: Mutex<f32>,
+    /// Where the open feed keeps the rate its sender really runs at, when it works that out.
+    feed_rate: Mutex<Option<telescope_core::frame_rate::SharedRate>>,
     /// How the current decoder reports its timing, for the log when frames stop keeping up.
     timing_probe: Mutex<Option<telescope_core::media::TimingProbe>>,
     /// Where the current decoder reads the frame rate it should keep up with.
@@ -659,7 +661,7 @@ impl StreamWorker {
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, bytes_total: AtomicU64::new(0), newest_arrival: AtomicU64::new(0), frames_arrived: AtomicU64::new(0), frames_shed: AtomicU64::new(0), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
-            last_arrival_fps: Mutex::new(0.0), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
+            last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
             preview_size: AtomicU64::new(0), handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
         });
@@ -749,14 +751,8 @@ impl StreamWorker {
         if let Some(h) = height {
             size.1 = h;
         }
-        if let Some(fps) = fps.filter(|f| *f > 0 && *f != self.shared.fps.load(Ordering::SeqCst)) {
-            self.shared.fps.store(fps, Ordering::SeqCst);
-            self.shared.stats.set_target_fps(fps);
-            if let Some(cell) = self.shared.fps_cell.lock().unwrap().as_ref() {
-                cell.store(fps, Ordering::Relaxed);
-            }
-            self.settle();
-            self.shared.restart_vcam.set();
+        if let Some(fps) = fps {
+            self.shared.set_rate(fps);
         }
     }
 
@@ -883,6 +879,31 @@ impl StreamWorker {
 }
 
 impl Shared {
+    /// A new rate for the virtual camera and for judging the stream by; the same one again does nothing.
+    fn set_rate(&self, fps: u32) {
+        if fps == 0 || fps == self.fps.load(Ordering::SeqCst) {
+            return;
+        }
+        self.fps.store(fps, Ordering::SeqCst);
+        self.stats.set_target_fps(fps);
+        if let Some(cell) = self.fps_cell.lock().unwrap().as_ref() {
+            cell.store(fps, Ordering::Relaxed);
+        }
+        self.settle.lock().unwrap().restart(Instant::now());
+        self.restart_vcam.set();
+    }
+
+    /// The rate the sender really runs at, when its feed has worked it out and it differs from what the stream is set to: taken up (true).
+    fn follow_sender_rate(&self) -> bool {
+        let known = self.feed_rate.lock().unwrap().as_ref().map_or(0, |cell| cell.load(Ordering::Relaxed));
+        let changes = known > 0 && known != self.fps.load(Ordering::SeqCst);
+        if changes {
+            log::info!("The sender runs at {known} fps, not {}", self.fps.load(Ordering::SeqCst));
+            self.set_rate(known);
+        }
+        changes
+    }
+
     fn status(&self, kind: &str, msg: &str) {
         (self.events)(WorkerEvent::Status(kind.into(), msg.into()));
     }
@@ -926,6 +947,7 @@ impl Shared {
         let opened = opener(&open);
         self.opening.lock().unwrap().retain(|o| !o.is(&open));
         let Opened { codec, feed, own_decoder, clock } = opened?;
+        *self.feed_rate.lock().unwrap() = feed.frame_rate();
         let options = DecodeOptions { hardware: self.hardware };
         // Packets only the source understands go through its decoder, one at a time like JPEGs, newest first
         if let Some(decoder) = own_decoder {
@@ -2018,6 +2040,12 @@ impl Shared {
                 let mbps = (bytes_now - bytes0) as f64 * 8.0 / secs / 1_000_000.0;
                 // Warn only if frames sustainedly arrive well under the target rate. A window that started while the
                 // phone was still settling says nothing about the link, and nothing at all is a dropped link.
+                // The sender's own rate comes before the judgement: a camera that runs at 25 isn't behind a rate of 30
+                if self.follow_sender_rate() {
+                    weak_streak = 0;
+                    (t0, bytes0, recv0, shed0) = (Instant::now(), self.bytes_total.load(Ordering::Relaxed), recv_now, shed_now);
+                    continue;
+                }
                 let judged = self.settle.lock().unwrap().judges(t0);
                 let struggling = judged && delivered_fps > 0.0 && delivered_fps < fps as f64 * 0.85;
                 weak_streak = if struggling { weak_streak + 1 } else { 0 };
