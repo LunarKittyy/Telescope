@@ -377,6 +377,7 @@ impl Flow {
             CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."), "warn", true),
             CableRefused::Unplugged => says(tr("{phone} was unplugged. Plug it back in and try again."), "warn", true),
             CableRefused::Unsupported => says(tr("{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."), "warn", false),
+            CableRefused::Debugging => says(tr("{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."), "warn", false),
             CableRefused::GivenUp | CableRefused::Failed => says(tr("Couldn't connect to {phone}. Unplug it, plug it back in and try again."), "err", true),
         }
     }
