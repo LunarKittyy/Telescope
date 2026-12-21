@@ -18,14 +18,14 @@ For 64-bit Windows 10 and 11.
 
 {{ <download os="windows" /> }}
 
-Windows may show "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
+Windows may show "Windows protected your PC" because the installer isn't signed. Click **More info**, then **Run anyway**.
 
 {% <pictures> %}
 {{ <picture src="steps/win-smartscreen-more.webp" alt="Windows protected your PC, with More info outlined" caption="First" /> }}
 {{ <picture src="steps/win-smartscreen-run.webp" alt="The same window with Run anyway outlined" caption="Then" /> }}
 {% </pictures> %}
 
-There's also a [portable zip](https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-windows-portable.zip) that needs no install. [Set up on Windows](@/guides/phone-webcam-windows.md) takes it from here.
+There's also a [portable zip](https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-windows-portable.zip) that needs no install. Continue with [Set up on Windows](@/guides/phone-webcam-windows.md).
 
 ## Linux {#linux}
 
@@ -39,11 +39,11 @@ Allow it to run (`chmod +x Telescope-x86_64.AppImage`) and open it. A [tarball](
 curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
 ```
 
-[Set up on Linux](@/guides/phone-webcam-linux.md) has the virtual camera package you need.
+For the virtual camera package you need, see [Set up on Linux](@/guides/phone-webcam-linux.md).
 
 ## Android {#android}
 
-Android 8 or newer. It isn't on the Play Store. Android asks before installing it.
+Android 8 or newer. It isn't on the Play Store and Android shows a prompt before installing it.
 
 {{ <download os="android" /> }}
 
@@ -61,4 +61,4 @@ If you're a developer or like to tinker and have a Mac, you can [work on it with
 
 ## Nightly and older versions {#nightly}
 
-[Nightly builds](https://github.com/LunarKittyy/Telescope/releases/tag/nightly) have what's coming next and may be broken. Older versions and release notes are on [GitHub](https://github.com/LunarKittyy/Telescope/releases).
+[Nightly builds](https://github.com/LunarKittyy/Telescope/releases/tag/nightly) contain what's coming next and may be broken. Older versions and release notes are on [GitHub](https://github.com/LunarKittyy/Telescope/releases).

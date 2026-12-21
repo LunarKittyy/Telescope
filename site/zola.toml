@@ -1,7 +1,7 @@
 # telescope.webcam. Build it with `python3 tools/site.py build` from the repo, which links site-docs/ to content/ first.
 base_url = "https://telescope.webcam"
 title = "Telescope"
-description = "A free, open source camera studio for Linux and Windows. Use your phone as a webcam and microphone, or a webcam or capture card, with colour grading and effects live."
+description = "A free, open source camera studio for Linux and Windows. Use your phone as a webcam and microphone, or a webcam or capture card, and grade the colour and add effects while it's live."
 build_search_index = true
 
 [markdown]
