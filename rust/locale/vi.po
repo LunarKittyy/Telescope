@@ -1876,6 +1876,9 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Nhập địa chỉ camera, ví dụ rtsp://192.168.1.20:8554/stream."
 
@@ -2138,6 +2141,9 @@ msgstr "Theo dõi một người"
 
 msgid "Follow your body"
 msgstr "Theo dõi cơ thể"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Định dạng"
@@ -2630,6 +2636,9 @@ msgstr "Cách vượt qua Secure Boot"
 
 msgid "How to turn on USB debugging"
 msgstr "Cách bật gỡ lỗi USB"
+
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "How wide the picture is compared to its height."
 msgstr "Độ rộng của ảnh so với chiều cao."
@@ -3904,6 +3913,9 @@ msgstr "Trên màn hình"
 msgid "On the phone"
 msgstr "Đã lên điện thoại"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "Trên máy tính này"
 
@@ -4083,6 +4095,12 @@ msgstr "Trang"
 msgid "Page failed to start"
 msgstr "Không thể khởi chạy trang"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Ghép đôi qua Wi-Fi"
 
@@ -4098,8 +4116,17 @@ msgstr "Ghép đôi {phone}"
 msgid "Paired with {name}"
 msgstr "Đã ghép đôi với {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Đã ghép đôi."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Mã ghép đôi"
@@ -4123,6 +4150,9 @@ msgstr "Ghép đôi với {phone} không thành công."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Đang ghép đôi {phone}. Hãy giữ ứng dụng mở."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Lia"
@@ -6483,6 +6513,9 @@ msgstr "Telescope có thể tải adb từ Google cho bạn."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope có thể dùng cáp USB mà không cần adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụp (cả hai điện thoại đều cần ứng dụng điện thoại phiên bản mới hơn). Hình ảnh mới nhất của mỗi bên sẽ được sử dụng."
 
@@ -6815,6 +6848,9 @@ msgstr "Thao tác thất bại. Mục Sao chép chẩn đoán có thông tin chi
 msgid "The address has to start with http:// or https://"
 msgstr "Địa chỉ phải bắt đầu bằng http:// hoặc https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Địa chỉ của máy tính này mà liên kết sử dụng."
 
@@ -6905,6 +6941,9 @@ msgstr ""
 "iPhone: nhấn vào Hiển thị chi tiết, sau đó chọn truy cập trang web này.\n"
 "Chrome: nhấn vào Nâng cao, sau đó chọn Tiếp tục.\n"
 "Giữ trang luôn mở và màn hình luôn sáng."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Codec là cách điện thoại nén hình ảnh trước khi gửi."
@@ -8617,6 +8656,9 @@ msgstr "Ghi cài đặt vào /etc/modprobe.d/ và /etc/modules-load.d/ để mô
 msgid "Writing"
 msgstr "Chữ viết"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Đã ghi {first} và {second}"
@@ -8752,6 +8794,9 @@ msgstr "ghép đôi tải về cáp riêng adb android debug bridge usb pairing 
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb không thể mở kết nối đến điện thoại. Hãy rút phích cắm, cắm lại và thử lại."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "cài đặt qua adb thất bại"

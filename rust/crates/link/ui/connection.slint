@@ -87,11 +87,15 @@ export struct AddView {
     link-url: string,
     field-label: string,
     placeholder: string,
+    code-label: string,
+    code-placeholder: string,
+    step-action: string,
     field-value: string,
     // Where the app sends to, round what's typed in the field
     send-to-before: string,
     send-to-after: string,
     error: string,
+    step-busy: string,
     step-found: [FoundRow],
     // What that kind found plugged in, and what the cable still needs ("" for nothing)
     step-plugged: [FoundRow],
@@ -589,12 +593,13 @@ component AddSourceBody inherits VerticalLayout {
     callback choice-picked(int);
     callback copy(string);
     property <string> address;
+    property <string> code;
     // A choice brings its own starting text (a port), also when the plugin picks it
     property <int> step-choice: view.choice;
     changed step-choice => { root.address = view.field-value; }
     // What was typed on one kind's step isn't for the next
     property <string> shown-kind: view.kind;
-    changed shown-kind => { if (view.kind == "") { root.address = ""; } }
+    changed shown-kind => { if (view.kind == "") { root.address = ""; root.code = ""; } }
     callback confirm;
     callback retry;
     callback firewall-clicked;
@@ -626,7 +631,7 @@ component AddSourceBody inherits VerticalLayout {
         }
         if view.address-step: VerticalLayout {
             spacing: Theme.u(7);
-            init => { root.address = view.field-value; }
+            init => { root.address = view.field-value; root.code = ""; }
             if view.choices.length > 1: Segmented {
                 items: view.choices;
                 current: view.choice;
@@ -688,10 +693,20 @@ component AddSourceBody inherits VerticalLayout {
                     label: view.field-label;
                     placeholder: view.placeholder;
                     text <=> root.address;
+                    enabled: view.step-busy == "";
                     init => { self.focus-all(); }
-                    accepted => { if (self.text != "") { root.address-entered(self.text); } }
+                    accepted => { if (self.text != "" && view.code-label == "" && view.step-busy == "") { root.address-entered(self.text); } }
                 }
-                if view.error != "": Note { text: view.error; kind: "status_err"; font-weight: Theme.w-value; }
+                if view.code-label != "": Text { text: view.code-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+                if view.code-label != "": TextField {
+                    label: view.code-label;
+                    placeholder: view.code-placeholder;
+                    text <=> root.code;
+                    enabled: view.step-busy == "";
+                    accepted => { if (self.text != "" && root.address != "" && view.step-busy == "") { root.address-entered(root.address + " " + self.text); } }
+                }
+                // What it's working on takes the place of the last problem while it runs
+                if view.step-busy != "" || view.error != "": Note { text: view.step-busy != "" ? view.step-busy : view.error; kind: view.step-busy != "" ? "status_dim" : "status_err"; font-weight: Theme.w-value; }
             }
             if view.send-to-before != "": VerticalLayout {
                 property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
@@ -778,12 +793,12 @@ component AddSourceBody inherits VerticalLayout {
             clicked => { root.closed(); }
         }
         if view.address-step && view.field-label != "": Button {
-            text: @tr("Add");
+            text: view.step-action != "" ? view.step-action : @tr("Add");
             role: "primary";
             dialog: true;
             hue: root.hue;
-            enabled: root.address != "";
-            clicked => { root.address-entered(root.address); }
+            enabled: view.step-busy == "" && root.address != "" && (view.code-label == "" || root.code != "");
+            clicked => { root.address-entered(view.code-label == "" ? root.address : root.address + " " + root.code); }
         }
         if view.kind == "phone-usb" && view.usb-action != "": Button {
             text: view.usb-action;
@@ -883,10 +898,14 @@ export component ConnectionCard inherits Card {
     in property <string> link-url;
     in property <string> field-label;
     in property <string> placeholder;
+    in property <string> code-label;
+    in property <string> code-placeholder;
+    in property <string> step-action;
     in property <string> field-value;
     in property <string> send-to-before;
     in property <string> send-to-after;
     in property <string> error;
+    in property <string> step-busy;
     in property <[FoundRow]> step-found;
     in property <[FoundRow]> step-plugged;
     in property <string> step-plugged-note;
@@ -1077,8 +1096,9 @@ export component ConnectionCard inherits Card {
                         firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
                         firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
                         address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
-                        field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
-                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
+                        field-label: root.field-label, placeholder: root.placeholder, code-label: root.code-label, code-placeholder: root.code-placeholder,
+                        step-action: root.step-action, field-value: root.field-value,
+                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-busy: root.step-busy, step-found: root.step-found,
                         step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
                     };
                     address-entered(text) => { root.add-address(text); }

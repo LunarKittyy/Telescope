@@ -1882,6 +1882,9 @@ msgstr "Wpisz numer portu od 1024 do 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Wprowadź najpierw adres zaczynający się od http:// lub https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Wpisz adres kamery, np. rtsp://192.168.1.20:8554/stream."
 
@@ -2144,6 +2147,9 @@ msgstr "Śledź jedną osobę"
 
 msgid "Follow your body"
 msgstr "Śledź swoje ciało"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Format"
@@ -2636,6 +2642,9 @@ msgstr "Jak obejść Secure Boot"
 
 msgid "How to turn on USB debugging"
 msgstr "Jak włączyć debugowanie USB"
+
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "How wide the picture is compared to its height."
 msgstr "Szerokość obrazu w stosunku do jego wysokości."
@@ -3922,6 +3931,9 @@ msgstr "Na ekranie"
 msgid "On the phone"
 msgstr "Na telefonie"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
+
 msgid "On this computer"
 msgstr "Na tym komputerze"
 
@@ -4101,6 +4113,12 @@ msgstr "Strona"
 msgid "Page failed to start"
 msgstr "Nie udało się uruchomić strony"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Sparuj przez Wi-Fi"
 
@@ -4116,8 +4134,17 @@ msgstr "Sparuj {phone}"
 msgid "Paired with {name}"
 msgstr "Sparowano z {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Sparowano."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Kod parowania"
@@ -4141,6 +4168,9 @@ msgstr "Parowanie z {phone} się nie udało."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Parowanie z {phone}. Nie zamykaj aplikacji."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Przesunięcie"
@@ -6515,6 +6545,9 @@ msgstr "Telescope może pobrać dla Ciebie adb z Google."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope może używać kabla USB bez adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope nie może dopasować klatek według czasu ich zarejestrowania (oba telefony wymagają nowszej wersji aplikacji). Używane są najnowsze klatki z każdego z nich."
 
@@ -6849,6 +6882,9 @@ msgstr "Działanie nie powiodło się. Szczegóły znajdziesz w opcji Skopiuj da
 msgid "The address has to start with http:// or https://"
 msgstr "Adres musi zaczynać się od http:// lub https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "Adres tego komputera używany w linku."
 
@@ -6939,6 +6975,9 @@ msgstr ""
 "iPhone: stuknij Pokaż szczegóły, a następnie odwiedź tę witrynę.\n"
 "Chrome: stuknij Zaawansowane, a następnie Dalej.\n"
 "Pozostaw stronę otwartą przy włączonym ekranie."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Kodek określa sposób kompresji obrazu przez telefon przed jego wysłaniem."
@@ -8653,6 +8692,9 @@ msgstr "Zapisz ustawienie w /etc/modprobe.d/ i /etc/modules-load.d/, aby moduł 
 msgid "Writing"
 msgstr "Pismo"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Zapisano {first} i {second}"
@@ -8790,6 +8832,9 @@ msgstr "parowanie pobieranie pobierz własny kabel adb android debug bridge usb 
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb nie mogło nawiązać połączenia z telefonem. Odłącz go, podłącz ponownie i spróbuj jeszcze raz."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "Instalacja przez adb nie powiodła się"
