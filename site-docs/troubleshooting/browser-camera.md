@@ -48,6 +48,8 @@ On Chrome tap **Advanced** and then **Proceed**:
 
 Scan the code on the card again. It changes when Telescope restarts or you click **New link**. "Can't reach the computer" can have the same cause.
 
+It also happens after the computer joins another network, such as a hotspot. The security certificate is made again for the new address. Reload the page on the phone and accept the warning once more, or scan the code again. The page shows "This code is old" when the code changed and names the security certificate when the network did.
+
 ## Stuck on "Connecting the video…" or keeps reconnecting {#connecting}
 
 A strict firewall can block the video even with port 7481 open, because it uses other UDP ports each time.
@@ -57,7 +59,9 @@ A strict firewall can block the video even with port 7481 open, because it uses 
 
 ## It stops when the phone locks or you switch apps {#locked}
 
-Phones pause the camera for pages in the background. Open the page again to start it and leave it there with the screen on.
+Phones pause the camera for pages in the background. Open the page again. If it shows that capture is paused, tap **Resume**. Leave the page in front with the screen on.
+
+If the picture keeps stopping, check two settings on the iPhone. Set **Auto-Lock** to a long time or **Never** under **Settings**, **Display & Brightness**. Turn off **Low Power Mode**, which dims and locks the screen sooner.
 
 ## Firefox changes size or frame rate {#firefox}
 

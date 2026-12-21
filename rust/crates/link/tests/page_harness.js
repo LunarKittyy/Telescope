@@ -30,7 +30,8 @@ function makePage() {
   });
   element("screen-light").hidden = true;  // hidden in index.html
   const track = (kind, settings) => ({
-    kind, readyState: "live", stopped: false, listeners: {}, settings: { ...settings },
+    kind, readyState: "live", muted: false, stopped: false, listeners: {}, settings: { ...settings },
+    setMuted(on) { this.muted = on; for (const fn of this.listeners[on ? "mute" : "unmute"] || []) fn(); },
     stop() { this.stopped = true; this.readyState = "ended"; },
     end() { this.readyState = "ended"; for (const fn of this.listeners.ended || []) fn(); },
     addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
@@ -138,6 +139,11 @@ function makePage() {
       createElement: (tag) => tag === "video" ? fakeVideo() : ({ width: 0, height: 0, captureStream: () => ({}),
                                                                 getContext: () => ({ fillRect() {} }) }),
       body: { appendChild() {} },
+    },
+    fetch: async (url) => {
+      world.fetched = url;
+      if (world.fetchFails) throw new TypeError("Load failed");
+      return { status: world.fetchStatus || 400 };
     },
     WebSocket: FakeSocket, RTCPeerConnection: FakePeer, RTCRtpSender: FakeRtpSender,
     MediaStream: class { constructor(tracks) { this.tracks = tracks; } },
@@ -747,6 +753,63 @@ const scenarios = {
     await page.flush();
     assert.deepStrictEqual(seen, []);
     assert.strictEqual(sender.set.degradationPreference, undefined);
+  },
+
+  // Safari pauses a camera that isn't in front: the page says so and doesn't call that connected
+  async a_paused_capture_is_not_called_connected() {
+    const page = await connectedPage();
+    const track = page.value("camera");
+    assert.ok(page.element("status").textContent.startsWith("Connected"));
+    assert.strictEqual(page.element("resume").hidden, true);
+    track.setMuted(true);
+    assert.ok(page.element("status").textContent.startsWith("Capture paused"), page.element("status").textContent);
+    assert.strictEqual(page.element("status").className, "warn");
+    assert.strictEqual(page.element("resume").hidden, false);
+    // A connection event while paused doesn't turn it back into Connected
+    page.peer().state("connected");
+    assert.ok(page.element("status").textContent.startsWith("Capture paused"));
+    track.setMuted(false);
+    assert.ok(page.element("status").textContent.startsWith("Connected"));
+    assert.strictEqual(page.element("resume").hidden, true);
+  },
+
+  // Resume opens the camera again on the same connection
+  async resume_reopens_the_camera() {
+    const page = await connectedPage();
+    const old = page.value("camera");
+    old.setMuted(true);
+    const asked = page.world.gum.length;
+    await page.click("resume");
+    await page.flush();
+    assert.strictEqual(page.world.gum.length, asked + 1);
+    assert.ok(old.stopped);
+    assert.notStrictEqual(page.value("camera"), old);
+    assert.strictEqual(page.element("resume").hidden, true);
+    assert.ok(page.element("status").textContent.startsWith("Connected"));
+    // The old track's late events say nothing
+    old.setMuted(false);
+    assert.strictEqual(page.element("resume").hidden, true);
+  },
+
+  // A page that can't reach the computer says why: a lost certificate, an old code, or a link that works
+  async the_page_tells_a_lost_certificate_from_an_old_code() {
+    const cases = [
+      [{ fetchFails: true }, /security certificate/],
+      [{ fetchStatus: 403 }, /code is old/],
+      [{ fetchStatus: 400 }, /video link keeps failing/],
+    ];
+    for (const [world, said] of cases) {
+      const page = await connectedPage();
+      Object.assign(page.world, world);
+      for (let i = 0; i < 4; i++) {
+        page.socket().closed(1006);
+        if (i < 3) page.runTimer(page.value("retryTimer"));
+      }
+      await page.flush();
+      assert.ok(page.world.fetched.includes("token=token"), page.world.fetched);
+      assert.match(page.element("status").textContent, said);
+      assert.strictEqual(page.element("status").className, "err");
+    }
   },
 };
 
