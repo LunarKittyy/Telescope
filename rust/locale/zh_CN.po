@@ -1353,6 +1353,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "无法访问 vb-audio.com。请检查网络连接并重试。"
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "无法连接 {phone}。"
 
@@ -2625,13 +2629,13 @@ msgid "How thick the border is."
 msgstr "边框的粗细。"
 
 msgid "How to fix it"
-msgstr ""
+msgstr "怎么解决"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "如何绕过 Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "如何开启 USB 调试"
 
 msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
@@ -4128,7 +4132,7 @@ msgid "Pairing code"
 msgstr "配对码"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "配对不成功？"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接手机。"
@@ -5201,13 +5205,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot 阻止了虚拟相机，因为这台电脑不信任其模块的签名密钥。文档中的“Secure Boot”一节有导入此密钥的步骤。"
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该密钥，然后重启。"
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -6327,7 +6331,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "关闭可选的内置插件，并开启其余内置插件。"
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "切换到自动"
 
 msgid "Switch to Dynamic"
 msgstr "切换至“动态”"
@@ -6964,7 +6968,7 @@ msgstr "电脑太慢，无法运行正在使用的效果。"
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "连接仅设为 USB：{why}。切换到自动即可改用 Wi-Fi。"
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8390,7 +8394,7 @@ msgid "What the shortcut does"
 msgstr "快捷键的功能"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "发行版需要安装什么"
 
 msgid "What your phones call this computer."
 msgstr "手机上显示的这台电脑名称。"
@@ -9772,12 +9776,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone} 没有回应。"
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} 已不再识别这台电脑（可能是在手机上移除了它，或者应用重新安装过）。请点击“添加来源”重新配对。"
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} 已开启“仅限本地”。请通过 USB 配对，或扫描配对码。"
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

@@ -1,9 +1,11 @@
 # python render.py PAGE OUTDIR [--stills t1,t2,...] [--fps 30] [--workers 8] [--prefix f]: frames of a seekable page via Chromium (CHROMIUM names a browser to use, else Playwright's own)
 import asyncio, sys, os, time, argparse
+from pathlib import Path
 from playwright.async_api import async_playwright
 ap = argparse.ArgumentParser(); ap.add_argument("page"); ap.add_argument("out"); ap.add_argument("--stills"); ap.add_argument("--fps", type=int, default=30); ap.add_argument("--workers", type=int, default=8); ap.add_argument("--prefix", default="f")
 a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
 url = "file://" + os.path.abspath(a.page)
+if os.environ.get("SITE_MEDIA_PICTURES"): url += "?pictures=" + Path(os.environ["SITE_MEDIA_PICTURES"]).resolve().as_uri() + "/"
 async def open_page(p):
     b = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None, args=["--force-color-profile=srgb", "--disable-lcd-text"])
     pg = await b.new_page(viewport={"width": 1920, "height": 1080})

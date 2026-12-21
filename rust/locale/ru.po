@@ -1355,6 +1355,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "Не удалось связаться с vb-audio.com. Проверь подключение к интернету и попробуй снова."
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "Не удалось связаться с {phone}."
 
@@ -2631,13 +2635,13 @@ msgid "How thick the border is."
 msgstr "Толщина рамки."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Как это исправить"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Как обойти Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "Как включить отладку по USB"
 
 msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
@@ -4146,7 +4150,7 @@ msgid "Pairing code"
 msgstr "Код сопряжения"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "Не получается сопрячь?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Сопряжение телефонов, выбор устройства и подключение к телефону по Wi-Fi или USB."
@@ -5225,13 +5229,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot заблокировал виртуальную камеру: компьютер не доверяет ключу, которым подписан её модуль. Шаги, как добавить этот ключ, есть в документации, в разделе Secure Boot."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Добавь ключ, потом перезапусти."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Выполни это, придумай пароль, перезагрузи компьютер и на синем экране выбери Enroll MOK."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot загружает только подписанные модули, а v4l2loopback не подписан. Включи подпись модулей для DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Смотри показатели трансляции в реальном времени: входящие и исходящие кадры, пропущенные кадры и их причину, соединение и битрейт, длительность каждого шага и использование ресурсов приложением."
@@ -6357,7 +6361,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Выключить необязательные встроенные плагины и включить остальные."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Переключить на Авто"
 
 msgid "Switch to Dynamic"
 msgstr "Переключить на Динамический"
@@ -6998,7 +7002,7 @@ msgstr "Компьютер слишком медленный для исполь
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "Подключение настроено только на USB: {why}. Переключи на Авто, чтобы использовать Wi-Fi."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8426,7 +8430,7 @@ msgid "What the shortcut does"
 msgstr "Действие горячей клавиши"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Что установить на своём дистрибутиве"
 
 msgid "What your phones call this computer."
 msgstr "Как телефоны называют этот компьютер."
@@ -9820,12 +9824,20 @@ msgid "{phone} didn't answer."
 msgstr "Нет ответа от {phone}."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} больше не узнаёт этот компьютер: его убрали на телефоне или переустановили приложение. Нажми «Добавить источник», чтобы сопрячь компьютер снова."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "На {phone} включён режим «Только локально». Сопряги по USB или отсканируй код."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

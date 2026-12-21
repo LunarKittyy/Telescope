@@ -209,8 +209,8 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>, #[cfg(target_os = "linux
     let unforward = adb.clone();
     let adb_now = adb.clone();
     #[cfg(target_os = "linux")]
-    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable, left_cable) =
-        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
+    let (forward_cable, unforward_cable, listed_cable, quit_cable, left_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
     let tunnels = UsbTunnels::new(move |serial, remote| {
         // The cable link when this phone has one, else adb
         #[cfg(target_os = "linux")]
@@ -232,7 +232,7 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>, #[cfg(target_os = "linux
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
     .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
     #[cfg(target_os = "linux")]
-    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
+    let tunnels = tunnels.with_cabled(move |adb| listed_cable.reachable(adb))
         .with_on_shutdown(move |by| quit_cable.shutdown(by)).with_after_quit(move || left_cable.finish_rollbacks());
     #[cfg(target_os = "linux")]
     cable.set_gate(tunnels.gate());

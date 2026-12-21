@@ -1353,6 +1353,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "Tidak dapat menjangkau vb-audio.com. Periksa koneksi internet dan coba lagi."
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "Tidak bisa terhubung ke {phone}."
 
@@ -2625,13 +2629,13 @@ msgid "How thick the border is."
 msgstr "Seberapa tebal garis tepinya."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Cara memperbaikinya"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Cara melewati Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "Cara mengaktifkan debugging USB"
 
 msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
@@ -4128,7 +4132,7 @@ msgid "Pairing code"
 msgstr "Kode penyandingan"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "Penyandingan tidak berhasil?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Penyandingan ponsel, pemilihan perangkat, dan koneksi ke ponsel melalui Wi-Fi atau USB."
@@ -5201,13 +5205,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot memblokir kamera virtual karena komputer ini tidak mempercayai kunci yang dipakai untuk menandatangani modulnya. Langkah untuk mendaftarkan kunci itu ada di Secure Boot dalam dokumentasi."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot belum mempercayai kunci yang dipakai menandatangani v4l2loopback. Daftarkan kuncinya, lalu mulai ulang."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot belum mempercayai kunci yang dipakai untuk menandatangani v4l2loopback. Jalankan perintah ini, pilih kata sandi, mulai ulang, lalu pilih Enroll MOK di layar biru."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame yang terbuang dan alasannya, tautan dan bitrate, berapa lama setiap langkah berlangsung, dan apa yang digunakan aplikasi."
@@ -6327,7 +6331,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Nonaktifkan plugin bawaan opsional dan aktifkan sisanya."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Beralih ke Otomatis"
 
 msgid "Switch to Dynamic"
 msgstr "Beralih ke Dinamis"
@@ -6964,7 +6968,7 @@ msgstr "Komputer terlalu lambat untuk efek yang sedang dipakai."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "Koneksi diatur hanya ke USB: {why}. Beralih ke Otomatis untuk memakai Wi-Fi."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8390,7 +8394,7 @@ msgid "What the shortcut does"
 msgstr "Fungsi pintasan"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Yang perlu diinstal di distro"
 
 msgid "What your phones call this computer."
 msgstr "Nama komputer ini di ponsel Anda."
@@ -9772,12 +9776,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone} tidak menjawab."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} tidak lagi mengenali komputer ini (dihapus di ponsel, atau aplikasinya diinstal ulang). Klik Tambahkan sumber untuk menyandingkan lagi."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} mengaktifkan Hanya lokal. Sandingkan lewat USB atau pindai kodenya."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

@@ -1,0 +1,17 @@
+{# A page whose text still lives somewhere else. It keeps the address working until somebody writes the page #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ page.title }}</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="{{ page.description }}">
+<meta http-equiv="refresh" content="0; url={{ page.extra.to }}">
+<style>body { margin: 3rem; background: #0f1216; color: #e6e8ee; font: 1.1rem/1.6 system-ui, sans-serif } a { color: #cdc4fa }</style>
+</head>
+<body>
+<h1>{{ page.extra.nav }}</h1>
+<p><a href="{{ page.extra.to }}">Go to this page</a></p>
+{{ page.content | safe }}
+</body>
+</html>

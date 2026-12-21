@@ -1353,6 +1353,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "Không thể kết nối đến vb-audio.com. Hãy kiểm tra kết nối Internet và thử lại."
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "Không kết nối được tới {phone}."
 
@@ -2625,13 +2629,13 @@ msgid "How thick the border is."
 msgstr "Độ dày của đường viền."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Cách khắc phục"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Cách vượt qua Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "Cách bật gỡ lỗi USB"
 
 msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
@@ -4128,7 +4132,7 @@ msgid "Pairing code"
 msgstr "Mã ghép đôi"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "Ghép đôi không được?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối với điện thoại qua Wi-Fi hoặc USB."
@@ -5201,13 +5205,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot đã chặn camera ảo vì máy tính này không tin khóa mà mô-đun được ký bằng. Phần Secure Boot trong tài liệu có các bước để đăng ký khóa đó."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot chưa tin khóa dùng để ký v4l2loopback. Hãy đăng ký khóa, rồi khởi động lại."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Chạy lệnh này, chọn mật khẩu, khởi động lại rồi chọn Enroll MOK trên màn hình xanh."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot chỉ tải mô-đun đã ký, còn v4l2loopback chưa được ký. Bật ký mô-đun cho DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -6327,7 +6331,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Tắt các tiện ích bổ sung tích hợp sẵn tùy chọn và bật phần còn lại."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Chuyển sang Tự động"
 
 msgid "Switch to Dynamic"
 msgstr "Chuyển sang Linh hoạt"
@@ -6964,7 +6968,7 @@ msgstr "Máy tính quá chậm cho các hiệu ứng đang dùng."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "Kết nối chỉ được đặt qua USB: {why}. Chuyển sang Tự động để dùng Wi-Fi."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8390,7 +8394,7 @@ msgid "What the shortcut does"
 msgstr "Chức năng của phím tắt"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Cần cài gì trên bản phân phối"
 
 msgid "What your phones call this computer."
 msgstr "Tên các điện thoại của bạn dùng để gọi máy tính này."
@@ -9772,12 +9776,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone} không trả lời."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} không còn nhận ra máy tính này (máy tính đã bị gỡ trên điện thoại, hoặc ứng dụng đã được cài lại). Nhấn Thêm nguồn để ghép đôi lại."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} đang bật Chỉ nội bộ. Hãy ghép đôi qua USB hoặc quét mã."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

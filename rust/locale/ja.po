@@ -1353,6 +1353,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "vb-audio.comにアクセスできませんでした。インターネット接続を確認して再試行してください。"
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "{phone}に接続できませんでした。"
 
@@ -2625,13 +2629,13 @@ msgid "How thick the border is."
 msgstr "枠線の太さです。"
 
 msgid "How to fix it"
-msgstr ""
+msgstr "解決方法"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Secure Bootを回避する方法"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "USBデバッグをオンにする方法"
 
 msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
@@ -4128,7 +4132,7 @@ msgid "Pairing code"
 msgstr "ペアリング コード"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "ペアリングできませんか？"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでのスマートフォンへの接続。"
@@ -5201,13 +5205,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "このコンピューターは仮想カメラのモジュールの署名に使われている鍵を信頼していないため、Secure Bootが仮想カメラをブロックしました。この鍵を登録する手順は、ドキュメントのSecure Bootの項目にあります。"
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。鍵を登録してから再起動してください。"
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -6327,7 +6331,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "オプションの組み込みプラグインをオフにし、残りをオンにします。"
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "自動に切り替え"
 
 msgid "Switch to Dynamic"
 msgstr "「ダイナミック」に切り替え"
@@ -6964,7 +6968,7 @@ msgstr "使用中の効果に対して、コンピューターの処理能力が
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "接続はUSBのみに設定されています：{why}。Wi-Fiを使うには自動に切り替えてください。"
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8390,7 +8394,7 @@ msgid "What the shortcut does"
 msgstr "ショートカットの動作"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "ディストリビューションに入れるもの"
 
 msgid "What your phones call this computer."
 msgstr "スマートフォンに表示される、このコンピューターの名前。"
@@ -9772,12 +9776,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone}が応答しませんでした。"
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone}がこのコンピューターを認識しなくなりました（スマートフォンから削除されたか、アプリが再インストールされました）。「ソースを追加」を押して、もう一度ペアリングしてください。"
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone}で「ローカルのみ」がオンになっています。USB経由でペアリングするか、コードをスキャンしてください。"
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."

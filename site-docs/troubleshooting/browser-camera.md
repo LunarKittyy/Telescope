@@ -1,0 +1,68 @@
++++
+title = "The browser camera doesn't work: Telescope"
+description = "The page won't load, “Connecting the video...”, Safari warnings, iPhone."
+weight = 11
+
+[extra]
+nav = "Browser camera"
+group = "Features"
+hint = "The page won't load or the video won't start"
+h1 = "The browser camera doesn't work"
+lede = "For an iPhone, an iPad or anything else that streams from its browser."
+covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
+checked = "6beabcc61"
++++
+
+{% <first> %}
+## The page won't load {#load}
+
+The card shows "Nothing has reached this computer yet."
+
+- **Same network:** connect the phone and the computer to the same Wi-Fi. The card lists an address for each network the computer is on.
+- **Windows:** open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**. Click **Change settings**, then tick **telescopedesktop.exe** and **Private** next to it.
+- **Linux:** let port **7481** (TCP) through the firewall. The link on the card shows another number if that port was taken.
+
+{% <pictures> %}
+{{ <picture src="steps/wifi-same.webp" alt="A phone and a computer inside one Wi-Fi network, connected" caption="Both on the same Wi-Fi" /> }}
+{{ <picture src="steps/win-firewall-apps.webp" alt="Windows' list of allowed apps with telescopedesktop.exe ticked under Private" caption="The row to tick on Windows" /> }}
+{% </pictures> %}
+{% </first> %}
+
+## "The connection isn't private" {#warning}
+
+That's expected. The connection is encrypted, but your computer made the security certificate itself. On Safari tap **Show Details**, then **visit this website**:
+
+{% <pictures> %}
+{{ <picture src="steps/safari-details.webp" alt="A drawing of Safari's warning with Show Details outlined" caption="First" /> }}
+{{ <picture src="steps/safari-visit.webp" alt="A drawing of the details with the link visit this website outlined" caption="Then" /> }}
+{% </pictures> %}
+
+On Chrome tap **Advanced** and then **Proceed**:
+
+{% <pictures> %}
+{{ <picture src="steps/chrome-advanced.webp" alt="Chrome's warning on a phone with the Advanced button outlined" caption="First" /> }}
+{{ <picture src="steps/chrome-proceed.webp" alt="The text below the warning with the Proceed link outlined" caption="Then, under the text" /> }}
+{% </pictures> %}
+
+## "This code was replaced on the computer." {#replaced}
+
+Scan the code on the card again. It changes when Telescope restarts or you click **New link**. "Can't reach the computer" can have the same cause.
+
+## Stuck on "Connecting the video…" or keeps reconnecting {#connecting}
+
+A strict firewall can block the video even with port 7481 open, because it uses other UDP ports each time.
+
+- **Windows:** allow Telescope itself as above, not only the port.
+- **Linux:** allow incoming UDP from your local network. Turn the firewall off for a moment to check that it's the cause.
+
+## It stops when the phone locks or you switch apps {#locked}
+
+Phones pause the camera for pages in the background. Open the page again to start it and leave it there with the screen on.
+
+## Firefox changes size or frame rate {#firefox}
+
+Pick a smaller resolution or a lower frame rate on the card. Firefox does this when the phone or the Wi-Fi is too slow.
+
+## None of this helped {#ask}
+
+[Your iPhone as a webcam](@/guides/iphone-webcam.md) goes through the setup from the start. You can also [report it](@/troubleshooting/report-a-bug.md) with the name of the phone and its browser.
