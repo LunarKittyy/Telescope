@@ -1870,6 +1870,9 @@ msgstr ""
 msgid "Enter an address starting with http:// or https:// first."
 msgstr ""
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr ""
 
@@ -2131,6 +2134,9 @@ msgid "Follow one person"
 msgstr ""
 
 msgid "Follow your body"
+msgstr ""
+
+msgid "For Android through scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "Format"
@@ -2623,6 +2629,9 @@ msgid "How to get past Secure Boot"
 msgstr ""
 
 msgid "How to turn on USB debugging"
+msgstr ""
+
+msgid "How to use scrcpy over Wi-Fi"
 msgstr ""
 
 msgid "How wide the picture is compared to its height."
@@ -3792,7 +3801,7 @@ msgstr ""
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr ""
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr ""
 
 msgid "Nothing to remove"
@@ -3905,6 +3914,9 @@ msgid "On screen"
 msgstr ""
 
 msgid "On the phone"
+msgstr ""
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
 msgstr ""
 
 msgid "On this computer"
@@ -4086,6 +4098,12 @@ msgstr ""
 msgid "Page failed to start"
 msgstr ""
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr ""
 
@@ -4101,7 +4119,16 @@ msgstr ""
 msgid "Paired with {name}"
 msgstr ""
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
+msgstr ""
+
+msgid "Pairing address"
 msgstr ""
 
 msgid "Pairing code"
@@ -4125,6 +4152,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
+msgstr ""
+
+msgid "Pairing…"
 msgstr ""
 
 msgid "Pan"
@@ -6493,6 +6523,9 @@ msgstr ""
 msgid "Telescope can use the USB cable without adb."
 msgstr ""
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr ""
 
@@ -6621,7 +6654,7 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
 msgstr ""
 
 #, python-brace-format
@@ -6816,6 +6849,9 @@ msgstr ""
 msgid "The address has to start with http:// or https://"
 msgstr ""
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr ""
 
@@ -6901,6 +6937,9 @@ msgid ""
 "iPhone: tap Show Details, then visit this website.\n"
 "Chrome: tap Advanced, then Proceed.\n"
 "Keep the page open with the screen on."
+msgstr ""
+
+msgid "The code is six digits."
 msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
@@ -8340,6 +8379,9 @@ msgstr ""
 msgid "What to install on your distro"
 msgstr ""
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr ""
 
@@ -8600,6 +8642,9 @@ msgstr ""
 msgid "Writing"
 msgstr ""
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr ""
@@ -8735,6 +8780,9 @@ msgid "adb android debug bridge usb pairing download get platform-tools google o
 msgstr ""
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
+msgstr ""
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
 msgstr ""
 
 msgid "adb install failed"

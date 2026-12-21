@@ -2,6 +2,7 @@
 
 use std::io::Read;
 use telescope_core::h264;
+use telescope_core::i18n::tr;
 
 /// The server release in crates/streams/scrcpy/. It refuses a client that names another.
 pub const VERSION: &str = "5.1";
@@ -191,4 +192,63 @@ pub fn advertised(output: &str, id: &str) -> Option<String> {
         let (name, kind, at) = (words.next()?, words.find(|w| w.starts_with('_'))?, words.next()?);
         (name.starts_with(&prefix) && kind.starts_with("_adb-tls-connect.") && address(at)).then(|| at.into())
     })
+}
+
+/// What the pairing form's two fields hold, checked before adb runs: the phone's pairing address and its six digits.
+pub fn pair_input(typed: &str) -> Result<(String, String), String> {
+    let mut words = typed.split_whitespace();
+    let (Some(at), Some(code), None) = (words.next(), words.next(), words.next()) else {
+        return Err(tr("Enter the address and the six-digit code the phone shows."));
+    };
+    if !address(at) || at.parse::<std::net::SocketAddr>().is_err() {
+        return Err(tr("The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."));
+    }
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(tr("The code is six digits."));
+    }
+    Ok((at.into(), code.into()))
+}
+
+/// How `adb pair` ended.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pairing {
+    /// Paired, with the name adb heard the phone advertise (`adb-<serial>-<random>`) when it said one.
+    Paired(Option<String>),
+    /// The code was wrong or the phone closed its pairing window.
+    WrongCode,
+    /// Something else, in adb's words.
+    Failed(String),
+}
+
+pub fn parse_pair(output: &str) -> Pairing {
+    let lines = || output.lines().map(str::trim).filter(|l| !l.is_empty());
+    if let Some(line) = lines().find(|l| l.starts_with("Successfully paired")) {
+        let guid = line.split_once("[guid=").and_then(|(_, rest)| rest.split_once(']')).map(|(g, _)| g.trim().to_string()).filter(|g| !g.is_empty());
+        return Pairing::Paired(guid);
+    }
+    let lower = output.to_lowercase();
+    // A wrong code and a closed window look the same to adb
+    if ["wrong password", "protocol fault", "connection was dropped", "connection closed"].iter().any(|m| lower.contains(m)) {
+        return Pairing::WrongCode;
+    }
+    Pairing::Failed(lines().rfind(|l| !l.starts_with("Enter pairing code")).unwrap_or("adb said nothing").to_string())
+}
+
+/// Where to `adb connect` after pairing: the Wireless debugging address `adb mdns services` lists for the phone, which isn't the pairing port.
+/// The phone is found by the name pairing gave, or by being the only one at the pairing address' computer.
+pub fn connect_target(mdns: &str, pairing_address: &str, name: Option<&str>) -> Option<String> {
+    let host = pairing_address.rsplit_once(':')?.0;
+    let listed: Vec<(&str, &str)> = mdns.lines().filter_map(|line| {
+        let mut words = line.split_whitespace();
+        let (service, kind, at) = (words.next()?, words.find(|w| w.starts_with('_'))?, words.next()?);
+        (kind.starts_with("_adb-tls-connect.") && address(at)).then_some((service, at))
+    }).collect();
+    let on_host = |at: &str| at.rsplit_once(':').is_some_and(|(h, _)| h == host);
+    name.and_then(|n| listed.iter().find(|(service, _)| *service == n)).or_else(|| listed.iter().find(|(_, at)| on_host(at))).map(|(_, at)| at.to_string())
+}
+
+/// Whether `adb connect` got through. It can say "failed" and still exit cleanly.
+pub fn connected(output: &str) -> bool {
+    let lower = output.to_lowercase();
+    !lower.contains("failed") && !lower.contains("cannot") && (lower.contains("connected to") || lower.contains("already connected"))
 }

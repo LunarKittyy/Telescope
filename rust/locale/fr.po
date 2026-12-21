@@ -1879,6 +1879,9 @@ msgstr "Saisissez un numéro de port entre 1024 et 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Saisissez d'abord une adresse commençant par http:// ou https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Saisissez l'adresse de la caméra, par exemple rtsp://192.168.1.20:8554/stream."
 
@@ -2141,6 +2144,9 @@ msgstr "Suivre une personne"
 
 msgid "Follow your body"
 msgstr "Suivre votre corps"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "Format"
@@ -2633,6 +2639,9 @@ msgstr "Comment contourner Secure Boot"
 
 msgid "How to turn on USB debugging"
 msgstr "Comment activer le débogage USB"
+
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "How wide the picture is compared to its height."
 msgstr "La largeur de l'image par rapport à sa hauteur."
@@ -3801,8 +3810,8 @@ msgstr "Aucun résultat ne correspond à « {text} ». Essayez avec moins de m
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Aucune modification nécessaire. Les ajustements précédents d'Auto ont été annulés."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Rien ne s'affiche ?  Essayez un autre câble, certains ne servent qu'à la charge. Sur le téléphone, touchez la notification USB et choisissez Transfert de fichiers."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Rien à retirer"
@@ -3915,6 +3924,9 @@ msgstr "À l'écran"
 
 msgid "On the phone"
 msgstr "Sur le téléphone"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
 
 msgid "On this computer"
 msgstr "Sur cet ordinateur"
@@ -4095,6 +4107,12 @@ msgstr "Page"
 msgid "Page failed to start"
 msgstr "Échec du chargement de la page"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Associer via Wi-Fi"
 
@@ -4110,8 +4128,17 @@ msgstr "Associer {phone}"
 msgid "Paired with {name}"
 msgstr "Associé à {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Associé."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Code d'association"
@@ -4135,6 +4162,9 @@ msgstr "L'association avec {phone} a échoué."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Association de {phone}. Gardez l'application ouverte."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Panoramique"
@@ -6502,6 +6532,9 @@ msgstr "Telescope peut récupérer adb auprès de Google pour vous."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope peut utiliser le câble USB sans adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope ne peut pas synchroniser les images selon leur heure de capture (les deux téléphones doivent utiliser une version plus récente de l'application mobile). L'image la plus récente de chacun est utilisée."
 
@@ -6633,8 +6666,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "L'application Telescope sur {phone} s'est fermée avant de répondre."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "Telescope sur {phone} ne répond pas. Fermez-le sur le téléphone, débranchez le téléphone, rebranchez-le et réessayez."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6838,6 +6871,9 @@ msgstr "L'action a échoué. Copier le diagnostic contient les détails."
 msgid "The address has to start with http:// or https://"
 msgstr "L'adresse doit commencer par http:// ou https://"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "L'adresse de cet ordinateur utilisée par le lien."
 
@@ -6928,6 +6964,9 @@ msgstr ""
 "iPhone : appuyez sur « Afficher les détails », puis sur « consulter ce site web ».\n"
 "Chrome : cliquez sur « Paramètres avancés », puis sur « Continuer vers le site ».\n"
 "Laissez la page ouverte et l'écran allumé."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Le codec correspond à la façon dont le téléphone compresse l'image avant de l'envoyer."
@@ -8381,6 +8420,9 @@ msgstr "Action du raccourci"
 msgid "What to install on your distro"
 msgstr "Quoi installer sur votre distribution"
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Le nom que vos téléphones donnent à cet ordinateur."
 
@@ -8641,6 +8683,9 @@ msgstr "Écrire le réglage dans /etc/modprobe.d/ et /etc/modules-load.d/ pour c
 msgid "Writing"
 msgstr "Écriture"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} et {second} enregistrés"
@@ -8777,6 +8822,9 @@ msgstr "adb android debug bridge usb association telecharger obtenir platform-to
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb n'a pas pu ouvrir de connexion avec le téléphone. Débranchez-le, rebranchez-le et réessayez."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "échec de l'installation par adb"
@@ -10975,6 +11023,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Plus rien n'a besoin d'être ajusté, les réglages précédents du mode Auto ont été retirés."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Rien ne s'affiche ?  Essayez un autre câble, certains ne servent qu'à la charge. Sur le téléphone, touchez la notification USB et choisissez Transfert de fichiers."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Rien à modifier, l'image semble déjà correcte."
 
@@ -11641,6 +11692,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope doit d'abord activer sa caméra virtuelle. Cela vous demandera votre mot de passe."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "Telescope sur {phone} ne répond pas. Fermez-le sur le téléphone, débranchez le téléphone, rebranchez-le et réessayez."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

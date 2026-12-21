@@ -34,7 +34,8 @@ const UI: &str = include_str!("../ui/connection.slint");
 const USB_NEEDS_DEBUGGING: &str = n_("Or plug the phone in over USB. This needs USB debugging.");
 const USB_DEBUGGING_OR_CABLE: &str = n_("Plug in with USB debugging on, or click Back and pick Telescope app over USB.");
 const ALLOW_USB_DEBUGGING: &str = n_("Allow USB debugging on the phone.");
-/// The website's pages for the pairing step: when pairing fails, and turning on USB debugging.
+/// The website's pages: what to try when the phone can't be reached, when pairing fails and turning on USB debugging.
+const CANT_REACH_PAGE: &str = "troubleshooting/stream-stops/#cant-reach";
 const PAIRING_FAILS_PAGE: &str = "troubleshooting/pairing-fails/";
 const USB_DEBUGGING_PAGE: &str = "guides/usb-debugging/";
 /// The pairing server's answer is looked for this often while Add a source is open.
@@ -227,6 +228,8 @@ pub struct ConnectionPlugin {
     /// What each kind found plugged in, with its note about the cable.
     plugged: BTreeMap<String, (Vec<FoundSource>, String)>,
     step_error: String,
+    /// What the open step is busy with ("Pairing…"), "" when it isn't.
+    step_busy: String,
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
@@ -285,7 +288,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -1657,6 +1660,9 @@ impl ConnectionPlugin {
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
         put("placeholder", choice.map_or_else(|| text(|k| &k.placeholder), |c| json!(c.placeholder)));
+        put("code-label", text(|k| &k.code_label));
+        put("code-placeholder", text(|k| &k.code_placeholder));
+        put("step-action", text(|k| &k.action_label));
         put("field-value", json!(choice.map_or("", |c| c.value.as_str())));
         // The window joins the two halves round what's typed
         let send_to = choice.map_or("", |c| c.send_to.as_str());
@@ -1664,6 +1670,7 @@ impl ConnectionPlugin {
         put("send-to-before", json!(before));
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
+        put("step-busy", json!(if step.is_some() { self.step_busy.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
@@ -1808,6 +1815,7 @@ impl ConnectionPlugin {
             other if self.kinds.contains_key(other) => {
                 self.add_kind = other.to_string();
                 self.step_error.clear();
+                self.step_busy.clear();
                 self.step_choice = 0;
                 self.render_add(host, true);
                 host.emit(Event::SourceKindStepOpened { kind: other.to_string() });
@@ -2525,6 +2533,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
         "using-text": route_text(route.as_ref()), "using-shown": route.is_some(),
         "route-shown": true, "route-row-shown": true, "route-current": route_index(preference),
         "note-text": note, "note-kind": note_kind,
+        "help-text": if !c.streaming && res.is_some_and(|r| r.status == PhoneStatus::Unreachable && !r.no_network && !r.other_app && !r.other_telescope) { tr("What to try") } else { String::new() },
         "switch-usb-shown": c.switch_usb_visible && c.streaming,
         "update-shown": action.is_some(),
         "update-text": action.map(Fix::label).unwrap_or_default(),
@@ -2788,6 +2797,7 @@ impl Plugin for ConnectionPlugin {
                 self.show_found(host);
             }
             Event::SourceAdded { source_id } => {
+                self.step_busy.clear();
                 if self.add_open {
                     self.close_add(host);
                 }
@@ -2799,6 +2809,13 @@ impl Plugin for ConnectionPlugin {
             Event::SourceRefused { kind, text } => {
                 if self.add_open && self.add_kind == *kind {
                     self.step_error = text.clone();
+                    self.step_busy.clear();
+                    self.render_add(host, true);
+                }
+            }
+            Event::SourceStepBusy { kind, text } => {
+                if self.add_open && self.add_kind == *kind {
+                    self.step_busy = text.clone();
                     self.render_add(host, true);
                 }
             }
@@ -2933,6 +2950,7 @@ impl Plugin for ConnectionPlugin {
             ("card", "add-kind-picked") | ("sources", "add-kind-picked") => self.kind_picked(host, &s(0)),
             ("card", "add-back") | ("sources", "add-back") => self.add_back(host),
             ("card", "guide") => host.emit(Event::SetupGuideRequested),
+            ("card", "help-clicked") => host.open_url(&site_page(CANT_REACH_PAGE)),
             ("card", "switch-usb") => {
                 self.conn().switch_usb_visible = false;
                 self.render(host);
@@ -4094,6 +4112,27 @@ mod tests {
     }
 
     #[test]
+    fn a_step_shows_what_it_is_busy_with_in_place_of_its_error_until_it_has_an_answer() {
+        use telescope_core::event::SourceKindOffer;
+        let mut e = env();
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer: SourceKindOffer { id: "cam".into(), title: "Cam".into(), ..Default::default() } });
+        e.ui("card", "add-source", vec![]);
+        e.ui("card", "add-kind-picked", vec![json!("cam")]);
+        assert_eq!(e.props("card")["step-busy"], "");
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Old problem".into() });
+        e.ui("card", "add-address", vec![json!("x")]);
+        assert_eq!(e.props("card")["error"], "", "pressing again takes the old problem away");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "cam".into(), text: "Pairing…".into() });
+        assert_eq!(e.props("card")["step-busy"], "Pairing…");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "other".into(), text: "Nope".into() });
+        assert_eq!(e.props("card")["step-busy"], "Pairing…", "another kind's step doesn't show here");
+        e.plugin.on_event(&mut e.host, &Event::SourceStepBusy { kind: "cam".into(), text: "Connecting…".into() });
+        assert_eq!(e.props("card")["step-busy"], "Connecting…");
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "No luck".into() });
+        assert_eq!((&e.props("card")["step-busy"], &e.props("card")["error"]), (&json!(""), &json!("No luck")));
+    }
+
+    #[test]
     fn a_kind_with_choices_shows_each_ones_texts_and_says_which_was_picked() {
         use telescope_core::event::{KindChoice, SourceKindOffer};
         let mut e = env();
@@ -4459,6 +4498,18 @@ mod tests {
         e.resolve(Resolution::new(PhoneStatus::NotPaired));
         assert!(e.status().contains("Pairing required"), "{}", e.status());
         assert!(e.props("card")["note-text"].as_str().unwrap().contains("Add a source"));
+    }
+
+    #[test]
+    fn a_phone_that_cant_be_reached_gets_a_link_to_what_to_try() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.resolve(Resolution::new(PhoneStatus::Unreachable));
+        assert_eq!(e.props("card")["help-text"], "What to try");
+        e.ui("card", "help-clicked", vec![]);
+        assert!(e.host.calls.iter().any(|c| c == &format!("open_url {}", site_page(CANT_REACH_PAGE))), "{:?}", e.host.calls);
+        e.resolve(Resolution::new(PhoneStatus::NotPaired));
+        assert_eq!(e.props("card")["help-text"], "");
     }
 
     #[test]

@@ -13,6 +13,7 @@ These are the docs for working on Telescope. Guides, troubleshooting and every s
 - [Website](development/website.md) covers previewing telescope.webcam and adding a page to it
 - [Packaging and CI](development/packaging.md) explains how the desktop app is packaged, the update path from the Python app and what each workflow does
 - [Release checklist](development/release-checklist.md) lists what to test by hand before tagging a release
+- [Smoothness benchmark](development/smoothness-benchmark.md) measures how smooth and late the phone's video comes out over bad Wi-Fi, without a phone
 - [Device compatibility](device-compatibility.md) has the table of tested phones and how to fill a row
 - [Licenses](licenses.md) lists the third-party parts and their licences
 - [Automation](../automation/README.md) covers translating with AI models and release testing in a VM and the emulator

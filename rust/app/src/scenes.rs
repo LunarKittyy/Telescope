@@ -1271,6 +1271,22 @@ pub fn all() -> Vec<Scene> {
                 ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
             }
         }),
+        // The command banner a start without pkexec shows, with the whole command in view
+        Scene::new("banner-command", || Setup {
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::show_banner(w, "vcam", telescope_core::ui::Issue {
+                    title: "Run this in a terminal".into(),
+                    text: "Telescope can't ask for your password here.".into(),
+                    actions: vec![telescope_core::ui::IssueAction { label: "Copy command".into(), does: telescope_core::ui::IssueDoes::OpenUrl { url: "copy:x".into() } }],
+                    kind: "warn".into(),
+                    details: "echo 'options v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1\n' | sudo tee /etc/modprobe.d/99-telescope-v4l2loopback.conf > /dev/null && echo 'v4l2loopback\n' | sudo tee /etc/modules-load.d/99-telescope-v4l2loopback.conf > /dev/null && sudo modprobe v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1 || sudo sh -c 'rm -f /etc/modprobe.d/99-telescope-v4l2loopback.conf; false'".into(),
+                    tell_dismiss: false,
+                });
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
@@ -1936,6 +1952,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     }));
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    scrcpy_pair_scenes(scenes);
     link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
@@ -2077,6 +2094,43 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
+    }));
+}
+
+/// Add a source's step that pairs a phone for Wireless debugging, empty, filled in, working and refused.
+fn scrcpy_pair_scenes(scenes: &mut Vec<Scene>) {
+    let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
+    fn open(w: &std::rc::Rc<telescope_shell::window::Window>, fill: bool) {
+        w.call_ui("connection", "card", "add-source");
+        w.call_ui_with("connection", "card", "add-kind-picked", &[json!(telescope_streams::scrcpy::PAIR_KIND)]);
+        if fill {
+            let size = (WIDTH_THREE_COL, 900.0);
+            assert!(telescope_shell::scenes::fill_field(w, "Pairing address", "192.0.2.20:37099", size), "no address field");
+            assert!(telescope_shell::scenes::fill_field(w, "Pairing code", "123456", size), "no code field");
+        }
+    }
+    fn setup(page: Page, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+        let (config, _) = sources_setup(1, 1);
+        Setup {
+            page,
+            then: Some(Box::new(call)),
+            ..Setup::window(Some(services_with(quiet(), Changes { sources: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
+        }
+    }
+    scenes.push(Scene::new("scrcpy-pair-step", move || setup(dialog(), |w| open(w, false))));
+    scenes.push(Scene::new("scrcpy-pair-step-filled", move || setup(dialog(), |w| open(w, true))));
+    scenes.push(Scene::new("scrcpy-pair-step-busy", move || {
+        setup(dialog(), |w| {
+            open(w, true);
+            w.emit(telescope_core::Event::SourceStepBusy { kind: telescope_streams::scrcpy::PAIR_KIND.into(), text: "Pairing…".into() });
+        })
+    }));
+    scenes.push(Scene::new("scrcpy-pair-step-error", move || {
+        setup(dialog(), |w| {
+            open(w, true);
+            w.emit(telescope_core::Event::SourceRefused { kind: telescope_streams::scrcpy::PAIR_KIND.into(),
+                text: "Wrong code or the pairing window closed on the phone. Open it again and enter the new code.".into() });
+        })
     }));
 }
 

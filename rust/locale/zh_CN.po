@@ -1876,6 +1876,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
@@ -2138,6 +2141,9 @@ msgstr "跟随一个人"
 
 msgid "Follow your body"
 msgstr "跟随身体"
+
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "Format"
 msgstr "格式"
@@ -2630,6 +2636,9 @@ msgstr "如何绕过 Secure Boot"
 
 msgid "How to turn on USB debugging"
 msgstr "如何开启 USB 调试"
+
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
 
 msgid "How wide the picture is compared to its height."
 msgstr "画面的宽度与高度之比。"
@@ -3792,8 +3801,8 @@ msgstr "没有与“{text}”匹配的结果。请尝试减少词数，或描述
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "没有可移除的内容"
@@ -3906,6 +3915,9 @@ msgstr "屏幕显示"
 
 msgid "On the phone"
 msgstr "已在手机上显示"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
 
 msgid "On this computer"
 msgstr "在这台电脑上"
@@ -4086,6 +4098,12 @@ msgstr "页面"
 msgid "Page failed to start"
 msgstr "页面启动失败"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
 
@@ -4101,8 +4119,17 @@ msgstr "配对 {phone}"
 msgid "Paired with {name}"
 msgstr "已与 {name} 配对"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "已配对。"
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "配对码"
@@ -4126,6 +4153,9 @@ msgstr "与 {phone} 配对失败。"
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "正在配对 {phone}。请保持手机应用打开。"
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "平移"
@@ -6486,6 +6516,9 @@ msgstr "Telescope 可以为你从 Google 获取 adb。"
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope 可以不经 adb 使用 USB 线。"
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要较新版本的手机应用）。当前使用各自最新的画面。"
 
@@ -6617,8 +6650,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} 上的 Telescope 在作出选择前已关闭。"
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6821,6 +6854,9 @@ msgstr "操作失败。“复制诊断信息”中有详细信息。"
 msgid "The address has to start with http:// or https://"
 msgstr "地址必须以 http:// 或 https:// 开头"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
+
 msgid "The address of this computer that the link uses."
 msgstr "链接所使用的这台电脑的地址。"
 
@@ -6911,6 +6947,9 @@ msgstr ""
 "iPhone：点击“显示详细信息”，然后点击“访问此网站”。\n"
 "Chrome：点击“高级”，然后点击“继续前往”。\n"
 "请保持屏幕常亮并留在当前页面。"
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "编解码器是手机在发送画面前压缩画面的方式。"
@@ -8363,6 +8402,9 @@ msgstr "快捷键的功能"
 msgid "What to install on your distro"
 msgstr "发行版需要安装什么"
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "手机上显示的这台电脑名称。"
 
@@ -8623,6 +8665,9 @@ msgstr "将设置写入 /etc/modprobe.d/ 和 /etc/modules-load.d/，以便重启
 msgid "Writing"
 msgstr "字迹"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "已写入 {first} 和 {second}"
@@ -8758,6 +8803,9 @@ msgstr "配对 下载 获取 自定义 数据线 调试 线连 adb android debug
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb 无法与手机建立连接。请拔下手机再重新插上，然后重试。"
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb 安装失败"
@@ -10948,6 +10996,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "当前无需调整，已撤回先前的自动调整。"
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "无需调整，画面看起来已经很合适。"
 
@@ -11614,6 +11665,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope 需要先开启其虚拟相机。这需要输入密码。"
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
