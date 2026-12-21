@@ -273,6 +273,8 @@ pub struct SetupPlugin {
     link: Arc<dyn Link>,
     media: Arc<dyn Media>,
     pub linux: bool,
+    /// A Mac has no virtual camera driver to set up or Windows graphics mode, only adb.
+    mac: bool,
     version: String,
     languages: Vec<Language>,
     /// Where the full log is, for Open log (None hides it).
@@ -323,6 +325,7 @@ impl SetupPlugin {
             link,
             media,
             linux: cfg!(target_os = "linux"),
+            mac: cfg!(target_os = "macos"),
             version: version.into(),
             languages: if languages.is_empty() { Language::found(&[]) } else { languages },
             log_path: None,
@@ -432,7 +435,7 @@ impl SetupPlugin {
         let p = &self.panel;
         let persist = p.persist.clone().unwrap_or_default();
         let busy_tip = p.extras_tip.clone();
-        json!({
+        let mut props = json!({
             "linux": self.linux,
             "v4l-text": p.v4l.text, "v4l-kind": p.v4l.kind, "v4l-command": p.v4l_command,
             "load-tip": if p.usb_rule { tr(SUDO_NEEDS) } else { format!("{} {}", tr(SUDO_NEEDS), tr("This also sets up the USB link if it is missing.")) },
@@ -450,7 +453,10 @@ impl SetupPlugin {
             "uc-text": p.uc.text, "uc-kind": p.uc.kind, "uc-button": p.uc_button, "uc-tip": p.uc_tip, "uc-primary": p.uc_primary,
             "uc-enabled": p.uc_enabled,
             "adb-text": p.adb.text, "adb-kind": p.adb.kind, "adb-row": p.adb_row, "adb-button": p.adb_button, "adb-enabled": p.adb_enabled,
-        })
+        });
+        // Past what one json! can hold
+        props["mac"] = json!(self.mac);
+        props
     }
 
     /// The Graphics card list: Automatic, then each real card found, with the id each is saved by (Automatic's is empty). A chosen card that isn't
@@ -486,7 +492,7 @@ impl SetupPlugin {
 
     /// The card and the way it is driven are set once when Telescope starts, so a change waits for the next start.
     fn gpu_restart_needed(&self) -> bool {
-        let mode = !self.linux && !self.graphics_mode_locked() && self.dx12_first() != telescope_core::gpu_pick::dx12_first_set();
+        let mode = !self.linux && !self.mac && !self.graphics_mode_locked() && self.dx12_first() != telescope_core::gpu_pick::dx12_first_set();
         mode || !self.gpu_card.trim().eq_ignore_ascii_case(telescope_core::gpu_pick::choice().trim())
     }
 
@@ -516,7 +522,7 @@ impl SetupPlugin {
         json!({
             "hw-enabled": p.hw_enabled, "hw-checked": self.hw_decode() && (p.hw_enabled || p.hw_line.is_empty()), "hw-line": p.hw_line,
             "gpu-items": gpu_items, "gpu-current": gpu_current, "gpu-restart": self.gpu_restart_needed(), "gpu-line": self.gpu_line(),
-            "mode-shown": !self.linux, "mode-items": [tr("Vulkan first"), tr("DirectX 12 first")],
+            "mode-shown": !self.linux && !self.mac, "mode-items": [tr("Vulkan first"), tr("DirectX 12 first")],
             "mode-current": usize::from(self.dx12_first() && !self.graphics_mode_locked()), "mode-locked": self.graphics_mode_locked(),
             "saving-checked": self.power_saving,
             "zoom-text": format!("{}×", self.max_zoom),
@@ -1579,8 +1585,9 @@ impl Plugin for SetupPlugin {
             ("virtual-camera", "uc-clicked") => self.install_uc(host),
             ("virtual-camera", "adb-clicked") => self.get_adb(host, None),
             ("virtual-camera", "own-adb-clicked") => {
+                let exe = if self.mac { "adb" } else { "adb.exe" };
                 let dialog = FileDialog { kind: FileDialogKind::Open, title: tr("Use my own adb…"), start: String::new(),
-                                          filters: vec!["adb.exe (adb.exe)".into(), "platform-tools (*.zip)".into()] };
+                                          filters: vec![format!("{exe} ({exe})"), "platform-tools (*.zip)".into()] };
                 self.adb_pick = host.pick_file(&dialog);
             }
             ("virtual-camera" | "video", "copy") => host.copy_text(&text),

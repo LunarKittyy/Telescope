@@ -2347,11 +2347,12 @@ msgid "Golden ratio"
 msgstr "Золотое сечение"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google отклонил скачивание (ошибка {code}). Google блокирует загрузку компонентов Android в некоторых странах. Если ты скачаешь platform-tools другим способом, выбери файл adb.exe или zip-архив."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr ""
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "В скачанном архиве Google больше нет файла adb.exe."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr ""
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Лицензия Google не разрешает включать adb в комплект. Скачай его или укажи уже имеющуюся копию."
@@ -4323,8 +4324,8 @@ msgstr "Выбери .zip-файл плагина. Его также можно 
 msgid "Pick a source"
 msgstr "Выбери источник"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "Выбери adb.exe или архив platform-tools"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr ""
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "Выбрать уже имеющийся файл adb.exe или архив platform-tools."
@@ -4352,6 +4353,10 @@ msgstr "Выбери, на какой телефон установить при
 
 msgid "Pick your phone."
 msgstr "Выбери свой телефон."
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr ""
 
 msgid "Picked"
 msgstr "Выбранный"
@@ -6546,6 +6551,9 @@ msgstr "Telescope не может обновиться в папке, защищ
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope не может обновиться на месте, так как в этой папке находится твой файл или папка с именем {name}. Распакуй скачанный архив в отдельную папку."
 
+msgid "Telescope can't update itself on a Mac yet."
+msgstr ""
+
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope не смог запросить твой пароль здесь. Запусти это в терминале, затем попробуй снова."
 
@@ -7470,6 +7478,9 @@ msgstr "Тема"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "Тема, цвета, размеры, анимация и язык."
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Нечего удалять"
 
@@ -7602,6 +7613,10 @@ msgstr "Это графическое окружение не поддержив
 
 msgid "This file doesn't contain adb.exe."
 msgstr "В этом файле нет adb.exe."
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr ""
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "Этот файл слишком большой для LUT, который может использовать Telescope."
@@ -8369,6 +8384,9 @@ msgstr "Веб-камера"
 msgid "Webcams"
 msgstr "Веб-камеры"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr ""
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "Веб-камеры, камеры и телефоны, подключённые к этому компьютеру. Подключённое устройство сразу появляется здесь."
 
@@ -8810,9 +8828,6 @@ msgstr "adb не установлен"
 
 msgid "adb not found"
 msgstr "adb не найден"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe или архив platform-tools (adb.exe *.zip)"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9535,6 +9550,10 @@ msgstr "{file} содержит некорректный JSON."
 #, python-brace-format
 msgid "{file} isn't valid."
 msgstr "{file} некорректен."
+
+#, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr ""
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -10432,8 +10451,15 @@ msgstr "∞"
 #~ msgstr "Для звонков"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google отклонил скачивание (ошибка {code}). Google блокирует загрузку компонентов Android в некоторых странах. Если ты скачаешь platform-tools другим способом, выбери файл adb.exe или zip-архив."
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google отказался передать adb этому компьютеру (код ответа: {code}). Google блокирует загрузку Android в некоторых странах. Если у тебя есть platform-tools из другого источника, выбери файл adb.exe или zip-архив."
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "В скачанном архиве Google больше нет файла adb.exe."
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Список загрузок Google отличается от того, что ожидал Telescope. Попробуй позже."
@@ -11136,6 +11162,9 @@ msgstr "∞"
 
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "Выбери .zip-файл плагина. Также можно перетащить его в это окно."
+
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "Выбери adb.exe или архив platform-tools"
 
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "Выбери имеющийся adb.exe или архив platform-tools"
@@ -12316,6 +12345,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adb не установлен, поэтому USB нельзя использовать («Добавить телефон» поможет скачать его)"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe или архив platform-tools (adb.exe *.zip)"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

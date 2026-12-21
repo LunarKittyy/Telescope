@@ -1028,7 +1028,7 @@ pub fn problem_text(res: &Resolution, phone: &str, adb_available: bool) -> Strin
         PhoneStatus::NotPaired => with_phone(tr("{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."), phone),
         PhoneStatus::LocalOnly => {
             let mut text = with_phone(tr("{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."), phone);
-            if crate::platform::windows() && !adb_available {
+            if crate::platform::gets_adb() && !adb_available {
                 text += &format!(" {}", tr("USB needs adb, which Add a source can get."));
             }
             text

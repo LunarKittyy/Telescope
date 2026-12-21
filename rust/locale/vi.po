@@ -2341,11 +2341,12 @@ msgid "Golden ratio"
 msgstr "Tỷ lệ vàng"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google đã từ chối lượt tải về (lỗi {code}). Google chặn các lượt tải về Android ở một số quốc gia. Nếu bạn có được platform-tools theo cách khác, hãy chọn tệp adb.exe hoặc tệp zip tương ứng."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr ""
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Bản tải về của Google không còn chứa tệp adb.exe nữa."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr ""
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Giấy phép của Google không cho phép đính kèm adb. Hãy tải về hoặc chọn một bản sao bạn đã có sẵn."
@@ -4305,8 +4306,8 @@ msgstr "Chọn tệp .zip của tiện ích bổ sung. Bạn cũng có thể ké
 msgid "Pick a source"
 msgstr "Chọn một nguồn"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "Chọn adb.exe hoặc tệp zip platform-tools"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr ""
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "Chọn tệp adb.exe hoặc tệp zip platform-tools bạn đã có sẵn."
@@ -4334,6 +4335,10 @@ msgstr "Chọn điện thoại nhận ứng dụng khi có nhiều hơn một đ
 
 msgid "Pick your phone."
 msgstr "Chọn điện thoại."
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr ""
 
 msgid "Picked"
 msgstr "Đã chọn"
@@ -6514,6 +6519,9 @@ msgstr "Telescope không thể tự cập nhật trong thư mục không có quy
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope không thể tự cập nhật tại chỗ vì thư mục này cũng chứa một mục của bạn có tên là {name}. Hãy giải nén bản tải về vào một thư mục riêng biệt."
 
+msgid "Telescope can't update itself on a Mac yet."
+msgstr ""
+
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope không thể yêu cầu nhập mật khẩu của bạn tại đây. Hãy chạy lệnh này trong dòng lệnh rồi thử lại."
 
@@ -7434,6 +7442,9 @@ msgstr "Giao diện"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "Chủ đề, màu sắc, kích thước, chuyển động và ngôn ngữ."
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Không có mục nào để gỡ bỏ"
 
@@ -7566,6 +7577,10 @@ msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt 
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Tệp này không chứa adb.exe."
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr ""
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "Tệp này quá lớn để làm LUT mà Telescope có thể sử dụng."
@@ -8333,6 +8348,9 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcam"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr ""
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "Webcam, camera và điện thoại được kết nối với máy tính này. Cắm thêm thiết bị là nó sẽ hiện ra ở đây."
 
@@ -8772,9 +8790,6 @@ msgstr "Chưa cài đặt adb"
 
 msgid "adb not found"
 msgstr "Không tìm thấy adb"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe hoặc tệp zip platform-tools (adb.exe *.zip)"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9497,6 +9512,10 @@ msgstr "{file} không phải là JSON hợp lệ."
 #, python-brace-format
 msgid "{file} isn't valid."
 msgstr "{file} không hợp lệ."
+
+#, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr ""
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -10378,8 +10397,15 @@ msgstr "∞"
 #~ msgstr "Hợp cho đa số cuộc gọi"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google đã từ chối lượt tải về (lỗi {code}). Google chặn các lượt tải về Android ở một số quốc gia. Nếu bạn có được platform-tools theo cách khác, hãy chọn tệp adb.exe hoặc tệp zip tương ứng."
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google không gửi adb đến máy tính này (báo lỗi {code}). Google chặn tải về Android ở một số quốc gia. Nếu bạn có platform-tools bằng cách khác, hãy chọn tệp adb.exe hoặc tệp zip của gói đó thay thế."
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Bản tải về của Google không còn chứa tệp adb.exe nữa."
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Danh sách tải về của Google không khớp với dự kiến của Telescope. Hãy thử lại sau."
@@ -11082,6 +11108,9 @@ msgstr "∞"
 
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "Chọn tệp .zip của tiện ích bổ sung. Bạn cũng có thể kéo thả tệp vào cửa sổ này."
+
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "Chọn adb.exe hoặc tệp zip platform-tools"
 
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "Chọn tệp adb.exe hoặc tệp zip platform-tools bạn đã có sẵn"
@@ -12260,6 +12289,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adb chưa được cài đặt nên không thể dùng USB (mục Thêm điện thoại có thể tải adb)"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe hoặc tệp zip platform-tools (adb.exe *.zip)"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

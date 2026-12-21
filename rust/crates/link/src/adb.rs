@@ -36,9 +36,16 @@ pub fn platform_tools_dir() -> PathBuf {
     app_dir().join("platform-tools")
 }
 
-/// Windows: the adb Telescope downloaded for this user (adb_download.downloaded_dir()).
+/// Windows and macOS: the adb Telescope downloaded for this user (adb_download.downloaded_dir()).
 pub fn downloaded_dir() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        return mac_downloaded_dir(std::env::home_dir());
+    }
     downloaded_dir_in(std::env::var_os("LOCALAPPDATA"), std::env::home_dir())
+}
+
+fn mac_downloaded_dir(home: Option<PathBuf>) -> PathBuf {
+    home.unwrap_or_default().join("Library").join("Application Support").join("Telescope").join("platform-tools")
 }
 
 fn downloaded_dir_in(local_app_data: Option<std::ffi::OsString>, home: Option<PathBuf>) -> PathBuf {
@@ -57,9 +64,20 @@ pub fn bundled_apk_path() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
+/// Where a program is looked for: PATH, and on a Mac where Homebrew and Android Studio put adb, since an app opened from the Finder
+/// doesn't get the PATH a terminal has.
+fn search_dirs(path: Option<std::ffi::OsString>, mac: bool, home: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = path.iter().flat_map(std::env::split_paths).collect();
+    if mac {
+        dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+        dirs.extend(home.map(|h| h.join("Library").join("Android").join("sdk").join("platform-tools")));
+    }
+    dirs
+}
+
 fn which(name: &str) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join(&exe)).find(|p| p.is_file())
+    search_dirs(std::env::var_os("PATH"), cfg!(target_os = "macos"), std::env::home_dir()).into_iter().map(|dir| dir.join(&exe)).find(|p| p.is_file())
 }
 
 /// adb from the app's folder, then the one downloaded for this user (Windows), then whatever is on PATH.
@@ -69,7 +87,7 @@ pub fn adb_exe_in(tools: &Path, downloaded: Option<&Path>, path_lookup: impl Fn(
     if local.exists() {
         return Some(local);
     }
-    if let Some(dl) = downloaded.map(|d| d.join("adb.exe")).filter(|p| p.is_file()) {
+    if let Some(dl) = downloaded.into_iter().flat_map(|d| [d.join("adb.exe"), d.join("adb")]).find(|p| p.is_file()) {
         return Some(dl);
     }
     path_lookup("adb")
@@ -82,7 +100,7 @@ pub fn adb_exe() -> Option<PathBuf> {
     if !REAL_DEVICES {
         return None;
     }
-    let downloaded = cfg!(windows).then(downloaded_dir);
+    let downloaded = cfg!(any(windows, target_os = "macos")).then(downloaded_dir);
     adb_exe_in(&platform_tools_dir(), downloaded.as_deref(), which)
 }
 
@@ -532,6 +550,23 @@ mod tests {
         let shows = if cfg!(windows) { ["cmd", "/C", "type"] } else { ["sh", "-c", "cat \"$0\""] };
         let cmd: Vec<String> = shows.iter().map(|s| s.to_string()).chain([noise.to_string_lossy().into_owned()]).collect();
         assert_eq!(run(&cmd, Duration::from_secs(5), None).0, -1);
+    }
+
+    #[test]
+    fn a_mac_looks_where_homebrew_and_android_studio_keep_adb() {
+        let path = Some(std::ffi::OsString::from("/usr/bin:/bin"));
+        let home = Some(PathBuf::from("/Users/l"));
+        assert_eq!(search_dirs(path.clone(), false, home.clone()), [PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+        let mac = search_dirs(path, true, home);
+        assert_eq!(&mac[..2], [PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+        assert!(mac.contains(&PathBuf::from("/opt/homebrew/bin")) && mac.contains(&PathBuf::from("/usr/local/bin")));
+        assert!(mac.contains(&PathBuf::from("/Users/l/Library/Android/sdk/platform-tools")));
+        assert_eq!(search_dirs(None, false, None), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn a_mac_keeps_the_downloaded_adb_in_application_support() {
+        assert_eq!(mac_downloaded_dir(Some("/Users/l".into())), Path::new("/Users/l/Library/Application Support/Telescope/platform-tools"));
     }
 
     #[test]

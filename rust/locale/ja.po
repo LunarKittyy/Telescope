@@ -2341,11 +2341,12 @@ msgid "Golden ratio"
 msgstr "黄金比"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Googleがダウンロードを拒否しました（エラー {code}）。Googleは一部の国でAndroidのダウンロードをブロックしています。別の方法でplatform-toolsを入手した場合は、代わりにその中のadb.exeまたはzipファイルを選択してください。"
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr ""
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Googleのダウンロードにadb.exeが含まれなくなりました。"
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr ""
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Googleのライセンスによりadbの同梱が許可されていません。ダウンロードするか、手持ちのものを選択してください。"
@@ -4305,8 +4306,8 @@ msgstr "プラグインの.zipファイルを選択します。このウィン�
 msgid "Pick a source"
 msgstr "ソースを選択"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "adb.exeまたはplatform-toolsのzipを選択"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr ""
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "すでにお持ちのadb.exeまたはplatform-toolsのzipを選択します。"
@@ -4334,6 +4335,10 @@ msgstr "複数のスマートフォンが接続されている場合に、アプ
 
 msgid "Pick your phone."
 msgstr "スマートフォンを選択"
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr ""
 
 msgid "Picked"
 msgstr "抽出色"
@@ -6514,6 +6519,9 @@ msgstr "書き込み権限がないフォルダー内では、Telescope自身を
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "このフォルダーに「{name}」という名前の既存データが含まれているため、Telescopeをその場で直接アップデートできません。ダウンロードしたファイルを別のフォルダーに展開してください。"
 
+msgid "Telescope can't update itself on a Mac yet."
+msgstr ""
+
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "ここではTelescopeからパスワードを要求できませんでした。端末でこれを実行してから、再試行してください。"
 
@@ -7434,6 +7442,9 @@ msgstr "テーマ"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "テーマ、色、サイズ、動き、言語。"
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "削除するものがありません"
 
@@ -7566,6 +7577,10 @@ msgstr "このデスクトップ環境はアプリへのグローバル ショ�
 
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr ""
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "このファイルはサイズが大きすぎるため、Telescopeで使用できるLUTではありません。"
@@ -8333,6 +8348,9 @@ msgstr "ウェブカメラ"
 msgid "Webcams"
 msgstr "ウェブカメラ"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr ""
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "このコンピューターに接続されたウェブカメラ、カメラ、スマートフォンです。接続すると、ここに追加されます。"
 
@@ -8772,9 +8790,6 @@ msgstr "adbがインストールされていません"
 
 msgid "adb not found"
 msgstr "adbが見つかりません"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exeまたはplatform-toolsのzip（adb.exe *.zip）"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9497,6 +9512,10 @@ msgstr "{file}が有効なJSONではありません。"
 #, python-brace-format
 msgid "{file} isn't valid."
 msgstr "{file}が有効ではありません。"
+
+#, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr ""
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -10378,8 +10397,15 @@ msgstr "∞"
 #~ msgstr "一般的な通話向け"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Googleがダウンロードを拒否しました（エラー {code}）。Googleは一部の国でAndroidのダウンロードをブロックしています。別の方法でplatform-toolsを入手した場合は、代わりにその中のadb.exeまたはzipファイルを選択してください。"
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Googleからこのコンピューターへadbを送信できませんでした（応答: {code}）。Googleは一部の国でAndroidのダウンロードをブロックしています。別の方法でplatform-toolsを入手した場合は、代わりにそのadb.exeまたはzipを選択してください。"
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Googleのダウンロードにadb.exeが含まれなくなりました。"
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Googleのダウンロード一覧がTelescopeの想定と異なっていました。後ほど再試行してください。"
@@ -11082,6 +11108,9 @@ msgstr "∞"
 
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "プラグインの.zipファイルを選択してください。このウィンドウにドロップすることもできます。"
+
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "adb.exeまたはplatform-toolsのzipを選択"
 
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "すでにお持ちのadb.exeまたはplatform-toolsのZIPファイルを選択します"
@@ -12260,6 +12289,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adbがインストールされていないため、USBを使用できません（「スマートフォンを追加」から取得できます）"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exeまたはplatform-toolsのzip（adb.exe *.zip）"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

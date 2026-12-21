@@ -1586,7 +1586,7 @@ impl ConnectionPlugin {
             add.usb_kind = "status_dim";
             host.schedule(PAIR_USB_POLL.as_millis() as u64, T_PAIR_USB);
             self.poll_usb();
-        } else if crate::platform::windows() {
+        } else if crate::platform::gets_adb() {
             // A button stands in for Python's link, which Slint's Text can't show
             add.usb_text = without_links(&tr("adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."));
             add.usb_action = tr("Get adb from Google");
@@ -1959,8 +1959,8 @@ impl ConnectionPlugin {
             return;
         }
         self.adb_asked = host.pick_file(&FileDialog {
-            kind: FileDialogKind::Open, title: tr("Pick adb.exe or the platform-tools zip"), start: String::new(),
-            filters: vec![tr("adb.exe or platform-tools zip (adb.exe *.zip)")],
+            kind: FileDialogKind::Open, title: tr("Pick {file} or the platform-tools zip").field("file", adb_download::Target::here().exe), start: String::new(),
+            filters: vec![tr("{file} or platform-tools zip ({file} *.zip)").field("file", adb_download::Target::here().exe)],
         });
     }
 

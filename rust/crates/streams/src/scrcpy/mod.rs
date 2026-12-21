@@ -738,7 +738,7 @@ impl ScrcpyPlugin {
         let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
         let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
         let (kind, text, hint) = if !found {
-            ("status_warn", tr("adb not found"), no_adb_text(cfg!(windows)))
+            ("status_warn", tr("adb not found"), no_adb_text(GETS_ADB))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
         } else if status != Some("device") && state.device.as_deref().is_some_and(wireless) {
@@ -800,7 +800,9 @@ impl ScrcpyPlugin {
     }
 }
 
-/// Windows can get adb from Google in Add a source, other systems have it installed or not.
+/// Windows and macOS can get adb from Google in Add a source, other systems have it installed or not.
+const GETS_ADB: bool = cfg!(any(windows, target_os = "macos"));
+
 fn no_adb_text(windows: bool) -> String {
     if windows { tr("Telescope can get adb from Google for you.") } else { tr("This needs adb, which comes with Android's platform tools.") }
 }
@@ -888,7 +890,7 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(cfg!(windows))),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB)),
                     _ => {}
                 }
                 self.render(host);

@@ -2344,11 +2344,12 @@ msgid "Golden ratio"
 msgstr "गोल्डन रेशियो"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google ने डाउनलोड अस्वीकार कर दिया (गड़बड़ी {code}). Google कुछ देशों में Android डाउनलोड को ब्लॉक करता है. अगर आप किसी अन्य तरीके से platform-tools प्राप्त करते हैं, तो इसके बजाय इसकी adb.exe या zip चुनें."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr ""
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Google के डाउनलोड में अब adb.exe नहीं है."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr ""
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Google का लाइसेंस adb को बंडल करने की अनुमति नहीं देता. इसे डाउनलोड करें या अपनी पहले से मौजूद कॉपी चुनें."
@@ -4314,8 +4315,8 @@ msgstr "किसी प्लगइन की .zip फ़ाइल चुने
 msgid "Pick a source"
 msgstr "स्रोत चुनें"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "adb.exe या platform-tools ज़िप चुनें"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr ""
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "अपने पास पहले से मौजूद adb.exe या platform-tools ज़िप चुनें."
@@ -4343,6 +4344,10 @@ msgstr "एक से ज़्यादा फ़ोन कनेक्ट ह�
 
 msgid "Pick your phone."
 msgstr "फ़ोन चुनें."
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr ""
 
 msgid "Picked"
 msgstr "चुना गया"
@@ -6530,6 +6535,9 @@ msgstr "Telescope ऐसे फ़ोल्डर में खुद को अ
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope उसी जगह पर खुद को अपडेट नहीं कर सकता क्योंकि इस फ़ोल्डर में {name} नाम से आपकी कोई चीज़ भी है. डाउनलोड को किसी अलग फ़ोल्डर में अनपैक करें."
 
+msgid "Telescope can't update itself on a Mac yet."
+msgstr ""
+
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope यहां आपका पासवर्ड नहीं मांग सका. इसे टर्मिनल में चलाएं, फिर कोशिश करें."
 
@@ -7452,6 +7460,9 @@ msgstr "थीम"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "थीम, रंग, आकार, मोशन और भाषा."
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
 
@@ -7584,6 +7595,10 @@ msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल �
 
 msgid "This file doesn't contain adb.exe."
 msgstr "इस फ़ाइल में adb.exe नहीं है."
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr ""
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "यह फ़ाइल बहुत बड़ी है और इसे Telescope में LUT के तौर पर इस्तेमाल नहीं किया जा सकता."
@@ -8351,6 +8366,9 @@ msgstr "वेबकैम"
 msgid "Webcams"
 msgstr "वेबकैम"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr ""
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "इस कंप्यूटर से जुड़े वेबकैम, कैमरे और फ़ोन. कोई एक लगाने पर वह यहाँ जुड़ जाता है."
 
@@ -8791,9 +8809,6 @@ msgstr "adb इंस्टॉल नहीं है"
 
 msgid "adb not found"
 msgstr "adb नहीं मिला"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe या platform-tools ज़िप (adb.exe *.zip)"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9516,6 +9531,10 @@ msgstr "{file} मान्य JSON नहीं है."
 #, python-brace-format
 msgid "{file} isn't valid."
 msgstr "{file} मान्य नहीं है."
+
+#, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr ""
 
 #, python-brace-format
 msgid "{first} to {last}"
@@ -10405,8 +10424,15 @@ msgstr "∞"
 #~ msgstr "ज़्यादातर कॉल के लिए अच्छा है"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google ने डाउनलोड अस्वीकार कर दिया (गड़बड़ी {code}). Google कुछ देशों में Android डाउनलोड को ब्लॉक करता है. अगर आप किसी अन्य तरीके से platform-tools प्राप्त करते हैं, तो इसके बजाय इसकी adb.exe या zip चुनें."
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google ने इस कंप्यूटर पर adb नहीं भेजा ({code} कहा). Google कुछ देशों में Android डाउनलोड रोकता है. अगर आप platform-tools किसी दूसरे तरीके से लाते हैं, तो इसकी adb.exe या zip चुनें."
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Google के डाउनलोड में अब adb.exe नहीं है."
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Google की डाउनलोड सूची वैसी नहीं थी जैसी Telescope को उम्मीद थी. बाद में फिर कोशिश करें."
@@ -11109,6 +11135,9 @@ msgstr "∞"
 
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "प्लगइन की .zip फ़ाइल चुनें. आप इसे इस विंडो पर ड्रॉप भी कर सकते हैं."
+
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "adb.exe या platform-tools ज़िप चुनें"
 
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "अपने पास पहले से मौजूद adb.exe या platform-tools zip चुनें"
@@ -12288,6 +12317,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adb इंस्टॉल नहीं है, इसलिए USB का उपयोग नहीं हो सकता (फ़ोन जोड़ें इसे ला सकता है)"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe या platform-tools ज़िप (adb.exe *.zip)"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

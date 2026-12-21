@@ -1,5 +1,5 @@
-//! Windows: fetch adb from Google when the person asks for it, rather than shipping it.
-//! adb's licence doesn't allow passing it on, so this reads Google's own SDK index for the current Windows
+//! Windows and macOS: fetch adb from Google when the person asks for it, rather than shipping it.
+//! adb's licence doesn't allow passing it on, so this reads Google's own SDK index for this system's
 //! platform-tools, downloads that zip, checks its size and SHA-1, and keeps only what adb needs in downloaded_dir().
 
 use telescope_core::i18n::Fields;
@@ -19,6 +19,33 @@ pub const LICENSE_URL: &str = "https://developer.android.com/studio/terms";
 pub const APPROX_SIZE: &str = "8\u{a0}MB";
 /// What adb.exe needs next to it, plus Google's notices. The rest of platform-tools is left out.
 pub const NEEDED: [&str; 6] = ["adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "libwinpthread-1.dll", "NOTICE.txt", "source.properties"];
+/// What the Mac's adb needs: itself, its library folder and Google's notices.
+const NEEDED_MAC: [&str; 3] = ["adb", "NOTICE.txt", "source.properties"];
+
+/// The system platform-tools are fetched for: what Google's index calls it, and which files are kept.
+#[derive(Clone, Copy, Debug)]
+pub struct Target {
+    pub host_os: &'static str,
+    pub exe: &'static str,
+    needed: &'static [&'static str],
+    /// A folder of libraries that goes along.
+    libs: Option<&'static str>,
+}
+
+pub const WINDOWS: Target = Target { host_os: "windows", exe: "adb.exe", needed: &NEEDED, libs: None };
+pub const MACOS: Target = Target { host_os: "macosx", exe: "adb", needed: &NEEDED_MAC, libs: Some("lib64") };
+
+impl Target {
+    /// This system's, which is the Windows one anywhere that isn't a Mac.
+    pub fn here() -> Target {
+        if cfg!(target_os = "macos") { MACOS } else { WINDOWS }
+    }
+
+    /// Whether this path inside platform-tools is kept.
+    fn keeps(&self, rel: &str) -> bool {
+        self.needed.contains(&rel) || self.libs.is_some_and(|dir| rel.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/') && rest.len() > 1))
+    }
+}
 /// The zip is about 8 MB; anything far bigger isn't it.
 pub const MAX_ZIP: u64 = 64 << 20;
 const MAX_INDEX: u64 = 16 << 20;
@@ -102,7 +129,7 @@ fn fetch_error(e: ureq::Error) -> FetchError {
 }
 
 pub fn downloaded_adb() -> Option<PathBuf> {
-    Some(downloaded_dir().join("adb.exe")).filter(|p| p.is_file())
+    Some(downloaded_dir().join(Target::here().exe)).filter(|p| p.is_file())
 }
 
 fn child<'a, 'i>(node: roxmltree::Node<'a, 'i>, name: &str) -> Option<roxmltree::Node<'a, 'i>> {
@@ -209,20 +236,20 @@ fn rename(from: &Path, to: &Path) -> io::Result<()> {
 /// Downloads adb into dest (downloaded_dir()) unless it's already there: Ok(version, or "" if unknown) or Err(why
 /// not). Never leaves a half-made folder where adb_exe() looks.
 pub fn download_adb(web: &dyn Fetch, dest: Option<&Path>, progress: &dyn Fn(&str)) -> Result<String, String> {
-    download_with(web, dest, progress, &rename)
+    download_with(&Target::here(), web, dest, progress, &rename)
 }
 
-fn download_with(web: &dyn Fetch, dest: Option<&Path>, say: &dyn Fn(&str), rename: Rename) -> Result<String, String> {
+fn download_with(target: &Target, web: &dyn Fetch, dest: Option<&Path>, say: &dyn Fn(&str), rename: Rename) -> Result<String, String> {
     let dest = dest.map(Path::to_path_buf).unwrap_or_else(downloaded_dir);
     let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // Already there (the other dialog got it, say): its adb may be running, which keeps the folder from moving
-    if dest.join("adb.exe").is_file() {
+    if dest.join(target.exe).is_file() {
         return Ok(downloaded_revision(Some(&dest)));
     }
     if let Some(parent) = dest.parent() {
         clear_leftovers(parent);
     }
-    download(web, &dest, say, rename)
+    download(target, web, &dest, say, rename)
 }
 
 /// Work folders a download that was cut short (Telescope killed, say) left behind.
@@ -261,11 +288,11 @@ impl Drop for Work {
     }
 }
 
-fn download(web: &dyn Fetch, dest: &Path, say: &dyn Fn(&str), rename: Rename) -> Result<String, String> {
+fn download(target: &Target, web: &dyn Fetch, dest: &Path, say: &dyn Fn(&str), rename: Rename) -> Result<String, String> {
     say(&tr("Finding the current adb…"));
     let mut index = Vec::new();
     let archive = fetch(web, INDEX_URL, &mut index, MAX_INDEX).and_then(|()| {
-        let archive = find_archive(&index, "windows").map_err(Failed::Other)?;
+        let archive = find_archive(&index, target.host_os).map_err(Failed::Other)?;
         if archive.size > MAX_ZIP {
             return Err(Failed::Other(format!("platform-tools is listed at {} bytes", archive.size)));
         }
@@ -302,12 +329,12 @@ fn download(web: &dyn Fetch, dest: &Path, say: &dyn Fn(&str), rename: Rename) ->
     }
     say(&tr("Unpacking…"));
     let unpacked = work.0.join("platform-tools");
-    if let Err(e) = unzip(&zip_path, &unpacked) {
+    if let Err(e) = unzip(&zip_path, &unpacked, target) {
         log::warn!("adb unpack: {e}");
         return Err(tr("Couldn't unpack adb. Try again."));
     }
-    if !unpacked.join("adb.exe").is_file() {
-        return Err(tr("Google's download doesn't have adb.exe in it anymore."));
+    if !unpacked.join(target.exe).is_file() {
+        return Err(tr("Google's download doesn't have {file} in it anymore.").field("file", target.exe));
     }
     put_in_place(&unpacked, dest, &work.0, rename)?;
     Ok(archive.revision)
@@ -321,16 +348,54 @@ fn describe(failed: &Failed) -> String {
 }
 
 /// Only what adb needs, from platform-tools/ in the zip (Google's layout) or from its top level.
-fn unzip(zip_path: &Path, unpacked: &Path) -> io::Result<()> {
+fn unzip(zip_path: &Path, unpacked: &Path, target: &Target) -> io::Result<()> {
     std::fs::create_dir(unpacked)?;
     let mut zip = zip::ZipArchive::new(std::fs::File::open(zip_path)?).map_err(io::Error::other)?;
-    for name in NEEDED {
-        let inner = format!("platform-tools/{name}");
-        let member = [inner.as_str(), name].into_iter().find(|m| zip.index_for_name(m).is_some());
-        let Some(member) = member else { continue };
-        let mut src = zip.by_name(member).map_err(io::Error::other)?;
-        let mut dst = std::fs::File::create(unpacked.join(name))?;
-        io::copy(&mut src, &mut dst)?;
+    for index in 0..zip.len() {
+        let mut src = zip.by_index(index).map_err(io::Error::other)?;
+        // A name that climbs out of the folder, or a folder or link, isn't one of ours
+        let Some(name) = src.enclosed_name().filter(|_| src.is_file() && !src.is_symlink()) else { continue };
+        let rel = name.strip_prefix("platform-tools").unwrap_or(&name).to_string_lossy().replace('\\', "/");
+        if !target.keeps(&rel) {
+            continue;
+        }
+        let out = unpacked.join(&rel);
+        if let Some(folder) = out.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        io::copy(&mut src, &mut std::fs::File::create(&out)?)?;
+    }
+    make_runnable(&unpacked.join(target.exe));
+    Ok(())
+}
+
+/// A program unpacked from a zip comes out without the right to run.
+fn make_runnable(exe: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if exe.is_file() {
+            let _ = std::fs::set_permissions(exe, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = exe;
+}
+
+/// What of a folder the target keeps, copied beside it (the library folder along with it).
+fn copy_kept(from: &Path, to: &Path, target: &Target, rel: &str) -> io::Result<()> {
+    for entry in std::fs::read_dir(from)?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let rel = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+        let path = entry.path();
+        if path.is_dir() {
+            if target.libs == Some(rel.as_str()) {
+                std::fs::create_dir_all(to.join(&rel))?;
+                copy_kept(&path, to, target, &rel)?;
+            }
+        } else if target.keeps(&rel) && path.is_file() {
+            std::fs::copy(&path, to.join(&rel))?;
+        }
     }
     Ok(())
 }
@@ -338,7 +403,7 @@ fn unzip(zip_path: &Path, unpacked: &Path) -> io::Result<()> {
 fn put_in_place(unpacked: &Path, dest: &Path, work: &Path, rename: Rename) -> Result<(), String> {
     let mut old = None;
     let moved = (|| {
-        // A folder without adb.exe in it: one that something else half emptied
+        // A folder without adb in it: one that something else half emptied
         if dest.exists() {
             let to = work.join("old");
             rename(dest, &to)?;
@@ -359,6 +424,10 @@ fn put_in_place(unpacked: &Path, dest: &Path, work: &Path, rename: Rename) -> Re
 /// Keeps an adb the person got some other way (Google blocks the download in some countries): source is adb.exe,
 /// whose folder has the DLLs it needs, or a platform-tools zip. Ok(version or "") or Err(why not).
 pub fn use_own_adb(source: &Path, dest: Option<&Path>) -> Result<String, String> {
+    use_own_adb_for(&Target::here(), source, dest)
+}
+
+fn use_own_adb_for(target: &Target, source: &Path, dest: Option<&Path>) -> Result<String, String> {
     let dest = dest.map(Path::to_path_buf).unwrap_or_else(downloaded_dir);
     let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let parent = dest.parent().unwrap_or(Path::new("."));
@@ -369,22 +438,16 @@ pub fn use_own_adb(source: &Path, dest: Option<&Path>) -> Result<String, String>
     clear_leftovers(parent);
     let unpacked = work.0.join("platform-tools");
     let copied = if source.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
-        unzip(source, &unpacked)
+        unzip(source, &unpacked, target)
     } else {
-        std::fs::create_dir(&unpacked).and_then(|()| {
-            let from = source.parent().unwrap_or(Path::new("."));
-            for name in NEEDED.iter().filter(|n| from.join(n).is_file()) {
-                std::fs::copy(from.join(name), unpacked.join(name))?;
-            }
-            Ok(())
-        })
+        std::fs::create_dir(&unpacked).and_then(|()| copy_kept(source.parent().unwrap_or(Path::new(".")), &unpacked, target, ""))
     };
     if let Err(e) = copied {
         log::warn!("own adb: {e}");
         return Err(tr("Couldn't copy adb from there."));
     }
-    if !unpacked.join("adb.exe").is_file() {
-        return Err(tr("This file doesn't contain adb.exe."));
+    if !unpacked.join(target.exe).is_file() {
+        return Err(tr("This file doesn't contain {file}.").field("file", target.exe));
     }
     put_in_place(&unpacked, &dest, &work.0, &rename)?;
     Ok(downloaded_revision(Some(&dest)))
@@ -396,8 +459,8 @@ fn offline(failed: &Failed) -> Option<String> {
     Some(match e {
         FetchError::Certificate(_) => tr("Telescope couldn't verify Google's certificate. Nothing was downloaded. Security software or a network that inspects HTTPS can cause this."),
         FetchError::Offline(_) => tr("Couldn't reach Google. Check the internet connection and try again."),
-        FetchError::Http(code @ (403 | 404 | 451)) => tr("Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead.")
-            .field("code", code.to_string()),
+        FetchError::Http(code @ (403 | 404 | 451)) => tr("Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead.")
+            .field("code", code.to_string()).field("file", Target::here().exe),
         FetchError::Http(code) => tr("Google's server returned error {code}. Try again later.").field("code", code.to_string()),
         FetchError::Other(_) => return None,
     })
@@ -628,6 +691,54 @@ mod tests {
         assert!(said.lock().unwrap()[1].contains("37.0.1"));
     }
 
+    /// A zip like the Mac's platform-tools, and Google's index listing it for macosx.
+    fn mac_google() -> Google {
+        let zip = zip_of(&["adb", "lib64/libc++.dylib", "NOTICE.txt", "source.properties", "fastboot", "etc1tool"], "platform-tools/", true);
+        let listed = INDEX.replace("<host-os>windows</host-os>", "<host-os>macosx</host-os>");
+        let index = listed.field("size", zip.len().to_string()).field("sha1", sha1(&zip)).field("name", ZIP_NAME).into_bytes();
+        Google { zip, index, fail: None, urls: Mutex::default() }
+    }
+
+    #[test]
+    fn a_mac_gets_adb_and_its_libraries_from_the_macosx_zip() {
+        let root = tmp();
+        let dest = root.join("Telescope").join("platform-tools");
+        assert_eq!(download_with(&MACOS, &mac_google(), Some(&dest), &quiet, &rename), Ok("37.0.1".into()));
+        assert_eq!(names(&dest), vec!["NOTICE.txt", "adb", "lib64", "source.properties"]);
+        assert_eq!(names(&dest.join("lib64")), vec!["libc++.dylib"]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(dest.join("adb")).unwrap().permissions().mode() & 0o111, 0o111);
+        }
+        // The Windows list has no macosx zip
+        let again = tmp().join("platform-tools");
+        assert!(download_with(&WINDOWS, &mac_google(), Some(&again), &quiet, &rename).is_err());
+    }
+
+    #[test]
+    fn an_adb_picked_by_hand_on_a_mac_brings_its_libraries() {
+        let root = tmp();
+        let theirs = root.join("platform-tools");
+        std::fs::create_dir_all(theirs.join("lib64")).unwrap();
+        for name in ["adb", "fastboot", "lib64/libc++.dylib", "source.properties"] {
+            std::fs::write(theirs.join(name), name).unwrap();
+        }
+        let dest = root.join("kept").join("platform-tools");
+        assert_eq!(use_own_adb_for(&MACOS, &theirs.join("adb"), Some(&dest)), Ok(String::new()));
+        assert_eq!(names(&dest), vec!["adb", "lib64", "source.properties"]);
+        assert_eq!(names(&dest.join("lib64")), vec!["libc++.dylib"]);
+        let zip_path = root.join("pt.zip");
+        std::fs::write(&zip_path, zip_of(&["adb", "fastboot"], "platform-tools/", false)).unwrap();
+        let from_zip = root.join("zipped").join("platform-tools");
+        assert_eq!(use_own_adb_for(&MACOS, &zip_path, Some(&from_zip)), Ok(String::new()));
+        assert_eq!(names(&from_zip), vec!["adb"]);
+        let empty = root.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::write(empty.join("fastboot"), "x").unwrap();
+        assert_eq!(use_own_adb_for(&MACOS, &empty.join("fastboot"), Some(&root.join("x").join("pt"))), Err("This file doesn't contain adb.".into()));
+    }
+
     #[test]
     fn a_zip_that_doesn_t_match_the_index_isn_t_used() {
         let root = tmp();
@@ -817,7 +928,7 @@ mod tests {
             }
             std::fs::rename(from, to)
         };
-        let why = download_with(&Google::new(), Some(&dest), &quiet, &flaky).unwrap_err();
+        let why = download_with(&WINDOWS, &Google::new(), Some(&dest), &quiet, &flaky).unwrap_err();
         assert!(why.starts_with("Couldn't put adb in place"));
         assert_eq!(std::fs::read(dest.join("stale.dll")).unwrap(), b"old");
         assert_eq!(names(&root), vec!["platform-tools"]);

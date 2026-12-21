@@ -2335,10 +2335,11 @@ msgid "Golden ratio"
 msgstr ""
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
 msgstr ""
 
-msgid "Google's download doesn't have adb.exe in it anymore."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
 msgstr ""
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
@@ -4305,7 +4306,7 @@ msgstr ""
 msgid "Pick a source"
 msgstr ""
 
-msgid "Pick adb.exe or the platform-tools zip"
+msgid "Pick an adb or platform-tools zip you already have."
 msgstr ""
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
@@ -4333,6 +4334,10 @@ msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr ""
 
 msgid "Pick your phone."
+msgstr ""
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
 msgstr ""
 
 msgid "Picked"
@@ -6518,6 +6523,9 @@ msgstr ""
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr ""
 
+msgid "Telescope can't update itself on a Mac yet."
+msgstr ""
+
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr ""
 
@@ -7411,6 +7419,9 @@ msgstr ""
 msgid "Theme, colours, sizes, motion and language."
 msgstr ""
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr ""
+
 msgid "There are none to remove"
 msgstr ""
 
@@ -7542,6 +7553,10 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr ""
 
 msgid "This file doesn't contain adb.exe."
+msgstr ""
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
 msgstr ""
 
 msgid "This file is too big to be a LUT Telescope can use."
@@ -8310,6 +8325,9 @@ msgstr ""
 msgid "Webcams"
 msgstr ""
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr ""
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
@@ -8749,9 +8767,6 @@ msgid "adb isn't installed"
 msgstr ""
 
 msgid "adb not found"
-msgstr ""
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr ""
 
 msgctxt "search"
@@ -9474,6 +9489,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid."
+msgstr ""
+
+#, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
 msgstr ""
 
 #, python-brace-format
