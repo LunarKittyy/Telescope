@@ -4480,6 +4480,10 @@ msgstr "미리보기 창 분리"
 msgid "Port to listen on"
 msgstr "수신 포트"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "위치"
 
@@ -6933,6 +6937,9 @@ msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진이 나중에라도 전송되면 저장되고 알림을 받게 돼요."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "카메라 모드에서 지원하지 않는 설정이에요."

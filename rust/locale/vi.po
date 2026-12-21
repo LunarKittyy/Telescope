@@ -4480,6 +4480,10 @@ msgstr "Tách cửa sổ xem trước"
 msgid "Port to listen on"
 msgstr "Cổng để lắng nghe"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Vị trí"
 
@@ -6933,6 +6937,9 @@ msgstr "Camera chỉ gửi được một phần bức ảnh. Phần ảnh nhậ
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Camera mất quá nhiều thời gian để chụp ảnh. Ảnh sẽ được lưu và bạn sẽ nhận được thông báo nếu ảnh vẫn được gửi đến."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Chế độ của camera không cho phép cài đặt đó."

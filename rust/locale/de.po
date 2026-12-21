@@ -4489,6 +4489,10 @@ msgstr "Vorschau in eigenem Fenster öffnen"
 msgid "Port to listen on"
 msgstr "Empfangsport"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Position"
 
@@ -6950,6 +6954,9 @@ msgstr "Die Kamera hat nur einen Teil des Fotos gesendet. Der Teil, der angekomm
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Die Kamera hat zu lange für das Foto gebraucht. Das Foto wird gespeichert und du erhältst eine Benachrichtigung, falls es noch ankommt."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Der Modus der Kamera erlaubt diese Einstellung nicht."

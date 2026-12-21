@@ -4498,6 +4498,10 @@ msgstr "Otwórz podgląd w osobnym oknie"
 msgid "Port to listen on"
 msgstr "Port nasłuchu"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Pozycja"
 
@@ -6967,6 +6971,9 @@ msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nad
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Aparat zbyt długo robił zdjęcie. Zdjęcie zostanie zapisane i otrzymasz powiadomienie, jeśli mimo to nadejdzie."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Tryb aparatu nie pozwala na to ustawienie."

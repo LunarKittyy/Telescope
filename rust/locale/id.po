@@ -4480,6 +4480,10 @@ msgstr "Pisahkan jendela pratinjau"
 msgid "Port to listen on"
 msgstr "Port untuk menerima stream"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Posisi"
 
@@ -6933,6 +6937,9 @@ msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan.
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Mode kamera tidak mengizinkan pengaturan tersebut."

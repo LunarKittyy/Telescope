@@ -4498,6 +4498,10 @@ msgstr "Відкрити попередній перегляд в окремом
 msgid "Port to listen on"
 msgstr "Порт для прослуховування"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Позиція"
 
@@ -6967,6 +6971,9 @@ msgstr "Камера надіслала лише частину фото. Час
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Камера занадто довго робила фото. Фото збережеться, і ви отримаєте сповіщення, якщо воно все ж надійде."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Режим камери не дозволяє це налаштування."

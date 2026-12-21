@@ -4480,6 +4480,10 @@ msgstr "弹出独立预览窗口"
 msgid "Port to listen on"
 msgstr "监听端口"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
@@ -6933,6 +6937,9 @@ msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"

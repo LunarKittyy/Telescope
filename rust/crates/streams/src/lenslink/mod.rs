@@ -415,6 +415,8 @@ struct LensLinkSource {
     address: Mutex<Option<SocketAddr>>,
     /// Why the last open failed, when the phone itself has to change something.
     problem: Mutex<String>,
+    /// The sender's rate as the last feed found it.
+    rate: crate::feed::LastRate,
 }
 
 impl LensLinkSource {
@@ -435,7 +437,7 @@ impl LensLinkSource {
         };
         Self {
             id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, usb: usbmux::Daemon::system(),
-            address: Mutex::new(address), problem: Mutex::new(String::new()),
+            address: Mutex::new(address), problem: Mutex::new(String::new()), rate: Default::default(),
         }
     }
 
@@ -535,7 +537,9 @@ impl StreamSource for LensLinkSource {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
         }
         *locked(&self.problem) = problem;
-        Ok((Codec::H264, Box::new(opened?)))
+        let opened = opened?;
+        self.rate.remember(&opened);
+        Ok((Codec::H264, Box::new(opened)))
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
@@ -543,7 +547,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn fps(&self) -> u32 {
-        30
+        self.rate.fps()
     }
 
     fn waiting_text(&self) -> String {

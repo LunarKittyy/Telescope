@@ -4489,6 +4489,10 @@ msgstr "Önizlemeyi ayrı pencerede aç"
 msgid "Port to listen on"
 msgstr "Dinlenecek bağlantı noktası"
 
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr ""
+
 msgid "Position"
 msgstr "Konum"
 
@@ -6950,6 +6954,9 @@ msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kay
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kameranın fotoğrafı çekmesi çok uzun sürdü. Fotoğraf kaydedildi ve yine de ulaşırsa bildirim alırsın."
+
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kameranın modu bu ayara izin vermiyor."
