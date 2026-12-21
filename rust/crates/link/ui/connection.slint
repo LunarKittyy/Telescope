@@ -818,6 +818,8 @@ export component ConnectionCard inherits Card {
     in property <string> note-text;
     in property <string> note-kind: "status_dim";
     in property <bool> switch-usb-shown;
+    // Where to read on when the phone can't be reached (empty for nothing): it takes the slot at the status line's end
+    in property <string> help-text;
     in property <bool> update-shown;
     in property <string> update-text;
     in property <bool> update-enabled: true;
@@ -828,6 +830,7 @@ export component ConnectionCard inherits Card {
     in-out property <int> route-current;
     callback add-source;
     callback guide;
+    callback help-clicked;
     callback switch-usb;
     callback update;
     callback route-picked(int);
@@ -987,6 +990,10 @@ export component ConnectionCard inherits Card {
             tip-detail: @tr("Reconnect over USB now that the phone is plugged in.");
             clicked => { root.switch-usb(); }
         } }
+        if !update-shown && !switch-usb-shown && !using-shown && help-text != "": VerticalLayout {
+            alignment: center;
+            LinkText { text: help-text; font-size: Theme.body; horizontal-stretch: 0; opened => { root.help-clicked(); } }
+        }
         // How it is connected, as plain dim text: no surface, lifted a pixel like every kit text
         if !update-shown && !switch-usb-shown && using-shown: Rectangle {
             width: using-label.preferred-width;
