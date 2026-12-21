@@ -24,12 +24,17 @@ object AccessoryLink {
     private var descriptor: ParcelFileDescriptor? = null
     val linked get() = descriptor != null
     private var receiver: BroadcastReceiver? = null
+    @Volatile
+    private var session: AccessorySession? = null
     private var appContext: Context? = null
     private val question = Question()
     private var answer: BroadcastReceiver? = null
     private var unplugged: BroadcastReceiver? = null
 
     private const val ACTION_PERMISSION = "com.telescope.ACCESSORY_PERMISSION"
+
+    // What the desktop calls the link while pairing (rust/crates/link/src/aoa/mod.rs), as in "Open Telescope to handle ...?"
+    const val PAIRING = "pairing with a computer"
 
     enum class Reopen { NOTHING, ATTACH, ASK }
 
@@ -124,6 +129,9 @@ object AccessoryLink {
         usb.requestPermission(accessory, PendingIntent.getBroadcast(app, 0, Intent(ACTION_PERMISSION).setPackage(app.packageName), flags))
     }
 
+    // The computer names the link this way when a person there picked this phone to pair it. The question shows on the main screen
+    fun wantsPairing(description: String?): Boolean = description == PAIRING
+
     // The accessory attached, or the app was opened for it: a link already open is replaced, since the computer asked again
     @Synchronized
     fun attach(context: Context, accessory: UsbAccessory?) {
@@ -156,13 +164,22 @@ object AccessoryLink {
             try {
                 val input = FileInputStream(fd.fileDescriptor)
                 val output = FileOutputStream(fd.fileDescriptor)
-                AccessorySession(input, output, AccessorySession.ports(), onSilent = { closeIf(fd) }).run()
+                val s = AccessorySession(input, output, AccessorySession.ports(), onSilent = { closeIf(fd) })
+                session = s
+                s.run()
             } catch (e: Exception) {
                 Log.i(TAG, "link ended: $e")
             }
             closeIf(fd)
         }
         Log.i(TAG, "linked")
+    }
+
+    // The person wants the cable for files: the computer is told, and it gives the phone back to its usual USB mode
+    fun release() {
+        val s = session ?: return
+        s.release()
+        // The computer ends the link when it has heard; if it never does the cable going quiet ends it
     }
 
     @Synchronized
@@ -175,6 +192,7 @@ object AccessoryLink {
     private fun close() {
         val fd = descriptor ?: return
         descriptor = null
+        session = null
         runCatching { fd.close() }
         receiver?.let { r -> runCatching { appContext?.unregisterReceiver(r) } }
         receiver = null

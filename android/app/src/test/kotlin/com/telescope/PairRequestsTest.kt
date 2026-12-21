@@ -419,6 +419,48 @@ class PairRequestsTest {
     }
 
     @Test
+    fun `a computer on the cable link pairs the same way, in Local only too`() =
+        serving(SessionServer(0, { PairedComputerList() }, Commands(), localOnly = { true }, pairing = requests, certSha256 = { cert }, pairable = { true })) { port ->
+            AccessorySession.connectToLoopback(port).use { socket -> assertTrue(post(socket, "/v1/pair/request", requestBody).contains("\"session\"")) }
+            // An app calling from the phone right after is still an app on the phone
+            pairSteps.forEach { assertEquals(403, send(port, "POST", it, requestBody).first, it) }
+        }
+
+    @Test
+    fun `nothing is taken over the cable link while the app isn't in front`() {
+        requests.setInFront(false)
+        serving(SessionServer(0, { PairedComputerList() }, Commands(), pairing = requests, certSha256 = { cert })) { port ->
+            AccessorySession.connectToLoopback(port).use { assertTrue(post(it, "/v1/pair/request", requestBody).contains("unavailable")) }
+        }
+        assertNull(requests.prompt())
+    }
+
+    @Test
+    fun `each cable connection is known once and by its own port`() = ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+        val link = CableConnections.connect(server.localPort)
+        val fromLink = server.accept()
+        assertTrue(CableConnections.take(fromLink))
+        assertFalse(CableConnections.take(fromLink), "good for one connection")
+        val app = Socket("127.0.0.1", server.localPort)
+        assertFalse(CableConnections.take(server.accept()), "an app on the phone")
+        // Closed before any server asked: the next one to get that port isn't the link
+        val gone = CableConnections.connect(server.localPort)
+        val accepted = server.accept()
+        gone.close()
+        assertFalse(CableConnections.take(accepted))
+        listOf(link, app).forEach { it.close() }
+    }
+
+    private fun post(socket: Socket, path: String, body: String): String {
+        socket.soTimeout = 5_000
+        socket.getOutputStream().apply {
+            write("POST $path HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray(StandardCharsets.UTF_8))
+            flush()
+        }
+        return socket.getInputStream().readBytes().toString(StandardCharsets.UTF_8)
+    }
+
+    @Test
     fun `an app on the phone can't ask to pair from any of the phone's addresses`() {
         val own = NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp }.flatMap { it.inetAddresses.asSequence() }
             .firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress

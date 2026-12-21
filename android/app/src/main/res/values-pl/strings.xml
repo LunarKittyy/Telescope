@@ -76,7 +76,7 @@
     <string name="remove_all_title">Czy chcesz usunąć wszystkie komputery?</string>
     <string name="remove_all_message">Żaden z nich nie będzie mógł korzystać z kamery tego telefonu, dopóki nie sparujesz ich ponownie.</string>
     <string name="scan_prompt">Skieruj kamerę na kod parowania na komputerze</string>
-    <string name="scan_download_link">Ten kod pobiera aplikację. Kod do parowania jest na komputerze w oknie Dodaj źródło, przy pozycji Telefon z Telescope.</string>
+    <string name="scan_download_link">Ten kod pobiera aplikację. Kod do parowania znajdziesz na komputerze w Dodaj źródło, Android, aplikacja Telescope.</string>
     <string name="scan_not_pairing_code">To nie jest kod parowania Telescope.</string>
     <string name="scan_other_version">Ten kod pochodzi z innej wersji Telescope. Zaktualizuj aplikację na komputerze i tę aplikację do tej samej wersji, a następnie spróbuj ponownie.</string>
     <string name="default_computer_name">Komputer</string>
@@ -204,6 +204,7 @@
     <string name="notif_camera_off">Kamera jest wyłączona</string>
     <string name="notif_waiting">Oczekiwanie na twój komputer</string>
     <string name="notif_usb_link">Połączono z komputerem przez USB</string>
+    <string name="notif_usb_files">Użyj USB do plików</string>
     <string name="notif_stop_waiting">Przestań czekać</string>
     <string name="computer_version_title">Połączenie z komputerem</string>
     <string name="computer_version_different">%1$s i ten telefon mają różne wersje aplikacji (%2$s i %3$s).</string>

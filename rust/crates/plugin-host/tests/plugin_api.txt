@@ -1,5 +1,6 @@
 OLDEST_PLUGIN_API = 2
 PLUGIN_API = 2
+event add_iphone_requested()
 event add_phone_requested()
 event bar_pins_changed(pinned: Vec<String>)
 event camera_fit(source_id: String, width: u32, height: u32)
@@ -91,6 +92,7 @@ event stream_transport_changed()
 event streams_changed(count: u32)
 event timer_fired(owner: String, token: String)
 event update_requested()
+event usb_link_phone(plugged: bool)
 event vcam_opened(width: u32, height: u32)
 event view_adopted(zoom: f32, pan_x: f32, pan_y: f32)
 event view_changed(view: View)

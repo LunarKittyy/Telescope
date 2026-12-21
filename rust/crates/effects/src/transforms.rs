@@ -136,6 +136,8 @@ pub struct TransformsPlugin {
     rotation: Option<i32>,
     /// Which AUTO_ROTATES choice follows the phone being turned.
     auto_rotate: usize,
+    /// A paired phone is picked: only Telescope's app says how the phone is held.
+    phone_picked: bool,
     /// How the phone is held now and the turn the picture has for it (not the person's own rotation, never saved).
     phone_held: Option<Held>,
     auto_turn: i32,
@@ -205,6 +207,7 @@ impl TransformsPlugin {
             flip_v: false,
             rotation: None,
             auto_rotate: AUTO_ROTATE_DEFAULT,
+            phone_picked: true,
             phone_held: None,
             auto_turn: 0,
             zoom: 1.0,
@@ -466,7 +469,7 @@ impl TransformsPlugin {
     }
 
     fn flip_props(&self) -> Value {
-        json!({"flips": [self.flip_h, self.flip_v], "rotation": self.rotation_index(), "auto-rotate": self.auto_rotate})
+        json!({"flips": [self.flip_h, self.flip_v], "rotation": self.rotation_index(), "auto-rotate": self.auto_rotate, "phone-picked": self.phone_picked})
     }
 
     fn fixed_props() -> Value {
@@ -907,6 +910,10 @@ impl Plugin for TransformsPlugin {
             Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } => self.follow_map_aspect(host),
             Event::ViewAdopted { zoom, pan_x, pan_y } => self.view_adopted(host, f64::from(*zoom), f64::from(*pan_x), f64::from(*pan_y)),
             Event::ViewTaken { owner } => self.view_taken(host, owner),
+            Event::SourceSelected { source_id } => {
+                self.phone_picked = source_id.is_empty();
+                self.show(host, &self.flip_props());
+            }
             Event::CameraSwitched { camera } if camera.get(telescope_core::lens::PICKED) == Some(&Value::Bool(true)) => self.lens_picked(host),
             Event::TimerFired { owner, token } if owner == NAME && token == T_SETTLE => {
                 self.show_zoom_where(host);

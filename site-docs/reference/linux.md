@@ -77,11 +77,11 @@ sudo pacman -S android-tools     # Arch
 
 ## The direct USB link {#usb-link}
 
-Telescope can talk to a plugged-in phone over USB itself, with a lower and steadier delay than through `adb`. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
+Telescope can talk to a phone with USB debugging off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
 
 It works without [USB debugging](@/guides/usb-debugging.md). Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when it asks and accept. After that the phone connects every time it's plugged in.
 
-Linux has to allow it once. The dialog offers it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too.
+Linux has to allow it once. The dialog offers it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too. If neither has happened, Telescope offers **Set up** once in a banner when your paired phone is on the cable.
 
 The row then shows **Ready**. **Already allowed** means a rule from your distro does the job and there's nothing to set up. If it shows anything else, hover it to see what to do.
 
@@ -93,9 +93,11 @@ The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"
 ```
 
+Without the rule, only phones with USB debugging on can use the cable.
+
 The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. The phone shows a quiet notification while the link is up and returns to normal USB when you quit Telescope.
 
-While Telescope uses the cable like this, the phone's file transfer doesn't work. Picking **File transfer** in Android's own USB menu doesn't help, because Telescope switches it back. To copy files, tap **Use USB for files** in Telescope's notification on the phone. That gives the cable back until you unplug the phone.
+While Telescope uses the cable like this, the phone's file transfer doesn't work. Picking **File transfer** in Android's own USB menu still gets switched back. To copy files, tap **Use USB for files** in Telescope's notification on the phone. That gives the cable back until you unplug the phone and plug it in again. A stream then goes over Wi-Fi if **Connect via** allows it.
 
 ## OBS as a Flatpak {#flatpak}
 

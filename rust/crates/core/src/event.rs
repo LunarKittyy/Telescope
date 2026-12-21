@@ -41,14 +41,21 @@ pub struct FoundSource {
     pub icon: String,
 }
 
-/// A kind of source a plugin offers in Add a source, whose own step asks for an address (SourceKindOffered). Every text is in the person's
-/// language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
+/// A kind of source a plugin offers in Add a source (SourceKindOffered), whose own step asks for an address unless it names a source. Every
+/// text is in the person's language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceKindOffer {
     pub id: String,
-    /// "iPhone with LensLink", and a few words under it in the list of kinds.
+    /// "LensLink", and a few words under it in the list of kinds.
     pub title: String,
     pub sub: String,
+    /// What it's a way to add, for Add a source's first screen: any of "android", "ios", "browser" and "network". With none of them it has
+    /// a row of its own there.
+    #[serde(default)]
+    pub systems: Vec<String>,
+    /// A source its plugin offers already, picked as soon as this kind is; "" for a kind with a step.
+    #[serde(default)]
+    pub source: String,
     /// An icon's name (Icons.named).
     pub icon: String,
     /// One short line on getting the other end ready, on the kind's step.
@@ -157,6 +164,10 @@ events! {
     /// Number of paired phones, emitted whenever the list changes.
     "phones_changed" => PhonesChanged { count: u32 },
     "add_phone_requested" => AddPhoneRequested,
+    /// Open Add a source on the iPhone and iPad list.
+    "add_iphone_requested" => AddIphoneRequested,
+    /// A paired phone whose app can do the direct USB link is plugged in and adb sees it (true), or no longer is.
+    "usb_link_phone" => UsbLinkPhone { plugged: bool },
     /// Open the first-run checklist again, phone steps included, or close it if that's how it opened.
     "setup_guide_requested" => SetupGuideRequested,
     /// First-run checklist is showing (true) or done/hidden (false); the video stage makes room for it.

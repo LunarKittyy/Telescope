@@ -74,7 +74,7 @@
     <string name="remove_all_title">Vill du ta bort alla datorer?</string>
     <string name="remove_all_message">Ingen av dem kan använda den här telefonens kamera förrän du parkopplar dem igen.</string>
     <string name="scan_prompt">Rikta kameran mot parkopplingskoden på din dator</string>
-    <string name="scan_download_link">Den här koden hämtar appen. Parkopplingskoden finns på datorn under Lägg till en källa, Telefon med Telescope.</string>
+    <string name="scan_download_link">Koden hämtar appen. Den för parkoppling hittar du på datorn under Lägg till en källa, Android, Telescope app.</string>
     <string name="scan_not_pairing_code">Det där är ingen parkopplingskod för Telescope.</string>
     <string name="scan_other_version">Den här koden är från en annan version av Telescope. Uppdatera appen på din dator och den här appen till samma version och försök sedan igen.</string>
     <string name="default_computer_name">Dator</string>
@@ -200,6 +200,7 @@
     <string name="notif_camera_off">Kameran är av</string>
     <string name="notif_waiting">Väntar på din dator</string>
     <string name="notif_usb_link">Kopplad till din dator via USB</string>
+    <string name="notif_usb_files">Använd USB för filer</string>
     <string name="notif_stop_waiting">Sluta vänta</string>
     <string name="computer_version_title">Datoranslutning</string>
     <string name="computer_version_different">%1$s och den här telefonen har olika appversioner (%2$s och %3$s).</string>

@@ -9,6 +9,11 @@ pub fn release_asset_url(name: &str) -> String {
     asset_url_for(version(), option_env!("TELESCOPE_CHANNEL"), name)
 }
 
+/// A page of the website's help, by its path ("troubleshooting/pairing-fails/#firewall").
+pub fn site_page(path: &str) -> String {
+    format!("https://telescope.webcam/{path}")
+}
+
 fn asset_url_for(version: &str, channel: Option<&str>, name: &str) -> String {
     let tag = if channel == Some("stable") { format!("v{version}") } else { "nightly".into() };
     format!("https://github.com/LunarKittyy/Telescope/releases/download/{tag}/{name}")

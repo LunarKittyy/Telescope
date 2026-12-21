@@ -8,11 +8,13 @@
 //! to the certificate the code covers. Nothing is saved on either side until both people confirmed.
 
 use crate::https::{self, Error, PhoneAuth, Request};
+use crate::phones::UsbTunnels;
 use crate::util;
 use serde_json::{json, Value};
+use std::sync::Arc;
 use std::time::Duration;
 use telescope_core::i18n::{tr, Fields};
-use telescope_core::link::{FoundPhone, NetworkPairing, PairAnswer, PairRefused};
+use telescope_core::link::{FoundPhone, NetworkPairing, PairAnswer, PairRefused, UsbHello};
 use telescope_core::source::PairedPhone;
 
 /// The phone's session port, where it takes pair requests.
@@ -51,10 +53,45 @@ pub trait PairWire: Send + Sync {
     fn post(&self, path: &str, body: &Value, timeout: Duration) -> Result<Value, Error>;
 }
 
-/// The real phone at an address.
+/// The real phone at an address, or at the end of the direct cable link.
 struct HttpsWire {
     base: String,
     pin: std::sync::Mutex<String>,
+}
+
+/// The session port over the cable, held until the pairing is over.
+pub struct CableForward {
+    tunnels: Arc<UsbTunnels>,
+    serial: String,
+    local: u16,
+}
+
+impl CableForward {
+    pub fn open(tunnels: Arc<UsbTunnels>, serial: &str) -> Option<CableForward> {
+        let local = tunnels.acquire(serial, PORT)?;
+        Some(CableForward { tunnels, serial: serial.to_string(), local })
+    }
+}
+
+impl Drop for CableForward {
+    fn drop(&mut self) {
+        self.tunnels.release(&self.serial, PORT);
+    }
+}
+
+struct CableWire {
+    https: HttpsWire,
+    _forward: CableForward,
+}
+
+impl PairWire for CableWire {
+    fn hello(&self) -> Result<(Value, String), Error> {
+        self.https.hello()
+    }
+
+    fn post(&self, path: &str, body: &Value, timeout: Duration) -> Result<Value, Error> {
+        self.https.post(path, body, timeout)
+    }
 }
 
 impl PairWire for HttpsWire {
@@ -79,6 +116,8 @@ pub struct Asked {
     session: String,
     code: String,
     phone: PairedPhone,
+    /// Over the cable: whether it's still there. A network drops and comes back, an unplugged phone has forgotten the request.
+    there: Option<Box<dyn Fn() -> bool + Send + Sync>>,
 }
 
 impl NetworkPairing for Asked {
@@ -103,6 +142,7 @@ impl NetworkPairing for Asked {
             },
             // A dropped connection is asked again; the dialog's own limit ends a phone that's gone for good
             Err(Error::Http(_)) => PairAnswer::Failed,
+            Err(_) if self.there.as_ref().is_some_and(|there| !there()) => PairAnswer::Failed,
             Err(_) => PairAnswer::Pending,
         }
     }
@@ -163,7 +203,27 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     let code = code(&cert, &phone.id, computer_id, &token_sha256, &ours, &theirs);
     let phone = PairedPhone { id: phone.id.clone(), name: if name.is_empty() { phone.name.clone() } else { name }, token,
                               ips: vec![phone.address.clone()], active_ip: Some(phone.address.clone()), cert_sha256: cert };
-    Ok(Asked { wire, session, code, phone })
+    Ok(Asked { wire, session, code, phone, there: None })
+}
+
+/// The same for the phone at the other end of the direct cable link, which said this hello. It's saved without an address.
+pub fn ask_over_cable(forward: CableForward, hello: &UsbHello, computer_id: &str, computer_name: &str, there: Box<dyn Fn() -> bool + Send + Sync>)
+                      -> Result<Asked, PairRefused> {
+    let wire = CableWire { https: HttpsWire { base: format!("https://127.0.0.1:{}", forward.local), pin: std::sync::Mutex::default() }, _forward: forward };
+    let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
+    over_cable(Box::new(wire), hello, computer_id, computer_name, &addresses, there)
+}
+
+fn over_cable(wire: Box<dyn PairWire>, hello: &UsbHello, computer_id: &str, computer_name: &str, addresses: &[String],
+              there: Box<dyn Fn() -> bool + Send + Sync>) -> Result<Asked, PairRefused> {
+    let phone = FoundPhone { id: hello.phone_id.clone(), name: hello.name.clone(), address: String::new() };
+    let mut asked = ask_over(wire, &phone, computer_id, computer_name, addresses)?;
+    if asked.phone.cert_sha256 != hello.cert_sha256 {
+        asked.cancel();
+        return Err(PairRefused::Unreachable);
+    }
+    (asked.phone.ips, asked.phone.active_ip, asked.there) = (Vec::new(), None, Some(there));
+    Ok(asked)
 }
 
 /// Where the dialog stands with one phone found on the network.
@@ -181,7 +241,7 @@ pub enum Step {
 }
 
 /// One Add on a found phone, from the request to the answer. `try_id` ties what threads post back to this try.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Flow {
     pub phone: FoundPhone,
     pub try_id: u64,
@@ -392,6 +452,43 @@ mod tests {
         assert_eq!(paired.active_ip.as_deref(), Some("192.168.1.40"));
         assert_eq!(paired.token, confirm["token"].as_str().unwrap());
         assert_eq!(util::sha256_hex(paired.token.as_bytes()), sent[0].1["token_sha256"].as_str().unwrap());
+    }
+
+    #[test]
+    fn over_the_cable_the_phone_that_said_hello_is_saved_without_an_address() {
+        let hello = UsbHello { phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true,
+                               pairs_over_cable: true, protocol: 1 };
+        let phone = fake("phone-1", None);
+        let there = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let plugged = there.clone();
+        let asked = over_cable(Box::new(Wire(phone.clone(), CERT.into())), &hello, "computer-1", "Desk", &[],
+                               Box::new(move || plugged.load(std::sync::atomic::Ordering::SeqCst))).unwrap();
+        assert!(asked.confirm());
+        *phone.answers.lock().unwrap() = ["accepted"].into();
+        let PairAnswer::Accepted { phone: paired } = asked.wait() else { panic!("not accepted") };
+        assert_eq!((paired.ips.len(), paired.active_ip, paired.cert_sha256.as_str()), (0, None, CERT));
+        // Another phone took its place on the link between the hello and the request
+        let swapped = fake("phone-1", None);
+        let other = over_cable(Box::new(Wire(swapped.clone(), "cd".repeat(32))), &hello, "computer-1", "Desk", &[], Box::new(|| true));
+        assert_eq!(other.err(), Some(PairRefused::Unreachable));
+        assert_eq!(swapped.sent.lock().unwrap().last().unwrap().0, "/v1/pair/cancel");
+    }
+
+    #[test]
+    fn unplugging_ends_the_wait_for_an_answer() {
+        struct Gone;
+        impl PairWire for Gone {
+            fn hello(&self) -> Result<(Value, String), Error> {
+                Err(Error::PinMismatch)
+            }
+            fn post(&self, _: &str, _: &Value, _: Duration) -> Result<Value, Error> {
+                Err(Error::Io(std::io::ErrorKind::ConnectionReset.into()))
+            }
+        }
+        let asked = |there: bool| Asked { wire: Box::new(Gone), session: "s".into(), code: "1".into(), there: Some(Box::new(move || there)),
+            phone: PairedPhone { id: "p".into(), name: "P".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: CERT.into() } };
+        assert_eq!(asked(true).wait(), PairAnswer::Pending, "one dropped connection is asked again");
+        assert_eq!(asked(false).wait(), PairAnswer::Failed);
     }
 
     #[test]

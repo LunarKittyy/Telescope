@@ -74,7 +74,7 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
-    <string name="scan_download_link">Dieser Code lädt die App herunter. Den Code zum Koppeln zeigt der Computer unter Quelle hinzufügen: Smartphone mit Telescope.</string>
+    <string name="scan_download_link">Der Code lädt die App herunter. Den zum Koppeln findest du auf dem Computer unter Quelle hinzufügen, Android, Telescope-App.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
@@ -200,6 +200,7 @@
     <string name="notif_camera_off">Kamera ist aus</string>
     <string name="notif_waiting">Wartet auf deinen Computer</string>
     <string name="notif_usb_link">Über USB mit deinem Computer verbunden</string>
+    <string name="notif_usb_files">USB für Dateien verwenden</string>
     <string name="notif_stop_waiting">Warten beenden</string>
     <string name="computer_version_title">Verbindung zum Computer</string>
     <string name="computer_version_different">%1$s und dieses Smartphone nutzen unterschiedliche App-Versionen (%2$s und %3$s).</string>

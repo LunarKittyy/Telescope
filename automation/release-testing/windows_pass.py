@@ -382,10 +382,10 @@ if (Get-Process TelescopeDesktop -ErrorAction SilentlyContinue) { throw "unticki
     return version
 
 
-# Add a source lists the kinds of source, or opens on the phone's step when Get set up's button was the one pressed
-ADD_PHONE = ('Press-Control "Add a source" "Button"; $kind = Find-Control "Phone with Telescope" "" 3; '
-             'if ($kind -and -not (Find-Control "Pairing code" "" 1)) { Press $kind }')
-CLOSE_ADD_PHONE = 'Press-Control "Back" "Button"; Press-Control "Close" "Button"'
+# Add a source asks what people have and then how to connect it, or opens on the phone's step when Get set up's button was the one pressed
+ADD_PHONE = ('Press-Control "Add a source" "Button"; $system = Find-Control "Android" "" 3; '
+             'if ($system -and -not (Find-Control "Pairing code" "" 1)) { Press $system; Press (Need-Control "Telescope app" "" 5) }')
+CLOSE_ADD_PHONE = 'Press-Control "Close" "Button"'
 
 
 @check
@@ -540,7 +540,7 @@ def dialogs_stay_in_window(a):
     dialogs = {
         "Add a source": (ADD_PHONE, "Pairing code", CLOSE_ADD_PHONE),
         "Your sources": ('Open-Settings "Sources"; $name = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, "Add a source"); '
-                         'Press ((Need-Control "Settings" "Window").FindFirst($Scope::Descendants, $name))', "Phone with Telescope", 'Close-Window "Settings"'),
+                         'Press ((Need-Control "Settings" "Window").FindFirst($Scope::Descendants, $name))', "iPhone and iPad", 'Close-Window "Settings"'),
         "Keyboard shortcut": ('Open-Settings "Keyboard shortcuts"; Press-Control "Add" "Button"', "Press shortcut", 'Close-Window "Settings"'),
     }
     problems = []
@@ -832,7 +832,7 @@ Press-Control "Agree and download" "Button" 20
 $adb = "$env:LOCALAPPDATA\Telescope\platform-tools\adb.exe"
 if (-not (Wait-Until { Test-Path $adb } 180 2)) { throw "adb.exe didn't show up" }
 Start-Sleep 5
-Press-Control "Back" "Button"
+Press-Control "Close" "Button"
 Close-Window "Telescope"  # with nothing streaming, closing the window quits
 if (-not (Wait-Until { -not (Get-Process TelescopeDesktop -ErrorAction SilentlyContinue) } 30 1)) { throw "Telescope didn't quit" }
 Start-Sleep 3
