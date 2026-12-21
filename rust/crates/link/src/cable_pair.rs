@@ -388,7 +388,7 @@ impl Flow {
             Blocked::OldApp => says(tr("Telescope on {phone} is too old for this. Update it on the phone and try again."), true),
             Blocked::OldDesktop => says(tr("Telescope on {phone} is newer than this one. Update Telescope on this computer."), false),
             Blocked::OtherCertificate => says(tr("{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."), false),
-            Blocked::Silent => says(tr("Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."), true),
+            Blocked::Silent => says(tr("Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."), true),
             Blocked::NotOpened => says(tr("Telescope wasn't open on {phone}. Open it there and try again."), true),
         }
     }
@@ -409,7 +409,7 @@ impl Flow {
             Stage::SeatOnly => View { kind: "warn", retry: true,
                 status: tr("Only the person signed in at this computer can use a phone over USB. Sign in there and try again."), ..blank },
             Stage::Pick if self.phones.is_empty() => View { status: tr("Plug your phone in and unlock it."),
-                hint: tr("Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."), ..blank },
+                hint: tr("Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."), ..blank },
             Stage::Pick => View { status: tr("Pick your phone."), rows: self.phones.clone(), ..blank },
             Stage::Linking { since } => View {
                 status: tr("Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK.").field("phone", &name),

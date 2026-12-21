@@ -3785,8 +3785,8 @@ msgstr "Không có kết quả khớp với “{text}”. Hãy thử dùng ít t
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Không cần thay đổi gì. Các thay đổi trước đó của tính năng Tự động đã bị xóa bỏ."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Không thấy gì? Thử cáp khác, một số cáp chỉ sạc. Trên điện thoại, chạm vào thông báo USB rồi chọn Truyền tệp."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Không có gì để gỡ bỏ"
@@ -6610,8 +6610,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope trên {phone} đã đóng trước khi có câu trả lời."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "Telescope trên {phone} không phản hồi. Đóng ứng dụng trên điện thoại, rút điện thoại ra, cắm lại và thử lại."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -8352,6 +8352,9 @@ msgstr "Chức năng của phím tắt"
 
 msgid "What to install on your distro"
 msgstr "Cần cài gì trên bản phân phối"
+
+msgid "What to try"
+msgstr ""
 
 msgid "What your phones call this computer."
 msgstr "Tên các điện thoại của bạn dùng để gọi máy tính này."
@@ -10924,6 +10927,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Hiện không cần chỉnh gì, nên các thay đổi Tự động trước đó đã được gỡ bỏ."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Không thấy gì? Thử cáp khác, một số cáp chỉ sạc. Trên điện thoại, chạm vào thông báo USB rồi chọn Truyền tệp."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Không cần chỉnh gì, ảnh trông đã ổn."
 
@@ -11587,6 +11593,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Trước tiên Telescope cần bật camera ảo của ứng dụng. Thao tác này sẽ yêu cầu mật khẩu của bạn."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "Telescope trên {phone} không phản hồi. Đóng ứng dụng trên điện thoại, rút điện thoại ra, cắm lại và thử lại."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

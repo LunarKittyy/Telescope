@@ -3785,8 +3785,8 @@ msgstr "Tidak ada yang cocok dengan “{text}”. Coba gunakan lebih sedikit kat
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Tidak ada yang perlu diubah. Perubahan sebelumnya oleh Otomatis telah dihapus."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Tidak ada yang muncul? Coba kabel lain, ada kabel yang hanya mengisi daya. Di ponsel, ketuk notifikasi USB lalu pilih Transfer file."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Tidak ada yang perlu dihapus"
@@ -6610,8 +6610,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope di {phone} ditutup sebelum sempat menjawab."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "Telescope di {phone} tidak merespons. Tutup di ponsel, cabut ponsel, colokkan lagi, lalu coba lagi."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -8352,6 +8352,9 @@ msgstr "Fungsi pintasan"
 
 msgid "What to install on your distro"
 msgstr "Yang perlu diinstal di distro"
+
+msgid "What to try"
+msgstr ""
 
 msgid "What your phones call this computer."
 msgstr "Nama komputer ini di ponsel Anda."
@@ -10924,6 +10927,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Tidak ada yang perlu diubah sekarang, jadi perubahan Otomatis sebelumnya dilepas."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Tidak ada yang muncul? Coba kabel lain, ada kabel yang hanya mengisi daya. Di ponsel, ketuk notifikasi USB lalu pilih Transfer file."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Tidak ada yang perlu diubah, gambar sudah tampak pas."
 
@@ -11587,6 +11593,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope perlu mengaktifkan kamera virtualnya terlebih dahulu. Tindakan ini akan meminta kata sandi Anda."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "Telescope di {phone} tidak merespons. Tutup di ponsel, cabut ponsel, colokkan lagi, lalu coba lagi."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

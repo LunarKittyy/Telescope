@@ -3794,8 +3794,8 @@ msgstr "“{text}” से कुछ भी मेल नहीं खाता
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "कुछ भी बदलने की ज़रूरत नहीं है. ऑटो के पुराने बदलाव हटा दिए गए."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएँ, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB की सूचना पर टैप करें और फ़ाइल ट्रांसफ़र चुनें."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
@@ -6626,8 +6626,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} पर Telescope जवाब से पहले बंद हो गई."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} पर Telescope जवाब नहीं दे रहा. फ़ोन पर इसे बंद करें, फ़ोन निकालकर फिर से लगाएँ और दोबारा कोशिश करें."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -8370,6 +8370,9 @@ msgstr "शॉर्टकट क्या करता है"
 
 msgid "What to install on your distro"
 msgstr "अपने डिस्ट्रो पर क्या इंस्टॉल करें"
+
+msgid "What to try"
+msgstr ""
 
 msgid "What your phones call this computer."
 msgstr "आपके फ़ोन इस कंप्यूटर को किस नाम से बुलाते हैं."
@@ -10951,6 +10954,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "अब कुछ बदलने की ज़रूरत नहीं है, इसलिए ऑटो के पिछले बदलाव हटा दिए गए."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएँ, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB की सूचना पर टैप करें और फ़ाइल ट्रांसफ़र चुनें."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "कुछ बदलने की ज़रूरत नहीं, तस्वीर पहले से सही लग रही है."
 
@@ -11614,6 +11620,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope को पहले अपना वर्चुअल कैमरा चालू करना होगा. इसके लिए आपका पासवर्ड मांगा जाएगा."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} पर Telescope जवाब नहीं दे रहा. फ़ोन पर इसे बंद करें, फ़ोन निकालकर फिर से लगाएँ और दोबारा कोशिश करें."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
