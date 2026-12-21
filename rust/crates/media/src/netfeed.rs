@@ -258,12 +258,21 @@ const ADDRESS_IN_USE: c_int = 100;
 
 /// Why listening failed: the port is taken (by FFmpeg's own word for it, or by what binding it here says), or something else went wrong.
 fn listen_error(connection: &Connection, code: c_int) -> NetworkError {
-    let tried = if connection.tcp {
+    listen_failed(connection.port, code, bind_error(connection))
+}
+
+/// What binding the port ourselves says, None when it worked.
+fn bind_error(connection: &Connection) -> Option<std::io::ErrorKind> {
+    if connection.tcp {
         std::net::TcpListener::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
     } else {
         std::net::UdpSocket::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
-    };
-    listen_failed(connection.port, code, tried)
+    }
+}
+
+/// PortInUse when another program already holds the port.
+fn port_taken(connection: &Connection) -> Option<NetworkError> {
+    (bind_error(connection) == Some(std::io::ErrorKind::AddrInUse)).then_some(NetworkError::PortInUse(connection.port))
 }
 
 /// `bound` is what binding the port ourselves said, None when it worked.
@@ -286,6 +295,10 @@ const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
 /// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
 /// so one silent connection can't keep the real sender out.
 unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
+    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
+    if let Some(taken) = port_taken(connection) {
+        return Err(taken);
+    }
     let mut told = false;
     loop {
         let mut options = connection.options.clone();

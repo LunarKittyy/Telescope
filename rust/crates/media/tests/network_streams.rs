@@ -633,6 +633,13 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
 fn a_port_another_program_holds_is_said_so() {
     let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
     let port = held.local_addr().unwrap().port();
-    let result = FfmpegMedia.open_network_stream(&NetworkStream::RtmpListen { port }, &OpenStop::default(), &NetworkNotes::default());
+    // A listener that wrongly waits is stopped after a while, so a failure shows up as a failure and not as a hang
+    let stop = OpenStop::default();
+    let guard = stop.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(30));
+        guard.stop();
+    });
+    let result = FfmpegMedia.open_network_stream(&NetworkStream::RtmpListen { port }, &stop, &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::PortInUse(p)) if p == port), "{:?}", result.map(|_| ()));
 }
