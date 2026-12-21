@@ -618,6 +618,7 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
         hasMeterPoint = meterPoint != null,
         zoom = zoom,
         focusPoint = if (focusMode == "point") focusPoint?.let { it[0] to it[1] } else null,
+        torch = torch,
     )
 
     override fun switchCamera(entry: CameraEntry) {

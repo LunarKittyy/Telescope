@@ -64,6 +64,9 @@ class PreviewControlsView(
     private val ruler = RulerView(context, ink)
     private val pill = ZoomPill(context, ink)
     private val flip = FlipButton(context, ink)
+    private val torch = TorchButton(context, ink)
+    // The lens on has a flash: read when the controls change, since a frame asks it often
+    private var hasTorch = false
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
     private val hint = TextView(context)
@@ -194,6 +197,15 @@ class PreviewControlsView(
             addView(hint)
             controls.addListener(listener)
         }
+        torch.contentDescription = context.getString(R.string.preview_torch)
+        torch.setOnClickListener {
+            val src = controls ?: return@setOnClickListener
+            if (!src.available) { say(R.string.preview_update_computer); return@setOnClickListener }
+            val next = !src.torch()
+            src.setTorch(next)
+            torch.on = next
+        }
+        addView(torch)
         flip.contentDescription = context.getString(R.string.preview_flip_camera)
         flip.holdToFlip = options.holdToFlip
         flip.canAct = { controls?.available != false }
@@ -259,6 +271,8 @@ class PreviewControlsView(
             cellAlpha[c] = if (usable && r.enabled) 1f else DISABLED_ALPHA
             cell.contentDescription = context.getString(nameOf(c)) + ", " + cell.value
         }
+        hasTorch = src.canTorch
+        torch.on = hasTorch && src.torch()
         pill.reading = src.zoom()
         if (!arcOpen) arc.reading = src.zoom()
         val c = open
@@ -455,6 +469,7 @@ class PreviewControlsView(
         panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val f = (FlipButton.SIZE * d).roundToInt()
         flip.measure(exactly(f), exactly(f))
+        torch.measure(exactly(f), exactly(f))
         if (!streaming) return
         val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
         cells.values.forEach { it.measure(exactly(cellW), exactly((ROW_H * d).roundToInt())) }
@@ -522,6 +537,9 @@ class PreviewControlsView(
         pill.layout(pillLeft, pillTop, pillLeft + pillW, pillTop + pill.measuredHeight)
         val flipCx = if (flipStart) pillLeft - flipOffset else pillLeft + pillW + flipOffset
         glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
+        val torchCx = if (flipStart) pillLeft + pillW + flipOffset else pillLeft - flipOffset
+        torch.layout((torchCx - torch.measuredWidth / 2f).roundToInt(), (ticksCy - torch.measuredHeight / 2f).roundToInt(),
+            (torchCx + torch.measuredWidth / 2f).roundToInt(), (ticksCy + torch.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
         val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
@@ -573,6 +591,8 @@ class PreviewControlsView(
         ruler.textAngle = a
         pill.textAngle = a
         flip.textAngle = a
+        torch.textAngle = a
+        torch.rotation = 0f
         arc.textAngle = a
 
         val rs = rulerShown.value.coerceIn(0f, 1f)
@@ -601,6 +621,14 @@ class PreviewControlsView(
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
         flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.isEnabled = open == null
+        torch.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.translationY = -rs * SLOT_LIFT * d
+        torch.visibility = when {
+            !hasTorch -> GONE
+            rs < 0.99f && row > 0.5f -> VISIBLE
+            else -> INVISIBLE
+        }
         flip.translationX = flipGlide.value
         flip.translationY = -rs * SLOT_LIFT * d
         flip.visibility = when {

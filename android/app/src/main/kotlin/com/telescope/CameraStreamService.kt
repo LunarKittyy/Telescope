@@ -1316,6 +1316,7 @@ class CameraStreamService : Service() {
                 hasMeterPoint = snap?.hasMeterPoint == true,
                 focusPoint = snap?.focusPoint,
                 zoom = snap?.zoom ?: ZoomRequest(),
+                torch = snap?.torch ?: false,
             )
         }
 

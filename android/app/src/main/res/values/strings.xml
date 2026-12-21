@@ -283,6 +283,7 @@
     <string name="preview_focus">Focus</string>
     <string name="preview_zoom">Zoom</string>
     <string name="preview_flip_camera">Flip camera</string>
+    <string name="preview_torch">Torch</string>
     <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>

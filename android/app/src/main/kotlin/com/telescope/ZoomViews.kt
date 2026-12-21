@@ -335,6 +335,51 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     }
 }
 
+// Round torch bubble on the other side of the zoom pill from the flip bubble: a tap turns the flash on as a light, and it is ringed while on.
+@SuppressLint("ViewConstructor")
+internal class TorchButton(context: Context, private val ink: Ink) : View(context) {
+    var on = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var textAngle = 0f
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val icon = context.lineIcon(R.drawable.ic_torch)
+    private val bg = ink.fill()
+    private val ring = ink.stroke(RING_W)
+
+    init {
+        isClickable = true
+        isFocusable = true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = ink.d
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = (BUBBLE / 2f) * d
+        bg.color = ink.overlay
+        canvas.drawCircle(cx, cy, r, bg)
+        val s = (ICON * d).roundToInt()
+        canvas.withRotation(textAngle, cx, cy) {
+            icon.setBounds((cx - s / 2f).roundToInt(), (cy - s / 2f).roundToInt(), (cx + s / 2f).roundToInt(), (cy + s / 2f).roundToInt())
+            icon.setTint(if (on) ink.accent else ink.ink)
+            icon.draw(canvas)
+        }
+        if (on) {
+            ring.color = ink.accent
+            canvas.drawCircle(cx, cy, r + RING_GAP * d + RING_W * d / 2f, ring)
+        }
+    }
+
+    companion object {
+        const val BUBBLE = ZoomPill.HEIGHT
+        const val SIZE = FlipButton.SIZE
+        private const val ICON = 22f
+        private const val RING_GAP = 2f
+        private const val RING_W = 2f
+    }
+}
+
 // Round flip-camera bubble beside the zoom pill: holds 2 s with a filling ring and 8% swell, or flips on tap when hold is off.
 @SuppressLint("ViewConstructor")
 internal class FlipButton(context: Context, private val ink: Ink) : View(context) {
