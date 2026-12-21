@@ -752,7 +752,7 @@ impl StreamWorker {
             size.1 = h;
         }
         if let Some(fps) = fps {
-            self.shared.set_rate(fps);
+            self.shared.set_rate(fps, true);
         }
     }
 
@@ -879,8 +879,8 @@ impl StreamWorker {
 }
 
 impl Shared {
-    /// A new rate for the virtual camera and for judging the stream by; the same one again does nothing.
-    fn set_rate(&self, fps: u32) {
+    /// A new rate to judge the stream by; the same one again does nothing. Only a stated rate (`reopen`) restarts the virtual camera, a measured one never does.
+    fn set_rate(&self, fps: u32, reopen: bool) {
         if fps == 0 || fps == self.fps.load(Ordering::SeqCst) {
             return;
         }
@@ -890,7 +890,9 @@ impl Shared {
             cell.store(fps, Ordering::Relaxed);
         }
         self.settle.lock().unwrap().restart(Instant::now());
-        self.restart_vcam.set();
+        if reopen {
+            self.restart_vcam.set();
+        }
     }
 
     /// The rate the sender really runs at, when its feed has worked it out and it differs from what the stream is set to: taken up (true).
@@ -899,7 +901,7 @@ impl Shared {
         let changes = known > 0 && known != self.fps.load(Ordering::SeqCst);
         if changes {
             log::info!("The sender runs at {known} fps, not {}", self.fps.load(Ordering::SeqCst));
-            self.set_rate(known);
+            self.set_rate(known, false); // measured on a running stream: the camera keeps its rate
         }
         changes
     }
@@ -3219,6 +3221,21 @@ mod tests {
         w.update_output(None, None, Some(60));
         assert_eq!(w.shared.fps.load(Ordering::SeqCst), 60);
         assert!(w.shared.restart_vcam.is_set());
+        w.stop();
+    }
+
+    #[test]
+    fn a_measured_rate_changes_the_judgement_but_not_the_camera() {
+        let (opener, opens) = scripted(vec![Some(vec![])]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let w = started(WorkerSetup { ..setup(opener) }, &cams, &log);
+        wait_for(|| opens.calls() == 1);
+        w.shared.restart_vcam.clear();
+        *w.shared.feed_rate.lock().unwrap() = Some(Arc::new(AtomicU32::new(25)));
+        assert!(w.shared.follow_sender_rate());
+        assert_eq!(w.shared.fps.load(Ordering::SeqCst), 25);
+        assert!(!w.shared.restart_vcam.is_set());
+        assert!(!w.shared.follow_sender_rate());
         w.stop();
     }
 
