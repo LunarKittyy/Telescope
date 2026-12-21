@@ -59,6 +59,53 @@ pub const BROWSER_SOURCE: &str = "browser";
 /// An Android phone's camera through scrcpy. It and the Browser camera are the only sources whose id has no "<prefix>:".
 pub const SCRCPY_SOURCE: &str = "scrcpy";
 
+/// What one step of a source camera's zoom multiplies the magnification by. It is scrcpy's own: a step is one control message.
+pub const ZOOM_STEP: f64 = 1.0625;
+
+/// A source camera's zoom as whole steps of ZOOM_STEP from 1×: the lowest, the highest and where it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ZoomSteps {
+    pub min: i32,
+    pub max: i32,
+    pub now: i32,
+}
+
+impl ZoomSteps {
+    /// The steps a camera's zoom range allows, None when it can't zoom (a range that doesn't reach a step above 1×).
+    pub fn of_range(min: f64, max: f64, now: i32) -> Option<ZoomSteps> {
+        if !(min.is_finite() && max.is_finite() && min > 0.0) {
+            return None;
+        }
+        let at = |ratio: f64| ratio.ln() / ZOOM_STEP.ln();
+        // A hair of room keeps a range that ends on a step
+        let (low, high) = ((at(min) - 1e-9).ceil().min(0.0) as i32, (at(max) + 1e-9).floor() as i32);
+        (high > 0 && high > low).then(|| ZoomSteps { min: low, max: high, now: now.clamp(low, high) })
+    }
+
+    /// The magnification a step stands for.
+    pub fn ratio(step: i32) -> f64 {
+        ZOOM_STEP.powi(step)
+    }
+
+    /// The step nearest a magnification.
+    pub fn step_of(ratio: f64) -> i32 {
+        (ratio.max(f64::MIN_POSITIVE).ln() / ZOOM_STEP.ln()).round() as i32
+    }
+
+    /// "1.4×".
+    pub fn text(step: i32) -> String {
+        format!("{:.1}×", Self::ratio(step))
+    }
+}
+
+/// What a source's own camera can change while it streams, for the Camera card (Event::SourceControls).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CameraControls {
+    /// Whether there is a torch to switch, with whether it is on.
+    pub torch: Option<bool>,
+    pub zoom: Option<ZoomSteps>,
+}
+
 /// Whether an id from the settings file is a paired phone's. Only for ids whose source may not be there (yet): one that is says what it is (StreamSource::about).
 pub fn is_phone_id(id: &str) -> bool {
     !id.contains(':') && id != BROWSER_SOURCE && id != SCRCPY_SOURCE
@@ -306,5 +353,32 @@ mod tests {
         for id in ["browser", "browser:abc", "scrcpy", "webcam:gphoto2-x", "spout:OBS", "lenslink:1", "network:2", "mobcam:camera", "new:1"] {
             assert!(!is_phone_id(id), "{id}");
         }
+    }
+
+    #[test]
+    fn zoom_steps_follow_the_cameras_range() {
+        let steps = |min, max, now| ZoomSteps::of_range(min, max, now);
+        assert_eq!(steps(1.0, 8.0, 0), Some(ZoomSteps { min: 0, max: 34, now: 0 }));
+        // Wider than 1x takes steps below it
+        assert_eq!(steps(0.5, 4.0, 0).map(|s| (s.min, s.max)), Some((-11, 22)));
+        // The highest step is never past the range and one that ends on a step keeps it
+        assert!(ZoomSteps::ratio(steps(1.0, 8.0, 0).unwrap().max) <= 8.0);
+        assert_eq!(steps(1.0, ZOOM_STEP, 0).map(|s| s.max), Some(1));
+        // Nothing to zoom with
+        assert_eq!(steps(1.0, 1.0, 0), None);
+        assert_eq!(steps(1.0, 1.05, 0), None);
+        assert_eq!(steps(0.0, 4.0, 0), None);
+        assert_eq!(steps(1.0, f64::NAN, 0), None);
+        // Where it is stays inside
+        assert_eq!(steps(1.0, 2.0, 99).map(|s| s.now), Some(11));
+    }
+
+    #[test]
+    fn a_zoom_step_and_its_magnification_agree() {
+        for step in [-11, -1, 0, 1, 16, 34] {
+            assert_eq!(ZoomSteps::step_of(ZoomSteps::ratio(step)), step);
+        }
+        assert_eq!(ZoomSteps::text(0), "1.0×");
+        assert_eq!(ZoomSteps::text(11), "1.9×");
     }
 }

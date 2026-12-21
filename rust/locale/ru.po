@@ -7546,6 +7546,9 @@ msgstr "Эта камера не может задать {what} для одно�
 msgid "This camera can't take that kind of photo."
 msgstr "Эта камера не может делать такие фотографии."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Микрофон этой камеры не проходит через Telescope. Выбери его как микрофон в приложении, которое использует камеру."
 
@@ -8757,6 +8760,9 @@ msgstr "Зум сверх возможностей телефона кадрир
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Увеличь масштаб на телефоне с более широким углом обзора (правый больше 100 %, левый меньше), чтобы они показывали одно и то же."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Масштабируй, панорамируй, отражай, поворачивай и растягивай картинку."

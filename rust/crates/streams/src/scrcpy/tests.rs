@@ -62,7 +62,7 @@ fn open_on(sent: Vec<u8>) -> Result<Packet, String> {
         // The feed may hang up on what it refuses before the rest is written
         let _ = socket.write_all(&[[0].as_slice(), &greeting(), &sent].concat());
     });
-    let opened = feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default()).map(|mut feed| feed.read().unwrap());
+    let opened = feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default(), &control::Live::default()).map(|mut feed| feed.read().unwrap());
     server.join().unwrap();
     opened
 }
@@ -178,7 +178,7 @@ fn a_start_asks_only_for_what_the_camera_has() {
 
 #[test]
 fn the_card_lists_the_sizes_people_know() {
-    let camera = |sizes: &[(u32, u32)]| Camera { id: "0".into(), facing: Facing::Back, sizes: sizes.to_vec(), fps: vec![30] };
+    let camera = |sizes: &[(u32, u32)]| Camera { id: "0".into(), facing: Facing::Back, sizes: sizes.to_vec(), fps: vec![30], zoom: None };
     let many = camera(&[(3840, 2160), (3712, 2088), (3264, 1840), (2560, 1920), (1920, 1088), (1920, 1080), (1088, 1080), (1280, 720)]);
     assert_eq!(offered_sizes(&many), [(3840, 2160), (2560, 1920), (1920, 1080), (1280, 720)]);
     let odd = camera(&[(1920, 1080), (1696, 1680), (960, 960)]);
@@ -217,12 +217,18 @@ fn the_vendored_server_is_the_released_one() {
     assert_eq!((protocol::VERSION, hex.as_str()), ("5.1", "7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739"));
 }
 
-/// Stands in for the server behind a forward: nothing listens at first, then it greets and sends video.
-fn phone(listener: &TcpListener) -> TcpStream {
+/// Stands in for the server behind a forward: nothing listens at first, then it takes the video and control sockets and sends video.
+fn phone_with_control(listener: &TcpListener) -> (TcpStream, TcpStream) {
     drop(listener.accept().unwrap());
     let (mut socket, _) = listener.accept().unwrap();
-    socket.write_all(&[[0].as_slice(), &greeting(), &video()].concat()).unwrap();
-    socket
+    socket.write_all(&[0]).unwrap();
+    let (control, _) = listener.accept().unwrap();
+    socket.write_all(&[greeting(), video()].concat()).unwrap();
+    (socket, control)
+}
+
+fn phone(listener: &TcpListener) -> TcpStream {
+    phone_with_control(listener).0
 }
 
 #[test]
@@ -230,7 +236,7 @@ fn a_feed_stops_mid_read_and_reports_a_phone_that_went_away() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || (phone(&listener), phone(&listener)));
-    let open = || feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default()).unwrap_or_else(|e| panic!("{e}"));
+    let open = || feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default(), &control::Live::default()).unwrap_or_else(|e| panic!("{e}"));
     let mut first = open();
     let mut second = open();
     let (held, gone) = server.join().unwrap();
@@ -264,7 +270,7 @@ fn stopping_ends_an_open_that_waits_for_the_server() {
         stop.stop();
     });
     let began = Instant::now();
-    assert!(feed::ScrcpyFeed::open(adb::Server::standing_in(port), &open).is_err());
+    assert!(feed::ScrcpyFeed::open(adb::Server::standing_in(port), &open, &control::Live::default()).is_err());
     assert!((Duration::from_millis(200)..Duration::from_secs(3)).contains(&began.elapsed()), "{:?}", began.elapsed());
     stopping.join().unwrap();
     drop(server.join().unwrap());
@@ -340,7 +346,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let calls = calls(&folder);
     let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
     for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy.jar", "com.genymobile.scrcpy.Server 5.1", "audio=false",
-                 "control=false", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30", "capture_orientation=270"] {
+                 "control=true", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30", "capture_orientation=270"] {
         assert!(start.contains(part), "{part} in {start}");
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");
@@ -558,4 +564,103 @@ fn the_adb_banner_has_a_get_adb_button_only_on_windows() {
     assert_eq!(windows.actions.len(), 1);
     assert_eq!(windows.actions[0].does, IssueDoes::Plugin { id: GET_ADB.into() });
     assert!(no_adb_issue(false).actions.is_empty());
+}
+
+#[test]
+fn the_server_gets_its_torch_and_zoom_orders_as_documented() {
+    // CONTROL_MSG_TYPE_CAMERA_SET_TORCH, then a boolean. ZOOM_IN and ZOOM_OUT are the type alone
+    assert_eq!(control::torch_message(true), [18, 1]);
+    assert_eq!(control::torch_message(false), [18, 0]);
+    assert_eq!(control::zoom_messages(0, 3), [19, 19, 19]);
+    assert_eq!(control::zoom_messages(2, -1), [20, 20, 20]);
+    assert!(control::zoom_messages(4, 4).is_empty());
+}
+
+#[test]
+fn the_card_is_offered_the_zoom_and_torch_the_camera_has() {
+    let cameras = cameras();
+    let (back, front) = (&cameras[0], &cameras[1]);
+    assert_eq!(back.zoom, Some((1.0, 8.0)));
+    assert_eq!(front.zoom, Some((1.0, 4.0)));
+    let back_controls = control::offered(Some(back), Facing::Back, true, 5);
+    assert_eq!(back_controls.torch, Some(true));
+    assert_eq!(back_controls.zoom.map(|z| (z.min, z.max, z.now)), Some((0, 34, 5)));
+    // A front camera has no torch to offer, though it zooms
+    let front_controls = control::offered(Some(front), Facing::Front, false, 0);
+    assert_eq!((front_controls.torch, front_controls.zoom.map(|z| z.max)), (None, Some(22)));
+    // Before the phone's cameras are known only the torch of a back camera is there
+    assert_eq!(control::offered(None, Facing::Back, false, 0), CameraControls { torch: Some(false), zoom: None });
+    assert_eq!(control::offered(None, Facing::Front, false, 0), CameraControls::default());
+    // A camera that says nothing about its zoom or can't zoom has none
+    let flat = Camera { zoom: Some((1.0, 1.0)), ..back.clone() };
+    assert_eq!(control::offered(Some(&flat), Facing::Back, false, 0).zoom, None);
+    let silent = Camera { zoom: None, ..back.clone() };
+    assert_eq!(control::offered(Some(&silent), Facing::Back, false, 0).zoom, None);
+}
+
+#[test]
+fn the_zoom_range_is_read_from_the_cameras_line() {
+    let line = |range: &str| protocol::parse_cameras(&format!("--camera-id=0    (back, 4032x3024, fps={{15, 30}}, {range})\n")).remove(0);
+    assert_eq!(line("zoom-range=[0.6, 10]").zoom, Some((0.6, 10.0)));
+    assert_eq!(line("zoom-range=[0.6, 10]").fps, [15, 30]);
+    for bad in ["", "zoom-range=[]", "zoom-range=[2, 1]", "zoom-range=[a, b]", "zoom-range=[0, 3]"] {
+        assert_eq!(line(bad).zoom, None, "{bad}");
+    }
+}
+
+#[test]
+fn a_run_asks_the_server_for_the_torch_and_zoom_it_already_has() {
+    let live = control::Live::default();
+    live.for_camera(Some("0"));
+    assert!(live.start_options().is_empty());
+    live.set_zoom(16, (0, 34), None).unwrap();
+    live.set_torch(true).unwrap();
+    assert_eq!(live.start_options(), ["camera_torch=true", "camera_zoom=2.6379"]);
+    // The same camera again keeps them. Another one starts clean
+    live.for_camera(Some("0"));
+    assert_eq!(live.state(), (true, 16));
+    live.for_camera(Some("1"));
+    assert_eq!((live.state(), live.start_options()), ((false, 0), Vec::<String>::new()));
+}
+
+#[test]
+fn the_cards_orders_reach_the_running_camera_in_order() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || phone_with_control(&listener));
+    let live = control::Live::default();
+    let mut feed = feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default(), &live).unwrap();
+    let (_video, mut control) = server.join().unwrap();
+    feed.read().unwrap();
+    live.set_torch(true).unwrap();
+    live.set_zoom(3, (-5, 20), Some(2)).unwrap();
+    // An order that comes after a later one is out of date
+    live.set_zoom(9, (-5, 20), Some(1)).unwrap();
+    live.set_zoom(-9, (-5, 20), Some(3)).unwrap();
+    live.set_torch(false).unwrap();
+    let expected = [&[18, 1][..], &[19, 19, 19], &[20; 8], &[18, 0]].concat();
+    let mut got = vec![0; expected.len()];
+    control.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    std::io::Read::read_exact(&mut control, &mut got).unwrap();
+    assert_eq!(got, expected);
+    assert_eq!(live.state(), (false, -5));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_camera_card_orders_go_through_the_source() {
+    let (adb, folder) = fake_adb!("scrcpy-control", "'devices -l') echo;;");
+    let plugin = ScrcpyPlugin::new(adb, folder);
+    plugin.shared.state().cameras.insert("cable".into(), cameras());
+    plugin.shared.state().device = Some("cable".into());
+    let client = ScrcpySource(plugin.shared.clone()).control_client().unwrap();
+    client.send(&json!({"action": "torch", "value": "1"})).unwrap();
+    client.send(&json!({"action": "camera_zoom", "step": 4, "order": 1})).unwrap();
+    assert_eq!(plugin.shared.live.state(), (true, 4));
+    // Past the camera's range, or an action it doesn't know, changes nothing there
+    client.send(&json!({"action": "camera_zoom", "step": 99, "order": 2})).unwrap();
+    client.send(&json!({"action": "focus_distance", "value": 3})).unwrap();
+    assert_eq!(plugin.shared.live.state(), (true, 34));
+    client.send(&json!({"action": "torch", "value": "0"})).unwrap();
+    assert!(!plugin.shared.live.state().0);
 }

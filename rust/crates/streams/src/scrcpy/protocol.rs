@@ -125,12 +125,22 @@ pub fn telescope_among(dump: &str) -> bool {
         .any(|client| matches!(client.split([',', ')']).next().map(str::trim), Some("com.telescope" | "com.telescope.dev")))
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Camera {
     pub id: String,
     pub facing: Facing,
     pub sizes: Vec<(u32, u32)>,
     pub fps: Vec<u32>,
+    /// The lowest and highest zoom ratio, from Android 11 up.
+    pub zoom: Option<(f64, f64)>,
+}
+
+/// The `zoom-range=[1, 8]` of a camera's line.
+fn zoom_range(details: &str) -> Option<(f64, f64)> {
+    let list = details.split_once("zoom-range=")?.1.trim_start_matches(['{', '[']).split([']', '}', ')']).next()?;
+    let (low, high) = list.split_once(',')?;
+    let (low, high): (f64, f64) = (low.trim().parse().ok()?, high.trim().parse().ok()?);
+    (low.is_finite() && high.is_finite() && low > 0.0 && high >= low).then_some((low, high))
 }
 
 fn size_of(text: &str) -> Option<(u32, u32)> {
@@ -161,7 +171,7 @@ pub fn parse_cameras(output: &str) -> Vec<Camera> {
                 list.trim_start_matches(['{', '[']).split(['}', ']']).next().unwrap_or_default()
                     .split(',').filter_map(|f| f.trim().parse().ok()).filter(|f| (1..=240).contains(f)).collect()
             }).unwrap_or_default();
-            cameras.push(Camera { id: id.into(), facing, sizes: Vec::new(), fps });
+            cameras.push(Camera { id: id.into(), facing, sizes: Vec::new(), fps, zoom: zoom_range(details) });
         } else if line.starts_with("High speed") {
             high_speed = true;
         } else if let (false, Some(size), Some(camera)) = (high_speed, line.strip_prefix("- ").and_then(size_of), cameras.last_mut()) {

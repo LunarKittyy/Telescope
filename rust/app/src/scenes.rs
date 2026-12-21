@@ -1338,6 +1338,28 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // The Camera card for Android through scrcpy: a back camera with a torch and zoom, and a front one with zoom alone
+    for (id, torch) in [("camera-scrcpy", Some(false)), ("camera-scrcpy-front", None)] {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let controls = telescope_core::source::CameraControls {
+                        torch,
+                        zoom: Some(telescope_core::source::ZoomSteps { min: 0, max: 34, now: 11 }),
+                    };
+                    let state = w.state.borrow_mut();
+                    state.bus.emit(telescope_core::Event::SourceControls { source_id: "scrcpy".into(), controls: serde_json::to_value(controls).unwrap() });
+                    state.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    drop(state);
+                    w.process();
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
+            }
+        }));
+    }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)
     for (id, dslr, width, open) in [("photos-dslr", true, CARD_WIDTH, false), ("photos-dslr-narrow", true, 350.0, false), ("photos-phone", false, CARD_WIDTH, false), ("photos-phone-narrow", false, 350.0, false),
                                     ("photos-phone-shot-open", false, CARD_WIDTH, true), ("photos-phone-shot-open-narrow", false, 350.0, true)] {

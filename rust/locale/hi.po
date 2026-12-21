@@ -7528,6 +7528,9 @@ msgstr "यह कैमरा एक फ़ोटो के लिए {what} �
 msgid "This camera can't take that kind of photo."
 msgstr "यह कैमरा उस तरह की फ़ोटो नहीं ले सकता."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "इस कैमरे का माइक्रोफ़ोन Telescope से होकर नहीं जाता है. इसके बजाय, कैमरा इस्तेमाल करने वाले ऐप में इसे माइक्रोफ़ोन के तौर पर चुनें."
 
@@ -8738,6 +8741,9 @@ msgstr "फ़ोन की अपनी रेंज से परे ज़ू
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "चौड़ा व्यू देखने वाले फ़ोन पर ज़ूम इन करें (दायां 100% से ऊपर, बायां इसके नीचे) ताकि दोनों एक ही चीज़ दिखाएं."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "तस्वीर को ज़ूम, पैन, पलटें, घुमाएं और स्ट्रेच करें."

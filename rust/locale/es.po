@@ -7528,6 +7528,9 @@ msgstr "Esta cámara no puede definir {what} para una foto."
 msgid "This camera can't take that kind of photo."
 msgstr "Esta cámara no puede tomar ese tipo de foto."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "El micrófono de esta cámara no pasa por Telescope. Elígelo como micrófono en la app que usa la cámara."
 
@@ -8738,6 +8741,9 @@ msgstr "El zoom que supera el rango propio del teléfono se recorta en esta comp
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Acerca la imagen en el teléfono con la vista más amplia (el derecho sobre el 100 %, el izquierdo por debajo) para que ambos muestren lo mismo."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Haz zoom y panorámica, voltea, rota y estira la imagen."

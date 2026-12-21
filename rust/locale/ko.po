@@ -7510,6 +7510,9 @@ msgstr "이 카메라는 사진 한 장에 {what}을(를) 설정할 수 없어�
 msgid "This camera can't take that kind of photo."
 msgstr "이 카메라로는 해당 유형의 사진을 촬영할 수 없어요."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "이 카메라의 마이크는 Telescope를 거치지 않아요. 대신 카메라를 쓰는 앱에서 이 마이크를 직접 선택하세요."
 
@@ -8719,6 +8722,9 @@ msgstr "휴대폰 자체 지원 범위를 초과하는 줌은 이 컴퓨터에�
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "더 넓은 시야를 보는 휴대폰의 줌을 조정해(오른쪽은 100% 초과, 왼쪽은 100% 미만) 두 화면에 같은 장면이 보이게 하세요."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "화면을 줌, 팬, 반전, 회전하거나 늘릴 수 있어요."
