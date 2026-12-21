@@ -104,7 +104,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With both apps on this build, presence on UDP 7483 finds a phone that gets a new IP again without re-pairing. With UDP 7483 blocked, the stream still starts over HTTPS.
 - [ ] USB-only viewers hold no Wi-Fi performance lock.
 - [ ] With the window closed to the tray, a phone waiting and Automatic streaming off, the phone stops getting checked (no new `/v1/ping` in its logs) and opening the window checks it straight away.
-- [ ] On Linux with the USB link set up, a paired phone on the cable shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. Without the setup the cable still works through adb.
+- [ ] On Linux with the USB link set up, a phone with USB debugging off that was paired with **Telescope app over USB** shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. A phone with USB debugging on is never switched: it pairs and streams through adb and stays in `adb devices` throughout.
 - [ ] On Linux with USB debugging off on the phone, **Telescope app over USB** under **Add a source**, **Android** pairs it with the code on both screens. It then streams over USB and connects after a replug and a restart of Telescope without a click. A computer without the USB rule shows **Just one more step** first, and cancelling the password leaves that step there. A phone paired over Wi-Fi gets a banner the first time it is plugged in.
 
 ### Streaming
