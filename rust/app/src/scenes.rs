@@ -1221,6 +1221,12 @@ fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, stream
     }
 }
 
+/// The same scene in another look.
+fn with_look(mut setup: Setup, look: &str) -> Setup {
+    setup.config["plugin_configs"]["setup"] = json!({"look": look});
+    setup
+}
+
 /// Every scene this app can draw so far.
 pub fn all() -> Vec<Scene> {
     let mut scenes = vec![
@@ -1232,6 +1238,12 @@ pub fn all() -> Vec<Scene> {
         Scene::new("checklist-secure-boot", || checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false)),
+        Scene::new("checklist-secure-boot-light", || with_look(checklist(Some(|| telescope_core::output::SetupStatus {
+            installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
+        }), false), "light")),
+        Scene::new("checklist-install-light", || with_look(checklist(Some(|| telescope_core::output::SetupStatus {
+            install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
+        }), false), "light")),
         Scene::new("checklist-pick-app", || checklist(None, true)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()

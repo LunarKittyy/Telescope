@@ -491,8 +491,10 @@ component PhoneStep inherits VerticalLayout {
             }
         }
         // Where to look when the phone can't reach this computer
+        // Level with the text of the rows above: past their icon column and its gap
         if view.link-text != "": HorizontalLayout {
             alignment: start;
+            padding-left: Theme.u(14) + Theme.u(4);
             LinkText {
                 text: view.link-text;
                 url: view.link-url;
