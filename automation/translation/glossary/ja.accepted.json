@@ -1309,5 +1309,6 @@
  "a:pair_intro ends differently": "コンピューターのTelescopeとペアリングして、このスマートフォンのカメラを使用できるようにします。",
  "a:no_computers_paired ends differently": "ペアリング済みのコンピューターはありません。",
  "a:status_too_hot ends differently": "スマートフォンの温度が高すぎます。温度が下がるまでストリームは一時停止されます。",
- "a:help_section ends differently": "お困りですか？"
+ "a:help_section ends differently": "お困りですか？",
+ "d:bb1381b6eb ends differently": "スマートフォンを選択"
 }

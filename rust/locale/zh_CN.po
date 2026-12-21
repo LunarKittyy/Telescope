@@ -110,7 +110,7 @@ msgstr "已安装更新版本的 Telescope。此应用副本保持不变。请�
 
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
-msgstr ""
+msgstr "手机已连接。如果是{phone}，Telescope 之后可以用数据线代替 Wi-Fi。"
 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "某部手机超出了 ISO 范围，或两台手机没有共通的快门速度。匹配已达到最大近似度。"
@@ -234,7 +234,7 @@ msgstr "已添加"
 
 #, python-brace-format
 msgid "Added as {name}"
-msgstr ""
+msgstr "已添加为 {name}"
 
 msgid "Added plugins"
 msgstr "已添加的插件"
@@ -421,7 +421,7 @@ msgid "Any way"
 msgstr "任意方向"
 
 msgid "Anything with a browser"
-msgstr ""
+msgstr "任何带浏览器的设备"
 
 msgid "Aperture"
 msgstr "光圈"
@@ -1297,7 +1297,7 @@ msgstr "无法检查更新。请检查网络连接。"
 
 #, python-brace-format
 msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "无法连接 {phone}。请拔下后重新插上，然后再试一次。"
 
 msgid "Couldn't copy adb from there."
 msgstr "无法从此处复制 adb。"
@@ -2202,7 +2202,7 @@ msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files 
 msgstr "释放约 {mb} MB 空间。开启可选插件将重新下载这些文件。"
 
 msgid "From now on it connects when you plug it in."
-msgstr ""
+msgstr "之后插上即自动连接。"
 
 msgid "From the camera"
 msgstr "来自相机"
@@ -2638,7 +2638,7 @@ msgid "ISO {iso}"
 msgstr "ISO {iso}"
 
 msgid "If the phone finds no app for this accessory, install Telescope on it first."
-msgstr ""
+msgstr "如果手机找不到用于此配件的应用，请先在手机上安装 Telescope。"
 
 msgid "Image"
 msgstr "图像"
@@ -2810,10 +2810,10 @@ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking,
 msgstr "通过预览中的峰值对焦、斑马线、伪色、示波器、构图辅助线和水平仪，来判断对焦、曝光、构图及水平状态。"
 
 msgid "Just one more step"
-msgstr ""
+msgstr "还差一步"
 
 msgid "Just the cable, no USB debugging"
-msgstr ""
+msgstr "仅使用数据线，无需 USB 调试"
 
 msgid "Keep loud sounds from clipping"
 msgstr "防止大音量削波失真"
@@ -3052,7 +3052,7 @@ msgid "Link"
 msgstr "链接"
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
-msgstr ""
+msgstr "Linux 需要允许 Telescope 通过 USB 使用手机。只需输入一次密码。"
 
 msgid "Listed every setting"
 msgstr "已列出全部设置"
@@ -3142,7 +3142,7 @@ msgid "Look for a new version once a day"
 msgstr "每天检查一次新版本"
 
 msgid "Looking for phones…"
-msgstr ""
+msgstr "正在查找手机…"
 
 msgid "Looks fine"
 msgstr "画面正常"
@@ -3556,10 +3556,10 @@ msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "手机暂时没有响应，仍在等待...（{seconds}s）"
 
 msgid "No app needed, over Wi-Fi"
-msgstr ""
+msgstr "无需应用，通过 Wi-Fi"
 
 msgid "No app needed, with USB debugging"
-msgstr ""
+msgstr "无需应用，使用 USB 调试"
 
 #, python-brace-format
 msgid "No app used the camera for {time}."
@@ -3607,7 +3607,7 @@ msgid "No phone"
 msgstr "未检测到手机"
 
 msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
-msgstr ""
+msgstr "未通过 USB 找到手机。请在开发者选项中开启 USB 调试，插上手机，然后允许此电脑。"
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "画面有部分被隐藏时不会拍照。"
@@ -3777,7 +3777,7 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr ""
+msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
 
 msgid "Nothing to remove"
 msgstr "没有可移除的内容"
@@ -3918,7 +3918,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "仅在状态不是“就绪”时需要。"
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
-msgstr ""
+msgstr "只有在这台电脑上登录的用户才能通过 USB 使用手机。请在那里登录后再试一次。"
 
 msgid "Only used in Auto exposure."
 msgstr "仅在自动曝光时使用。"
@@ -3965,7 +3965,7 @@ msgstr "请在 {phone} 上打开 Telescope 并保持应用显示在屏幕上。�
 
 #, python-brace-format
 msgid "Open Telescope on {phone}."
-msgstr ""
+msgstr "在 {phone} 上打开 Telescope。"
 
 msgid "Open Telescope when I sign in"
 msgstr "登录时打开 Telescope"
@@ -4037,7 +4037,7 @@ msgid "Option"
 msgstr "选项"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
-msgstr ""
+msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
@@ -4050,13 +4050,13 @@ msgid "Outputting on {camera}."
 msgstr "正在输出到 {camera}。"
 
 msgid "Over USB"
-msgstr ""
+msgstr "通过 USB"
 
 msgid "Over Wi-Fi or USB"
-msgstr ""
+msgstr "通过 Wi-Fi 或 USB"
 
 msgid "Over Wi-Fi or USB debugging"
-msgstr ""
+msgstr "通过 Wi-Fi 或 USB 调试"
 
 msgid "Over time"
 msgstr "跨帧"
@@ -4203,7 +4203,7 @@ msgid "Phone only"
 msgstr "仅限手机"
 
 msgid "Phone or tablet"
-msgstr ""
+msgstr "手机或平板"
 
 msgid "Phone stream required."
 msgstr "需要手机串流。"
@@ -4317,7 +4317,7 @@ msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "连接多部手机时，选择哪部手机安装应用"
 
 msgid "Pick your phone."
-msgstr ""
+msgstr "选择手机"
 
 msgid "Picked"
 msgstr "已拾取"
@@ -4380,7 +4380,7 @@ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video code
 msgstr "插入 iPhone。在 Moblin 中新建 Mobcam 串流，将视频编码设为 H.264/AVC，然后点击 Go live。"
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "开启 USB 调试后插上，或点击“返回”并选择通过 USB 的“Telescope 应用”。"
 
 msgid "Plug it in again to add it"
 msgstr "重新插入即可添加"
@@ -4389,7 +4389,7 @@ msgid "Plug it in, or pick another camera."
 msgstr "请将其插入，或选择其他相机。"
 
 msgid "Plug your phone in and unlock it."
-msgstr ""
+msgstr "插上手机并解锁。"
 
 msgid "Plugged in"
 msgstr "已插入"
@@ -4589,7 +4589,7 @@ msgid "RTSP camera"
 msgstr "RTSP 相机"
 
 msgid "RTSP, SRT or RTMP"
-msgstr ""
+msgstr "RTSP、SRT 或 RTMP"
 
 msgid "Radius"
 msgstr "半径"
@@ -5107,7 +5107,7 @@ msgid "Scan to download"
 msgstr "扫码下载"
 
 msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
-msgstr ""
+msgstr "用手机相机扫描，然后打开 Telescope.apk。Android 会询问是否允许从浏览器安装。如果 Play 保护机制提示未知应用，请点按“更多详情”，然后点按“仍要安装”。通过 USB 安装可以跳过此步骤，但需要开启 USB 调试。"
 
 msgid "Scope"
 msgstr "示波器"
@@ -6452,17 +6452,17 @@ msgid "Telescope - Video Preview"
 msgstr "Telescope - 视频预览"
 
 msgid "Telescope app"
-msgstr ""
+msgstr "Telescope 应用"
 
 msgid "Telescope app over USB"
-msgstr ""
+msgstr "通过 USB 的 Telescope 应用"
 
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope 可以从 Google 下载 adb（约 {size}）并为你的当前用户保存。adb 是 Google 的软件，适用其 Android SDK 许可协议（<a href=\"{url}\">在此阅读</a>）。<br><br>Wi-Fi 无需 adb 即可使用。"
 
 msgid "Telescope can get adb from Google for you."
-msgstr ""
+msgstr "Telescope 可以为你从 Google 获取 adb。"
 
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope 可以不经 adb 使用 USB 线。"
@@ -6554,7 +6554,7 @@ msgstr "Telescope 未及时响应。"
 
 #, python-brace-format
 msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr ""
+msgstr "无法在 {phone} 上打开 Telescope。请确认已安装，解锁手机后再试一次。"
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope 无法识别此请求。当前运行的 Telescope 是旧版本吗？请更新 Telescope 以使用 --action。"
@@ -6599,15 +6599,15 @@ msgstr "{phone} 上的 Telescope 在作出选择前已关闭。"
 
 #, python-brace-format
 msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr ""
+msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
-msgstr ""
+msgstr "{phone} 上的 Telescope 比这个版本新。请更新此电脑上的 Telescope。"
 
 #, python-brace-format
 msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
-msgstr ""
+msgstr "{phone} 上的 Telescope 版本太旧，无法使用。请在手机上更新后再试一次。"
 
 #, python-brace-format
 msgid ""
@@ -6638,7 +6638,7 @@ msgid "Telescope started with its defaults and paired phones need pairing again.
 msgstr "Telescope 已以默认设置启动，已配对的手机需要重新配对。"
 
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
-msgstr ""
+msgstr "Telescope 仍无法使用数据线。请在设置中移除 USB 连接，然后在这里重新设置。"
 
 msgid "Telescope stopped streaming"
 msgstr "Telescope 已停止串流"
@@ -6657,7 +6657,7 @@ msgstr "Telescope 是为整个系统安装的，因此请使用安装时的方�
 
 #, python-brace-format
 msgid "Telescope wasn't open on {phone}. Open it there and try again."
-msgstr ""
+msgstr "{phone} 上的 Telescope 没有打开。请在手机上打开后再试一次。"
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -7516,11 +7516,11 @@ msgstr "这台电脑已允许 Telescope 不经 adb 使用 USB 线，无需配置
 
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
-msgstr ""
+msgstr "此电脑暂时无法连接 {phone}。请解锁手机，点按 USB 通知，选择“文件传输”，然后再试一次。"
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
-msgstr ""
+msgstr "此电脑无法打开 {phone}。请拔下后重新插上，然后再试一次。"
 
 msgid "This computer couldn't set up the video connection."
 msgstr "这台电脑无法建立视频连接。"
@@ -7603,7 +7603,7 @@ msgid "This mode sets its own exposure"
 msgstr "此模式会自行设置曝光"
 
 msgid "This needs adb, which comes with Android's platform tools."
-msgstr ""
+msgstr "需要 adb，它包含在 Android 平台工具中。"
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7712,7 +7712,7 @@ msgid "Tint"
 msgstr "色调"
 
 msgid "To pair over USB, click Back and pick Telescope app over USB."
-msgstr ""
+msgstr "要通过 USB 配对，请点击“返回”并选择通过 USB 的“Telescope 应用”。"
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -7962,7 +7962,7 @@ msgstr "卸载虚拟相机，并移除开机时加载它们的文件以及 USB �
 
 #, python-brace-format
 msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
-msgstr ""
+msgstr "解锁 {phone}。当询问是否打开 Telescope 时，勾选“始终打开”并点按“确定”。"
 
 msgid "Unlocked"
 msgstr "未锁定"
@@ -8095,7 +8095,7 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "串流时在这台电脑上使用浏览器的麦克风。应用里会显示为“{name}”。"
 
 msgid "Use the cable"
-msgstr ""
+msgstr "使用数据线"
 
 msgid "Use the camera's own ISO."
 msgstr "使用相机自身的 ISO。"
@@ -8121,7 +8121,7 @@ msgstr "使用缩放"
 
 #, python-brace-format
 msgid "Use {phone} over the cable?"
-msgstr ""
+msgstr "要通过数据线使用 {phone} 吗？"
 
 msgid "Using adb"
 msgstr "使用 adb"
@@ -8285,7 +8285,7 @@ msgid "Waiting for the picture"
 msgstr "正在等待画面"
 
 msgid "Waiting for your password…"
-msgstr ""
+msgstr "正在等待密码…"
 
 #, python-brace-format
 msgid "Waiting for {name}"
@@ -8485,7 +8485,7 @@ msgid "With Wait screen switched off in Plugins the whole picture gets blurred i
 msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整个画面。"
 
 msgid "With a free app or the browser"
-msgstr ""
+msgstr "使用免费应用或浏览器"
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
@@ -8672,7 +8672,7 @@ msgid "Your password is required."
 msgstr "需要输入你的密码。"
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
-msgstr ""
+msgstr "你的手机已通过数据线连接。Telescope 可以直接使用 USB，延迟更低。"
 
 msgid "Your settings couldn't be read"
 msgstr "无法读取你的设置"
@@ -8745,7 +8745,7 @@ msgstr "adb 安装失败"
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
-msgstr ""
+msgstr "USB 需要 adb，Telescope 可以<a href=\"{link}\">从 Google 获取</a>。手机需要开启 USB 调试。Wi-Fi 无需它也能使用。"
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
@@ -8990,7 +8990,7 @@ msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decod
 msgstr "硬解 硬件加速 显卡 解码 更快 处理器 笔记本 hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
 msgid "iPhone and iPad"
-msgstr ""
+msgstr "iPhone 和 iPad"
 
 msgid "iPhone with LensLink"
 msgstr "装有 LensLink 的 iPhone"
@@ -9106,7 +9106,7 @@ msgid "next"
 msgstr "下一项"
 
 msgid "no phone is connected over USB (Add a source can connect one)"
-msgstr ""
+msgstr "没有通过 USB 连接的手机（添加来源可以连接一台）"
 
 msgid "no phone plugged in over USB"
 msgstr "未通过 USB 连接手机"
@@ -9707,7 +9707,7 @@ msgstr "{phone} 电量为 {level}%。"
 
 #, python-brace-format
 msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
-msgstr ""
+msgstr "{phone} 无法这样连接。请点击“返回”并选择“Telescope 应用”，以通过 Wi-Fi 配对。"
 
 #, python-brace-format
 msgid "{phone} declined."
@@ -9727,7 +9727,7 @@ msgstr "{phone} 已开启“仅限本地”。请通过 USB 配对，或扫描�
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
-msgstr ""
+msgstr "{phone} 在你配对后发生了变化。请在设置的“来源”中移除它，然后重新添加。"
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9735,11 +9735,11 @@ msgstr "{phone} 温度为 {temp}°C"
 
 #, python-brace-format
 msgid "{phone} is connected over the cable"
-msgstr ""
+msgstr "{phone} 已通过数据线连接"
 
 #, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
-msgstr ""
+msgstr "{phone} 正在通过数据线串流。请停止串流后再试一次。"
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9763,7 +9763,7 @@ msgstr "{phone} 将在 {seconds} 秒后再次接受配对请求。"
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
-msgstr ""
+msgstr "{phone} 已拔出。请重新插上，然后再试一次。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

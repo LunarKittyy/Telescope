@@ -73,6 +73,7 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
+    <string name="scan_download_link">このコードはアプリをダウンロードします。ペアリング用は、このコンピューターで「ソースを追加」→「Android」→「Telescope アプリ」から開けます。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>
@@ -197,6 +198,7 @@
     <string name="notif_camera_off">カメラはオフです</string>
     <string name="notif_waiting">コンピューターを待機中</string>
     <string name="notif_usb_link">USBでコンピューターと接続しました</string>
+    <string name="notif_usb_files">ファイル用に USB を使用</string>
     <string name="notif_stop_waiting">待機を停止</string>
     <string name="computer_version_title">コンピューターとの接続</string>
     <string name="computer_version_different">%1$sとこのスマートフォンのアプリ バージョンが異なります（%2$sと%3$s）。</string>

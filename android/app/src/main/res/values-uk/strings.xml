@@ -76,6 +76,7 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не створите пару.</string>
     <string name="scan_prompt">Наведіть камеру на код створення пари на комп\'ютері</string>
+    <string name="scan_download_link">Цей код завантажує додаток. Той, що для створення пари, є на комп\'ютері в розділі Додати джерело, Android, Додаток Telescope.</string>
     <string name="scan_not_pairing_code">Це не код створення пари Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>
@@ -203,6 +204,7 @@
     <string name="notif_camera_off">Камеру вимкнено</string>
     <string name="notif_waiting">Очікування на комп\'ютер</string>
     <string name="notif_usb_link">Підключено до комп\'ютера через USB</string>
+    <string name="notif_usb_files">Використовувати USB для файлів</string>
     <string name="notif_stop_waiting">Припинити очікування</string>
     <string name="computer_version_title">Підключення до комп\'ютера</string>
     <string name="computer_version_different">%1$s і цей телефон використовують різні версії додатка (%2$s і %3$s).</string>
