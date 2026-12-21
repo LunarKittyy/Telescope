@@ -1650,8 +1650,8 @@ mod tests {
         // The nightly was replaced before its download: the file served at the old address is the new build's
         let served = vec![(stale.url.clone(), body.clone()), (fresh.url.clone(), body), (updates::manifest_url("nightly"), release_json(&latest))];
         let (mut plugin, mut host, backend, root) = real_env("zip-route", false, served);
-        if cfg!(windows) {
-            return; // the archive here is the Linux one
+        if cfg!(windows) || cfg!(target_os = "macos") {
+            return; // the archive here is the Linux one, and a Mac installs no updates yet
         }
         plugin.available = Some(old);
         plugin.update_now(&mut host);
