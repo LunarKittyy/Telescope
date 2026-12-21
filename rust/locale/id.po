@@ -1872,6 +1872,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
@@ -2390,6 +2393,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Akselerasi hardware"
@@ -4600,8 +4609,8 @@ msgstr "Alamat RTSP"
 msgid "RTSP camera"
 msgstr "Kamera RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT atau RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Radius"
@@ -6353,14 +6362,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Terima video H.264 dari aplikasi atau kamera lewat RTSP, SRT, atau RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ambil burst foto saat ada yang bergerak di zona yang Anda gambar, untuk satwa liar dan apa saja yang muncul saat tak ada yang melihat."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Ambil foto di ponsel dengan pengaturan di bawah ini."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ambil foto berkualitas penuh di ponsel atau DSLR, termasuk RAW jika kamera mendukungnya."
@@ -6397,6 +6406,9 @@ msgstr "Hapus sumber ini dari daftar Anda."
 
 msgid "Take this stream out of the picture."
 msgstr "Keluarkan stream ini dari gambar."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Mengambil nilai tercerah dari satu frame setiap beberapa detik, sehingga bintang tergambar sebagai garis."
@@ -6745,6 +6757,10 @@ msgstr "Permintaan pengujian berhasil."
 msgid "Text size"
 msgstr "Ukuran teks"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Itu bukan folder di dalam folder plugin."
 
@@ -6841,6 +6857,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Browser memperingatkan bahwa koneksi tidak privat karena sertifikat tersebut milik komputer ini sendiri. Di iPhone ketuk Tampilkan Detail, lalu kunjungi situs web ini. Di Chrome ketuk Lanjutan, lalu Lanjutkan."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Kamera tidak dapat menyuplai H.264 pada ukuran {size} di ponsel ini"
 
@@ -6858,6 +6878,9 @@ msgstr "Kamera tidak menyala kembali"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera tidak menyala kembali. Aplikasi lain mungkin sedang menggunakannya."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Kamera sedang mengambil foto."
@@ -6879,6 +6902,9 @@ msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan.
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Mode kamera tidak mengizinkan pengaturan tersebut."
@@ -7373,6 +7399,9 @@ msgstr "Informasi pembaruan tidak dapat dibaca."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "Pembaruan tidak diinstal saat {file} sedang digunakan. Coba lagi setelah mulai ulang."
+
+msgid "The user name or password is wrong. Put them in the address, like http://name:password@192.168.1.20/video."
+msgstr ""
 
 msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
 msgstr "Versi di dalam .zip ini menggantikan versi yang terinstal dan pengaturannya tetap dipertahankan. Seperti plugin tambahan lainnya, plugin ini awalnya dinonaktifkan."
@@ -11154,6 +11183,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise tidak ada di salinan Telescope ini. Menginstal ulang akan mengembalikannya."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT atau RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Build ulang"
 
@@ -11510,6 +11542,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Mengaktifkan salah satunya akan mengunduh sekitar {mb} MB terlebih dahulu, satu kali untuk semuanya."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Terima video H.264 dari aplikasi atau kamera lewat RTSP, SRT, atau RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Ambil foto di ponsel dengan pengaturan di bawah ini"

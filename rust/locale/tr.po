@@ -1875,6 +1875,9 @@ msgstr "1024 ile 65535 arasında bir bağlantı noktası numarası gir."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
 
@@ -2393,6 +2396,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Donanım hızlandırma"
@@ -4609,8 +4618,8 @@ msgstr "RTSP adresi"
 msgid "RTSP camera"
 msgstr "RTSP kamerası"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT veya RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Yarıçap"
@@ -6369,14 +6378,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Sekme"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "RTSP, SRT ya da RTMP üzerinden bir uygulama ya da kameradan H.264 video al."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Çizdiğin bölgelerde bir şey hareket ettiğinde bir seri fotoğraf çek; vahşi yaşam ve kimse bakmazken görünen her şey için."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Aşağıdaki ayarlarla telefonda bir fotoğraf çek."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Telefonda veya bir DSLR'de, kamera destekliyorsa RAW dahil tam kalitede fotoğraflar çek."
@@ -6413,6 +6422,9 @@ msgstr "Bu kaynağı listenden çıkar."
 
 msgid "Take this stream out of the picture."
 msgstr "Bu yayını görüntüden çıkar."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Birkaç saniyede bir karenin en parlak değerini alır; yıldızları çizgi olarak çizer."
@@ -6762,6 +6774,10 @@ msgstr "Test isteği başarılı oldu."
 msgid "Text size"
 msgstr "Metin boyutu"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Bu, eklentiler klasöründeki bir klasör değil."
 
@@ -6858,6 +6874,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Sertifika bu bilgisayarın kendisine ait olduğu için tarayıcı bağlantının gizli olmadığı uyarısını verir. iPhone'da Ayrıntıları Göster'e, ardından bu web sitesini ziyaret edin'e dokun. Chrome'da Gelişmiş'e, ardından İlerle'ye dokun."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Kamera bu telefonda {size} boyutunda H.264 akışı sağlayamıyor"
 
@@ -6875,6 +6895,9 @@ msgstr "Kamera yeniden açılmadı"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera yeniden açılmadı. Başka bir uygulama kullanıyor olabilir."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Kamera zaten bir fotoğraf çekiyor."
@@ -6896,6 +6919,9 @@ msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kay
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kameranın fotoğrafı çekmesi çok uzun sürdü. Fotoğraf kaydedildi ve yine de ulaşırsa bildirim alırsın."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kameranın modu bu ayara izin vermiyor."
@@ -7391,6 +7417,9 @@ msgstr "Güncelleme bilgileri okunamadı."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "{file} kullanımdayken güncelleme yüklenmedi. Yeniden başlattıktan sonra tekrar dene."
+
+msgid "The user name or password is wrong. Put them in the address, like http://name:password@192.168.1.20/video."
+msgstr ""
 
 msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
 msgstr "Bu .zip dosyasındaki sürüm, yüklü sürümün yerini alır ve ayarları aktarılır. Eklenen tüm eklentiler gibi başlangıçta kapalıdır."
@@ -11181,6 +11210,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise, Telescope'un bu kopyasında eksik. Yeniden yüklemek geri getirir."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT veya RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Yeniden derle"
 
@@ -11537,6 +11569,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Bunlardan birini açmak, önce hepsi için bir kez yaklaşık {mb} MB indirme yapar."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "RTSP, SRT ya da RTMP üzerinden bir uygulama ya da kameradan H.264 video al."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Aşağıdaki ayarlarla telefonda bir fotoğraf çek"

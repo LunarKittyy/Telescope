@@ -1878,6 +1878,9 @@ msgstr "Введіть номер порту від 1024 до 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Спочатку введіть адресу, що починається з http:// або https://."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Введіть адресу камери, наприклад rtsp://192.168.1.20:8554/stream."
 
@@ -2396,6 +2399,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Апаратне прискорення"
@@ -4618,8 +4627,8 @@ msgstr "Адреса RTSP"
 msgid "RTSP camera"
 msgstr "Камера RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT або RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Радіус"
@@ -6385,14 +6394,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Вкладка"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Приймати відео H.264 з програми або камери через RTSP, SRT чи RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Робити серію знімків, коли щось рухається в намальованих зонах. Підходить для дикої природи та всього, що виникає, поки ніхто не дивиться."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Зробити фото на телефоні з наведеними нижче налаштуваннями."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Робити фото в повній якості на телефон або фотоапарат, зокрема у форматі RAW, якщо камера його підтримує."
@@ -6429,6 +6438,9 @@ msgstr "Вилучіть це джерело зі свого списку."
 
 msgid "Take this stream out of the picture."
 msgstr "Прибрати цю трансляцію з картинки."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Бере найяскравіше значення кадру кожні кілька секунд, через це зорі малюються лініями."
@@ -6779,6 +6791,10 @@ msgstr "Тестовий запит виконано успішно."
 msgid "Text size"
 msgstr "Розмір тексту"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Це не папка в каталозі плагінів."
 
@@ -6875,6 +6891,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Браузер попереджає, що з'єднання не є приватним, оскільки сертифікат належить цьому комп'ютеру. На iPhone торкніться «Показати деталі», а потім «відвідати цей веб-сайт». У Chrome торкніться «Додатково», а потім «Продовжити»."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Камера не може передавати H.264 для {size} на цьому телефоні"
 
@@ -6892,6 +6912,9 @@ msgstr "Камера не ввімкнулася знову"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Камера не ввімкнулася знову. Можливо, її використовує інша програма."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Камера вже робить фото."
@@ -6913,6 +6936,9 @@ msgstr "Камера надіслала лише частину фото. Час
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Камера занадто довго робила фото. Фото збережеться, і ви отримаєте сповіщення, якщо воно все ж надійде."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Режим камери не дозволяє це налаштування."
@@ -7409,6 +7435,9 @@ msgstr "Не вдалося прочитати інформацію про он�
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "Оновлення не було встановлено, доки використовується {file}. Спробуйте знову після перезапуску."
+
+msgid "The user name or password is wrong. Put them in the address, like http://name:password@192.168.1.20/video."
+msgstr ""
 
 msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
 msgstr "Версія в цьому файлі .zip замінює встановлену версію, а її налаштування зберігаються. Як і будь-який доданий плагін, спочатку він вимкнений."
@@ -11208,6 +11237,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "У цій копії Telescope немає RNNoise. Після перевстановлення він з'явиться знову."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT або RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Перезібрати"
 
@@ -11564,6 +11596,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Увімкнення одного з них спочатку завантажує близько {mb} МБ, один раз для всіх."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Приймати відео H.264 з програми або камери через RTSP, SRT чи RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Зробити фото на телефоні з налаштуваннями нижче"

@@ -45,15 +45,16 @@ Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`. An add
 
 ## Network stream
 
-Take the picture from an app or camera that sends it over RTSP, SRT or RTMP, like most IP cameras, Larix or Moblin. New and still in Lab. It is on by default and tagged Lab in the Plugins tab of Settings.
+Take the picture from an app or camera that sends it over RTSP, SRT, RTMP or HTTP, like most IP cameras, Larix or Moblin. New and still in Lab. It is on by default and tagged Lab in the Plugins tab of Settings.
 
 Pick **Add a source**, then **Network stream** and the protocol the app or camera has:
 
 - **RTSP:** Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address (`rtsp://user:password@192.168.1.20/stream`). They're stored in Telescope's settings file and left out of the log
 - **SRT:** the app sends to Telescope. Leave the port at 9000 or enter another (1024 or higher), then copy the address under it into the app, like `srt://192.168.1.10:9000`. The app sends as the caller, over UDP and without a passphrase
 - **RTMP:** the app sends to Telescope too. Leave the port at 1935 or enter another, then copy the address under it into the app, like `rtmp://192.168.1.10:1935/live/telescope`. Any app path and stream key work
+- **HTTP:** Telescope connects to the camera and reads MJPEG, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send. Enter the address of the video, like `http://192.168.1.20:8080/video`. A user name and password go in the address (`http://user:password@192.168.1.20/video`, Basic only) and are kept like RTSP's. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. `https://` works too if the camera's certificate is trusted
 
-- **H.264 only,** 8-bit. The Connection card names the codec if the app sends something else
+- **H.264 only,** 8-bit, except for HTTP, which is MJPEG only. The Connection card names the codec if the app sends something else
 - **Picture only.** Sound isn't read
 - **Camera settings and photos** aren't available. Effects on the computer work as usual
 - **Encrypted streams** (rtsps:// and SRT passphrases) aren't supported

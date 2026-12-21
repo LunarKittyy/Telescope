@@ -220,6 +220,8 @@ pub enum NetworkStream {
     SrtListen { port: u16 },
     /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
     RtmpListen { port: u16 },
+    /// An `http://` or `https://` address of an MJPEG camera. The streams crate reads it itself and FFmpeg never gets it.
+    Http { url: String },
 }
 
 /// Why a network stream didn't open.

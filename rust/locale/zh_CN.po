@@ -1872,6 +1872,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
@@ -2390,6 +2393,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "硬件加速"
@@ -4600,8 +4609,8 @@ msgstr "RTSP 地址"
 msgid "RTSP camera"
 msgstr "RTSP 相机"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP、SRT 或 RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -6353,14 +6362,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "标签页"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "通过 RTSP、SRT 或 RTMP，从应用或相机接收 H.264 视频。"
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。适用于野生动物，以及无人看管时出现的任何东西。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "按下方设置在手机上拍照。"
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "使用手机或单反/微单拍摄全画质照片，若相机支持也可拍摄 RAW 格式。"
@@ -6397,6 +6406,9 @@ msgstr "从你的列表中移除这个来源。"
 
 msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "每隔几秒取一帧中的最亮值，把星星画成线条。"
@@ -6745,6 +6757,10 @@ msgstr "测试请求成功。"
 msgid "Text size"
 msgstr "文字大小"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "那不是插件文件夹中的文件夹。"
 
@@ -6841,6 +6857,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "浏览器提示连接不是私密连接，是因为证书由这台电脑自身签发。在 iPhone 上请点击“显示详细信息”，然后点击“访问此网站”。在 Chrome 中请点击“高级”，然后点击“继续前往”。"
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "此手机的相机无法以 {size} 输出 H.264"
 
@@ -6858,6 +6878,9 @@ msgstr "相机未能重新开启"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "相机未能重新开启。可能有其他应用正在使用。"
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "相机正在拍照中。"
@@ -6879,6 +6902,9 @@ msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"
@@ -7373,6 +7399,9 @@ msgstr "无法读取更新信息。"
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "在 {file} 正在使用时无法安装更新。请在重启后重试。"
+
+msgid "The user name or password is wrong. Put them in the address, like http://name:password@192.168.1.20/video."
+msgstr ""
 
 msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
 msgstr "此 .zip 中的版本会替换已安装的版本，其设置将保留。与所有新添加的插件一样，它最初处于关闭状态。"
@@ -11154,6 +11183,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "此应用副本缺少 RNNoise。重新安装即可恢复。"
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP、SRT 或 RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "重新构建"
 
@@ -11510,6 +11542,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "开启其中任意一个插件都需要先下载约 {mb} MB 内容，所有此类插件只需下载一次。"
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "通过 RTSP、SRT 或 RTMP，从应用或相机接收 H.264 视频。"
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "使用下列设置在手机上拍照"
