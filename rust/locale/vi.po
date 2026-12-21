@@ -1876,6 +1876,9 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Nhập địa chỉ camera, ví dụ rtsp://192.168.1.20:8554/stream."
 
@@ -2139,6 +2142,9 @@ msgstr "Theo dõi một người"
 msgid "Follow your body"
 msgstr "Theo dõi cơ thể"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "Format"
 msgstr "Định dạng"
 
@@ -2319,11 +2325,11 @@ msgstr "Quay lại đo độ phơi sáng trên khuôn mặt của bạn."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Quay về một camera. Dùng Thêm camera để thiết lập lại các camera khác."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam. Bộ mã hóa video phải là H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Sang dòng tiếp theo."
@@ -2631,6 +2637,9 @@ msgstr "Cách vượt qua Secure Boot"
 msgid "How to turn on USB debugging"
 msgstr "Cách bật gỡ lỗi USB"
 
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "Độ rộng của ảnh so với chiều cao."
 
@@ -2746,6 +2755,9 @@ msgstr "Cài đặt gói v4l2loopback. Fedora và Nobara: v4l2loopback (từ RPM
 
 msgid "Install updates without asking"
 msgstr "Cài đặt bản cập nhật mà không cần hỏi"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "Đã cài đặt"
@@ -3789,8 +3801,8 @@ msgstr "Không có kết quả khớp với “{text}”. Hãy thử dùng ít t
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Không cần thay đổi gì. Các thay đổi trước đó của tính năng Tự động đã bị xóa bỏ."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Không thấy gì? Thử cáp khác, một số cáp chỉ sạc. Trên điện thoại, chạm vào thông báo USB rồi chọn Truyền tệp."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Không có gì để gỡ bỏ"
@@ -3903,6 +3915,9 @@ msgstr "Trên màn hình"
 
 msgid "On the phone"
 msgstr "Đã lên điện thoại"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
 
 msgid "On this computer"
 msgstr "Trên máy tính này"
@@ -4083,6 +4098,12 @@ msgstr "Trang"
 msgid "Page failed to start"
 msgstr "Không thể khởi chạy trang"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Ghép đôi qua Wi-Fi"
 
@@ -4098,8 +4119,17 @@ msgstr "Ghép đôi {phone}"
 msgid "Paired with {name}"
 msgstr "Đã ghép đôi với {name}"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Đã ghép đôi."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Mã ghép đôi"
@@ -4123,6 +4153,9 @@ msgstr "Ghép đôi với {phone} không thành công."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "Đang ghép đôi {phone}. Hãy giữ ứng dụng mở."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Lia"
@@ -4392,8 +4425,8 @@ msgstr "Cắm iPhone vào. Nếu đã cắm rồi, kiểm tra xem đã cài iTun
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Cắm iPhone vào. Nếu đã cắm rồi, kiểm tra xem usbmuxd đã được cài chưa."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Cắm khi đã bật gỡ lỗi USB, hoặc nhấn Quay lại rồi chọn Ứng dụng Telescope qua USB."
@@ -6487,6 +6520,9 @@ msgstr "Telescope có thể tải adb từ Google cho bạn."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope có thể dùng cáp USB mà không cần adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụp (cả hai điện thoại đều cần ứng dụng điện thoại phiên bản mới hơn). Hình ảnh mới nhất của mỗi bên sẽ được sử dụng."
 
@@ -6618,8 +6654,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope trên {phone} đã đóng trước khi có câu trả lời."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "Telescope trên {phone} không phản hồi. Đóng ứng dụng trên điện thoại, rút điện thoại ra, cắm lại và thử lại."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6810,6 +6846,9 @@ msgstr "Quy tắc USB chưa được cài đặt"
 msgid "The USB rule wasn't removed: {message}"
 msgstr "Chưa thể gỡ quy tắc USB: {message}"
 
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Thành phần Windows cung cấp camera ảo"
 
@@ -6818,6 +6857,9 @@ msgstr "Thao tác thất bại. Mục Sao chép chẩn đoán có thông tin chi
 
 msgid "The address has to start with http:// or https://"
 msgstr "Địa chỉ phải bắt đầu bằng http:// hoặc https://"
+
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
 
 msgid "The address of this computer that the link uses."
 msgstr "Địa chỉ của máy tính này mà liên kết sử dụng."
@@ -6912,6 +6954,9 @@ msgstr ""
 "iPhone: nhấn vào Hiển thị chi tiết, sau đó chọn truy cập trang web này.\n"
 "Chrome: nhấn vào Nâng cao, sau đó chọn Tiếp tục.\n"
 "Giữ trang luôn mở và màn hình luôn sáng."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Codec là cách điện thoại nén hình ảnh trước khi gửi."
@@ -8364,6 +8409,9 @@ msgstr "Chức năng của phím tắt"
 msgid "What to install on your distro"
 msgstr "Cần cài gì trên bản phân phối"
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Tên các điện thoại của bạn dùng để gọi máy tính này."
 
@@ -8624,6 +8672,9 @@ msgstr "Ghi cài đặt vào /etc/modprobe.d/ và /etc/modules-load.d/ để mô
 msgid "Writing"
 msgstr "Chữ viết"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Đã ghi {first} và {second}"
@@ -8759,6 +8810,9 @@ msgstr "ghép đôi tải về cáp riêng adb android debug bridge usb pairing 
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb không thể mở kết nối đến điện thoại. Hãy rút phích cắm, cắm lại và thử lại."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "cài đặt qua adb thất bại"
@@ -10371,6 +10425,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Quay lại phiên bản Python cũ hơn của Telescope"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Nhấn Go live trong Moblin để bắt đầu luồng Mobcam. Bộ mã hóa video phải là H.264/AVC."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "Xuất ra {camera}."
@@ -10943,6 +11003,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Hiện không cần chỉnh gì, nên các thay đổi Tự động trước đó đã được gỡ bỏ."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Không thấy gì? Thử cáp khác, một số cáp chỉ sạc. Trên điện thoại, chạm vào thông báo USB rồi chọn Truyền tệp."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Không cần chỉnh gì, ảnh trông đã ổn."
 
@@ -11107,6 +11170,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Phát lại chuyển động của mỗi khung hình thêm chừng này lần"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Các tiện ích bạn thêm được liệt kê cùng các tiện ích khác và có nhãn Đã thêm."
@@ -11606,6 +11672,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Trước tiên Telescope cần bật camera ảo của ứng dụng. Thao tác này sẽ yêu cầu mật khẩu của bạn."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "Telescope trên {phone} không phản hồi. Đóng ứng dụng trên điện thoại, rút điện thoại ra, cắm lại và thử lại."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

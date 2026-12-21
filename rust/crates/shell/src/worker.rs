@@ -1403,12 +1403,15 @@ impl Shared {
         let url = self.url.lock().unwrap().clone();
         self.status("info", &if self.plugin_source { tr("Connecting...") } else { fill(&tr("Connecting to {url}..."), &[("url", &url)]) });
         let mut failed = false; // the phone may be reachable another way by now, so the host looks for it (see "waiting")
+        let mut last_failure = None;
         while !self.stopped() {
             let url = self.url.lock().unwrap().clone();
             let mut cap = match self.open_cap() {
                 Ok(cap) => cap,
                 Err(e) => {
-                    log::info!("Opening the stream failed: {e}");
+                    if is_new_failure(&mut last_failure, &e) {
+                        log::info!("Opening the stream failed: {e}");
+                    }
                     failed = true;
                     // Counted as a reconnect's are, so recovery can tell a USB forward that never worked from one that is new
                     if url == *self.url.lock().unwrap() {
@@ -1422,6 +1425,7 @@ impl Shared {
                     continue;
                 }
             };
+            last_failure = None;
             let first = match cap.read_frame() {
                 Ok(f) => f,
                 Err(FeedEnd::Stopped) => break,
@@ -2278,8 +2282,27 @@ fn fit_inside(w: u32, h: u32, fw: u32, fh: u32) -> (u32, u32) {
     (((fw as f32 * scale) as u32 & !1).max(2), ((fh as f32 * scale) as u32 & !1).max(2))
 }
 
+/// Whether this open failure differs from the last one, which is the only time it's worth a line in the log. Remembers it.
+fn is_new_failure(last: &mut Option<String>, now: &str) -> bool {
+    if last.as_deref() == Some(now) {
+        return false;
+    }
+    *last = Some(now.to_string());
+    true
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_open_failure_is_logged_once_until_it_changes() {
+        let mut last = None;
+        assert!(super::is_new_failure(&mut last, "scrcpy: no phone"));
+        assert!(!super::is_new_failure(&mut last, "scrcpy: no phone"));
+        assert!(super::is_new_failure(&mut last, "scrcpy: USB debugging not allowed"));
+        last = None; // a phone appeared and opened
+        assert!(super::is_new_failure(&mut last, "scrcpy: USB debugging not allowed"));
+    }
+
     use super::*;
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicUsize;

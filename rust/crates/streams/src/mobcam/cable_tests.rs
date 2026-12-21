@@ -128,16 +128,17 @@ fn moblin_not_live_and_a_phone_that_does_not_trust_this_computer_are_told_apart(
 
     mux.change(1, |phone| phone.trusted = true);
     assert!(source.open_feed().is_err());
-    assert_eq!(source.waiting_text(), "Go live in Moblin with the Mobcam stream");
+    assert_eq!(source.waiting_text(), "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)");
 }
 
 #[test]
 fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
     // Nothing listens there
     let nobody = usbmux::Daemon::Tcp(std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
-    for windows in [false, true] {
+    for (windows, installed) in [(false, true), (true, true), (false, false)] {
         let mut plugin = MobcamPlugin::new(false).with_cables(Cables::of(nobody.clone()));
         plugin.cable.windows = windows;
+        plugin.cable.installed = installed;
         plugin.set_config(&json!({"phones": [{"id": "mobcam:1", "name": "Desk iPhone", "udid": usb_phone(1).udid}]})).unwrap();
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
@@ -147,7 +148,7 @@ fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
             Event::PluggedKindSources { note, .. } => Some(note.clone()),
             _ => None,
         });
-        assert_eq!(note.as_deref(), Some(if windows { "Install Apple Devices or iTunes to use a USB cable." } else { "" }));
+        assert_eq!(note.as_deref(), Some(if windows { "Install Apple Devices or iTunes to use a USB cable." } else if !installed { "Install usbmuxd to use a USB cable." } else { "" }));
         assert!(plugged(&host).is_empty());
 
         // Forgetting it takes the card's line with it

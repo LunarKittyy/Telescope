@@ -154,6 +154,12 @@ impl LinkService {
         }
     }
 
+    /// Whether the phone on a cable says it no longer knows this computer. Only asks: a check's side effects (presence, capability)
+    /// would let a cable that fails or answers differently change what Wi-Fi had said about the phone.
+    fn forgotten_over_cable(resolver: &RouteResolver, phone: &PairedPhone) -> bool {
+        resolver.resolve(phone, RoutePreference::Usb).status == PhoneStatus::NotPaired
+    }
+
     /// The model the Connection plugin and the stream flow's route calls share.
     pub fn shared(&self) -> Arc<Shared> {
         self.shared.clone()
@@ -403,6 +409,10 @@ impl Link for LinkService {
                                               pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated, accessory: hello["accessory"].as_i64() == Some(1),
                                               pairs_over_cable: hello["accessoryPairing"].as_bool() == Some(true),
                                               protocol: hello["protocol"].as_i64().unwrap_or_default() })
+    }
+
+    fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
+        Self::forgotten_over_cable(&self.resolver(), phone)
     }
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
@@ -975,6 +985,27 @@ mod tests {
         phone.token = "new".into();
         link.checked_capability(&phone, &Resolution::new(PhoneStatus::NotPaired));
         assert!(!link.searches.lock().unwrap()[&phone.id].capable);
+    }
+
+    #[test]
+    fn asking_a_cabled_phone_whether_it_forgot_us_leaves_what_wifi_said_alone() {
+        use crate::phones::tests::{answers, phone, resolver, FakeNet};
+        use crate::session_client::PingStatus;
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let phone = PairedPhone { token: "tok".into(), ..phone() };
+        let search = || PresenceSearch { token: "tok".into(), capable: true, ..Default::default() };
+        let usb = "https://127.0.0.1:40000";
+        let wifi = "https://192.168.1.40:7480";
+        // Reachable over Wi-Fi and the cable's app doesn't answer, then the cable answers without presence, then it says unpaired
+        let cases = [(vec![(wifi, answers("ph-1", PingStatus::Paired, false))], false),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false)), (usb, answers("ph-1", PingStatus::Paired, false))], false),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false)), (usb, answers("ph-1", PingStatus::NotPaired, false))], true)];
+        for (list, forgot) in cases {
+            link.searches.lock().unwrap().insert(phone.id.clone(), search());
+            let (resolver, _) = resolver(&FakeNet::new(&list), &[("SER", "device")], true, &[]);
+            assert_eq!(LinkService::forgotten_over_cable(&resolver, &phone), forgot);
+            assert!(link.searches.lock().unwrap()[&phone.id].capable, "the cable's answer changed the phone's presence capability");
+        }
     }
 
     #[test]

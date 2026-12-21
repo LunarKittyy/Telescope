@@ -248,6 +248,20 @@ class UdpVideoTest {
     }
 
     @Test
+    fun `a paced frame goes out within one frame time however big it is`() {
+        assertEquals(0, UdpVideoClient.framePace(0, 100_000))
+        assertEquals(7_500_000, UdpVideoClient.framePace(7_500_000, 10_000))
+        // An 80 KB keyframe at 7.5 Mbps would take 85 ms
+        assertEquals(80_000 * 8 * 1000 / 33, UdpVideoClient.framePace(7_500_000, 80_000))
+        var sleptNs = 0L
+        var nowNs = 0L
+        val transmitter = UdpTransmitter(UdpLink(), { nowNs }, { sleptNs += it; nowNs += it }, { _, _ -> })
+        transmitter.paceBps = 7_500_000
+        transmitter.frame(UdpFrame(1, ByteArray(80_000), key = true), 0, 0)
+        assertTrue(sleptNs <= 34_000_000L, "slept ${sleptNs / 1_000_000} ms")
+    }
+
+    @Test
     fun `the desktop's udp port comes from the query`() {
         assertEquals(5000, MjpegServer.udpPort("port=5000"))
         assertEquals(5000, MjpegServer.udpPort("x=1&port=5000"))

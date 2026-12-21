@@ -10,7 +10,7 @@ use telescope_core::Value;
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 const VIDEO_TIME: Duration = Duration::from_secs(5);
-// While waiting for the first keyframe, any packet shows the phone is alive.
+// How long a phone gets to send a keyframe after a usable VIDEO_CONFIG. Pings don't extend it.
 const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
 
 // A phone's VIDEO_CONFIG may be on its way in a format we have asked it to leave, or its STATE may not have arrived yet.
@@ -19,7 +19,6 @@ const FORMAT_GRACE: Duration = Duration::from_secs(2);
 pub(super) struct LensLinkFeed {
     socket: DeadlineSocket,
     video_by: Instant,
-    saw_video: bool,
     synced: bool,
     /// When the phone was asked for H.264 in standard colour on this connection, which happens once.
     asked: Option<Instant>,
@@ -46,7 +45,7 @@ impl LensLinkFeed {
 
     fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic, stated: None,
+            socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, stated: None,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -76,6 +75,7 @@ impl LensLinkFeed {
                     if usable {
                         feed.usable = true;
                         feed.stated = fps;
+                        feed.video_by = Instant::now() + FIRST_PICTURE_IDLE;
                         return Ok(feed);
                     }
                     // The answer to a format request may follow, and so may the STATE that makes one
@@ -120,12 +120,11 @@ impl LensLinkFeed {
             let progress = match (self.usable, self.synced) {
                 (false, _) => Some((self.video_by, protocol::UNSUPPORTED)),
                 (true, true) => Some((self.video_by, "video progress deadline exceeded")),
-                (true, false) => Some((Instant::now() + FIRST_PICTURE_IDLE, "no data from the phone")),
+                (true, false) => Some((self.video_by, "no keyframe from the phone")),
             };
             match protocol::receive(&mut self.socket, progress)? {
                 Message::Video { .. } if !self.usable => {}
                 Message::Video { mut data, keyframe, arrived_ns } => {
-                    self.saw_video = true;
                     let idr = h264::check_access_unit(&data)?;
                     if !(self.synced || keyframe && idr) {
                         continue;
@@ -143,12 +142,18 @@ impl LensLinkFeed {
                     self.stated = fps.or(self.stated);
                     self.synced &= usable && self.usable;
                     self.usable = usable;
-                    self.video_by = Instant::now() + if usable { VIDEO_TIME } else { HANDSHAKE_TIME };
+                    self.video_by = Instant::now() + if usable { FIRST_PICTURE_IDLE } else { HANDSHAKE_TIME };
                 }
                 Message::Config { usable: false, .. } => return Err(protocol::UNSUPPORTED.into()),
-                Message::Config { .. } if self.saw_video => return Err("VIDEO_CONFIG changed during video".into()),
+                // A live format change: the old picture stays up until the next keyframe, which starts the new one
+                Message::Config { usable: true, fps } => {
+                    self.stated = fps.or(self.stated);
+                    self.usable = true;
+                    self.synced = false;
+                    self.video_by = Instant::now() + FIRST_PICTURE_IDLE;
+                }
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
-                Message::Config { .. } | Message::Skipped => {}
+                Message::Skipped => {}
                 Message::State(state) => {
                     self.ask_for_h264(&state)?;
                 }

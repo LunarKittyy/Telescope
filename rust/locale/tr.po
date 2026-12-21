@@ -1879,6 +1879,9 @@ msgstr "1024 ile 65535 arasında bir bağlantı noktası numarası gir."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
 
@@ -2142,6 +2145,9 @@ msgstr "Bir kişiyi takip et"
 msgid "Follow your body"
 msgstr "Vücudunu takip et"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "Format"
 msgstr "Biçim"
 
@@ -2322,11 +2328,11 @@ msgstr "Pozlamayı tekrar yüzüne göre ölçmeye dön."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Tek kameraya geri dön. Diğerlerini tekrar kurmak için Kamera ekle'yi kullan."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Mobcam yayınıyla Moblin'de Go live düğmesine bas"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Mobcam yayınıyla Moblin'de Go live düğmesine bas. Video kodeki H.264/AVC olmalı."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Sonraki satıra git."
@@ -2634,6 +2640,9 @@ msgstr "Secure Boot nasıl atlatılır"
 msgid "How to turn on USB debugging"
 msgstr "USB hata ayıklama nasıl açılır"
 
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "Görüntünün yüksekliğine göre ne kadar geniş olduğu."
 
@@ -2749,6 +2758,9 @@ msgstr "v4l2loopback paketini yükle. Fedora ve Nobara: v4l2loopback (RPM Fusion
 
 msgid "Install updates without asking"
 msgstr "Güncellemeleri sormadan yükle"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "Yüklendi"
@@ -3798,8 +3810,8 @@ msgstr "“{text}” ile hiçbir şey eşleşmiyor. Daha az sözcük dene veya n
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Bir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve Dosya aktarımı'nı seç."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Kaldırılacak bir şey yok"
@@ -3912,6 +3924,9 @@ msgstr "Ekranda"
 
 msgid "On the phone"
 msgstr "Telefonda"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
 
 msgid "On this computer"
 msgstr "Bu bilgisayarda"
@@ -4092,6 +4107,12 @@ msgstr "Sayfa"
 msgid "Page failed to start"
 msgstr "Sayfa başlatılamadı"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
 
@@ -4107,8 +4128,17 @@ msgstr "{phone} cihazını eşleştir"
 msgid "Paired with {name}"
 msgstr "{name} ile eşleştirildi"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "Eşleştirildi."
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "Eşleştirme kodu"
@@ -4132,6 +4162,9 @@ msgstr "{phone} ile eşleştirme olmadı."
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone} eşleştiriliyor. Uygulamayı açık tut."
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "Kaydırma"
@@ -4401,8 +4434,8 @@ msgstr "iPhone'u tak. Zaten takılıysa iTunes ya da Apple Devices uygulamasın�
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone'u tak. Zaten takılıysa usbmuxd'nin yüklü olduğundan emin ol."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone'u tak. Moblin'de bir Mobcam yayını oluştur, video kodekini H.264/AVC yap ve Go live düğmesine bas."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB hata ayıklama açıkken tak ya da Geri'ye tıklayıp Telescope uygulamasını USB üzerinden seç."
@@ -6503,6 +6536,9 @@ msgstr "Telescope adb'yi senin için Google'dan alabilir."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope USB kabloyu adb olmadan kullanabilir."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (her iki telefonda da daha yeni telefon uygulaması olmalı). Her birinin en yenisi kullanılır."
 
@@ -6634,8 +6670,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} üzerindeki Telescope yanıt vermeden kapandı."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} üzerindeki Telescope yanıt vermiyor. Telefonda kapat, telefonu çıkarıp tekrar tak ve yeniden dene."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6827,6 +6863,9 @@ msgstr "USB kuralı yüklü değil"
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USB kuralı kaldırılamadı: {message}"
 
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Sanal kamerayı sağlayan Windows bileşeni"
 
@@ -6835,6 +6874,9 @@ msgstr "Eylem başarısız oldu. Ayrıntılar Tanılama bilgilerini kopyala seç
 
 msgid "The address has to start with http:// or https://"
 msgstr "Adresin http:// veya https:// ile başlaması gerekir"
+
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
 
 msgid "The address of this computer that the link uses."
 msgstr "Bağlantının kullandığı, bu bilgisayara ait adres."
@@ -6929,6 +6971,9 @@ msgstr ""
 "iPhone: Ayrıntıları Göster'e, ardından bu web sitesini ziyaret edin'e dokun.\n"
 "Chrome: Gelişmiş'e, ardından İlerle'ye dokun.\n"
 "Ekran açıkken sayfayı açık tut."
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Kodek, telefonun görüntüyü göndermeden önce nasıl sıkıştırdığıdır."
@@ -8382,6 +8427,9 @@ msgstr "Kısayolun ne yaptığı"
 msgid "What to install on your distro"
 msgstr "Dağıtımında neyi kurmalısın"
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Telefonlarının bu bilgisayara verdiği ad."
 
@@ -8642,6 +8690,9 @@ msgstr "Yeniden başlatmadan sonra modülün yüklenmesi için ayarı /etc/modpr
 msgid "Writing"
 msgstr "Yazı"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} ve {second} yazıldı"
@@ -8778,6 +8829,9 @@ msgstr "adb android hata ayıklama köprüsü usb eşleştirme indir edin platfo
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb telefonla bağlantı kuramadı. Çıkar, tekrar tak ve tekrar dene."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adb install başarısız oldu"
@@ -10398,6 +10452,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope'un daha eski Python sürümüne geri dön"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Mobcam yayınıyla Moblin'de Go live düğmesine bas"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Mobcam yayınıyla Moblin'de Go live düğmesine bas. Video kodeki H.264/AVC olmalı."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera} üzerinden dışarı verilir."
@@ -10970,6 +11030,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Şu anda hiçbir şeyin değişmesi gerekmiyor, bu yüzden Otomatik'in önceki değişiklikleri geri alındı."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Bir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve Dosya aktarımı'nı seç."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Değiştirilecek bir şey yok, görüntü zaten doğru görünüyor."
 
@@ -11134,6 +11197,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Her karenin hareketini bu kadar kez fazladan oynatır"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone'u tak. Moblin'de bir Mobcam yayını oluştur, video kodekini H.264/AVC yap ve Go live düğmesine bas."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Eklediğin eklentiler, Eklendi olarak işaretlenerek diğerleriyle birlikte listelenir."
@@ -11633,6 +11699,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope'un önce sanal kamerasını açması gerekir. Bu işlem parolanı sorar."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} üzerindeki Telescope yanıt vermiyor. Telefonda kapat, telefonu çıkarıp tekrar tak ve yeniden dene."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

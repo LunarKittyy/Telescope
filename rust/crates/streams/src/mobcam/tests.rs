@@ -147,7 +147,7 @@ fn each_iphone_on_a_cable_is_tried_on_moblins_port() {
 fn a_cable_that_doesnt_get_through_says_what_to_do() {
     for (phones, reason, waiting) in [
         (Vec::new(), "no iPhone is connected by USB", "Plug in the iPhone with a USB cable. Unlock it and tap Trust."),
-        (vec![Phone { result: 3, ..usb_phone(1) }], "the iPhone refused the connection", "Go live in Moblin with the Mobcam stream"),
+        (vec![Phone { result: 3, ..usb_phone(1) }], "the iPhone refused the connection", "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"),
     ] {
         let mux = fake::start(phones, |_| {});
         let source = MobcamSource::new(mux.daemon.clone());

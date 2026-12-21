@@ -1876,6 +1876,9 @@ msgstr "1024から65535までのポート番号を入力してください。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "カメラのアドレスを入力してください。例: rtsp://192.168.1.20:8554/stream。"
 
@@ -2139,6 +2142,9 @@ msgstr "1人を追跡"
 msgid "Follow your body"
 msgstr "全身を追跡"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "Format"
 msgstr "形式"
 
@@ -2319,11 +2325,11 @@ msgstr "顔の露出測光に戻ります。"
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr ""
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください。映像コーデックはH.264/AVCにする必要があります。"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
@@ -2631,6 +2637,9 @@ msgstr "Secure Bootを回避する方法"
 msgid "How to turn on USB debugging"
 msgstr "USBデバッグをオンにする方法"
 
+msgid "How to use scrcpy over Wi-Fi"
+msgstr ""
+
 msgid "How wide the picture is compared to its height."
 msgstr "画像の高さに対する幅の比率です。"
 
@@ -2746,6 +2755,9 @@ msgstr "v4l2loopbackパッケージをインストールしてください。Fed
 
 msgid "Install updates without asking"
 msgstr "確認なしでアップデートをインストール"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr ""
 
 msgid "Installed"
 msgstr "インストール済み"
@@ -3789,8 +3801,8 @@ msgstr "「{text}」に一致するものはありません。単語数を減ら
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "変更の必要はありません。「自動」による以前の変更は元に戻されました。"
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "表示されませんか？ 別のケーブルをお試しください（充電専用のものもあります）。スマートフォンで USB の通知をタップし、「ファイル転送」を選択してください。"
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "削除するものはありません"
@@ -3903,6 +3915,9 @@ msgstr "画面表示"
 
 msgid "On the phone"
 msgstr "スマートフォンに表示中"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr ""
 
 msgid "On this computer"
 msgstr "このコンピューター"
@@ -4083,6 +4098,12 @@ msgstr "ページ"
 msgid "Page failed to start"
 msgstr "ページの起動に失敗しました"
 
+msgid "Pair"
+msgstr ""
+
+msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
 
@@ -4098,8 +4119,17 @@ msgstr "{phone}をペアリング"
 msgid "Paired with {name}"
 msgstr "{name}とペアリングしました"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr ""
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr ""
+
 msgid "Paired."
 msgstr "ペアリング済み。"
+
+msgid "Pairing address"
+msgstr ""
 
 msgid "Pairing code"
 msgstr "ペアリング コード"
@@ -4123,6 +4153,9 @@ msgstr "{phone}とのペアリングに失敗しました。"
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone}をペアリング中。アプリを開いたままにしてください。"
+
+msgid "Pairing…"
+msgstr ""
 
 msgid "Pan"
 msgstr "パン"
@@ -4392,8 +4425,8 @@ msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケー
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケーブルで接続されている場合は、usbmuxdがインストールされているか確認してください。"
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB デバッグをオンにして接続するか、「戻る」をクリックして「Telescope アプリ（USB 経由）」を選択してください。"
@@ -6487,6 +6520,9 @@ msgstr "Telescope は Google から adb を取得できます。"
 msgid "Telescope can use the USB cable without adb."
 msgstr "TelescopeはadbなしでUSBケーブルを使えます。"
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
 
@@ -6618,8 +6654,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone}のTelescopeが、応答前に終了しました。"
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} の Telescope が応答しません。スマートフォンで閉じてから、スマートフォンを取り外して差し直し、もう一度お試しください。"
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6810,6 +6846,9 @@ msgstr "USBルールはインストールされていません"
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USBルールを削除できませんでした：{message}"
 
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "仮想カメラを提供するWindowsコンポーネント"
 
@@ -6818,6 +6857,9 @@ msgstr "操作に失敗しました。詳細は「診断情報をコピー」で
 
 msgid "The address has to start with http:// or https://"
 msgstr "アドレスはhttp://またはhttps://で始まる必要があります"
+
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr ""
 
 msgid "The address of this computer that the link uses."
 msgstr "リンクが使用するこのコンピューターのアドレスです。"
@@ -6912,6 +6954,9 @@ msgstr ""
 "iPhone: 「詳細を表示」をタップし、次に「このWebサイトを閲覧」をタップします。\n"
 "Chrome: 「詳細設定」をタップし、次に「アクセスする」をタップします。\n"
 "画面をオンにしたままページを開き続けてください。"
+
+msgid "The code is six digits."
+msgstr ""
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "コーデックは、スマートフォンが送信前に画像を圧縮する方法です。"
@@ -8364,6 +8409,9 @@ msgstr "ショートカットの動作"
 msgid "What to install on your distro"
 msgstr "ディストリビューションに入れるもの"
 
+msgid "What to try"
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "スマートフォンに表示される、このコンピューターの名前。"
 
@@ -8624,6 +8672,9 @@ msgstr "再起動後もモジュールがロードされるよう、/etc/modprob
 msgid "Writing"
 msgstr "文字"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr ""
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first}と{second}を書き込みました"
@@ -8759,6 +8810,9 @@ msgstr "adb android debug bridge usb ペアリング ダウンロード 取得 p
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adbがスマートフォンへの接続を開けませんでした。一度ケーブルを抜いて差し直し、再試行してください。"
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr ""
 
 msgid "adb install failed"
 msgstr "adbインストールに失敗しました"
@@ -10371,6 +10425,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "以前のPython版Telescopeに戻す"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください。映像コーデックはH.264/AVCにする必要があります。"
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera}に出力されます。"
@@ -10943,6 +11003,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "変更が不要になったため、「自動」による以前の変更は解除されました。"
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "表示されませんか？ 別のケーブルをお試しください（充電専用のものもあります）。スマートフォンで USB の通知をタップし、「ファイル転送」を選択してください。"
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "変更の必要はありません。画像はすでに適切です。"
 
@@ -11107,6 +11170,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "各フレームの動きを指定した回数分繰り返します"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "追加したプラグインは「追加済み」の印が付いて他と一緒に一覧表示されます。"
@@ -11606,6 +11672,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescopeはまず仮想カメラをオンにする必要があります。これにはパスワードが求められます。"
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} の Telescope が応答しません。スマートフォンで閉じてから、スマートフォンを取り外して差し直し、もう一度お試しください。"
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
