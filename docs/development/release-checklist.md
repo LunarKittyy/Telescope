@@ -98,7 +98,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With the phone on a tailnet the desktop isn't on, the line under the Connection status shows the phone's Wi-Fi address (not `100.64/10`) after Wi-Fi pairing and the stream works.
 - [ ] On the Automatic route, plugged in uses USB and unplugged uses Wi-Fi. Plugged in with the app closed, or with a different phone on the cable, uses Wi-Fi and the card explains why.
 - [ ] Pulling the cable mid-stream on USB carries on over Wi-Fi and plugging it back in can use USB again.
-- [ ] Connect via USB only / Wi-Fi only is honoured, including reporting a missing cable instead of falling back (the banner's Switch to Automatic works).
+- [ ] Connect via USB only / Wi-Fi only is honoured, including reporting a missing cable instead of falling back (the banner's Switch to Auto works).
 - [ ] With Local only on and no cable, the desktop shows that the phone accepts USB only and Start doesn't open the camera. Plug in and it streams over USB. A second machine on the network can't reach the phone.
 - [ ] After the phone gets a new IP from the router, the desktop finds it again (mDNS) without re-pairing.
 - [ ] With both apps on this build, presence on UDP 7483 finds a phone that gets a new IP again without re-pairing. With UDP 7483 blocked, the stream still starts over HTTPS.

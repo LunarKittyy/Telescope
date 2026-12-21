@@ -4155,7 +4155,7 @@ mod tests {
         e.shared.conn().route_pref = RoutePreference::Usb;
         e.link.answer(Resolution::new(PhoneStatus::UsbNeedsAttention));
         e.ask_start();
-        assert_eq!(e.labels("start"), ["Switch to Automatic", "Try again"]);
+        assert_eq!(e.labels("start"), ["Switch to Auto", "Try again"]);
         e.press("start", 0);
         assert_eq!(e.shared.conn().route_pref, RoutePreference::Auto);
         assert_eq!(e.count("start_again"), 1);
@@ -5181,7 +5181,7 @@ mod tests {
         assert_eq!(e.props("card")["route-current"], 0);
         let issue = e.issue("route").unwrap();
         assert_eq!(issue.title, "Can't reach Pixel over Wi-Fi");
-        assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Automatic."));
+        assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Auto."));
         e.link.answer(ready(wifi())); // on the same Wi-Fi now
         e.press("route", 0);
         std::thread::sleep(Duration::from_millis(50));
@@ -5221,7 +5221,7 @@ mod tests {
         assert_eq!(e.count("reconnect_stream"), 1);
         e.plugin.set_route_preference(&mut e.host, RoutePreference::Wifi);
         assert_eq!(e.props("card")["route-current"], 2);
-        assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi only");
+        assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi");
     }
 
     #[test]
