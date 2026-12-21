@@ -6461,6 +6461,9 @@ msgstr ""
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope가 Google에서 adb를 다운로드하여(약 {size}) 사용자 계정에 저장할 수 있어요. adb는 Google의 소프트웨어이며 Android SDK 라이선스가 적용돼요(<a href=\"{url}\">여기에서 확인</a>).<br><br>Wi-Fi는 adb 없이도 작동해요."
 
+msgid "Telescope can get adb from Google for you."
+msgstr ""
+
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope가 adb 없이 USB 케이블을 쓸 수 있어요."
 
@@ -7599,8 +7602,8 @@ msgstr "이 렌즈는 한 번에 한 장만 찍어요"
 msgid "This mode sets its own exposure"
 msgstr "이 모드는 자체적으로 노출을 설정해요"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr "adb가 필요해요. Android 플랫폼 도구를 설치하거나, Windows라면 '소스 추가'에서 adb 설치를 누르세요."
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -11876,6 +11879,9 @@ msgstr "∞"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "이 렌즈는 광학 손떨림 보정을 지원하지 않아요"
+
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "adb가 필요해요. Android 플랫폼 도구를 설치하거나, Windows라면 '소스 추가'에서 adb 설치를 누르세요."
 
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "이 휴대폰 앱은 너무 이전 버전이어서 동적을 사용할 수 없으며, 업데이트할 때까지 자동을 사용해요."

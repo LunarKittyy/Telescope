@@ -6461,6 +6461,9 @@ msgstr ""
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope 可以从 Google 下载 adb（约 {size}）并为你的当前用户保存。adb 是 Google 的软件，适用其 Android SDK 许可协议（<a href=\"{url}\">在此阅读</a>）。<br><br>Wi-Fi 无需 adb 即可使用。"
 
+msgid "Telescope can get adb from Google for you."
+msgstr ""
+
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope 可以不经 adb 使用 USB 线。"
 
@@ -7599,8 +7602,8 @@ msgstr "此镜头一次只能拍一张照片"
 msgid "This mode sets its own exposure"
 msgstr "此模式会自行设置曝光"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr "需要 adb。请安装 Android 平台工具；在 Windows 上，也可以在“添加来源”中获取 adb。"
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -11876,6 +11879,9 @@ msgstr "∞"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "此镜头不支持光学防抖"
+
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "需要 adb。请安装 Android 平台工具；在 Windows 上，也可以在“添加来源”中获取 adb。"
 
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "此手机的应用版本过低，不支持“动态”，更新前将使用“自动”。"

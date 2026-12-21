@@ -2,7 +2,7 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::BROWSER_SOURCE;
+use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
@@ -140,6 +140,11 @@ struct AddPhone {
     /// Windows: Allow is asking for admin; then how it went, when not well.
     firewall_busy: bool,
     firewall_allowed: Option<firewall::Allowed>,
+}
+
+/// The sources that are only there once someone adds them in Add a source: the Browser camera and Android through scrcpy.
+fn by_hand(id: &str) -> bool {
+    id == BROWSER_SOURCE || id == SCRCPY_SOURCE
 }
 
 impl Drop for AddPhone {
@@ -403,8 +408,8 @@ impl ConnectionPlugin {
                 let offered = self.offered(&s.id);
                 let listed = c.added_sources.iter().any(|a| a == &s.id);
                 let added = offered.is_some() || s.about.added || listed;
-                // Browser camera goes when it's taken off the list; the browsers that connect stay
-                if added != want_added || !keep(&s.id) || (s.id == BROWSER_SOURCE && !listed) {
+                // What's added by hand goes when it's taken off the list, unless it's the picked one; the browsers that connect stay
+                if added != want_added || !keep(&s.id) || (by_hand(&s.id) && !listed && c.selected_id.as_deref() != Some(s.id.as_str())) {
                     continue;
                 }
                 let icon = offered.map_or(&s.about.icon, |(kind, _)| &kind.icon);
@@ -4598,6 +4603,22 @@ mod tests {
         e.shared.conn().added_sources.clear();
         e.plugin.refresh_picker(&mut e.host);
         assert_eq!(e.props("header")["names"], json!(["Safari", "OBS", "Add a source"]));
+    }
+
+    #[test]
+    fn android_through_scrcpy_is_listed_only_once_it_is_added() {
+        let mut e = env();
+        let scrcpy = SourceName { id: SCRCPY_SOURCE.into(), name: "Android through scrcpy".into(),
+                                  about: SourceAbout { icon: "phone".into(), description: "Android phone".into(), added: true } };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![scrcpy] });
+        assert_eq!(e.props("header")["names"], json!(["Add a source"]), "not in the picker");
+        assert_eq!(e.props("sources")["plugged"].as_array().unwrap().len(), 0, "and not under Plugged in");
+        assert_eq!(e.props("sources")["yours"].as_array().unwrap().len(), 0);
+        e.shared.conn().add_source(SCRCPY_SOURCE);
+        e.plugin.refresh_picker(&mut e.host);
+        e.plugin.refresh_sources(&mut e.host);
+        assert_eq!(e.props("header")["names"], json!(["Android through scrcpy", "Add a source"]));
+        assert_eq!(e.props("sources")["yours"].as_array().unwrap().len(), 1);
     }
 
     #[test]

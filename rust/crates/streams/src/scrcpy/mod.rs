@@ -29,7 +29,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -39,6 +39,7 @@ const P_DEVICES: &str = "devices";
 const P_CHANGED: &str = "changed";
 const P_CHOSEN: &str = "chosen";
 const P_NO_ADB: &str = "no_adb";
+const GET_ADB: &str = "get_adb";
 /// How often the phones adb sees are listed while this source is picked or streaming.
 const SCAN_MS: u64 = 2000;
 const DEFAULT_FPS: u32 = 30;
@@ -539,7 +540,8 @@ impl StreamSource for ScrcpySource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("phone", tr("Android phone"))
+        // Added from Add a source, as the Browser camera is: with no phone and no adb it would only be in the way
+        SourceAbout { icon: "phone".into(), description: tr("Android phone"), added: true }
     }
 
     fn url(&self) -> String {
@@ -736,7 +738,7 @@ impl ScrcpyPlugin {
         let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
         let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
         let (kind, text, hint) = if !found {
-            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
+            ("status_warn", tr("adb not found"), no_adb_text(cfg!(windows)))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
         } else if status != Some("device") && state.device.as_deref().is_some_and(wireless) {
@@ -796,6 +798,16 @@ impl ScrcpyPlugin {
             host.reconnect_source(SCRCPY_SOURCE);
         }
     }
+}
+
+/// Windows can get adb from Google in Add a source, other systems have it installed or not.
+fn no_adb_text(windows: bool) -> String {
+    if windows { tr("Telescope can get adb from Google for you.") } else { tr("This needs adb, which comes with Android's platform tools.") }
+}
+
+fn no_adb_issue(windows: bool) -> Issue {
+    let actions = if windows { vec![IssueAction { label: tr("Get adb"), does: IssueDoes::Plugin { id: GET_ADB.into() } }] } else { Vec::new() };
+    Issue { title: tr("adb isn't installed"), text: no_adb_text(windows), actions, kind: "warn".into(), details: String::new(), tell_dismiss: false }
 }
 
 /// Its row in Add a source, which picks the one source.
@@ -876,16 +888,20 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, Issue {
-                        title: tr("adb isn't installed"),
-                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."),
-                        actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-                    }),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(cfg!(windows))),
                     _ => {}
                 }
                 self.render(host);
             }
             _ => {}
+        }
+    }
+
+    fn on_issue_action(&mut self, host: &mut dyn Host, _key: &str, id: &str) {
+        // The step that has the Get adb button
+        if id == GET_ADB {
+            host.clear_issue(Some(PLUGIN_NAME), None);
+            host.emit(Event::AddPhoneRequested);
         }
     }
 

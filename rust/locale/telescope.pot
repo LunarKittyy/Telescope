@@ -6468,6 +6468,9 @@ msgstr ""
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr ""
 
+msgid "Telescope can get adb from Google for you."
+msgstr ""
+
 msgid "Telescope can use the USB cable without adb."
 msgstr ""
 
@@ -7576,7 +7579,7 @@ msgstr ""
 msgid "This mode sets its own exposure"
 msgstr ""
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+msgid "This needs adb, which comes with Android's platform tools."
 msgstr ""
 
 #, python-brace-format

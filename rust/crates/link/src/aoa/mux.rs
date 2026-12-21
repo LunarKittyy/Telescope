@@ -52,6 +52,8 @@ struct Listener {
 struct Inner {
     sink: Mutex<Box<dyn Sink>>,
     dead: AtomicBool,
+    /// The phone said the person wants the cable for files.
+    released: AtomicBool,
     on_dead: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     streams: Mutex<HashMap<u16, Stream>>,
     listeners: Mutex<Vec<Listener>>,
@@ -71,7 +73,7 @@ impl Link {
     pub fn new(sink: Box<dyn Sink>, source: Box<dyn Source>, timing: Timing, on_dead: impl FnOnce() + Send + 'static) -> Link {
         let now = Instant::now();
         let inner = Arc::new(Inner {
-            sink: Mutex::new(sink), dead: AtomicBool::new(false), on_dead: Mutex::new(Some(Box::new(on_dead))), streams: Mutex::default(),
+            sink: Mutex::new(sink), dead: AtomicBool::new(false), released: AtomicBool::new(false), on_dead: Mutex::new(Some(Box::new(on_dead))), streams: Mutex::default(),
             listeners: Mutex::default(), next_id: AtomicU16::new(1), started: now, last_pong: Mutex::new(now), ponged: Condvar::new(), timing,
         });
         let reading = inner.clone();
@@ -111,6 +113,11 @@ impl Link {
 
     pub fn alive(&self) -> bool {
         !self.inner.is_dead()
+    }
+
+    /// Whether the phone ended the link because the person wants the cable for files.
+    pub fn released(&self) -> bool {
+        self.inner.released.load(Ordering::SeqCst)
     }
 
     /// Ends the link: every connection and listener closes.
@@ -286,6 +293,10 @@ impl Inner {
                 }
             }
             Kind::Close => self.end_stream(frame.stream, false),
+            Kind::Release => {
+                self.released.store(true, Ordering::SeqCst);
+                self.die("the phone let go of the cable");
+            }
             Kind::Ping | Kind::Open | Kind::Reset => {}
         }
     }
@@ -385,12 +396,14 @@ pub mod tests {
         /// Stops answering pings (the app died, the pipe stays).
         pub silent: Arc<AtomicBool>,
         pub opened: Arc<Mutex<Vec<u16>>>,
+        /// Frames the phone sends by itself.
+        pub to_host: Sender<Vec<u8>>,
     }
 
     pub fn fake_phone() -> (Box<dyn Sink>, Box<dyn Source>, Phone) {
         let (to_phone, phone_in) = channel::<Vec<u8>>();
         let (to_host, host_in) = channel::<Vec<u8>>();
-        let phone = Phone { silent: Arc::default(), opened: Arc::default() };
+        let phone = Phone { silent: Arc::default(), opened: Arc::default(), to_host: to_host.clone() };
         let (silent, opened) = (phone.silent.clone(), phone.opened.clone());
         std::thread::spawn(move || {
             let mut source = PipeSource(phone_in, Vec::new());
@@ -440,7 +453,7 @@ pub mod tests {
                                 let _ = s.shutdown(Shutdown::Both);
                             }
                         }
-                        Kind::Pong | Kind::Reset => {}
+                        Kind::Pong | Kind::Reset | Kind::Release => {}
                     }
                 }
             }
