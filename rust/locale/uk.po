@@ -2625,13 +2625,13 @@ msgid "How thick the border is."
 msgstr "Наскільки товстою є рамка."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Як це виправити"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Як обійти Secure Boot"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "Як увімкнути налагодження через USB"
 
 msgid "How wide the picture is compared to its height."
 msgstr "Ширина картинки порівняно з її висотою."
@@ -4119,7 +4119,7 @@ msgid "Pairing code"
 msgstr "Код створення пари"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "Не вдається створити пару?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Створення пари з телефонами, вибір пристрою і підключення до телефону через Wi-Fi або USB."
@@ -5195,13 +5195,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot заблокував віртуальну камеру, бо цей комп'ютер не довіряє ключу, яким підписано її модуль. Кроки, як додати цей ключ, є в документації, розділ Secure Boot."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot ще не довіряє ключу, яким підписано v4l2loopback. Зареєструйте ключ, потім перезапустіть."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot ще не довіряє ключу, яким підписано v4l2loopback. Виконайте це, виберіть пароль, перезапустіть комп'ютер і на синьому екрані виберіть «Enroll MOK»."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot завантажує лише підписані модулі, а v4l2loopback не підписаний. Увімкніть підписування модулів для DKMS."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Переглядайте показники трансляції під час її роботи: вхідні та вихідні кадри, пропущені кадри та їх причини, стан з'єднання й бітрейт, тривалість кожного кроку та використання ресурсів додатком."
@@ -6327,7 +6327,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Вимкнути необов'язкові вбудовані плагіни та увімкнути решту."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Перемкнути на Авто"
 
 msgid "Switch to Dynamic"
 msgstr "Перемкнути на «Динамічний»"
@@ -6959,7 +6959,7 @@ msgstr "Комп'ютер занадто повільний для ефекті�
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "Підключення налаштовано лише на USB: {why}. Перемкніть на Авто, щоб натомість використовувати Wi-Fi."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8387,7 +8387,7 @@ msgid "What the shortcut does"
 msgstr "Дія комбінації клавіш"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Що встановити на вашому дистрибутиві"
 
 msgid "What your phones call this computer."
 msgstr "Як ваші телефони називатимуть цей комп'ютер."

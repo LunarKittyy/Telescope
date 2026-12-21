@@ -2622,13 +2622,13 @@ msgid "How thick the border is."
 msgstr "Kenarlığın ne kadar kalın olduğu."
 
 msgid "How to fix it"
-msgstr ""
+msgstr "Nasıl düzeltilir"
 
 msgid "How to get past Secure Boot"
-msgstr ""
+msgstr "Secure Boot nasıl atlatılır"
 
 msgid "How to turn on USB debugging"
-msgstr ""
+msgstr "USB hata ayıklama nasıl açılır"
 
 msgid "How wide the picture is compared to its height."
 msgstr "Görüntünün yüksekliğine göre ne kadar geniş olduğu."
@@ -4110,7 +4110,7 @@ msgid "Pairing code"
 msgstr "Eşleştirme kodu"
 
 msgid "Pairing doesn't work?"
-msgstr ""
+msgstr "Eşleştirme çalışmıyor mu?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr "Telefonları eşleştirme, bir cihaz seçme ve Wi-Fi veya USB üzerinden bir telefona bağlanma."
@@ -5183,13 +5183,13 @@ msgid "Secure Boot blocked the virtual camera because this computer doesn't trus
 msgstr "Secure Boot, bu bilgisayarın modülün imzalandığı anahtara güvenmediği için sanal kamerayı engelledi. Bu anahtarı kaydetmenin adımları belgelerdeki Secure Boot bölümünde."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
-msgstr ""
+msgstr "Secure Boot, v4l2loopback'in imzalandığı anahtara henüz güvenmiyor. Anahtarı kaydet, sonra yeniden başlat."
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot, v4l2loopback'in imzalandığı anahtara henüz güvenmiyor. Bunu çalıştır, bir parola seç, yeniden başlat ve mavi ekranda Enroll MOK'u seç."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr ""
+msgstr "Secure Boot sadece imzalı modülleri yükler, v4l2loopback ise imzalı değil. DKMS için modül imzalamayı aç."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Yayın çalışırken sayılara göz at: gelen ve giden kareler, atlanan kareler ve nedeni, bağlantı ve bit hızı, her adımın ne kadar sürdüğü ve uygulamanın ne kullandığı."
@@ -6312,7 +6312,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "İsteğe bağlı yerleşik eklentileri kapat ve geri kalanları aç."
 
 msgid "Switch to Auto"
-msgstr ""
+msgstr "Otomatik'e geç"
 
 msgid "Switch to Dynamic"
 msgstr "Dinamik formatına geç"
@@ -6942,7 +6942,7 @@ msgstr "Bilgisayar, kullanılan efektler için çok yavaş."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
-msgstr ""
+msgstr "Bağlantı sadece USB'ye ayarlı: {why}. Wi-Fi kullanmak için Otomatik'e geç."
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8369,7 +8369,7 @@ msgid "What the shortcut does"
 msgstr "Kısayolun ne yaptığı"
 
 msgid "What to install on your distro"
-msgstr ""
+msgstr "Dağıtımında neyi kurmalısın"
 
 msgid "What your phones call this computer."
 msgstr "Telefonlarının bu bilgisayara verdiği ad."
