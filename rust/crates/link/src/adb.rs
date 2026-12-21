@@ -554,7 +554,7 @@ mod tests {
 
     #[test]
     fn a_mac_looks_where_homebrew_and_android_studio_keep_adb() {
-        let path = Some(std::ffi::OsString::from("/usr/bin:/bin"));
+        let path = Some(std::env::join_paths(["/usr/bin", "/bin"]).unwrap());
         let home = Some(PathBuf::from("/Users/l"));
         assert_eq!(search_dirs(path.clone(), false, home.clone()), [PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
         let mac = search_dirs(path, true, home);
