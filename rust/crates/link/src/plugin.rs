@@ -34,7 +34,8 @@ const UI: &str = include_str!("../ui/connection.slint");
 const USB_NEEDS_DEBUGGING: &str = n_("Or plug the phone in over USB. This needs USB debugging.");
 const USB_DEBUGGING_OR_CABLE: &str = n_("Plug in with USB debugging on, or click Back and pick Telescope app over USB.");
 const ALLOW_USB_DEBUGGING: &str = n_("Allow USB debugging on the phone.");
-/// The website's pages for the pairing step: when pairing fails, and turning on USB debugging.
+/// The website's pages: what to try when the phone can't be reached, when pairing fails and turning on USB debugging.
+const CANT_REACH_PAGE: &str = "troubleshooting/stream-stops/#cant-reach";
 const PAIRING_FAILS_PAGE: &str = "troubleshooting/pairing-fails/";
 const USB_DEBUGGING_PAGE: &str = "guides/usb-debugging/";
 /// The pairing server's answer is looked for this often while Add a source is open.
@@ -2532,6 +2533,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
         "using-text": route_text(route.as_ref()), "using-shown": route.is_some(),
         "route-shown": true, "route-row-shown": true, "route-current": route_index(preference),
         "note-text": note, "note-kind": note_kind,
+        "help-text": if !c.streaming && res.is_some_and(|r| r.status == PhoneStatus::Unreachable && !r.no_network && !r.other_app && !r.other_telescope) { tr("What to try") } else { String::new() },
         "switch-usb-shown": c.switch_usb_visible && c.streaming,
         "update-shown": action.is_some(),
         "update-text": action.map(Fix::label).unwrap_or_default(),
@@ -2948,6 +2950,7 @@ impl Plugin for ConnectionPlugin {
             ("card", "add-kind-picked") | ("sources", "add-kind-picked") => self.kind_picked(host, &s(0)),
             ("card", "add-back") | ("sources", "add-back") => self.add_back(host),
             ("card", "guide") => host.emit(Event::SetupGuideRequested),
+            ("card", "help-clicked") => host.open_url(&site_page(CANT_REACH_PAGE)),
             ("card", "switch-usb") => {
                 self.conn().switch_usb_visible = false;
                 self.render(host);
@@ -4495,6 +4498,18 @@ mod tests {
         e.resolve(Resolution::new(PhoneStatus::NotPaired));
         assert!(e.status().contains("Pairing required"), "{}", e.status());
         assert!(e.props("card")["note-text"].as_str().unwrap().contains("Add a source"));
+    }
+
+    #[test]
+    fn a_phone_that_cant_be_reached_gets_a_link_to_what_to_try() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.resolve(Resolution::new(PhoneStatus::Unreachable));
+        assert_eq!(e.props("card")["help-text"], "What to try");
+        e.ui("card", "help-clicked", vec![]);
+        assert!(e.host.calls.iter().any(|c| c == &format!("open_url {}", site_page(CANT_REACH_PAGE))), "{:?}", e.host.calls);
+        e.resolve(Resolution::new(PhoneStatus::NotPaired));
+        assert_eq!(e.props("card")["help-text"], "");
     }
 
     #[test]

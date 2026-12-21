@@ -3798,8 +3798,8 @@ msgstr "“{text}”와(과) 일치하는 항목이 없어요. 더 적은 단어
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "변경할 내용이 없어요. 이전에 적용된 자동 변경 사항이 제거되었어요."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "아무것도 안 나타나나요? 다른 케이블을 써 보세요. 충전만 되는 케이블도 있어요. 휴대폰에서 USB 알림을 누른 뒤 파일 전송을 선택해 주세요."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "제거할 항목 없음"
@@ -6647,8 +6647,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone}의 Telescope가 답하기 전에 종료됐어요."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone}의 Telescope가 응답하지 않아요. 휴대폰에서 닫고, 휴대폰을 뽑았다가 다시 꽂은 뒤 다시 시도해 주세요."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -8395,6 +8395,9 @@ msgstr "단축키 동작"
 
 msgid "What to install on your distro"
 msgstr "배포판에 설치할 것"
+
+msgid "What to try"
+msgstr ""
 
 msgid "What your phones call this computer."
 msgstr "휴대폰에서 이 컴퓨터를 부르는 이름이에요."
@@ -10981,6 +10984,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "지금은 변경할 필요가 없어서 자동 기능이 이전에 적용한 변경 사항을 해제했어요."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "아무것도 안 나타나나요? 다른 케이블을 써 보세요. 충전만 되는 케이블도 있어요. 휴대폰에서 USB 알림을 누른 뒤 파일 전송을 선택해 주세요."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "변경할 것이 없어요. 화면이 이미 적절해 보여요."
 
@@ -11644,6 +11650,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope에서 먼저 가상 카메라를 켜야 해요. 비밀번호 입력이 필요해요."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone}의 Telescope가 응답하지 않아요. 휴대폰에서 닫고, 휴대폰을 뽑았다가 다시 꽂은 뒤 다시 시도해 주세요."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

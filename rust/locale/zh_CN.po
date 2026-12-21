@@ -3798,8 +3798,8 @@ msgstr "没有与“{text}”匹配的结果。请尝试减少词数，或描述
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "没有可移除的内容"
@@ -6647,8 +6647,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} 上的 Telescope 在作出选择前已关闭。"
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -8395,6 +8395,9 @@ msgstr "快捷键的功能"
 
 msgid "What to install on your distro"
 msgstr "发行版需要安装什么"
+
+msgid "What to try"
+msgstr ""
 
 msgid "What your phones call this computer."
 msgstr "手机上显示的这台电脑名称。"
@@ -10981,6 +10984,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "当前无需调整，已撤回先前的自动调整。"
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "无需调整，画面看起来已经很合适。"
 
@@ -11644,6 +11650,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope 需要先开启其虚拟相机。这需要输入密码。"
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."

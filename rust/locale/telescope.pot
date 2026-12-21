@@ -3798,7 +3798,7 @@ msgstr ""
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr ""
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr ""
 
 msgid "Nothing to remove"
@@ -6651,7 +6651,7 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
 msgstr ""
 
 #, python-brace-format
@@ -8371,6 +8371,9 @@ msgid "What the shortcut does"
 msgstr ""
 
 msgid "What to install on your distro"
+msgstr ""
+
+msgid "What to try"
 msgstr ""
 
 msgid "What your phones call this computer."
