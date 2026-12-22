@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Запис дій додатку, що допомагає виявити причину проблеми"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "Схематичний чоловічок займає ваше місце."
 
@@ -389,6 +386,9 @@ msgstr "Android через scrcpy прибрано з «Додати джере�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Інструмент Android для зв'язку з телефоном через USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Інша програма вже використовує цю клавішу"
 
@@ -411,7 +411,7 @@ msgstr "Можливо, вебкамеру використовує інша п�
 msgid "Another app on the phone is using the camera"
 msgstr "Інша програма на телефоні використовує камеру"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Інша програма навантажує відеокарту."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1271,6 +1271,9 @@ msgstr "У пункті «Скопіювати діагностику» є по�
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Скопіювати інформацію для звіту про помилку без токенів підключення, адрес і шляхів до файлів."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1289,7 +1292,7 @@ msgstr "Скопіювати запис для налаштувань MCP у Ш�
 msgid "Copy the last code to the clipboard again."
 msgstr "Знову скопіювати останній код у буфер обміну."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2722,6 +2725,9 @@ msgstr "Тон - тон"
 msgid "Hue vs sat"
 msgstr "Тон - насиченість"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3152,10 +3158,7 @@ msgstr "Лінії, що допомагають вибудувати кадр."
 msgid "Link"
 msgstr "Посилання"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4116,7 +4119,7 @@ msgstr "Відкрити сторінку завантаження"
 msgid "Open folder"
 msgstr "Відкрити папку"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4178,6 +4181,9 @@ msgstr "Або підключіть телефон через USB. Для цьо
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Інші додатки бачать Telescope як вебкамеру через цей драйвер. Для встановлення потрібні права адміністратора."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Обводити частини картинки, які у фокусі."
@@ -4896,7 +4902,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Хочете вилучити «{name}» зі своїх джерел? Додати його знову можна через «Додати джерело»."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5235,9 +5241,6 @@ msgstr[2] "Збережено стекінг з {n} кадрів"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Збережені налаштування камери, вихідного потоку, трансформації, кадрування та фону для цього телефону."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "Збережені тексти"
@@ -6549,7 +6552,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Вкладка"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7280,6 +7283,9 @@ msgstr "Рівень працює з власними камерами теле�
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Освітлення змішане або кольорове. Баланс білого не змінено."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8073,6 +8079,9 @@ msgstr "Спробуйте інше співвідношення сторін з
 
 msgid "Try lower quality."
 msgstr "Спробуйте нижчу якість."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Лампа розжарювання"

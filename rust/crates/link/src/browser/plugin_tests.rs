@@ -224,8 +224,13 @@ impl Rig {
     }
 
     fn built(stats: impl Fn() -> ServerStats + Send + 'static, build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
+        Rig::on(&["192.168.1.20", "100.64.0.3"], stats, build)
+    }
+
+    /// With this computer's addresses as given.
+    fn on(addresses: &'static [&'static str], stats: impl Fn() -> ServerStats + Send + 'static, build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
         let (maker, servers) = fake_servers(stats);
-        let mut plugin = build(BrowserCameraPlugin::new(maker, || vec!["192.168.1.20".into(), "100.64.0.3".into()]));
+        let mut plugin = build(BrowserCameraPlugin::new(maker, move || addresses.iter().map(|a| a.to_string()).collect()));
         let mut host = TestHost::default();
         let poster: Arc<dyn Poster> = Arc::new(TestPoster(host.posted.clone()));
         plugin.setup_on(&mut host, Some(poster));
@@ -343,10 +348,10 @@ fn picking_it_runs_the_server_and_shows_the_code() {
     let card = r.card();
     assert_eq!(card["shown"], true);
     assert_eq!(card["url"], format!("https://192.168.1.20:7481/#{token}"));
-    assert_eq!(card["url-short"], "192.168.1.20:7481");
+    assert_eq!((card["link-short"].clone(), card["ip-short"].clone()), (json!("192.168.1.20:7481"), json!("192.168.1.20:7481")));
     assert!(card["qr-size"].as_u64().unwrap() > 0);
     assert_eq!(card["show-addresses"], true); // two addresses to choose from
-    assert_eq!((card["bookmark-short"].clone(), card["away-short"].clone()), (json!(""), json!("")));
+    assert_eq!(card["away-short"], "");
 
     r.plugin.new_link(&mut r.host);
     let renewed = server.token(SOURCE_ID).unwrap();
@@ -714,37 +719,55 @@ fn closing_the_waiting_tile_or_the_banner_hides_the_code() {
     assert!(!shown(&host) && last_stopped(&servers));
 }
 
+/// The Link row and the two under "Other links", as the card names them.
+fn rows(card: &Value) -> [String; 3] {
+    ["link-short", "ip-short", "away-short"].map(|k| card[k].as_str().unwrap().to_string())
+}
+
 #[test]
-fn the_card_offers_the_links_with_this_computers_names() {
+fn the_link_is_the_computers_name_and_the_address_only_where_that_fails() {
     let names = FakeNames::default();
     let shared = names.clone();
-    let mut r = Rig::built(plain_stats, |p| p.with_names(shared));
-    *names.local.lock().unwrap() = Some("studio.local".into());
+    let mut r = Rig::on(&["192.168.1.20"], plain_stats, |p| p.with_names(shared));
     r.select(SOURCE_ID);
-    let server = r.server();
-    assert!(names.running.load(Ordering::SeqCst));
-    assert_eq!(*server.names.lock().unwrap(), ["studio.local"]);
-    let token = server.token(SOURCE_ID).unwrap();
-    let card = r.card();
-    assert_eq!((card["bookmark-short"].clone(), card["away-short"].clone()), (json!("studio.local:7481"), json!("")));
-    assert!(card["url"].as_str().unwrap().starts_with("https://192.168.1.20:"), "the code keeps the address");
-    r.plugin.ui(&mut r.host, "copy-bookmark", &[]);
-    assert_eq!(r.host.copied, format!("https://studio.local:7481/#{token}"));
+    let token = r.server().token(SOURCE_ID).unwrap();
+    assert_eq!(rows(&r.card()), ["192.168.1.20:7481", "", ""], "nothing to put under Other links");
+    r.plugin.ui(&mut r.host, "copy", &[]);
+    assert_eq!(r.host.copied, format!("https://192.168.1.20:7481/#{token}"));
     r.select("some-phone");
     assert!(r.running(), "a copied link may be bookmarked any moment");
 
+    *names.local.lock().unwrap() = Some("studio.local".into());
     r.select(SOURCE_ID);
-    *names.tailscale.lock().unwrap() = Some("studio.tail123.ts.net".into());
-    r.plugin.on_server_changed(&mut r.host);
-    assert_eq!(*server.names.lock().unwrap(), ["studio.local", "studio.tail123.ts.net"]);
-    assert_eq!(r.card()["away-short"], "studio.tail123.ts.net:7481");
-    r.plugin.ui(&mut r.host, "copy-away", &[]);
-    assert_eq!(r.host.copied, format!("https://studio.tail123.ts.net:7481/#{token}"));
+    let card = r.card();
+    assert_eq!(rows(&card), ["studio.local:7481", "192.168.1.20:7481", ""]);
+    assert!(card["url"].as_str().unwrap().starts_with("https://192.168.1.20:"), "the code keeps the address");
+    r.plugin.ui(&mut r.host, "copy", &[]);
+    assert_eq!(r.host.copied, format!("https://studio.local:7481/#{token}"));
+    r.plugin.ui(&mut r.host, "copy-address", &[]);
+    assert_eq!(r.host.copied, format!("https://192.168.1.20:7481/#{token}"));
 
     names.taken.store(true, Ordering::SeqCst);
     let card = r.card();
-    assert_eq!(card["bookmark-short"], "");
-    assert!(card["link-problem"].as_str().unwrap().contains("computer's name"));
+    assert_eq!(rows(&card), ["192.168.1.20:7481", "", ""]);
+    assert!(card["link-problem"].as_str().unwrap().contains("renamed"));
+    r.plugin.ui(&mut r.host, "copy", &[]);
+    assert_eq!(r.host.copied, format!("https://192.168.1.20:7481/#{token}"));
+}
+
+#[test]
+fn a_tailscale_name_is_under_other_links() {
+    let names = FakeNames::default();
+    let shared = names.clone();
+    let mut r = Rig::on(&["192.168.1.20"], plain_stats, |p| p.with_names(shared));
+    r.select(SOURCE_ID);
+    let server = r.server();
+    *names.tailscale.lock().unwrap() = Some("studio.tail123.ts.net".into());
+    r.plugin.on_server_changed(&mut r.host);
+    assert_eq!(*server.names.lock().unwrap(), ["studio.tail123.ts.net"]);
+    assert_eq!(rows(&r.card()), ["192.168.1.20:7481", "", "studio.tail123.ts.net:7481"]);
+    r.plugin.ui(&mut r.host, "copy-away", &[]);
+    assert_eq!(r.host.copied, format!("https://studio.tail123.ts.net:7481/#{}", server.token(SOURCE_ID).unwrap()));
 
     r.select("some-phone");
     r.forget(SOURCE_ID);
@@ -759,8 +782,8 @@ fn a_taken_port_is_said_and_taken_back_later() {
     r.select(SOURCE_ID);
     let card = r.card();
     assert!(card["link-problem"].as_str().unwrap().contains("port 7481"), "{}", card["link-problem"]);
-    assert_eq!(card["url-short"], "192.168.1.20:41234", "the code works now");
-    assert_eq!(card["bookmark-short"], "studio.local:7481", "a bookmark names the port that stays");
+    assert_eq!(card["ip-short"], "192.168.1.20:41234", "the code works now");
+    assert_eq!(card["link-short"], "studio.local:7481", "a bookmark names the port that stays");
     assert!(r.host.timers.iter().any(|t| t == TIMER_WATCH));
     r.plugin.hear(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() });
     assert_eq!(r.server().reclaimed.load(Ordering::SeqCst), 1);
@@ -907,15 +930,17 @@ fn waiting_hint_points_at_the_step_that_failed() {
     let stats = plain_stats();
     let t0 = stats.started;
     let late = t0 + HINT_AFTER + Duration::from_secs(1);
-    assert_eq!(waiting_hint(Some(&stats), false, t0 + Duration::from_secs(5)), ""); // still scanning, probably
-    assert!(waiting_hint(Some(&stats), false, late).contains("firewall allows port 7481"));
-    assert_eq!(waiting_hint(Some(&stats), true, late), "");
+    assert_eq!(waiting_hint(Some(&stats), false, false, t0 + Duration::from_secs(5)), ""); // still scanning, probably
+    assert!(waiting_hint(Some(&stats), false, false, late).contains("firewall allows port 7481"));
+    assert!(!waiting_hint(Some(&stats), false, false, late).contains("Other links"));
+    assert!(waiting_hint(Some(&stats), false, true, late).contains("under Other links"), "with another address to pick");
+    assert_eq!(waiting_hint(Some(&stats), true, false, late), "");
     stats.note(Step::Connections);
-    assert_eq!(waiting_hint(Some(&stats), false, late), "");
+    assert_eq!(waiting_hint(Some(&stats), false, false, late), "");
     stats.note(Step::TlsFailed);
-    assert!(waiting_hint(Some(&stats), false, t0 + Duration::from_secs(1)).contains("certificate"));
+    assert!(waiting_hint(Some(&stats), false, false, t0 + Duration::from_secs(1)).contains("certificate"));
     stats.note(Step::Pages);
-    assert_eq!(waiting_hint(Some(&stats), false, late), ""); // on the page now
+    assert_eq!(waiting_hint(Some(&stats), false, false, late), ""); // on the page now
 }
 
 #[test]

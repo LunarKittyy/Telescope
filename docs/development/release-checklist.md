@@ -202,8 +202,8 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] For the Black screen (portrait and landscape), the page goes black and, on Android, full screen without the status and nav bars. One tap shows the hint and fades again, a double tap shows the page again and the stream goes on throughout.
 - [ ] On an iPhone the Black screen opens a black video in the system player and hides the status bar, the stream goes on behind it and closing the player shows the page again.
 - [ ] Android in Chrome and a second computer's browser behave the same. Resolution and Frame rate on the card change what arrives. New link drops the browser and the old code stops working. Opening the link in a second tab replaces the first.
-- [ ] Bookmark **Link to bookmark** on a phone and on a laptop, restart Telescope and open both. Each connects as the same camera with its settings and without a new certificate warning. A page left open during the restart reconnects. Removing the camera stops it.
-- [ ] On Windows with the network set to Private, the `.local` link opens from an Android phone and an iPhone. With Tailscale the Tailscale link works from mobile data.
+- [ ] Bookmark the card's **Link** on a phone and on a laptop, restart Telescope and open both. Each connects as the same camera with its settings and without a new certificate warning. A page left open during the restart reconnects. Removing the camera stops it.
+- [ ] On Windows with the network set to Private, the `.local` link opens from an Android phone and an iPhone. With Tailscale the **Tailscale** link under **Other links** works from mobile data.
 - [ ] On Windows the firewall prompt (or a rule) lets port 7481 through and picking a phone again stops the server.
 
 ### LensLink Camera

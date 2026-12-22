@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Catatan tentang hal yang dilakukan aplikasi untuk membantu melacak masalah"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "Orang lidi menggantikan posisi Anda."
 
@@ -389,6 +386,9 @@ msgstr "Android lewat scrcpy dihapus dari Tambahkan sumber dan ponselnya dari da
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Alat Android untuk berkomunikasi dengan ponsel melalui USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Aplikasi lain sudah menggunakan tombol ini"
 
@@ -411,7 +411,7 @@ msgstr "Aplikasi lain mungkin sedang menggunakan webcam. Tutup webcam di aplikas
 msgid "Another app on the phone is using the camera"
 msgstr "Aplikasi lain di ponsel sedang menggunakan kamera"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "Salin diagnostik memiliki detailnya."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Salin info untuk laporan bug tanpa token penyambungan, alamat, atau jalur file."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "Salin entri untuk pengaturan MCP aplikasi AI."
 msgid "Copy the last code to the clipboard again."
 msgstr "Salin lagi kode terakhir ke papan klip."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2716,6 +2719,9 @@ msgstr "Hue vs hue"
 msgid "Hue vs sat"
 msgstr "Hue vs sat"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3140,10 +3146,7 @@ msgstr "Garis bantu untuk membingkai bidikan."
 msgid "Link"
 msgstr "Tautan"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr "Buka halaman unduhan"
 msgid "Open folder"
 msgstr "Buka folder"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4160,6 +4163,9 @@ msgstr "Atau colokkan ponsel lewat USB. Ini butuh debugging USB."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Aplikasi lain melihat Telescope sebagai webcam melalui driver ini. Penginstalannya memerlukan akses admin."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Beri garis tepi pada bagian gambar yang fokus."
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Ingin menghapus \"{name}\" dari sumber Anda? Anda bisa menambahkannya lagi lewat Tambahkan sumber."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5213,9 +5219,6 @@ msgstr[0] "Menyimpan tumpukan {n} frame"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Pengaturan kamera, output, transformasi, pembingkaian, dan latar belakang yang tersimpan untuk ponsel ini."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "Naskah tersimpan"
@@ -6517,7 +6520,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7246,6 +7249,9 @@ msgstr "Level berfungsi dengan kamera ponsel itu sendiri, bukan kamera eksternal
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8037,6 +8043,9 @@ msgstr "Coba rasio aspek dengan pilihan resolusi yang lebih rendah."
 
 msgid "Try lower quality."
 msgstr "Coba kualitas lebih rendah."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Tungsten"

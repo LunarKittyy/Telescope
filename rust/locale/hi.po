@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "समस्या का पता लगाने में मदद के लिए ऐप की गतिविधियों का रिकॉर्ड"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
 
@@ -389,6 +386,9 @@ msgstr "“स्रोत जोड़ें” से scrcpy के ज़र�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB पर फ़ोन से कम्यूनिकेट करने का Android का टूल"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "कोई दूसरा ऐप पहले से इस की का उपयोग कर रहा है"
 
@@ -411,7 +411,7 @@ msgstr "हो सकता है कि कोई अन्य ऐप वे�
 msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1270,6 +1270,9 @@ msgstr "विवरण डायग्नोस्टिक्स कॉपी 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "पेयरिंग टोकन, पते या फ़ाइल पाथ के बिना बग रिपोर्ट के लिए जानकारी कॉपी करें."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1288,7 +1291,7 @@ msgstr "किसी AI ऐप की MCP सेटिंग्स के लि
 msgid "Copy the last code to the clipboard again."
 msgstr "पिछले कोड को फिर से क्लिपबोर्ड पर कॉपी करें."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2719,6 +2722,9 @@ msgstr "ह्यू बनाम ह्यू"
 msgid "Hue vs sat"
 msgstr "ह्यू बनाम सैट"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3146,10 +3152,7 @@ msgstr "शॉट को फ़्रेम करने में मदद क
 msgid "Link"
 msgstr "लिंक"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4107,7 +4110,7 @@ msgstr "डाउनलोड पेज खोलें"
 msgid "Open folder"
 msgstr "फ़ोल्डर खोलें"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4169,6 +4172,9 @@ msgstr "या फ़ोन को USB से लगाएँ. इसके ल�
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "अन्य ऐप इस ड्राइवर के ज़रिए Telescope को वेबकैम के रूप में देखते हैं. इसे इंस्टॉल करने के लिए एडमिन ऐक्सेस चाहिए."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "तस्वीर के उन हिस्सों की रूपरेखा दिखाएं जो फ़ोकस में हैं."
@@ -4887,7 +4893,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "क्या आप \"{name}\" को अपने स्रोतों से हटाना चाहते हैं? आप इसे “स्रोत जोड़ें” से फिर से जोड़ सकते हैं."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5224,9 +5230,6 @@ msgstr[1] "{n} फ़्रेम का स्टैक सेव हुआ"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "इस फ़ोन के लिए सेव की गई कैमरा, आउटपुट, घुमाव और ज़ूम, फ़्रेमिंग और बैकग्राउंड सेटिंग्स."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "सेव की गई स्क्रिप्ट"
@@ -6533,7 +6536,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "टैब"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7263,6 +7266,9 @@ msgstr "लेवल फ़ोन के अपने कैमरों के 
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "रोशनी मिली-जुली या रंगीन है. व्हाइट बैलेंस नहीं बदला गया."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8055,6 +8061,9 @@ msgstr "कम रेज़ोल्यूशन वाला कोई आस�
 
 msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "टंगस्टन"

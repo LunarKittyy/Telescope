@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "問題の特定に役立つ、アプリの動作記録"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "人物が棒人間に置き換わります。"
 
@@ -389,6 +386,9 @@ msgstr "「scrcpy経由のAndroid」は「ソースを追加」から削除さ�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB経由でスマートフォンと通信するためのAndroidツール"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "別のアプリがすでにこのキーを使用しています"
 
@@ -411,7 +411,7 @@ msgstr "別のアプリがウェブカメラを使用している可能性があ
 msgid "Another app on the phone is using the camera"
 msgstr "スマートフォンの別のアプリがカメラを使用しています"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "別のプログラムがグラフィックス カードを占有しています。"
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "詳細は「診断情報をコピー」で確認できます。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "ペアリング トークン、アドレス、ファイル パスを含めずに、バグ報告用の情報をコピーします。"
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "AIアプリのMCP設定用の項目をコピーします。"
 msgid "Copy the last code to the clipboard again."
 msgstr "最後のコードをもう一度クリップボードにコピーします。"
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2716,6 +2719,9 @@ msgstr "色相 vs 色相"
 msgid "Hue vs sat"
 msgstr "色相 vs 彩度"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3140,10 +3146,7 @@ msgstr "構図を決めるための補助線です。"
 msgid "Link"
 msgstr "リンク"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr "ダウンロード ページを開く"
 msgid "Open folder"
 msgstr "フォルダーを開く"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4160,6 +4163,9 @@ msgstr "または、USB でスマートフォンを接続してください。US
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "他のアプリはこのドライバーを介してTelescopeをウェブカメラとして認識します。インストールには管理者権限が必要です。"
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "画像内でピントが合っている部分の輪郭を表示します。"
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "「{name}」をソースから削除しますか？「ソースを追加」からいつでも追加し直せます。"
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5213,9 +5219,6 @@ msgstr[0] "{n}フレームのスタックを保存しました"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "このスマートフォン用に保存されたカメラ、出力、変形、フレーミング、背景の設定です。"
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "保存済みの原稿"
@@ -6517,7 +6520,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "タブ"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7246,6 +7249,9 @@ msgstr "水準器は外部カメラではなく、スマートフォン自体の
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "照明が混ざっているか色が付いています。ホワイト バランスは変更されませんでした。"
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8037,6 +8043,9 @@ msgstr "より低い解像度が選べるアスペクト比を試してみてく
 
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "白熱灯"

@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Eine Aufzeichnung der App-Aktivitäten zur Fehlersuche"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "Ein Strichmännchen nimmt deinen Platz ein."
 
@@ -389,6 +386,9 @@ msgstr "Android über scrcpy wird aus „Quelle hinzufügen“ entfernt und sein
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids Werkzeug für die Kommunikation mit einem Smartphone über USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Eine andere App verwendet diese Taste bereits"
 
@@ -411,7 +411,7 @@ msgstr "Möglicherweise verwendet eine andere App die Webcam. Schließe die Webc
 msgid "Another app on the phone is using the camera"
 msgstr "Eine andere App auf dem Smartphone verwendet die Kamera"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Ein anderes Programm beschäftigt die Grafikkarte."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1270,6 +1270,9 @@ msgstr "„Diagnosedaten kopieren“ enthält die Details."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Infos für einen Fehlerbericht kopieren, ohne Kopplungs-Tokens, Adressen oder Dateipfade."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1288,7 +1291,7 @@ msgstr "Den Eintrag für die MCP-Einstellungen einer KI-App kopieren."
 msgid "Copy the last code to the clipboard again."
 msgstr "Den letzten Code erneut in die Zwischenablage kopieren."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2719,6 +2722,9 @@ msgstr "Farbton vs. Farbton"
 msgid "Hue vs sat"
 msgstr "Farbton vs. Sättigung"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3146,10 +3152,7 @@ msgstr "Hilfslinien für den Bildausschnitt."
 msgid "Link"
 msgstr "Link"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4107,7 +4110,7 @@ msgstr "Download-Seite öffnen"
 msgid "Open folder"
 msgstr "Ordner öffnen"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4169,6 +4172,9 @@ msgstr "Oder steck das Telefon über USB ein. Dafür ist USB-Debugging nötig."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Andere Apps erkennen Telescope über den Treiber als Webcam. Die Installation erfordert Administratorrechte."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Die scharfen Bereiche des Bildes umranden."
@@ -4887,7 +4893,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Möchtest du „{name}“ aus deinen Quellen entfernen? Du kannst sie über „Quelle hinzufügen“ wieder hinzufügen."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5224,9 +5230,6 @@ msgstr[1] "Stapel mit {n} Bildern gespeichert"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Gespeicherte Einstellungen für Kamera, Ausgabe, Ausrichtung, Bildausschnitt und Hintergrund für dieses Smartphone."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "Gespeicherte Skripte"
@@ -6533,7 +6536,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7263,6 +7266,9 @@ msgstr "Die Wasserwaage funktioniert mit den Kameras des Smartphones selbst, nic
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Das Licht ist gemischt oder farbig. Der Weißabgleich wurde nicht geändert."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8055,6 +8061,9 @@ msgstr "Versuche ein Seitenverhältnis mit niedrigeren Auflösungen."
 
 msgid "Try lower quality."
 msgstr "Versuche eine niedrigere Qualität."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Glühlampe"

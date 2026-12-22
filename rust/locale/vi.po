@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Bản ghi những việc ứng dụng đã làm để giúp tìm ra sự cố"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "Một người que sẽ thế chỗ bạn."
 
@@ -389,6 +386,9 @@ msgstr "Android qua scrcpy bị bỏ khỏi Thêm nguồn, và các điện tho�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Công cụ của Android để giao tiếp với điện thoại qua USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Một ứng dụng khác đã sử dụng phím này"
 
@@ -411,7 +411,7 @@ msgstr "Một ứng dụng khác có thể đang dùng webcam. Hãy tắt webcam
 msgid "Another app on the phone is using the camera"
 msgstr "Một ứng dụng khác trên điện thoại đang sử dụng camera"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Một chương trình khác đang chiếm card đồ họa."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "Sao chép chẩn đoán có thông tin chi tiết."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Sao chép thông tin cho báo cáo lỗi mà không kèm mã ghép nối, địa chỉ hay đường dẫn tệp."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "Sao chép mục cấu hình cho cài đặt MCP của ứng dụng AI."
 msgid "Copy the last code to the clipboard again."
 msgstr "Sao chép lại mã gần nhất vào bộ nhớ tạm."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2716,6 +2719,9 @@ msgstr "Hue theo hue"
 msgid "Hue vs sat"
 msgstr "Hue theo sat"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3140,10 +3146,7 @@ msgstr "Các đường kẻ giúp căn khung hình."
 msgid "Link"
 msgstr "Liên kết"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr "Mở trang tải về"
 msgid "Open folder"
 msgstr "Mở thư mục"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4160,6 +4163,9 @@ msgstr "Hoặc cắm điện thoại qua USB. Cần bật gỡ lỗi USB."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Viền nổi các vùng đang nét trong ảnh."
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Gỡ bỏ \"{name}\" khỏi nguồn của bạn? Bạn có thể thêm lại từ Thêm nguồn."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5213,9 +5219,6 @@ msgstr[0] "Đã lưu một chồng {n} khung hình"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Các cài đặt camera, đầu ra, biến đổi, căn khung và nền đã lưu cho điện thoại này."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "Kịch bản đã lưu"
@@ -6517,7 +6520,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Thẻ"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7246,6 +7249,9 @@ msgstr "Thước thủy hoạt động với camera của chính điện thoại
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ánh sáng bị pha trộn hoặc có màu. Cân bằng trắng đã không thay đổi."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8037,6 +8043,9 @@ msgstr "Thử chọn tỷ lệ khung hình khác có độ phân giải thấp h
 
 msgid "Try lower quality."
 msgstr "Thử chất lượng thấp hơn."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Đèn sợi đốt"

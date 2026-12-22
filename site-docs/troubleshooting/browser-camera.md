@@ -55,7 +55,7 @@ A restart of Telescope no longer changes the link. The page shows "This link doe
 
 **"Waiting for Telescope on the computer."** The page connects when Telescope starts. Reload it if Telescope is running already. A link with an IP address in it stops working when the computer gets another address.
 
-**The link to bookmark doesn't open.** Some networks and devices can't find a `.local` name. A Windows computer on a network set to **Public** is one case. Set yours to **Private**. You can also reserve an address for the computer in your router and bookmark **Link with the address**.
+**The link with the computer's name doesn't open.** Some networks and devices can't find a `.local` name. A Windows computer on a network set to **Public** is one case. Set yours to **Private**. You can also reserve an address for the computer in your router and bookmark the **IP address** link under **Other links**.
 {% </upcoming> %}
 
 ## Stuck on "Connecting the video…" or keeps reconnecting {#connecting}

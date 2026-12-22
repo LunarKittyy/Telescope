@@ -141,9 +141,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "En logg över vad appen gjorde för att hjälpa till att spåra ett problem"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "En streckgubbe tar din plats."
 
@@ -388,6 +385,9 @@ msgstr "Android via scrcpy tas bort från Lägg till en källa och dess telefone
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids verktyg för att prata med en telefon via USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "En annan app använder redan den här tangenten"
 
@@ -410,7 +410,7 @@ msgstr "En annan app kan använda webbkameran. Stäng webbkameran i den appen oc
 msgid "Another app on the phone is using the camera"
 msgstr "En annan app på telefonen använder kameran"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -420,7 +420,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Ett annat program håller grafikkortet upptaget."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "Detaljerna får du med Kopiera diagnostik."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Kopiera information för en felrapport utan parkopplingstoken, adresser eller filsökvägar."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "Kopiera posten för en AI-apps MCP-inställningar."
 msgid "Copy the last code to the clipboard again."
 msgstr "Kopiera den senaste koden till urklipp igen."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2718,6 +2721,9 @@ msgstr "Nyans mot nyans"
 msgid "Hue vs sat"
 msgstr "Nyans mot mättnad"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3145,10 +3151,7 @@ msgstr "Linjer som hjälper till att rama in bilden."
 msgid "Link"
 msgstr "Länk"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4106,7 +4109,7 @@ msgstr "Öppna nedladdningssidan"
 msgid "Open folder"
 msgstr "Öppna mapp"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4168,6 +4171,9 @@ msgstr "Eller koppla in telefonen via USB. Det kräver USB-felsökning."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Andra appar ser Telescope som en webbkamera via den här drivrutinen. Att installera den kräver administratörsbehörighet."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Markera delarna av bilden som är i fokus."
@@ -4886,7 +4892,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Vill du ta bort \"{name}\" från dina källor? Du kan lägga till den igen via Lägg till en källa."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5223,9 +5229,6 @@ msgstr[1] "Sparade en stapel med {n} bildrutor"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Sparade inställningar för kamera, utgående ström, vändning och zoom, inramning och bakgrund för den här telefonen."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "Sparade manus"
@@ -6532,7 +6535,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Flik"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7262,6 +7265,9 @@ msgstr "Vattenpasset fungerar med telefonens egna kameror, inte en extern."
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ljuset är blandat eller färgat. Vitbalansen ändrades inte."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8054,6 +8060,9 @@ msgstr "Prova ett annat bildförhållande med lägre upplösningar."
 
 msgid "Try lower quality."
 msgstr "Prova lägre kvalitet."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Glödlampa"

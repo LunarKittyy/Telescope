@@ -64,7 +64,7 @@ Phone and computer send each other small "I'm here" packets to find new addresse
 - **3D headset viewer** (7484, or another port shown in the link) lets anyone open the page. The picture needs the secret in the link. **New link** replaces it.
 
 {% <upcoming version="5.5.0"> %}
-Browser camera links now work until you press **New link** or remove the camera, also after a restart. Treat a saved link like a password. After one of its links has been copied or used, the page is there for as long as Telescope runs. Wrong guesses get slower answers. If the computer doesn't answer for its `.local` name, Telescope does that on your private network while the page is there.
+Browser camera links now work until you press **New link** or remove the camera, also after a restart. Anyone who has a camera's link can send video to your computer. After one of its links has been copied or used, the page is there for as long as Telescope runs. Wrong guesses get slower answers. If the computer doesn't answer for its `.local` name, Telescope does that on your private network while the page is there.
 {% </upcoming> %}
 
 ## On the computer {#computer}

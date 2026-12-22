@@ -105,7 +105,7 @@ Tap **Start** on the page and let it use the camera and microphone. Telescope st
 Leave the page open with the screen on. Switching apps or locking the phone pauses the camera. The page then shows that capture is paused, with a **Resume** button. Open the page again and tap it. If the picture keeps stopping, turn off Low Power Mode and set Auto-Lock to a longer time in the iPhone's Settings. [The browser camera doesn't work](@/troubleshooting/browser-camera.md#locked) has the steps.
 
 {% <upcoming version="5.5.0"> %}
-**Bookmark it.** Each camera has its own link, which works after Telescope restarts. On the card press **Copy**{{ <button_icon name="copy" /> }} next to **Link to bookmark**, send it to the iPhone, open it and bookmark it. Safari shows the certificate warning once more because it's a different address from the one in the code. Treat it like a password, since it lets a device send video to your computer.
+**Bookmark it.** Each camera has its own link, which works after Telescope restarts. On the card press **Copy**{{ <button_icon name="copy" /> }} next to **Link**, send it to the iPhone, open it and bookmark it. Safari may show the certificate warning once more, since this can be a different address from the one in the code. Anyone who has the link can send video to your computer.
 {% </upcoming> %}
 
 ### What you can do from the page {#page}

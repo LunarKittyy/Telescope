@@ -1,8 +1,8 @@
 //! Browser camera: stream from any device with a browser, no Telescope app on it.
 //!
-//! Every Browser camera is a source of its own with a saved link: the first is always there (Add a source puts it back
+//! Every Browser camera is a source of its own with a link that lasts: the first is always there (Add a source puts it back
 //! after it was removed) and Add a source makes more. The device that opens a camera's link streams as that camera with
-//! its settings. The card shows the code to scan and the links to bookmark for the camera that is picked.
+//! its settings. The card shows the code to scan and the link to bookmark for the camera that is picked.
 //!
 //! The server runs while a browser camera is picked, waited for or streaming and from then on whenever a link has been
 //! used (a device connected with it or it was copied), so a page left open connects as soon as Telescope starts. The
@@ -99,7 +99,7 @@ pub fn sending_text(codec: &str, sent: &Sent) -> String {
 }
 
 /// What to check when no browser has connected yet, from how far browsers got; "" when there's nothing to say.
-pub fn waiting_hint(stats: Option<&ServerStats>, connected: bool, now: Instant) -> String {
+pub fn waiting_hint(stats: Option<&ServerStats>, connected: bool, others: bool, now: Instant) -> String {
     let Some(stats) = stats.filter(|_| !connected) else { return String::new() };
     if stats.count(Step::Browsers) > 0 || stats.count(Step::Pages) > 0 {
         return String::new(); // one got through before, or is on the page now
@@ -108,8 +108,9 @@ pub fn waiting_hint(stats: Option<&ServerStats>, connected: bool, now: Instant) 
         return tr("A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning.");
     }
     if stats.nothing_arrived() && now.saturating_duration_since(stats.started) >= HINT_AFTER {
-        return tr("Nothing has reached this computer yet. Check that the device is on the same network as the address in the \
-                   code and that the firewall allows port {port}.").field("port", stats.port.to_string());
+        let hint = tr("Nothing has reached this computer yet. Check that the device is on the same network as the address in the \
+                       code and that the firewall allows port {port}.").field("port", stats.port.to_string());
+        return if others { format!("{hint} {}", tr("Another address can be picked under Other links.")) } else { hint };
     }
     String::new()
 }
@@ -571,7 +572,7 @@ impl BrowserCameraPlugin {
     }
 
     /// Once the saved settings are in: the added cameras, the remembered browsers of an earlier version and the server if a
-    /// saved link needs it.
+    /// link in use needs it.
     pub fn ready(&mut self, h: &mut dyn BrowserHost) {
         self.adopt_known(h);
         let ids: Vec<String> = self.cameras.iter().map(|c| c.id.clone()).collect();
@@ -674,14 +675,14 @@ impl BrowserCameraPlugin {
         format!("https://{host}:{port}/#{}", self.links.token(&camera))
     }
 
-    /// The link the code and the address row's copy use.
+    /// The link the code and the IP address row's copy use.
     fn address_link(&mut self) -> String {
         let port = self.server.as_ref().map_or(0, |s| s.port());
         let address = self.address.clone();
         self.link(&address, port)
     }
 
-    /// The port saved links name: the one asked for, even while another program holds it.
+    /// The port bookmarked links name: the one asked for, even while another program holds it.
     fn bookmark_port(&self) -> u16 {
         let wanted = self.server.as_ref().and_then(|s| s.stats()).map_or(0, |s| s.wanted_port);
         if wanted == 0 { self.server.as_ref().map_or(0, |s| s.port()) } else { wanted }
@@ -696,6 +697,11 @@ impl BrowserCameraPlugin {
         self.link(&name, port)
     }
 
+    /// The card's Link: the computer's name where that works, else the address.
+    fn main_link(&mut self) -> String {
+        Some(self.bookmark_link()).filter(|l| !l.is_empty()).unwrap_or_else(|| self.address_link())
+    }
+
     /// The one with the Tailscale name, which works away from home.
     fn away_link(&mut self) -> String {
         let (name, port) = (self.names.tailscale().unwrap_or_default(), self.bookmark_port());
@@ -706,7 +712,9 @@ impl BrowserCameraPlugin {
 
     pub fn props(&mut self, h: &dyn BrowserHost) -> Value {
         let url = self.address_link();
-        let bookmark = self.bookmark_link();
+        let link = self.main_link();
+        // No row for the address when the Link is that one and there is no other to pick
+        let ip = if link != url || self.candidates.len() > 1 { url.clone() } else { String::new() };
         let away = self.away_link();
         let server = self.server.as_ref();
         let feed = self.camera(&self.selected_id).map(|c| c.feed.clone());
@@ -743,10 +751,10 @@ impl BrowserCameraPlugin {
             _ => String::new(),
         };
         let stats = server.and_then(|s| s.stats());
-        let hint = waiting_hint(stats.as_deref(), !connected.is_empty(), Instant::now());
+        let hint = waiting_hint(stats.as_deref(), !connected.is_empty(), self.candidates.len() > 1, Instant::now());
         let link_problem = match stats.as_deref().filter(|s| s.fell_back) {
-            Some(stats) => tr("Another program uses port {port}. Saved links won't work until it's free.").field("port", stats.wanted_port.to_string()),
-            None if self.names.taken() => tr("Another device on this network has this computer's name. Bookmark the link with the address instead."),
+            Some(stats) => tr("Another program uses port {port}. Bookmarks won't work until it's free.").field("port", stats.wanted_port.to_string()),
+            None if self.names.taken() => tr("Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."),
             None => String::new(),
         };
         let (cells, size) = if url.is_empty() { (Vec::new(), 0) } else { telescope_core::qr::encode(&url) };
@@ -770,8 +778,8 @@ impl BrowserCameraPlugin {
             "fps-index": FPS_CHOICES.iter().position(|f| *f == self.fps).unwrap_or(2),
             "note-title": tr(CERT_TITLE),
             "note-text": tr(CERT_STEPS),
-            "url-short": short_url(&url),
-            "bookmark-short": short_url(&bookmark),
+            "link-short": short_url(&link),
+            "ip-short": short_url(&ip),
             "away-short": short_url(&away),
             "new-link-enabled": server.is_some(),
             "reset-shown": self.reset_shown(),
@@ -1319,10 +1327,10 @@ impl BrowserCameraPlugin {
             "new-link" => self.new_link(h),
             "reset-clicked" => self.reset(h),
             // A link taken to bookmark counts as used: the server listens for it from now on
-            "copy" | "copy-bookmark" | "copy-away" => {
+            "copy" | "copy-address" | "copy-away" => {
                 let url = match callback {
-                    "copy" => self.address_link(),
-                    "copy-bookmark" => self.bookmark_link(),
+                    "copy" => self.main_link(),
+                    "copy-address" => self.address_link(),
                     _ => self.away_link(),
                 };
                 if !url.is_empty() {

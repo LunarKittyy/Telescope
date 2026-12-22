@@ -664,8 +664,10 @@ export component Section inherits VerticalLayout {
     in property <string> title;
     in property <image> icon;
     in property <string> scope;
+    // Shut until opened, so the saved key then means "open"; a chevron says there is more under the heading
+    in property <bool> starts-shut;
     property <string> fold-key: scope == "" ? "" : scope + "/" + key;
-    out property <bool> folded: fold-key != "" && Folds.is-folded(fold-key, Folds.version);
+    out property <bool> folded: fold-key != "" && Folds.is-folded(fold-key, Folds.version) != starts-shut;
     out property <string> control-kind: "section";
     spacing: unfold.value * Theme.gap;
     changed folded => {
@@ -709,6 +711,15 @@ export component Section inherits VerticalLayout {
         Rectangle {
             horizontal-stretch: 1;
             rest-touch := TouchArea { enabled: fold-key != ""; mouse-cursor: fold-key != "" ? pointer : default; clicked => { person-folds(); Folds.toggle(fold-key); } }
+            if starts-shut: Icon {
+                x: Theme.u(2);
+                y: (parent.height - self.height) / 2;
+                width: Theme.icon-small;
+                height: Theme.icon-small;
+                source: root.folded ? Icons.chevron-right : Icons.chevron;
+                tint: Theme.ink2;
+                accessible-role: none;
+            }
         }
     }
     Rectangle {

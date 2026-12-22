@@ -1,4 +1,4 @@
-//! The names a saved Browser camera link can use. One is this computer's `.local` name, which Telescope answers for over mDNS
+//! The names a Browser camera link can use. One is this computer's `.local` name, which Telescope answers for over mDNS
 //! if nothing else does. The other is its Tailscale name.
 
 use super::mdns::{self, Responder};

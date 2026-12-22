@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "记录应用的操作历史以协助排查问题"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "由火柴人代替你。"
 
@@ -389,6 +386,9 @@ msgstr "通过 scrcpy 的安卓手机将从“添加来源”中移除，它的�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "其他应用已在使用此按键"
 
@@ -411,7 +411,7 @@ msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄
 msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "复制诊断信息可查看详情。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "复制用于问题报告的信息，不含配对令牌、地址或文件路径。"
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "复制用于 AI 应用 MCP 设置的配置项。"
 msgid "Copy the last code to the clipboard again."
 msgstr "再次将上一个二维码内容复制到剪贴板。"
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2716,6 +2719,9 @@ msgstr "色相 vs 色相"
 msgid "Hue vs sat"
 msgstr "色相 vs 饱和度"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3140,10 +3146,7 @@ msgstr "辅助构图的参考线。"
 msgid "Link"
 msgstr "链接"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr "打开下载页面"
 msgid "Open folder"
 msgstr "打开文件夹"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4160,6 +4163,9 @@ msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "勾勒画面中合焦部分的边缘。"
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "要将“{name}”从你的来源中移除吗？之后可以在“添加来源”中重新添加。"
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5213,9 +5219,6 @@ msgstr[0] "已保存 {n} 帧的叠加结果"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "为这部手机保存的相机、输出、变换、构图和背景设置。"
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "已保存的讲稿"
@@ -6517,7 +6520,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "标签页"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7246,6 +7249,9 @@ msgstr "水平仪仅支持手机自带相机，不支持外接相机。"
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8037,6 +8043,9 @@ msgstr "请尝试换用可选分辨率更低的宽高比。"
 
 msgid "Try lower quality."
 msgstr "请尝试降低质量。"
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "钨丝灯"

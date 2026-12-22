@@ -500,3 +500,48 @@ fn a_dimmed_cards_header_buttons_take_no_click() {
         assert_eq!(ui.get_property("actions").unwrap(), Value::Number(heard), "dim: {dim}");
     }
 }
+
+const SHUT: &str = r#"
+import { Card, Section, Folds, Icons } from "@ui-kit/ui-kit.slint";
+export { Folds }
+export component Test inherits Window {
+    width: 420px;
+    height: 400px;
+    Card {
+        title: "Things";
+        icon: Icons.sun;
+        fold-key: "p/Things";
+        Text { text: "loose"; }
+        Section { scope: "p/Things"; key: "More"; title: "More"; starts-shut: true; Text { text: "More 0"; } }
+    }
+}
+"#;
+
+#[test]
+fn a_section_that_starts_shut_is_remembered_once_opened() {
+    INIT.with(|once| once.call_once(i_slint_backend_testing::init_no_event_loop));
+    let ui = telescope_shell::compile::compile("shut.slint", SHUT, vec![], "Test").expect("the document compiles").create().unwrap();
+    let state = Rc::new(RefCell::new(Collapsing::default()));
+    let s = state.clone();
+    ui.set_global_callback("Folds", "is-folded", move |args| match args.first() {
+        Some(Value::String(key)) => Value::Bool(s.borrow().is_folded(key)),
+        _ => Value::Bool(false),
+    }).unwrap();
+    let (s, weak) = (state.clone(), ui.as_weak());
+    ui.set_global_callback("Folds", "toggle", move |args| {
+        if let Some(Value::String(key)) = args.first() {
+            if s.borrow_mut().toggle(key) {
+                weak.unwrap().set_global_property("Folds", "version", Value::Number(1.0)).unwrap();
+            }
+        }
+        Value::Void
+    }).unwrap();
+    ui.show().unwrap();
+    let title = ElementHandle::find_by_accessible_label(&ui, "More").find(|e| e.accessible_checkable() == Some(true)).expect("its heading");
+    assert_eq!(title.accessible_checked(), Some(false), "shut without anything saved");
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui, "More 0").next().map_or(0.0, |e| e.size().height), 0.0);
+    title.invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    assert_eq!(state.borrow().keys(), ["p/Things/More"], "what is saved is that it was opened");
+    assert_eq!(title.accessible_checked(), Some(true));
+}

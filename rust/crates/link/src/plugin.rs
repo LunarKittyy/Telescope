@@ -177,9 +177,9 @@ struct AddPhone {
     firewall_allowed: Option<firewall::Allowed>,
 }
 
-/// What Remove asks about a Browser camera, whose saved link stops working.
+/// What Remove asks about a Browser camera, whose link stops working.
 fn removing_a_camera(name: &str) -> String {
-    tr("Remove \"{name}\"? Its saved link stops working.").field("name", name)
+    tr("Remove \"{name}\"? Its link stops working.").field("name", name)
 }
 
 /// The sources that are only there once someone adds them in Add a source: the Browser camera and Android through scrcpy.
@@ -2322,7 +2322,7 @@ impl ConnectionPlugin {
         } else {
             self.remove_added_source(host, id);
             if id == BROWSER_SOURCE {
-                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its saved link ends with it
+                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
             }
         }
         self.refresh_sources(host);

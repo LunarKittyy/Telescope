@@ -136,9 +136,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr ""
 
@@ -380,6 +377,9 @@ msgstr ""
 msgid "Android's tool for talking to a phone over USB"
 msgstr ""
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr ""
 
@@ -402,7 +402,7 @@ msgstr ""
 msgid "Another app on the phone is using the camera"
 msgstr ""
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -412,7 +412,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr ""
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1261,6 +1261,9 @@ msgstr ""
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr ""
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1279,7 +1282,7 @@ msgstr ""
 msgid "Copy the last code to the clipboard again."
 msgstr ""
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2710,6 +2713,9 @@ msgstr ""
 msgid "Hue vs sat"
 msgstr ""
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr ""
 
@@ -3137,10 +3143,7 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr ""
 msgid "Open folder"
 msgstr ""
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4159,6 +4162,9 @@ msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+msgstr ""
+
+msgid "Other links"
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr ""
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5214,9 +5220,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
-msgstr ""
-
-msgid "Saved link problem"
 msgstr ""
 
 msgid "Saved scripts"
@@ -6524,7 +6527,7 @@ msgstr ""
 msgid "Tab"
 msgstr ""
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7236,6 +7239,9 @@ msgid "The level works with the phone's own cameras, not an external one."
 msgstr ""
 
 msgid "The light is mixed or coloured. White balance was not changed."
+msgstr ""
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
 msgstr ""
 
 msgid "The microphone stopped."
@@ -8013,6 +8019,9 @@ msgid "Try an aspect ratio with lower resolutions."
 msgstr ""
 
 msgid "Try lower quality."
+msgstr ""
+
+msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
 msgid "Tungsten"

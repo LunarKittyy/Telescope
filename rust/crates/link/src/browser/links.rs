@@ -1,4 +1,4 @@
-//! The secret in each Browser camera's saved link. It has a file of its own since script plugins and the MCP server can read the
+//! The secret in each Browser camera's link. It has a file of its own since script plugins and the MCP server can read the
 //! settings file's sections and whoever has a link can send video here.
 
 use serde::{Deserialize, Serialize};

@@ -142,9 +142,6 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "문제 해결을 돕기 위한 앱 작업 기록"
 
-msgid "A saved link works like a password. Anyone who has it can send video to this computer."
-msgstr ""
-
 msgid "A stick figure takes your place."
 msgstr "스틱맨이 내 자리를 대신해요."
 
@@ -389,6 +386,9 @@ msgstr "scrcpy 경유 Android은 '소스 추가'에서 빠지고, 그 휴대폰�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "다른 앱에서 이미 이 키를 사용하고 있어요"
 
@@ -411,7 +411,7 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
-msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "다른 프로그램이 그래픽 카드를 계속 점유하고 있어요."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -1269,6 +1269,9 @@ msgstr "자세한 내용은 '진단 정보 복사'에서 확인할 수 있어요
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "페어링 토큰, 주소 또는 파일 경로를 제외하고 버그 신고용 정보를 복사해요."
 
+msgid "Copy the IP address link"
+msgstr ""
+
 msgid "Copy the Tailscale link"
 msgstr ""
 
@@ -1287,7 +1290,7 @@ msgstr "AI 앱의 MCP 설정에 넣을 항목을 복사해요."
 msgid "Copy the last code to the clipboard again."
 msgstr "마지막 코드를 클립보드에 다시 복사해요."
 
-msgid "Copy the link to bookmark"
+msgid "Copy the link"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -2716,6 +2719,9 @@ msgstr "색상 vs 색상"
 msgid "Hue vs sat"
 msgstr "색상 vs 채도"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3140,10 +3146,7 @@ msgstr "구도를 잡는 데 도움이 되는 보조선이에요."
 msgid "Link"
 msgstr "링크"
 
-msgid "Link to bookmark"
-msgstr ""
-
-msgid "Link with the address"
+msgid "Link problem"
 msgstr ""
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
@@ -4098,7 +4101,7 @@ msgstr "다운로드 페이지 열기"
 msgid "Open folder"
 msgstr "폴더 열기"
 
-msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgid "Open it on a device to connect as this camera."
 msgstr ""
 
 msgid "Open log"
@@ -4160,6 +4163,9 @@ msgstr "또는 휴대폰을 USB로 연결해 주세요. USB 디버깅이 필요�
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "다른 앱은 이 드라이버를 통해 Telescope를 웹캠으로 인식해요. 설치하려면 관리자 권한이 필요해요."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "화면에서 초점이 맞은 부분의 윤곽을 표시해요."
@@ -4878,7 +4884,7 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "\"{name}\" 소스를 제거할까요? '소스 추가'에서 다시 추가할 수 있어요."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its saved link stops working."
+msgid "Remove \"{name}\"? Its link stops working."
 msgstr ""
 
 #, python-brace-format
@@ -5213,9 +5219,6 @@ msgstr[0] "{n}개 프레임 스택을 저장했어요"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "이 휴대폰에 대해 저장된 카메라, 출력, 화면 변형, 프레이밍 및 배경 설정이에요."
-
-msgid "Saved link problem"
-msgstr ""
 
 msgid "Saved scripts"
 msgstr "저장된 대본"
@@ -6517,7 +6520,7 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "탭"
 
-msgid "Tailscale link"
+msgid "Tailscale"
 msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
@@ -7246,6 +7249,9 @@ msgstr "수평계는 외장 카메라가 아닌 휴대폰 자체 카메라에서
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
+
+msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""
@@ -8037,6 +8043,9 @@ msgstr "더 낮은 해상도가 있는 화면비를 선택해 보세요."
 
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "텅스텐"
