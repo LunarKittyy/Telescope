@@ -7390,6 +7390,9 @@ msgstr "Процессор"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Процессор какое-то время декодирует, потому что видеокарта работала слишком медленно. После этого видеокарта снова получит задачу."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Изображение может меняться, если на камере включен авторежим."
 
@@ -7901,14 +7904,23 @@ msgstr "Попробуй Динамический или более низкое
 msgid "Try Light or lower quality."
 msgstr "Попробуй Легкий или более низкое качество."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Попробуй снизить разрешение или частоту кадров."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Попробуй снизить разрешение или частоту кадров на карточке «Камера в браузере»."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Попробовать снова"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Попробуй снизить качество."

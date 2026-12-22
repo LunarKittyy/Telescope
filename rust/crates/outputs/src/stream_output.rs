@@ -377,9 +377,8 @@ impl StreamOutputPlugin {
         self.current_camera_id = None;
     }
 
-    fn light_sizes(cam: &Value) -> Option<HashSet<(u32, u32)>> {
-        let listed = cam.get("h264Sizes")?.as_array()?;
-        Some(listed.iter().filter_map(size_of).collect())
+    fn listed_sizes(cam: &Value, field: &str) -> Option<Vec<(u32, u32)>> {
+        Some(cam.get(field)?.as_array()?.iter().filter_map(size_of).collect())
     }
 
     fn default_resolution(&self) -> Option<(u32, u32)> {
@@ -398,14 +397,12 @@ impl StreamOutputPlugin {
     }
 
     fn apply_camera(&mut self, host: &mut dyn Host, cam: &Value, live: (Option<u32>, Option<u32>)) {
-        let mut sizes: Vec<(u32, u32)> = cam.get("supportedSizes").and_then(Value::as_array).map(|a| a.iter().filter_map(size_of).collect()).unwrap_or_default();
-        self.h264_sizes = Self::light_sizes(cam);
+        let mut sizes = Self::listed_sizes(cam, "supportedSizes").unwrap_or_default();
+        let light = Self::listed_sizes(cam, "h264Sizes");
+        self.h264_sizes = light.as_ref().map(|s| s.iter().copied().collect());
         if self.stream_format() == FORMAT_H264 {
-            if let Some(light) = self.h264_sizes.as_ref().filter(|s| !s.is_empty()) {
-                let can: Vec<(u32, u32)> = sizes.iter().copied().filter(|s| light.contains(s)).collect();
-                if !can.is_empty() {
-                    sizes = can; // leave out what Light can't do
-                }
+            if let Some(light) = light.filter(|s| !s.is_empty()) {
+                sizes = light; // a list of its own: it leaves out what Light can't do and can have smaller sizes than Heavy
             }
         }
         if sizes.is_empty() {
@@ -632,6 +629,20 @@ impl StreamOutputPlugin {
         self.show_behind(host);
     }
 
+    /// What can still be picked lower once Dynamic has done its part.
+    fn less_to_send(&self) -> String {
+        let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
+        let smaller = |sizes: &[(u32, u32)]| self.sizes.current().is_none_or(|now| sizes.iter().any(|s| area(*s) < area(now)));
+        let slower = self.fps_current > 0;
+        match (smaller(&self.sizes.res), smaller(&self.sizes.listed()), slower) {
+            (true, _, true) => tr("Try a lower resolution or FPS."),
+            (true, _, false) => tr("Try a lower resolution."),
+            (false, true, _) => tr("Try an aspect ratio with lower resolutions."),
+            (false, false, true) => tr("Try a lower FPS."),
+            (false, false, false) => tr("The resolution and FPS are already at their lowest."),
+        }
+    }
+
     /// The banner for a stream that is behind, unless the computer is the slow part: Adjustments says that, and its advice isn't about the network.
     fn show_behind(&mut self, host: &mut dyn Host) {
         if self.behind.is_none() {
@@ -646,7 +657,7 @@ impl StreamOutputPlugin {
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
         } else if on_light && self.dynamic() {
-            (tr("Try a lower resolution or FPS."), None) // Dynamic already lowered what it could
+            (self.less_to_send(), None) // Dynamic already lowered what it could
         } else if on_light && self.phone_dynamic != Some(false) {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {

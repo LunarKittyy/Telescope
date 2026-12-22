@@ -7354,6 +7354,9 @@ msgstr "处理器"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "如果相机设为自动，调整结果可能会发生漂移。"
 
@@ -7865,14 +7868,23 @@ msgstr "请尝试“动态”或降低质量。"
 msgid "Try Light or lower quality."
 msgstr "请尝试“轻量”或降低质量。"
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "请尝试降低分辨率或 FPS。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "请在“浏览器相机”卡片中降低分辨率或帧率。"
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "重试"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "请尝试降低质量。"
