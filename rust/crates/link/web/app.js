@@ -34,6 +34,7 @@ const blackStatus = document.getElementById("black-status");
 let config = { width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "" };
 let facing = "user";
 let camera = null;  // the video track
+let cameraProblem = "";  // why the camera didn't open again, until one does
 let mic = null;  // the audio track, kept apart from the camera's so a Flip or a restart never cuts it
 let wantMic = false;  // the mic was allowed, so it's opened again after the browser takes it away
 let torchOn = false;
@@ -82,7 +83,7 @@ function capturePaused() {
 }
 
 function syncCapture() {
-  resumeBtn.hidden = !running || !capturePaused();
+  resumeBtn.hidden = !running || !(capturePaused() || cameraProblem);
   if (!running) return;
   if (capturePaused()) show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
   else if (pc && pc.connectionState === "connected") showConnected();
@@ -91,6 +92,10 @@ function syncCapture() {
 function showConnected() {
   if (capturePaused()) {
     show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
+    return;
+  }
+  if (cameraProblem) {
+    show(cameraProblem, "err");
     return;
   }
   show(config.camera ? `Streaming as ${config.camera}` : "Connected to your computer", "ok");
@@ -181,6 +186,7 @@ async function openMic() {
 
 function useCamera(track) {
   camera = track;
+  cameraProblem = "";
   try { track.contentHint = "motion"; } catch (_) { /* older browsers */ }
   const s = track.getSettings ? track.getSettings() : {};
   if (s.facingMode === "user" || s.facingMode === "environment") facing = s.facingMode;
@@ -265,7 +271,10 @@ async function restartCamera() {
   try {
     await openCamera();
   } catch (err) {
-    if (running) show(cameraError(err), "err");
+    if (!running || camera) return;  // stopped, or a newer open worked
+    cameraProblem = cameraError(err);
+    show(cameraProblem, "err");
+    syncCapture();
   }
 }
 
@@ -727,6 +736,7 @@ async function start() {
 
 function stop() {
   running = false;
+  cameraProblem = "";
   mediaGen++;
   clearTimeout(retryTimer);
   const socket = ws;
