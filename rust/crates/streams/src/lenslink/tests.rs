@@ -509,6 +509,7 @@ fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
 fn a_late_state_asks_without_breaking_the_picture_and_the_answer_starts_at_a_keyframe() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[start(), packet(3, true, KEYFRAME), packet(8, false, HEVC_STATE)].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         socket.write_all(&[packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT)].concat()).unwrap();
     });
@@ -526,7 +527,9 @@ fn every_connection_asks_again() {
         for _ in 0..2 {
             let (mut socket, _) = listener.accept().unwrap();
             socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
-            assert_eq!(read_packet(&mut socket).0, 7);
+            greeted(&mut socket);
+            let (kind, asked) = read_packet(&mut socket);
+            assert!(kind == 7 && asked.starts_with(br#"{"cmd":"set_format""#), "{}", String::from_utf8_lossy(&asked));
             socket.write_all(&[packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()).unwrap();
             assert_eq!(socket.read(&mut [0]).unwrap(), 0);
         }

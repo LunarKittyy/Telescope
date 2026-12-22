@@ -195,7 +195,8 @@ fn another_phone_at_a_saved_phones_old_address_is_never_shown() {
                 packet.extend_from_slice(&data);
                 let _ = socket.write_all(&packet);
             }
-            let _ = socket.read(&mut [0]);
+            // Closing with what Telescope sent still unread would reset the connection and lose the picture
+            while socket.read(&mut [0; 1024]).is_ok_and(|n| n > 0) {}
         });
         let result = source.open_feed().map(|_| ());
         phone.join().unwrap();
