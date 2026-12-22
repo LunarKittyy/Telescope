@@ -443,7 +443,6 @@ mod tests {
     }
 
     #[cfg(ffmpeg)]
-    #[cfg(ffmpeg)]
     #[test]
     fn a_photo_past_ffmpegs_limit_still_reads() {
         // SAFETY: a plain setter, with what every network stream sets
@@ -456,6 +455,7 @@ mod tests {
         assert_eq!((picture.width, picture.height, &picture.data[..4]), (w, h, &[120, 120, 120, 255][..]));
     }
 
+    #[cfg(ffmpeg)]
     #[test]
     fn a_heavy_stream_without_ffmpeg_decodes_shows_and_ends_with_nothing_of_ffmpegs_to_drop() {
         let options = DecodeOptions::default();
