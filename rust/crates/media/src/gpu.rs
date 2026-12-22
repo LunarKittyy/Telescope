@@ -2890,6 +2890,11 @@ mod tests {
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
             assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+            for _ in 0..130 {
+                let buffers: Vec<_> = (0..3).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+                encoder.reset_all(buffers.into_iter());
+            }
+            assert_eq!(encoder.idle_command_buffers(), 3, "once frames are small again");
         }
     }
 
