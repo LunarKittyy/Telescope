@@ -34,7 +34,7 @@ pub struct Timings {
     pub request: Duration,
     /// Between reads of one file, not for all of it.
     pub file: Duration,
-    /// The phone not answering for this long ends the photo.
+    /// The phone not answering for this long ends the photo. A file that keeps failing to come over gets as long.
     pub lost_after: Duration,
     /// A photo nobody hears the end of is given up on after this.
     pub longest: Duration,
@@ -358,7 +358,24 @@ enum Fetch {
     Saved(PathBuf),
     /// The picture went hidden first: nothing of it is kept.
     Hidden,
-    Failed,
+    /// The connection dropped: worth another try.
+    Lost(String),
+    /// Trying again won't help; why, as reason_text's code.
+    Failed(&'static str),
+}
+
+/// What cut a download short.
+enum Cut {
+    Network(String),
+    Disk(String),
+    /// More came than the file has.
+    TooBig,
+    /// Hidden, stopped or out of time, which the caller looks up itself.
+    Ended,
+}
+
+fn disk(e: std::io::Error) -> Cut {
+    Cut::Disk(e.to_string())
 }
 
 /// Takes photos on a stream's phone and saves them, one at a time per phone.
@@ -567,13 +584,15 @@ impl Runner<'_> {
         // The name each file name of this photo is saved under, so a RAW and its JPEG share one
         let mut names: HashMap<String, String> = HashMap::new();
         let mut fetched = 0usize;
+        // When the next file first failed to come over
+        let mut failing: Option<Instant> = None;
         let (begun, mut heard, mut moved) = (Instant::now(), Instant::now(), Instant::now());
         let mut last: Option<Value> = None;
         let (stall_after, longest) = (t.stall + exposure, t.longest + exposure);
         // Behind a lock so a download's watcher thread can ask it too
         let alive = Mutex::new(alive);
         let alive_now = || alive.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|a| a());
-        while !self.stopped() {
+        'photo: while !self.stopped() {
             if !alive_now() {
                 self.forget(&sid);
                 return StillResult::failed("interrupted", "", &saved);
@@ -631,12 +650,25 @@ impl Runner<'_> {
                         self.forget(&sid);
                         return StillResult::failed("hidden", "", &saved);
                     }
-                    Fetch::Failed => {
+                    // The phone still has the photo: its status is checked first, then the file is asked for again
+                    Fetch::Lost(e) if !self.stopped() && alive_now() && failing.get_or_insert_with(Instant::now).elapsed() <= t.lost_after => {
+                        log::info!("Photo {sid} didn't come over, trying again: {e}");
+                        heard = Instant::now();
+                        self.wait(t.poll);
+                        continue 'photo;
+                    }
+                    ended => {
                         self.forget(&sid);
-                        let code = if self.stopped() { "failed" } else if !alive_now() { "interrupted" } else { "save" };
+                        let code = match ended {
+                            _ if self.stopped() => "failed",
+                            _ if !alive_now() => "interrupted",
+                            Fetch::Failed(code) => code,
+                            _ => "lost",
+                        };
                         return StillResult::failed(code, "", &saved);
                     }
                 };
+                failing = None;
                 saved.push(path.to_string_lossy().into_owned());
                 fetched += 1;
                 // A download that took a while is the phone answering, not stuck
@@ -675,7 +707,7 @@ impl Runner<'_> {
         }
         let hook = self.inner.before_fetch.lock().unwrap().clone();
         if hook.is_some_and(|h| !h()) {
-            return Fetch::Failed;
+            return Fetch::Failed("save");
         }
         let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(v)).map(py_str).unwrap_or_default(), i);
         let name = name_of(n, info);
@@ -684,7 +716,7 @@ impl Runner<'_> {
             Ok(path) => path,
             Err(e) => {
                 log::warn!("Couldn't save photo {name}: {e}");
-                return Fetch::Failed;
+                return Fetch::Failed("save");
             }
         };
         let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
@@ -695,56 +727,50 @@ impl Runner<'_> {
         let aborter: Mutex<Option<Aborter>> = Mutex::new(None);
         // Set when the download was cut because the picture went hidden
         let cut = AtomicBool::new(false);
-        let download = || -> Result<(), String> {
+        let download = || -> Result<(), Cut> {
             let url = format!("{}/still/file?id={sid}&n={n}", self.base);
             let mut resp = self.auth.open(Request::get(&url, self.timings().file).watched(&|a| *aborter.lock().unwrap_or_else(|e| e.into_inner()) = Some(a)))
-                .map_err(|e: Error| e.to_string())?;
-            let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
+                .map_err(|e: Error| Cut::Network(e.to_string()))?;
+            let mut out = std::fs::File::create(&part).map_err(disk)?;
             let mut buf = vec![0u8; CHUNK];
             let mut have = 0u64;
             loop {
-                if self.stopped() || !alive() {
-                    return Err("stopped".into());
+                if self.stopped() || !alive() || Instant::now() > deadline {
+                    return Err(Cut::Ended);
                 }
                 if is_hidden() {
                     cut.store(true, Ordering::SeqCst);
-                    return Err("hidden".into());
+                    return Err(Cut::Ended);
                 }
-                if Instant::now() > deadline {
-                    return Err("took too long".into());
-                }
-                let k = resp.read(&mut buf).map_err(|e| e.to_string())?;
+                let k = resp.read(&mut buf).map_err(|e| Cut::Network(e.to_string()))?;
                 if k == 0 {
                     break;
                 }
                 have += k as u64;
                 if have > cap {
-                    return Err(format!("more than {cap} bytes"));
+                    return Err(Cut::TooBig);
                 }
-                out.write_all(&buf[..k]).map_err(|e| e.to_string())?;
+                out.write_all(&buf[..k]).map_err(disk)?;
             }
             drop(out);
             // The last look before the photo is kept
             if is_hidden() {
                 cut.store(true, Ordering::SeqCst);
-                return Err("hidden".into());
+                return Err(Cut::Ended);
             }
-            if let Some(size) = size {
-                let have = std::fs::metadata(&part).map_err(|e| e.to_string())?.len();
-                if have != size {
-                    return Err(format!("got {have} of {size} bytes"));
-                }
+            if let Some(size) = size.filter(|size| have != *size) {
+                return Err(Cut::Network(format!("got {have} of {size} bytes")));
             }
             if let Some(transform) = transform {
                 telescope_core::photo::apply_file_or_keep(&part, transform);
             }
             if self.stopped() || !alive() {
-                return Err("stopped".into());
+                return Err(Cut::Ended);
             }
             if is_hidden() {
                 cut.store(true, Ordering::SeqCst);
             }
-            promote(&part, &path, &cut)
+            promote(&part, &path, &cut).map_err(Cut::Disk)
         };
         // A read can sit inside one chunk-size line for as long as bytes trickle in, so the limits are enforced from outside by closing the socket
         let (done, finished) = std::sync::mpsc::channel::<()>();
@@ -776,8 +802,23 @@ impl Runner<'_> {
                 if cut.load(Ordering::SeqCst) {
                     return Fetch::Hidden;
                 }
-                log::warn!("Couldn't save photo {name}: {e}");
-                Fetch::Failed
+                match e {
+                    Cut::Disk(e) => {
+                        log::warn!("Couldn't save photo {name}: {e}");
+                        Fetch::Failed("save")
+                    }
+                    Cut::TooBig => {
+                        log::warn!("Photo {name} is more than the {cap} bytes it should be");
+                        Fetch::Failed("failed")
+                    }
+                    // The watcher closing the connection at the deadline reads as a dropped one
+                    _ if Instant::now() > deadline => {
+                        log::warn!("Photo {name} took too long to come over");
+                        Fetch::Failed("timeout")
+                    }
+                    Cut::Network(e) => Fetch::Lost(e),
+                    Cut::Ended => Fetch::Failed("failed"),
+                }
             }
         }
     }
@@ -1368,6 +1409,79 @@ mod tests {
         assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
     }
 
+    /// The phone behind a connection that closes part way through a file: `drops` tells for the nth try at one whether it does.
+    fn shaky(server: &Server, drops: impl Fn(usize) -> bool + Send + 'static) -> u16 {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (port, behind) = (listener.local_addr().unwrap().port(), server.port);
+        std::thread::spawn(move || {
+            let mut files = 0;
+            for mut here in listener.incoming().flatten() {
+                let mut there = std::net::TcpStream::connect(("127.0.0.1", behind)).unwrap();
+                let mut asked = [0u8; 4096];
+                let n = here.read(&mut asked).unwrap_or(0);
+                let is_file = asked[..n].windows(11).any(|w| w == b"/still/file");
+                files += usize::from(is_file);
+                let _ = there.write_all(&asked[..n]);
+                if !is_file {
+                    let (mut rest, mut to) = (here.try_clone().unwrap(), there.try_clone().unwrap());
+                    std::thread::spawn(move || std::io::copy(&mut rest, &mut to));
+                }
+                let most = if is_file && drops(files) { 300 } else { u64::MAX };
+                let _ = std::io::copy(&mut there.take(most), &mut here);
+                let _ = here.shutdown(std::net::Shutdown::Both);
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn a_burst_whose_wifi_drops_is_saved_whole_once_it_is_back_and_given_up_on_if_it_isnt() {
+        let run = |name: &str, lost_after: Duration, drops: fn(usize) -> bool| {
+            let stills = Stills::new();
+            stills.set_timings(Timings { lost_after, ..quick() });
+            let (server, state) = phone(Phone { files: (1..=3).map(|n| (format!("IMG_{n}.jpg"), vec![n; 5000])).collect(), ..Phone::default() });
+            let through = Server { port: shaky(&server, drops), seen: server.seen.clone() };
+            let dir = telescope_core::testing::scratch_dir(name);
+            let (r, _) = take_with(&stills, &through, &dir, json!({"format": "jpeg"}), None);
+            let mut there: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
+            there.sort();
+            let p = state.lock().unwrap().clone();
+            (r, dir, there, p)
+        };
+        // The second file is cut twice, then comes over whole
+        let (r, dir, there, p) = run("stills-hiccup", Duration::from_secs(30), |n| n == 2 || n == 3);
+        assert!(r.ok, "{r:?}");
+        assert_eq!(there, ["IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg"]);
+        assert_eq!(std::fs::read(dir.join("IMG_2.jpg")).unwrap(), vec![2; 5000]);
+        assert_eq!((p.posts.len(), p.forgotten), (1, vec!["abc".to_string()]));
+
+        let (r, _, there, p) = run("stills-gone", Duration::from_millis(300), |n| n >= 2);
+        assert_eq!((r.code.as_str(), names(&r.files)), ("lost", vec!["IMG_1.jpg".to_string()]));
+        assert_eq!(there, ["IMG_1.jpg"], "no half files");
+        assert_eq!(p.forgotten, ["abc"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_stops_taking_files_ends_the_photo_at_once() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = telescope_core::testing::scratch_dir("stills-readonly");
+        let stills = Stills::new();
+        stills.set_timings(quick());
+        let locked = dir.clone();
+        stills.set_before_fetch(Some(Arc::new(move || std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).is_ok())));
+        let (server, state) = phone(Phone::default());
+        let started = Instant::now();
+        let (r, _) = take_with(&stills, &server, &dir, json!({"format": "jpeg"}), None);
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        if r.ok {
+            return; // root writes anywhere
+        }
+        assert!(r.code == "save" && r.error.contains("couldn't save"), "{r:?}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+    }
+
     #[test]
     fn progress_is_reported_before_the_downloads() {
         let stills = Stills::new();
@@ -1508,7 +1622,7 @@ mod tests {
     fn a_file_longer_than_the_phone_said_is_dropped_not_downloaded_forever() {
         let (port, sent) = endless_phone(Some(1000), Duration::ZERO);
         let r = take_from(port, quick());
-        assert_eq!(r.code, "save");
+        assert_eq!(r.code, "failed");
         std::thread::sleep(Duration::from_millis(300));
         assert!(sent.load(Ordering::SeqCst) < 32 << 20, "sent {}", sent.load(Ordering::SeqCst));
     }
@@ -1518,7 +1632,7 @@ mod tests {
         let (port, _) = endless_phone(None, Duration::from_millis(50));
         let started = Instant::now();
         let r = take_from(port, Timings { longest: Duration::from_millis(400), ..quick() });
-        assert_eq!(r.code, "save");
+        assert_eq!(r.code, "timeout");
         assert!(started.elapsed() < Duration::from_secs(10));
     }
 
@@ -1527,7 +1641,7 @@ mod tests {
         let (port, _) = phone_that_drips(None, Duration::from_millis(25), true);
         let started = Instant::now();
         let r = take_from(port, Timings { longest: Duration::from_millis(300), ..quick() });
-        assert_eq!(r.code, "save");
+        assert_eq!(r.code, "timeout");
         assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
     }
 
