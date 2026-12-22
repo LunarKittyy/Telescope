@@ -235,7 +235,8 @@ fn may_refuse_sound(code: c_int) -> bool {
 }
 
 fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
-    let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer+discardcorrupt"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
+    // Without discardcorrupt, which would drop a damaged picture before `next` can hold the last good one until a keyframe
+    let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
         .iter().map(|(k, v)| (*k, v.to_string())).collect();
     match stream {
         NetworkStream::Rtsp { url } => {

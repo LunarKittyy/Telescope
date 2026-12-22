@@ -805,3 +805,61 @@ fn a_port_another_program_holds_is_said_so() {
     let result = FfmpegMedia.open_network_stream(&NetworkStream::RtmpListen { port }, &stop, &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::PortInUse(p)) if p == port), "{:?}", result.map(|_| ()));
 }
+
+/// One transport packet of one picture never arrives: every picture shown is still right, and the ones up to the next keyframe are left out.
+#[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
+fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
+    use std::io::Write;
+    let Some(encoder) = sender_ready("srt") else { return };
+    // A keyframe every 15 pictures, and one packet of number 50 missing
+    let units = clip(encoder, 100);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let pictures: Vec<_> = units.iter().map(|unit| {
+        let ended = [unit, &ACCESS_UNIT_DELIMITER[..]].concat();
+        decoder.decode(&Packet { data: ended, time_ns: 0 }).newest.expect("a picture for every unit").data
+    }).collect();
+    let mut muxer = ffmpeg().args(["-loglevel", "error", "-framerate", "30", "-f", "h264", "-i", "-", "-c", "copy", "-f", "mpegts", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let (mut to_muxer, all) = (muxer.stdin.take().unwrap(), units.concat());
+    let writer = thread::spawn(move || to_muxer.write_all(&all));
+    let mut data = muxer.wait_with_output().unwrap().stdout;
+    writer.join().unwrap().unwrap();
+    // The video has the first id a track gets, and each picture's first packet a mark
+    let video: Vec<(usize, bool)> = data.chunks(188).enumerate().filter(|(_, p)| p[1] & 0x1f == 1 && p[2] == 0).map(|(n, p)| (n, p[1] & 0x40 != 0)).collect();
+    let first = video.iter().enumerate().filter(|(_, (_, starts))| *starts).nth(50).unwrap().0;
+    assert!(!video[first + 1].1, "picture 50 has a second packet");
+    let lost = video[first + 1].0 * 188;
+    data.drain(lost..lost + 188);
+
+    let port = free_udp_port();
+    let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+    let sender = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(400));
+        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        // At the speed of a live stream, since SRT drops what comes late
+        for part in data.chunks(data.len() / 200 + 1) {
+            let _ = pipe.write_all(part);
+            thread::sleep(FRAME / 2);
+        }
+        drop(pipe);
+        child.wait().unwrap();
+    });
+    let mut feed = opened(&rx, 20);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut shown = Vec::new();
+    // Not to the end, where the last picture may come in part
+    while shown.last() != Some(&90) {
+        let read = feed.read().expect("a picture");
+        let number = units.iter().position(|unit| last_slice(unit) == last_slice(&read.data)).unwrap_or_else(|| panic!("a damaged picture after {shown:?}"));
+        let picture = decoder.decode(&read).newest.expect("a picture").data;
+        assert!(picture == pictures[number], "picture {number} is shown wrong");
+        shown.push(number);
+    }
+    drop(feed);
+    sender.join().unwrap();
+    // Picture 49 goes too, since FFmpeg hands it on together with the damaged one
+    assert!((40..49).chain(60..=90).all(|n| shown.contains(&n)), "{shown:?}");
+    assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
+}
