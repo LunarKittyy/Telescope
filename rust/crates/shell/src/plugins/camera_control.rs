@@ -13,6 +13,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Str
 use telescope_core::source::MISSING_CONTROLS;
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
+use telescope_core::host::PickKind;
 use telescope_core::{FrameStage, Host};
 
 const FOCUS_STEPS: i64 = 1000;
@@ -55,6 +56,7 @@ const HALF_VALUES: [&str; 4] = ["Auto", "Manual", "ISO", "Shutter"];
 /// What a phone with stabilisation and anti-flicker modes calls them.
 const STABILIZATION_MODES: [&str; 3] = ["off", "standard", "cinematic"];
 const ANTI_FLICKER_MODES: [&str; 3] = ["auto", "50", "60"];
+const ANTI_FLICKER_NAMES: [&str; 3] = [n_("Auto"), n_("50 Hz"), n_("60 Hz")];
 const FOCUS_VALUES: [&str; 3] = ["Auto", "Point", "Manual"];
 
 /// _kelvin_to_rggb: Camera2 channel gains (red, both greens, blue) for a temperature and a tint from -150 (green) to +150 (magenta).
@@ -714,6 +716,8 @@ pub struct CameraControl {
     half: String,
     /// The phone takes the halves apart.
     halves: bool,
+    /// It can set the white balance from a spot in the picture.
+    wb_point: bool,
     /// Modes only some phones have, "" until the phone or the person says one.
     stabilization: String,
     anti_flicker: String,
@@ -796,6 +800,7 @@ impl CameraControl {
             missing: Default::default(),
             half: String::new(),
             halves: false,
+            wb_point: false,
             stabilization: String::new(),
             anti_flicker: String::new(),
             freezing: Vec::new(),
@@ -1032,6 +1037,7 @@ impl CameraControl {
         };
         self.last_state = Some(state.clone());
         self.halves = get_bool(state, "exposure_halves", false);
+        self.wb_point = get_bool(state, "wb_point", false);
         let newly_older = self.take_in_groups(state);
         let mut resent_wb = false;
         if newly_older && self.stream.is_some() {
@@ -1960,6 +1966,7 @@ impl CameraControl {
         let place = |modes: &[&str], mode: &str| modes.iter().position(|m| *m == mode).map_or(-1, |i| i as i64);
         let modes = !self.source.is_empty() && self.has_controls();
         props["exposure-halves"] = json!(modes && self.halves && !self.hold_exp);
+        props["has-wb-point"] = json!(modes && self.wb_point && !self.lacks("white_balance"));
         props["stabilization-modes"] = json!(modes);
         props["stabilization-mode"] = json!(place(&STABILIZATION_MODES, &self.stabilization));
         props["has-stabilization"] = json!(!self.lacks("stabilization"));
@@ -2046,10 +2053,15 @@ impl CameraControl {
     /// What the shortcut actions are made from, besides what never changes.
     fn actions_key(&self) -> String {
         let lenses: Vec<String> = self.lenses.cameras.iter().map(|c| format!("{}={}", lens_value(c), lens_name(&lens_label(c)))).collect();
-        format!("{} {} {} {} {} {} {} {lenses:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step)
+        format!("{} {} {} {} {} {} {} {} {lenses:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step, self.offers_anti_flicker())
     }
 
     // ── Shortcuts ──
+
+    /// Only an app other than ours has it, so it is only listed while one is there.
+    fn offers_anti_flicker(&self) -> bool {
+        self.theirs() && !self.lacks("anti_flicker")
+    }
 
     /// control_ready for a control the card shows only in some modes: the card on and the control there and enabled.
     fn ready(&self, shown: bool, enabled: bool) -> bool {
@@ -2082,6 +2094,8 @@ impl CameraControl {
                                        vec![tr("Auto"), tr("Manual")], Some(self.exp.index), self.exp.enabled.clone()),
             "camera.wb_mode" => (tr("White balance mode"), EXPOSURE_VALUES.map(String::from).to_vec(),
                                  vec![tr("Auto"), tr("Manual")], Some(self.wb.index), self.wb.enabled.clone()),
+            "camera.anti_flicker" => (tr("Anti-flicker"), ANTI_FLICKER_MODES.map(String::from).to_vec(), ANTI_FLICKER_NAMES.iter().map(|n| tr(n)).collect(),
+                                      ANTI_FLICKER_MODES.iter().position(|m| *m == self.anti_flicker), vec![self.offers_anti_flicker(); 3]),
             "camera.focus_mode" => (tr("Focus mode"), FOCUS_VALUES.map(String::from).to_vec(),
                                     vec![tr("Auto"), tr("Tap a point"), tr_ctx("focus", "Manual")], Some(self.focus.index),
                                     self.focus.enabled.clone()),
@@ -2117,6 +2131,7 @@ impl CameraControl {
             }
             "camera.focus_mode" => self.click_focus(i),
             "camera.noise_reduction" => self.set_nr(i, false),
+            "camera.anti_flicker" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[i.min(2)]),
             _ => self.set_edge(i, false),
         }
     }
@@ -2318,6 +2333,13 @@ impl Plugin for CameraControl {
             Event::SourceSelected { source_id } => self.source = source_id.clone(),
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
+            Event::PreviewPicked { owner, pick: Some(pick) } if owner == "camera_control" => {
+                if let Some([x, y]) = pick.shown.first() {
+                    host.emit(Event::WbPointPicked { x: *x, y: *y });
+                }
+            }
+            // Manual from then on, at what the phone measures there
+            Event::WbPoint { x, y } if self.wb_point => self.send(point_body("wb_point_hold", f64::from(*x), f64::from(*y))),
             Event::CameraSwitched { camera } => {
                 let id = camera.get("id").and_then(Value::as_str);
                 if id.is_some() && id != self.lens_id.as_deref() {
@@ -2497,6 +2519,9 @@ impl Plugin for CameraControl {
             "bll-toggled" => self.set_bll(b(0), false),
             "torch-toggled" => self.set_torch(b(0), false),
             "stabilization-picked" => self.pick_mode("stabilization", STABILIZATION_MODES[(n(0) as usize).min(2)]),
+            "wb-point-clicked" => {
+                host.pick_on_preview("camera_control", PickKind::Point, None, &tr("Click something white or grey on the preview. Esc cancels."));
+            }
             "anti-flicker-picked" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[(n(0) as usize).min(2)]),
             "nr-picked" => self.set_nr((n(0) as usize).min(2), false),
             "edge-picked" => self.set_edge((n(0) as usize).min(2), false),
@@ -2524,7 +2549,7 @@ impl Plugin for CameraControl {
             actions::slider_action(&SliderSpec { id, label, group: &g, keywords, minimum: min, maximum: max, step, decimals, suffix, has_default }, current)
         };
         let s = self.ae_step;
-        vec![
+        let mut actions = vec![
             actions::choice_action("camera.lens", &tr("Lens"), &g, "", &lens_refs),
             actions::choice_action("camera.exposure_mode", &tr("Exposure mode"), &g, "", &two),
             actions::log_slider_action(&iso, self.iso.get_value()),
@@ -2545,7 +2570,12 @@ impl Plugin for CameraControl {
             actions::toggle_action("camera.black_level_lock", &tr("Black level lock"), &g, "", &[]),
             actions::toggle_action("camera.low_light", &tr("Low light"), &g, &search("dark night brightness"), &[]),
             actions::toggle_action("camera.torch", &tr("Torch"), &g, &search("flash light"), &[]),
-        ]
+        ];
+        if self.offers_anti_flicker() {
+            let rates: Vec<(&str, String)> = ANTI_FLICKER_MODES.iter().zip(ANTI_FLICKER_NAMES).map(|(value, name)| (*value, tr(name))).collect();
+            actions.push(actions::choice_action("camera.anti_flicker", &tr("Anti-flicker"), &g, &search("banding mains"), &rates));
+        }
+        actions
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -2553,7 +2583,7 @@ impl Plugin for CameraControl {
             return None;
         }
         let said = match id {
-            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" => {
+            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" | "camera.anti_flicker" => {
                 self.choose(id, params)
             }
             "camera.stabilization" | "camera.black_level_lock" | "camera.low_light" | "camera.torch" => self.toggle(id, params),

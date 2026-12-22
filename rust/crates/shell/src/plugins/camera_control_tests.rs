@@ -814,9 +814,28 @@ fn the_card_compiles_and_has_every_property_the_plugin_sets() {
     let callbacks: Vec<String> = def.callbacks().map(|c| c.replace('_', "-")).collect();
     for cb in ["lens-picked", "exposure-picked", "iso-picked", "shutter-picked", "ae-moved", "wb-picked", "kelvin-moved", "tint-moved",
                "focus-picked", "focus-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
-               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed"] {
+               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed", "anti-flicker-picked", "wb-point-clicked"] {
         assert!(callbacks.contains(&cb.to_string()), "camera.slint has no {cb}");
     }
+}
+
+#[test]
+fn another_apps_phone_has_an_anti_flicker_shortcut_and_a_spot_for_the_white_balance() {
+    let mut r = Rig::new();
+    let listed = |r: &mut Rig| r.cam.actions().iter().any(|a| a.id == "camera.anti_flicker");
+    r.streaming();
+    r.state(json!({"cameras": cams(), "wb_manual": false}));
+    assert!(!listed(&mut r) && r.props()["has-wb-point"] == false, "our own app has neither");
+    r.event(Event::SourceSelected { source_id: "lenslink:1".into() });
+    let theirs = json!({"missing_controls": [], "cameras": cams(), "anti_flicker": "auto", "wb_point": true});
+    r.event(Event::StreamState { source_id: "lenslink:1".into(), state: theirs.clone() });
+    r.state(theirs);
+    assert!(listed(&mut r) && r.props()["has-wb-point"] == true);
+    r.clear();
+    assert!(r.cam.run_action(&mut r.host, "camera.anti_flicker", &json!({"op": "set", "option": "50"})).is_some());
+    r.event(Event::WbPoint { x: 0.25, y: 0.75 });
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "anti_flicker", "value": "50"}), json!({"action": "wb_point_hold", "x": 0.25, "y": 0.75})]);
 }
 
 // ── Presets, the ones about the Camera card ──

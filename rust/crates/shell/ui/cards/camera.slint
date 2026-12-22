@@ -1,6 +1,6 @@
 // The Camera card, built from ui-kit's widgets: an icon rail, then one column of controls.
 
-import { Theme, Icons, Icon, Tip, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Tip, Button, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
 
 // One lens as the phone says it: the kit's tile is the card's own struct
 export { LensTile as Lens }
@@ -38,6 +38,9 @@ export component CameraCard inherits Card {
     in property <bool> has-noise-reduction: true;
     in property <bool> has-sharpening: true;
     in property <bool> has-anti-flicker;
+    // The white balance can be set from a spot in the picture
+    in property <bool> has-wb-point;
+    callback wb-point-clicked;
     // ISO and shutter can each be set with the other on auto
     in property <bool> exposure-halves;
     // Stabilisation has modes, so it's a row of its own and not a tile
@@ -352,6 +355,17 @@ export component CameraCard inherits Card {
                     tip: @tr("Tint");
                     tip-detail: wb-enabled ? @tr("Shift colours towards green or magenta.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
                     moved(v) => { tint-moved(v); }
+                }
+            }
+            if has-wb-point: RailRow {
+                has-icon: false;
+                enabled: active;
+                Button {
+                    text: @tr("Pick from the preview");
+                    tip: @tr("Pick from the preview");
+                    tip-detail: @tr("Click something white or grey in the picture and the white balance is set from it.");
+                    enabled: active;
+                    clicked => { root.wb-point-clicked(); }
                 }
             }
         }

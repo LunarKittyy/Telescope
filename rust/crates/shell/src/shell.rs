@@ -1902,6 +1902,10 @@ impl State {
                     let (x, y) = self.in_phone_frame(x, y);
                     self.bus.emit(Event::MeterPoint { x, y });
                 }
+                if let Event::WbPointPicked { x, y } = event {
+                    let (x, y) = self.in_phone_frame(x, y);
+                    self.bus.emit(Event::WbPoint { x, y });
+                }
                 if let Event::VisionDownloadFinished { error, switch_on } = &event {
                     // the optional plugin that waited for the download goes on, with no dialog open (VisionDownload._done)
                     if error.is_empty() && !switch_on.is_empty() {
