@@ -564,6 +564,9 @@ msgstr "Hintergrundbild"
 msgid "Backlight compensation"
 msgstr "Gegenlichtkompensation"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Wechsel durch Lastverteilung"
 
@@ -1025,6 +1028,9 @@ msgstr "Chroma-Key-Toleranz"
 msgid "Cinema tools"
 msgstr "Cinema-Tools"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Klarheit"
 
@@ -1070,6 +1076,12 @@ msgstr "Klicke auf einen Punkt im Bild. Esc bricht ab."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Klicke in der Vorschau auf eine Person, und der Automatische Bildausschnitt folgt nur ihr, nicht irgendeiner anderen im Bild."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Klicke in der Vorschau auf die Person, der gefolgt werden soll. Esc bricht ab."
@@ -2606,6 +2618,9 @@ msgstr "Wie viele Blendenstufen jeder Tastendruck weitergeht"
 msgid "How much data per second reaches this computer."
 msgstr "Wie viele Daten pro Sekunde diesen Computer erreichen."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Wie viel jeder Tastendruck ändert"
 
@@ -3355,6 +3370,9 @@ msgstr "Abgleichen"
 msgid "Match failed"
 msgstr "Abgleich fehlgeschlagen"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Passe deine Netzfrequenz an, damit Lampen nicht flackern oder Streifen bilden."
 
@@ -3369,6 +3387,9 @@ msgstr "Max. Verstärkung"
 
 msgid "Max zoom"
 msgstr "Max. Zoom"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Maximale Mikrofon-Verstärkung und der Limiter."
@@ -4292,6 +4313,9 @@ msgstr "Smartphone-Kamera: Ein"
 msgid "Phone mic"
 msgstr "Smartphone-Mikrofon"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Smartphone-Mikrofon"
 
@@ -4783,6 +4807,9 @@ msgstr "Rauschen verringern, ohne die Bildwiederholrate zu senken."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Wackeln mit der optischen Bildstabilisierung im Objektiv verringern."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Reduziert"
@@ -5352,6 +5379,9 @@ msgstr "Stelle Belichtung auf Manuell, um dies zu nutzen"
 msgid "Set Focus to Manual to use this"
 msgstr "Stelle Fokus auf Manuell, um dies zu nutzen"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Stelle Weißabgleich auf Manuell, um dies zu nutzen"
 
@@ -5450,6 +5480,9 @@ msgstr "Lege die Verschlusszeit für das Foto fest."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Lege die Verschlusszeit für das Foto fest. Der ISO-Wert bleibt der der Kamera, sofern du ihn unten nicht festlegst. Das Video pausiert, solange der Verschluss offen ist."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Größe und Bildwiederholrate auf den Standard zurücksetzen."
@@ -6066,6 +6099,9 @@ msgstr "Startet"
 
 msgid "Starting Telescope…"
 msgstr "Telescope wird gestartet…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Kamera des Smartphones wird gestartet..."
@@ -7657,9 +7693,6 @@ msgstr "Diese Kamera kann {what} für ein Foto nicht festlegen."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Diese Kamera kann diese Art von Foto nicht aufnehmen."
-
-msgid "This camera has no flash to use as a torch"
-msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Das Mikrofon dieser Kamera läuft nicht über Telescope. Wähle es stattdessen in der App, die die Kamera verwendet, als Mikrofon aus."

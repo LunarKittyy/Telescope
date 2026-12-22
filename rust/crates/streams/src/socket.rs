@@ -87,6 +87,10 @@ impl DeadlineSocket {
         Box::new(Stopper(self.stop.clone()))
     }
 
+    pub fn writer(&self) -> SocketWriter {
+        SocketWriter(self.stop.clone())
+    }
+
     pub fn read_until(&mut self, data: &mut [u8], deadline: Option<Instant>) -> io::Result<usize> {
         loop {
             self.check(deadline)?;
@@ -160,6 +164,39 @@ impl DeadlineSocket {
                 Err(error) => return Err(error),
             }
         }
+    }
+}
+
+/// How long a writer waits before it tries a full send buffer again.
+const FULL_WAIT: Duration = Duration::from_millis(5);
+
+/// Writes to a DeadlineSocket's connection from another thread while that one reads.
+pub struct SocketWriter(Arc<SocketStop>);
+
+impl SocketWriter {
+    /// A write that doesn't get through whole closes the connection: what follows would be read as the rest of it.
+    pub fn write_all(&self, mut data: &[u8], deadline: Instant) -> io::Result<()> {
+        while !data.is_empty() {
+            let error = match (&self.0.socket).write(data) {
+                Ok(0) => ErrorKind::WriteZero.into(),
+                Ok(count) => {
+                    data = &data[count..];
+                    continue;
+                }
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == ErrorKind::WouldBlock && !self.0.stopped.load(Ordering::Acquire) => {
+                    if Instant::now() < deadline {
+                        std::thread::sleep(FULL_WAIT);
+                        continue;
+                    }
+                    ErrorKind::TimedOut.into()
+                }
+                Err(error) => error,
+            };
+            self.0.stop();
+            return Err(error);
+        }
+        Ok(())
     }
 }
 

@@ -44,7 +44,23 @@ pub trait ControlClient: Send + Sync {
     fn state(&self) -> Result<Value, String>;
     /// Whether there's a microphone to bring over.
     fn has_audio(&self) -> bool;
+    /// send() only queues, so it's called in order on the caller's thread.
+    fn queues(&self) -> bool {
+        false
+    }
+    /// Tells `on_state` the state once the settings sent at the start are in it (with true) and after that each time it changes. Replaces the last one given.
+    fn watch(&self, _on_state: Box<dyn Fn(Value, bool) + Send + Sync>) {}
 }
+
+/// The key of a state that isn't from Telescope's own phone app: the controls that phone hasn't got, by name.
+pub const MISSING_CONTROLS: &str = "missing_controls";
+
+/// Every control such a state can list as missing. One that lists `lens` is no whole phone's: it has no `cameras` and the like.
+pub const CONTROLS: [&str; 12] = ["lens", "exposure", "brightness", "white_balance", "focus", "stabilization", "anti_flicker", "torch", "low_light",
+                                  "black_level_lock", "noise_reduction", "sharpening"];
+
+/// The key of its `ZoomSteps`, when the camera zooms by itself in steps.
+pub const OWN_ZOOM: &str = "own_zoom";
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
@@ -88,14 +104,6 @@ impl ZoomSteps {
     pub fn text(step: i32) -> String {
         format!("{:.1}×", Self::ratio(step))
     }
-}
-
-/// What a source's own camera can change while it streams, for the Camera card (Event::SourceControls).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CameraControls {
-    /// Whether there is a torch to switch, with whether it is on.
-    pub torch: Option<bool>,
-    pub zoom: Option<ZoomSteps>,
 }
 
 /// Whether an id from the settings file is a paired phone's. Only for ids whose source may not be there (yet): one that is says what it is (StreamSource::about).
@@ -158,6 +166,8 @@ pub trait StreamSource: Send + Sync {
     fn url(&self) -> String;
     /// On the host's thread, at Start: get ready, or show a banner and return false.
     fn prepare(&self, interactive: bool) -> bool;
+    /// The person stopped its stream, whose connection is still there.
+    fn stopped(&self) {}
     /// A fresh feed of its video, and what codec it's in.
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String>;
     /// open_feed, which `open.stop()` ends while it's still opening; a source that can't be stopped there just opens.

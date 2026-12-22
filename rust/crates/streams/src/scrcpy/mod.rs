@@ -30,7 +30,7 @@ use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{CameraControls, ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
 use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
@@ -264,6 +264,11 @@ impl State {
 
     fn plan(&self) -> Plan {
         plan(&self.picked(), self.known_cameras())
+    }
+
+    /// The picked camera, once the phone's cameras are known.
+    fn camera(&self) -> Option<&Camera> {
+        camera_for(self.picked().camera.as_deref().unwrap_or("back"), self.known_cameras())
     }
 
     fn name_of(&self, serial: &str) -> String {
@@ -527,13 +532,11 @@ impl Shared {
         })
     }
 
-    /// What the Camera card can change on the camera that streams or will.
-    fn controls(&self) -> CameraControls {
+    /// The camera that streams or will, as the Camera card shows it.
+    fn camera_state(&self) -> Value {
         let state = self.state();
-        let plan = state.plan();
-        let camera = camera_for(state.picked().camera.as_deref().unwrap_or("back"), state.known_cameras());
         let (torch, zoom) = self.live.state();
-        control::offered(camera, plan.facing, torch, zoom)
+        control::state(state.camera(), state.plan().facing, torch, zoom)
     }
 
     /// The picked phone's microphone, or what to say on the Microphone card.
@@ -614,8 +617,8 @@ impl ControlClient for ScrcpyControl {
             }
             Some("camera_zoom") => {
                 let Some(step) = body.get("step").and_then(Value::as_i64).and_then(|s| i32::try_from(s).ok()) else { return Ok(()) };
-                let Some(zoom) = self.0.controls().zoom else { return Ok(()) };
-                live.set_zoom(step, (zoom.min, zoom.max), body.get("order").and_then(Value::as_u64))
+                let Some(zoom) = control::zoom_steps(self.0.state().camera(), 0) else { return Ok(()) };
+                live.set_zoom(step, (zoom.min, zoom.max))
             }
             _ => Ok(()),
         }
@@ -627,6 +630,10 @@ impl ControlClient for ScrcpyControl {
 
     fn has_audio(&self) -> bool {
         false
+    }
+
+    fn queues(&self) -> bool {
+        true
     }
 }
 
@@ -705,7 +712,7 @@ pub struct ScrcpyPlugin {
     picked_here: bool,
     stopped: bool,
     /// What the Camera card was last told it can change.
-    announced: Option<CameraControls>,
+    announced: Value,
     /// Ends the listing threads' adb commands at shutdown.
     background: OpenStop,
 }
@@ -714,7 +721,7 @@ impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
         let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default(), live: control::Live::default() };
-        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: None, background: OpenStop::default() }
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: Value::Null, background: OpenStop::default() }
     }
 
     /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
@@ -834,8 +841,7 @@ impl ScrcpyPlugin {
     fn sizes(&self) -> Vec<(u32, u32)> {
         let state = self.shared.state();
         let picked = state.picked();
-        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
-        let mut sizes = camera.map(offered_sizes).unwrap_or_default();
+        let mut sizes = state.camera().map(offered_sizes).unwrap_or_default();
         if let Some(saved) = picked.size.filter(|s| !sizes.contains(s)) {
             sizes.push(saved);
         }
@@ -845,8 +851,7 @@ impl ScrcpyPlugin {
     fn rates(&self) -> Vec<u32> {
         let state = self.shared.state();
         let picked = state.picked();
-        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
-        let mut rates = camera.map(|c| c.fps.clone()).unwrap_or_default();
+        let mut rates = state.camera().map(|c| c.fps.clone()).unwrap_or_default();
         if rates.is_empty() {
             rates.push(picked.fps.unwrap_or(DEFAULT_FPS));
         }
@@ -903,10 +908,10 @@ impl ScrcpyPlugin {
         let props = self.props(Self::streaming(host));
         host.set_ui_props("card", &props);
         // The Camera card shows the torch and zoom of whatever the phone's camera can do
-        let controls = self.shared.controls();
-        if self.announced != Some(controls) {
-            self.announced = Some(controls);
-            host.emit(Event::SourceControls { source_id: SCRCPY_SOURCE.into(), controls: serde_json::to_value(controls).unwrap_or_default() });
+        let state = self.shared.camera_state();
+        if self.announced != state {
+            self.announced = state.clone();
+            host.emit(Event::StreamState { source_id: SCRCPY_SOURCE.into(), state });
         }
     }
 

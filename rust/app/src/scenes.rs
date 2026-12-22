@@ -1372,6 +1372,17 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 600.0)
     }));
+    // A phone that lists its microphones, which LensLink's does
+    scenes.push(Scene::new("mic-inputs", || Setup {
+        page: Page::Card { plugin: "microphone".into() },
+        then: Some(Box::new(|w| {
+            start_stream(w, "phone-1", None);
+            let mics = json!([{"id": "auto", "name": "Automatic"}, {"id": "builtin:1", "name": "Back"}, {"id": "builtin:2", "name": "Front"}]);
+            let state = json!({"cameras": [], "mics": mics, "mic": "builtin:1"});
+            w.emit(telescope_core::Event::PhonePolled { source_id: "phone-1".into(), session: 1, shown: true, state });
+        })),
+        ..Setup::window(Some(services(quiet())), mic_config(), CARD_WIDTH, 600.0)
+    }));
     scenes.push(Scene::new("mic-no-rnnoise", || Setup {
         page: Page::Card { plugin: "microphone".into() },
         ..Setup::window(Some(services_with(quiet(), Changes { no_rnnoise: true, ..Changes::default() })), mic_config(), CARD_WIDTH, 400.0)
@@ -1440,15 +1451,14 @@ pub fn all() -> Vec<Scene> {
             Setup {
                 page: Page::Card { plugin: "camera_control".into() },
                 then: Some(Box::new(move |w| {
-                    let controls = telescope_core::source::CameraControls {
-                        torch,
-                        zoom: Some(telescope_core::source::ZoomSteps { min: 0, max: 34, now: 11 }),
-                    };
+                    let missing: Vec<&str> = telescope_core::source::CONTROLS.into_iter().filter(|c| *c != "torch" || torch.is_none()).collect();
+                    let camera = json!({"missing_controls": missing, "torch": torch, "own_zoom": {"min": 0, "max": 34, "now": 11}});
                     let state = w.state.borrow_mut();
-                    state.bus.emit(telescope_core::Event::SourceControls { source_id: "scrcpy".into(), controls: serde_json::to_value(controls).unwrap() });
+                    state.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state: camera });
                     state.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
                     drop(state);
                     w.process();
+                    start_stream(w, "scrcpy", None);
                 })),
                 ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
             }

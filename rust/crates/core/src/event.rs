@@ -197,6 +197,9 @@ events! {
     "meter_point_picked" => MeterPointPicked { x: f32, y: f32 },
     /// The same point, 0..1 in the phone's own frame (transforms undone); camera control sends it.
     "meter_point" => MeterPoint { x: f32, y: f32 },
+    /// A spot picked on the preview, as shown, to set the white balance from; the host answers with WbPoint in the phone's frame.
+    "wb_point_picked" => WbPointPicked { x: f32, y: f32 },
+    "wb_point" => WbPoint { x: f32, y: f32 },
     /// Whether the current lens can meter on a point; said right after focus_point_available.
     "meter_point_available" => MeterPointAvailable { available: bool },
     /// A focus mode was picked by hand on the Camera card: "auto", "point" or "manual".
@@ -330,9 +333,6 @@ events! {
     "still_saved" => StillSaved { source_id: String, paths: Vec<String> },
     /// What a stream's own camera can take for a photo changed (a DSLR's mode dial turned, or its live view started or ended); phones say it in phone_state_updated.
     "still_caps_changed" => StillCapsChanged { source_id: String },
-    /// What a source's own camera lets the Camera card change (its torch and zoom) is this now, as a `CameraControls`; empty when it has none.
-    /// Its plugin sends it whenever it changes. The card follows it for the stream it shows.
-    "source_controls" => SourceControls { source_id: String, controls: Value },
     /// A stream fell behind its frame rate, or caught up again; only the shown one is measured.
     "stream_behind" => StreamBehind { source_id: String, behind: bool },
     /// A stream's decoded frames changed size (a rotated phone, a Browser camera turning), whichever kind of source it is.

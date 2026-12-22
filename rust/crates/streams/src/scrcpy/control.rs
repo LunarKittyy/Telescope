@@ -4,17 +4,14 @@
 use super::protocol::{Camera, Facing};
 use std::io::Write;
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
-use telescope_core::source::{CameraControls, ZoomSteps};
+use serde_json::{json, Value};
+use telescope_core::source::{ZoomSteps, CONTROLS, MISSING_CONTROLS, OWN_ZOOM};
 
 /// The message types of scrcpy's control protocol (server 4.0 and newer).
 const TYPE_TORCH: u8 = 18;
 const TYPE_ZOOM_IN: u8 = 19;
 const TYPE_ZOOM_OUT: u8 = 20;
-/// A phone that stopped listening can't leave the card waiting for longer than this.
-const WRITE_TIME: Duration = Duration::from_secs(2);
 
 /// Turns the torch on or off: the type, then one byte.
 pub fn torch_message(on: bool) -> [u8; 2] {
@@ -32,12 +29,16 @@ pub fn has_torch(camera: Option<&Camera>, facing: Facing) -> bool {
     camera.map_or(facing, |c| c.facing) != Facing::Front
 }
 
-/// What the Camera card offers for this camera, given where the torch and zoom are.
-pub fn offered(camera: Option<&Camera>, facing: Facing, torch: bool, zoom: i32) -> CameraControls {
-    CameraControls {
-        torch: has_torch(camera, facing).then_some(torch),
-        zoom: camera.and_then(|c| c.zoom).and_then(|(low, high)| ZoomSteps::of_range(low, high, zoom)),
-    }
+/// The steps this camera zooms in, None when it doesn't.
+pub fn zoom_steps(camera: Option<&Camera>, now: i32) -> Option<ZoomSteps> {
+    camera?.zoom.and_then(|(low, high)| ZoomSteps::of_range(low, high, now))
+}
+
+/// The state the Camera card shows for this camera, given where the torch and zoom are: every other control is missing.
+pub fn state(camera: Option<&Camera>, facing: Facing, torch: bool, zoom: i32) -> Value {
+    let has_torch = has_torch(camera, facing);
+    let missing: Vec<&str> = CONTROLS.into_iter().filter(|c| *c != "torch" || !has_torch).collect();
+    json!({MISSING_CONTROLS: missing, "torch": has_torch && torch, OWN_ZOOM: zoom_steps(camera, zoom)})
 }
 
 #[derive(Default)]
@@ -53,8 +54,6 @@ struct Inner {
 #[derive(Default)]
 pub struct Live {
     inner: Mutex<Inner>,
-    /// The newest zoom order seen. One that arrives after a later one is out of date.
-    order: AtomicU64,
 }
 
 impl Live {
@@ -68,14 +67,13 @@ impl Live {
         if inner.camera.as_deref() != camera {
             inner.camera = camera.map(Into::into);
             (inner.torch, inner.zoom) = (false, 0);
-            self.order.store(0, Ordering::SeqCst);
         }
     }
 
     /// The socket of the server that just started, which holds what the start asked for.
     pub fn attach(&self, socket: TcpStream) {
-        let _ = socket.set_write_timeout(Some(WRITE_TIME));
-        self.inner().socket = Some(socket);
+        // The card's orders come on the window's thread, so a phone that stopped listening loses them rather than hold it up
+        self.inner().socket = socket.set_nonblocking(true).is_ok().then_some(socket);
     }
 
     pub fn detach(&self) {
@@ -107,13 +105,8 @@ impl Live {
         Self::write(&mut inner, &torch_message(on))
     }
 
-    /// Moves the zoom to a step within the camera's range. `order` numbers the card's orders and an old one is dropped.
-    pub fn set_zoom(&self, target: i32, range: (i32, i32), order: Option<u64>) -> Result<(), String> {
-        if let Some(order) = order {
-            if self.order.fetch_max(order, Ordering::SeqCst) > order {
-                return Ok(());
-            }
-        }
+    /// Moves the zoom to a step within the camera's range.
+    pub fn set_zoom(&self, target: i32, range: (i32, i32)) -> Result<(), String> {
         let mut inner = self.inner();
         let target = target.clamp(range.0, range.1);
         let messages = zoom_messages(inner.zoom, target);

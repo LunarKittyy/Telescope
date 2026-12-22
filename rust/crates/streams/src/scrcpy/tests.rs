@@ -582,20 +582,22 @@ fn the_card_is_offered_the_zoom_and_torch_the_camera_has() {
     let (back, front) = (&cameras[0], &cameras[1]);
     assert_eq!(back.zoom, Some((1.0, 8.0)));
     assert_eq!(front.zoom, Some((1.0, 4.0)));
-    let back_controls = control::offered(Some(back), Facing::Back, true, 5);
-    assert_eq!(back_controls.torch, Some(true));
-    assert_eq!(back_controls.zoom.map(|z| (z.min, z.max, z.now)), Some((0, 34, 5)));
+    let has_torch = |state: &Value| !state["missing_controls"].as_array().unwrap().contains(&json!("torch"));
+    let state = control::state(Some(back), Facing::Back, true, 5);
+    assert_eq!((has_torch(&state), &state["torch"], &state["own_zoom"]), (true, &json!(true), &json!({"min": 0, "max": 34, "now": 5})));
     // A front camera has no torch to offer, though it zooms
-    let front_controls = control::offered(Some(front), Facing::Front, false, 0);
-    assert_eq!((front_controls.torch, front_controls.zoom.map(|z| z.max)), (None, Some(22)));
+    let state = control::state(Some(front), Facing::Front, false, 0);
+    assert_eq!((has_torch(&state), &state["own_zoom"]["max"]), (false, &json!(22)));
     // Before the phone's cameras are known only the torch of a back camera is there
-    assert_eq!(control::offered(None, Facing::Back, false, 0), CameraControls { torch: Some(false), zoom: None });
-    assert_eq!(control::offered(None, Facing::Front, false, 0), CameraControls::default());
+    for (facing, torch) in [(Facing::Back, true), (Facing::Front, false)] {
+        let state = control::state(None, facing, false, 0);
+        assert_eq!((has_torch(&state), &state["own_zoom"]), (torch, &Value::Null));
+    }
     // A camera that says nothing about its zoom or can't zoom has none
     let flat = Camera { zoom: Some((1.0, 1.0)), ..back.clone() };
-    assert_eq!(control::offered(Some(&flat), Facing::Back, false, 0).zoom, None);
+    assert_eq!(control::zoom_steps(Some(&flat), 0), None);
     let silent = Camera { zoom: None, ..back.clone() };
-    assert_eq!(control::offered(Some(&silent), Facing::Back, false, 0).zoom, None);
+    assert_eq!(control::zoom_steps(Some(&silent), 0), None);
 }
 
 #[test]
@@ -613,7 +615,7 @@ fn a_run_asks_the_server_for_the_torch_and_zoom_it_already_has() {
     let live = control::Live::default();
     live.for_camera(Some("0"));
     assert!(live.start_options().is_empty());
-    live.set_zoom(16, (0, 34), None).unwrap();
+    live.set_zoom(16, (0, 34)).unwrap();
     live.set_torch(true).unwrap();
     assert_eq!(live.start_options(), ["camera_torch=true", "camera_zoom=2.6379"]);
     // The same camera again keeps them. Another one starts clean
@@ -633,10 +635,8 @@ fn the_cards_orders_reach_the_running_camera_in_order() {
     let (_video, mut control) = server.join().unwrap();
     feed.read().unwrap();
     live.set_torch(true).unwrap();
-    live.set_zoom(3, (-5, 20), Some(2)).unwrap();
-    // An order that comes after a later one is out of date
-    live.set_zoom(9, (-5, 20), Some(1)).unwrap();
-    live.set_zoom(-9, (-5, 20), Some(3)).unwrap();
+    live.set_zoom(3, (-5, 20)).unwrap();
+    live.set_zoom(-9, (-5, 20)).unwrap();
     live.set_torch(false).unwrap();
     let expected = [&[18, 1][..], &[19, 19, 19], &[20; 8], &[18, 0]].concat();
     let mut got = vec![0; expected.len()];
@@ -655,10 +655,10 @@ fn the_camera_card_orders_go_through_the_source() {
     plugin.shared.state().device = Some("cable".into());
     let client = ScrcpySource(plugin.shared.clone()).control_client().unwrap();
     client.send(&json!({"action": "torch", "value": "1"})).unwrap();
-    client.send(&json!({"action": "camera_zoom", "step": 4, "order": 1})).unwrap();
+    client.send(&json!({"action": "camera_zoom", "step": 4})).unwrap();
     assert_eq!(plugin.shared.live.state(), (true, 4));
     // Past the camera's range, or an action it doesn't know, changes nothing there
-    client.send(&json!({"action": "camera_zoom", "step": 99, "order": 2})).unwrap();
+    client.send(&json!({"action": "camera_zoom", "step": 99})).unwrap();
     client.send(&json!({"action": "focus_distance", "value": 3})).unwrap();
     assert_eq!(plugin.shared.live.state(), (true, 34));
     client.send(&json!({"action": "torch", "value": "0"})).unwrap();

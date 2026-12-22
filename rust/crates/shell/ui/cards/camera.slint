@@ -1,6 +1,6 @@
 // The Camera card, built from ui-kit's widgets: an icon rail, then one column of controls.
 
-import { Theme, Icons, Icon, Tip, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Tip, Button, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
 
 // One lens as the phone says it: the kit's tile is the card's own struct
 export { LensTile as Lens }
@@ -18,7 +18,6 @@ export struct SourceZoom {
     max: int,
     value: int,
     text: string,
-    enabled: bool,
     tip: string,
 }
 
@@ -27,11 +26,6 @@ export component CameraCard inherits Card {
     idle: !active;
     // A source that isn't a phone is picked: the card has nothing to do then
     in property <bool> phone-only-hidden;
-    // A source's own camera is picked: only what it can do shows, its torch and zoom
-    in property <bool> source-only;
-    in property <SourceZoom> source-zoom;
-    // The camera has a torch to show
-    in property <bool> source-torch;
     in property <[LensTile]> lenses;
     in property <[string]> lens-names;
     in property <int> current-lens: -1;
@@ -41,6 +35,34 @@ export component CameraCard inherits Card {
     in property <[string]> exposure-tips;
     in property <[string]> wb-tips;
     in property <[string]> focus-tips;
+    // What the phone has of the controls below: one with another app than ours lacks some
+    in property <bool> has-lens: true;
+    in property <bool> has-exposure: true;
+    in property <bool> has-brightness: true;
+    in property <bool> has-white-balance: true;
+    in property <bool> has-focus: true;
+    in property <bool> has-stabilization: true;
+    in property <bool> has-low-light: true;
+    in property <bool> has-black-level-lock: true;
+    in property <bool> has-torch: true;
+    in property <bool> has-noise-reduction: true;
+    in property <bool> has-sharpening: true;
+    in property <bool> has-anti-flicker;
+    // The camera zooms by itself, where the phone's zoom is on the Transforms card
+    in property <bool> has-zoom;
+    in property <SourceZoom> zoom;
+    callback zoom-moved(float);
+    // The white balance can be set from a spot in the picture
+    in property <bool> has-wb-point;
+    callback wb-point-clicked;
+    // ISO and shutter can each be set with the other on auto
+    in property <bool> exposure-halves;
+    // Stabilisation has modes, so it's a row of its own and not a tile
+    in property <bool> stabilization-modes;
+    in property <int> stabilization-mode: -1;
+    in property <int> anti-flicker: -1;
+    callback stabilization-picked(int);
+    callback anti-flicker-picked(int);
     in property <string> lens-placeholder;
     // What the lens can do, quietly in the header ("Full manual control"), with the details for a tooltip
     in property <string> info;
@@ -117,7 +139,6 @@ export component CameraCard inherits Card {
     callback low-light-toggled(bool);
     callback bll-toggled(bool);
     callback torch-toggled(bool);
-    callback zoom-moved(float);
     callback nr-picked(int);
     callback edge-picked(int);
     in property <bool> reset-shown;
@@ -129,404 +150,459 @@ export component CameraCard inherits Card {
     // dim_until_paired: faded and disabled until there's a phone
     enabled: active;
     visible: !phone-only-hidden;
-    has-reset: !source-only;
+    has-reset: has-lens;
     reset-lit: reset-shown;
     reset-label: @tr("Reset");
     reset-detail: @tr("Set every camera setting except the lens back to default.");
     reset => { root.reset-clicked(); }
 
-    // The torch and zoom of a source's own camera, where the phone's rows would be
-    Unfolding {
-        open: source-only;
-        lead: 0px;
-        RailRow {
-            icon: Icons.zoom;
-            label: @tr("Zoom");
-            tip-detail: source-zoom.tip;
-            hue: root.hue;
-            enabled: active && source-zoom.enabled;
-            changed: source-zoom.value != 0;
-            Slider {
-                label: @tr("Zoom");
-                hue: root.hue;
-                enabled: active && source-zoom.enabled;
-                minimum: source-zoom.min;
-                maximum: source-zoom.max;
-                step: 1;
-                value: source-zoom.value;
-                readout: source-zoom.text;
-                tip: @tr("Zoom");
-                tip-detail: source-zoom.tip;
-                moved(v) => { zoom-moved(v); }
-            }
-        }
-        if source-torch: RailRow {
-            icon: Icons.sliders;
-            label: @tr("Image");
-            hue: root.hue;
-            enabled: active;
-            changed: torch.checked;
-            HorizontalLayout {
-                spacing: Theme.gap;
-                ToggleTile {
-                    icon: Icons.torch;
-                    text: @tr("Torch");
-                    tip: @tr("Torch");
-                    tip-detail: torch.tip;
-                    hue: root.hue;
-                    enabled: active && torch.enabled;
-                    checked: torch.checked;
-                    toggled(on) => { torch-toggled(on); }
-                }
-                Rectangle { }
-            }
-        }
-    }
-    Unfolding {
-        open: !source-only;
-        lead: 0px;
+    UnfoldGroup {
         // The lens tiles: dim ones before the phone has told its lenses, and the row reflows with motion when the real count arrives or changes. Up to five
         // tiles are the kit's LensRow; more than five lenses, or fewer columns than lenses, go in rows of a PictureSegmented (one outline that goes across and down).
-        RailRow {
-            has-icon: false;
-            Rectangle {
-                // The tiles' rows: one, or as many as the grid has
-                property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
-                property <int> rows: grid ? floor((lenses.length + max(1, lens-columns) - 1) / max(1, lens-columns)) : 1;
-                height: rows * Theme.u(27) + (rows - 1) * Theme.gap;
-                if !grid: LensRow {
-                    width: parent.width;
-                    label: @tr("Lens");
-                    lenses: root.lenses;
-                    placeholder: lens-placeholder;
-                    shortcut: "camera.lens";
-                    hue: root.hue;
-                    tile-height: Theme.u(27);
-                    current: current-lens;
-                    picked(i) => { lens-picked(i); }
-                }
-                if grid: lens-tiles := PictureSegmented {
-                    width: parent.width;
-                    label: @tr("Lens");
-                    items: lens-names;
-                    disabled: [false, false, false, false, false, false, false, false, false, false, false, false];
-                    tips: lens-names;
-                    shortcut: "camera.lens";
-                    columns: lens-columns;
-                    hue: root.hue;
-                    tile-height: Theme.u(27);
-                    current: current-lens;
-                    picked(i) => { lens-picked(i); }
-                    for lens[i] in lenses: Rectangle {
-                        x: lens-tiles.x-of(i);
-                        y: lens-tiles.y-of(i);
-                        width: lens-tiles.cell-width;
-                        height: lens-tiles.art-height;
-                        LensArt {
-                            lens: lens;
-                            hue: root.hue;
-                            on: lens-tiles.shown == i;
+        Unfolding {
+            open: has-lens;
+            lead: 0px;
+            RailRow {
+                has-icon: false;
+                Rectangle {
+                    // The tiles' rows: one, or as many as the grid has
+                    property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
+                    property <int> rows: grid ? floor((lenses.length + max(1, lens-columns) - 1) / max(1, lens-columns)) : 1;
+                    height: rows * Theme.u(27) + (rows - 1) * Theme.gap;
+                    if !grid: LensRow {
+                        width: parent.width;
+                        label: @tr("Lens");
+                        lenses: root.lenses;
+                        placeholder: lens-placeholder;
+                        shortcut: "camera.lens";
+                        hue: root.hue;
+                        tile-height: Theme.u(27);
+                        current: current-lens;
+                        picked(i) => { lens-picked(i); }
+                    }
+                    if grid: lens-tiles := PictureSegmented {
+                        width: parent.width;
+                        label: @tr("Lens");
+                        items: lens-names;
+                        disabled: [false, false, false, false, false, false, false, false, false, false, false, false];
+                        tips: lens-names;
+                        shortcut: "camera.lens";
+                        columns: lens-columns;
+                        hue: root.hue;
+                        tile-height: Theme.u(27);
+                        current: current-lens;
+                        picked(i) => { lens-picked(i); }
+                        for lens[i] in lenses: Rectangle {
+                            x: lens-tiles.x-of(i);
+                            y: lens-tiles.y-of(i);
+                            width: lens-tiles.cell-width;
+                            height: lens-tiles.art-height;
+                            LensArt {
+                                lens: lens;
+                                hue: root.hue;
+                                on: lens-tiles.shown == i;
+                            }
                         }
                     }
                 }
             }
         }
-
-        RailRow {
-            icon: Icons.exposure;
-            label: @tr("Exposure");
-            tip-detail: @tr("Let the phone pick the exposure or set ISO and shutter speed yourself.");
-            hue: root.hue;
-            enabled: active;
-            changed: exposure-mode != 0;
-            Segmented {
+        Unfolding {
+            open: has-zoom;
+            lead: has-lens ? Theme.gap : 0px;
+            RailRow {
+                icon: Icons.zoom;
+                label: @tr("Zoom");
+                tip-detail: zoom.tip;
                 hue: root.hue;
-                shortcut: "camera.exposure_mode";
-                label: @tr("Exposure");
-                items: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
-                disabled: [!active || exposure-disabled[0], !active || exposure-disabled[1]];
-                tips: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
-                tip-details: ["", exposure-tips[1]];
-                current: exposure-mode;
-                picked(i) => { exposure-picked(i); }
+                enabled: active;
+                changed: zoom.value != 0;
+                Slider {
+                    label: @tr("Zoom");
+                    hue: root.hue;
+                    enabled: active;
+                    minimum: zoom.min;
+                    maximum: zoom.max;
+                    step: 1;
+                    value: zoom.value;
+                    readout: zoom.text;
+                    tip: @tr("Zoom");
+                    tip-detail: zoom.tip;
+                    moved(v) => { zoom-moved(v); }
+                }
             }
         }
-        // Always there, dim in Auto and lit in Manual. One above the other: side by side a dial is too narrow to say 1/8000 or 12800 in full
-        RailRow {
-            icon: Icons.grain;
-            label: "ISO";
-            tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
-            hue: root.hue;
-            enabled: active && iso-enabled;
-            Dial {
-                shortcut: "camera.iso";
+        Unfolding {
+            open: has-exposure;
+            RailRow {
+                icon: Icons.exposure;
+                label: @tr("Exposure");
+                tip-detail: @tr("Let the phone pick the exposure or set ISO and shutter speed yourself.");
+                hue: root.hue;
+                enabled: active;
+                changed: exposure-mode != 0;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.exposure_mode";
+                    label: @tr("Exposure");
+                    items: exposure-halves ? [@tr("Auto"), @tr("Manual"), "ISO", @tr("Shutter")] : [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
+                    disabled: exposure-halves ? [!active, !active, !active, !active] : [!active || exposure-disabled[0], !active || exposure-disabled[1]];
+                    tips: exposure-halves ? [@tr("Auto"), @tr("Manual"), "ISO", @tr("Shutter")] : [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
+                    tip-details: exposure-halves ? ["", "", @tr("Set ISO yourself and let the phone pick the shutter speed."), @tr("Set the shutter speed yourself and let the phone pick ISO.")] : ["", exposure-tips[1]];
+                    current: exposure-mode;
+                    picked(i) => { exposure-picked(i); }
+                }
+            }
+            // Always there, dim in Auto and lit in Manual. One above the other: side by side a dial is too narrow to say 1/8000 or 12800 in full
+            RailRow {
+                icon: Icons.grain;
                 label: "ISO";
+                tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
                 hue: root.hue;
                 enabled: active && iso-enabled;
-                stops: iso-stops;
-                current: iso-index;
-                between: iso-between;
-                value-text: iso-text;
-                rejected: iso-rejected;
-                per-label: 3;
-                label-from: iso-label-from;
-                free: true;
-                tip: "ISO";
-                tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
-                moved(i) => { iso-picked(i); }
-                moved-between(i, off) => { iso-fine(i, off); }
-                typed(text) => { iso-typed(text); }
+                Dial {
+                    shortcut: "camera.iso";
+                    label: "ISO";
+                    hue: root.hue;
+                    enabled: active && iso-enabled;
+                    stops: iso-stops;
+                    current: iso-index;
+                    between: iso-between;
+                    value-text: iso-text;
+                    rejected: iso-rejected;
+                    per-label: 3;
+                    label-from: iso-label-from;
+                    free: true;
+                    tip: "ISO";
+                    tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                    moved(i) => { iso-picked(i); }
+                    moved-between(i, off) => { iso-fine(i, off); }
+                    typed(text) => { iso-typed(text); }
+                }
             }
-        }
-        RailRow {
-            icon: Icons.timer;
-            label: @tr("Shutter");
-            tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
-            hue: root.hue;
-            enabled: active && shutter-enabled;
-            Dial {
-                shortcut: "camera.shutter";
+            RailRow {
+                icon: Icons.timer;
                 label: @tr("Shutter");
+                tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
                 hue: root.hue;
                 enabled: active && shutter-enabled;
-                stops: shutter-stops;
-                current: shutter-index;
-                between: shutter-between;
-                value-text: shutter-text;
-                rejected: shutter-rejected;
-                per-label: 3;
-                label-from: shutter-label-from;
-                free: true;
-                tip: @tr("Shutter");
-                tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
-                moved(i) => { shutter-picked(i); }
-                moved-between(i, off) => { shutter-fine(i, off); }
-                typed(text) => { shutter-typed(text); }
+                Dial {
+                    shortcut: "camera.shutter";
+                    label: @tr("Shutter");
+                    hue: root.hue;
+                    enabled: active && shutter-enabled;
+                    stops: shutter-stops;
+                    current: shutter-index;
+                    between: shutter-between;
+                    value-text: shutter-text;
+                    rejected: shutter-rejected;
+                    per-label: 3;
+                    label-from: shutter-label-from;
+                    free: true;
+                    tip: @tr("Shutter");
+                    tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                    moved(i) => { shutter-picked(i); }
+                    moved-between(i, off) => { shutter-fine(i, off); }
+                    typed(text) => { shutter-typed(text); }
+                }
             }
         }
-        RailRow {
-            icon: Icons.sun;
-            label: @tr("Brightness");
-            tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
-            hue: root.hue;
-            enabled: active && ae-enabled;
-            changed: ae-comp != 0;
-            Slider {
-                shortcut: "camera.compensation";
+        Unfolding {
+            open: has-brightness;
+            RailRow {
+                icon: Icons.sun;
                 label: @tr("Brightness");
+                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
                 hue: root.hue;
                 enabled: active && ae-enabled;
-                minimum: ae-min;
-                maximum: ae-max;
-                step: 1;
-                value: ae-comp;
-                readout: ae-text;
-                typing: ae-text;
-                has-default: true;
-                default-value: 0;
-                tip: @tr("Brightness");
-                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
-                moved(v) => { ae-moved(v); }
-                typed(text) => { ae-typed(text); }
+                changed: ae-comp != 0;
+                Slider {
+                    shortcut: "camera.compensation";
+                    label: @tr("Brightness");
+                    hue: root.hue;
+                    enabled: active && ae-enabled;
+                    minimum: ae-min;
+                    maximum: ae-max;
+                    step: 1;
+                    value: ae-comp;
+                    readout: ae-text;
+                    typing: ae-text;
+                    has-default: true;
+                    default-value: 0;
+                    tip: @tr("Brightness");
+                    tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
+                    moved(v) => { ae-moved(v); }
+                    typed(text) => { ae-typed(text); }
+                }
             }
         }
-        RailRow {
-            icon: Icons.thermometer;
-            label: @tr("White balance");
-            tip-detail: @tr("Let the phone set the white balance or set it yourself.");
-            hue: root.hue;
-            enabled: active;
-            changed: wb-mode != 0 || kelvin != 5500 || tint != 0;
-            Segmented {
-                hue: root.hue;
-                shortcut: "camera.wb_mode";
+        Unfolding {
+            open: has-white-balance;
+            RailRow {
+                icon: Icons.thermometer;
                 label: @tr("White balance");
-                items: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
-                disabled: [!active || wb-disabled[0], !active || wb-disabled[1]];
-                tips: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
-                tip-details: ["", wb-tips[1]];
-                current: wb-mode;
-                picked(i) => { wb-picked(i); }
+                tip-detail: @tr("Let the phone set the white balance or set it yourself.");
+                hue: root.hue;
+                enabled: active;
+                changed: wb-mode != 0 || kelvin != 5500 || tint != 0;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.wb_mode";
+                    label: @tr("White balance");
+                    items: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
+                    disabled: [!active || wb-disabled[0], !active || wb-disabled[1]];
+                    tips: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
+                    tip-details: ["", wb-tips[1]];
+                    current: wb-mode;
+                    picked(i) => { wb-picked(i); }
+                }
+            }
+            // Two ordinary sliders: colour correction never snaps
+            RailRow {
+                has-icon: false;
+                enabled: active;
+                Slider {
+                    shortcut: "camera.temperature";
+                    label: @tr("Temperature");
+                    hue: root.hue;
+                    enabled: active && wb-enabled;
+                    fill: "temperature";
+                    minimum: 2000;
+                    maximum: 10000;
+                    step: 100;
+                    value: kelvin;
+                    readout: kelvin-text;
+                    has-default: true;
+                    default-value: 5500;
+                    tip: @tr("Temperature");
+                    tip-detail: wb-enabled ? @tr("Make colours warmer or cooler.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
+                    moved(v) => { kelvin-moved(v); }
+                }
+            }
+            RailRow {
+                has-icon: false;
+                enabled: active;
+                Slider {
+                    shortcut: "camera.tint";
+                    label: @tr("Tint");
+                    hue: root.hue;
+                    enabled: active && wb-enabled;
+                    fill: "tint";
+                    minimum: -150;
+                    maximum: 150;
+                    step: 1;
+                    value: tint;
+                    readout: tint-text;
+                    has-default: true;
+                    default-value: 0;
+                    tip: @tr("Tint");
+                    tip-detail: wb-enabled ? @tr("Shift colours towards green or magenta.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
+                    moved(v) => { tint-moved(v); }
+                }
+            }
+            if has-wb-point: RailRow {
+                has-icon: false;
+                enabled: active;
+                Button {
+                    text: @tr("Pick from the preview");
+                    tip: @tr("Pick from the preview");
+                    tip-detail: @tr("Click something white or grey in the picture and the white balance is set from it.");
+                    enabled: active;
+                    clicked => { root.wb-point-clicked(); }
+                }
             }
         }
-        // Two ordinary sliders: colour correction never snaps
-        RailRow {
-            has-icon: false;
-            enabled: active;
-            Slider {
-                shortcut: "camera.temperature";
-                label: @tr("Temperature");
-                hue: root.hue;
-                enabled: active && wb-enabled;
-                fill: "temperature";
-                minimum: 2000;
-                maximum: 10000;
-                step: 100;
-                value: kelvin;
-                readout: kelvin-text;
-                has-default: true;
-                default-value: 5500;
-                tip: @tr("Temperature");
-                tip-detail: wb-enabled ? @tr("Make colours warmer or cooler.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
-                moved(v) => { kelvin-moved(v); }
-            }
-        }
-        RailRow {
-            has-icon: false;
-            enabled: active;
-            Slider {
-                shortcut: "camera.tint";
-                label: @tr("Tint");
-                hue: root.hue;
-                enabled: active && wb-enabled;
-                fill: "tint";
-                minimum: -150;
-                maximum: 150;
-                step: 1;
-                value: tint;
-                readout: tint-text;
-                has-default: true;
-                default-value: 0;
-                tip: @tr("Tint");
-                tip-detail: wb-enabled ? @tr("Shift colours towards green or magenta.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
-                moved(v) => { tint-moved(v); }
-            }
-        }
-        RailRow {
-            icon: Icons.focus;
-            label: @tr("Focus");
-            tip-detail: @tr("Let the phone focus automatically, click the preview to focus on a point or set the distance yourself.");
-            hue: root.hue;
-            enabled: active;
-            changed: focus-mode != 0;
-            Segmented {
-                hue: root.hue;
-                shortcut: "camera.focus_mode";
+        Unfolding {
+            open: has-focus;
+            RailRow {
+                icon: Icons.focus;
                 label: @tr("Focus");
-                items: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
-                disabled: [!active || focus-disabled[0], !active || focus-disabled[1], !active || focus-disabled[2]];
-                tips: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
-                tip-details: ["", focus-tips[1], focus-tips[2]];
-                current: focus-mode;
-                picked(i) => { focus-picked(i); }
-            }
-        }
-        RailRow {
-            has-icon: false;
-            enabled: active;
-            Slider {
-                shortcut: "camera.focus";
-                label: @tr("Distance");
+                tip-detail: @tr("Let the phone focus automatically, click the preview to focus on a point or set the distance yourself.");
                 hue: root.hue;
-                enabled: active && focus-enabled;
-                minimum: 0;
-                maximum: 1000;
-                step: 1;
-                value: focus-pos;
-                readout: focus-text;
-                typing: focus-text;
-                tip: @tr("Distance");
-                tip-detail: focus-enabled ? @tr("How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer.") : focus-tips[2] != "" ? focus-tips[2] : @tr("Set Focus to Manual to use this");
-                moved(v) => { focus-moved(v); }
-                typed(text) => { focus-typed(text); }
-            }
-        }
-        RailRow {
-            icon: Icons.sliders;
-            label: @tr("Image");
-            hue: root.hue;
-            enabled: active;
-            changed: !ois.checked || low-light.checked || black-level-lock.checked || torch.checked;
-            VerticalLayout {
-                spacing: Theme.gap;
-                HorizontalLayout {
-                    spacing: Theme.gap;
-                    ToggleTile {
-                        icon: Icons.stabilize;
-                        shortcut: "camera.stabilization";
-                        text: @tr("Stabilisation");
-                        tip: @tr("Stabilisation");
-                        tip-detail: ois.tip;
-                        hue: root.hue;
-                        enabled: active && ois.enabled;
-                        checked: ois.checked;
-                        toggled(on) => { ois-toggled(on); }
-                    }
-                    ToggleTile {
-                        icon: Icons.moon;
-                        shortcut: "camera.low_light";
-                        text: @tr("Low light");
-                        tip: @tr("Low light");
-                        tip-detail: low-light.tip;
-                        hue: root.hue;
-                        enabled: active && low-light.enabled;
-                        checked: low-light.checked;
-                        toggled(on) => { low-light-toggled(on); }
-                    }
+                enabled: active;
+                changed: focus-mode != 0;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.focus_mode";
+                    label: @tr("Focus");
+                    items: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
+                    disabled: [!active || focus-disabled[0], !active || focus-disabled[1], !active || focus-disabled[2]];
+                    tips: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
+                    tip-details: ["", focus-tips[1], focus-tips[2]];
+                    current: focus-mode;
+                    picked(i) => { focus-picked(i); }
                 }
-                HorizontalLayout {
-                    spacing: Theme.gap;
-                    ToggleTile {
-                        icon: Icons.lock;
-                        shortcut: "camera.black_level_lock";
-                        text: @tr("Black level lock");
-                        tip: @tr("Black level lock");
-                        tip-detail: black-level-lock.tip;
-                        hue: root.hue;
-                        enabled: active && black-level-lock.enabled;
-                        checked: black-level-lock.checked;
-                        toggled(on) => { bll-toggled(on); }
-                    }
-                    ToggleTile {
-                        icon: Icons.torch;
-                        shortcut: "camera.torch";
-                        text: @tr("Torch");
-                        tip: @tr("Torch");
-                        tip-detail: torch.tip;
-                        hue: root.hue;
-                        enabled: active && torch.enabled;
-                        checked: torch.checked;
-                        toggled(on) => { torch-toggled(on); }
-                    }
+            }
+            RailRow {
+                has-icon: false;
+                enabled: active;
+                Slider {
+                    shortcut: "camera.focus";
+                    label: @tr("Distance");
+                    hue: root.hue;
+                    enabled: active && focus-enabled;
+                    minimum: 0;
+                    maximum: 1000;
+                    step: 1;
+                    value: focus-pos;
+                    readout: focus-text;
+                    typing: focus-text;
+                    tip: @tr("Distance");
+                    tip-detail: focus-enabled ? @tr("How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer.") : focus-tips[2] != "" ? focus-tips[2] : @tr("Set Focus to Manual to use this");
+                    moved(v) => { focus-moved(v); }
+                    typed(text) => { focus-typed(text); }
                 }
             }
         }
-        RailRow {
-            icon: Icons.grain;
-            label: @tr("Noise reduction");
-            tip-detail: @tr("Smooth out grain in the picture.");
-            hue: root.hue;
-            enabled: active;
-            changed: noise-reduction != 1;
-            Segmented {
+        Unfolding {
+            open: stabilization-modes && has-stabilization;
+            RailRow {
+                icon: Icons.stabilize;
+                label: @tr("Stabilisation");
+                tip-detail: @tr("Reduce shake. Cinematic is smoother but crops the picture more.");
                 hue: root.hue;
-                shortcut: "camera.noise_reduction";
+                enabled: active;
+                changed: stabilization-mode != 1;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.stabilization";
+                    label: @tr("Stabilisation");
+                    items: [@tr("Off"), @tr("Standard"), @tr("Cinematic")];
+                    disabled: [!active, !active, !active];
+                    tips: [@tr("Off"), @tr("Standard"), @tr("Cinematic")];
+                    current: stabilization-mode;
+                    picked(i) => { stabilization-picked(i); }
+                }
+            }
+        }
+        Unfolding {
+            open: has-anti-flicker;
+            RailRow {
+                icon: Icons.bolt;
+                label: @tr("Anti-flicker");
+                tip-detail: @tr("Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic.");
+                hue: root.hue;
+                enabled: active;
+                changed: anti-flicker != 0;
+                Segmented {
+                    hue: root.hue;
+                    label: @tr("Anti-flicker");
+                    items: [@tr("Auto"), @tr("50 Hz"), @tr("60 Hz")];
+                    disabled: [!active, !active, !active];
+                    tips: [@tr("Auto"), @tr("50 Hz"), @tr("60 Hz")];
+                    current: anti-flicker;
+                    picked(i) => { anti-flicker-picked(i); }
+                }
+            }
+        }
+        Unfolding {
+            open: has-torch || !stabilization-modes;
+            lead: has-lens || has-zoom ? Theme.gap : 0px;
+            RailRow {
+                icon: Icons.sliders;
+                label: @tr("Image");
+                hue: root.hue;
+                enabled: active;
+                changed: (!stabilization-modes && !ois.checked) || (has-low-light && low-light.checked) || (has-black-level-lock && black-level-lock.checked) || (has-torch && torch.checked);
+                VerticalLayout {
+                    spacing: Theme.gap;
+                    if !stabilization-modes: HorizontalLayout {
+                        spacing: Theme.gap;
+                        ToggleTile {
+                            icon: Icons.stabilize;
+                            shortcut: "camera.stabilization";
+                            text: @tr("Stabilisation");
+                            tip: @tr("Stabilisation");
+                            tip-detail: ois.tip;
+                            hue: root.hue;
+                            enabled: active && ois.enabled;
+                            checked: ois.checked;
+                            toggled(on) => { ois-toggled(on); }
+                        }
+                        ToggleTile {
+                            icon: Icons.moon;
+                            shortcut: "camera.low_light";
+                            text: @tr("Low light");
+                            tip: @tr("Low light");
+                            tip-detail: low-light.tip;
+                            hue: root.hue;
+                            enabled: active && low-light.enabled;
+                            checked: low-light.checked;
+                            toggled(on) => { low-light-toggled(on); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        if has-black-level-lock: ToggleTile {
+                            icon: Icons.lock;
+                            shortcut: "camera.black_level_lock";
+                            text: @tr("Black level lock");
+                            tip: @tr("Black level lock");
+                            tip-detail: black-level-lock.tip;
+                            hue: root.hue;
+                            enabled: active && black-level-lock.enabled;
+                            checked: black-level-lock.checked;
+                            toggled(on) => { bll-toggled(on); }
+                        }
+                        if has-torch: ToggleTile {
+                            icon: Icons.torch;
+                            shortcut: "camera.torch";
+                            text: @tr("Torch");
+                            tip: @tr("Torch");
+                            tip-detail: torch.tip;
+                            hue: root.hue;
+                            enabled: active && torch.enabled;
+                            checked: torch.checked;
+                            toggled(on) => { torch-toggled(on); }
+                        }
+                        // Alone it keeps the width of half a row
+                        if !has-black-level-lock: Rectangle { }
+                    }
+                }
+            }
+        }
+        Unfolding {
+            open: has-noise-reduction;
+            RailRow {
+                icon: Icons.grain;
                 label: @tr("Noise reduction");
-                items: mode-names;
-                disabled: [!active, !active, !active];
-                tips: mode-names;
-                tip-details: noise-tip-details;
-                current: noise-reduction;
-                picked(i) => { nr-picked(i); }
+                tip-detail: @tr("Smooth out grain in the picture.");
+                hue: root.hue;
+                enabled: active;
+                changed: noise-reduction != 1;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.noise_reduction";
+                    label: @tr("Noise reduction");
+                    items: mode-names;
+                    disabled: [!active, !active, !active];
+                    tips: mode-names;
+                    tip-details: noise-tip-details;
+                    current: noise-reduction;
+                    picked(i) => { nr-picked(i); }
+                }
             }
         }
-        RailRow {
-            icon: Icons.sharpen;
-            label: @tr("Sharpening");
-            tip-detail: @tr("Make edges look crisper.");
-            hue: root.hue;
-            enabled: active;
-            changed: sharpening != 1;
-            Segmented {
-                hue: root.hue;
-                shortcut: "camera.sharpening";
+        Unfolding {
+            open: has-sharpening;
+            RailRow {
+                icon: Icons.sharpen;
                 label: @tr("Sharpening");
-                items: mode-names;
-                disabled: [!active, !active, !active];
-                tips: mode-names;
-                tip-details: sharpening-tip-details;
-                current: sharpening;
-                picked(i) => { edge-picked(i); }
+                tip-detail: @tr("Make edges look crisper.");
+                hue: root.hue;
+                enabled: active;
+                changed: sharpening != 1;
+                Segmented {
+                    hue: root.hue;
+                    shortcut: "camera.sharpening";
+                    label: @tr("Sharpening");
+                    items: mode-names;
+                    disabled: [!active, !active, !active];
+                    tips: mode-names;
+                    tip-details: sharpening-tip-details;
+                    current: sharpening;
+                    picked(i) => { edge-picked(i); }
+                }
             }
         }
     }

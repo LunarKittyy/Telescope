@@ -565,6 +565,9 @@ msgstr "Фонова картинка"
 msgid "Backlight compensation"
 msgstr "Компенсація контрового світла"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Перемикання балансувальника"
 
@@ -1026,6 +1029,9 @@ msgstr "Допуск хромакею"
 msgid "Cinema tools"
 msgstr "Кіноінструменти"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Чіткість"
 
@@ -1071,6 +1077,12 @@ msgstr "Клацніть точку на зображенні. Esc скасов�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Клацніть одну людину в попередньому перегляді, і Автокадрування стежитиме лише за нею, а не за всіма в кадрі."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Клацніть людину в попередньому перегляді, за якою стежити. Esc скасовує."
@@ -2609,6 +2621,9 @@ msgstr "На скільки ступенів змінюється під час 
 msgid "How much data per second reaches this computer."
 msgstr "Скільки даних за секунду надходить на цей комп'ютер."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "На скільки змінюється значення під час кожного натискання"
 
@@ -3361,6 +3376,9 @@ msgstr "Узгодити"
 msgid "Match failed"
 msgstr "Не вдалося узгодити"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Узгодьте з частотою електромережі, щоб світло не мерехтіло й не було смуг."
 
@@ -3375,6 +3393,9 @@ msgstr "Макс. підсилення"
 
 msgid "Max zoom"
 msgstr "Макс. масштаб"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Максимальне підсилення мікрофона та лімітер."
@@ -4301,6 +4322,9 @@ msgstr "Камера телефону: увімк."
 msgid "Phone mic"
 msgstr "Мікрофон телефону"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Мікрофон телефону"
 
@@ -4792,6 +4816,9 @@ msgstr "Зменшити шум без зниження частоти кадр�
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Зменшити тремтіння за допомогою оптичної стабілізації в об'єктиві."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Зменшений"
@@ -5364,6 +5391,9 @@ msgstr "Щоб скористатися цим, переведіть «Експ�
 msgid "Set Focus to Manual to use this"
 msgstr "Щоб скористатися цим, переведіть «Фокус» у ручний режим"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Щоб скористатися цим, переведіть «Баланс білого» в ручний режим"
 
@@ -5462,6 +5492,9 @@ msgstr "Задати витримку для знімка."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Задати витримку для знімка. ISO залишається з камери, доки ви не задасте його нижче. Відео ставиться на паузу, поки затвор відкритий."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Скинути розмір і частоту кадрів до значень за замовчуванням."
@@ -6080,6 +6113,9 @@ msgstr "Запуск"
 
 msgid "Starting Telescope…"
 msgstr "Запуск Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Запуск камери телефону..."
@@ -7675,9 +7711,6 @@ msgstr "Ця камера не може задати {what} для одного 
 
 msgid "This camera can't take that kind of photo."
 msgstr "Ця камера не може робити такі фотографії."
-
-msgid "This camera has no flash to use as a torch"
-msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Мікрофон цієї камери не проходить через Telescope. Натомість виберіть його як мікрофон у програмі, яка використовує камеру."

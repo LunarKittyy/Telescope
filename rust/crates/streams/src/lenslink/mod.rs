@@ -1,6 +1,8 @@
 pub mod discovery;
+mod control;
 mod feed;
 mod protocol;
+mod state;
 
 use crate::added::Added;
 use crate::mic::{self, Kind, Mics};
@@ -9,6 +11,7 @@ use crate::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -113,17 +116,22 @@ pub struct LensLinkPlugin {
     discover: bool,
     /// Each source's phone mic.
     mics: Mics,
+    /// Each source's camera controls, which outlive a source offered again.
+    controls: Mutex<BTreeMap<String, Arc<control::Control>>>,
     /// The phones on USB cables.
     cable: Cabled,
     watch_usb: bool,
+    /// The source whose picture is in Telescope's own virtual camera, and whether an app is using that.
+    in_camera: String,
+    watched: bool,
 }
 
 impl LensLinkPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(dev: Option<Target>) -> Self {
         Self {
-            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: Mics::default(),
-            cable: Cabled::new(KIND, Cables::default()), watch_usb: true,
+            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: Mics::default(), controls: Mutex::default(),
+            cable: Cabled::new(KIND, Cables::default()), watch_usb: true, in_camera: String::new(), watched: false,
         }
     }
 
@@ -159,8 +167,14 @@ impl LensLinkPlugin {
         Arc::new(self.mics.clone())
     }
 
+    fn control_of(&self, source_id: &str) -> Arc<control::Control> {
+        locked(&self.controls).entry(source_id.into()).or_default().clone()
+    }
+
     fn source(&self, saved: &Saved) -> Arc<LensLinkSource> {
-        Arc::new(LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, mic_kind(saved.cabled())), self.cable.cables.daemon().clone()))
+        let control = self.control_of(&saved.id);
+        let source = LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, mic_kind(saved.cabled())), self.cable.cables.daemon().clone());
+        Arc::new(LensLinkSource { control, ..source })
     }
 
     /// Where a saved Wi-Fi phone is now: what it announces, else where it was.
@@ -210,6 +224,13 @@ impl LensLinkPlugin {
             .collect()
     }
 
+    /// The on-air light of the phone an app is watching.
+    fn light_up(&self) {
+        for (source_id, control) in locked(&self.controls).iter() {
+            control.set_on_air(self.watched && *source_id == self.in_camera);
+        }
+    }
+
     fn announce(&mut self, host: &mut dyn Host) {
         // Phone names and udids stay out of Copy diagnostics
         let mut names: Vec<String> = self.added.saved.iter().map(|s| s.announced.clone()).chain(locked(&self.seen).iter().map(|f| f.name.clone())).collect();
@@ -226,7 +247,8 @@ impl LensLinkPlugin {
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
         if let Some(target) = self.added.dev {
-            host.add_stream_source(Arc::new(LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, mic_kind(target == Target::Usb)))));
+            let control = self.control_of(SOURCE_ID);
+            host.add_stream_source(Arc::new(LensLinkSource { control, ..LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, mic_kind(target == Target::Usb))) }));
         }
         for saved in &self.added.saved {
             host.add_stream_source(self.source(saved));
@@ -278,6 +300,7 @@ impl LensLinkPlugin {
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
             self.mics.remove(source_id);
+            locked(&self.controls).remove(source_id);
             self.cable.forget(host, source_id);
             self.announce(host);
         }
@@ -366,11 +389,21 @@ impl Plugin for LensLinkPlugin {
             Event::SourceAddressEntered { kind, address, .. } if kind == KIND => self.add_typed(host, address),
             Event::FoundSourceAdded { source_id } => self.add_found(host, source_id),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
+            Event::CameraOpened { source_id, slot: 0, .. } => {
+                self.in_camera = source_id.clone();
+                self.light_up();
+            }
+            Event::CameraWatched { watched } => {
+                self.watched = *watched;
+                self.light_up();
+            }
             _ => {}
         }
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        self.watched = false;
+        self.light_up();
         self.watching = None;
         self.cable.stop(host);
         self.added.withdraw(host);
@@ -387,6 +420,7 @@ struct LensLinkSource {
     announced: String,
     seen: Seen,
     mic: Arc<mic::Mic>,
+    control: Arc<control::Control>,
     /// What reaches the phone over its cable.
     usb: usbmux::Daemon,
     /// The phone the last open went to over the network.
@@ -414,7 +448,7 @@ impl LensLinkSource {
             Target::Discover | Target::Usb => None,
         };
         Self {
-            id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, usb: usbmux::Daemon::system(),
+            id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, control: Arc::default(), usb: usbmux::Daemon::system(),
             address: Mutex::new(address), problem: Mutex::new(String::new()), rate: Default::default(),
         }
     }
@@ -506,7 +540,12 @@ impl StreamSource for LensLinkSource {
     }
 
     fn prepare(&self, _interactive: bool) -> bool {
+        self.control.begin();
         true
+    }
+
+    fn stopped(&self) {
+        self.control.stop_camera();
     }
 
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
@@ -516,7 +555,8 @@ impl StreamSource for LensLinkSource {
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
         let opened = self.connect(open, &mut problem).and_then(|(socket, guessed)| {
-            feed::LensLinkFeed::open(socket, open, &self.mic, guessed.then_some(self.announced.as_str()))
+            let expected = guessed.then_some(self.announced.as_str());
+            feed::LensLinkFeed::open(socket, open, &self.mic, &self.control, self.target == Target::Usb, expected)
         });
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
@@ -531,7 +571,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
+        Some(Box::new(control::Client(self.control.clone())))
     }
 
     fn fps(&self) -> u32 {
@@ -553,6 +593,8 @@ impl StreamSource for LensLinkSource {
 
 #[cfg(test)]
 mod cable_tests;
+#[cfg(test)]
+mod control_tests;
 #[cfg(test)]
 mod fake_phone_tests;
 #[cfg(test)]

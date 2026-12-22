@@ -563,6 +563,9 @@ msgstr "배경 사진"
 msgid "Backlight compensation"
 msgstr "역광 보정"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "밸런서 전환 횟수"
 
@@ -1024,6 +1027,9 @@ msgstr "크로마키 허용 오차"
 msgid "Cinema tools"
 msgstr "시네마 도구"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "명료도"
 
@@ -1069,6 +1075,12 @@ msgstr "화면에서 원하는 지점을 클릭하세요. Esc를 누르면 취�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "미리보기에서 한 사람을 클릭하면, 자동 프레이밍은 그 사람만 따라가고 화면의 다른 사람은 따라가지 않아요."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "미리보기에서 따라갈 사람을 클릭하세요. Esc를 누르면 취소돼요."
@@ -2603,6 +2615,9 @@ msgstr "한 번 누를 때마다 이동할 스톱 수"
 msgid "How much data per second reaches this computer."
 msgstr "초당 이 컴퓨터에 도달하는 데이터 양이에요."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "한 번 누를 때마다 변경되는 양"
 
@@ -3349,6 +3364,9 @@ msgstr "일치"
 msgid "Match failed"
 msgstr "일치 실패"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "조명의 깜빡임이나 줄무늬 현상을 방지하려면 전원 주파수를 맞추세요."
 
@@ -3363,6 +3381,9 @@ msgstr "최대 게인"
 
 msgid "Max zoom"
 msgstr "최대 줌"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "최대 마이크 게인 및 리미터예요."
@@ -4283,6 +4304,9 @@ msgstr "휴대폰 카메라: 켬"
 msgid "Phone mic"
 msgstr "휴대폰 마이크"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "휴대폰 마이크"
 
@@ -4774,6 +4798,9 @@ msgstr "프레임 레이트를 낮추지 않고 노이즈를 줄여요."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "렌즈의 광학 손떨림 보정으로 흔들림을 줄여요."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "줄임"
@@ -5340,6 +5367,9 @@ msgstr "사용하려면 노출을 수동으로 설정하세요"
 msgid "Set Focus to Manual to use this"
 msgstr "사용하려면 초점을 수동으로 설정하세요"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "사용하려면 화이트 밸런스를 수동으로 설정하세요"
 
@@ -5438,6 +5468,9 @@ msgstr "사진의 셔터 속도를 설정해요."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "사진의 셔터 속도를 설정해요. 아래에서 ISO를 설정하지 않으면 카메라 값을 써요. 셔터가 열려 있는 동안 영상은 일시 중지돼요."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "크기와 프레임 레이트를 기본값으로 되돌려요."
@@ -6052,6 +6085,9 @@ msgstr "시작 중"
 
 msgid "Starting Telescope…"
 msgstr "Telescope 시작 중…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "휴대폰 카메라 시작 중..."
@@ -7639,9 +7675,6 @@ msgstr "이 카메라는 사진 한 장에 {what}을(를) 설정할 수 없어�
 
 msgid "This camera can't take that kind of photo."
 msgstr "이 카메라로는 해당 유형의 사진을 촬영할 수 없어요."
-
-msgid "This camera has no flash to use as a torch"
-msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "이 카메라의 마이크는 Telescope를 거치지 않아요. 대신 카메라를 쓰는 앱에서 이 마이크를 직접 선택하세요."

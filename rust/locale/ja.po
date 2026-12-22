@@ -563,6 +563,9 @@ msgstr "背景画像"
 msgid "Backlight compensation"
 msgstr "逆光補正"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "バランサーの切り替え"
 
@@ -1024,6 +1027,9 @@ msgstr "クロマキー許容度"
 msgid "Cinema tools"
 msgstr "シネマ ツール"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "明瞭度"
 
@@ -1069,6 +1075,12 @@ msgstr "画像上のポイントをクリックしてください。Escでキャ
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "プレビューで1人をクリックすると、自動フレーミングはその人だけを追い、他の人は無視します。"
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "プレビューで追跡する人をクリックしてください。Escでキャンセルします。"
@@ -2603,6 +2615,9 @@ msgstr "1回押すごとに移動する段数"
 msgid "How much data per second reaches this computer."
 msgstr "1秒あたりにこのコンピューターに届くデータ量です。"
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "1回押すごとの変更量"
 
@@ -3349,6 +3364,9 @@ msgstr "マッチ"
 msgid "Match failed"
 msgstr "マッチ失敗"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "商用電源周波数に合わせて、照明のちらつきやバンディングを防ぎます。"
 
@@ -3363,6 +3381,9 @@ msgstr "最大ゲイン"
 
 msgid "Max zoom"
 msgstr "最大ズーム"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "マイクの最大ゲインとリミッターを設定します。"
@@ -4283,6 +4304,9 @@ msgstr "スマートフォン カメラ: オン"
 msgid "Phone mic"
 msgstr "スマートフォン マイク"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "スマートフォン マイク"
 
@@ -4774,6 +4798,9 @@ msgstr "フレームレートを下げずにノイズを低減します。"
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "レンズの光学式手ぶれ補正で揺れを軽減します。"
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "軽減"
@@ -5340,6 +5367,9 @@ msgstr "使用するには露出を手動に設定してください"
 msgid "Set Focus to Manual to use this"
 msgstr "使用するにはフォーカスを手動に設定してください"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "使用するにはホワイト バランスを手動に設定してください"
 
@@ -5438,6 +5468,9 @@ msgstr "この写真のシャッター速度を設定します。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "この写真のシャッター速度を設定します。ISOは、下で設定しない限りカメラの値を使います。シャッターが開いている間、映像は一時停止します。"
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "サイズとフレームレートをデフォルトに戻します。"
@@ -6052,6 +6085,9 @@ msgstr "開始中"
 
 msgid "Starting Telescope…"
 msgstr "Telescopeを起動中…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "スマートフォンのカメラを起動中..."
@@ -7639,9 +7675,6 @@ msgstr "このカメラでは、1枚の撮影で{what}を設定できません�
 
 msgid "This camera can't take that kind of photo."
 msgstr "このカメラではその種類の写真を撮影できません。"
-
-msgid "This camera has no flash to use as a torch"
-msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "このカメラのマイクはTelescopeを経由しません。代わりにカメラを使うアプリでマイクとして選択してください。"

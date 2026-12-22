@@ -563,6 +563,9 @@ msgstr "Ảnh nền"
 msgid "Backlight compensation"
 msgstr "Bù ngược sáng"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Lần bộ cân bằng chuyển"
 
@@ -1024,6 +1027,9 @@ msgstr "Dung sai Chroma key"
 msgid "Cinema tools"
 msgstr "Công cụ điện ảnh"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Độ rõ"
 
@@ -1069,6 +1075,12 @@ msgstr "Nhấp vào một điểm trên ảnh. Nhấn Esc để hủy."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Nhấp vào một người trên bản xem trước, khi đó Căn khung tự động chỉ theo dõi người đó, không theo dõi những người khác trong khung hình."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Nhấp vào người cần theo dõi trên bản xem trước. Nhấn Esc để hủy."
@@ -2603,6 +2615,9 @@ msgstr "Số bước sáng cho mỗi lần nhấn"
 msgid "How much data per second reaches this computer."
 msgstr "Lượng dữ liệu mỗi giây truyền tới máy tính này."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Mức thay đổi cho mỗi lần nhấn"
 
@@ -3349,6 +3364,9 @@ msgstr "Khớp"
 msgid "Match failed"
 msgstr "Khớp thất bại"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Khớp với tần số điện lưới của bạn để ngăn đèn nhấp nháy hoặc bị sọc."
 
@@ -3363,6 +3381,9 @@ msgstr "Độ khuếch đại tối đa"
 
 msgid "Max zoom"
 msgstr "Thu phóng tối đa"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Độ khuếch đại tối đa của micrô và bộ giới hạn."
@@ -4283,6 +4304,9 @@ msgstr "Camera điện thoại: bật"
 msgid "Phone mic"
 msgstr "Mic điện thoại"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Micrô điện thoại"
 
@@ -4774,6 +4798,9 @@ msgstr "Giảm nhiễu mà không làm giảm tốc độ khung hình."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Giảm rung lắc bằng tính năng chống rung quang học trong ống kính."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Giảm"
@@ -5340,6 +5367,9 @@ msgstr "Đặt Độ phơi sáng thành Thủ công để dùng mục này"
 msgid "Set Focus to Manual to use this"
 msgstr "Đặt Lấy nét thành Thủ công để dùng mục này"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Đặt Cân bằng trắng thành Thủ công để dùng mục này"
 
@@ -5438,6 +5468,9 @@ msgstr "Đặt tốc độ màn trập cho ảnh."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Đặt tốc độ màn trập cho ảnh. ISO do camera quyết định trừ khi bạn đặt bên dưới. Video tạm dừng trong khi màn trập đang mở."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Đặt lại kích thước và tốc độ khung hình về mặc định."
@@ -6052,6 +6085,9 @@ msgstr "Đang bắt đầu"
 
 msgid "Starting Telescope…"
 msgstr "Đang khởi động Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Đang khởi động camera điện thoại..."
@@ -7639,9 +7675,6 @@ msgstr "Camera này không đặt được {what} cho một ảnh."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Camera này không thể chụp loại ảnh đó."
-
-msgid "This camera has no flash to use as a torch"
-msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Micrô của camera này không đi qua Telescope. Thay vào đó, hãy chọn micrô này trong ứng dụng đang dùng camera."

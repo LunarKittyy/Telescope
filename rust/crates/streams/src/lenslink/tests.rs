@@ -6,12 +6,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedEnd;
 
-const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
+pub(super) const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
 const STANDBY: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera","standby":true}"#;
-const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
+pub(super) const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
 const DEPENDENT: &[u8] = &[0, 0, 1, 0x41, 0x80];
 // Baseline 1280x720 SPS, PPS and IDR NALs.
-const KEYFRAME: &[u8] = &[
+pub(super) const KEYFRAME: &[u8] = &[
     0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8,
     0, 0, 1, 0x68, 0xce, 0x06, 0xe2,
     0, 0, 1, 0x65, 0x80,
@@ -29,7 +29,7 @@ fn header(kind: u8, keyframe: bool, len: u32) -> Vec<u8> {
     bytes
 }
 
-fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
+pub(super) fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
     let mut bytes = header(kind, keyframe, data.len().try_into().unwrap());
     bytes.extend_from_slice(data);
     bytes
@@ -39,13 +39,18 @@ fn start() -> Vec<u8> {
     [packet(1, false, HELLO), packet(2, false, CONFIG)].concat()
 }
 
-fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
+pub(super) fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let source = LensLinkSource::new(listener.local_addr().unwrap());
     let peer = thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
         socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        let mut rest = socket.try_clone().unwrap();
         script(socket);
+        // Closing with the greeting unread would reset the connection and lose what was sent
+        rest.shutdown(std::net::Shutdown::Write).ok();
+        rest.set_read_timeout(Some(Duration::from_millis(30))).ok();
+        while rest.read(&mut [0; 1024]).is_ok_and(|n| n > 0) {}
     });
     (source, peer)
 }
@@ -294,6 +299,7 @@ fn stopper_interrupts_a_partial_video_read() {
         let bytes = [start(), packet(3, true, KEYFRAME), header(3, false, DEPENDENT.len() as u32), DEPENDENT[..2].to_vec()].concat();
         socket.write_all(&bytes).unwrap();
         sent.send(()).unwrap();
+        greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let (_, mut feed) = source.open_feed().unwrap();
@@ -314,6 +320,7 @@ fn stopper_interrupts_a_partial_video_read() {
 fn a_partial_packet_has_its_own_deadline() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, STANDBY), b"O".to_vec()].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     match source.open_feed() {
@@ -346,6 +353,7 @@ fn a_live_phone_may_take_longer_than_the_video_deadline_to_send_its_first_keyfra
 fn stop_ends_the_wait_for_the_first_keyframe() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&start()).unwrap();
+        greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let open = OpenStop::default();
@@ -392,10 +400,17 @@ fn read_packet(socket: &mut TcpStream) -> (u8, Vec<u8>) {
     (head[5], payload)
 }
 
+/// Every connection starts with who is calling.
+fn greeted(socket: &mut TcpStream) {
+    let (kind, payload) = read_packet(socket);
+    assert!(kind == 7 && payload.starts_with(br#"{"cmd":"identify""#));
+}
+
 /// What the phone is sent for this STATE (None when nothing arrives), before it carries on with `then`.
 fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec<u8>, expect: Option<&'static str>) {
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&order().concat()).unwrap();
+        greeted(&mut socket);
         match expect {
             Some(command) => {
                 let (kind, payload) = read_packet(&mut socket);
@@ -463,6 +478,7 @@ fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
     let (source, peer) = peer(|mut socket| {
         let state = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"]}"#;
         socket.write_all(&[packet(1, false, HELLO), packet(8, false, state), packet(2, false, HEVC)].concat()).unwrap();
+        greeted(&mut socket);
         socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
         assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
     });
@@ -478,6 +494,7 @@ fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
 fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
@@ -492,6 +509,7 @@ fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
 fn a_late_state_asks_without_breaking_the_picture_and_the_answer_starts_at_a_keyframe() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[start(), packet(3, true, KEYFRAME), packet(8, false, HEVC_STATE)].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         socket.write_all(&[packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT)].concat()).unwrap();
     });
@@ -509,7 +527,9 @@ fn every_connection_asks_again() {
         for _ in 0..2 {
             let (mut socket, _) = listener.accept().unwrap();
             socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
-            assert_eq!(read_packet(&mut socket).0, 7);
+            greeted(&mut socket);
+            let (kind, asked) = read_packet(&mut socket);
+            assert!(kind == 7 && asked.starts_with(br#"{"cmd":"set_format""#), "{}", String::from_utf8_lossy(&asked));
             socket.write_all(&[packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()).unwrap();
             assert_eq!(socket.read(&mut [0]).unwrap(), 0);
         }
