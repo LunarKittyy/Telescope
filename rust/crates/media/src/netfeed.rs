@@ -172,14 +172,50 @@ struct Target {
     options: Vec<(&'static str, String)>,
 }
 
-fn target(stream: &NetworkStream) -> Target {
+/// What RTSP media travels on: the control connection (TCP, the first choice) or UDP ports of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transport {
+    Tcp,
+    Udp,
+}
+
+impl Transport {
+    fn option(self) -> &'static str {
+        match self {
+            Transport::Tcp => "tcp",
+            Transport::Udp => "udp",
+        }
+    }
+
+    fn other(self) -> Transport {
+        match self {
+            Transport::Tcp => Transport::Udp,
+            Transport::Udp => Transport::Tcp,
+        }
+    }
+}
+
+/// FFmpeg's errno for "unsupported protocol", which it answers a SETUP with 461 Unsupported Transport with (its own value on Windows).
+#[cfg(not(windows))]
+const EPROTONOSUPPORT: c_int = libc::EPROTONOSUPPORT;
+#[cfg(windows)]
+const EPROTONOSUPPORT: c_int = 135;
+
+/// Whether an RTSP open that failed with this FFmpeg code (negated errno or tag) means the camera won't take the transport asked for
+/// and the other one is worth a try: the SETUP was answered 461, or with a transport that isn't the one asked for (FFmpeg calls that
+/// invalid data). A refused connection, a wrong password, a missing path, a timeout and a stop are no business of the transport.
+fn refuses_transport(code: c_int, stopped: bool, timed_out: bool) -> bool {
+    !stopped && !timed_out && (code == -EPROTONOSUPPORT || code == ff::AVERROR_INVALIDDATA)
+}
+
+fn target(stream: &NetworkStream, transport: Transport) -> Target {
     let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer+discardcorrupt"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
         .iter().map(|(k, v)| (*k, v.to_string())).collect();
     match stream {
         NetworkStream::Rtsp { url } => {
-            // Media goes over the control connection and a camera has no business with other kinds of address
+            // Media goes over the control connection unless the camera refuses that, and it has no business with other kinds of address
             options.extend([
-                ("rtsp_transport", "tcp".into()),
+                ("rtsp_transport", transport.option().into()),
                 ("allowed_media_types", "video".into()),
                 ("timeout", (CONNECT_TIME.as_micros() / 2).to_string()),
                 ("protocol_whitelist", "rtsp,tcp,rtp,udp".into()),
@@ -191,6 +227,8 @@ fn target(stream: &NetworkStream) -> Target {
             options.push(("format_whitelist", "mpegts".into()));
             Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false, port: *port, tcp: false }), options }
         }
+        // Read without FFmpeg by the streams crate
+        NetworkStream::Http { .. } => Target { url: String::new(), format: "mjpeg", connection: None, options: Vec::new() },
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
             // Any application path and stream key is taken: FFmpeg only warns when they differ from these
@@ -295,8 +333,9 @@ const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
 /// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
 /// so one silent connection can't keep the real sender out.
 unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
-    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
-    if let Some(taken) = port_taken(connection) {
+    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever.
+    // Not for TCP on Linux: FFmpeg finds a taken port itself there, and a program started meanwhile holds a copy of the check's own listener for a moment
+    if let Some(taken) = (!cfg!(target_os = "linux") || !connection.tcp).then(|| port_taken(connection)).flatten() {
         return Err(taken);
     }
     let mut told = false;
@@ -332,8 +371,31 @@ unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, ca
     }
 }
 
+/// Opens the stream. An RTSP camera is read over TCP, or over UDP when it refused TCP before (remembered in `notes`). One that refuses
+/// the transport asked for is asked once more with the other, and what worked is remembered for the next open.
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
-    let target = target(stream);
+    let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
+    let mut setup_code = None;
+    match open_over(stream, first, control, notes, &mut setup_code) {
+        Err(first_error) => {
+            let retry = matches!(stream, NetworkStream::Rtsp { .. })
+                && setup_code.is_some_and(|code| refuses_transport(code, control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire)));
+            if !retry {
+                return Err(first_error);
+            }
+            let second = first.other();
+            telescope_core::diagnostics::events().add("INFO", &format!("Network stream: the camera refused {}, trying {}", first.option(), second.option()));
+            // The first error is the one to report when the second way fails too
+            let feed = open_over(stream, second, control, notes, &mut None).map_err(|_| first_error)?;
+            notes.set_rtsp_udp(second == Transport::Udp);
+            Ok(feed)
+        }
+        ok => ok,
+    }
+}
+
+fn open_over(stream: &NetworkStream, transport: Transport, control: &Arc<Control>, notes: &NetworkNotes, setup_code: &mut Option<c_int>) -> Result<NetFeed, NetworkError> {
+    let target = target(stream, transport);
     let url = CString::new(target.url.as_str()).map_err(|_| NetworkError::Failed("the address has a null byte".into()))?;
     let format_name = CString::new(target.format).unwrap();
     // SAFETY: FFmpeg's C API; every pointer made here is freed or handed to the Input that frees it
@@ -363,6 +425,7 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
         if code < 0 {
             // avformat_open_input freed the context itself
             input.ctx = ptr::null_mut();
+            *setup_code = Some(code);
             return Err(failed("couldn't open the stream", code));
         }
         input.ctx = ctx;
@@ -578,6 +641,41 @@ impl VideoFeed for NetFeed {
 mod tests {
     use super::*;
     use std::io::ErrorKind;
+
+    #[test]
+    fn only_a_transport_the_camera_wont_take_asks_for_the_other() {
+        // 461 Unsupported Transport, and a SETUP answered with another transport (invalid data to FFmpeg)
+        assert!(refuses_transport(-EPROTONOSUPPORT, false, false));
+        assert!(refuses_transport(ff::AVERROR_INVALIDDATA, false, false));
+        // Wrong password, missing path, refused connection, no answer, server trouble
+        for code in [ff::AVERROR_HTTP_UNAUTHORIZED, ff::AVERROR_HTTP_NOT_FOUND, ff::AVERROR_HTTP_FORBIDDEN, ff::AVERROR_HTTP_BAD_REQUEST, ff::AVERROR_HTTP_SERVER_ERROR, -libc_errno_refused(), ff::AVERROR_EOF, ff::AVERROR_EXIT] {
+            assert!(!refuses_transport(code, false, false), "{code}");
+        }
+        // A stop or a timeout is not the camera's answer
+        assert!(!refuses_transport(-EPROTONOSUPPORT, true, false));
+        assert!(!refuses_transport(ff::AVERROR_INVALIDDATA, false, true));
+    }
+
+    fn libc_errno_refused() -> c_int {
+        #[cfg(not(windows))]
+        return libc::ECONNREFUSED;
+        #[cfg(windows)]
+        return 107;
+    }
+
+    #[test]
+    fn each_open_starts_where_the_last_one_worked() {
+        let notes = NetworkNotes::default();
+        assert!(!notes.rtsp_udp());
+        notes.set_rtsp_udp(true);
+        assert!(notes.clone().rtsp_udp(), "shared with its clones");
+        let url = NetworkStream::Rtsp { url: "rtsp://camera/x".into() };
+        let option = |transport| target(&url, transport).options.into_iter().find(|(k, _)| *k == "rtsp_transport").map(|(_, v)| v);
+        assert_eq!(option(Transport::Tcp).as_deref(), Some("tcp"));
+        assert_eq!(option(Transport::Udp).as_deref(), Some("udp"));
+        assert_eq!(Transport::Tcp.other(), Transport::Udp);
+        assert_eq!(Transport::Udp.other(), Transport::Tcp);
+    }
 
     #[test]
     fn a_port_that_is_taken_is_said_so_whoever_noticed() {

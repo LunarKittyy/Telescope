@@ -290,6 +290,131 @@ fn rtsp_is_pulled_over_tcp_and_stops_cleanly() {
     server.join().unwrap();
 }
 
+/// An RTSP server for a camera that only does UDP: it answers a SETUP asking for TCP with 461 and one asking for UDP with the clip's
+/// pictures sent to the client's port. It serves connections until `stop` is set and counts the SETUPs of each kind.
+fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        use std::io::{Read, Write};
+        listener.set_nonblocking(true).unwrap();
+        let sets: Vec<Vec<u8>> = nals(&units[0]).into_iter().filter(|n| matches!(n[0] & 0x1f, 7 | 8)).map(<[u8]>::to_vec).collect();
+        let sprop = sets.iter().map(|s| base64(s)).collect::<Vec<_>>().join(",");
+        let sdp = format!("v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=Test\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\n\
+                           a=fmtp:96 packetization-mode=1;sprop-parameter-sets={sprop}\r\na=control:track1\r\n");
+        let media = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let media_port = media.local_addr().unwrap().port();
+        let mut senders = Vec::new();
+        while !stop.load(Ordering::Acquire) {
+            let Ok((mut socket, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(20));
+                continue;
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+            let mut pending = Vec::new();
+            let mut client_port = 0u16;
+            'connection: while !stop.load(Ordering::Acquire) {
+                let mut chunk = [0u8; 2048];
+                match socket.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => pending.extend_from_slice(&chunk[..n]),
+                    Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                    Err(_) => break,
+                }
+                while let Some(at) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let request = String::from_utf8_lossy(&pending[..at]).into_owned();
+                    pending.drain(..at + 4);
+                    let cseq = request.lines().find_map(|l| l.strip_prefix("CSeq:")).unwrap_or("0").trim().to_string();
+                    let (mut status, mut extra, mut body) = ("200 OK", String::new(), String::new());
+                    match request.split(' ').next().unwrap_or("") {
+                        "OPTIONS" => extra.push_str("Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n"),
+                        "DESCRIBE" => {
+                            extra.push_str(&format!("Content-Type: application/sdp\r\nContent-Length: {}\r\n", sdp.len()));
+                            body = sdp.clone();
+                        }
+                        "SETUP" => {
+                            let transport = request.lines().find_map(|l| l.strip_prefix("Transport:")).unwrap_or("").to_string();
+                            if transport.contains("/TCP") {
+                                tcp_setups.fetch_add(1, Ordering::AcqRel);
+                                status = "461 Unsupported Transport";
+                            } else {
+                                udp_setups.fetch_add(1, Ordering::AcqRel);
+                                let ports = transport.split("client_port=").nth(1).unwrap_or("0-0");
+                                client_port = ports.split(['-', ';']).next().unwrap_or("0").trim().parse().unwrap_or(0);
+                                extra.push_str(&format!("Transport: RTP/AVP;unicast;client_port={client_port}-{};server_port={media_port}-{}\r\nSession: 4242\r\n", client_port + 1, media_port + 1));
+                            }
+                        }
+                        "PLAY" => {
+                            extra.push_str("Session: 4242\r\nRange: npt=0.000-\r\n");
+                            let (units, media, stop) = (units.clone(), media.try_clone().unwrap(), stop.clone());
+                            senders.push(thread::spawn(move || {
+                                let mut sequence = 0u16;
+                                for (n, unit) in units.iter().enumerate() {
+                                    if stop.load(Ordering::Acquire) {
+                                        return;
+                                    }
+                                    for packet in packetize(unit, n as u32 * 3000, &mut sequence) {
+                                        let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                    }
+                                    thread::sleep(FRAME);
+                                }
+                            }));
+                        }
+                        "TEARDOWN" => {
+                            let _ = socket.write_all(format!("RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\n\r\n").as_bytes());
+                            break 'connection;
+                        }
+                        _ => {}
+                    }
+                    if socket.write_all(format!("RTSP/1.0 {status}\r\nCSeq: {cseq}\r\n{extra}\r\n{body}").as_bytes()).is_err() {
+                        break 'connection;
+                    }
+                }
+            }
+        }
+        for sender in senders {
+            let _ = sender.join();
+        }
+    })
+}
+
+/// A camera that answers TCP with 461 is read over UDP after one more try, and the next open goes straight there.
+#[test]
+fn a_camera_that_refuses_tcp_is_read_over_udp_and_remembered() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (stop, tcp, udp) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::default()), Arc::new(AtomicUsize::default()));
+    let server = udp_only_rtsp_server(listener, clip(encoder, 300), stop.clone(), tcp.clone(), udp.clone());
+    let notes = NetworkNotes::default();
+    let stream = NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") };
+    assert!(!notes.rtsp_udp());
+    let open = |notes: &NetworkNotes| open_in_thread_with(stream.clone(), OpenStop::default(), notes.clone());
+    read_pictures_then_stop(opened(&open(&notes), 30));
+    assert!(notes.rtsp_udp(), "UDP is remembered");
+    assert_eq!((tcp.load(Ordering::Acquire), udp.load(Ordering::Acquire)), (1, 1), "one TCP SETUP, then one over UDP");
+    // The second open doesn't ask for TCP again
+    read_pictures_then_stop(opened(&open(&notes), 30));
+    assert_eq!((tcp.load(Ordering::Acquire), udp.load(Ordering::Acquire)), (1, 2));
+    stop.store(true, Ordering::Release);
+    server.join().unwrap();
+}
+
+/// A camera that works over TCP is never asked for UDP, and a refused path doesn't count as refusing TCP.
+#[test]
+fn a_camera_that_takes_tcp_stays_on_tcp() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let server = rtsp_server(listener, clip(encoder, 150), stop.clone(), FRAME, Arc::default());
+    let notes = NetworkNotes::default();
+    let rx = open_in_thread_with(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default(), notes.clone());
+    read_pictures_then_stop(opened(&rx, 20));
+    assert!(!notes.rtsp_udp());
+    stop.store(true, Ordering::Release);
+    server.join().unwrap();
+}
+
 /// The last coded slice, which tells one picture's packet from another's.
 fn last_slice(unit: &[u8]) -> &[u8] {
     nals(unit).into_iter().rfind(|n| matches!(n[0] & 0x1f, 1 | 5)).expect("a slice")
@@ -376,6 +501,31 @@ fn rtmp_takes_one_publish_and_stops_cleanly() {
     read_pictures_then_stop(feed);
     done.store(true, Ordering::Release);
     publisher.join().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
+    let done = AtomicBool::new(false);
+    thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| while !done.load(Ordering::Acquire) {
+                let _ = Command::new("true").status();
+            });
+        }
+        let ends: Vec<_> = (0..40).map(|_| {
+            let port = free_tcp_port();
+            // Any copy of the listener that found the port is gone by then
+            thread::sleep(Duration::from_millis(10));
+            let open = OpenStop::default();
+            let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
+            thread::sleep(Duration::from_millis(20));
+            open.stop();
+            rx.recv_timeout(Duration::from_secs(5)).expect("the stop ended the wait").map(|_| ())
+        }).collect();
+        done.store(true, Ordering::Release);
+        assert!(ends.iter().all(|end| *end == Err(NetworkError::Stopped)), "{ends:?}");
+    });
 }
 
 #[test]

@@ -38,7 +38,7 @@ data class CameraCapability(
     val supportsFlash: Boolean,
     val hwLevel: String,
     val supportedSizes: List<CameraSize> = emptyList(),
-    val h264Sizes: List<CameraSize>? = null,  // the supportedSizes the H.264 encoder takes; null = no encoder, or not said
+    val h264Sizes: List<CameraSize>? = null,  // what the camera and the H.264 encoder both take, not all in supportedSizes; null = no encoder, or not said
     val supportsFocusPoint: Boolean = false,
     val supportsMeterPoint: Boolean = false,  // meter_point works: AE regions, whether or not the lens can focus on a point
     val zoomRatioMax: Float = 1f,

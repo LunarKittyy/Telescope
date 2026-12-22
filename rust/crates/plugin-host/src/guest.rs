@@ -4,7 +4,6 @@
 //! name from HOST_API with its arguments. A WASM runtime implements the same trait (docs/development/plugin-wasm.md).
 
 use crate::i18n::{self, Catalog};
-use crate::manifest::PERMISSIONS;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -945,16 +944,6 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
             Some((text(pair.first()?), text(pair.get(1)?)))
         }).collect()
     }
-}
-
-/// Where a plugin's files are, for runtimes that load more than one script.
-pub fn plugin_file(folder: &Path, relative: &str) -> Option<PathBuf> {
-    crate::package::safe_relative(relative).then(|| folder.join(relative))
-}
-
-/// Every permission name, for the Plugins tab and the docs.
-pub fn permission_names() -> impl Iterator<Item = &'static str> {
-    PERMISSIONS.iter().map(|(name, _)| *name)
 }
 
 #[cfg(test)]

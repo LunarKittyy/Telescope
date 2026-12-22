@@ -19,6 +19,8 @@ Desktop  (Rust, Slint)
       +-- plugins            one per card (connection, camera control, transforms, ...)
 ```
 
+The desktop lists its open adb forwards and reverses in `adb-forwards/` in the settings folder, one locked file for each running copy (`core/src/forwards.rs`). Quitting and SIGTERM remove them. A killed copy's are removed at the next start, as far as adb still lists them unchanged.
+
 - **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
@@ -132,6 +134,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
 | RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. Without FFmpeg the Network stream source can't open |
+| MJPEG over HTTP and HTTPS | `streams/src/network/http.rs` with ureq and the multipart reader in `multipart.rs`, which caps part and header sizes. FFmpeg isn't involved. The JPEGs go to the same decoder as the phone's MJPEG |
 | Frame steps and the preview | wgpu |
 | Virtual camera | v4l2loopback on Linux, the Windows 11 camera's shared memory and UnityCapture on Windows |
 | Browser camera | str0m (WebRTC) |

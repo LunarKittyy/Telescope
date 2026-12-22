@@ -7,7 +7,7 @@
 
 use telescope_core::i18n::Fields;
 use crate::https::PhoneAuth;
-use crate::phones::{auth_of, is_usb, phone_from_value, phone_to_value, route_host, usb_note_text, UsbTunnels, STREAM_PORT};
+use crate::phones::{is_usb, phone_from_value, phone_to_value, usb_note_text, UsbTunnels, STREAM_PORT};
 use crate::session_client::{Ping, PingStatus, SessionClient, SessionResult, PING_PORT, START_FAST_POLL_FOR,
                             START_FAST_POLL_INTERVAL, START_POLL_INTERVAL, START_TIMEOUT};
 use crate::util::clean_name;
@@ -1272,16 +1272,6 @@ pub fn opening_of(width: u32, height: u32, fps: u32) -> Map<String, Value> {
     }
     m.insert("fps".into(), json!(fps));
     m
-}
-
-/// Phone auth for a phone, if there is one.
-pub fn auth_for(phone: Option<&PairedPhone>) -> Option<PhoneAuth> {
-    phone.map(auth_of)
-}
-
-/// The host a route reaches the phone at.
-pub fn host_of(route: &RouteSpec) -> String {
-    route_host(route).to_string()
 }
 
 #[cfg(test)]

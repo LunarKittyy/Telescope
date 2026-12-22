@@ -5,7 +5,6 @@ use super::ffi::{self, CHeld, CoreEvents, Lib, NodeEvents, RegistryEvents, SpaDi
 use super::pod::{ObjectPod, Scalar, FORMAT_VIDEO_SIZE, PARAM_ENUM_FORMAT, PARAM_FORMAT};
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_int, c_void, CStr};
-use std::os::fd::{IntoRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
@@ -220,15 +219,6 @@ impl Connection {
 
     /// A connection of its own to the default daemon (PIPEWIRE_REMOTE or pipewire-0).
     pub fn connect() -> Result<Arc<Connection>, String> {
-        Connection::open(None)
-    }
-
-    /// A connection to the remote a file descriptor leads to, such as the one the screen cast portal hands over.
-    pub fn connect_fd(fd: OwnedFd) -> Result<Arc<Connection>, String> {
-        Connection::open(Some(fd))
-    }
-
-    fn open(fd: Option<OwnedFd>) -> Result<Arc<Connection>, String> {
         let lib = ffi::lib()?;
         // SAFETY: the loop is made, started and used through libpipewire's own calls, in the order its documentation gives
         unsafe {
@@ -241,10 +231,7 @@ impl Connection {
             let core = if context.is_null() {
                 std::ptr::null_mut()
             } else {
-                match fd {
-                    Some(fd) => (lib.context_connect_fd)(context, fd.into_raw_fd(), std::ptr::null_mut(), 0),
-                    None => (lib.context_connect)(context, std::ptr::null_mut(), 0),
-                }
+                (lib.context_connect)(context, std::ptr::null_mut(), 0)
             };
             if core.is_null() {
                 if !context.is_null() {

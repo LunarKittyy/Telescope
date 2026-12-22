@@ -286,10 +286,6 @@ object SessionEndpoint {
 
     @Synchronized
     fun isHeldBy(owner: String): Boolean = owner in owners
-
-    // Test seam: drive refcount without binding port.
-    @Synchronized
-    fun isBound(): Boolean = server != null
 }
 
 // Busy from an accepted start until the service has had a moment to report on it. A start can fail within milliseconds

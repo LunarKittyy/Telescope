@@ -46,8 +46,8 @@ fn settle(r: &Rig) {
 /// A stream's footer reports: its camera sentence, frame rate and throughput.
 fn reports(r: &Rig, worker: usize, camera: &str, fps: u32, mbps: &str) {
     let w = r.worker(worker);
-    w.says("ok", &format!("Streaming 1920 \u{d7} 1080 at 30 fps to {camera}"));
-    w.says("fps", &format!("{fps} fps  1920x1080"));
+    w.running(camera, (1920, 1080), 30);
+    w.rate(f64::from(fps), (1920, 1080));
     w.says("net", mbps);
     r.pump();
     settle(r);
@@ -95,7 +95,7 @@ fn the_camera_the_frame_rate_and_the_throughput_are_pinned_to_begin_with() {
     assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
     let (camera, fps, net) = (pin(&r, "camera"), pin(&r, "fps"), pin(&r, "throughput"));
     assert_eq!((camera["value"].as_str(), camera["sub"].as_str(), camera["side"].as_str()), ("Telescope", "1920 \u{d7} 1080", "0"));
-    assert_eq!((fps["value"].as_str(), fps["side"].as_str(), net["value"].as_str(), net["side"].as_str()), ("30 fps", "1", "12.4 Mbps", "1"));
+    assert_eq!((fps["value"].as_str(), fps["side"].as_str(), net["value"].as_str(), net["side"].as_str()), ("30.0 fps", "1", "12.4 Mbps", "1"));
     let x = |p: &Row| p["x"].parse::<f32>().unwrap();
     assert!(x(&camera) < x(&fps) && x(&fps) < x(&net), "left side from the left edge, right side from the right");
     assert!(x(&net) + net["w"].parse::<f32>().unwrap() <= 900.0 - 15.9, "the right edge is the bar's padding");
@@ -116,11 +116,11 @@ fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_las
     reports(&r, 1, "Camera B", 24, "5 Mbps");
     // The panels show the second stream it was added last? Whatever they show is what the bar shows
     let shown = r.shown().expect("a focused stream");
-    let (name, fps, net) = if shown == "pixel" { ("Camera A", "30 fps", "10 Mbps") } else { ("Camera B", "24 fps", "5 Mbps") };
+    let (name, fps, net) = if shown == "pixel" { ("Camera A", "30.0 fps", "10 Mbps") } else { ("Camera B", "24.0 fps", "5 Mbps") };
     assert_eq!((pin(&r, "camera")["value"].as_str(), pin(&r, "fps")["value"].as_str(), pin(&r, "throughput")["value"].as_str()), (name, fps, net));
     // The other stream reports again: the bar does not move
     let other = if shown == "pixel" { 1 } else { 0 };
-    r.worker(other).says("fps", "99 fps  1920x1080");
+    r.worker(other).rate(99.0, (1920, 1080));
     r.worker(other).says("net", "99 Mbps");
     r.pump();
     settle(&r);
@@ -129,7 +129,7 @@ fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_las
     let to = if shown == "pixel" { "oneplus" } else { "pixel" };
     focus(&r, to);
     // Each stream's own last numbers: the other one's report of 99 was kept for it, as the number alone
-    let (name, fps, net) = if to == "pixel" { ("Camera A", "99 fps", "99 Mbps") } else { ("Camera B", "24 fps", "5 Mbps") };
+    let (name, fps, net) = if to == "pixel" { ("Camera A", "99.0 fps", "99 Mbps") } else { ("Camera B", "24.0 fps", "5 Mbps") };
     assert_eq!((pin(&r, "camera")["value"].as_str(), pin(&r, "fps")["value"].as_str(), pin(&r, "throughput")["value"].as_str()), (name, fps, net));
     focus(&r, &shown);
     assert_eq!(pin(&r, "camera")["value"], if shown == "pixel" { "Camera A" } else { "Camera B" });
@@ -539,7 +539,7 @@ fn the_status_word_starts_after_the_pins_on_its_left() {
     let r = Rig::seeded("bar-status-left", json!({"bar_pins": {"left": ["fps"], "right": ["throughput"]}}), |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>]);
     shown(&r);
     r.start();
-    r.worker(0).says("fps", "30 fps  1920x1080");
+    r.worker(0).rate(30.0, (1920, 1080));
     r.worker(0).says("net", "12.4 Mbps");
     r.worker(0).says("reconnecting", "Reconnecting");
     r.pump();

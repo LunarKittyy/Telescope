@@ -467,6 +467,8 @@ pub struct State {
     /// The pins in the bottom bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
     pub file: ConfigFile,
+    /// The file as load_builtins read it, until apply_saved_config takes it.
+    start_cfg: Option<Value>,
     pub bus: EventBus,
     pub effects: Vec<Effect>,
     pub packet_makers: PacketMakers,
@@ -608,6 +610,7 @@ impl State {
             slots: Vec::new(),
             panels: Panels::default(),
             saved_layout: None,
+            start_cfg: None,
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
@@ -1034,7 +1037,8 @@ impl State {
     /// load_plugins for the built-in ones: all but those turned off in Plugins, never the required ones. One of those that
     /// breaks stops the start, unlike an added plugin, which is left out with a banner.
     pub fn load_builtins(&mut self, plugins: Vec<Box<dyn Plugin>>) -> Result<(), String> {
-        let cfg = self.file.load();
+        // The start's one read: apply_saved_config takes it from here
+        let cfg = self.file.load_at_start();
         let mut broke = Vec::new();
         for plugin in plugins {
             let info = plugin.info();
@@ -1064,6 +1068,7 @@ impl State {
         }
         crate::settings::start_plugin_updates(self.admin.clone());
         self.remind_plugins_off(&cfg);
+        self.start_cfg = Some(cfg);
         Ok(())
     }
 
@@ -1189,7 +1194,7 @@ impl State {
     /// apply_saved_config: the saved settings into every plugin, then on_plugins_ready, then a banner if the file
     /// had to be set aside.
     pub fn apply_saved_config(&mut self) {
-        let mut cfg = self.file.load_at_start();
+        let mut cfg = self.start_cfg.take().unwrap_or_else(|| self.file.load_at_start());
         self.apply_config(&mut cfg);
         if let Some(layout) = self.saved_layout.clone() {
             self.panels.apply_layout(&layout);

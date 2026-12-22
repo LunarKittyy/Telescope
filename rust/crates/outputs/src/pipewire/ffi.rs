@@ -429,7 +429,6 @@ lib_functions! {
     thread_loop_get_loop: "pw_thread_loop_get_loop" = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
     context_new: "pw_context_new" = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
     context_connect: "pw_context_connect" = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
-    context_connect_fd: "pw_context_connect_fd" = unsafe extern "C" fn(*mut c_void, c_int, *mut c_void, usize) -> *mut c_void;
     context_destroy: "pw_context_destroy" = unsafe extern "C" fn(*mut c_void);
     core_disconnect: "pw_core_disconnect" = unsafe extern "C" fn(*mut c_void) -> c_int;
     proxy_destroy: "pw_proxy_destroy" = unsafe extern "C" fn(*mut c_void);

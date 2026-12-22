@@ -68,7 +68,8 @@ flags=(
 )
 case $target in
     linux)
-        flags+=(--enable-vaapi --enable-hwaccel=h264_vaapi)
+        # libdrm is what lets VA-API hand a decoded picture to Vulkan on the card (media/src/vaapi_import.rs); without it every one is copied through memory
+        flags+=(--enable-vaapi --enable-libdrm --enable-hwaccel=h264_vaapi)
         ;;
     windows)
         flags+=(--target-os=mingw32 --arch=x86_64 --enable-cross-compile --cross-prefix=x86_64-w64-mingw32- --pkg-config=pkg-config
