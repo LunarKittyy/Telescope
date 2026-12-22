@@ -9,6 +9,7 @@
 //!   telescope-rs control JSON             send one /v1/control body to a streaming phone and show the state it changed
 //!   telescope-rs snapshot OUT             save the window as a PPM once it has drawn, for comparing with the Qt one
 //!   telescope-rs config-snapshot FOLDER   what this app makes of a config fixture, in the shape of its expected.json
+//!   telescope-rs save-windows OUT [CONFIG]  the main and Settings windows of a settings file (or a fresh start), compiled into OUT
 //!   telescope-rs scenes OUT [ids]         every card, dialog and Settings page, drawn offscreen
 //!   telescope-rs scenes OUT --card NAME   one plugin's card alone with settings (--config JSON, --config-lines FILE), for the site's clips
 //!   telescope-rs effect NAME W H          raw RGBA frames on stdin through a plugin's picture change to stdout, for the site's clips
@@ -676,6 +677,10 @@ fn main() {
     }));
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
+        // SCENES_SAVED=FOLDER draws them from saved windows: compiled and saved the first time, read back the next
+        if let Some(folder) = std::env::var_os("SCENES_SAVED") {
+            telescope_shell::saved::use_folders(telescope_shell::saved::Folders { shipped: None, own: Some(folder.into()) });
+        }
         // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks
         if std::env::var_os(telescope_core::i18n::ENV_LANGUAGE).is_some() {
             register_languages();
@@ -715,6 +720,13 @@ fn main() {
         }
         return;
     }
+    if command == Some("save-windows") {
+        let done = cli::snapshot_profile().and_then(|scratch| {
+            let services = services(Machine::quiet(), remote, false);
+            cli::save_windows(words.get(1).map(String::as_str), words.get(2).map(String::as_str), services, &scratch)
+        });
+        std::process::exit(done.map_or_else(|e| { eprintln!("{e}"); 1 }, |()| 0));
+    }
     if command != Some("config-snapshot") {
         use_own_profile();
         start_diagnostics();
@@ -750,6 +762,9 @@ fn main() {
         None => match own_the_lock(|| take_lock(wait_for_lock, &remote, &splash), remove_stale_mic) {
             Some(()) => {
                 begin_window_start();
+                if std::env::var_os("TELESCOPE_NO_SAVED_WINDOWS").is_none() {
+                    telescope_shell::saved::use_usual_folders();
+                }
                 watch_dev_plugins(telescope_plugin_host::package::dev_plugin_folders(), std::time::Duration::from_millis(700), telescope_shell::window::restart);
                 let confirm: Arc<dyn Fn() + Send + Sync> = Arc::new(started_fine);
                 confirm::run_confirming(STARTED_FINE, confirm, |shown| {

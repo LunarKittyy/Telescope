@@ -97,6 +97,12 @@ impl Unit {
             .clone()
     }
 
+    /// Whether every expression is still in its slot, which `saved` needs: true until the first instance.
+    #[cfg_attr(not(feature = "internal"), allow(dead_code))]
+    pub fn untouched(&self) -> bool {
+        self.moved.borrow().is_empty()
+    }
+
     /// The unit for a caller that may edit its expressions: copies made so far are dropped and later ones are not shared.
     #[cfg_attr(not(feature = "internal"), allow(dead_code))]
     pub fn unshare(&self) -> &CompilationUnit {

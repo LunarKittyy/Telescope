@@ -245,6 +245,11 @@ fn ensure(window: &Rc<Window>) -> Option<Rc<Settings>> {
     }
 }
 
+/// The settings window, built now if it wasn't yet and not shown.
+pub(crate) fn built(window: &Rc<Window>) -> Option<ComponentInstance> {
+    ensure(window).map(|s| s.ui.clone_strong())
+}
+
 /// Compiles the settings page without making the window (a made window is a real one on Wayland, shown or not). The app
 /// doesn't call it any more: the page is compiled on the first open, so a launch that never opens Settings doesn't hold it.
 pub fn prepare(window: &Rc<Window>) {
@@ -397,6 +402,37 @@ pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
 fn plan(window: &Rc<Window>) -> Result<Plan, String> {
     // What the plugins say from here on is newer than the plan; what they said before is in it
     LATE.with(|l| *l.borrow_mut() = Late::default());
+    let Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, text, files } = page(window);
+    let def = crate::compile::compile(DOCUMENT, &text, files, COMPONENT)?;
+    Ok(Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, def })
+}
+
+const DOCUMENT: &str = "settings.slint";
+const COMPONENT: &str = "TelescopeSettings";
+
+/// Has the page in its file before anyone opens it, when it isn't there yet. It's compiled on a thread and none of it stays in memory.
+pub fn save_ahead(window: &Rc<Window>) {
+    if SETTINGS.with(|s| s.borrow().is_none()) && crate::saved::folders().is_some() {
+        let Page { text, files, .. } = page(window);
+        crate::compile::save_ahead(DOCUMENT, text, files, COMPONENT);
+    }
+}
+
+/// The settings page as the plugins describe it now: a Plan before its document is compiled.
+struct Page {
+    sections: Vec<(String, SettingsSection)>,
+    places: Vec<SectionPlace>,
+    tabs: Vec<(String, String, Vec<usize>)>,
+    plugins_tab: Option<usize>,
+    pieces: Vec<(String, String, String)>,
+    tab_sections: Vec<Vec<(String, String)>>,
+    section_words: Vec<Vec<(String, String)>>,
+    panel: Panel,
+    text: String,
+    files: Vec<(String, String)>,
+}
+
+fn page(window: &Rc<Window>) -> Page {
     let mut sections: Vec<(String, SettingsSection)> = Vec::new();
     {
         let mut state = window.state.borrow_mut();
@@ -449,8 +485,7 @@ fn plan(window: &Rc<Window>) -> Result<Plan, String> {
     }
     let general_tab = tabs.iter().position(|(id, _, _)| id == "general");
     let text = doc::settings(tabs.len(), plugins_tab, general_tab, &places);
-    let def = crate::compile::compile("settings.slint", &text, files, "TelescopeSettings")?;
-    Ok(Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, def })
+    Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, text, files }
 }
 
 fn create(window: &Rc<Window>, plan: Plan) -> Result<Rc<Settings>, String> {

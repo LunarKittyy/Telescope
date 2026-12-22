@@ -35,6 +35,7 @@ pub mod same;
 pub mod search;
 pub mod profiles;
 pub mod reset;
+pub mod saved;
 pub mod snapshot;
 pub mod specimen;
 pub mod slint_source;

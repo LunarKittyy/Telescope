@@ -1259,6 +1259,36 @@ pub struct ComponentDefinition {
 }
 
 impl ComponentDefinition {
+    /// Telescope patch: the compiled document as bytes for [`Self::load`]. None once an instance was made from it.
+    /// `library` is the folder of the library its files import, which may be another one when it's read back.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn save(&self, library: &str) -> Option<Vec<u8>> {
+        let unit = &self.inner.compilation_unit;
+        unit.untouched().then(|| crate::saved::save(unit, &crate::saved::Places { library }))
+    }
+
+    /// Telescope patch: `name` out of a document [`Self::save`] wrote. `translate` gets the context and the English of each `@tr`.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn load(
+        bytes: &[u8],
+        name: &str,
+        library: &str,
+        translate: &dyn Fn(&str, &str) -> String,
+    ) -> Result<Self, &'static str> {
+        let unit = crate::saved::load(bytes, &crate::saved::Places { library }, translate)?;
+        let public_index =
+            unit.public_components.iter().position(|c| c.name == name).ok_or("no such component")?;
+        Ok(Self {
+            inner: std::rc::Rc::new(crate::component::ComponentDefinitionInner {
+                compilation_unit: std::rc::Rc::new(crate::component::Unit::new(unit)),
+                public_index,
+                type_loaders: Default::default(),
+            }),
+        })
+    }
+
     /// Creates a new instance of the component and returns a shared handle to it.
     pub fn create(&self) -> Result<ComponentInstance, PlatformError> {
         let instance = self.create_with_options(Default::default())?;
