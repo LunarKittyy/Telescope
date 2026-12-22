@@ -265,7 +265,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 ### Spout capture
 
-<!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
+<!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/src/pipewire_camera.rs rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
 - [ ] Spout send (Streaming). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
@@ -273,6 +273,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
 - [ ] On Linux a Windows game or program sending Spout under Proton with Spout2PW shows in the picker and streams the same way. With PipeWire stopped when Telescope starts and started later, the sender still shows up.
 - [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and Spout capture lists nothing.
+- [ ] Fedora, after a restart and with no stream started. Firefox lists Telescope once and shows the wait screen. With Firefox showing a stream, `systemctl --user restart wireplumber` leaves the picture moving. Telescope is listed once after Firefox lets the camera go
 
 ### On Air sign
 
