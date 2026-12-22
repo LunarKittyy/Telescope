@@ -422,12 +422,24 @@ fn save_png(frame: &Frame, folder: &Path) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Renames over `to`. On Windows a virus scanner or indexer looking at a new file blocks that for a moment, which mustn't cost the stack.
+fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    let until = Instant::now() + Duration::from_secs(1);
+    loop {
+        match std::fs::rename(from, to) {
+            // Access denied and sharing violation
+            Err(e) if cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32)) && Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            done => return done,
+        }
+    }
+}
+
 /// Writes the file under a temporary name beside it and renames it into place, so the final name never holds half a picture.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".part");
     let temp = path.with_file_name(name);
-    let done = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    let done = std::fs::write(&temp, bytes).and_then(|()| replace(&temp, path));
     if done.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
