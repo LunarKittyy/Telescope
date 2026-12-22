@@ -273,6 +273,10 @@ pub trait Link: Send + Sync {
     fn usb_unpaired(&self, _phone: &PairedPhone) -> bool {
         false
     }
+    /// usb_unpaired over the network. None when the phone didn't answer, which says nothing either way. Blocking.
+    fn network_unpaired(&self, _phone: &PairedPhone) -> Option<bool> {
+        None
+    }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;
     /// An offer for one plugged-in phone only: reached through adb reverse alone, taken only by the phone hello said

@@ -37,6 +37,16 @@ class Desktop:
         self.lab.stop("desktop")
         self.camera.restart()
 
+    def terminate(self) -> None:
+        """Ends it with a terminate signal, as a logout or shutdown does."""
+        if process := self.lab.running.get("desktop"):
+            process.terminate()
+            try:
+                process.wait(20)
+            except subprocess.TimeoutExpired:
+                raise Trouble("the desktop didn't end on a terminate signal") from None
+        self._gone()
+
     def kill(self) -> None:
         if process := self.lab.running.get("desktop"):
             process.kill()
