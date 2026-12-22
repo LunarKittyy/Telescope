@@ -1885,9 +1885,8 @@ impl Shared {
             if self.paused() {
                 watch.rest();
             }
-            let wait = pacer.wait(Instant::now(), !queued.is_empty());
-            if queued.is_empty() || !wait.is_zero() {
-                self.slot.wait_newer(seen, wait.min(Duration::from_millis(100)).max(Duration::from_millis(1)));
+            if let Some(timeout) = pacer.listen(Instant::now(), !queued.is_empty()) {
+                self.slot.wait_newer(seen, timeout);
             }
             // The count is read with the frame, under the lock publishing takes, or a frame published in between would be counted as skipped now and again when it goes out
             let (latest, published_at, hid) = {
@@ -1921,17 +1920,7 @@ impl Shared {
             urgent |= forget_before_hiding(&mut queued, &mut hidings, hid);
             if let Some((src, count)) = ready {
                 seen = count;
-                match queued.back_mut() {
-                    // A plugin replaced the frame that hasn't gone out yet
-                    Some(back) if back.0.number == src.number => back.0 = src,
-                    _ => {
-                        queued.push_back((src, published_at));
-                        // The oldest goes, which the next frame's skipped count adds up
-                        while queued.len() > BURST_KEPT {
-                            queued.pop_front();
-                        }
-                    }
-                }
+                keep_for_sending(&mut queued, src, published_at);
             }
             // Only what is queued or shown can be fitted again
             fitted_on_card.retain(|(n, _)| queued.iter().any(|(f, _)| f.number == *n) || shown.as_ref().is_some_and(|f| f.number == *n));
@@ -2120,6 +2109,20 @@ fn forget_before_hiding(queued: &mut std::collections::VecDeque<(Frame, u64)>, s
     hid_since
 }
 
+/// Queues a new picture to be sent, the oldest going once more wait than a burst may; a plugin's replacement of the last one takes its place.
+fn keep_for_sending(queued: &mut std::collections::VecDeque<(Frame, u64)>, src: Frame, published_at: u64) {
+    match queued.back_mut() {
+        Some(back) if back.0.number == src.number => back.0 = src,
+        _ => {
+            queued.push_back((src, published_at));
+            // The next frame sent adds what went to its skipped count
+            while queued.len() > BURST_KEPT {
+                queued.pop_front();
+            }
+        }
+    }
+}
+
 /// What the camera loop does next.
 enum Pick {
     /// Nothing is due yet.
@@ -2152,6 +2155,12 @@ impl Pacer {
     fn wait(&self, now: Instant, queued: bool) -> Duration {
         let (from, after) = if queued { (self.began, self.period / 2) } else { (self.ended, 2 * self.period) };
         from.map_or(Duration::ZERO, |t| (t + after).saturating_duration_since(now))
+    }
+
+    /// How long the loop sleeps for a new picture before it looks at what to send, or not at all when a queued one is due.
+    fn listen(&self, now: Instant, queued: bool) -> Option<Duration> {
+        let wait = self.wait(now, queued);
+        (!queued || !wait.is_zero()).then(|| wait.min(Duration::from_millis(100)).max(Duration::from_millis(1)))
     }
 
     /// What goes out at now: a burst from the phone is paced to at most twice the camera's rate, oldest first.
@@ -6204,52 +6213,6 @@ mod tests {
         seen
     }
 
-    /// As run_with_gaps, run again (up to 8 times) while frames were skipped: one stall of a busy machine skips some, a camera that really loses frames does it every time.
-    fn run_with_gaps_unstalled(id: &str, gaps: &[u64]) -> (u64, u64, u64) {
-        let mut seen = (0, 0, 0);
-        for attempt in 0..8 {
-            seen = run_with_gaps(&format!("{id}-{attempt}"), gaps);
-            if seen.2 == 0 {
-                break;
-            }
-        }
-        seen
-    }
-
-    #[test]
-    fn a_30_fps_source_with_jitter_loses_no_frames() {
-        // About 33 ms apart, each gap off by up to 10 ms either way, so the mean rate is the camera's
-        let mut x: u32 = 12345;
-        let gaps: Vec<u64> = (0..90).map(|_| { x = x.wrapping_mul(1664525).wrapping_add(1013904223); 23 + ((x >> 16) % 21) as u64 }).collect();
-        let (received, delivered, paced) = run_with_gaps("jitter-test", &gaps);
-        assert_eq!(received, 90);
-        assert_eq!(delivered + paced, 90, "every frame went out or was counted as skipped");
-        assert_eq!(paced, 0, "jitter alone dropped {paced} of 90 frames");
-    }
-
-    #[test]
-    fn a_30_fps_source_that_delivers_in_pairs_loses_no_frames() {
-        // Two frames 4 ms apart, then 62 ms: still 30 fps in all, as a source that hands frames over in bursts does
-        let gaps: Vec<u64> = (0..90).map(|i| if i % 2 == 0 { 4 } else { 62 }).collect();
-        let (received, delivered, paced) = run_with_gaps("pairs-test", &gaps);
-        assert_eq!(received, 90);
-        assert_eq!(delivered + paced, 90);
-        assert_eq!(paced, 0, "a pair lost a frame");
-    }
-
-    #[test]
-    fn a_30_fps_source_that_hands_frames_over_in_bursts_loses_none_it_has_time_for() {
-        // Five frames 8 ms apart, then 120 ms: 30 fps in all, as a source that delivers in clumps does, and every frame fits before the next clump
-        let five: Vec<u64> = (0..90).map(|i| if i % 5 == 4 { 120 } else { 8 }).collect();
-        let (received, delivered, paced) = run_with_gaps_unstalled("five-test", &five);
-        assert_eq!((received, delivered + paced), (90, 90), "every frame went out or was counted as skipped");
-        // Windows timers tick every 15.6 ms and CI runners stall too, so the camera can fall behind a clump of five and skip some
-        assert!(if cfg!(windows) { paced <= 9 } else { paced == 0 }, "a clump of five dropped {paced} of 90 frames");
-        // Three 4 ms apart, then 92 ms
-        let three: Vec<u64> = (0..90).map(|i| if i % 3 == 2 { 92 } else { 4 }).collect();
-        assert_eq!(run_with_gaps_unstalled("three-test", &three), (90, 90, 0));
-    }
-
     #[test]
     fn a_burst_longer_than_the_queue_skips_the_oldest_and_counts_them() {
         // Twelve frames 1 ms apart, then a long quiet: more than the camera can take in time
@@ -6257,7 +6220,6 @@ mod tests {
         let (received, delivered, paced) = run_with_gaps("long-burst-test", &gaps);
         assert_eq!(received, 12);
         assert_eq!(delivered + paced, 12, "every frame went out or was counted as skipped");
-        assert!(paced >= 1 && delivered >= 3, "delivered {delivered}, skipped {paced}");
     }
 
     #[test]
@@ -6444,10 +6406,9 @@ mod tests {
         let mut sent = Vec::new();
         let version = |t: u64| arrivals.iter().filter(|a| **a <= t).count();
         while now < until {
-            let wait = pacer.wait(at(now), !queue.is_empty());
-            if (queue.is_empty() || !wait.is_zero()) && version(now) <= seen {
-                // The slot wakes the loop for a new picture, or the wait runs out (a millisecond at least, a tenth of a second at most)
-                let timeout = (wait.as_millis() as u64).clamp(1, 100);
+            if let Some(timeout) = pacer.listen(at(now), !queue.is_empty()).filter(|_| version(now) <= seen) {
+                // The slot wakes the loop for a new picture, or the wait runs out
+                let timeout = (timeout.as_millis() as u64).max(1);
                 now = match arrivals.get(version(now)) {
                     Some(arrival) if *arrival < now + timeout => *arrival,
                     _ => now + timeout,
@@ -6458,10 +6419,7 @@ mod tests {
                 seen = version(now);
                 let mut frame = grey(4, 2, 1);
                 (frame.number, frame.time_ns) = (seen as u64, arrivals[seen - 1] * 1_000_000);
-                queue.push_back((frame, seen as u64));
-                while queue.len() > BURST_KEPT {
-                    queue.pop_front();
-                }
+                keep_for_sending(&mut queue, frame, seen as u64);
             }
             match pacer.pick(at(now), &mut queue, have_last) {
                 Pick::Wait => continue,
@@ -6518,6 +6476,47 @@ mod tests {
             let most = 3 * cost.max(17);
             assert!(sent.iter().all(|s| s.2 <= most), "send {cost} ms: a picture waited {} ms", sent.iter().map(|s| s.2).max().unwrap());
         }
+    }
+
+    /// The numbers of the pictures that went out of a 30 fps camera that takes no time to send, for pictures arriving after each of the gaps (ms).
+    fn sent_after_gaps(gaps: &[u64]) -> Vec<u64> {
+        let arrivals: Vec<u64> = gaps.iter().scan(0, |t, gap| { let at = *t; *t += gap; Some(at) }).collect();
+        run_pacer(30, 0, &arrivals, gaps.iter().sum::<u64>() + 200).iter().filter_map(|s| s.1).collect()
+    }
+
+    fn all(n: u64) -> Vec<u64> {
+        (1..=n).collect()
+    }
+
+    #[test]
+    fn a_30_fps_source_with_jitter_loses_no_frames() {
+        // About 33 ms apart, each gap off by up to 10 ms either way, so the mean rate is the camera's
+        let mut x: u32 = 12345;
+        let gaps: Vec<u64> = (0..90).map(|_| { x = x.wrapping_mul(1664525).wrapping_add(1013904223); 23 + ((x >> 16) % 21) as u64 }).collect();
+        assert_eq!(sent_after_gaps(&gaps), all(90));
+    }
+
+    #[test]
+    fn a_30_fps_source_that_delivers_in_pairs_loses_no_frames() {
+        // Two frames 4 ms apart, then 62 ms: still 30 fps in all, as a source that hands frames over in bursts does
+        let gaps: Vec<u64> = (0..90).map(|i| if i % 2 == 0 { 4 } else { 62 }).collect();
+        assert_eq!(sent_after_gaps(&gaps), all(90), "a pair lost a frame");
+    }
+
+    #[test]
+    fn a_30_fps_source_that_hands_frames_over_in_bursts_loses_none_it_has_time_for() {
+        // Five frames 8 ms apart, then 120 ms: 30 fps in all, and every frame fits before the next clump
+        let five: Vec<u64> = (0..90).map(|i| if i % 5 == 4 { 120 } else { 8 }).collect();
+        assert_eq!(sent_after_gaps(&five), all(90), "a clump of five lost frames");
+        // Three 4 ms apart, then 92 ms
+        let three: Vec<u64> = (0..90).map(|i| if i % 3 == 2 { 92 } else { 4 }).collect();
+        assert_eq!(sent_after_gaps(&three), all(90), "a clump of three lost frames");
+    }
+
+    #[test]
+    fn a_burst_the_queue_cannot_hold_keeps_the_first_and_the_newest() {
+        // Twelve frames 1 ms apart: the first goes at once, then only as many as the queue keeps
+        assert_eq!(sent_after_gaps(&[1; 12]), [1, 10, 11, 12]);
     }
 
     #[test]
