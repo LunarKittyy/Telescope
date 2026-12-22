@@ -12,6 +12,7 @@ pub const GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
 pub const PORT: u16 = 5353;
 pub const A: u16 = 1;
 pub const PTR: u16 = 12;
+const AAAA: u16 = 28;
 const ANY: u16 = 255;
 const CLASS_IN: u16 = 1;
 /// How long after losing a tie it asks again (RFC 6762 8.2).
@@ -193,10 +194,13 @@ fn put_address(out: &mut Vec<u8>, name: &str, class: u16, ttl: u32, address: Ipv
 }
 
 /// A question for whoever has the name, saying what we would answer with: two asking at once settle it by that (RFC 6762 8.2).
-pub fn probe(name: &str, address: Ipv4Addr) -> Vec<u8> {
+pub fn probe(name: &str, addresses: &[Ipv4Addr]) -> Vec<u8> {
+    let addresses = &addresses[..addresses.len().min(MAX_RECORDS)];
     let mut out = query(0, name, ANY);
-    out[9] = 1; // one record of authority
-    put_address(&mut out, name, CLASS_IN, 120, address);
+    out[9] = addresses.len() as u8; // that many records of authority
+    for address in addresses {
+        put_address(&mut out, name, CLASS_IN, 120, *address);
+    }
     out
 }
 
@@ -237,19 +241,25 @@ fn peer_on(from: SocketAddr, interfaces: &[Interface]) -> Option<&Interface> {
     interfaces.iter().find(|i| from.port() == PORT && i.holds(*from.ip()))
 }
 
-/// Whether this is someone on these networks answering for the name, not saying goodbye to it (RFC 6762 6 and 10.1).
+/// Whether this is someone on these networks answering with an address for the name, not saying goodbye to it (RFC 6762 6 and 10.1).
 fn answers_for(data: &[u8], from: SocketAddr, name: &str, interfaces: &[Interface]) -> bool {
     peer_on(from, interfaces).is_some() && parse(data).is_some_and(|m| m.response
-        && m.answers.iter().any(|r| r.class & !TOP_BIT == CLASS_IN && r.ttl > 0 && r.name.eq_ignore_ascii_case(name)))
+        && m.answers.iter().any(|r| matches!(r.kind, A | AAAA) && r.class & !TOP_BIT == CLASS_IN && r.ttl > 0 && r.name.eq_ignore_ascii_case(name)))
 }
 
-/// Whether this is someone else asking for the name at the same time whose records sort after ours: it's theirs.
+/// Whether this is someone else asking for the name at the same time whose addresses sort after ours: it's theirs. A question
+/// lists all of its sender's addresses, so both compare the same two lists on every network they share and one of them wins.
 fn outranked(data: &[u8], from: SocketAddr, name: &str, interfaces: &[Interface]) -> bool {
-    let Some(on) = peer_on(from, interfaces) else { return false };
+    if peer_on(from, interfaces).is_none() {
+        return false;
+    }
     let Some(message) = parse(data).filter(|m| !m.response) else { return false };
-    let theirs = message.authority.iter().filter(|r| r.name.eq_ignore_ascii_case(name))
-        .map(|r| (r.class & !TOP_BIT, r.kind, r.data.as_slice())).min();
-    theirs.is_some_and(|theirs| theirs > (CLASS_IN, A, &on.address.octets()[..]))
+    let mut theirs: Vec<_> = message.authority.iter().filter(|r| r.name.eq_ignore_ascii_case(name))
+        .map(|r| (r.class & !TOP_BIT, r.kind, r.data.clone())).collect();
+    let mut ours: Vec<_> = interfaces.iter().map(|i| (CLASS_IN, A, i.address.octets().to_vec())).collect();
+    theirs.sort();
+    ours.sort();
+    !theirs.is_empty() && theirs > ours
 }
 
 // ── The responder ───────────────────────────────────────────────────────────
@@ -333,6 +343,8 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
     let mut buf = vec![0u8; MAX_MESSAGE];
     let mut joined: Vec<Ipv4Addr> = Vec::new();
     let mut ask_at = Instant::now();
+    // Announcements still to send, and when
+    let (mut announce, mut announce_at) = (0u8, Instant::now());
     let mut listed = Instant::now();
     let mut interfaces = Vec::new();
     let (mut second, mut sent) = (Instant::now(), 0u32);
@@ -386,7 +398,7 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
                 if asked < 2 && started.elapsed() >= PROBE / 3 * asked {
                     asked += 1;
                     for address in &joined {
-                        send(socket, &probe(name, *address), group, *address);
+                        send(socket, &probe(name, &joined), group, *address);
                     }
                 }
                 let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
@@ -410,13 +422,17 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
             } else {
                 ask_at = Instant::now() + REPROBE;
                 if set(verdict(local, other)) && answering() {
-                    // Told once unasked, for one that was asking at the same time and heard nothing yet
-                    for i in &interfaces {
-                        send(socket, &answer(0, name, i.address, false), group, i.address);
-                    }
-                    echoes = interfaces.len();
+                    (announce, announce_at) = (2, Instant::now());
                 }
             }
+        }
+        // Told unasked, twice a second apart (RFC 6762 8.3), for one that was asking at the same time and heard nothing yet
+        if announce > 0 && answering() && Instant::now() >= announce_at {
+            for i in &interfaces {
+                send(socket, &answer(0, name, i.address, false), group, i.address);
+            }
+            echoes += interfaces.len();
+            (announce, announce_at) = (announce - 1, announce_at + Duration::from_secs(1));
         }
         let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
         if !answering() {

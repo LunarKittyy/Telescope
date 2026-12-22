@@ -12,7 +12,7 @@ use rustls::sign::CertifiedKey;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -78,15 +78,27 @@ fn unix_now() -> i64 {
 /// (cert, key) in folder, made or renewed when missing, unreadable, about to run out or not good for one of `hosts`. The same
 /// certificate is used as long as it's valid and covers them. `now` is unix seconds.
 pub fn ensure_certificate(folder: &Path, hosts: &[String], now: i64) -> Result<Certificate, String> {
-    let found = Certificate { cert: folder.join(CERT_FILE), key: folder.join(KEY_FILE) };
+    let beside = folder.join(KEY_FILE);
+    let found = pair_at(folder.join(CERT_FILE), beside.clone());
     if certificate_fresh(&found, hosts, now) {
         return Ok(found);
     }
     let (cert, key) = make_certificate(hosts, now)?;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-    write_private(&found.key, pem("PRIVATE KEY", &key).as_bytes())?;
-    write_private(&found.cert, pem("CERTIFICATE", &cert).as_bytes())?;
-    Ok(found)
+    write_pair(found.cert, &beside, &cert, &key)
+}
+
+/// A certificate's files: the one with its key in it, or the two an earlier version wrote.
+fn pair_at(cert: PathBuf, beside: PathBuf) -> Certificate {
+    let key = if beside.is_file() { beside } else { cert.clone() };
+    Certificate { cert, key }
+}
+
+/// Certificate and key go into one file in one step, so that neither a handshake nor a failed write sees one without the other.
+fn write_pair(path: PathBuf, beside: &Path, cert: &[u8], key: &[u8]) -> Result<Certificate, String> {
+    write_private(&path, [pem("CERTIFICATE", cert), pem("PRIVATE KEY", key)].concat().as_bytes())?;
+    let _ = std::fs::remove_file(beside); // an earlier version's key, for the certificate that's gone
+    Ok(Certificate { cert: path.clone(), key: path })
 }
 
 /// The folder, inside the settings folder, of the certificates made for single names.
@@ -104,19 +116,18 @@ pub fn ensure_named_certificate(folder: &Path, name: &str, now: i64) -> Result<C
         return Err("not a name a certificate can be made for".into());
     }
     let folder = folder.join(NAMES_FOLDER);
-    let found = Certificate { cert: folder.join(format!("{name}.cert.pem")), key: folder.join(format!("{name}.key.pem")) };
+    let beside = folder.join(format!("{name}.key.pem"));
+    let found = pair_at(folder.join(format!("{name}.cert.pem")), beside.clone());
     if certificate_fresh(&found, &[], now) {
         return Ok(found);
     }
     let (cert, key) = make_certificate(&[name.to_string()], now)?;
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    write_private(&found.key, pem("PRIVATE KEY", &key).as_bytes())?;
-    write_private(&found.cert, pem("CERTIFICATE", &cert).as_bytes())?;
-    Ok(found)
+    write_pair(found.cert, &beside, &cert, &key)
 }
 
 fn certificate_fresh(found: &Certificate, hosts: &[String], now: i64) -> bool {
-    if !found.cert.is_file() || !found.key.is_file() || tls_config(&found.cert, &found.key).is_err() {
+    if !found.cert.is_file() || tls_config(&found.cert, &found.key).is_err() {
         return false;
     }
     let Ok(der) = CertificateDer::from_pem_file(&found.cert) else { return false };
@@ -359,9 +370,16 @@ fn make_certificate(hosts: &[String], now: i64) -> Result<(Vec<u8>, Vec<u8>), St
     Ok((cert, pkcs8.as_ref().to_vec()))
 }
 
+/// The chain and key in a certificate's file, from one read. An earlier version's key is in the file at `beside`.
+fn read_pair(cert: &Path, beside: &Path) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
+    let pem = std::fs::read(cert).map_err(|e| e.to_string())?;
+    let certs = CertificateDer::pem_slice_iter(&pem).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    let key = PrivateKeyDer::from_pem_slice(&pem).or_else(|_| PrivateKeyDer::from_pem_file(beside)).map_err(|e| e.to_string())?;
+    Ok((certs, key))
+}
+
 fn tls_config(cert: &Path, key: &Path) -> Result<Arc<rustls::ServerConfig>, String> {
-    let certs = CertificateDer::pem_file_iter(cert).map_err(|e| e.to_string())?.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
-    let key = PrivateKeyDer::from_pem_file(key).map_err(|e| e.to_string())?;
+    let (certs, key) = read_pair(cert, key)?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -407,8 +425,7 @@ impl ResolvesServerCert for ByName {
 }
 
 fn certified_key(cert: &Path, key: &Path) -> Result<Arc<CertifiedKey>, String> {
-    let certs = CertificateDer::pem_file_iter(cert).map_err(|e| e.to_string())?.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
-    let key = PrivateKeyDer::from_pem_file(key).map_err(|e| e.to_string())?;
+    let (certs, key) = read_pair(cert, key)?;
     let signer = rustls::crypto::ring::sign::any_supported_type(&key).map_err(|e| e.to_string())?;
     Ok(Arc::new(CertifiedKey::new(certs, signer)))
 }

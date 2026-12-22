@@ -518,14 +518,21 @@ fn a_new_link_that_cant_be_saved_is_said_and_the_old_one_is_gone_from_the_file()
 }
 
 #[test]
-fn the_server_doesnt_start_on_links_that_cant_be_saved() {
+fn the_server_doesnt_start_while_an_ended_link_cant_be_saved() {
     let (path, block) = stuck_links("browser-stuck-start");
     std::fs::create_dir(&block).unwrap();
     let mut r = Rig::built(plain_stats, |p| p.with_links(path));
     r.select(SOURCE_ID);
-    assert!(r.servers.lock().unwrap().is_empty() && r.host.issues.contains_key(ISSUE_LINKS));
-    assert!(r.card()["status-text"].as_str().unwrap().contains("saved"));
-    assert_eq!(r.card()["url"], "");
+    assert!(r.running() && !r.host.issues.contains_key(ISSUE_LINKS), "nothing was ended: a folder that can't be written is no reason");
+    r.plugin.new_link(&mut r.host);
+    r.select("some-phone");
+    assert!(!r.running());
+    r.select(SOURCE_ID);
+    assert!(!r.running() && r.card()["url"] == "" && r.card()["status-text"].as_str().unwrap().contains("saved"));
+    std::fs::remove_dir(&block).unwrap();
+    r.select("some-phone");
+    r.select(SOURCE_ID);
+    assert!(r.running() && !r.host.issues.contains_key(ISSUE_LINKS));
 }
 
 #[test]

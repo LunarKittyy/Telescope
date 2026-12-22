@@ -10,8 +10,6 @@ pub const LINKS_FILE: &str = "browser_camera_links.json";
 /// 24 random bytes are 32 characters of base64. Anything much shorter wasn't made here.
 const TOKEN_BYTES: usize = 24;
 const MIN_TOKEN: usize = 22;
-/// A file longer than this isn't one of ours.
-const MAX_FILE: u64 = 64 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct Link {
@@ -36,13 +34,15 @@ pub struct Links {
     by_id: BTreeMap<String, Link>,
     /// The file is behind what's here.
     dirty: bool,
+    /// A link was ended and that isn't saved yet.
+    ended: bool,
     unsaved: Option<Unsaved>,
 }
 
 impl Links {
     pub fn load(path: PathBuf) -> Links {
-        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_FILE);
-        let by_id: BTreeMap<String, Link> = small.then(|| std::fs::read(&path).ok()).flatten()
+        // Any length: whatever save() wrote has to come back, however many cameras there are
+        let by_id: BTreeMap<String, Link> = std::fs::read(&path).ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let by_id = by_id.into_iter().filter(|(_, link)| link.token.len() >= MIN_TOKEN).collect();
         Links { path: Some(path), by_id, ..Links::default() }
@@ -107,6 +107,11 @@ impl Links {
         self.dirty
     }
 
+    /// Whether an ended link could come back at the next start, as far as the last save knows.
+    pub fn ended_unsaved(&self) -> bool {
+        self.ended
+    }
+
     pub fn save(&mut self) -> Result<(), String> {
         let Some(path) = &self.path else { return Ok(()) };
         let written = serde_json::to_vec(&self.by_id).map_err(|e| e.to_string()).and_then(|bytes| {
@@ -116,12 +121,14 @@ impl Links {
             crate::web::write_private(path, &bytes)
         });
         self.dirty = written.is_err();
+        self.ended &= self.dirty;
         written.inspect_err(|e| log::warn!("Browser camera: couldn't save the links: {e}"))
     }
 
     /// A file that can't be replaced is deleted or emptied: an ended link must not come back from it.
     fn save_ended(&mut self) {
         let Err(error) = self.save() else { return };
+        self.ended = true;
         let Some(path) = &self.path else { return };
         let _ = std::fs::remove_file(path).or_else(|_| std::fs::OpenOptions::new().write(true).truncate(true).open(path).map(drop));
         let gone = match std::fs::read(path) {
@@ -171,6 +178,18 @@ mod tests {
         assert_eq!(Links::load(path).token("browser").len(), 32);
     }
 
+    #[test]
+    fn many_cameras_come_back_however_long_the_file_is() {
+        let path = scratch_dir("browser-links-many").join(LINKS_FILE);
+        let mut links = Links::load(path.clone());
+        for i in 0..2000 {
+            links.by_id.insert(format!("browser:{i:040}"), Link { token: "t".repeat(32), used: true });
+        }
+        links.save().unwrap();
+        assert!(std::fs::metadata(&path).unwrap().len() > 64 * 1024);
+        assert_eq!(Links::load(path).by_id.len(), 2000);
+    }
+
     /// Making the temporary file's name a folder stops every replacement of the file, whoever runs the test.
     #[test]
     fn an_ended_link_never_stays_in_a_file_that_cant_be_replaced() {
@@ -181,12 +200,12 @@ mod tests {
         std::fs::create_dir(&block).unwrap();
         links.renew("browser");
         let unsaved = links.take_unsaved().expect("it's said");
-        assert!(!unsaved.old_remains && links.behind() && links.take_unsaved().is_none());
+        assert!(!unsaved.old_remains && links.behind() && links.ended_unsaved() && links.take_unsaved().is_none());
         assert!(!std::fs::read_to_string(&path).unwrap_or_default().contains(&old));
         assert!(links.save().is_err());
         std::fs::remove_dir(&block).unwrap();
         links.save().unwrap();
-        assert!(!links.behind());
+        assert!(!links.behind() && !links.ended_unsaved());
         assert_eq!(Links::load(path).token("browser"), links.token("browser"));
     }
 }

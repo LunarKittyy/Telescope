@@ -941,9 +941,9 @@ impl BrowserCameraPlugin {
         self.update_room(h);
         let shared = self.shared.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || shared.post(POST_CHANGED, json!({})));
-        // Links that can't be saved could bring an ended one back at the next start, so nothing is served on them
         let cameras = self.server_cameras();
-        if let Err(e) = self.links.save() {
+        // An ended link that isn't saved could come back at the next start, so nothing is served until it is
+        if let Some(Err(e)) = self.links.ended_unsaved().then(|| self.links.save()) {
             self.problem = tr("Couldn't start: the camera links can't be saved ({error}).").field("error", &e);
             h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), ..issue() });
             return false;

@@ -92,6 +92,9 @@ fn an_answer_counts_only_from_this_network_about_an_address_and_not_as_a_goodbye
     let mut goodbye = answered.clone();
     goodbye[end - 10..end - 6].fill(0);
     assert!(!answers_for(&goodbye, peer, NAME, &lan()), "a goodbye");
+    let mut text = answered.clone();
+    text[end - 13] = 16;
+    assert!(!answers_for(&text, peer, NAME, &lan()), "a TXT record isn't an address");
     let mut chaos = answered;
     chaos[end - 11] = 3;
     assert!(!answers_for(&chaos, peer, NAME, &lan()), "another class");
@@ -100,11 +103,27 @@ fn an_answer_counts_only_from_this_network_about_an_address_and_not_as_a_goodbye
 #[test]
 fn two_asking_at_once_are_settled_by_the_later_address() {
     let peer = from([192, 168, 1, 33], PORT);
-    let theirs = |last| probe(NAME, Ipv4Addr::new(192, 168, 1, last));
+    let theirs = |last| probe(NAME, &[Ipv4Addr::new(192, 168, 1, last)]);
     assert!(outranked(&theirs(33), peer, NAME, &lan()), "theirs is later than .20");
     assert!(!outranked(&theirs(5), peer, NAME, &lan()), "ours is later");
     assert!(!outranked(&theirs(20), peer, NAME, &lan()), "our own, heard back");
     assert!(!outranked(&query(0, NAME, A), peer, NAME, &lan()), "a question that claims nothing");
     assert!(!outranked(&theirs(33), peer, "other.local", &lan()));
     assert_eq!(parse(&theirs(33)).unwrap().questions[0].kind, ANY);
+}
+
+#[test]
+fn two_on_two_shared_networks_never_both_give_way() {
+    let mask = Ipv4Addr::new(255, 255, 255, 0);
+    let host = |a: u8, b: u8| [Ipv4Addr::new(192, 168, 1, a), Ipv4Addr::new(192, 168, 2, b)];
+    let on = |addresses: [Ipv4Addr; 2]| addresses.map(|address| Interface { address, netmask: mask });
+    // Each is the later one on one of the two networks
+    let (one, two) = (host(10, 20), host(20, 10));
+    let lost = |ours: [Ipv4Addr; 2], theirs: [Ipv4Addr; 2], net: usize| {
+        outranked(&probe(NAME, &theirs), SocketAddr::from((theirs[net], PORT)), NAME, &on(ours))
+    };
+    for net in 0..2 {
+        assert_ne!(lost(one, two, net), lost(two, one, net), "network {net}");
+    }
+    assert_eq!(lost(one, two, 0), lost(one, two, 1), "the same answer on both");
 }
