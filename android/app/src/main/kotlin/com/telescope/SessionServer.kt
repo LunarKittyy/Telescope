@@ -1,7 +1,5 @@
 package com.telescope
 
-import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -47,46 +45,29 @@ class SessionServer(
 
     // Bind failures just report as unreachable, never fatal.
     fun start() {
-        try {
-            running.set(true)
-            val socket = socketFactory.createServerSocket()
-            try {
-                socket.reuseAddress = true
-                socket.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 10)
-            } catch (e: Exception) {
-                socket.close()  // retried on every acquire while the port is busy, so don't leak one each time
-                throw e
-            }
-            serverSocket = socket
-            busy = false
+        running.set(true)
+        val server = try {
+            HttpWire.listen(socketFactory, "0.0.0.0", port, 10)  // retried on every acquire while the port is busy
         } catch (e: Exception) {
             busy = e is java.net.BindException
             running.set(false)
             runCatching { android.util.Log.w(TAG, "Could not bind port $port", e) }  // unit tests have no Log
             return
         }
-        thread(name = "session-accept", isDaemon = true) {
-            while (running.get()) {
-                try {
-                    val socket = serverSocket?.accept() ?: break
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    val cable = isCableLink(socket)
-                    if (!pending.tryAcquire(address)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    thread(name = "session-client", isDaemon = true) {
-                        val held = AtomicBoolean(true)
-                        val release = { if (held.getAndSet(false)) pending.release(address) }
-                        try { handle(socket, cable, release) } finally { release() }
-                    }
-                } catch (e: Exception) {
-                    if (!running.get()) break
-                    android.util.Log.e(TAG, "Accept error", e)
-                    // The socket went away underneath us: stop, so the next acquire binds again. Else (out of files, say) back off.
-                    if (serverSocket?.isClosed != false) { running.set(false); break }
-                    Thread.sleep(ACCEPT_RETRY_MS)
-                }
+        serverSocket = server
+        busy = false
+        // A socket that went away underneath stops the server, so the next acquire binds again
+        HttpWire.acceptLoop("session-accept", server, running, { serverSocket }, onDead = { running.set(false) }) { socket ->
+            val address = socket.inetAddress?.hostAddress.orEmpty()
+            val cable = isCableLink(socket)
+            if (!pending.tryAcquire(address)) {
+                try { socket.close() } catch (_: Exception) {}
+                return@acceptLoop
+            }
+            thread(name = "session-client", isDaemon = true) {
+                val held = AtomicBoolean(true)
+                val release = { if (held.getAndSet(false)) pending.release(address) }
+                try { handle(socket, cable, release) } finally { release() }
             }
         }
     }
@@ -301,7 +282,6 @@ class SessionServer(
 
         // A dev build runs next to the real app, and holding 8766 would stop an older real app from opening its session port
         fun oldPortsFor(buildType: String): List<Int> = if (buildType == "dev") emptyList() else OLD_PORTS
-        const val ACCEPT_RETRY_MS = 200L
 
         // Optional metadata and presence capability are additive and do not bump this strictly matched protocol.
         // Bumped on incompatible shape changes. 2: /v1/hello, ping carries phoneId/phoneName, /v1/unpair. 3: TLS, pinned at pairing.

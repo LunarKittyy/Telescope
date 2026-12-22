@@ -113,38 +113,21 @@ class MjpegServer(
     fun start() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
-        // Set SO_REUSEADDR before binding to avoid EADDRINUSE on quick restart.
-        val socket = socketFactory.createServerSocket()
-        try {
-            socket.reuseAddress = true
-            socket.bind(java.net.InetSocketAddress(java.net.InetAddress.getByName(bindAddr), port), 50)
+        val server = try {
+            HttpWire.listen(socketFactory, bindAddr, port, 50)
         } catch (e: Exception) {
-            socket.close()
             running.set(false)
             throw e
         }
-        serverSocket = socket
-        thread(name = "mjpeg-accept", isDaemon = true) {
-            while (running.get()) {
-                try {
-                    val socket = serverSocket?.accept() ?: break
-                    if (localOnly() && !isUsbPeer(socket)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    if (!pending.tryAcquire(address)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    thread(name = "mjpeg-client", isDaemon = true) { dispatch(socket, address) }
-                } catch (e: Exception) {
-                    if (!running.get()) break
-                    android.util.Log.e("MjpegServer", "Accept error", e)
-                    if (serverSocket?.isClosed != false) break
-                    Thread.sleep(ACCEPT_RETRY_MS)  // out of files, say: don't spin
-                }
+        serverSocket = server
+        // A socket that went away underneath ends only the accepting: the streams already open carry on
+        HttpWire.acceptLoop("mjpeg-accept", server, running, { serverSocket }) { socket ->
+            val address = socket.inetAddress?.hostAddress.orEmpty()
+            if (localOnly() && !isUsbPeer(socket) || !pending.tryAcquire(address)) {
+                try { socket.close() } catch (_: Exception) {}
+                return@acceptLoop
             }
+            thread(name = "mjpeg-client", isDaemon = true) { dispatch(socket, address) }
         }
     }
 
@@ -593,7 +576,6 @@ class MjpegServer(
         }
         const val VIEWER_STALE_MS = 5_000L
         const val VIEWER_GIVE_UP_MS = 10_000L
-        const val ACCEPT_RETRY_MS = 200L
         const val LINK_SAMPLE_MS = 250L
         const val WRITE_CHUNK = 16 * 1024  // a TLS record's worth
         const val DYNAMIC_MAX_WAIT_MS = 1_000L

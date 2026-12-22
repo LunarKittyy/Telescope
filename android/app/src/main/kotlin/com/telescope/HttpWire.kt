@@ -1,10 +1,16 @@
 package com.telescope
 
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ServerSocketFactory
+import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -16,6 +22,7 @@ object HttpWire {
     const val MAX_CONTROL_BODY_BYTES = 64 * 1024  // /v1/control carries the notes, read only after the token check
     // The whole request, not each read: a peer trickling a byte at a time still gets cut off.
     const val REQUEST_DEADLINE_MS = 5_000
+    private const val ACCEPT_RETRY_MS = 200L
     private const val BEARER_PREFIX = "Bearer "
 
     data class Request(
@@ -26,6 +33,36 @@ object HttpWire {
         val leftoverBody: ByteArray,
         val deadlineAtMs: Long = Long.MAX_VALUE,
     )
+
+    // A bound listening socket; SO_REUSEADDR goes on first, so a quick restart doesn't hit EADDRINUSE
+    fun listen(factory: ServerSocketFactory, host: String, port: Int, backlog: Int): ServerSocket {
+        val socket = factory.createServerSocket()
+        try {
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(InetAddress.getByName(host), port), backlog)
+        } catch (e: Exception) {
+            socket.close()
+            throw e
+        }
+        return socket
+    }
+
+    // Hands every connection to serve while running and server is still current(); onDead when it closed underneath
+    fun acceptLoop(name: String, server: ServerSocket, running: AtomicBoolean, current: () -> ServerSocket?,
+                   onDead: () -> Unit = {}, serve: (Socket) -> Unit) {
+        thread(name = name, isDaemon = true) {
+            while (running.get() && current() === server) {
+                try {
+                    serve(server.accept())
+                } catch (e: Exception) {
+                    if (!running.get() || current() !== server) break
+                    android.util.Log.e("HttpWire", "$name error", e)
+                    if (server.isClosed) { onDead(); break }
+                    Thread.sleep(ACCEPT_RETRY_MS)  // out of files, say: don't spin
+                }
+            }
+        }
+    }
 
     // Reads and parses request line/headers, bounded by MAX_HEADER_BYTES; returns null on error. The buffered read can overshoot into the body, so leftoverBody carries those bytes forward for readBody() to prepend.
     fun readRequest(socket: Socket, deadlineMs: Int = REQUEST_DEADLINE_MS): Request? {
