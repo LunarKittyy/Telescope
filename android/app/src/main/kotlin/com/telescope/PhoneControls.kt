@@ -328,8 +328,9 @@ class PhoneControls(
                 applied = session to seq
                 onApplied(session, seq)
             }
-            if (bumped) {
-                changed.signalAll()
+            if (bumped) changed.signalAll()
+            // The torch belongs to no group, so only the phone's own listeners hear of it
+            if (bumped || (params["action"] == "torch" && outcome.ok)) {
                 if (transactionDepth > 0) {
                     transactionSnapshot = stateLocked()
                 } else {

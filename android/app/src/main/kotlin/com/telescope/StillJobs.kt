@@ -78,15 +78,20 @@ class StillJobs(
 
     // Where the next file of this request goes: IMG_<when it started>_<n>.<ext>, n counting from 01. The files of one shot (its RAW and
     // its JPEG) share n, so the desktop pairs them by name; a shot with two files of one kind gives the second the next n.
+    // place: which of the request's shots it is (from 0), so one taken again late still gets the number of its place.
     @Synchronized
-    fun newFile(id: String, ext: String, shot: Long? = null): File? {
+    fun newFile(id: String, ext: String, shot: Long? = null, place: Int? = null): File? {
         val job = jobs[id]?.takeIf { it.endedAt == 0L } ?: return null
         dir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date(job.startedAtWall))
-        val shared = shot?.let { job.numbers[it] }?.takeIf { ext !in it.second }
-        val n = shared?.first ?: ++job.named
-        if (shot != null) {
-            if (shared != null) shared.second += ext else job.numbers[shot] = n to mutableSetOf(ext)
+        val key = place?.toLong() ?: shot
+        val known = key?.let { job.numbers[it] }
+        val shared = known?.takeIf { ext !in it.second }
+        // Numbers past the shots' own are free for a second copy
+        if (place != null) job.named = maxOf(job.named, job.shots)
+        val n = shared?.first ?: if (place != null && known == null) place + 1 else ++job.named
+        if (key != null) {
+            if (shared != null) shared.second += ext else job.numbers[key] = n to mutableSetOf(ext)
         }
         return File(dir, "IMG_${stamp}_${"%02d".format(n)}_$id.$ext.part")
     }

@@ -6747,8 +6747,8 @@ msgid "Telescope didn't answer in time."
 msgstr "Telescope가 제시간에 응답하지 않았어요."
 
 #, python-brace-format
-msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr "{phone}에서 Telescope가 열리지 않았어요. 설치되어 있는지 확인하고, 휴대폰 잠금을 해제한 뒤 다시 시도해 주세요."
+msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
+msgstr ""
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope에서 요청을 이해하지 못했어요. 실행 중인 Telescope가 이전 버전인가요? --action을 사용하려면 Telescope를 업데이트하세요."
@@ -11880,6 +11880,10 @@ msgstr "∞"
 
 #~ msgid "Telescope couldn't start a new copy of itself. Close it and open it again to apply your changes."
 #~ msgstr "Telescope가 새 인스턴스를 시작하지 못했어요. 변경 사항을 적용하려면 프로그램을 닫았다가 다시 여세요."
+
+#, python-brace-format
+#~ msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+#~ msgstr "{phone}에서 Telescope가 열리지 않았어요. 설치되어 있는지 확인하고, 휴대폰 잠금을 해제한 뒤 다시 시도해 주세요."
 
 #~ msgid "Telescope didn't understand that. Is it an older version? Update it to use --action."
 #~ msgstr "Telescope가 요청을 인식하지 못했어요. 이전 버전인가요? --action을 사용하려면 업데이트하세요."

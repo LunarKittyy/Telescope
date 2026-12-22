@@ -22,6 +22,8 @@ const PORT: u16 = 7480;
 const STEP_TIMEOUT: Duration = Duration::from_secs(5);
 /// The phone holds a wait open for up to 15 s.
 const WAIT_TIMEOUT: Duration = Duration::from_secs(20);
+/// Before asking again after an error, which can come at once.
+const RETRY_PAUSE: Duration = Duration::from_secs(1);
 /// How long the dialog waits for an answer before it gives up, a little past the phone's own 60 s.
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(70);
 
@@ -143,7 +145,10 @@ impl NetworkPairing for Asked {
             // A dropped connection is asked again; the dialog's own limit ends a phone that's gone for good
             Err(Error::Http(_)) => PairAnswer::Failed,
             Err(_) if self.there.as_ref().is_some_and(|there| !there()) => PairAnswer::Failed,
-            Err(_) => PairAnswer::Pending,
+            Err(_) => {
+                std::thread::sleep(RETRY_PAUSE);
+                PairAnswer::Pending
+            }
         }
     }
 
@@ -475,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn unplugging_ends_the_wait_for_an_answer() {
+    fn a_phone_that_went_away_is_asked_again_without_a_rush_and_unplugging_ends_the_wait() {
         struct Gone;
         impl PairWire for Gone {
             fn hello(&self) -> Result<(Value, String), Error> {
@@ -487,7 +492,9 @@ mod tests {
         }
         let asked = |there: bool| Asked { wire: Box::new(Gone), session: "s".into(), code: "1".into(), there: Some(Box::new(move || there)),
             phone: PairedPhone { id: "p".into(), name: "P".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: CERT.into() } };
+        let started = std::time::Instant::now();
         assert_eq!(asked(true).wait(), PairAnswer::Pending, "one dropped connection is asked again");
+        assert!(started.elapsed() >= RETRY_PAUSE, "the next try would come at once");
         assert_eq!(asked(false).wait(), PairAnswer::Failed);
     }
 

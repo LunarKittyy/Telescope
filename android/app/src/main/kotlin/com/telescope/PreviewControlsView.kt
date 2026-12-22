@@ -129,10 +129,16 @@ class PreviewControlsView(
     }
     private val closeArc = Runnable { setArc(false) }
 
-    private val listener = CameraControls.Listener { group, origin ->
-        post {
-            refresh()
-            if (origin == ControlOrigin.COMPUTER) say(toastFor(group))
+    private val listener = object : CameraControls.Listener {
+        override fun changed(group: ControlGroup, origin: ControlOrigin) {
+            post {
+                refresh()
+                if (origin == ControlOrigin.COMPUTER) say(toastFor(group))
+            }
+        }
+
+        override fun torchChanged() {
+            post { refresh() }
         }
     }
     private val optionsListener = PreviewOptions.Listener {
