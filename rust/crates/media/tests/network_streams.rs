@@ -863,3 +863,26 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     assert!((40..49).chain(60..=90).all(|n| shown.contains(&n)), "{shown:?}");
     assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
 }
+
+/// A camera that announces a description larger than the memory limit is turned down before any of it arrives.
+#[test]
+fn a_camera_description_over_the_memory_limit_is_turned_down_at_once() {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let camera = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        for number in 1.. {
+            let mut request = [0; 2048];
+            if !socket.read(&mut request).is_ok_and(|n| n > 0) {
+                return;
+            }
+            let _ = socket.write_all(format!("RTSP/1.0 200 OK\r\nCSeq: {number}\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n\r\n", if number == 1 { 0 } else { 2_000_000_000 }).as_bytes());
+        }
+    });
+    let begin = Instant::now();
+    let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, &OpenStop::default(), &NetworkNotes::default());
+    assert!(matches!(result, Err(NetworkError::Failed(_))));
+    assert!(begin.elapsed() < Duration::from_secs(3), "it took {:?}", begin.elapsed());
+    camera.join().unwrap();
+}

@@ -31,6 +31,8 @@ const FIRST_KEYFRAME_TIME: Duration = Duration::from_secs(20);
 const CLOSE_TIME: Duration = Duration::from_secs(1);
 /// One access unit. A 4K keyframe at a high bit rate is well under this.
 const MAX_PACKET: usize = 16 * 1024 * 1024;
+/// The most FFmpeg may ask for at once, in the whole program from the first stream on. Four times a packet, or a picture of 64 megapixels.
+pub(crate) const MAX_ALLOC: usize = 64 * 1024 * 1024;
 /// An RTMP listener takes a connection for this long, then listens afresh. A sender that connects but doesn't finish the
 /// handshake in `HANDSHAKE_TIME` after that is dropped, since FFmpeg closes the listening socket once it has accepted one.
 const LISTEN_WINDOW_SECS: u64 = 2;
@@ -627,6 +629,7 @@ fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control:
     let format_name = CString::new(target.format).unwrap();
     // SAFETY: FFmpeg's C API; every pointer made here is freed or handed to the Input that frees it
     unsafe {
+        ff::av_max_alloc(MAX_ALLOC);
         let iformat = ff::av_find_input_format(format_name.as_ptr());
         if iformat.is_null() {
             return Err(NetworkError::Failed(format!("this FFmpeg has no {} demuxer", target.format)));
