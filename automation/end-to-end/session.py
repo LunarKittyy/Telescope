@@ -47,7 +47,9 @@ class Session:
             if not path.exists():
                 raise Trouble(f"there's no {what} at {path}, see README.md")
         work = self.out / "lab"
-        work.mkdir(exist_ok=True)
+        # What an earlier run into the same folder left
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir()
         self.lab = Lab(work, self.args.sdk)
         video = threading.Thread(target=picture.write_video, args=(work / "camera.mp4",))
         video.start()
