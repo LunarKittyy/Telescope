@@ -2413,6 +2413,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         crate::motion::set(&window.ui, crate::motion::Motion::Off);
     } else {
         // A renderer without notifiers (the processor's) can't be waited for, and it doesn't use a graphics card
+        crate::appearance::keep_still(&window.ui);
         start_confirmed();
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.
