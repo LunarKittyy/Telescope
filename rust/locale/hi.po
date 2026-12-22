@@ -5234,8 +5234,8 @@ msgstr "Secure Boot अभी v4l2loopback को साइन करने व�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. यह चलाएं, एक पासवर्ड चुनें, रीस्टार्ट करें और नीली स्क्रीन पर “Enroll MOK” चुनें."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "चलते समय स्ट्रीम के आंकड़े देखें: आने और जाने वाले फ़्रेम, ड्रॉप हुए फ़्रेम और उनका कारण, लिंक और बिटरेट, प्रत्येक चरण में लगने वाला समय और ऐप क्या इस्तेमाल करता है."
@@ -11382,6 +11382,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और यह v4l2loopback साइन किया हुआ नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें, दस्तावेज़ में Secure Boot वाला भाग देखें."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
 
 #~ msgid "Send notes"
 #~ msgstr "नोट्स भेजें"

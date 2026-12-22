@@ -184,7 +184,7 @@ impl Onboarding {
             let secure_boot = (tr("How to get past Secure Boot"), "troubleshooting/virtual-camera-wont-load/#secure-boot");
             let (text, tip, (link, page)) = match self.vcam.secure_boot.as_str() {
                 "pending" => (tr("Restart to finish"), tr("A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."), secure_boot),
-                "unsigned" => (tr("Blocked by Secure Boot"), tr("Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."), secure_boot),
+                "unsigned" => (tr("Blocked by Secure Boot"), tr("Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."), secure_boot),
                 "not_enrolled" if self.vcam.command.is_empty() => (tr("Blocked by Secure Boot"),
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."), secure_boot),
                 "not_enrolled" => (tr("Blocked by Secure Boot"),
