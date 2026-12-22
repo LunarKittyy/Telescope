@@ -5,7 +5,6 @@ Nothing in here can reach this computer's desktop, sound, cameras or adb, and al
 import fcntl
 import os
 import shutil
-import signal
 import subprocess
 import threading
 import time
@@ -23,7 +22,7 @@ DBUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Confi
 
 
 class Trouble(Exception):
-    """Something the lab itself needs is missing or broke, so no verdict on Telescope."""
+    """What went wrong, in one line. Inside a scenario it fails that scenario, outside one it ends the run."""
 
 
 def wait(what: str, check, seconds: float = 30, pause: float = 0.2):

@@ -1,7 +1,5 @@
 """The computer: the dev desktop on the lab's virtual screen, driven through its accessibility tree and its --action commands."""
 
-import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -55,9 +53,6 @@ class Desktop:
         if done.returncode:
             raise Trouble(f"--action {name}: {done.stderr.strip()}")
         return done.stdout.strip()
-
-    def config(self) -> dict:
-        return json.loads((self.profile / "telescope_config.json").read_text())
 
     # The accessibility tree, as a screen reader sees it
 
@@ -114,6 +109,3 @@ class Desktop:
                     return node.do_action(0)
             return False
         wait(f"The '{what}' button on the desktop", pressed, seconds)
-
-    def screenshot(self, path: Path) -> None:
-        self.lab.screenshot(path)
