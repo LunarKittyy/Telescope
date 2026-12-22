@@ -408,6 +408,9 @@ msgstr "別のアプリがウェブカメラを使用している可能性があ
 msgid "Another app on the phone is using the camera"
 msgstr "スマートフォンの別のアプリがカメラを使用しています"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "別のプログラムがグラフィックス カードを占有しています。"
 
@@ -867,6 +870,13 @@ msgstr "カードの順序"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "中央クロス"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "このソースの名前を変更します。"
@@ -1887,6 +1897,9 @@ msgstr "カメラのアドレスを入力してください。例: rtsp://192.16
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhoneのIPアドレスを入力してください。例: 192.168.1.20。"
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "一定"
@@ -4485,6 +4498,9 @@ msgstr "プラグイン…"
 
 msgid "Point focus"
 msgstr "ポイント フォーカス"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "別ウィンドウで表示"

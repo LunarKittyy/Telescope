@@ -408,6 +408,9 @@ msgstr "Un'altra app potrebbe usare la webcam. Chiudi la webcam in quell'app, po
 msgid "Another app on the phone is using the camera"
 msgstr "Un'altra app sul telefono sta usando la fotocamera"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Un altro programma sta occupando la scheda grafica."
 
@@ -868,6 +871,13 @@ msgstr "Ordine delle schede"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Croce al centro"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Cambia il nome di questa sorgente."
@@ -1890,6 +1900,9 @@ msgstr "Inserisci l'indirizzo della fotocamera, per esempio rtsp://192.168.1.20:
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Inserisci l'indirizzo IP dell'iPhone, per esempio 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Uniforme"
@@ -4494,6 +4507,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Messa a fuoco puntuale"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Finestra separata"

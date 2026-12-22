@@ -408,6 +408,9 @@ msgstr "Можливо, вебкамеру використовує інша п�
 msgid "Another app on the phone is using the camera"
 msgstr "Інша програма на телефоні використовує камеру"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Інша програма навантажує відеокарту."
 
@@ -869,6 +872,13 @@ msgstr "Порядок карток"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Центральний хрест"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Змініть назву цього джерела."
@@ -1893,6 +1903,9 @@ msgstr "Введіть адресу камери, наприклад rtsp://192.
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Введіть IP-адресу iPhone, наприклад 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Рівномірно"
@@ -4503,6 +4516,9 @@ msgstr "Плагіни…"
 
 msgid "Point focus"
 msgstr "Фокусування на точці"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "В окреме вікно"

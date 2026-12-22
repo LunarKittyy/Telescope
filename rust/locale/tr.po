@@ -408,6 +408,9 @@ msgstr "Web kamerasını başka bir uygulama kullanıyor olabilir. Web kamerası
 msgid "Another app on the phone is using the camera"
 msgstr "Telefonda başka bir uygulama kamerayı kullanıyor"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Başka bir program grafik kartını meşgul ediyor."
 
@@ -868,6 +871,13 @@ msgstr "Kart sırası"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Merkez artı"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Bu kaynağın adını değiştir."
@@ -1890,6 +1900,9 @@ msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone'un IP adresini gir, örneğin 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Doğrusal"
@@ -4494,6 +4507,9 @@ msgstr "Eklentiler…"
 
 msgid "Point focus"
 msgstr "Nokta odak"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "Ayrı pencere"

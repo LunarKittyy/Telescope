@@ -408,6 +408,9 @@ msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄
 msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
 
@@ -867,6 +870,13 @@ msgstr "卡片顺序"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "中心十字"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "修改这个来源的名称。"
@@ -1887,6 +1897,9 @@ msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "请输入 iPhone 的 IP 地址，例如 192.168.1.20。"
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "匀速"
@@ -4485,6 +4498,9 @@ msgstr "插件…"
 
 msgid "Point focus"
 msgstr "定点对焦"
+
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
 
 msgid "Pop out"
 msgstr "弹出独立窗口"
