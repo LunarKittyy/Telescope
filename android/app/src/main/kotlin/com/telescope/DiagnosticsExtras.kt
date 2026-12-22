@@ -21,6 +21,17 @@ object DiagnosticsExtras {
         else -> ", RAW ${raw.first}x${raw.second}"
     }
 
+    // "sizes: 4096x3072 1920x1080; H.264 1920x1080 1280x720", or one list when they're the same; null when there are none
+    fun sizesLine(jpeg: List<Pair<Int, Int>>, video: List<Pair<Int, Int>>): String? {
+        fun text(sizes: List<Pair<Int, Int>>) = sizes.joinToString(" ") { "${it.first}x${it.second}" }
+        return when {
+            jpeg.isEmpty() && video.isEmpty() -> null
+            video.isEmpty() -> "sizes: ${text(jpeg)}; H.264 not said"
+            jpeg.toSet() == video.toSet() -> "sizes: ${text(jpeg)}"
+            else -> "sizes: ${text(jpeg)}; H.264 ${text(video)}"
+        }
+    }
+
     // "Video encoders: H.264 hw name; H.264 sw name; HEVC hw name", or a line saying there are none
     fun encoderLine(encoders: List<EncoderEntry>): String =
         if (encoders.isEmpty()) "Video encoders: none found"

@@ -172,7 +172,8 @@ pub enum Effect {
     HandOver { source_id: String, route: telescope_core::source::RouteSpec, url: String },
     /// Host::set_shortcut_menu: the controls' right-click menu changed.
     ShortcutMenu,
-    Quit,
+    /// Why, for the log.
+    Quit(String),
     Restart,
     KeepInTray(bool),
     SaveSoon,
@@ -462,11 +463,15 @@ pub struct State {
     pub panels: Panels,
     /// The custom card order the settings file holds. The running order only follows it from the next start.
     saved_layout: Option<CardLayout>,
+    /// The cards this start came up with (next_start::cards).
+    pub(crate) started_with: Value,
     pub collapse: Collapsing,
     pub banners: Banners,
     /// The pins in the bottom bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
     pub file: ConfigFile,
+    /// The file as load_builtins read it, until apply_saved_config takes it.
+    start_cfg: Option<Value>,
     pub bus: EventBus,
     pub effects: Vec<Effect>,
     pub packet_makers: PacketMakers,
@@ -608,6 +613,8 @@ impl State {
             slots: Vec::new(),
             panels: Panels::default(),
             saved_layout: None,
+            started_with: Value::Null,
+            start_cfg: None,
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
@@ -998,6 +1005,29 @@ impl State {
 
     /// register_plugin: sets it up and gives it its place. A plugin that panics while setting up is left out.
     pub fn register(&mut self, plugin: Box<dyn Plugin>) -> Result<(), String> {
+        self.add(plugin, true)
+    }
+
+    /// A state that's only good for writing down the windows of a start with the settings `cfg`. The plugins that are on say what their
+    /// cards are and none of them is set up, so nothing they do begins.
+    pub(crate) fn described(plugins: impl FnOnce(&telescope_core::BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<State, String> {
+        let mut state = State::new(ConfigFile::default());
+        for plugin in plugins(&state.bus.sender()) {
+            let info = plugin.info();
+            if info.added {
+                return Err(format!("{} is an added plugin, and those only run in the window", info.name));
+            }
+            if switches::starts(cfg, &info.name, info.required, info.optional) {
+                state.add(plugin, false)?;
+            }
+        }
+        if let Some(layout) = WindowState::from_config(cfg).card_layout {
+            state.panels.apply_layout(&layout);
+        }
+        Ok(state)
+    }
+
+    fn add(&mut self, plugin: Box<dyn Plugin>, set_up: bool) -> Result<(), String> {
         let info = plugin.info();
         if self.slots.iter().any(|s| s.info.name == info.name) {
             return Err(format!("{} is already running", info.name));
@@ -1005,7 +1035,9 @@ impl State {
         let i = self.slots.len();
         self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
         let made = self.call(i, |p, host| {
-            p.setup(host);
+            if set_up {
+                p.setup(host);
+            }
             let card = p.card();
             let header = p.header_widget();
             let tray = p.tray_actions();
@@ -1034,7 +1066,9 @@ impl State {
     /// load_plugins for the built-in ones: all but those turned off in Plugins, never the required ones. One of those that
     /// breaks stops the start, unlike an added plugin, which is left out with a banner.
     pub fn load_builtins(&mut self, plugins: Vec<Box<dyn Plugin>>) -> Result<(), String> {
-        let cfg = self.file.load();
+        // The start's one read: apply_saved_config takes it from here
+        let cfg = self.file.load_at_start();
+        self.started_with = crate::next_start::cards(&cfg);
         let mut broke = Vec::new();
         for plugin in plugins {
             let info = plugin.info();
@@ -1064,6 +1098,7 @@ impl State {
         }
         crate::settings::start_plugin_updates(self.admin.clone());
         self.remind_plugins_off(&cfg);
+        self.start_cfg = Some(cfg);
         Ok(())
     }
 
@@ -1104,18 +1139,18 @@ impl State {
             let mut panels = Panels::default();
             panels.place(place.region, 0, false, &place.category);
             let text = crate::doc::window(&[place], &panels, &[]);
-            tried.push(("card".into(), crate::compile::compile("window.slint", &text, vec![file], "TelescopeWindow").map(drop)));
+            tried.push(("card".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         if let Some(header) = &slot.header {
             let (place, file) = crate::window::header_place(&slot.info, header, "h0");
             let text = crate::doc::window(&[], &Panels::default(), &[place]);
-            tried.push(("header".into(), crate::compile::compile("window.slint", &text, vec![file], "TelescopeWindow").map(drop)));
+            tried.push(("header".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         for s in &sections {
             let (place, files) = crate::settings::section_place(name, s, 0, 0, slot.info.card_group());
             let text = crate::doc::settings(1, None, None, &[place]);
             let ui = format!("settings {}{}", s.id, if s.footer.is_some() { " (or its footer)" } else { "" });
-            tried.push((ui, crate::compile::compile("settings.slint", &text, files, "TelescopeSettings").map(drop)));
+            tried.push((ui, crate::compile::check("settings.slint", &text, files, "TelescopeSettings")));
         }
         let broken = tried.into_iter().find_map(|(ui, result)| result.err().map(|e| format!("{ui}: {}", e.trim_end())));
         let Some(error) = broken else { return Ok(()) };
@@ -1189,7 +1224,7 @@ impl State {
     /// apply_saved_config: the saved settings into every plugin, then on_plugins_ready, then a banner if the file
     /// had to be set aside.
     pub fn apply_saved_config(&mut self) {
-        let mut cfg = self.file.load_at_start();
+        let mut cfg = self.start_cfg.take().unwrap_or_else(|| self.file.load_at_start());
         self.apply_config(&mut cfg);
         if let Some(layout) = self.saved_layout.clone() {
             self.panels.apply_layout(&layout);

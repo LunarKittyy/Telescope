@@ -10,7 +10,7 @@ use telescope_core::event::Event;
 use telescope_core::i18n::{n_, number, tr, tr_ctx};
 use telescope_core::lens::{lens_label, lens_name, shorten_lens_label};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, StreamsBehind};
-use telescope_core::source::MISSING_CONTROLS;
+use telescope_core::source::{ZoomSteps, CONTROLS, MISSING_CONTROLS, OWN_ZOOM};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::host::PickKind;
@@ -694,6 +694,8 @@ pub struct CameraControl {
     /// The lens takes meter_point.
     meter_ok: bool,
     torch_on: bool,
+    /// The step the card shows for a camera that zooms by itself.
+    own_zoom: i32,
     /// Where each switch was when a held key began (stabilization, black level lock, low light, torch).
     held: [Option<bool>; 4],
     /// What the handlers sent and said since the host last heard (refresh hands it over).
@@ -710,8 +712,9 @@ pub struct CameraControl {
     person: Value,
     /// The card's settings as of the last look, so what changed since is told apart: the person's edits join `person`, the phone's don't.
     live: Value,
-    /// The controls each source that isn't our own app's phone hasn't got, by source id. A source that isn't here has no controls at all.
-    missing: std::collections::HashMap<String, Vec<String>>,
+    /// The newest state of each source that isn't our own app's phone, by source id: it lists the controls the source hasn't got.
+    /// A source that isn't here has no controls at all.
+    theirs: std::collections::HashMap<String, Value>,
     /// The half of the exposure set by hand ("iso" or "shutter") while the other is automatic, "" for both or neither.
     half: String,
     /// The phone takes the halves apart.
@@ -789,6 +792,7 @@ impl CameraControl {
             latest: Default::default(),
             meter_ok: false,
             torch_on: false,
+            own_zoom: 0,
             held: [None; 4],
             out: Outbox::default(),
             last_edit: None,
@@ -797,7 +801,7 @@ impl CameraControl {
             wb_holding: false,
             person: Value::Null,
             live: Value::Null,
-            missing: Default::default(),
+            theirs: Default::default(),
             half: String::new(),
             halves: false,
             wb_point: false,
@@ -831,13 +835,47 @@ impl CameraControl {
         self.phones > 0 || !self.source.is_empty()
     }
 
-    /// The source picked is a phone, or one that has told its controls.
+    /// The source picked is a phone, or one that has told its controls and has some.
     fn has_controls(&self) -> bool {
-        self.source.is_empty() || self.missing.contains_key(&self.source)
+        self.source.is_empty() || self.theirs.contains_key(&self.source) && (self.zoom_steps().is_some() || CONTROLS.iter().any(|c| !self.lacks(c)))
     }
 
     fn lacks(&self, control: &str) -> bool {
-        self.missing.get(&self.source).is_some_and(|missing| missing.iter().any(|m| m == control))
+        self.theirs.get(&self.source).and_then(|s| s[MISSING_CONTROLS].as_array()).is_some_and(|missing| missing.iter().any(|m| m == control))
+    }
+
+    /// The zoom of a camera that has its own here. Other phones zoom with the framing.
+    fn zoom_steps(&self) -> Option<ZoomSteps> {
+        serde_json::from_value(self.theirs.get(&self.source)?.get(OWN_ZOOM)?.clone()).ok()
+    }
+
+    /// The torch, which a source without lenses has whenever its camera runs.
+    fn torch_tile(&self) -> Tile {
+        let mut tile = self.torch.clone();
+        if self.lacks("lens") {
+            (tile.enabled, tile.tip) = (self.stream.is_some(), tr(TORCH_TIP));
+        }
+        tile
+    }
+
+    /// Takes in the torch and zoom of a source without lenses, whose state is no whole phone's. What the person is moving right now is left alone.
+    fn show_theirs(&mut self, force: bool) {
+        if !self.lacks("lens") || !force && self.edited_lately() {
+            return;
+        }
+        self.torch_on = get_bool(&self.theirs[&self.source], "torch", false);
+        self.torch.checked = self.torch_on;
+        self.own_zoom = self.zoom_steps().map_or(0, |z| z.now);
+    }
+
+    /// A drag of the zoom slider: the nearest step, sent when it changed.
+    fn on_zoom(&mut self, value: f64) {
+        let Some(zoom) = self.zoom_steps() else { return };
+        let step = (value.round() as i32).clamp(zoom.min, zoom.max);
+        if step != self.own_zoom {
+            self.own_zoom = step;
+            self.send(json!({"action": "camera_zoom", "step": step}));
+        }
     }
 
     /// The stream's phone runs another app than ours.
@@ -1008,6 +1046,7 @@ impl CameraControl {
         self.freezing.clear();
         self.stream = None;
         self.session = None;
+        self.own_zoom = 0;
         self.set_point_available(false, Some(false));
         if self.point_focus {
             // the point was for that session; the next one starts continuous
@@ -1091,8 +1130,8 @@ impl CameraControl {
 
     /// A stream's whole state, as the newest the card knows of it.
     fn keep_latest(&mut self, source_id: &str, session: Option<u64>, state: &Value) {
-        if let Some(missing) = state.get(MISSING_CONTROLS).and_then(Value::as_array) {
-            self.missing.insert(source_id.into(), missing.iter().filter_map(|m| m.as_str().map(String::from)).collect());
+        if state.get(MISSING_CONTROLS).is_some() {
+            self.theirs.insert(source_id.into(), state.clone());
         }
         if state.get("cameras").is_some() {
             self.latest.insert(source_id.to_string(), (session, state.clone()));
@@ -1916,7 +1955,7 @@ impl CameraControl {
         }).collect();
         let tile = |t: &Tile| json!({"checked": t.checked, "enabled": t.enabled, "tip": t.tip});
         let mut props = json!({
-            "active": self.card_on(),
+            "active": if self.lacks("lens") { self.stream.is_some() } else { self.card_on() },
             "phone-only-hidden": !self.has_controls(),
             "lenses": lenses,
             "lens-names": lenses.iter().map(|l| l["name"].clone()).collect::<Vec<_>>(),
@@ -1953,23 +1992,27 @@ impl CameraControl {
             "ois": tile(&self.ois),
             "low-light": self.low_light_tile(),
             "black-level-lock": tile(&self.bll),
-            "torch": tile(&self.torch),
+            "torch": tile(&self.torch_tile()),
             "noise-reduction": self.nr,
             "sharpening": self.edge,
             "reset-shown": self.reset_shown(),
         });
         // Apart from the rest: json! gives up on one this long
         props["ae-enabled"] = json!(self.ae.enabled);
-        for control in ["exposure", "brightness", "white-balance", "focus", "torch", "low-light", "black-level-lock", "noise-reduction", "sharpening"] {
-            props[format!("has-{control}")] = json!(!self.lacks(&control.replace('-', "_")));
+        for control in CONTROLS {
+            props[format!("has-{}", control.replace('_', "-"))] = json!(!self.lacks(control));
         }
+        if let Some(zoom) = self.zoom_steps() {
+            let tip = tr("Zoom in with the phone's own camera. The picture stays sharp.");
+            props["zoom"] = json!({"min": zoom.min, "max": zoom.max, "value": self.own_zoom.clamp(zoom.min, zoom.max), "text": ZoomSteps::text(self.own_zoom), "tip": tip});
+        }
+        props["has-zoom"] = json!(self.zoom_steps().is_some());
         let place = |modes: &[&str], mode: &str| modes.iter().position(|m| *m == mode).map_or(-1, |i| i as i64);
         let modes = !self.source.is_empty() && self.has_controls();
         props["exposure-halves"] = json!(modes && self.halves && !self.hold_exp);
         props["has-wb-point"] = json!(modes && self.wb_point && !self.lacks("white_balance"));
         props["stabilization-modes"] = json!(modes);
         props["stabilization-mode"] = json!(place(&STABILIZATION_MODES, &self.stabilization));
-        props["has-stabilization"] = json!(!self.lacks("stabilization"));
         props["has-anti-flicker"] = json!(modes && !self.lacks("anti_flicker"));
         props["anti-flicker"] = json!(place(&ANTI_FLICKER_MODES, &self.anti_flicker));
         props["lens-columns"] = json!(lens_columns(self.lenses.cameras.len()));
@@ -2154,11 +2197,12 @@ impl CameraControl {
     }
 
     fn toggle(&mut self, id: &str, params: &Value) -> Option<String> {
+        let torch = self.torch_tile();
         let (which, label, tile) = match id {
             "camera.stabilization" => (0, tr("Stabilisation"), &self.ois),
             "camera.black_level_lock" => (1, tr("Black level lock"), &self.bll),
             "camera.low_light" => (2, tr("Low light"), &self.low_light),
-            _ => (3, tr("Torch"), &self.torch),
+            _ => (3, tr("Torch"), &torch),
         };
         if !self.ready(tile.visible, tile.enabled) {
             return None;
@@ -2323,6 +2367,10 @@ impl Plugin for CameraControl {
         match event {
             Event::StreamState { source_id, state } => {
                 self.keep_latest(source_id, None, state);
+                if *source_id == self.source && self.lacks("lens") {
+                    self.show_theirs(false);
+                    self.refresh(host);
+                }
                 return;
             }
             Event::PhonePolled { source_id, session, state, .. } => self.keep_latest(source_id, Some(*session), state),
@@ -2330,7 +2378,10 @@ impl Plugin for CameraControl {
         }
         match event {
             Event::PhonesChanged { count } => self.phones = *count,
-            Event::SourceSelected { source_id } => self.source = source_id.clone(),
+            Event::SourceSelected { source_id } => {
+                self.source = source_id.clone();
+                self.show_theirs(true);
+            }
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
             Event::PreviewPicked { owner, pick: Some(pick) } if owner == "camera_control" => {
@@ -2385,6 +2436,7 @@ impl Plugin for CameraControl {
         let again = self.session == Some(stream.session);
         self.start(&stream.url);
         self.session = Some(stream.session);
+        self.show_theirs(true);
         // A preset saved without a lens, or a profile loaded since, leaves none to switch to. A reconnect keeps what was asked for
         if self.pending_lens.is_none() && !again {
             host.hold_for_lens(None);
@@ -2484,6 +2536,7 @@ impl Plugin for CameraControl {
                     }
                 }
             }
+            "zoom-moved" => self.on_zoom(n(0)),
             "ae-moved" => self.set_ae(n(0).round() as i64, false),
             "ae-typed" => {
                 let text = event.args.first().and_then(Value::as_str).unwrap_or("");

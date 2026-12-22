@@ -98,15 +98,23 @@ jobs:
           done
           sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
           sudo chown -R "$USER" ~/apt-archives
+          # Fontconfig's build script reruns when this folder is newer than the cache, and half of Slint is rebuilt after it
+          sudo touch -d 2020-01-01 /usr/lib/x86_64-linux-gnu
+
+      # Cargo goes by file dates, and a checkout's are always newer than the cache
+      - name: Keep the vendored crates' builds
+        shell: bash
+        run: git ls-files -z vendor | xargs -0 touch -d 2020-01-01
 
       # The parts build the same thing, so they share one cache and one of them saves it
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          shared-key: linux
-          # The dev profile's settings are in rust/Cargo.toml, which the automatic key leaves out
-          key: ${{ hashFiles('rust/Cargo.toml') }}
+          # Only builds of the same vendored files may be taken over, since their dates no longer tell
+          shared-key: linux-${{ hashFiles('rust/vendor/**') }}
           save-if: ${{ matrix.part == 1 }}
+          # Path crates are only kept with this on, and the last step takes Telescope's own back out
+          cache-workspace-crates: true
 
       - uses: taiki-e/install-action@v2
         with:
@@ -134,6 +142,12 @@ jobs:
           name: test-times-linux-${{ matrix.part }}
           path: rust/target/nextest/ci/junit.xml
           retention-days: 7
+
+      # Telescope's own crates are built every time, so they'd only make the cache bigger
+      - name: Leave Telescope's crates out of the cache
+        if: matrix.part == 1
+        shell: bash
+        run: rm -rf target/debug/{deps,build,.fingerprint}/*telescope*
 
   # The required check: green when every part passed, or when changes skipped them all
   linux:
@@ -186,12 +200,19 @@ jobs:
           "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
           "$env:FFMPEG_DIR\bin" >> $env:GITHUB_PATH
 
+      # Cargo goes by file dates, and a checkout's are always newer than the cache
+      - name: Keep the vendored crates' builds
+        shell: bash
+        run: git ls-files -z vendor | xargs -0 touch -d 2020-01-01
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          shared-key: windows
-          key: ${{ hashFiles('rust/Cargo.toml') }}
+          # Only builds of the same vendored files may be taken over, since their dates no longer tell
+          shared-key: windows-${{ hashFiles('rust/vendor/**') }}
           save-if: ${{ matrix.part == 1 }}
+          # Path crates are only kept with this on, and the last step takes Telescope's own back out
+          cache-workspace-crates: true
 
       - uses: taiki-e/install-action@v2
         with:
@@ -210,6 +231,12 @@ jobs:
           name: test-times-windows-${{ matrix.part }}
           path: rust/target/nextest/ci/junit.xml
           retention-days: 7
+
+      # Telescope's own crates are built every time, so they'd only make the cache bigger
+      - name: Leave Telescope's crates out of the cache
+        if: matrix.part == 1
+        shell: bash
+        run: rm -rf target/debug/{deps,build,.fingerprint}/*telescope*
 
   windows:
     name: windows

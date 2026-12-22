@@ -9,6 +9,8 @@ pub mod mf;
 pub mod shared_region;
 #[cfg(target_os = "linux")]
 pub mod pipewire;
+#[cfg(target_os = "linux")]
+mod pipewire_camera;
 pub mod spout;
 pub(crate) mod scan_pace;
 pub mod spout_send;
@@ -38,7 +40,9 @@ pub mod win;
 use held::Gate;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use telescope_core::frame::{Frame, PixelFormat};
+#[cfg(any(not(windows), test))]
+use telescope_core::frame::Frame;
+use telescope_core::frame::PixelFormat;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
@@ -75,7 +79,11 @@ pub struct VirtualCameras {
 }
 
 #[cfg(target_os = "linux")]
-struct V4l2(v4l2::VirtualCamera);
+struct V4l2 {
+    camera: v4l2::VirtualCamera,
+    /// The same pictures for the camera's PipeWire source.
+    pipewire: Option<pipewire_camera::Feed>,
+}
 
 #[cfg(target_os = "linux")]
 impl VideoOutput for V4l2 {
@@ -88,23 +96,28 @@ impl VideoOutput for V4l2 {
             }
             _ => frame,
         };
-        if frame.format != PixelFormat::I420 || (frame.width, frame.height) != (self.0.width, self.0.height) {
-            return Err(format!("{} takes I420 at {}x{}", self.0.device, self.0.width, self.0.height));
+        let camera = &mut self.camera;
+        if frame.format != PixelFormat::I420 || (frame.width, frame.height) != (camera.width, camera.height) {
+            return Err(format!("{} takes I420 at {}x{}", camera.device, camera.width, camera.height));
         }
         let wrote = if v4l2::takes_bgr(frame.width, frame.height) {
-            self.0.send(&convert::i420_to_bgr(frame))
+            camera.send(&convert::i420_to_bgr(frame))
         } else {
-            self.0.send(&frame.data)
+            camera.send(&frame.data)
         };
-        wrote.map_err(|e| format!("{}: {e}", self.0.device))
+        wrote.map_err(|e| format!("{}: {e}", camera.device))?;
+        if let Some(feed) = &self.pipewire {
+            feed.offer(frame);
+        }
+        Ok(())
     }
 
     fn size(&self) -> (u32, u32) {
-        (self.0.width, self.0.height)
+        (self.camera.width, self.camera.height)
     }
 
     fn device(&self) -> String {
-        self.0.device.clone()
+        self.camera.device.clone()
     }
 }
 
@@ -143,17 +156,21 @@ fn watched_node(sysfs: &str, preset: Option<&str>, slot: u32) -> String {
 /// Open slot's camera on this system (vcam.open_camera).
 #[cfg(target_os = "linux")]
 fn open_slot(cams: &VirtualCameras, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-    open_node(cams.node(slot), slot, width, height, fps)
+    // A dev copy stays out of the real app's way: a second source would carry the same name
+    open_node(cams.node(slot), slot, width, height, fps, !cams.hands_off_when_idle)
 }
 
 /// Open device for slot, which isn't set up without one.
 #[cfg(target_os = "linux")]
-fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u32, publish: bool) -> Result<Box<dyn VideoOutput>, String> {
     let Some(device) = device else {
         return Err(format!("{} isn't set up", slot_label(slot)));
     };
     v4l2::VirtualCamera::open(&device, width, height, fps)
-        .map(|c| Box::new(V4l2(c)) as Box<dyn VideoOutput>)
+        .map(|camera| {
+            let pipewire = publish.then(|| pipewire_camera::Feed::join(slot, slot_label(slot), &device));
+            Box::new(V4l2 { camera, pipewire }) as Box<dyn VideoOutput>
+        })
         .map_err(|e| if e.raw_os_error().is_some() { format!("{device}: {e}") } else { e.to_string() })
 }
 
@@ -306,6 +323,10 @@ impl Outputs for VirtualCameras {
             holders: Arc::new(move || v4l2::camera_holders(&holder_device(), std::process::id(), "/proc")),
             #[cfg(not(target_os = "linux"))]
             holders: Arc::new(move || { let _ = &holder_device; Vec::new() }),
+            #[cfg(target_os = "linux")]
+            elsewhere: Arc::new(move || pipewire_camera::is_read(slot)),
+            #[cfg(not(target_os = "linux"))]
+            elsewhere: Arc::new(|| false),
             #[cfg(windows)]
             use_mf: Arc::new(move || wincam::use_mf(&wincam::System, slot)),
             #[cfg(not(windows))]
@@ -349,16 +370,6 @@ impl Outputs for VirtualCameras {
         }
         let deps = wait_screen::Deps { loader: wait_screen::black_loader(), ..self.screen_deps(0) };
         Some(Box::new(wait_screen::WaitScreen::new(deps, gate())))
-    }
-
-    fn wait_picture(&self, path: Option<&str>, width: u32, height: u32) -> Option<Frame> {
-        let frames = match path {
-            Some(p) => wait_screen::read_image_frames(p, width, height),
-            None => wait_screen::load_frames(None, width, height),
-        };
-        let (rgb, _) = frames.into_iter().next()?;
-        let rgba = rgb.data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-        Some(Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba))
     }
 
     fn release_devices(&self) -> Released {
@@ -654,7 +665,7 @@ mod tests {
     fn written(width: u32, height: u32, frame: &Frame) -> Vec<u8> {
         let path = telescope_core::testing::scratch_dir("vcam-wire").join("frame");
         let file = std::fs::File::create(&path).unwrap();
-        V4l2(v4l2::VirtualCamera::on_file(file, width, height)).send(frame).unwrap();
+        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), pipewire: None }.send(frame).unwrap();
         std::fs::read(&path).unwrap()
     }
 
@@ -754,12 +765,5 @@ mod tests {
         #[cfg(target_os = "linux")]
         assert_eq!((cams.slot_label(0), cams.slot_label(1)), ("Telescope".to_string(), "Telescope #2".to_string()));
         assert!(cams.slot_ready(0));
-    }
-
-    #[test]
-    fn the_wait_picture_is_the_default_screen_without_a_path() {
-        let f = VirtualCameras::default().wait_picture(None, 64, 36).unwrap();
-        assert_eq!((f.width, f.height, f.format), (64, 36, PixelFormat::Rgba));
-        assert!(VirtualCameras::default().wait_picture(Some("/nonexistent.png"), 64, 36).is_none());
     }
 }

@@ -10,6 +10,87 @@ global StatusInk {
     }
 }
 
+// The row that opens a card's camera settings, saying what they are now
+component CustomiseRow inherits RailRow {
+    in property <string> summary;
+    in property <bool> open;
+    /// Whether it can be opened now, which a card can hold back while the row stays lit
+    in property <bool> can-open: self.enabled;
+    /// A narrow card can drop the title, or wrap both texts onto more lines
+    in property <bool> titled: true;
+    in property <bool> wraps;
+    callback toggled(bool);
+    icon: Icons.camera;
+    label: @tr("Customise camera");
+    Rectangle {
+        horizontal-stretch: 1;
+        preferred-width: 1000px;
+        height: max(Theme.row, disclosure.preferred-height);
+        Button {
+            width: parent.width;
+            height: parent.height;
+            shrinks: true;
+            enabled: root.can-open;
+            tip: @tr("Customise camera");
+            tip-detail: root.summary;
+            accessible-label: @tr("Customise camera");
+            accessible-value: root.summary;
+            accessible-expandable: true;
+            accessible-expanded: root.open;
+            clicked => { root.toggled(!root.open); }
+        }
+        disclosure := HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: Theme.u(6);
+            padding-right: Theme.u(6);
+            spacing: Theme.gap;
+            if root.titled: Text {
+                text: @tr("Customise camera");
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-label;
+                color: root.can-open ? Theme.ink : Theme.dis;
+                vertical-alignment: center;
+                wrap: root.wraps ? word-wrap : no-wrap;
+                overflow: root.wraps ? clip : elide;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Text {
+                text: root.summary;
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-value;
+                color: root.can-open ? Theme.ink : Theme.dis;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                wrap: root.wraps ? word-wrap : no-wrap;
+                overflow: root.wraps ? clip : elide;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Rectangle {
+                width: Theme.u(8);
+                Path {
+                    width: Theme.u(8);
+                    height: Theme.u(8);
+                    y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+                    viewbox-x: Theme.stroke / 2 / 1px;
+                    viewbox-y: Theme.stroke / 2 / 1px;
+                    viewbox-width: 16 - Theme.stroke / 1px;
+                    viewbox-height: 16 - Theme.stroke / 1px;
+                    commands: root.open ? "M 4.5 9.5 L 8 6 L 11.5 9.5" : "M 4.5 6.5 L 8 10 L 11.5 6.5";
+                    stroke: root.can-open ? Theme.ink : Theme.dis;
+                    stroke-width: Theme.stroke;
+                }
+            }
+        }
+    }
+}
+
 // wrapped_note: a QLabel#dim, so body size
 component Note inherits Text {
     in property <string> kind: "status_dim";

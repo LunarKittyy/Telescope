@@ -249,12 +249,6 @@ impl Face {
         Face { font, size: px, em: false, fallbacks: false, heavy: false }
     }
 
-    /// Characters this font lacks come from the fallbacks for other scripts, at the same em.
-    pub fn with_fallbacks(mut self) -> Face {
-        self.fallbacks = true;
-        self
-    }
-
     /// The scale that makes this face's size in a font: the same em in every font, so a fallback matches its neighbours.
     fn scale_in(&self, font: &FontArc) -> PxScale {
         if self.em {

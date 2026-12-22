@@ -7,7 +7,6 @@
     </declare-styleable>
     <declare-styleable name="LookSwitch">
         <attr name="switchHue" format="color" />
-        <attr name="switchDanger" format="boolean" />
     </declare-styleable>
     <!-- The desktop's button roles: plain (the raised square), quiet (the same with dimmer text), primary (the card's colour), danger, stop and update -->
     <declare-styleable name="LookButton">

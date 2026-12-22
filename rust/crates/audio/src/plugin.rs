@@ -680,22 +680,27 @@ impl MicrophonePlugin {
             return json!({"mic-label": tr("Camera mic"), "toggle-name": tr("Camera microphone"), "toggle-tip": tr(NO_MIC_TIP),
                           "gain-tip": ""});
         }
-        let phone = self.mic_of() == Some(MicOf::Phone);
-        let name = self.backend.pick_name();
-        json!({
-            "mic-label": if phone { tr("Phone mic") } else { tr("Browser mic") },
-            "toggle-name": if phone { tr("Phone microphone") } else { tr("Browser microphone") },
-            "toggle-tip": if phone {
-                tr("Use the phone's microphone on this computer while streaming. Apps list it as “{name}”.")
-            } else {
-                tr("Use the browser's microphone on this computer while streaming. Apps list it as “{name}”.")
-            }.field("name", &name),
-            "gain-tip": if phone {
-                tr("Make the phone mic louder or quieter for other apps. The range is in Advanced.")
-            } else {
-                tr("Make the browser mic louder or quieter for other apps. The range is in Advanced.")
-            },
-        })
+        let (label, name, tip, gain_tip) = match self.mic_of() {
+            Some(MicOf::Browser) => (
+                tr("Browser mic"),
+                tr("Browser microphone"),
+                tr("Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."),
+                tr("Make the browser mic louder or quieter for other apps. The range is in Advanced."),
+            ),
+            Some(MicOf::Stream) => (
+                tr("Stream sound"),
+                tr("Stream sound"),
+                tr("Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."),
+                tr("Make the stream's sound louder or quieter for other apps. The range is in Advanced."),
+            ),
+            _ => (
+                tr("Phone mic"),
+                tr("Phone microphone"),
+                tr("Use the phone's microphone on this computer while streaming. Apps list it as “{name}”."),
+                tr("Make the phone mic louder or quieter for other apps. The range is in Advanced."),
+            ),
+        };
+        json!({"mic-label": label, "toggle-name": name, "toggle-tip": tip.field("name", self.backend.pick_name()), "gain-tip": gain_tip})
     }
 
     fn show_source_words(&mut self, h: &mut dyn MicHost) {
@@ -1013,6 +1018,16 @@ impl MicrophonePlugin {
             Event::PhonesChanged { count } => {
                 self.phones = *count;
                 h.set_card(&json!({"active": self.card_on()}));
+            }
+            Event::SourceSoundFound { source_id } => {
+                if *source_id == self.picked {
+                    self.show_source_words(h);
+                    self.show_toggle(h);
+                    self.refresh(h);
+                }
+                if Some(source_id) == self.stream.as_ref() {
+                    self.start_worker(h);
+                }
             }
             Event::StreamConnected { source_id } if Some(source_id) == self.stream.as_ref() => self.follow_route(),
             // Its mics can turn up, or change, after the first state

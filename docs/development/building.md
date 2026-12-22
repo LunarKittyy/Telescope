@@ -38,6 +38,10 @@ Windows needs MSVC and an FFmpeg build, see [Package the app](#package-the-app).
 
 The tests want `node` on the path, as the page of the Browser camera is checked in Node (`rust/crates/link/tests/page_harness.js`). They skip when it's missing and fail on CI (where `CI` is set).
 
+Most crates build the files in their `tests/` folder into one program, listed in `tests/all.rs`. A change then links that program once instead of once per file. A new test file needs a line there. To run one file, filter by its name: `cargo nextest run -p telescope-app stream_two::`.
+
+Debug builds only have line numbers for backtraces, because full debug info filled most of the build folder. Set `CARGO_PROFILE_DEV_DEBUG=2` to see variables in a debugger. Cargo doesn't delete old build data. Run `cargo clean` in `rust/` when the folder gets too big.
+
 Tests don't touch your phones. A test build doesn't look for `adb`. To give it one anyway, name it with `TELESCOPE_ADB`.
 
 Linux still needs the [virtual camera setup](https://telescope.webcam/reference/linux/) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
@@ -92,7 +96,7 @@ Run both from the repository root.
   - `--rtsp rtsp://192.168.1.20:8554/stream` pulls from a phone or camera over TCP. A user name and password go in the address (`rtsp://user:password@host/path`) and never show in the log
   - `--srt-listen 9000` listens for an app sending SRT (MPEG-TS) to that UDP port. The app has to be the caller and can't use a passphrase
   - `--rtmp-listen 1935` listens for one app publishing RTMP to that TCP port, with any application path and stream key (`rtmp://this-computer:1935/live/key`)
-  - A listening port opens only while that source is streaming and closes when it stops. Reading audio, H.265 and RTSPS isn't there yet. Windows asks to allow the firewall the first time
+  - A listening port opens only while that source is streaming and closes when it stops. The sound (AAC, Opus or G.711) goes to the Microphone card. Reading H.265 and RTSPS isn't there yet. Windows asks to allow the firewall the first time
 
 `rust/tools/measure.py` times the first painted window and the CPU, memory and delivered frame rate of a streaming desktop. `rust/tools/stress/` runs it beside game-like loads. `rust/tools/fake_phone.py` is a stand-in phone that serves a recorded clip, takes photos (JPEG only, the same small picture each time), and emulates grouped controls, Camera2 lock capabilities, device orientation and `/v1/changes` long polling so you can exercise phone controls and Photos without hardware. `python3 -m unittest discover -s rust/tools -p 'test_fake_*.py'` checks it, and `rust/app/tests/fake_phone_photos.rs` runs a photo from it through the desktop's own client into Stargazer's stack.
 

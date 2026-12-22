@@ -64,6 +64,9 @@ class PreviewControlsView(
     private val ruler = RulerView(context, ink)
     private val pill = ZoomPill(context, ink)
     private val flip = FlipButton(context, ink)
+    private val torch = TorchButton(context, ink)
+    // The lens on has a flash: read when the controls change, since a frame asks it often
+    private var hasTorch = false
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
     private val hint = TextView(context)
@@ -87,9 +90,11 @@ class PreviewControlsView(
     private val wbSwitchGlide = Spring.settling(GLIDE_MS)
     private val rulerGlide = Spring.settling(GLIDE_MS)
     private val flipGlide = Spring.settling(GLIDE_MS)
+    private val pillGlide = Spring.settling(GLIDE_MS)
+    private val torchGlide = Spring.settling(GLIDE_MS)
     // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
     private val panelAngle = Spring.settling(ROTATE_MS)
-    private val springs = listOf(angle, rulerShown, arcShown, toastShown, hintShown, cogX, autoGlide, wbSwitchGlide, rulerGlide, flipGlide, panelAngle)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, hintShown, cogX, autoGlide, wbSwitchGlide, rulerGlide, flipGlide, pillGlide, torchGlide, panelAngle)
     private val frames = Frames(this) { dt ->
         springs.forEach { it.step(dt) }
         apply()
@@ -194,6 +199,15 @@ class PreviewControlsView(
             addView(hint)
             controls.addListener(listener)
         }
+        torch.contentDescription = context.getString(R.string.preview_torch)
+        torch.setOnClickListener {
+            val src = controls ?: return@setOnClickListener
+            if (!src.available) { say(R.string.preview_update_computer); return@setOnClickListener }
+            val next = !src.torch()
+            src.setTorch(next)
+            torch.on = next
+        }
+        addView(torch)
         flip.contentDescription = context.getString(R.string.preview_flip_camera)
         flip.holdToFlip = options.holdToFlip
         flip.canAct = { controls?.available != false }
@@ -259,6 +273,11 @@ class PreviewControlsView(
             cellAlpha[c] = if (usable && r.enabled) 1f else DISABLED_ALPHA
             cell.contentDescription = context.getString(nameOf(c)) + ", " + cell.value
         }
+        if (src.canTorch != hasTorch) {
+            hasTorch = src.canTorch
+            requestLayout()
+        }
+        torch.on = hasTorch && src.torch()
         pill.reading = src.zoom()
         if (!arcOpen) arc.reading = src.zoom()
         val c = open
@@ -455,6 +474,7 @@ class PreviewControlsView(
         panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val f = (FlipButton.SIZE * d).roundToInt()
         flip.measure(exactly(f), exactly(f))
+        torch.measure(exactly(f), exactly(f))
         if (!streaming) return
         val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
         cells.values.forEach { it.measure(exactly(cellW), exactly((ROW_H * d).roundToInt())) }
@@ -509,19 +529,20 @@ class PreviewControlsView(
         val dialStart = cellCx(if (autoStart) (if (wbSlot) 2 else 1) else 0) - ruler.inset
         glide(ruler, rulerGlide, dialStart.roundToInt(), rulerTop, animate = rulerShown.value > 0.05f)
         val pillW = pill.measuredWidth
-        var pillLeft = ((w - pillW) / 2f).roundToInt()
         val flipOffset = (FLIP_GAP + FlipButton.BUBBLE / 2f) * d
-        // Shift the pill only if needed so the flip bubble stays inside the screen margin.
-        if (hasFlip) {
-            val minCx = margin + FlipButton.BUBBLE * d / 2f
-            val maxCx = w - margin - FlipButton.BUBBLE * d / 2f
-            if (flipStart && pillLeft - flipOffset < minCx) pillLeft = (minCx + flipOffset).roundToInt()
-            if (!flipStart && pillLeft + pillW + flipOffset > maxCx) pillLeft = (maxCx - flipOffset - pillW).roundToInt()
-        }
+        // The row is centred as a whole, counting only the bubbles that show
+        val bubble = (FLIP_GAP + FlipButton.BUBBLE) * d
+        val flipRoom = if (hasFlip) bubble else 0f
+        val torchRoom = if (hasTorch) bubble else 0f
+        val before = if (flipStart) flipRoom else torchRoom
+        val after = if (flipStart) torchRoom else flipRoom
+        val pillLeft = ((w - before - pillW - after) / 2f + before).roundToInt()
         val pillTop = (ticksCy - pill.measuredHeight / 2f).roundToInt()
-        pill.layout(pillLeft, pillTop, pillLeft + pillW, pillTop + pill.measuredHeight)
+        glide(pill, pillGlide, pillLeft, pillTop)
         val flipCx = if (flipStart) pillLeft - flipOffset else pillLeft + pillW + flipOffset
         glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
+        val torchCx = if (flipStart) pillLeft + pillW + flipOffset else pillLeft - flipOffset
+        glide(torch, torchGlide, (torchCx - torch.measuredWidth / 2f).roundToInt(), (ticksCy - torch.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
         val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
@@ -573,6 +594,8 @@ class PreviewControlsView(
         ruler.textAngle = a
         pill.textAngle = a
         flip.textAngle = a
+        torch.textAngle = a
+        torch.rotation = 0f
         arc.textAngle = a
 
         val rs = rulerShown.value.coerceIn(0f, 1f)
@@ -598,9 +621,19 @@ class PreviewControlsView(
         pill.isEnabled = open == null
         flip.isEnabled = open == null
         pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        pill.translationX = pillGlide.value
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
         flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.isEnabled = open == null
+        torch.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.translationX = torchGlide.value
+        torch.translationY = -rs * SLOT_LIFT * d
+        torch.visibility = when {
+            !hasTorch -> GONE
+            rs < 0.99f && row > 0.5f -> VISIBLE
+            else -> INVISIBLE
+        }
         flip.translationX = flipGlide.value
         flip.translationY = -rs * SLOT_LIFT * d
         flip.visibility = when {

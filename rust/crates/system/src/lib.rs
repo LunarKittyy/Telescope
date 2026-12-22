@@ -36,7 +36,7 @@ pub mod updates_plugin;
 pub mod version;
 pub mod winapp;
 
-use telescope_core::system::{Autostart, Notifier, Release, Updater};
+use telescope_core::system::{Autostart, Notifier};
 
 /// The folder this copy lives in (autostart.app_dir): where the program runs from, or for an AppImage the folder holding the file, since an update replaces that.
 pub fn app_dir() -> std::path::PathBuf {
@@ -139,22 +139,6 @@ impl Autostart for Desktop {
     fn set_enabled(&self, on: bool, minimized: bool) -> Result<(), String> {
         if on { autostart::enable(&autostart::launch_command(&app_dir(), minimized), &autostart::here()) } else { autostart::disable(&autostart::here()) }
     }
-}
-
-impl Updater for Desktop {
-    fn check(&self, _channel: &str) -> Result<Option<Release>, String> {
-        Ok(None)
-    }
-
-    fn install(&self, _release: &Release) -> Result<(), String> {
-        Err("Updating isn't in this build yet".into())
-    }
-
-    fn on_start(&self) -> Result<(), String> {
-        Ok(())
-    }
-
-    fn confirm_started(&self) {}
 }
 
 #[cfg(test)]

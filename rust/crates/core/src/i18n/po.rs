@@ -230,6 +230,11 @@ pub fn fields(text: &str) -> Vec<String> {
     out
 }
 
+/// The most tokens a Plural-Forms expression may have.
+const MAX_PLURAL_TOKENS: usize = 256;
+/// How deep a Plural-Forms expression may nest (parentheses, ! and ?:).
+const MAX_PLURAL_DEPTH: usize = 32;
+
 /// A Plural-Forms expression (C syntax over n), checked when read and evaluated without panicking.
 #[derive(Clone, Debug)]
 pub enum Plural {
@@ -251,7 +256,10 @@ impl Plural {
 
     pub fn parse(expr: &str) -> Result<Plural, String> {
         let tokens = tokenize(expr)?;
-        let mut p = Parser { tokens, at: 0 };
+        if tokens.len() > MAX_PLURAL_TOKENS {
+            return Err("the plural rule is too long".into());
+        }
+        let mut p = Parser { tokens, at: 0, depth: 0 };
         let tree = p.ternary()?;
         if p.at != p.tokens.len() {
             return Err(format!("the plural rule {expr:?} has more after its end"));
@@ -316,6 +324,7 @@ fn tokenize(expr: &str) -> Result<Vec<String>, String> {
 struct Parser {
     tokens: Vec<String>,
     at: usize,
+    depth: usize,
 }
 
 impl Parser {
@@ -330,6 +339,21 @@ impl Parser {
     }
 
     fn ternary(&mut self) -> Result<Plural, String> {
+        self.nested(Self::ternary_inner)
+    }
+
+    /// Runs one nesting level of the expression, refusing to go past MAX_PLURAL_DEPTH.
+    fn nested(&mut self, f: fn(&mut Self) -> Result<Plural, String>) -> Result<Plural, String> {
+        if self.depth >= MAX_PLURAL_DEPTH {
+            return Err("the plural rule nests too deeply".into());
+        }
+        self.depth += 1;
+        let out = f(self);
+        self.depth -= 1;
+        out
+    }
+
+    fn ternary_inner(&mut self) -> Result<Plural, String> {
         let cond = self.or()?;
         if !self.eat("?") {
             return Ok(cond);
@@ -385,6 +409,10 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Result<Plural, String> {
+        self.nested(Self::unary_inner)
+    }
+
+    fn unary_inner(&mut self) -> Result<Plural, String> {
         if self.eat("!") {
             return Ok(Plural::Not(Box::new(self.unary()?)));
         }

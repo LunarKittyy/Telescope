@@ -14,8 +14,6 @@ use zune_jpeg::JpegDecoder;
 /// The bubble's picture is 176 x 99 logical pixels: this is twice that, so a sharp screen has something to show.
 pub const WIDTH: usize = 352;
 pub const HEIGHT: usize = 198;
-/// A live picture in a bubble is made this often (8 a second), and only while the bubble is up.
-pub const PICTURE_MS: u64 = 125;
 /// The blur's sample is drawn at this size, close to what a stream is, since the blur works on an eighth of the picture and a person
 /// has to be more than a few of those pixels wide to blur the way a real one does. It is made once, the first time a bubble needs it.
 pub const BLUR_WIDTH: usize = 960;
@@ -188,21 +186,6 @@ pub fn clip(window: (f64, f64, f64)) -> [f64; 4] {
 pub fn scene_picture() -> &'static Frame {
     static PICTURE: OnceLock<Frame> = OnceLock::new();
     PICTURE.get_or_init(|| rgba(scene()))
-}
-
-/// The largest a live frame is handed to the bubble: twice the box, so a crop of it is still sharp on a sharp screen.
-const LIVE_WIDTH: usize = 2 * WIDTH;
-const LIVE_HEIGHT: usize = 2 * HEIGHT;
-
-/// A stream's frame shrunk to what the bubble needs (never enlarged), or None when its pixels can't be read.
-pub fn live_picture(frame: &Frame) -> Option<Frame> {
-    let rgb = Rgb::from_frame(frame)?;
-    let scale = (LIVE_WIDTH as f64 / rgb.w as f64).min(LIVE_HEIGHT as f64 / rgb.h as f64).min(1.0);
-    if scale >= 1.0 {
-        return Some(rgba(&rgb));
-    }
-    let (w, h) = (((rgb.w as f64 * scale).round() as usize).max(1), ((rgb.h as f64 * scale).round() as usize).max(1));
-    Some(rgba(&rgb.shrink(w, h)))
 }
 
 #[cfg(test)]

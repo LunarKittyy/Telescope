@@ -1052,3 +1052,39 @@ fn a_phone_that_lists_its_mics_gets_the_picked_one_and_one_already_there_nothing
     r.p.phone_state(&mut r.h, &json!({"cameras": []}));
     assert_eq!((r.h.sent.len(), r.h.prop("inputs")), (0, json!([])));
 }
+
+/// A network stream, which has sound once some arrived.
+struct Stream(Arc<std::sync::atomic::AtomicBool>);
+
+impl telescope_core::audio::SourceAudio for Stream {
+    fn open(&self, source_id: &str) -> Option<Result<Box<dyn telescope_core::audio::AudioFeed>, String>> {
+        self.has(source_id).then(|| Err("silent".to_string()))
+    }
+    fn has(&self, source_id: &str) -> bool {
+        source_id == "network:1" && self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn mic_of(&self, source_id: &str) -> Option<MicOf> {
+        self.has(source_id).then_some(MicOf::Stream)
+    }
+    fn key(&self, _source_id: &str) -> String {
+        "network://wifi/audio".into()
+    }
+}
+
+#[test]
+fn a_network_stream_looks_like_a_webcam_until_its_first_sound() {
+    let sound = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut r = Rig::new(backend());
+    r.p = r.p.with_source_audio(Arc::new(Stream(sound.clone())));
+    r.set_config(json!({"enabled": true}));
+    r.event(Event::SourceSelected { source_id: "network:1".into() });
+    r.start("network:1");
+    assert_eq!((r.h.text("mic-label").as_str(), r.h.on("toggle-enabled"), r.made()), ("Camera mic", false, 0));
+
+    sound.store(true, std::sync::atomic::Ordering::SeqCst);
+    r.event(Event::SourceSoundFound { source_id: "network:2".into() });
+    assert_eq!(r.made(), 0, "another stream's sound");
+    r.event(Event::SourceSoundFound { source_id: "network:1".into() });
+    r.run_jobs();
+    assert_eq!((r.h.text("mic-label").as_str(), r.h.on("toggle-enabled"), r.made()), ("Stream sound", true, 1));
+}

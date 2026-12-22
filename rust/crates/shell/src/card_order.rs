@@ -169,6 +169,7 @@ impl Window {
     fn card_order_changed(&self) {
         let _ = self.ui.set_property("order-confirming", SValue::Bool(false));
         self.show_card_order();
+        crate::next_start::changed();
     }
 
     /// Restart now. While streaming the bar asks once more first, as the Plugins tab asks "Restart Telescope now?".

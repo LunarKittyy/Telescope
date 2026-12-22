@@ -884,13 +884,6 @@ impl PhoneKind {
         });
     }
 
-    /// Whether the phone answered; true once it missed enough checks in a row to go looking for it.
-    pub fn note_alive(&self, ok: bool) -> bool {
-        let mut inner = self.inner.borrow_mut();
-        inner.alive_misses = if ok { 0 } else { inner.alive_misses + 1 };
-        inner.alive_misses >= ALIVE_MISSES
-    }
-
     /// Asks the phone whether the camera came on, once it's had a moment.
     pub fn check_camera_on(&self, session_id: u64) {
         let asked = self.inner.borrow().camera_on_session == session_id;

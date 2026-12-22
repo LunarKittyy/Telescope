@@ -408,6 +408,9 @@ msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄
 msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
 
@@ -870,6 +873,13 @@ msgstr "卡片顺序"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "中心十字"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "修改这个来源的名称。"
@@ -1576,6 +1586,9 @@ msgstr "解码"
 msgid "Decoding on the processor"
 msgstr "在处理器上解码"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "减少"
 
@@ -1891,11 +1904,17 @@ msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "输入手机上显示的地址和六位数字的配对码。"
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "请输入 iPhone 的 IP 地址，例如 192.168.1.20。"
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "匀速"
@@ -2413,6 +2432,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "硬件加速"
@@ -3296,6 +3321,9 @@ msgstr "让画面色彩更浓郁或更清淡。"
 msgid "Make the picture warmer or cooler."
 msgstr "让画面色调更暖或更冷。"
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "让纸面上的字迹更清晰醒目。"
 
@@ -3675,6 +3703,9 @@ msgstr "没有与“{text}”匹配的插件。"
 msgid "No shortcuts yet"
 msgstr "尚无快捷键"
 
+msgid "No sound is coming from the stream"
+msgstr ""
+
 msgid "No source yet"
 msgstr "还没有来源"
 
@@ -3961,6 +3992,9 @@ msgstr "需要一次性下载（约 {mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "需要一次性下载（约 {mb} MB）。在此之前将使用标准抠图。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "这台电脑的处理器只支持“高质量抠图”。"
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
@@ -4125,6 +4159,9 @@ msgstr "配对"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "为无线调试配对手机"
+
+msgid "Pair it again with Add a source"
+msgstr "点击“添加来源”重新配对"
 
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
@@ -4495,6 +4532,9 @@ msgstr "插件…"
 msgid "Point focus"
 msgstr "定点对焦"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "弹出独立窗口"
 
@@ -4670,8 +4710,8 @@ msgstr "RTSP 地址"
 msgid "RTSP camera"
 msgstr "RTSP 相机"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP、SRT 或 RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -5249,8 +5289,8 @@ msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot 只加载带数字签名的内核模块，而 v4l2loopback 没有数字签名。网站上的指南里有给它签名的步骤。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -6252,6 +6292,9 @@ msgstr "串流输出"
 msgid "Stream reconnected"
 msgstr "串流已重新连接"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "串流"
 
@@ -6435,14 +6478,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "标签页"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "通过 RTSP、SRT 或 RTMP，从应用或相机接收 H.264 视频。"
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。适用于野生动物，以及无人看管时出现的任何东西。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "按下方设置在手机上拍照。"
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "使用手机或单反/微单拍摄全画质照片，若相机支持也可拍摄 RAW 格式。"
@@ -6479,6 +6522,9 @@ msgstr "从你的列表中移除这个来源。"
 
 msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "每隔几秒取一帧中的最亮值，把星星画成线条。"
@@ -6833,6 +6879,10 @@ msgstr "测试请求成功。"
 msgid "Text size"
 msgstr "文字大小"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "那不是插件文件夹中的文件夹。"
 
@@ -6935,6 +6985,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "浏览器提示连接不是私密连接，是因为证书由这台电脑自身签发。在 iPhone 上请点击“显示详细信息”，然后点击“访问此网站”。在 Chrome 中请点击“高级”，然后点击“继续前往”。"
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "此手机的相机无法以 {size} 输出 H.264"
 
@@ -6952,6 +7006,9 @@ msgstr "相机未能重新开启"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "相机未能重新开启。可能有其他应用正在使用。"
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "相机正在拍照中。"
@@ -6976,6 +7033,9 @@ msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "相机拒绝了用户名或密码。请检查串流地址中的用户名和密码。"
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"
@@ -7145,6 +7205,9 @@ msgstr "水平仪仅支持手机自带相机，不支持外接相机。"
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"
 
@@ -7307,9 +7370,6 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "手机麦克风正在使用中"
 
-msgid "The phone's microphone stopped."
-msgstr "手机麦克风已停止工作。"
-
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "照片传输延迟。已保存 {name}"
@@ -7389,6 +7449,9 @@ msgstr "处理器"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "分辨率和 FPS 已经是最低了。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "如果相机设为自动，调整结果可能会发生漂移。"
@@ -7663,6 +7726,9 @@ msgstr "此桌面环境不支持向应用提供全局快捷键（{why}）。"
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "此桌面环境不支持向应用提供全局快捷键。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr "这台电脑的处理器不支持这项功能。"
+
 msgid "This file doesn't contain adb.exe."
 msgstr "此文件不包含 adb.exe。"
 
@@ -7901,14 +7967,23 @@ msgstr "请尝试“动态”或降低质量。"
 msgid "Try Light or lower quality."
 msgstr "请尝试“轻量”或降低质量。"
 
+msgid "Try a lower FPS."
+msgstr "请尝试降低 FPS。"
+
 msgid "Try a lower resolution or FPS."
 msgstr "请尝试降低分辨率或 FPS。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "请在“浏览器相机”卡片中降低分辨率或帧率。"
 
+msgid "Try a lower resolution."
+msgstr "请尝试降低分辨率。"
+
 msgid "Try again"
 msgstr "重试"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "请尝试换用可选分辨率更低的宽高比。"
 
 msgid "Try lower quality."
 msgstr "请尝试降低质量。"
@@ -8231,6 +8306,10 @@ msgstr "在这台电脑上使用手机的麦克风。"
 
 msgid "Use the size I picked"
 msgstr "使用我选择的尺寸"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "使用缩放"
@@ -8835,6 +8914,9 @@ msgstr "超出手机自身范围的缩放将在这台电脑上裁剪实现。"
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "对视野更广的手机放大画面（右侧大于 100%，左侧小于 100%），使两者显示相同的画面内容。"
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "缩放、平移、翻转、旋转和拉伸画面。"
@@ -9901,6 +9983,10 @@ msgstr "{phone} 将在 {seconds} 秒后再次接受配对请求。"
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} 已拔出。请重新插上，然后再试一次。"
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "在网络上找不到 {phone}。请在 iPhone 上打开 LensLink。如果你重命名过 iPhone，请在此应用中重新添加它。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -11304,6 +11390,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "此应用副本缺少 RNNoise。重新安装即可恢复。"
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP、SRT 或 RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "重新构建"
 
@@ -11391,6 +11480,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 #~ msgid "Send notes"
 #~ msgstr "发送提词"
@@ -11660,6 +11752,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "开启其中任意一个插件都需要先下载约 {mb} MB 内容，所有此类插件只需下载一次。"
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "通过 RTSP、SRT 或 RTMP，从应用或相机接收 H.264 视频。"
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "使用下列设置在手机上拍照"
@@ -11962,6 +12057,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "在 Windows 上，手机麦克风需要 VB-Audio Virtual Cable。"
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "手机麦克风已停止工作。"
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "相机设置变动中断了拍照。"

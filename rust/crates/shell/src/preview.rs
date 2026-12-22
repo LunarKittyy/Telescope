@@ -786,51 +786,90 @@ mod tests {
         (Box::new(Flat(std::time::Duration::from_millis(ms), runs.clone())), runs)
     }
 
+    /// A scaler that paints like Flat, but only when the test lets it: it says which frame it has, then waits.
+    struct Stepped(std::sync::mpsc::Sender<u64>, std::sync::mpsc::Receiver<()>, Flat);
+
+    impl Scaler for Stepped {
+        fn rgb(&mut self, frame: &Frame, width: u32, height: u32) -> Vec<u8> {
+            self.2.rgb(frame, width, height)
+        }
+        fn rgb_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
+            let _ = self.0.send(frame.number);
+            // Gives up so that a painter that waited for it fails the test instead of hanging
+            let _ = self.1.recv_timeout(std::time::Duration::from_secs(5));
+            self.2.rgb_into(frame, width, height, out)
+        }
+    }
+
+    struct Steps {
+        taken: std::sync::mpsc::Receiver<u64>,
+        go: std::sync::mpsc::Sender<()>,
+        made: std::sync::mpsc::Receiver<()>,
+        runs: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl Steps {
+        fn taken(&self) -> u64 {
+            self.taken.recv_timeout(std::time::Duration::from_secs(5)).expect("the painter's thread never took a frame")
+        }
+        fn finish(&self) {
+            self.go.send(()).unwrap();
+            self.made.recv_timeout(std::time::Duration::from_secs(5)).expect("the painter's thread never finished");
+        }
+    }
+
+    fn stepped() -> (ThreadedPainter, Steps) {
+        let (took, taken) = std::sync::mpsc::channel();
+        let (go, gate) = std::sync::mpsc::channel();
+        let (woke, made) = std::sync::mpsc::channel();
+        let runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let scaler = Stepped(took, gate, Flat(std::time::Duration::ZERO, runs.clone()));
+        let painter = ThreadedPainter::new(Box::new(scaler), Arc::new(move || {
+            let _ = woke.send(());
+        }));
+        (painter, Steps { taken, go, made, runs })
+    }
+
     #[test]
     fn the_threaded_painter_never_makes_the_caller_wait_and_hands_back_the_picture_for_the_same_frame() {
-        let woke = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = woke.clone();
-        let mut painter = ThreadedPainter::new(flat(50).0, Arc::new(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        }));
+        let (mut painter, steps) = stepped();
         let frame = grey(90, 7);
-        let began = std::time::Instant::now();
+        // The scaler is held until finish(), so a picture here means the caller waited for it
         assert!(painter.paint(&frame, 2, 2).is_none(), "nothing yet for a frame it hasn't seen");
-        assert!(began.elapsed() < std::time::Duration::from_millis(40), "the caller waited for the scaler");
+        assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 0, "the caller waited for the scaler");
         assert!(!painter.ready());
         assert!(painter.paint(&frame, 2, 2).is_none(), "still being made, and asked for once only");
-        until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 1);
+        steps.finish();
         assert!(painter.ready());
         let image = painter.paint(&frame, 2, 2).expect("the picture for the frame that asked");
         assert_eq!(image.to_rgb8().unwrap().as_slice()[0].r, 90);
         assert!(!painter.ready());
         // The same frame at another size is made afresh
         assert!(painter.paint(&frame, 4, 2).is_none());
-        until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
+        steps.finish();
         assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgb8().unwrap().width(), 4);
     }
 
     #[test]
     fn a_scaler_slower_than_the_frames_still_puts_pictures_up_at_a_steady_rate() {
-        let (scaler, runs) = flat(40);
-        let mut painter = ThreadedPainter::new(scaler, Arc::new(|| {}));
-        let began = std::time::Instant::now();
-        let (mut shown, mut times) = (Vec::new(), Vec::new());
-        let mut number = 0;
-        // 100 fps against a scaler that takes 40 ms: a picture is never for the newest frame
-        while began.elapsed() < std::time::Duration::from_millis(800) {
-            number += 1;
-            if let Some(image) = painter.paint(&grey(number as u8, number), 2, 2) {
+        let (mut painter, steps) = stepped();
+        let (mut shown, mut at) = (Vec::new(), Vec::new());
+        // A frame a tick and a scaler that takes four ticks: a picture is never for the newest frame
+        for tick in 1..=40u64 {
+            if let Some(image) = painter.paint(&grey(tick as u8, tick), 2, 2) {
                 shown.push(image.to_rgb8().unwrap().as_slice()[0].r as u64);
-                times.push(began.elapsed().as_millis());
+                at.push(tick);
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            if tick == 1 {
+                assert_eq!(steps.taken(), 1);
+            }
+            if tick % 4 == 0 {
+                steps.finish();
+                assert_eq!(steps.taken(), tick, "the newest frame replaces the ones still waiting");
+            }
         }
-        assert!(shown.len() >= 10, "{} pictures in 800 ms", shown.len());
-        assert!(shown.windows(2).all(|w| w[0] < w[1]), "pictures went back: {shown:?}");
-        let longest = times.windows(2).map(|t| t[1] - t[0]).max().unwrap();
-        assert!(longest < 200, "a gap of {longest} ms between pictures");
-        assert!(runs.load(std::sync::atomic::Ordering::SeqCst) >= shown.len());
+        assert_eq!(shown, [1, 4, 8, 12, 16, 20, 24, 28, 32], "each picture goes up although newer frames have come");
+        assert_eq!(at, [5, 9, 13, 17, 21, 25, 29, 33, 37], "one every four ticks");
     }
 
     #[test]
@@ -938,12 +977,17 @@ mod tests {
 
     #[test]
     fn dropping_the_painter_waits_for_the_scaler_in_hand() {
-        let (scaler, runs) = flat(150);
-        let mut painter = ThreadedPainter::new(scaler, Arc::new(|| {}));
+        let (mut painter, steps) = stepped();
         assert!(painter.paint(&grey(60, 1), 2, 2).is_none());
-        std::thread::sleep(std::time::Duration::from_millis(30));
+        steps.taken();
+        let go = steps.go.clone();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let _ = go.send(());
+        });
         drop(painter);
-        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
+        assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
+        release.join().unwrap();
     }
 
     #[test]

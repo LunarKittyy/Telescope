@@ -813,7 +813,7 @@ fn the_card_compiles_and_has_every_property_the_plugin_sets() {
     }
     let callbacks: Vec<String> = def.callbacks().map(|c| c.replace('_', "-")).collect();
     for cb in ["lens-picked", "exposure-picked", "iso-picked", "shutter-picked", "ae-moved", "wb-picked", "kelvin-moved", "tint-moved",
-               "focus-picked", "focus-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
+               "focus-picked", "focus-moved", "zoom-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
                "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed", "anti-flicker-picked", "wb-point-clicked"] {
         assert!(callbacks.contains(&cb.to_string()), "camera.slint has no {cb}");
     }
@@ -1009,6 +1009,78 @@ fn phone_only_cards_hide_while_a_source_is_picked() {
     assert_eq!(r.props()["phone-only-hidden"], true);
     r.event(Event::SourceSelected { source_id: String::new() });
     assert_eq!((r.props()["phone-only-hidden"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
+}
+
+/// scrcpy's state: every control but the torch is missing, and that too on a camera without one.
+fn controls(torch: Option<bool>, zoom: Option<(i32, i32, i32)>) -> Event {
+    let missing: Vec<&str> = CONTROLS.into_iter().filter(|c| *c != "torch" || torch.is_none()).collect();
+    let zoom = zoom.map(|(min, max, now)| ZoomSteps { min, max, now });
+    Event::StreamState { source_id: "scrcpy".into(), state: json!({"missing_controls": missing, "torch": torch == Some(true), "own_zoom": zoom}) }
+}
+
+/// A card with scrcpy's camera picked and streaming, told what it can do.
+fn scrcpy_rig(controls: Event) -> Rig {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(controls);
+    r.event(Event::SourceSelected { source_id: "scrcpy".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "scrcpy".into(), url: "scrcpy://".into(), session: 1 });
+    r.host.calls.clear();
+    r
+}
+
+#[test]
+fn a_source_with_a_torch_and_zoom_shows_only_those() {
+    let r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["active"], &props["torch"]["enabled"]), (&json!(false), &json!(true), &json!(true)));
+    let shown: Vec<&str> = CONTROLS.into_iter().filter(|c| props[format!("has-{}", c.replace('_', "-"))] == true).collect();
+    assert_eq!((shown, &props["has-zoom"]), (vec!["torch"], &json!(true)));
+    assert_eq!(props["zoom"], json!({"min": 0, "max": 34, "value": 0, "text": "1.0×", "tip": props["zoom"]["tip"]}));
+}
+
+#[test]
+fn a_source_with_neither_keeps_the_card_hidden() {
+    let r = scrcpy_rig(controls(None, None));
+    assert_eq!(r.props()["phone-only-hidden"], true);
+    // A source that never said anything is the same
+    let mut other = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    other.event(Event::SourceSelected { source_id: "webcam:1".into() });
+    assert_eq!(other.props()["phone-only-hidden"], true);
+}
+
+#[test]
+fn a_front_camera_offers_zoom_without_a_torch() {
+    let r = scrcpy_rig(controls(None, Some((0, 22, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["has-zoom"], &props["has-torch"]), (&json!(false), &json!(true), &json!(false)));
+}
+
+#[test]
+fn the_torch_and_zoom_of_a_source_go_to_its_camera() {
+    let mut r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    r.ui("torch-toggled", vec![json!(true)]);
+    r.ui("zoom-moved", vec![json!(5.0)]);
+    r.ui("zoom-moved", vec![json!(5.2)]);
+    r.ui("zoom-moved", vec![json!(99.0)]);
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "torch", "value": "1"}), json!({"action": "camera_zoom", "step": 5}),
+                          json!({"action": "camera_zoom", "step": 34})]);
+    assert_eq!(r.props()["zoom"]["text"], json!(ZoomSteps::text(34)));
+    // The torch's shortcut works like the card. The others have nothing to change
+    assert!(r.cam.run_action(&mut r.host, "camera.torch", &json!({"op": "off"})).is_some());
+    assert_eq!((r.props()["torch"]["checked"].clone(), r.cam.run_action(&mut r.host, "camera.lens", &json!({}))), (json!(false), None));
+    // The camera's own answer brings the card back to where it is once the person has stopped
+    r.cam.last_edit = None;
+    r.event(controls(Some(false), Some((0, 34, 0))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(0), json!(false)));
+}
+
+#[test]
+fn what_a_source_offers_goes_when_its_stream_ends() {
+    let mut r = scrcpy_rig(controls(Some(true), Some((0, 34, 7))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(7), json!(true)));
+    r.cam.on_stream_stop(&mut r.host);
+    assert_eq!((r.props()["torch"]["enabled"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
 }
 
 // Switched on while a webcam is in focus: the card is hidden from the start, not only after another stream is picked

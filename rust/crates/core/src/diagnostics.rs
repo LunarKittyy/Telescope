@@ -260,10 +260,6 @@ impl EventLog {
         self.lock().path.clone()
     }
 
-    pub fn previous_path(&self) -> Option<PathBuf> {
-        self.lock().path.as_deref().map(previous_of)
-    }
-
     /// Something the user saw (a status or banner), not a log record.
     pub fn note(&self, text: &str) {
         // Drop the seconds counter and unify the ellipsis so ticking statuses collapse into one count

@@ -11,6 +11,10 @@ pub const PHONE_DEV: &str = "/dev/video11";
 pub const OBS_DEV: &str = "/dev/video10";
 pub const PERSIST_MODPROBE_CONF: &str = "/etc/modprobe.d/99-telescope-v4l2loopback.conf";
 pub const PERSIST_MODULES_CONF: &str = "/etc/modules-load.d/99-telescope-v4l2loopback.conf";
+/// Keeps the module out of dracut's initramfs (Fedora), which would load it before the options in /etc count.
+pub const PERSIST_DRACUT_CONF: &str = "/etc/dracut.conf.d/99-telescope-v4l2loopback.conf";
+/// There where dracut builds the initramfs.
+const DRACUT_CONFS: &str = "/etc/dracut.conf.d";
 /// The rule that lets whoever is at this computer open a phone in USB accessory mode (a phone in that mode gets no permission of
 /// its own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
 pub use telescope_core::accessory::{RULE as USB_RULE, RULE_PATH as USB_RULE_PATH};
@@ -272,6 +276,15 @@ fn persist_steps(shape: Shape) -> Vec<Step> {
          Step::Write(PERSIST_MODULES_CONF.into(), "v4l2loopback".into())]
 }
 
+/// Builds each kernel's initramfs that has the module again, in the background since one can take a minute.
+fn initramfs_step() -> Step {
+    Step::Run(format!("sh -c {}", quote(REBUILD_INITRAMFS)))
+}
+
+const REBUILD_INITRAMFS: &str = "systemd-run --collect --no-block sh -c \
+    \"exec 9>/run/telescope-initramfs; flock 9; cd /usr/lib/modules && for k in *; do \
+    lsinitrd -k \\$k | grep -q v4l2loopback.ko && dracut --force --kver \\$k; done\" >/dev/null 2>&1 || true";
+
 /// Groups of steps run whatever happened to the ones before: the exit code says which failed (21, 22, both 23) and a
 /// line on stderr keeps their errors apart.
 const GROUP_FAILED: i32 = 20;
@@ -481,7 +494,11 @@ impl Setup<'_> {
         // Someone else's modprobe.d options would fight ours at boot; leave theirs alone.
         let persist = persist && !(modprobe_conf || modules_conf) && self.conflicting_confs().is_empty();
         let shape = self.boot_shape();
-        let mut steps = if persist { persist_steps(shape) } else { self.refresh_steps(shape) };
+        let mut steps = if persist { self.persist_steps(shape) } else { self.refresh_steps(shape) };
+        // Loaded without the camera the boot files ask for, so the initramfs still has the module: a restart can cut its build short
+        if add && modprobe_conf && self.sys.exists(DRACUT_CONFS) && !steps.contains(&initramfs_step()) {
+            steps.push(initramfs_step());
+        }
         if !add {
             steps.push(modprobe_step(shape));
             return Ok((steps, loaded()));
@@ -593,10 +610,7 @@ impl Setup<'_> {
         if self.module_loaded() {
             cameras.push(Step::Run("modprobe -r v4l2loopback".into()));
         }
-        let files: Vec<&str> = [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].into_iter().filter(|p| self.sys.exists(p)).collect();
-        if !files.is_empty() {
-            cameras.push(Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "))));
-        }
+        cameras.extend(self.persist_remove_steps());
         let rule = self.usb_rule_remove_steps();
         let text = tr("Couldn't remove the setup");
         if cameras.is_empty() || rule.is_empty() {
@@ -682,7 +696,34 @@ impl Setup<'_> {
         self.sys.modprobe_confs().into_iter().find(|(path, _)| path == PERSIST_MODPROBE_CONF).and_then(|(_, text)| text)
     }
 
-    /// The step that brings Telescope's own boot file (never anyone else's) up to shape, if it's there and says
+    fn persist_steps(&self, shape: Shape) -> Vec<Step> {
+        [persist_steps(shape), self.dracut_steps()].concat()
+    }
+
+    /// Has dracut leave the module out of the initramfs, if it isn't told yet.
+    fn dracut_steps(&self) -> Vec<Step> {
+        if !self.sys.exists(DRACUT_CONFS) || self.sys.exists(PERSIST_DRACUT_CONF) {
+            return Vec::new();
+        }
+        vec![Step::Write(PERSIST_DRACUT_CONF.into(), "omit_drivers+=\" v4l2loopback \"".into()), initramfs_step()]
+    }
+
+    fn persist_files(&self) -> Vec<&'static str> {
+        [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF, PERSIST_DRACUT_CONF].into_iter().filter(|p| self.sys.exists(p)).collect()
+    }
+
+    /// Deletes the boot files that are there, from an initramfs built with them too (Telescope up to 5.4.0 let that happen).
+    fn persist_remove_steps(&self) -> Vec<Step> {
+        let files = self.persist_files();
+        if files.is_empty() {
+            return Vec::new();
+        }
+        let mut steps = vec![Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" ")))];
+        steps.extend(self.sys.exists(DRACUT_CONFS).then(initramfs_step));
+        steps
+    }
+
+    /// The steps that bring Telescope's own boot file (never anyone else's) up to shape, if it's there and says
     /// something else. Nothing when it isn't there: switching the boot files on is persist_enable's job.
     fn refresh_steps(&self, shape: Shape) -> Vec<Step> {
         if !self.sys.exists(PERSIST_MODPROBE_CONF) {
@@ -691,10 +732,11 @@ impl Setup<'_> {
         let line = options_line(shape);
         // One we can't read might ask for the extras, so it's left alone rather than guessed over
         let Some(text) = self.own_conf_text() else { return Vec::new() };
-        if options_in(&text) == Some(line.trim_end()) {
-            return Vec::new();
+        let mut steps = self.dracut_steps();
+        if options_in(&text) != Some(line.trim_end()) {
+            steps.push(Step::Write(PERSIST_MODPROBE_CONF.into(), line.trim_end().into()));
         }
-        vec![Step::Write(PERSIST_MODPROBE_CONF.into(), line.trim_end().into())]
+        steps
     }
 
     /// Write the boot files, asking for the extra cameras too if they exist right now; nothing to do if the files
@@ -709,7 +751,7 @@ impl Setup<'_> {
             return failed(tr("Existing v4l2loopback config found in {paths} - remove it first").field("paths", conflicts.join(", ")));
         }
         let shape = if extras { Shape::Extras } else { Shape::Base };
-        let r = self.privileged(&persist_steps(shape), 30, &tr("Failed to write persistence files"));
+        let r = self.privileged(&self.persist_steps(shape), 30, &tr("Failed to write persistence files"));
         if !r.ok {
             return r;
         }
@@ -718,12 +760,11 @@ impl Setup<'_> {
 
     /// Remove Telescope's boot files; doesn't unload the running module.
     pub fn persist_disable(&self) -> SetupResult {
-        let existing: Vec<&str> = [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].into_iter().filter(|p| self.sys.exists(p)).collect();
+        let existing = self.persist_files();
         if existing.is_empty() {
             return ok(tr("Nothing to remove"));
         }
-        let cmd = format!("rm -f {}", existing.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "));
-        let r = self.privileged(&[Step::Run(cmd)], 30, &tr("Failed to remove persistence files"));
+        let r = self.privileged(&self.persist_remove_steps(), 30, &tr("Failed to remove persistence files"));
         if !r.ok {
             return r;
         }
@@ -1012,6 +1053,43 @@ mod tests {
         assert!(st.success());
         assert_eq!(std::fs::read_to_string(dir.join("a-99-telescope-v4l2loopback.conf")).unwrap(), options_line(Shape::Base));
         assert_eq!(std::fs::read_to_string(dir.join("b-99-telescope-v4l2loopback.conf")).unwrap(), "v4l2loopback\n");
+    }
+
+    #[test]
+    fn dracut_leaves_the_module_out_so_the_boot_files_count() {
+        let fake = |more: &[&str], text: Option<&str>| {
+            let mut f = Fake { lsmod: Some((0, "v4l2loopback".into())), ..with_boot_file(text.unwrap_or_default()) };
+            f.existing.retain(|_| text.is_some());
+            f.existing.extend(more.iter().map(|p| p.to_string()));
+            f
+        };
+        let (omit, rebuild) = (format!("> {PERSIST_DRACUT_CONF}"), "dracut --force");
+        let current = options_line(Shape::Base);
+        let told = [DRACUT_CONFS, PERSIST_DRACUT_CONF];
+
+        let f = fake(&[DRACUT_CONFS], None);
+        assert!(setup(&f).persist_enable(false).ok);
+        assert!(script_of(&f).find(&omit).expect("written") < script_of(&f).find(rebuild).expect("rebuilt"));
+        let f = fake(&[DRACUT_CONFS], Some(&current));
+        assert!(setup(&f).setup(false).ok);
+        assert!(script_of(&f).contains(&omit) && script_of(&f).matches(rebuild).count() == 1, "a setup from before this gets it too");
+        let f = fake(&told, Some(&current));
+        assert!(setup(&f).setup(false).ok);
+        assert!(!script_of(&f).contains(&omit) && script_of(&f).contains(rebuild), "a rebuild that was cut short is done again");
+        let f = fake(&told, Some(&current));
+        assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok);
+        assert!(!script_of(&f).contains(rebuild), "the module isn't in there any more");
+        for all in [false, true] {
+            let f = fake(&told, Some(&current));
+            let removed = if all { setup(&f).remove_all() } else { setup(&f).persist_disable() };
+            assert!(removed.ok);
+            let s = script_of(&f);
+            let removed = s.find("rm -f").expect("removes");
+            assert!(removed < s.find(rebuild).expect("rebuilds") && s[removed..].contains(PERSIST_DRACUT_CONF), "{s}");
+        }
+        let f = fake(&[], None);
+        assert!(setup(&f).persist_enable(false).ok);
+        assert!(!script_of(&f).contains("dracut"), "Ubuntu and Arch have no dracut");
     }
 
     #[test]

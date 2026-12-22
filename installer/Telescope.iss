@@ -138,6 +138,8 @@ Type: filesandordirs; Name: "{localappdata}\Telescope\.adb-*"
 ; The vision and matting downloads (rust/crates/vision/src/pack.rs), which can be fetched again
 Type: filesandordirs; Name: "{localappdata}\Telescope\vision"
 Type: filesandordirs; Name: "{localappdata}\Telescope\matting"
+; Compiled windows (rust/crates/shell/src/saved.rs)
+Type: filesandordirs; Name: "{localappdata}\Telescope\cache"
 Type: dirifempty; Name: "{localappdata}\Telescope"
 Type: filesandordirs; Name: "{app}\unitycapture"
 Type: dirifempty; Name: "{app}"

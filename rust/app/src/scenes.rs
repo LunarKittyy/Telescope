@@ -73,6 +73,9 @@ struct SceneOffer {
     pairs: std::sync::atomic::AtomicBool,
 }
 
+/// A phone scans the code Add a source shows (`scenes --play`'s phone-pairs cue).
+static PHONE_SCANS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The site clip's phone is a Pixel 9 Pro where the other scenes have a Pixel 8.
 static SITE_PHONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -97,7 +100,8 @@ impl PairingOffer for SceneOffer {
         0
     }
     fn poll(&self) -> Option<PairedPhone> {
-        self.pairs.swap(false, std::sync::atomic::Ordering::Relaxed).then(|| PairedPhone {
+        let scans = PHONE_SCANS.swap(false, std::sync::atomic::Ordering::Relaxed);
+        (self.pairs.swap(false, std::sync::atomic::Ordering::Relaxed) || scans).then(|| PairedPhone {
             id: "phone-1".into(),
             name: site_phone_name().into(),
             token: "token".into(),
@@ -427,6 +431,46 @@ impl telescope_audio::backend::MicBackend for SceneMic {
     fn teardown(&self) {}
 }
 
+/// The sound of network:1, which arrived already.
+struct SceneSound;
+
+impl telescope_core::audio::SourceAudio for SceneSound {
+    fn open(&self, _source_id: &str) -> Option<Result<Box<dyn telescope_core::audio::AudioFeed>, String>> {
+        None
+    }
+    fn has(&self, source_id: &str) -> bool {
+        source_id == "network:1"
+    }
+    fn mic_of(&self, source_id: &str) -> Option<telescope_core::audio::MicOf> {
+        self.has(source_id).then_some(telescope_core::audio::MicOf::Stream)
+    }
+    fn key(&self, _source_id: &str) -> String {
+        String::new()
+    }
+}
+
+/// The audio worker of a mic that hears something: loud at first, then quieter, which leaves the peak marker above the bars.
+struct SceneMicWorker {
+    status: telescope_audio::worker::OnStatus,
+    peaked: std::cell::Cell<bool>,
+}
+
+impl telescope_audio::plugin::MicWorker for SceneMicWorker {
+    fn start(&mut self) {
+        (self.status)("ok", "");
+    }
+    fn stop(&mut self) {}
+    fn hand_over(&self, _url: &str, _open: telescope_audio::worker::Opener) {}
+    fn set_gain(&self, _gain: f32) {}
+    fn set_muted(&self, _on: bool) {}
+    fn set_limit(&self, _on: bool) {}
+    fn set_auto_level(&self, _on: bool) {}
+    fn set_noise_reduction(&self, _on: bool) {}
+    fn take_level(&self) -> (f32, f32, bool) {
+        if self.peaked.replace(true) { (0.2, 0.08, false) } else { (0.5, 0.2, false) }
+    }
+}
+
 /// A Nikon D5100 in M mode as it was probed (libgphoto2's settings, in the Nikon driver's own wording with its decimal commas), run
 /// through the real mapping to the card's controls.
 #[cfg(target_os = "linux")]
@@ -690,7 +734,6 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         audio: None,
         notifier: None,
         autostart: None,
-        updater: None,
         plugin_problems: Default::default(),
         plugin_admin: None,
         vision: None,
@@ -725,7 +768,8 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_effects::desk::DeskPlugin::new()),
                 Box::new(telescope_effects::name_tag::NameTagPlugin::new()),
                 Box::new(telescope_effects::notes::NotesPlugin::new()),
-                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None).with_denoise_problem(denoise)),
+                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None)
+                    .with_parts(Box::new(|_, _, _, status| Box::new(SceneMicWorker { status, peaked: Default::default() })), Box::new(|job| job()), denoise).with_source_audio(Arc::new(SceneSound))),
                 Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
                 // No global shortcuts: the scenes stay away from this computer's desktop
                 Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
@@ -1287,6 +1331,16 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
         }),
+        // The decoder can't keep up on the processor, with a card that could decode
+        Scene::new("banner-slow-decoder", || Setup {
+            then: Some(Box::new(|w| {
+                use telescope_setup::adjustments::{behind_issue, SlowPart};
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
@@ -1294,6 +1348,40 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("mic-off", || Setup {
         page: Page::Card { plugin: "microphone".into() },
         ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
+    }));
+    // A network stream with sound and one without
+    for (id, source) in [("mic-stream", "network:1"), ("mic-stream-silent", "network:2")] {
+        scenes.push(Scene::new(id, move || Setup {
+            page: Page::Card { plugin: "microphone".into() },
+            then: Some(Box::new(move |w| w.emit(telescope_core::Event::SourceSelected { source_id: source.into() }))),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
+        }));
+    }
+    // The same stream running with its sound on
+    scenes.push(Scene::new("mic-stream-on", || Setup {
+        page: Page::Card { plugin: "microphone".into() },
+        then: Some(Box::new(|w| {
+            w.emit(telescope_core::Event::SourceSelected { source_id: "network:1".into() });
+            w.process();
+            start_stream(w, "network:1", None);
+            w.call_ui_with("microphone", "card", "toggled", &[json!(true)]);
+            for _ in 0..2 {
+                w.process();
+                w.emit(telescope_core::Event::TimerFired { owner: "microphone".into(), token: "meter".into() });
+            }
+        })),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 600.0)
+    }));
+    // A phone that lists its microphones, which LensLink's does
+    scenes.push(Scene::new("mic-inputs", || Setup {
+        page: Page::Card { plugin: "microphone".into() },
+        then: Some(Box::new(|w| {
+            start_stream(w, "phone-1", None);
+            let mics = json!([{"id": "auto", "name": "Automatic"}, {"id": "builtin:1", "name": "Back"}, {"id": "builtin:2", "name": "Front"}]);
+            let state = json!({"cameras": [], "mics": mics, "mic": "builtin:1"});
+            w.emit(telescope_core::Event::PhonePolled { source_id: "phone-1".into(), session: 1, shown: true, state });
+        })),
+        ..Setup::window(Some(services(quiet())), mic_config(), CARD_WIDTH, 600.0)
     }));
     scenes.push(Scene::new("mic-no-rnnoise", || Setup {
         page: Page::Card { plugin: "microphone".into() },
@@ -1352,6 +1440,27 @@ pub fn all() -> Vec<Scene> {
                     w.process();
                 })),
                 ..Setup::window(Some(services_with(quiet(), Changes { webcam: Some(camera), ..Changes::default() })), config, width, 700.0)
+            }
+        }));
+    }
+    // The Camera card for Android through scrcpy: a back camera with a torch and zoom, and a front one with zoom alone
+    for (id, torch) in [("camera-scrcpy", Some(false)), ("camera-scrcpy-front", None)] {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let missing: Vec<&str> = telescope_core::source::CONTROLS.into_iter().filter(|c| *c != "torch" || torch.is_none()).collect();
+                    let camera = json!({"missing_controls": missing, "torch": torch, "own_zoom": {"min": 0, "max": 34, "now": 11}});
+                    let state = w.state.borrow_mut();
+                    state.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state: camera });
+                    state.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    drop(state);
+                    w.process();
+                    start_stream(w, "scrcpy", None);
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
             }
         }));
     }
@@ -1640,7 +1749,7 @@ fn list() -> Value {
     let mut plugins = telescope_shell::plugins::builtins(Some(&s), &bus.sender());
     plugins.extend((s.plugins)());
     let names: Vec<String> = telescope_shell::plugins::in_order(plugins).iter().map(|p| p.info().name).collect();
-    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>()})
+    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), "options": ["controls", "width"]})
 }
 
 /// `scenes OUT --card PLUGIN [--config JSON | --config-lines FILE] [--card-width N] [--window] [--scale S] [--name NAME]`: one plugin's card alone
@@ -1704,17 +1813,23 @@ fn run_card(out: &str, words: &[String]) -> Result<(), String> {
 /// A phone streaming with this state ("_state" in a settings line): the source live and shown, and the plugins told the stream started and
 /// what the phone says about itself, as a real start does.
 fn streaming_phone(w: &std::rc::Rc<telescope_shell::window::Window>, state: &Value) {
-    let source = "phone:a";
+    start_stream(w, "phone:a", Some(state));
+}
+
+/// A source live and shown, with the plugins told and what its phone says about itself when it is one.
+fn start_stream(w: &std::rc::Rc<telescope_shell::window::Window>, source: &str, state: Option<&Value>) {
     {
         let mut st = w.state.borrow_mut();
         st.streams.live.push(source.into());
         st.streams.source_id = Some(source.into());
-        st.streams.phone_state = Some(state.clone());
+        st.streams.phone_state = state.cloned();
         let info = telescope_core::plugin::StreamInfo { source_id: source.into(), url: "url".into(), session: 1 };
         for i in 0..st.slots.len() {
             st.call(i, |p, host| {
                 p.on_stream_start(host, &info);
-                p.on_phone_state(host, state);
+                if let Some(state) = state {
+                    p.on_phone_state(host, state);
+                }
             });
         }
     }
@@ -1798,6 +1913,59 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     }).collect()
 }
 
+/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired").
+fn starts() -> Vec<Scene> {
+    let start = |id: &'static str, phone: bool| Scene::new(id, move || {
+        SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
+        let mut config = main_window_config(phone);
+        config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+        config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+        if phone {
+            config["plugin_configs"]["connection"]["phones"][0]["name"] = json!(site_phone_name());
+            config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+        }
+        let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, ..SceneLink::default() };
+        Setup { page: Page::WindowTop, then: Some(Box::new(|w| wait(w, 400))),
+                ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, sources: true, ..Changes::default() })), config, 1300.0, 760.0) }
+    });
+    vec![start("start-empty", false), start("start-paired", true)]
+}
+
+/// What happens outside the app in a how-to clip.
+fn cue(name: &str) -> bool {
+    match name {
+        "phone-pairs" => PHONE_SCANS.store(true, std::sync::atomic::Ordering::Relaxed),
+        _ => return false,
+    }
+    true
+}
+
+/// The scene with its window at this size, for the ones that draw a window and not a part of one.
+fn resized(scene: Scene, width: f32, height: Option<f32>) -> Scene {
+    let Scene { id, build } = scene;
+    Scene::new(id, move || {
+        let mut setup = build();
+        if matches!(setup.page, Page::Window | Page::WindowTop | Page::Settings(_) | Page::SettingsSearch { .. }) {
+            setup.width = width;
+            setup.height = height.unwrap_or(setup.height);
+        }
+        setup
+    })
+}
+
+/// `scenes --play ID [--size WxH] [--scale S]`: that scene's window, or one of starts(), driven by commands on stdin (telescope_shell::play).
+fn run_play(words: &[String]) -> Result<(), String> {
+    let value = |flag: &str| words.iter().position(|w| w == flag).and_then(|i| words.get(i + 1));
+    let id = value("--play").ok_or("--play needs a scene")?;
+    let scale = value("--scale").map_or(Ok(2.0), |s| s.parse::<f32>().map_err(|_| format!("not a scale: {s}")))?;
+    let mut scene = starts().into_iter().chain(all()).find(|s| &s.id == id).ok_or_else(|| format!("no such scene: {id}"))?;
+    if let Some(size) = value("--size") {
+        let (width, height) = size.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).ok_or_else(|| format!("not a size: {size}"))?;
+        scene = resized(scene, width, Some(height));
+    }
+    telescope_shell::play::play(&scene, scale, &cue, std::io::stdin().lock(), std::io::stdout().lock())
+}
+
 /// The 3D and Browser camera cards with the code for a link that leads nowhere, at the usual and a narrow card width.
 fn link_scenes(scenes: &mut Vec<Scene>) {
     for (end, width) in [("", CARD_WIDTH), ("-narrow", 300.0)] {
@@ -1827,15 +1995,19 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
     }
 }
 
-/// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5); or
-/// --list for what list() says; or --card (see run_card); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
+/// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
+/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
         return Ok(());
     }
+    if words.first().map(String::as_str) == Some("--play") {
+        return run_play(words);
+    }
     let Some(out) = words.first() else {
-        return Err("usage: telescope-rs scenes OUT [ids] [--scale 1 1.5]".into());
+        return Err("usage: telescope-rs scenes OUT [ids] [--scale 1 1.5] [--controls] [--width 560]".into());
     };
     if words.iter().any(|w| w == "--card") {
         return run_card(out, &words[1..]);
@@ -1853,9 +2025,14 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales) = (Vec::new(), Vec::new(), false);
-    for w in &words[1..] {
-        if w == "--scale" {
+    let (mut ids, mut scales, mut in_scales, mut controls, mut width) = (Vec::new(), Vec::new(), false, false, None);
+    let mut rest = words[1..].iter();
+    while let Some(w) = rest.next() {
+        if w == "--controls" {
+            controls = true;
+        } else if w == "--width" {
+            width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
+        } else if w == "--scale" {
             in_scales = true;
         } else if in_scales {
             scales.push(w.parse::<f32>().map_err(|_| format!("not a scale: {w}"))?);
@@ -1874,7 +2051,10 @@ pub fn run(words: &[String]) -> Result<(), String> {
         }
         scenes.retain(|s| ids.contains(&s.id));
     }
-    let (n, failed) = telescope_shell::scenes::render(&scenes, &scales, std::path::Path::new(out))?;
+    if let Some(width) = width {
+        scenes = scenes.into_iter().map(|s| resized(s, width, None)).collect();
+    }
+    let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
@@ -2092,6 +2272,17 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
         network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
     }));
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
+    // Change address on the RTSP stream and on the SRT one, from the Sources tab
+    for (id, stream) in [("network-edit-rtsp", "network:1"), ("network-edit-srt", "network:2")] {
+        scenes.push(Scene::new(id, move || {
+            // The camera's password shows as stars
+            let mut setup = network_setup(Page::Settings("sources".into()), 940.0, 830.0, |_| {});
+            setup.config["plugin_configs"]["network_stream"]["streams"][0]["address"] = json!("rtsp://admin:hunter2@192.0.2.20:8554/stream");
+            setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "edit-address".into()),
+                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: "DialogFrame".into(), owner: "Rectangle".into() };
+            setup
+        }));
+    }
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
     }));

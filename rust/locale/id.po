@@ -408,6 +408,9 @@ msgstr "Aplikasi lain mungkin sedang menggunakan webcam. Tutup webcam di aplikas
 msgid "Another app on the phone is using the camera"
 msgstr "Aplikasi lain di ponsel sedang menggunakan kamera"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
 
@@ -870,6 +873,13 @@ msgstr "Urutan kartu"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Silang tengah"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Ubah nama tampilan sumber ini."
@@ -1576,6 +1586,9 @@ msgstr "Dekode"
 msgid "Decoding on the processor"
 msgstr "Decoding di prosesor"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Kurangi sebesar"
 
@@ -1891,11 +1904,17 @@ msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahul
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Masukkan alamat dan kode enam digit yang ditampilkan di ponsel."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Masukkan alamat IP iPhone, misalnya 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Merata"
@@ -2413,6 +2432,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Akselerasi hardware"
@@ -3296,6 +3321,9 @@ msgstr "Buat gambar lebih berwarna atau lebih pudar."
 msgid "Make the picture warmer or cooler."
 msgstr "Buat gambar lebih hangat atau lebih sejuk."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Buat tulisan pada lembar lebih jelas."
 
@@ -3675,6 +3703,9 @@ msgstr "Tidak ada plugin yang cocok dengan “{text}”."
 msgid "No shortcuts yet"
 msgstr "Belum ada pintasan"
 
+msgid "No sound is coming from the stream"
+msgstr ""
+
 msgid "No source yet"
 msgstr "Belum ada sumber"
 
@@ -3961,6 +3992,9 @@ msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB). Sampai saat itu, potongan normal tetap digunakan."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikrofonnya."
 
@@ -4125,6 +4159,9 @@ msgstr "Sambungkan"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sambungkan ponsel untuk Proses debug nirkabel"
+
+msgid "Pair it again with Add a source"
+msgstr "Sambungkan lagi lewat Tambahkan sumber"
 
 msgid "Pair over Wi-Fi"
 msgstr "Sambungkan via Wi-Fi"
@@ -4495,6 +4532,9 @@ msgstr "Plugin…"
 msgid "Point focus"
 msgstr "Fokus titik"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "Pisahkan jendela"
 
@@ -4670,8 +4710,8 @@ msgstr "Alamat RTSP"
 msgid "RTSP camera"
 msgstr "Kamera RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT atau RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Radius"
@@ -5249,8 +5289,8 @@ msgstr "Secure Boot belum mempercayai kunci yang dipakai menandatangani v4l2loop
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot belum mempercayai kunci yang dipakai untuk menandatangani v4l2loopback. Jalankan perintah ini, pilih kata sandi, mulai ulang, lalu pilih Enroll MOK di layar biru."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot hanya memuat modul kernel bertanda tangan digital, dan v4l2loopback ini tidak. Panduan di situs web menjelaskan cara menandatanganinya."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame yang terbuang dan alasannya, tautan dan bitrate, berapa lama setiap langkah berlangsung, dan apa yang digunakan aplikasi."
@@ -6252,6 +6292,9 @@ msgstr "Output stream"
 msgid "Stream reconnected"
 msgstr "Stream terhubung kembali"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Streaming"
 
@@ -6435,14 +6478,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Terima video H.264 dari aplikasi atau kamera lewat RTSP, SRT, atau RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ambil burst foto saat ada yang bergerak di zona yang Anda gambar, untuk satwa liar dan apa saja yang muncul saat tak ada yang melihat."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Ambil foto di ponsel dengan pengaturan di bawah ini."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ambil foto berkualitas penuh di ponsel atau DSLR, termasuk RAW jika kamera mendukungnya."
@@ -6479,6 +6522,9 @@ msgstr "Hapus sumber ini dari daftar Anda."
 
 msgid "Take this stream out of the picture."
 msgstr "Keluarkan stream ini dari gambar."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Mengambil nilai tercerah dari satu frame setiap beberapa detik, sehingga bintang tergambar sebagai garis."
@@ -6833,6 +6879,10 @@ msgstr "Permintaan pengujian berhasil."
 msgid "Text size"
 msgstr "Ukuran teks"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Itu bukan folder di dalam folder plugin."
 
@@ -6935,6 +6985,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Browser memperingatkan bahwa koneksi tidak privat karena sertifikat tersebut milik komputer ini sendiri. Di iPhone ketuk Tampilkan Detail, lalu kunjungi situs web ini. Di Chrome ketuk Lanjutan, lalu Lanjutkan."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Kamera tidak dapat menyuplai H.264 pada ukuran {size} di ponsel ini"
 
@@ -6952,6 +7006,9 @@ msgstr "Kamera tidak menyala kembali"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera tidak menyala kembali. Aplikasi lain mungkin sedang menggunakannya."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Kamera sedang mengambil foto."
@@ -6976,6 +7033,9 @@ msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpa
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "Kamera menolak nama pengguna atau kata sandi. Periksa keduanya di alamat stream."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Mode kamera tidak mengizinkan pengaturan tersebut."
@@ -7145,6 +7205,9 @@ msgstr "Level berfungsi dengan kamera ponsel itu sendiri, bukan kamera eksternal
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Ponsel sudah memiliki aplikasi Telescope yang lebih baru."
 
@@ -7307,9 +7370,6 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "Mikrofon ponsel sedang digunakan"
 
-msgid "The phone's microphone stopped."
-msgstr "Mikrofon ponsel berhenti."
-
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "Foto terlambat tiba. Disimpan {name}"
@@ -7389,6 +7449,9 @@ msgstr "Prosesor"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Prosesor mendekode sebentar karena kartu grafis terlalu lambat. Kartu mendapat giliran lagi setelah itu."
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Resolusi dan FPS sudah paling rendah."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Hasilnya dapat bergeser jika kamera disetel ke otomatis."
@@ -7663,6 +7726,9 @@ msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Fitur ini tidak berfungsi di prosesor komputer ini."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "File ini tidak berisi adb.exe."
 
@@ -7901,14 +7967,23 @@ msgstr "Coba Dinamis atau kualitas lebih rendah."
 msgid "Try Light or lower quality."
 msgstr "Coba Ringan atau kualitas lebih rendah."
 
+msgid "Try a lower FPS."
+msgstr "Coba FPS yang lebih rendah."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Coba resolusi atau FPS yang lebih rendah."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Coba resolusi atau frame rate yang lebih rendah pada kartu Kamera browser."
 
+msgid "Try a lower resolution."
+msgstr "Coba resolusi yang lebih rendah."
+
 msgid "Try again"
 msgstr "Coba lagi"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Coba rasio aspek dengan pilihan resolusi yang lebih rendah."
 
 msgid "Try lower quality."
 msgstr "Coba kualitas lebih rendah."
@@ -8231,6 +8306,10 @@ msgstr "Gunakan mikrofon ponsel di komputer ini."
 
 msgid "Use the size I picked"
 msgstr "Pakai ukuran yang saya pilih"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Pakai zoom"
@@ -8835,6 +8914,9 @@ msgstr "Zoom di luar rentang bawaan ponsel akan dipotong di komputer ini."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Perbesar ponsel yang menangkap bidang pandang lebih lebar (kanan di atas 100%, kiri di bawahnya) agar keduanya menampilkan hal yang sama."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Zoom, geser, balik, putar, dan regangkan gambar."
@@ -9901,6 +9983,10 @@ msgstr "{phone} bisa menerima permintaan baru lagi dalam {seconds} dtk."
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} dicabut. Colokkan lagi, lalu coba lagi."
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone} tidak ditemukan di jaringan. Buka LensLink di iPhone itu. Jika nama iPhone diubah, tambahkan lagi sebagai sumber."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -11304,6 +11390,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise tidak ada di salinan Telescope ini. Menginstal ulang akan mengembalikannya."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT atau RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Build ulang"
 
@@ -11391,6 +11480,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback ini belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS, lihat Secure Boot di dokumentasi."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Kirim catatan"
@@ -11660,6 +11752,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Mengaktifkan salah satunya akan mengunduh sekitar {mb} MB terlebih dahulu, satu kali untuk semuanya."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Terima video H.264 dari aplikasi atau kamera lewat RTSP, SRT, atau RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Ambil foto di ponsel dengan pengaturan di bawah ini"
@@ -11962,6 +12057,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Mikrofon ponsel memerlukan VB-Audio Virtual Cable di Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Mikrofon ponsel berhenti."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Pengambilan foto terganggu oleh perubahan pada kamera."

@@ -408,6 +408,9 @@ msgstr "別のアプリがウェブカメラを使用している可能性があ
 msgid "Another app on the phone is using the camera"
 msgstr "スマートフォンの別のアプリがカメラを使用しています"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "別のプログラムがグラフィックス カードを占有しています。"
 
@@ -870,6 +873,13 @@ msgstr "カードの順序"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "中央クロス"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "このソースの名前を変更します。"
@@ -1576,6 +1586,9 @@ msgstr "デコード"
 msgid "Decoding on the processor"
 msgstr "プロセッサーでデコード中"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "減少量"
 
@@ -1891,11 +1904,17 @@ msgstr "まずhttp://またはhttps://で始まるアドレスを入力してく
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "スマートフォンに表示されているペアリング アドレスと6桁のコードを入力してください。"
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "カメラのアドレスを入力してください。例: rtsp://192.168.1.20:8554/stream。"
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhoneのIPアドレスを入力してください。例: 192.168.1.20。"
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "一定"
@@ -2413,6 +2432,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "ハードウェア アクセラレーション"
@@ -3296,6 +3321,9 @@ msgstr "画像の鮮やかさを調整します。"
 msgid "Make the picture warmer or cooler."
 msgstr "画像の色味を暖かく、または冷たくします。"
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "用紙の文字を読みやすくくっきりさせます。"
 
@@ -3675,6 +3703,9 @@ msgstr "「{text}」に一致するプラグインはありません。"
 msgid "No shortcuts yet"
 msgstr "ショートカットはまだありません"
 
+msgid "No sound is coming from the stream"
+msgstr ""
+
 msgid "No source yet"
 msgstr "ソースがまだありません"
 
@@ -3961,6 +3992,9 @@ msgstr "初回のみダウンロードが必要です（約{mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
 
@@ -4125,6 +4159,9 @@ msgstr "ペアリング"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "ワイヤレス デバッグでスマートフォンをペアリング"
+
+msgid "Pair it again with Add a source"
+msgstr "「ソースを追加」で、もう一度ペアリングしてください"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
@@ -4495,6 +4532,9 @@ msgstr "プラグイン…"
 msgid "Point focus"
 msgstr "ポイント フォーカス"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "別ウィンドウで表示"
 
@@ -4670,8 +4710,8 @@ msgstr "RTSPアドレス"
 msgid "RTSP camera"
 msgstr "RTSPカメラ"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP、SRT、RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -5249,8 +5289,8 @@ msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Bootは署名済みのカーネル モジュールしか読み込みません。このv4l2loopbackは署名されていません。署名の手順は、ガイドに載っています。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -6252,6 +6292,9 @@ msgstr "ストリーム出力"
 msgid "Stream reconnected"
 msgstr "ストリームが再接続されました"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "ストリーミング"
 
@@ -6435,14 +6478,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "タブ"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "RTSP、SRT、RTMPで、アプリまたはカメラからH.264の映像を受信します。"
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "ゾーン内で何かが動いたときに連続撮影します。野生動物や、誰も見ていない間に現れるものを撮るのに使えます。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "以下の設定でスマートフォンで写真を撮影します。"
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "スマートフォンや一眼レフで高画質な写真を撮影します（カメラが対応していればRAWも可能）。"
@@ -6479,6 +6522,9 @@ msgstr "このソースを一覧から外します。"
 
 msgid "Take this stream out of the picture."
 msgstr "このストリームを映像の外に出します。"
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "数秒ごとに1フレームの最も明るい値を取り、星を線として描きます。"
@@ -6833,6 +6879,10 @@ msgstr "テスト リクエストが成功しました。"
 msgid "Text size"
 msgstr "文字サイズ"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "pluginsフォルダー内のフォルダーではありません。"
 
@@ -6935,6 +6985,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "証明書がこのコンピューター自身のものであるため、ブラウザーに接続がプライベートではないという警告が表示されます。iPhoneでは「詳細を表示」をタップし、次に「このWebサイトを閲覧」をタップします。Chromeでは「詳細設定」をタップし、次に「アクセスする」をタップします。"
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "このスマートフォンではカメラから{size}のH.264を出力できません"
 
@@ -6952,6 +7006,9 @@ msgstr "カメラが再度オンになりませんでした"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "カメラが再度オンになりませんでした。別のアプリが使用している可能性があります。"
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "カメラはすでに写真を撮影中です。"
@@ -6976,6 +7033,9 @@ msgstr "写真の撮影に時間がかかりすぎました。写真は保存さ
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "カメラがユーザー名またはパスワードを受け付けませんでした。ストリーム アドレスに含まれるユーザー名とパスワードを確認してください。"
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "カメラのモードにより、その設定は許可されていません。"
@@ -7145,6 +7205,9 @@ msgstr "水準器は外部カメラではなく、スマートフォン自体の
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "照明が混ざっているか色が付いています。ホワイト バランスは変更されませんでした。"
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "スマートフォンにはすでに新しいバージョンのTelescopeアプリがあります。"
 
@@ -7307,9 +7370,6 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "スマートフォンのマイクは使用中です"
 
-msgid "The phone's microphone stopped."
-msgstr "スマートフォンのマイクが停止しました。"
-
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "写真の受信が遅れました。{name}を保存しました"
@@ -7389,6 +7449,9 @@ msgstr "プロセッサー"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "解像度とFPSは、すでに最も低い値です。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "カメラが自動に設定されていると、結果が変動する可能性があります。"
@@ -7663,6 +7726,9 @@ msgstr "このデスクトップ環境はアプリへのグローバル ショ�
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "このデスクトップ環境はアプリへのグローバル ショートカットを提供していません。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr "この機能は、このコンピューターのプロセッサでは使えません。"
+
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"
 
@@ -7901,14 +7967,23 @@ msgstr "「ダイナミック」にするか、画質を下げてみてくださ
 msgid "Try Light or lower quality."
 msgstr "「軽量」にするか、画質を下げてみてください。"
 
+msgid "Try a lower FPS."
+msgstr "FPSを下げてみてください。"
+
 msgid "Try a lower resolution or FPS."
 msgstr "解像度またはFPSを下げてみてください。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "「ブラウザー カメラ」カードで解像度またはフレームレートを下げてみてください。"
 
+msgid "Try a lower resolution."
+msgstr "解像度を下げてみてください。"
+
 msgid "Try again"
 msgstr "再試行"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "より低い解像度が選べるアスペクト比を試してみてください。"
 
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
@@ -8231,6 +8306,10 @@ msgstr "スマートフォンのマイクをこのコンピューターで使用
 
 msgid "Use the size I picked"
 msgstr "選んだサイズを使う"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "ズームを使う"
@@ -8835,6 +8914,9 @@ msgstr "スマートフォンの性能を超えるズームは、このコンピ
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "両方に同じ範囲が映るよう、画角が広い方のスマートフォンをズームします（右側を100%超、左側を100%未満に設定）。"
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "画像のズーム、パン、反転、回転、引き伸ばしができます。"
@@ -9901,6 +9983,10 @@ msgstr "{phone}は{seconds}秒後に、新しいペアリング要求を受け�
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} が取り外されました。差し直して、もう一度お試しください。"
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone}がネットワーク上に見つかりません。iPhoneでLensLinkを開いてください。iPhoneの名前を変えた場合は、Telescopeで追加し直してください。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -11304,6 +11390,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "このTelescopeにRNNoiseが見つかりません。再インストールすると元に戻ります。"
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP、SRT、RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "再ビルド"
 
@@ -11391,6 +11480,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Bootは署名済みのモジュールだけを読み込みますが、このv4l2loopbackには署名がありません。DKMSでモジュール署名をオンにしてください。ドキュメントのSecure Bootの項目も参照してください。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
 
 #~ msgid "Send notes"
 #~ msgstr "ノートを送信"
@@ -11660,6 +11752,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "これらのいずれかをオンにすると、まず約{mb} MBがダウンロードされます。全プラグインで共通のため、ダウンロードは1回だけです。"
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "RTSP、SRT、RTMPで、アプリまたはカメラからH.264の映像を受信します。"
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "以下の設定でスマートフォンで写真を撮影します"
@@ -11962,6 +12057,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "WindowsではスマートフォンのマイクにVB-Audio Virtual Cableが必要です。"
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "スマートフォンのマイクが停止しました。"
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "カメラ設定の変更により写真撮影が中断されました。"

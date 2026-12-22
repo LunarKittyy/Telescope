@@ -12,6 +12,15 @@ export struct TileState {
     tip: string,
 }
 
+// The zoom of a source's own camera, in whole steps of 1/16 more
+export struct SourceZoom {
+    min: int,
+    max: int,
+    value: int,
+    text: string,
+    tip: string,
+}
+
 export component CameraCard inherits Card {
     in property <bool> active;
     idle: !active;
@@ -27,6 +36,7 @@ export component CameraCard inherits Card {
     in property <[string]> wb-tips;
     in property <[string]> focus-tips;
     // What the phone has of the controls below: one with another app than ours lacks some
+    in property <bool> has-lens: true;
     in property <bool> has-exposure: true;
     in property <bool> has-brightness: true;
     in property <bool> has-white-balance: true;
@@ -38,6 +48,10 @@ export component CameraCard inherits Card {
     in property <bool> has-noise-reduction: true;
     in property <bool> has-sharpening: true;
     in property <bool> has-anti-flicker;
+    // The camera zooms by itself, where the phone's zoom is on the Transforms card
+    in property <bool> has-zoom;
+    in property <SourceZoom> zoom;
+    callback zoom-moved(float);
     // The white balance can be set from a spot in the picture
     in property <bool> has-wb-point;
     callback wb-point-clicked;
@@ -136,7 +150,7 @@ export component CameraCard inherits Card {
     // dim_until_paired: faded and disabled until there's a phone
     enabled: active;
     visible: !phone-only-hidden;
-    has-reset: true;
+    has-reset: has-lens;
     reset-lit: reset-shown;
     reset-label: @tr("Reset");
     reset-detail: @tr("Set every camera setting except the lens back to default.");
@@ -145,47 +159,76 @@ export component CameraCard inherits Card {
     UnfoldGroup {
         // The lens tiles: dim ones before the phone has told its lenses, and the row reflows with motion when the real count arrives or changes. Up to five
         // tiles are the kit's LensRow; more than five lenses, or fewer columns than lenses, go in rows of a PictureSegmented (one outline that goes across and down).
-        RailRow {
-            has-icon: false;
-            Rectangle {
-                // The tiles' rows: one, or as many as the grid has
-                property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
-                property <int> rows: grid ? floor((lenses.length + max(1, lens-columns) - 1) / max(1, lens-columns)) : 1;
-                height: rows * Theme.u(27) + (rows - 1) * Theme.gap;
-                if !grid: LensRow {
-                    width: parent.width;
-                    label: @tr("Lens");
-                    lenses: root.lenses;
-                    placeholder: lens-placeholder;
-                    shortcut: "camera.lens";
-                    hue: root.hue;
-                    tile-height: Theme.u(27);
-                    current: current-lens;
-                    picked(i) => { lens-picked(i); }
-                }
-                if grid: lens-tiles := PictureSegmented {
-                    width: parent.width;
-                    label: @tr("Lens");
-                    items: lens-names;
-                    disabled: [false, false, false, false, false, false, false, false, false, false, false, false];
-                    tips: lens-names;
-                    shortcut: "camera.lens";
-                    columns: lens-columns;
-                    hue: root.hue;
-                    tile-height: Theme.u(27);
-                    current: current-lens;
-                    picked(i) => { lens-picked(i); }
-                    for lens[i] in lenses: Rectangle {
-                        x: lens-tiles.x-of(i);
-                        y: lens-tiles.y-of(i);
-                        width: lens-tiles.cell-width;
-                        height: lens-tiles.art-height;
-                        LensArt {
-                            lens: lens;
-                            hue: root.hue;
-                            on: lens-tiles.shown == i;
+        Unfolding {
+            open: has-lens;
+            lead: 0px;
+            RailRow {
+                has-icon: false;
+                Rectangle {
+                    // The tiles' rows: one, or as many as the grid has
+                    property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
+                    property <int> rows: grid ? floor((lenses.length + max(1, lens-columns) - 1) / max(1, lens-columns)) : 1;
+                    height: rows * Theme.u(27) + (rows - 1) * Theme.gap;
+                    if !grid: LensRow {
+                        width: parent.width;
+                        label: @tr("Lens");
+                        lenses: root.lenses;
+                        placeholder: lens-placeholder;
+                        shortcut: "camera.lens";
+                        hue: root.hue;
+                        tile-height: Theme.u(27);
+                        current: current-lens;
+                        picked(i) => { lens-picked(i); }
+                    }
+                    if grid: lens-tiles := PictureSegmented {
+                        width: parent.width;
+                        label: @tr("Lens");
+                        items: lens-names;
+                        disabled: [false, false, false, false, false, false, false, false, false, false, false, false];
+                        tips: lens-names;
+                        shortcut: "camera.lens";
+                        columns: lens-columns;
+                        hue: root.hue;
+                        tile-height: Theme.u(27);
+                        current: current-lens;
+                        picked(i) => { lens-picked(i); }
+                        for lens[i] in lenses: Rectangle {
+                            x: lens-tiles.x-of(i);
+                            y: lens-tiles.y-of(i);
+                            width: lens-tiles.cell-width;
+                            height: lens-tiles.art-height;
+                            LensArt {
+                                lens: lens;
+                                hue: root.hue;
+                                on: lens-tiles.shown == i;
+                            }
                         }
                     }
+                }
+            }
+        }
+        Unfolding {
+            open: has-zoom;
+            lead: has-lens ? Theme.gap : 0px;
+            RailRow {
+                icon: Icons.zoom;
+                label: @tr("Zoom");
+                tip-detail: zoom.tip;
+                hue: root.hue;
+                enabled: active;
+                changed: zoom.value != 0;
+                Slider {
+                    label: @tr("Zoom");
+                    hue: root.hue;
+                    enabled: active;
+                    minimum: zoom.min;
+                    maximum: zoom.max;
+                    step: 1;
+                    value: zoom.value;
+                    readout: zoom.text;
+                    tip: @tr("Zoom");
+                    tip-detail: zoom.tip;
+                    moved(v) => { zoom-moved(v); }
                 }
             }
         }
@@ -454,12 +497,13 @@ export component CameraCard inherits Card {
         }
         Unfolding {
             open: has-torch || !stabilization-modes;
+            lead: has-lens || has-zoom ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.sliders;
                 label: @tr("Image");
                 hue: root.hue;
                 enabled: active;
-                changed: (!stabilization-modes && !ois.checked) || low-light.checked || black-level-lock.checked || torch.checked;
+                changed: (!stabilization-modes && !ois.checked) || (has-low-light && low-light.checked) || (has-black-level-lock && black-level-lock.checked) || (has-torch && torch.checked);
                 VerticalLayout {
                     spacing: Theme.gap;
                     if !stabilization-modes: HorizontalLayout {
@@ -511,6 +555,8 @@ export component CameraCard inherits Card {
                             checked: torch.checked;
                             toggled(on) => { torch-toggled(on); }
                         }
+                        // Alone it keeps the width of half a row
+                        if !has-black-level-lock: Rectangle { }
                     }
                 }
             }

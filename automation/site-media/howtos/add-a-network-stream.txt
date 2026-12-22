@@ -1,0 +1,28 @@
+# Adding a camera that streams over RTSP. The address is one kept for examples.
+start start-empty 1300x760 vertical 620x860
+
+caption "Click the plus in {Connection}"
+zoom "ConnectionCard" 1.45
+read
+click "Add a source" in "ConnectionCard"
+
+wait "Network stream"
+zoom "DialogFrame"
+caption "Pick {Network stream}"
+click "Network stream"
+
+wait "RTSP address"
+zoom "DialogFrame"
+caption "Type your camera's RTSP address"
+type "rtsp://192.0.2.20:8554/garden"
+poster
+pause 0.5
+
+caption "Click {Add}"
+click "Add" in "DialogFrame"
+wait "DialogFrame" gone
+zoom out
+
+caption "The camera is in the list and ready to stream"
+move "Source"
+pause 1.6

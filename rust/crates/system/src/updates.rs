@@ -73,15 +73,6 @@ impl Manifest {
     }
 }
 
-/// Nightly builds follow nightly; stable and source builds follow stable.
-pub fn default_channel() -> &'static str {
-    channel_after(version::channel())
-}
-
-fn channel_after(build_channel: &str) -> &'static str {
-    if build_channel == "nightly" { "nightly" } else { "stable" }
-}
-
 fn text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
@@ -950,15 +941,6 @@ mod tests {
         assert_eq!(appimage_asset(&m).unwrap().name, APPIMAGE_ASSET);
         let older = parse_manifest(&manifest_json(120, "nightly", None)).unwrap();
         assert_eq!(appimage_asset(&older), None, "a release from before the AppImage offers an AppImage nothing");
-    }
-
-    #[test]
-    fn default_channel_follows_the_build() {
-        assert_eq!(channel_after("nightly"), "nightly");
-        assert_eq!(channel_after("dev"), "stable");
-        assert_eq!(channel_after("stable"), "stable");
-        assert_eq!(version::channel(), "dev");
-        assert_eq!(default_channel(), "stable");
     }
 
     #[test]

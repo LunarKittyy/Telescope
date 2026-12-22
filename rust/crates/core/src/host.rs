@@ -579,7 +579,8 @@ pub trait HostShell {
     fn send_notification(&mut self, title: &str, body: &str, urgent: bool);
     fn set_keep_in_tray(&mut self, keep: bool);
     fn toggle_window(&mut self) -> bool;
-    fn quit_app(&mut self);
+    /// reason goes in the log, like "The user quit from the tray".
+    fn quit_app(&mut self, reason: &str);
     fn restart_app(&mut self) -> bool;
     /// own: the lines of the plugin asking, which is busy with this call.
     fn diagnostics_report(&self, own: &[(String, String)]) -> String;

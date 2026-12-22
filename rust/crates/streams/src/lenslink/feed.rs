@@ -1,4 +1,5 @@
-use super::{control::{self, Control}, mic, protocol::{self, Message}};
+use super::{control::{self, Control}, protocol::{self, Message}};
+use crate::mic;
 use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,8 +35,11 @@ pub(super) struct LensLinkFeed {
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection(), control, usb).and_then(|mut feed| {
+    /// `expected` is the name the phone was added by, when only its last address led here.
+    pub(super) fn open(
+        socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+    ) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), control, usb, expected).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -46,7 +50,9 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool) -> Result<Self, String> {
+    fn handshake(
+        socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+    ) -> Result<Self, String> {
         let control = control.connected(socket.writer());
         let mut feed = Self {
             socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, control, state_logged: false, stated: None,
@@ -64,7 +70,8 @@ impl LensLinkFeed {
                 received => received?,
             };
             match message {
-                Message::Hello { standby, armed } => {
+                Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
+                Message::Hello { standby, armed, .. } => {
                     if !std::mem::replace(&mut hello, true) {
                         feed.control.greet(usb);
                     }
@@ -106,7 +113,7 @@ impl LensLinkFeed {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
-                Message::Audio(data) => feed.mic.push(&data),
+                Message::Audio(data) => feed.mic.push_stereo(&data),
                 Message::Skipped => {}
             }
         }
@@ -173,7 +180,7 @@ impl LensLinkFeed {
                 Message::State(state) => {
                     self.take_state(&state);
                 }
-                Message::Audio(data) => self.mic.push(&data),
+                Message::Audio(data) => self.mic.push_stereo(&data),
             }
         }
     }

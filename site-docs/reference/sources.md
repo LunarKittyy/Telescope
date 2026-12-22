@@ -184,6 +184,18 @@ RTMP
 
 It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
+{% <upcoming version="5.5.0"> %}
+There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. Telescope connects to the camera. Enter the address of the video, like `http://192.168.1.20:8080/video`. A user name and password go in the address as `user:password@` (Basic only) and are kept like RTSP's. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. `https://` works if the camera's certificate is trusted. HTTP takes MJPEG only, not H.264.
+{% </upcoming> %}
+
+{% <upcoming version="5.5.0"> %}
+The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+{% </upcoming> %}
+
+{% <upcoming version="5.5.0"> %}
+Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
+{% </upcoming> %}
+
 ## Android through scrcpy {#android-through-scrcpy}
 
 The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
@@ -205,6 +217,10 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 If you've already ticked **Always allow from this computer** for USB debugging, go straight to `adb connect`. On Windows the adb that Telescope fetched is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`. The phone uses a new port each time Wireless debugging is switched on, and Telescope follows it. You only pair once.
 
 You choose the phone, camera, resolution and frame rate on the **Android through scrcpy** card. **Auto** takes 1920x1080 where the camera has it. The phone's mic works from the **Microphone** card while the camera is streaming. Mic only isn't available. You don't get zoom, exposure, focus, photos or the phone's warnings. Effects on the computer work. If the phone is unplugged, apps see the wait screen until it's back. If the Telescope app on that phone is already using the camera, this waits for it.
+
+{% <upcoming version="5.5.0"> %}
+The **Camera** card gets **Zoom** and a **Torch** switch for this source, with no picture restart. A camera without a flash shows **Zoom** only. Exposure and focus still aren't available.
+{% </upcoming> %}
 
 The picture is turned to match how you hold the phone when a stream starts. That needs the screen on. Otherwise turn it on the **Transforms** card, or stop and start after moving the phone.
 

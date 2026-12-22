@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures a desktop app: time to its first painted window, and CPU, memory and delivered frame rate while it streams.
 
-  measure.py startup [--runs 5] -- CMD...       prints first-paint-ms per run (the app must print it, see python_probe)
+  measure.py startup [--runs 5] -- CMD...       prints first-paint-ms per run (the app must print it)
   measure.py stream [--warmup 10] [--seconds 30] [--camera /dev/video11] -- CMD...
 
 CPU and memory are summed over the process and its children. A reader (ffmpeg) holds the virtual camera open while

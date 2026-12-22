@@ -577,7 +577,7 @@ fn the_phones_mic_arrives_downmixed_while_the_picture_is_read() {
     let (_, mut video) = source.open_feed().unwrap();
     let stop = video.stopper();
     let reading = thread::spawn(move || while video.read().is_ok() {});
-    let mics = PhoneMics(Arc::new(Mutex::new([(SOURCE_ID.to_string(), source.mic.clone())].into())));
+    let mics = Mics::with(SOURCE_ID, source.mic.clone());
     assert!(mics.open("lenslink:other").is_none());
     let mut audio = mics.open(SOURCE_ID).unwrap().unwrap();
     for _ in 0..3 {
@@ -594,7 +594,7 @@ fn listen(mic: &Arc<mic::Mic>) -> Result<Box<dyn telescope_core::audio::AudioFee
 
 #[test]
 fn no_audio_says_what_to_do_on_the_phone() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), SOON));
     assert_eq!(listen(&mic).err().unwrap(), "Start the camera in LensLink");
     let mut video = mic.connection();
     assert_eq!(listen(&mic).err().unwrap(), "Start the camera in LensLink", "no picture yet");
@@ -606,7 +606,7 @@ fn no_audio_says_what_to_do_on_the_phone() {
 
 #[test]
 fn a_stop_ends_the_wait_for_the_first_audio() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(20)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(20)));
     let open = OpenStop::default();
     let stop = open.clone();
     let stopping = thread::spawn(move || {
@@ -627,15 +627,15 @@ fn level(sample: i16, ms: usize) -> Vec<u8> {
 #[test]
 fn audio_queued_by_a_video_connection_goes_with_it() {
     use telescope_core::audio::AudioFeed;
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let old = mic.connection();
     let (sender, sent) = mpsc::channel::<()>();
     let pushing = thread::spawn(move || {
         while sent.try_recv().is_err() {
-            old.push(&level(100, 10));
+            old.push_stereo(&level(100, 10));
             thread::sleep(Duration::from_millis(5));
         }
-        old.push(&level(100, 100));
+        old.push_stereo(&level(100, 100));
         old
     });
     let mut audio: Box<dyn AudioFeed> = listen(&mic).unwrap();
@@ -646,7 +646,7 @@ fn audio_queued_by_a_video_connection_goes_with_it() {
     drop(old);
     assert_eq!(mic.queued(), 0, "the old connection's audio is gone");
     let new = mic.connection();
-    new.push(&level(200, 20));
+    new.push_stereo(&level(200, 20));
     let data = audio.read().unwrap().data;
     assert!(data.chunks(2).all(|sample| sample == 200i16.to_le_bytes()), "{data:?}");
     assert!(audio.restarted(), "the worker is told to start its clock over");
@@ -654,7 +654,7 @@ fn audio_queued_by_a_video_connection_goes_with_it() {
     assert!(!audio.restarted());
     // A second connection pushing before the first is let go also replaces its audio
     let newer = mic.connection();
-    newer.push(&level(300, 10));
+    newer.push_stereo(&level(300, 10));
     assert_eq!(audio.read().unwrap().data[..2], 300i16.to_le_bytes());
     assert!(audio.restarted());
 }
@@ -665,7 +665,7 @@ fn listening(mic: &Arc<mic::Mic>) -> (Box<dyn telescope_core::audio::AudioFeed>,
     let (sender, finished) = (mic.connection(), done.clone());
     let pushing = thread::spawn(move || {
         while !finished.load(std::sync::atomic::Ordering::SeqCst) {
-            sender.push(STEREO);
+            sender.push_stereo(STEREO);
             thread::sleep(Duration::from_millis(5));
         }
         sender
@@ -689,10 +689,10 @@ fn drain(audio: &mut dyn telescope_core::audio::AudioFeed) -> FeedEnd {
 
 #[test]
 fn audio_that_stops_ends_the_listener_and_a_stop_wakes_it_at_once() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), SOON));
     assert_eq!(drain(&mut *listening(&mic).0), FeedEnd::Closed);
 
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video) = listening(&mic);
     let stopper = audio.stopper().unwrap();
     let stopping = thread::spawn(move || {
@@ -707,7 +707,7 @@ fn audio_that_stops_ends_the_listener_and_a_stop_wakes_it_at_once() {
 
 #[test]
 fn a_newer_listener_takes_over() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut old, _old_video) = listening(&mic);
     let (mut new, video) = listening(&mic);
     let started = Instant::now();
@@ -715,7 +715,7 @@ fn a_newer_listener_takes_over() {
     assert!(started.elapsed() < Duration::from_secs(3));
     // Letting go of the old one leaves the new one listening
     drop(old);
-    video.push(STEREO);
+    video.push_stereo(STEREO);
     mixed(&new.read().unwrap().data);
 }
 
@@ -731,7 +731,7 @@ fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::Au
         while !pushed_to.listened() {
             thread::sleep(Duration::from_millis(1));
         }
-        video.push(&stereo(ms));
+        video.push_stereo(&stereo(ms));
         video
     });
     let before = Instant::now();
@@ -741,7 +741,7 @@ fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::Au
 
 #[test]
 fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video, before) = holding(&mic, 200);
     for _ in 0..20 {
         assert_eq!(audio.read().unwrap().data.len(), 960);
@@ -753,7 +753,7 @@ fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
 
 #[test]
 fn a_late_reader_doesnt_slow_the_pace() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video, _) = holding(&mic, 290);
     audio.read().unwrap();
     // Past the time of the next 19 pieces
@@ -769,7 +769,7 @@ fn a_late_reader_doesnt_slow_the_pace() {
 
 #[test]
 fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video, _) = holding(&mic, 2000);
     assert_eq!(mic.queued(), 600 * 96);
     let started = Instant::now();
@@ -781,8 +781,8 @@ fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it(
 
 #[test]
 fn the_cable_takes_the_shorter_audio_buffer() {
-    assert_eq!(mic::Mic::new(true).key(), "lenslink://127.0.0.1/audio");
-    assert_eq!(mic::Mic::new(false).key(), "lenslink://wifi/audio");
+    assert_eq!(mic_kind(true).key, "lenslink://127.0.0.1/audio");
+    assert_eq!(mic_kind(false).key, "lenslink://wifi/audio");
 }
 
 #[test]

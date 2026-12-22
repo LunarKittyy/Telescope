@@ -190,11 +190,17 @@ pub(crate) mod tests {
 
     struct Logged;
 
-    static LOGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    pub(crate) static LOGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// Keeps what is logged from now on in LOGGED.
+    pub(crate) fn catch_log() {
+        let _ = log::set_logger(&Logged);
+        log::set_max_level(log::LevelFilter::Info);
+    }
 
     impl log::Log for Logged {
         fn enabled(&self, metadata: &log::Metadata) -> bool {
-            metadata.level() <= log::Level::Error
+            metadata.level() <= log::Level::Info
         }
         fn log(&self, record: &log::Record) {
             LOGGED.lock().unwrap().push(record.args().to_string());
@@ -204,8 +210,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_failing_step_passes_units_through_and_is_left_out_after_a_while() {
-        let _ = log::set_logger(&Logged);
-        log::set_max_level(log::LevelFilter::Error);
+        catch_log();
         let calls = Arc::new(AtomicUsize::new(0));
         let c = calls.clone();
         let mut run = Guarded::new("fun", Box::new(FnStep(move |_u: &[u8]| -> Vec<Vec<u8>> {

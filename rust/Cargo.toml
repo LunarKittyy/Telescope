@@ -62,7 +62,7 @@ ring = "0.17"
 str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
 mdns-sd = { version = "0.22", default-features = false }
 if-addrs = "0.15"
-ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "avformat", "swscale"] }
+ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "avformat", "swresample", "swscale"] }
 # GPU frame steps: 30 is the version Slint 1.18's unstable-wgpu-30 takes, so the preview can share textures later
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles", "dx12"] }
 pollster = "1"
@@ -162,8 +162,17 @@ opt-level = "s"
 [profile.release.package.smithay-client-toolkit]
 opt-level = "s"
 
+# Panics and backtraces keep their line numbers. For a debugger's variables: CARGO_PROFILE_DEV_DEBUG=2
+[profile.dev]
+debug = "line-tables-only"
+
 # Window tests spend about half their time drawing and laying out in Slint, font and image crates, which run much faster a little optimised
 [profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+# The tests that steer the picture through thousands of frames take minutes unoptimised
+[profile.dev.package.telescope-shell]
 opt-level = 1
 
 # Every test window goes through Slint's compiler, and unoptimised it spends over a second on each one

@@ -1,6 +1,6 @@
 // A stream that dropped: the phone is looked for, the stream moves to the route it's on now, and when it won't come back
 // the window says why.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Rig};
 use serde_json::json;

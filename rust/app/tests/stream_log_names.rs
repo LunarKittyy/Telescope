@@ -1,5 +1,5 @@
 // The log says which stream a "Status:" line is about.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 
@@ -11,11 +11,11 @@ fn notes() -> Vec<String> {
 fn a_status_line_names_its_stream_and_output() {
     let r = Rig::new("log-names");
     r.start();
-    r.worker(0).says("ok", "Streaming 4 x 4 at 24 fps to Telescope");
+    r.worker(0).running("Telescope", (4, 4), 24);
     r.pump();
     r.add("oneplus");
     r.pump();
-    r.worker(1).says("ok", "Streaming 4 x 4 at 24 fps to Telescope 2");
+    r.worker(1).running("Telescope 2", (4, 4), 24);
     r.pump();
     let lines = notes();
     assert!(lines.iter().any(|l| l.contains("Pixel -> Telescope: Status: Streaming")), "{lines:?}");
