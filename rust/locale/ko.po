@@ -7354,6 +7354,9 @@ msgstr "프로세서"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "그래픽 카드가 너무 느려서 한동안 프로세서가 디코딩해요. 그 뒤에는 카드가 다시 맡아요."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "카메라가 자동으로 설정되어 있으면 결과가 달라질 수 있어요."
 
@@ -7865,14 +7868,23 @@ msgstr "동적으로 전환하거나 화질을 낮춰 보세요."
 msgid "Try Light or lower quality."
 msgstr "가볍게 포맷으로 전환하거나 화질을 낮춰 보세요."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "해상도나 FPS를 낮춰 보세요."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "브라우저 카메라 카드에서 해상도나 프레임 레이트를 낮춰 보세요."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "다시 시도"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."

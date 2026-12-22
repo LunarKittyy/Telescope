@@ -20,5 +20,17 @@ class DiagnosticsExtrasTest {
         )),
     )
 
+    @Test fun sizesAreListedOnceWhenBothCodecsHaveTheSame() = assertEquals(
+        "sizes: 1920x1080 1280x720", DiagnosticsExtras.sizesLine(listOf(1920 to 1080, 1280 to 720), listOf(1920 to 1080, 1280 to 720)))
+
+    @Test fun sizesOnlyOneCodecHasShowInItsOwnList() = assertEquals(
+        "sizes: 4096x3072 1920x1080; H.264 1920x1080 1280x720 640x480",
+        DiagnosticsExtras.sizesLine(listOf(4096 to 3072, 1920 to 1080), listOf(1920 to 1080, 1280 to 720, 640 to 480)))
+
+    @Test fun missingVideoSizesAreSaid() {
+        assertEquals("sizes: 1920x1080; H.264 not said", DiagnosticsExtras.sizesLine(listOf(1920 to 1080), emptyList()))
+        assertEquals(null, DiagnosticsExtras.sizesLine(emptyList(), emptyList()))
+    }
+
     @Test fun noEncodersIsSaidPlainly() = assertEquals("Video encoders: none found", DiagnosticsExtras.encoderLine(emptyList()))
 }

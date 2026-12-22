@@ -7371,6 +7371,9 @@ msgstr "Processorn"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Processorn avkodar en stund eftersom grafikkortet var för långsamt. Kortet får en ny tur efteråt."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Resultatet kan förändras när kameran är inställd på auto."
 
@@ -7882,14 +7885,23 @@ msgstr "Prova Dynamisk eller lägre kvalitet."
 msgid "Try Light or lower quality."
 msgstr "Prova Lätt eller lägre kvalitet."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Prova en lägre upplösning eller FPS."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Prova en lägre upplösning eller bildfrekvens på kortet Webbläsarkamera."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Försök igen"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Prova lägre kvalitet."

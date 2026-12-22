@@ -7354,6 +7354,9 @@ msgstr "Prosesor"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Prosesor mendekode sebentar karena kartu grafis terlalu lambat. Kartu mendapat giliran lagi setelah itu."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Hasilnya dapat bergeser jika kamera disetel ke otomatis."
 
@@ -7865,14 +7868,23 @@ msgstr "Coba Dinamis atau kualitas lebih rendah."
 msgid "Try Light or lower quality."
 msgstr "Coba Ringan atau kualitas lebih rendah."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Coba resolusi atau FPS yang lebih rendah."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Coba resolusi atau frame rate yang lebih rendah pada kartu Kamera browser."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Coba lagi"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Coba kualitas lebih rendah."
