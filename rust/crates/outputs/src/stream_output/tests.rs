@@ -923,6 +923,34 @@ fn jpeg_quality_stops_at_95_and_marks_the_recommended_spot() {
 }
 
 #[test]
+fn a_slow_decoder_takes_the_network_advice_down() {
+    use telescope_core::stats::{bind, note_decoder_busy, Hub};
+    let (mut p, mut host) = phone_a();
+    start(&mut p, &mut host, "url");
+    // Both bring 11 of 30 pictures a second; only one keeps the decoder at work
+    let after = |busy_ms: u64| {
+        let hub = Hub::new();
+        let stats = hub.register("phone-a", 0);
+        stats.set_target_fps(30);
+        let _counting = bind(&stats);
+        let began = telescope_core::time::monotonic_ns();
+        let mut last = Default::default();
+        for second in 1..=4 {
+            stats.received(11, 100_000);
+            stats.decoded(11);
+            note_decoder_busy(busy_ms * 1_000_000);
+            last = hub.snapshot_at(began + second * 1_000_000_000, None, None);
+        }
+        Event::StatsUpdated { snapshot: last }
+    };
+    behind(&mut p, &mut host, "phone-a", true);
+    p.on_event(&mut host, &after(60));
+    assert!(issue(&host, "behind").is_some(), "a slow network keeps its advice");
+    p.on_event(&mut host, &after(990));
+    assert!(issue(&host, "behind").is_none());
+}
+
+#[test]
 fn falling_behind_leaves_another_source_to_say_what_helps() {
     let (mut p, mut host) = phone_a();
     p.on_event(&mut host, &Event::SourceSelected { source_id: "browser".into() });

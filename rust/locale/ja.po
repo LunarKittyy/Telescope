@@ -1564,6 +1564,9 @@ msgstr "デコード"
 msgid "Decoding on the processor"
 msgstr "プロセッサーでデコード中"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "減少量"
 

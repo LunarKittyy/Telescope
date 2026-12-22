@@ -69,6 +69,8 @@ Adjustments
 
   {% <fold title="The falling behind banner"> %}
   If the stream still loses more than a tenth of its frames with effects as light as they go, a banner names the likely cause, such as another program, battery saver or a costly effect. These readings aren't saved, logged or sent anywhere.
+
+  The banner also shows when decoding the video is the slow part. If a graphics card could do that and **Hardware acceleration** is off, **Switch on** turns it on and reconnects the stream.
   {% </fold> %}
 
 ## Reporting a problem {#report}

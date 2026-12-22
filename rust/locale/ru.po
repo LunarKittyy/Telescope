@@ -1570,6 +1570,9 @@ msgstr "Декодирование"
 msgid "Decoding on the processor"
 msgstr "Декодирование на процессоре"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Уменьшить на"
 

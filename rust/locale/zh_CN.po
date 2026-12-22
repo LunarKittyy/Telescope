@@ -1564,6 +1564,9 @@ msgstr "解码"
 msgid "Decoding on the processor"
 msgstr "在处理器上解码"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "减少"
 
