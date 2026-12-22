@@ -2,7 +2,8 @@
 //! memory the camera reads, as NV12 at the size the app reading it picked. While no app reads it there's nowhere to send,
 //! so frames are dropped. The layout is virtualcamera/shared_frame.h's.
 
-use crate::convert::{fit_frame, rgb_to_i420};
+use crate::convert::rgb_to_i420;
+use telescope_core::image::fit_frame;
 use crate::shared_region::Region;
 use std::time::{Duration, Instant};
 use telescope_core::frame::{Frame, PixelFormat};

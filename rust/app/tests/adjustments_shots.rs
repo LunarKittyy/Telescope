@@ -32,7 +32,7 @@ fn rig() -> Rig {
     r.w.ui.show().unwrap();
     r.w.process();
     r.start();
-    r.worker(0).says("ok", "Streaming 1920 \u{d7} 1080 at 30 fps to Telescope");
+    r.worker(0).running("Telescope", (1920, 1080), 30);
     r.pump();
     r
 }
