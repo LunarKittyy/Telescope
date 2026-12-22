@@ -138,7 +138,8 @@ pub fn remove_left(folder: &Path, adb: &Adb) {
             continue;
         }
         let left: Vec<Forward> = serde_json::from_slice(&text).unwrap_or_default();
-        if left.iter().fold(true, |done, forward| remove_one(forward, adb) && done) {
+        // Every one is tried, also after one that couldn't be
+        if left.iter().filter(|forward| !remove_one(forward, adb)).count() == 0 {
             let _ = std::fs::remove_file(&path);
         }
     }
