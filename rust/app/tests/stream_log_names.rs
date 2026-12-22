@@ -1,5 +1,5 @@
 // The log says which stream a "Status:" line is about.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 

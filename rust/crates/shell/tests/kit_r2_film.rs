@@ -1,6 +1,6 @@
-// The renders for round 2 of the kit: MOTION_SHOTS=dir cargo nextest run -p telescope-shell --test kit_r2_film. With FILM_BEFORE=1 the grid case
+// The renders for round 2 of the kit: MOTION_SHOTS=dir cargo nextest run -p telescope-shell kit_r2_film::. With FILM_BEFORE=1 the grid case
 // is drawn the old way (two rows of one-row choices), so before and after sit side by side. Without MOTION_SHOTS each test passes drawing nothing.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::platform::{Key, WindowEvent};

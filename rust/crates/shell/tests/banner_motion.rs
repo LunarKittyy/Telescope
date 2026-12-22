@@ -1,7 +1,7 @@
 // The banners' motion: a strip grows open and shuts again with everything under it following, a banner that is dismissed mid-way
 // closes from where it is, several banners open and close each on its own while the others slide, and a banner that says something
 // new cross-fades and moves its height instead of closing and opening. BANNER_SHOTS=dir (or MOTION_SHOTS) draws the film strips.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

@@ -1,5 +1,5 @@
 // Through the window: the real Preview, real frames painted on the stage and the pop-out, and the real mouse.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::json;
@@ -552,7 +552,7 @@ fn a_stalled_stream_whose_last_frame_was_skipped_is_painted_at_the_new_size() {
 }
 
 #[test]
-#[ignore = "bench: cargo test --release -p telescope-app --test preview_stage compare_split_cost -- --ignored --nocapture"]
+#[ignore = "bench: cargo test --release -p telescope-app --test all preview_stage::compare_split_cost -- --ignored --nocapture"]
 fn compare_split_cost() {
     for (w, h) in [(1920, 1080), (3840, 2160)] {
         let (before, after) = (grey(w, h), blue(w, h));

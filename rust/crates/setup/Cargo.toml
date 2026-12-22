@@ -4,6 +4,8 @@ description = "Advanced settings (Setup), the Phone card (Monitoring) and the St
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+# tests/all.rs builds every test file into one program
+autotests = false
 
 [dependencies]
 telescope-core.workspace = true
@@ -14,6 +16,9 @@ serde_json.workspace = true
 i-slint-backend-testing = "=1.18.1"
 slint-interpreter.workspace = true
 telescope-ui-kit.workspace = true
+
+[[test]]
+name = "all"
 
 [lints]
 workspace = true
