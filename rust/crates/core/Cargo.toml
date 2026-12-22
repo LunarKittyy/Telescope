@@ -41,6 +41,10 @@ yeslogic-fontconfig-sys = "6"
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus.workspace = true
 
+# NSLocale.preferredLanguages, which an app opened from the Finder has instead of LANG; already in the tree through winit
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSLocale", "NSString"] }
+
 [target.'cfg(not(all(unix, not(target_vendor = "apple"))))'.dependencies]
 fontique = "0.11"
 

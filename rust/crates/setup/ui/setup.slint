@@ -29,6 +29,8 @@ component ExtraCameraRows inherits UnfoldGroup {
 // Virtual camera, on Virtual camera & phone: the kernel module on Linux, the driver and adb on Windows, and extra cameras
 export component VirtualCameraSettings inherits Card {
     in property <bool> linux: true;
+    // A Mac: no driver to install, only adb
+    in property <bool> mac: false;
     in property <string> v4l-text;
     in property <string> v4l-kind: "status_dim";
     in property <string> v4l-command;
@@ -162,7 +164,7 @@ export component VirtualCameraSettings inherits Card {
         StatusRow { text: all-shown ? root.all-text : ""; kind: root.all-kind; detail: root.all-text; }
         CommandRow { command: all-command; copy(c) => { root.copy(c); } }
     }
-    if !linux: UnfoldGroup {
+    if !linux && !mac: UnfoldGroup {
         RailRow {
             icon: Icons.chip;
             label: @tr("Driver");
@@ -198,7 +200,7 @@ export component VirtualCameraSettings inherits Card {
                     text: @tr("Use my own adb");
                     enabled: adb-enabled;
                     tip: @tr("Use my own");
-                    tip-detail: @tr("Pick an adb.exe or platform-tools zip you already have.");
+                    tip-detail: root.mac ? @tr("Pick an adb or platform-tools zip you already have.") : @tr("Pick an adb.exe or platform-tools zip you already have.");
                     clicked => { root.own-adb-clicked(); }
                 }
             }

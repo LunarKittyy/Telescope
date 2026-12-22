@@ -16,6 +16,7 @@ const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.1");
 const LIST_TIME: Duration = Duration::from_secs(15);
 const PUSH_TIME: Duration = Duration::from_secs(20);
 const SHORT_TIME: Duration = Duration::from_secs(5);
+const PAIR_TIME: Duration = Duration::from_secs(15);
 /// What a command may say before the rest is dropped.
 const MAX_OUTPUT: usize = 256 << 10;
 const LOG_LINES: usize = 30;
@@ -70,6 +71,26 @@ impl Adb {
     /// Where the phone with this hardware id says it takes Wireless debugging connections now.
     pub fn advertised(&self, id: &str, open: &OpenStop) -> Option<String> {
         protocol::advertised(&self.run(None, &["mdns", "services"], SHORT_TIME, open).ok()?, id)
+    }
+
+    /// `adb pair`, with what it said whether or not it succeeded. 
+    pub fn pair(&self, address: &str, code: &str, open: &OpenStop) -> Result<String, String> {
+        let limits = Limits { time: PAIR_TIME, drain: DRAIN_TIME, output: MAX_OUTPUT, stop: Some(open) };
+        let ran = adb::run(self.command(None, &["pair", address, code])?, None, &limits).map_err(|e| format!("adb couldn't run: {e}"))?;
+        if ran.status.is_none() {
+            return Err("adb pair didn't finish".into());
+        }
+        Ok((String::from_utf8_lossy(&ran.out) + String::from_utf8_lossy(&ran.err)).into_owned())
+    }
+
+    /// `adb mdns services`, whole.
+    pub fn services(&self, open: &OpenStop) -> Result<String, String> {
+        self.run(None, &["mdns", "services"], SHORT_TIME, open)
+    }
+
+    /// `adb connect`: whether adb got through, and what it said.
+    pub fn connect(&self, address: &str, open: &OpenStop) -> Result<String, String> {
+        self.run(None, &["connect", address], SHORT_TIME, open)
     }
 
     /// Puts the server on the phone under a name of its own. The server deletes it as it ends.

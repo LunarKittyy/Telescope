@@ -341,7 +341,7 @@ fn every_way_it_can_fail_says_what_to_do() {
     for (why, says, retry) in [
         (CableRefused::NoAnswer, "Make sure it's installed", true), (CableRefused::Closed, "pick File transfer", true), (CableRefused::Busy, "Stop the stream", true),
         (CableRefused::Unplugged, "was unplugged", true), (CableRefused::Unsupported, "over Wi-Fi", false), (CableRefused::Failed, "plug it back in", true),
-        (CableRefused::NoRule, "plug it back in", true),
+        (CableRefused::NoRule, "plug it back in", true), (CableRefused::Debugging, "pick Telescope app", false),
     ] {
         let mut r = Rig::open(CableAccess::Allowed);
         *r.link.refuse.lock().unwrap() = Some(why);

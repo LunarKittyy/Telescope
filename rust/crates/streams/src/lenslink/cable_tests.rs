@@ -149,15 +149,16 @@ fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
         Event::PluggedKindSources { note, .. } => Some(note.clone()),
         _ => None,
     });
-    for windows in [false, true] {
+    for (windows, installed) in [(false, true), (true, true), (false, false)] {
         let mut plugin = LensLinkPlugin::new(None).without_discovery().with_usb(nobody.clone());
         plugin.cable.windows = windows;
+        plugin.cable.installed = installed;
         plugin.set_config(&json!({"phones": [{"id": "lenslink:1", "name": "Desk iPhone", "udid": usb_phone(1).udid}]})).unwrap();
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
         plugin.on_plugins_ready(&mut host);
         wait(&mut plugin, &mut host, |host| status(host, "lenslink:1").as_deref() == Some("Not plugged in"));
-        let expected = if windows { "Install Apple Devices or iTunes to use a USB cable." } else { "" };
+        let expected = if windows { "Install Apple Devices or iTunes to use a USB cable." } else if !installed { "Install usbmuxd to use a USB cable." } else { "" };
         assert_eq!(note(&host).as_deref(), Some(expected));
         assert!(plugged(&host).is_empty());
 

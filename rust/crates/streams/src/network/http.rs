@@ -8,6 +8,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 
@@ -155,11 +156,14 @@ pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn 
     match boundary_of(&kind) {
         Ok(boundary) => {
             let body = answer.into_body().into_reader();
-            Ok(Box::new(StreamFeed { parts: Multipart::new(body, boundary), stop, not_jpeg: 0 }))
+            Ok(Box::new(StreamFeed { parts: Multipart::new(body, boundary), stop, not_jpeg: 0, rate: FrameRate::default() }))
         }
         Err(()) if kind.trim_start().to_ascii_lowercase().starts_with("image/jp") => {
             let first = read_picture(answer.into_body().into_reader())?;
-            Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), auth, first: Some(first), last: Instant::now(), stop, fails: 0 }))
+            let mut rate = FrameRate::default();
+            // Asked at this rate, so the stream needn't wait to measure it
+            rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
+            Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), auth, first: Some(first), last: Instant::now(), stop, fails: 0, rate }))
         }
         Err(()) => Err(HttpError::NotMjpeg(shown_type(&kind))),
     }
@@ -183,6 +187,8 @@ struct StreamFeed<R> {
     stop: Arc<AtomicBool>,
     /// Parts in a row that didn't start like a JPEG.
     not_jpeg: u32,
+    /// The camera states no rate, so it's what the pictures' times show.
+    rate: FrameRate,
 }
 
 impl<R: Read + Send> VideoFeed for StreamFeed<R> {
@@ -192,7 +198,9 @@ impl<R: Read + Send> VideoFeed for StreamFeed<R> {
             match self.parts.next_part() {
                 Ok(Some(part)) if is_jpeg(&part) => {
                     self.not_jpeg = 0;
-                    return Ok(packet(part));
+                    let packet = packet(part);
+                    self.rate.frame(packet.time_ns);
+                    return Ok(packet);
                 }
                 Ok(Some(_)) => {
                     self.not_jpeg += 1;
@@ -214,6 +222,10 @@ impl<R: Read + Send> VideoFeed for StreamFeed<R> {
         Box::new(Stop(self.stop.clone()))
     }
 
+    fn frame_rate(&self) -> Option<SharedRate> {
+        Some(self.rate.shared())
+    }
+
     // Every JPEG stands alone
     fn is_keyframe(&self, _data: &[u8]) -> bool {
         true
@@ -230,6 +242,7 @@ struct SnapshotFeed {
     last: Instant,
     stop: Arc<AtomicBool>,
     fails: u32,
+    rate: FrameRate,
 }
 
 impl SnapshotFeed {
@@ -262,7 +275,9 @@ impl VideoFeed for SnapshotFeed {
             match self.fetch() {
                 Ok(data) => {
                     self.fails = 0;
-                    return Ok(packet(data));
+                    let packet = packet(data);
+                    self.rate.frame(packet.time_ns);
+                    return Ok(packet);
                 }
                 Err(_) if self.stop.load(Ordering::SeqCst) => return Err(FeedEnd::Stopped),
                 Err(e) => {
@@ -277,6 +292,10 @@ impl VideoFeed for SnapshotFeed {
 
     fn stopper(&self) -> Box<dyn FeedStopper> {
         Box::new(Stop(self.stop.clone()))
+    }
+
+    fn frame_rate(&self) -> Option<SharedRate> {
+        Some(self.rate.shared())
     }
 
     fn is_keyframe(&self, _data: &[u8]) -> bool {

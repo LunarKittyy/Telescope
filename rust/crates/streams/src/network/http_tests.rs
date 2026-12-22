@@ -80,8 +80,10 @@ fn a_single_jpeg_answer_is_polled_for_more() {
     let count = Arc::new(AtomicUsize::new(0));
     let n = count.clone();
     let (port, _) = serve(move |_| reply("200 OK", "image/jpeg", &jpeg(n.fetch_add(1, Ordering::SeqCst) as u8)));
-    let (codec, mut feed) = http_source(format!("http://127.0.0.1:{port}/capture")).open_feed().ok().unwrap();
+    let source = http_source(format!("http://127.0.0.1:{port}/capture"));
+    let (codec, mut feed) = source.open_feed().ok().unwrap();
     assert_eq!(codec, Codec::Mjpeg);
+    assert_eq!(source.fps(), 5, "the rate a snapshot address is asked at");
     let started = std::time::Instant::now();
     let tags: Vec<u8> = (0..3).map(|_| feed.read().unwrap().data[2]).collect();
     assert_eq!(tags, [0, 1, 2]);
@@ -103,7 +105,7 @@ fn a_snapshot_address_that_stops_answering_ends_the_feed() {
 #[test]
 fn each_failure_says_what_to_change() {
     for (status, kind, want) in [
-        ("401 Unauthorized", "text/plain", "user name or password"),
+        ("401 Unauthorized", "text/plain", "turned down the user name or password"),
         ("403 Forbidden", "text/plain", "user name or password"),
         ("404 Not Found", "text/html", "Check the path"),
         ("200 OK", "text/html; charset=utf-8", "text/html, not MJPEG"),

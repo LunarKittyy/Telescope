@@ -21,6 +21,7 @@ const WIFI_IP: &str = "192.168.1.20";
 const USB_SERIAL: &str = "R5CT123ABC";
 
 /// The phone as a scene needs it: every check answers `answer` (None: never answers, like a patched _check_status).
+#[derive(Default)]
 struct SceneLink {
     answer: Option<Resolution>,
     adb: bool,
@@ -1270,6 +1271,22 @@ pub fn all() -> Vec<Scene> {
                 ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
             }
         }),
+        // The command banner a start without pkexec shows, with the whole command in view
+        Scene::new("banner-command", || Setup {
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::show_banner(w, "vcam", telescope_core::ui::Issue {
+                    title: "Run this in a terminal".into(),
+                    text: "Telescope can't ask for your password here.".into(),
+                    actions: vec![telescope_core::ui::IssueAction { label: "Copy command".into(), does: telescope_core::ui::IssueDoes::OpenUrl { url: "copy:x".into() } }],
+                    kind: "warn".into(),
+                    details: "echo 'options v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1\n' | sudo tee /etc/modprobe.d/99-telescope-v4l2loopback.conf > /dev/null && echo 'v4l2loopback\n' | sudo tee /etc/modules-load.d/99-telescope-v4l2loopback.conf > /dev/null && sudo modprobe v4l2loopback devices=1 video_nr=10 card_label=\"Telescope\" exclusive_caps=1 || sudo sh -c 'rm -f /etc/modprobe.d/99-telescope-v4l2loopback.conf; false'".into(),
+                    tell_dismiss: false,
+                });
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
@@ -1718,12 +1735,15 @@ fn card_props(w: &std::rc::Rc<telescope_shell::window::Window>, plugin: &str, pr
     }
 }
 
-/// `scenes OUT --setup-clip [--scale S]`: the Get set up stages and the Add phone dialog as the site's setup clip shows them, in a 1300 x 760 window.
-fn setup_clip_scenes() -> Vec<Scene> {
+/// `scenes OUT --setup-clip LINES [--scale S]`: the Get set up stages and the Add phone dialog as the site's setup clip shows them, in a 1300 x 760 window. The file's one line is the streaming phone's state.
+fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
+    let mut state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
+    state["name"] = json!("Pixel 9 Pro");
     SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let window = |id: &'static str, phone: bool, vcam: bool, stream: bool| {
+    let window = move |id: &'static str, phone: bool, vcam: bool, stream: bool| {
+        let state = state.clone();
         Scene::new(id, move || {
-            let mut config = main_window_config(phone);
+            let (mut config, state) = (main_window_config(phone), state.clone());
             if phone {
                 config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("Pixel 9 Pro");
             }
@@ -1734,11 +1754,12 @@ fn setup_clip_scenes() -> Vec<Scene> {
             }
             let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None } } else { quiet() };
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
+                telescope_shell::scenes::hold_still(w);
                 if phone {
                     w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
                 }
                 if stream {
-                    streaming_phone(w, &json!({"name": "Pixel 9 Pro"}));
+                    streaming_phone(w, &state);
                     w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
                     w.process();
                     telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
@@ -1746,14 +1767,35 @@ fn setup_clip_scenes() -> Vec<Scene> {
             })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: vcam, ..Changes::default() })), config, 1300.0, 760.0) }
         })
     };
-    vec![
+    Ok(vec![
         window("s1-checking", false, false, false),
         window("s2-vcam", false, true, false),
         window("s3-paired", true, true, false),
         window("s4-live", true, true, true),
         Scene::new("d-add", || add_phone(true, true)),
         Scene::new("d-paired", || add_phone_pairing(true, true, true)),
-    ]
+    ])
+}
+
+/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state.
+fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
+    lines.lines().filter(|l| !l.trim().is_empty()).enumerate().map(|(i, line)| {
+        let state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
+        Ok(Scene::new(format!("window-{i}"), move || {
+            let (mut config, state) = (main_window_config(true), state.clone());
+            config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
+            config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+            let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, ..SceneLink::default() };
+            Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
+                telescope_shell::scenes::hold_still(w);
+                w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
+                streaming_phone(w, &state);
+                w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+                w.process();
+                telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, 1640.0, 740.0) }
+        }))
+    }).collect()
 }
 
 /// The 3D and Browser camera cards with the code for a link that leads nowhere, at the usual and a narrow card width.
@@ -1786,7 +1828,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
 }
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5); or
-/// --list for what list() says; or --card (see run_card); or --setup-clip (setup_clip_scenes).
+/// --list for what list() says; or --card (see run_card); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
@@ -1798,9 +1840,13 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if words.iter().any(|w| w == "--card") {
         return run_card(out, &words[1..]);
     }
-    if words.iter().any(|w| w == "--setup-clip") {
+    let file_after = |flag: &str| words.iter().position(|w| w == flag).map(|i| words.get(i + 1).ok_or(format!("{flag} needs a file"))).transpose();
+    let (site_window, setup_clip) = (file_after("--site-window")?, file_after("--setup-clip")?);
+    if let Some(file) = site_window.or(setup_clip) {
+        let lines = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let scenes = if site_window.is_some() { site_window_scenes(&lines)? } else { setup_clip_scenes(&lines)? };
         let scale = words.iter().position(|w| w == "--scale").and_then(|i| words.get(i + 1)).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.0);
-        let (n, failed) = telescope_shell::scenes::render(&setup_clip_scenes(), &[scale], std::path::Path::new(out))?;
+        let (n, failed) = telescope_shell::scenes::render(&scenes, &[scale], std::path::Path::new(out))?;
         for line in &failed {
             eprintln!("couldn't render {line}");
         }
@@ -1906,6 +1952,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     }));
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    scrcpy_pair_scenes(scenes);
     link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
@@ -2047,6 +2094,43 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
+    }));
+}
+
+/// Add a source's step that pairs a phone for Wireless debugging, empty, filled in, working and refused.
+fn scrcpy_pair_scenes(scenes: &mut Vec<Scene>) {
+    let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
+    fn open(w: &std::rc::Rc<telescope_shell::window::Window>, fill: bool) {
+        w.call_ui("connection", "card", "add-source");
+        w.call_ui_with("connection", "card", "add-kind-picked", &[json!(telescope_streams::scrcpy::PAIR_KIND)]);
+        if fill {
+            let size = (WIDTH_THREE_COL, 900.0);
+            assert!(telescope_shell::scenes::fill_field(w, "Pairing address", "192.0.2.20:37099", size), "no address field");
+            assert!(telescope_shell::scenes::fill_field(w, "Pairing code", "123456", size), "no code field");
+        }
+    }
+    fn setup(page: Page, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+        let (config, _) = sources_setup(1, 1);
+        Setup {
+            page,
+            then: Some(Box::new(call)),
+            ..Setup::window(Some(services_with(quiet(), Changes { sources: true, ..Changes::default() })), config, WIDTH_THREE_COL, 900.0)
+        }
+    }
+    scenes.push(Scene::new("scrcpy-pair-step", move || setup(dialog(), |w| open(w, false))));
+    scenes.push(Scene::new("scrcpy-pair-step-filled", move || setup(dialog(), |w| open(w, true))));
+    scenes.push(Scene::new("scrcpy-pair-step-busy", move || {
+        setup(dialog(), |w| {
+            open(w, true);
+            w.emit(telescope_core::Event::SourceStepBusy { kind: telescope_streams::scrcpy::PAIR_KIND.into(), text: "Pairing…".into() });
+        })
+    }));
+    scenes.push(Scene::new("scrcpy-pair-step-error", move || {
+        setup(dialog(), |w| {
+            open(w, true);
+            w.emit(telescope_core::Event::SourceRefused { kind: telescope_streams::scrcpy::PAIR_KIND.into(),
+                text: "Wrong code or the pairing window closed on the phone. Open it again and enter the new code.".into() });
+        })
     }));
 }
 

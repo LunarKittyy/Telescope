@@ -1,10 +1,11 @@
 name: Pages
 
-# Publishes site/ to GitHub Pages whenever it changes on master, on each release, and every 6 hours for the README's badges.
+# Builds the website from site/ and site-docs/ and publishes it to GitHub Pages: when it changes on master, on each release,
+# and every 6 hours for the README's badges.
 on:
   push:
     branches: [master]
-    paths: [site/**, .github/workflows/pages.yml]
+    paths: [site/**, site-docs/**, tools/site.py, .github/workflows/pages.yml]
   release:
     types: [published]
   schedule:
@@ -41,8 +42,8 @@ jobs:
             --jq '.[].assets[] | select(.name != "manifest.json") | .download_count' \
             | jq -s '{schemaVersion: 1, label: "downloads", color: "brightgreen",
                       message: (add // 0 | if . >= 1000 then "\(. / 100 | floor / 10)k" else tostring end)}' \
-            > site/downloads.json
-          cat site/downloads.json
+            > site/static/downloads.json
+          cat site/static/downloads.json
 
       # Latest release tag, so the README badge doesn't depend on shields' shared GitHub token pool
       - name: Latest release
@@ -52,12 +53,15 @@ jobs:
         run: |
           gh api "repos/${{ github.repository }}/releases/latest" \
             | jq -e '{schemaVersion: 1, label: "release", color: "6f42c1", message: (.tag_name // error("no tag_name"))}' \
-            > site/release.json
-          cat site/release.json
+            > site/static/release.json
+          cat site/static/release.json
+
+      - name: Build and check
+        run: python3 tools/site.py check
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: site/public
 
       # deploy-pages sometimes runs before GitHub lists the upload and fails with "No artifacts named
       # github-pages", or the deploy itself fails with "try again later". Try up to three times, waiting longer each time.

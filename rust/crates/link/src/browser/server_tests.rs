@@ -621,6 +621,18 @@ fn a_new_link_drops_the_browser_and_the_old_token() {
     assert_eq!(Browser::connect(run.server.port(), &old, "").status, 403);
 }
 
+#[test]
+fn a_plain_request_to_the_socket_tells_an_old_code_from_a_good_one() {
+    let run = server();
+    let port = run.server.port();
+    let old = run.server.token();
+    assert_eq!(get(port, &format!("/ws?token={old}")).0, 400);
+    run.server.new_token();
+    assert_eq!(get(port, &format!("/ws?token={old}")).0, 403);
+    assert_eq!(get(port, &format!("/ws?token={}", run.server.token())).0, 400);
+    assert_eq!(get(port, "/ws").0, 400);
+}
+
 /// A connection the server writes to and never hears from, that hangs up after a second.
 struct Mute {
     wrote: Arc<Mutex<Vec<u8>>>,

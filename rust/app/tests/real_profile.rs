@@ -37,13 +37,15 @@ fn the_real_profile_keeps_everything_where_the_python_app_does_on_linux() {
     // The single-instance address and the private folders carry the user id
     // SAFETY: getuid takes nothing and can't fail
     let uid = unsafe { libc::getuid() }.to_string();
+    // The Python app never ran on a Mac; its folder there is the Mac's usual one
+    let adb = if cfg!(target_os = "macos") { "{tmp}/home/Library/Application Support/Telescope/platform-tools" } else { "{tmp}/home/AppData/Local/Telescope/platform-tools" };
     let with_xdg = [
         ("config", "{tmp}/xdg-config/telescope/telescope_config.json"),
         ("plugins", "{tmp}/xdg-config/telescope/plugins"),
         ("plugin_updates", "{tmp}/xdg-config/telescope/plugin-updates.json"),
         ("control_key", "{tmp}/xdg-config/telescope/.control-key"),
         ("vision", "{tmp}/xdg-data/telescope/vision"),
-        ("adb", "{tmp}/home/AppData/Local/Telescope/platform-tools"),
+        ("adb", adb),
         ("mic_fifo", "{tmp}/run/telescope-mic.fifo"),
     ];
     let without = [
@@ -52,7 +54,7 @@ fn the_real_profile_keeps_everything_where_the_python_app_does_on_linux() {
         ("plugin_updates", "{tmp}/home/.config/telescope/plugin-updates.json"),
         ("control_key", "{tmp}/home/.config/telescope/.control-key"),
         ("vision", "{tmp}/home/.local/share/telescope/vision"),
-        ("adb", "{tmp}/home/AppData/Local/Telescope/platform-tools"),
+        ("adb", adb),
     ];
     for with_env in [true, false] {
         let (xdg_config, xdg_data, runtime) = (tmp.join("xdg-config"), tmp.join("xdg-data"), tmp.join("run"));

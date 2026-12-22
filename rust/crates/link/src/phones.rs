@@ -88,8 +88,6 @@ pub struct UsbTunnels {
     /// Held while `adb forward` runs, so two opens of one forward don't both run it without blocking `table` meanwhile.
     opening: Mutex<()>,
     lingers: HashMap<u16, Duration>,
-    /// A paired phone answered over this route and isn't streaming (Linux: the moment to offer it the cable link).
-    answered: Option<Box<dyn Fn(&str) + Send + Sync>>,
     on_shutdown: Option<Box<dyn Fn(Instant) + Send + Sync>>,
     after_quit: Option<Box<dyn Fn() + Send + Sync>>,
     /// Phones the cable link reaches by itself, given what adb lists (Linux).
@@ -238,14 +236,8 @@ impl Drop for Starting {
 impl UsbTunnels {
     pub fn new(forward: impl Fn(&str, u16) -> Option<u16> + Send + Sync + 'static,
                unforward: impl Fn(&str, u16) + Send + Sync + 'static) -> UsbTunnels {
-        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, table: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), answered: None, on_shutdown: None,
+        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, table: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), on_shutdown: None,
                      after_quit: None, cabled: None, learned: Mutex::default() }
-    }
-
-    /// Told of each plugged-in phone that answered as ours while idle.
-    pub fn with_answered(mut self, answered: impl Fn(&str) + Send + Sync + 'static) -> UsbTunnels {
-        self.answered = Some(Box::new(answered));
-        self
     }
 
     /// Runs when quitting, with the time quitting's cleanup has to be done by.
@@ -273,12 +265,6 @@ impl UsbTunnels {
 
     pub fn take_learned(&self) -> HashMap<String, String> {
         std::mem::take(&mut *self.learned.lock().unwrap())
-    }
-
-    pub fn answered(&self, serial: &str) {
-        if let Some(answered) = &self.answered {
-            answered(serial);
-        }
     }
 
     /// Asked for the phones the cable link reaches without adb, with what adb lists.
@@ -629,11 +615,9 @@ impl RouteResolver {
         match ping.status {
             PingStatus::NotPaired => Some(Resolution::new(PhoneStatus::NotPaired)),
             PingStatus::Paired => {
+                // Kept for when debugging is off. A phone adb reaches isn't switched to the accessory link: that cuts adb off
                 if hello.accessory {
                     self.tunnels.learn(&phone.id, serial);
-                    if !ping.streaming && !ping.busy {
-                        self.tunnels.answered(serial);
-                    }
                 }
                 Some(ready(route, &hello, &ping))
             }
@@ -775,7 +759,7 @@ fn pick_wifi_answer(results: Vec<Option<Option<Resolution>>>) -> Resolution {
 /// Why the connection isn't using USB, in the words the window shows.
 pub fn usb_note_text(note: Option<UsbNote>) -> String {
     match note {
-        Some(UsbNote::NoAdb) if crate::platform::windows() => tr("USB can't be used until adb is installed (Add a source can get it)"),
+        Some(UsbNote::NoAdb) if crate::platform::gets_adb() => tr("USB can't be used until adb is installed (Add a source can get it)"),
         // adb isn't needed there: the direct cable link has no phone, or one it was never shown
         Some(UsbNote::NoAdb) if cfg!(target_os = "linux") => tr("no phone is connected over USB (Add a source can connect one)"),
         Some(UsbNote::NoAdb) => tr("USB can't be used until adb is installed"),

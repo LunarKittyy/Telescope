@@ -159,6 +159,27 @@ fn software_h264_threads() -> Threads {
     Threads { count: cores.clamp(1, 4) as i32, whole_frames: false }
 }
 
+/// Reads a picture off the card the plain way until that fails, then by mapping, and keeps to whichever worked (`attempt(true)` maps).
+/// Both failing gives the plain copy's error, so the caller falls back as before.
+fn read_off_the_card(mapping: &mut bool, mut attempt: impl FnMut(bool) -> i32) -> i32 {
+    if *mapping {
+        let r = attempt(true);
+        if r >= 0 {
+            return r;
+        }
+        *mapping = false;
+    }
+    let r = attempt(false);
+    if r >= 0 {
+        return r;
+    }
+    if attempt(true) >= 0 {
+        *mapping = true;
+        return 0;
+    }
+    r
+}
+
 /// One libavcodec decoder with its parser (for H.264) and buffers.
 pub struct Codec {
     ctx: *mut ff::AVCodecContext,
@@ -178,6 +199,8 @@ pub struct Codec {
     /// What to fail on purpose, and how many pictures have been good so far.
     pub forced: Option<(Forced, u32)>,
     pictures: u32,
+    /// Pictures come off the card by mapping the surface for reading, because the plain copy failed once (some older Intel drivers can't copy but can map).
+    pub(crate) mapping: bool,
     /// The colour tags the last picture had, so a change is logged once.
     tags: Option<yuv::Encoding>,
     /// A picture came out with decode errors FFmpeg covered up (concealment, missing references) since take_damaged last said so.
@@ -315,6 +338,7 @@ impl Codec {
                 card_gives_i420: false,
                 forced: if hw.is_some() { Forced::asked() } else { None },
                 pictures: 0,
+                mapping: false,
                 tags: None,
                 damaged: false,
                 #[cfg(test)]
@@ -632,6 +656,24 @@ impl Codec {
                 }
             }
         }
+        let mut mapping = self.mapping;
+        let r = read_off_the_card(&mut mapping, |map| if map { self.map_off_the_card() } else { self.plain_copy() });
+        if mapping && !self.mapping && r >= 0 {
+            log::info!("The card can't copy pictures to memory; reading frames by mapping");
+        }
+        self.mapping = mapping;
+        if r < 0 {
+            return Err(Fault::Broken(format!("couldn't copy the picture off the card: {}", err_text(r))));
+        }
+        transfers::decoded_down();
+        Ok(())
+    }
+
+    /// The plain copy (av_hwframe_transfer_data) into sw_frame; a negative FFmpeg error when it fails.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture on the card.
+    unsafe fn plain_copy(&mut self) -> i32 {
         #[cfg(test)]
         let started = std::time::Instant::now();
         let began = monotonic_ns();
@@ -652,11 +694,42 @@ impl Codec {
         if self.forced_now() == Some(Forced::Copy) {
             r = ff::AVERROR(libc::EIO);
         }
-        if r < 0 {
-            return Err(Fault::Broken(format!("couldn't copy the picture off the card: {}", err_text(r))));
+        r
+    }
+
+    /// The picture mapped for reading and copied out once into sw_frame's own memory (a direct map may be uncached, so nothing reads it twice).
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture on the card.
+    unsafe fn map_off_the_card(&mut self) -> i32 {
+        if self.forced_now() == Some(Forced::Copy) || self.hw != Some(Hw::Vaapi) {
+            return ff::AVERROR(libc::EIO);
         }
-        transfers::decoded_down();
-        Ok(())
+        ff::av_frame_unref(self.sw_frame);
+        let mut mapped = ff::av_frame_alloc();
+        if mapped.is_null() {
+            return ff::AVERROR(libc::ENOMEM);
+        }
+        (*mapped).format = ff::AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+        let mut r = ff::av_hwframe_map(mapped, self.frame, ff::AV_HWFRAME_MAP_READ as i32 | ff::AV_HWFRAME_MAP_DIRECT as i32);
+        if r >= 0 {
+            (*self.sw_frame).format = (*mapped).format;
+            (*self.sw_frame).width = (*mapped).width;
+            (*self.sw_frame).height = (*mapped).height;
+            r = ff::av_frame_get_buffer(self.sw_frame, 0);
+            if r >= 0 {
+                r = ff::av_frame_copy(self.sw_frame, mapped);
+            }
+            if r >= 0 {
+                r = ff::av_frame_copy_props(self.sw_frame, mapped);
+            }
+        }
+        // Freeing the mapping unmaps the surface
+        ff::av_frame_free(&mut mapped);
+        if r < 0 {
+            ff::av_frame_unref(self.sw_frame);
+        }
+        r
     }
 
     /// take_picture, with what a copy off the card cost noted on the frame (Frame::copied_off_card) when only the frame steps' wish made it:
@@ -1364,6 +1437,80 @@ mod picture_tests {
             drop(f);
             assert!(!crate::guard_alloc::overran(size), "{w}: swscale wrote past the end of the I420 buffer");
         }
+    }
+
+    /// The picture is read by the plain copy; a failing copy is followed by a map, which is then kept to, and only both failing gives up.
+    #[test]
+    fn a_failed_copy_is_followed_by_a_map_that_is_then_kept_to() {
+        let mut mapping = false;
+        let tried = std::cell::RefCell::new(Vec::new());
+        let card = |map: bool| {
+            tried.borrow_mut().push(map);
+            if map { 0 } else { -5 }
+        };
+        assert!(read_off_the_card(&mut mapping, card) >= 0);
+        assert!(mapping, "the map worked, so it is remembered");
+        assert_eq!(*tried.borrow(), [false, true]);
+        tried.borrow_mut().clear();
+        assert!(read_off_the_card(&mut mapping, card) >= 0);
+        assert_eq!(*tried.borrow(), [true], "the failing copy isn't tried again");
+    }
+
+    #[test]
+    fn a_working_copy_never_tries_the_map() {
+        let mut mapping = false;
+        let mut tried = Vec::new();
+        for _ in 0..3 {
+            assert_eq!(read_off_the_card(&mut mapping, |map| { tried.push(map); 0 }), 0);
+        }
+        assert!(!mapping);
+        assert_eq!(tried, [false; 3]);
+    }
+
+    #[test]
+    fn both_failing_gives_the_copys_error_and_remembers_nothing() {
+        let mut mapping = false;
+        let mut tried = Vec::new();
+        let r = read_off_the_card(&mut mapping, |map| { tried.push(map); if map { -38 } else { -5 } });
+        assert_eq!(r, -5);
+        assert!(!mapping);
+        assert_eq!(tried, [false, true]);
+    }
+
+    #[test]
+    fn a_map_that_stops_working_goes_back_to_the_copy() {
+        let mut mapping = true;
+        let r = read_off_the_card(&mut mapping, |map| if map { -5 } else { 0 });
+        assert!(r >= 0);
+        assert!(!mapping);
+    }
+
+    /// Decodes a generated clip on a real VA-API card with mapping on from the start and checks the pictures match the plain copy's.
+    /// cargo test -p telescope-media --lib -- --ignored --nocapture mapped_pictures_match_the_copy
+    #[test]
+    #[ignore = "needs a VA-API card and ffmpeg"]
+    fn mapped_pictures_match_the_copy() {
+        let Some(packets) = crate::testenc::h264_yuv(90, 120, 200, 1920, 1080, "bt709", "tv") else { return };
+        let mut got = Vec::new();
+        for map in [false, true] {
+            let mut codec = Codec::h264(Some(Hw::Vaapi)).expect("VA-API");
+            codec.mapping = map;
+            let mut out = Vec::new();
+            for p in &packets {
+                codec.parse(p, |c, unit| {
+                    c.decode(unit, |f| out.push(f)).unwrap();
+                });
+            }
+            assert!(!out.is_empty());
+            assert_eq!(codec.mapping, map);
+            got.push(out);
+        }
+        assert_eq!(got[0].len(), got[1].len());
+        for (a, b) in got[0].iter().zip(&got[1]) {
+            assert_eq!((a.width, a.height), (b.width, b.height));
+            assert_eq!(a.data, b.data);
+        }
+        println!("{} pictures identical by copy and by map", got[0].len());
     }
 
     #[test]
