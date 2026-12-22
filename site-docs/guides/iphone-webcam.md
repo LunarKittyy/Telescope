@@ -45,7 +45,11 @@ Try LensLink first. Somebody else makes the app and Telescope's support for it i
 3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if prompted, then press **Add** under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
-The lens, exposure, white balance, focus and resolution can then be changed from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink-controls).
+LensLink has its own controls for the lens, zoom and exposure.
+
+{% <upcoming version="5.5.0"> %}
+You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink).
+{% </upcoming> %}
 
 {% <trouble> %}
 The iPhone isn't in the list
