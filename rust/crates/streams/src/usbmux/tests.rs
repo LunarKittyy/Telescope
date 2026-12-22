@@ -77,6 +77,15 @@ fn a_reply_that_makes_no_sense_is_refused() {
 }
 
 #[test]
+fn an_unusual_property_list_is_refused() {
+    let plain = plist_of("<key>Value</key><string>Phone</string>");
+    assert_eq!(plist(plain.as_bytes()).unwrap()["Value"], "Phone");
+    let own = plain.replace("PropertyList-1.0.dtd\">", "PropertyList-1.0.dtd\" [<!ENTITY a \"Phone\">]>").replace(">Phone<", ">&a;<");
+    assert!(own.contains("&a;") && own.contains("<!ENTITY"));
+    assert_eq!(plist(own.as_bytes()), None);
+}
+
+#[test]
 fn a_stop_ends_a_silent_daemon_at_once() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let daemon = Daemon::Tcp(listener.local_addr().unwrap());
