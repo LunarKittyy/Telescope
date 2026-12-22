@@ -174,6 +174,19 @@ impl VideoSender {
         self.latest.streaming.load(Ordering::SeqCst) || self.connection.is_dead() || self.latest.failure().is_some()
     }
 
+    /// Whether a reader takes pictures now.
+    pub fn is_streaming(&self) -> bool {
+        self.latest.streaming.load(Ordering::SeqCst)
+    }
+
+    /// Why this source no longer works.
+    pub fn problem(&self) -> Option<String> {
+        if self.connection.is_dead() {
+            return Some("PipeWire went away".into());
+        }
+        self.latest.failure().map(|why| format!("the PipeWire stream failed: {why}"))
+    }
+
     /// Offers the same source at another size, which whoever reads it renegotiates, so the node and its id stay.
     pub fn resize(&self, width: u32, height: u32) {
         // All under the loop lock, so a cycle never sees the new size with the old format or picture
@@ -206,11 +219,8 @@ impl VideoSender {
     }
 
     fn check(&self, len: usize) -> Result<(), String> {
-        if self.connection.is_dead() {
-            return Err("PipeWire went away".into());
-        }
-        if let Some(why) = self.latest.failure() {
-            return Err(format!("the PipeWire stream failed: {why}"));
+        if let Some(why) = self.problem() {
+            return Err(why);
         }
         let (width, height) = self.latest.size();
         let wanted = width as usize * height as usize * 4;
