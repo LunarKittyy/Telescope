@@ -739,6 +739,46 @@ fn falling_behind_on_light_offers_dynamic() {
     assert!(i.actions.is_empty());
 }
 
+/// A phone whose JPEG list stops at big sizes and whose video list doesn't.
+fn video_only_small() -> Value {
+    json!({"cameras": [{"id": "0", "current": true, "maxFps": 60,
+        "supportedSizes": [{"width": 4096, "height": 3072}, {"width": 1920, "height": 1080}],
+        "h264Sizes": [{"width": 1920, "height": 1080}, {"width": 1280, "height": 720}, {"width": 960, "height": 540}]}],
+        "codecs": ["mjpeg", "h264"], "codec": "h264", "stream_width": 1920, "stream_height": 1080})
+}
+
+#[test]
+fn light_lists_the_small_sizes_only_video_has_and_heavy_doesnt() {
+    let (mut p, mut host) = phone_a();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &video_only_small());
+    assert_eq!(p.props()["res-items"], json!(["1920 × 1080", "1280 × 720", "960 × 540"]));
+
+    let (mut p, mut host) = phone_a();
+    p.set_config(&json!({"format": "mjpeg"})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &video_only_small());
+    assert_eq!(p.sizes.listed(), [(4096, 3072), (1920, 1080)]);
+}
+
+#[test]
+fn the_banner_only_names_what_can_still_go_lower() {
+    let advice = |sizes: &[(u32, u32)], live: (u32, u32), fps: u32| {
+        let (mut p, mut host) = phone_a();
+        p.set_config(&json!({"bitrate_mbps": -1, "fps": fps, "resolution": format!("{} x {}", live.0, live.1)})).unwrap();
+        start(&mut p, &mut host, "url");
+        p.on_phone_state(&mut host, &state(sizes, Some(live)));
+        behind(&mut p, &mut host, "phone-a", true);
+        issue(&host, "behind").unwrap().text.clone()
+    };
+    let two = [(1920, 1080), (1280, 720)];
+    assert_eq!(advice(&two, (1920, 1080), 30), "Try a lower resolution or FPS.");
+    assert_eq!(advice(&two, (1920, 1080), 15), "Try a lower resolution.");
+    assert_eq!(advice(&two, (1280, 720), 30), "Try a lower FPS.");
+    assert_eq!(advice(&two, (1280, 720), 15), "The resolution and FPS are already at their lowest.");
+    assert_eq!(advice(&[(1080, 1920), (1280, 720)], (1080, 1920), 15), "Try an aspect ratio with lower resolutions.");
+}
+
 #[test]
 fn dynamic_is_the_bitrate_slider_all_the_way_right() {
     let (mut p, mut host) = phone_a();

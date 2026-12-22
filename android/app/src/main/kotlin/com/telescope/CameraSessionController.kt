@@ -274,7 +274,9 @@ class CameraSessionController(
     fun isHeatPaused(): Boolean = heatPaused
     fun getStreamSize(): android.util.Size = android.util.Size(streamWidth, streamHeight)
     // What the computer picked, which the heat may have dropped the stream below
-    fun getAskedSize(): android.util.Size = android.util.Size(askedWidth, askedHeight)
+    fun getAskedSize(): android.util.Size = askedSize().let { (w, h) -> android.util.Size(w, h) }
+    // The size picked, even while this codec streams another because the camera only has it for the other one
+    fun getPickedSize(): android.util.Size = android.util.Size(askedWidth, askedHeight)
 
     // True while PreviewActivity has a surface attached - the idle watchdog must not stop this.
     fun hasPreviewSurface(): Boolean = previewSurface != null
@@ -290,6 +292,7 @@ class CameraSessionController(
 
     private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot {
         val fp = focusPoint
+        val asked = askedSize()
         return CameraControlSnapshot(
             currentCamera   = getCurrentCamera(),
             iso             = currentIso,
@@ -306,8 +309,8 @@ class CameraSessionController(
             torch           = currentTorch,
             jpegQuality     = currentJpegQuality,
             phoneFps        = currentPhoneFps,
-            streamWidth     = askedWidth,
-            streamHeight    = askedHeight,
+            streamWidth     = asked.first,
+            streamHeight    = asked.second,
             codec           = codec,
             bitrate         = currentBitrate(),
             codecFailure    = codecFailure,
@@ -336,12 +339,23 @@ class CameraSessionController(
         )
     }
 
-    private fun heated() = streamWidth != askedWidth || streamHeight != askedHeight
+    private fun heated() = (streamWidth to streamHeight) != askedSize()
+
+    // The size picked, or the nearest one this lens has for the codec
+    private fun askedSize(): Pair<Int, Int> = CameraRequestSelection.closestSize(askedWidth, askedHeight, codecSizes())
+
+    private fun codecSizes(): List<Pair<Int, Int>> = currentCamera?.sizesFor(codec).orEmpty().map { it.width to it.height }
+
+    private fun fitToCodec() {
+        val (w, h) = effectiveSize()
+        streamWidth = w
+        streamHeight = h
+    }
 
     // The size to stream at on this lens: the asked size, or the smaller one the heat calls for
     private fun effectiveSize(): Pair<Int, Int> {
-        val asked = askedWidth to askedHeight
-        val sizes = currentCamera?.supportedSizes?.map { it.width to it.height } ?: return asked
+        val asked = askedSize()
+        val sizes = codecSizes().ifEmpty { return asked }
         val fpsLeft = heatCap()?.let { it < (frameRate?.cap ?: currentPhoneFps) } == true
         return HeatStep.effective(thermalStatus, asked, sizes, fpsLeft) { w, h ->
             codec != H264Stream.CODEC_H264 || H264Encoder.supportsSize(w, h)
@@ -1176,6 +1190,7 @@ class CameraSessionController(
     // The camera's stream output at the current size: the JPEG reader, or the H.264 encoder's
     // Surface. An encoder that won't start falls back to JPEG and reports it.
     private fun buildOutputs() {
+        fitToCodec()  // the codec may have changed since the size was worked out
         if (codec == H264Stream.CODEC_H264) {
             refreshCropClock()
             try {
@@ -1212,6 +1227,7 @@ class CameraSessionController(
                 codecFailure = CodecFailure(CodecFailure.UNAVAILABLE, streamWidth, streamHeight)
                 onControlError("h264Encoder", e)
                 onCodecFailed(codecFailure!!.text)
+                fitToCodec()
             }
         }
         imageReader = buildImageReader()
