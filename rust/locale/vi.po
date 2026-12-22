@@ -560,6 +560,9 @@ msgstr "Ảnh nền"
 msgid "Backlight compensation"
 msgstr "Bù ngược sáng"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Lần bộ cân bằng chuyển"
 
@@ -1062,6 +1065,12 @@ msgstr "Nhấp vào một điểm trên ảnh. Nhấn Esc để hủy."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Nhấp vào một người trên bản xem trước, khi đó Căn khung tự động chỉ theo dõi người đó, không theo dõi những người khác trong khung hình."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Nhấp vào người cần theo dõi trên bản xem trước. Nhấn Esc để hủy."
@@ -2581,6 +2590,9 @@ msgstr "Số bước sáng cho mỗi lần nhấn"
 msgid "How much data per second reaches this computer."
 msgstr "Lượng dữ liệu mỗi giây truyền tới máy tính này."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Mức thay đổi cho mỗi lần nhấn"
 
@@ -3341,6 +3353,9 @@ msgstr "Độ khuếch đại tối đa"
 
 msgid "Max zoom"
 msgstr "Thu phóng tối đa"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Độ khuếch đại tối đa của micrô và bộ giới hạn."
@@ -4251,6 +4266,9 @@ msgstr "Camera điện thoại: bật"
 
 msgid "Phone mic"
 msgstr "Mic điện thoại"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Micrô điện thoại"

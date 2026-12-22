@@ -561,6 +561,9 @@ msgstr "बैकग्राउंड तस्वीर"
 msgid "Backlight compensation"
 msgstr "बैकलाइट कंपेंसेशन"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "बैलेंसर के बदलाव"
 
@@ -1063,6 +1066,12 @@ msgstr "तस्वीर पर किसी पॉइंट पर क्ल�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "प्रीव्यू में जिस व्यक्ति को फ़ॉलो करना है उस पर क्लिक करें. Esc से रद्द करें."
@@ -2584,6 +2593,9 @@ msgstr "प्रत्येक प्रेस कितने स्टॉप
 msgid "How much data per second reaches this computer."
 msgstr "हर सेकंड कितना डेटा इस कंप्यूटर तक पहुंचता है."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
 
@@ -3347,6 +3359,9 @@ msgstr "अधिकतम गेन"
 
 msgid "Max zoom"
 msgstr "अधिकतम ज़ूम"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "अधिकतम माइक्रोफ़ोन गेन और लिमिटर."
@@ -4260,6 +4275,9 @@ msgstr "फ़ोन कैमरा: चालू"
 
 msgid "Phone mic"
 msgstr "फ़ोन का माइक"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "फ़ोन का माइक्रोफ़ोन"

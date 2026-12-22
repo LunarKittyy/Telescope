@@ -561,6 +561,9 @@ msgstr "Imagen de fondo"
 msgid "Backlight compensation"
 msgstr "Compensación de contraluz"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Cambios del balanceador"
 
@@ -1063,6 +1066,12 @@ msgstr "Haz clic en un punto de la imagen. Esc cancela."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Haz clic en una persona en la vista previa y el encuadre automático seguirá solo a esa persona, y no a quien más aparezca en la imagen."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Haz clic en la persona que quieres seguir en la vista previa. Esc cancela."
@@ -2584,6 +2593,9 @@ msgstr "Cuántos pasos se mueve con cada pulsación"
 msgid "How much data per second reaches this computer."
 msgstr "Cuántos datos por segundo llegan a esta computadora."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Cuánto cambia con cada pulsación"
 
@@ -3347,6 +3359,9 @@ msgstr "Ganancia máxima"
 
 msgid "Max zoom"
 msgstr "Zoom máximo"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Ganancia máxima del micrófono y limitador."
@@ -4260,6 +4275,9 @@ msgstr "Cámara del teléfono: activada"
 
 msgid "Phone mic"
 msgstr "Micrófono del teléfono"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Micrófono del teléfono"

@@ -562,6 +562,9 @@ msgstr "Фоновая картинка"
 msgid "Backlight compensation"
 msgstr "Компенсация задней подсветки"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Переключения балансировщика"
 
@@ -1064,6 +1067,12 @@ msgstr "Нажми на точку на картинке. Esc - отмена."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Нажми на одного человека в предпросмотре, и Автокадрирование будет следовать только за ним, а не за всеми в кадре."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Нажми на человека в предпросмотре, за которым следить. Esc отменяет."
@@ -2587,6 +2596,9 @@ msgstr "Количество ступеней при каждом нажатии
 msgid "How much data per second reaches this computer."
 msgstr "Сколько данных в секунду доходит до этого компьютера."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Шаг изменения при каждом нажатии"
 
@@ -3353,6 +3365,9 @@ msgstr "Макс. усиление"
 
 msgid "Max zoom"
 msgstr "Макс. зум"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Максимальное усиление микрофона и лимитер."
@@ -4269,6 +4284,9 @@ msgstr "Камера телефона: вкл."
 
 msgid "Phone mic"
 msgstr "Микрофон телефона"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Микрофон телефона"

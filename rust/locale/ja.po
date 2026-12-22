@@ -560,6 +560,9 @@ msgstr "背景画像"
 msgid "Backlight compensation"
 msgstr "逆光補正"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "バランサーの切り替え"
 
@@ -1062,6 +1065,12 @@ msgstr "画像上のポイントをクリックしてください。Escでキャ
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "プレビューで1人をクリックすると、自動フレーミングはその人だけを追い、他の人は無視します。"
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "プレビューで追跡する人をクリックしてください。Escでキャンセルします。"
@@ -2581,6 +2590,9 @@ msgstr "1回押すごとに移動する段数"
 msgid "How much data per second reaches this computer."
 msgstr "1秒あたりにこのコンピューターに届くデータ量です。"
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "1回押すごとの変更量"
 
@@ -3341,6 +3353,9 @@ msgstr "最大ゲイン"
 
 msgid "Max zoom"
 msgstr "最大ズーム"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "マイクの最大ゲインとリミッターを設定します。"
@@ -4251,6 +4266,9 @@ msgstr "スマートフォン カメラ: オン"
 
 msgid "Phone mic"
 msgstr "スマートフォン マイク"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "スマートフォン マイク"

@@ -560,6 +560,9 @@ msgstr "背景图片"
 msgid "Backlight compensation"
 msgstr "逆光补偿"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "均衡器切换次数"
 
@@ -1062,6 +1065,12 @@ msgstr "点击画面中的一个点。按 Esc 取消。"
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "在预览中点击某个人，自动构图就只跟随此人，而不会跟随画面中的其他人。"
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "在预览中点击要跟随的人。按 Esc 取消。"
@@ -2581,6 +2590,9 @@ msgstr "每次按键移动的档数"
 msgid "How much data per second reaches this computer."
 msgstr "每秒到达这台电脑的数据量。"
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "每次按键的更改幅度"
 
@@ -3341,6 +3353,9 @@ msgstr "最大增益"
 
 msgid "Max zoom"
 msgstr "最大缩放"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "麦克风最大增益与限制器。"
@@ -4251,6 +4266,9 @@ msgstr "手机相机：开"
 
 msgid "Phone mic"
 msgstr "手机麦克风"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "手机麦克风"

@@ -560,6 +560,9 @@ msgstr "Bakgrundsbild"
 msgid "Backlight compensation"
 msgstr "Motljuskompensation"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Omflyttningar"
 
@@ -1062,6 +1065,12 @@ msgstr "Klicka på en punkt på bilden. Esc avbryter."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Klicka på en person i förhandsvisningen så följer Automatisk inramning bara den personen, inte någon annan i bild."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Klicka på personen som ska följas i förhandsvisningen. Esc avbryter."
@@ -2583,6 +2592,9 @@ msgstr "Hur många steg varje tryck flyttar"
 msgid "How much data per second reaches this computer."
 msgstr "Hur mycket data per sekund som når den här datorn."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Hur mycket varje tryck ändrar det"
 
@@ -3346,6 +3358,9 @@ msgstr "Max förstärkning"
 
 msgid "Max zoom"
 msgstr "Max zoom"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Max förstärkning för mikrofonen och begränsaren."
@@ -4259,6 +4274,9 @@ msgstr "Telefonkamera: på"
 
 msgid "Phone mic"
 msgstr "Telefonmikrofon"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Telefonmikrofon"

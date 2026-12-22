@@ -560,6 +560,9 @@ msgstr "배경 사진"
 msgid "Backlight compensation"
 msgstr "역광 보정"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "밸런서 전환 횟수"
 
@@ -1062,6 +1065,12 @@ msgstr "화면에서 원하는 지점을 클릭하세요. Esc를 누르면 취�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "미리보기에서 한 사람을 클릭하면, 자동 프레이밍은 그 사람만 따라가고 화면의 다른 사람은 따라가지 않아요."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "미리보기에서 따라갈 사람을 클릭하세요. Esc를 누르면 취소돼요."
@@ -2581,6 +2590,9 @@ msgstr "한 번 누를 때마다 이동할 스톱 수"
 msgid "How much data per second reaches this computer."
 msgstr "초당 이 컴퓨터에 도달하는 데이터 양이에요."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "한 번 누를 때마다 변경되는 양"
 
@@ -3341,6 +3353,9 @@ msgstr "최대 게인"
 
 msgid "Max zoom"
 msgstr "최대 줌"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "최대 마이크 게인 및 리미터예요."
@@ -4251,6 +4266,9 @@ msgstr "휴대폰 카메라: 켬"
 
 msgid "Phone mic"
 msgstr "휴대폰 마이크"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "휴대폰 마이크"

@@ -552,6 +552,9 @@ msgstr ""
 msgid "Backlight compensation"
 msgstr ""
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr ""
 
@@ -1053,6 +1056,12 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr ""
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+msgstr ""
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
 msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
@@ -2575,6 +2584,9 @@ msgstr ""
 msgid "How much data per second reaches this computer."
 msgstr ""
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr ""
 
@@ -3337,6 +3349,9 @@ msgid "Max gain"
 msgstr ""
 
 msgid "Max zoom"
+msgstr ""
+
+msgid "Maximum"
 msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
@@ -4250,6 +4265,9 @@ msgid "Phone camera: on"
 msgstr ""
 
 msgid "Phone mic"
+msgstr ""
+
+msgid "Phone mic input"
 msgstr ""
 
 msgid "Phone microphone"

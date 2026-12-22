@@ -561,6 +561,9 @@ msgstr "Arka plan resmi"
 msgid "Backlight compensation"
 msgstr "Arka ışık telafisi"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Dengeleyici geçişleri"
 
@@ -1063,6 +1066,12 @@ msgstr "Resim üzerinde bir noktaya tıkla. Esc iptal eder."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Önizlemede bir kişiye tıkla, Otomatik kadrajlama sadece onu takip eder, görüntüdeki diğerlerini değil."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Önizlemede takip edilecek kişiye tıkla. Esc iptal eder."
@@ -2584,6 +2593,9 @@ msgstr "Her basışın kaç durak ilerlediği"
 msgid "How much data per second reaches this computer."
 msgstr "Saniyede bu bilgisayara ne kadar veri ulaştığı."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Her basışın bunu ne kadar değiştirdiği"
 
@@ -3347,6 +3359,9 @@ msgstr "Maksimum kazanç"
 
 msgid "Max zoom"
 msgstr "Maksimum yakınlaştırma"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Maksimum mikrofon kazancı ve sınırlayıcı."
@@ -4260,6 +4275,9 @@ msgstr "Telefon kamerası: açık"
 
 msgid "Phone mic"
 msgstr "Telefon mikrofonu"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Telefon mikrofonu"
