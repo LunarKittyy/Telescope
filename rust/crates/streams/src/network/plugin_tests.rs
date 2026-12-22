@@ -219,7 +219,7 @@ fn an_http_camera_is_added_named_kept_and_refused_with_a_reason() {
     again.set_config(&config).unwrap();
     assert_eq!(again.added.saved, p.added.saved);
 
-    for text in ["", "192.168.1.20", "rtsp://camera/x", "http://host:0/x"] {
+    for text in ["", "rtsp://camera/x", "http://host:0/x", "192.168.1.20:0", "my camera"] {
         p.on_event(&mut host, &entered("http", text));
         match host.events.last() {
             Some(Event::SourceRefused { text, .. }) => assert!(text.contains("http://192.168.1.20:8080/video"), "{text}"),

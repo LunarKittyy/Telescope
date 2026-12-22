@@ -1,5 +1,6 @@
 mod added;
 mod cable;
+mod discovery;
 mod feed;
 pub mod lenslink;
 mod mic;

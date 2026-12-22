@@ -239,7 +239,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let scrcpy = machine.scrcpy();
             let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
-            let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
+            let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone()).with_discovery();
             microphone = microphone.with_source_audio(streams.mics());
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
                 // In the order of the plugin list, which is also the order frames go through them within a stage

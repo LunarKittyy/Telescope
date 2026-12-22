@@ -1,6 +1,6 @@
 // The Camera card, built from ui-kit's widgets: an icon rail, then one column of controls.
 
-import { Theme, Icons, Icon, Tip, Button, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Tip, Button, Card, RailRow, Segmented, Slider, ToggleTile, Dial, ShortcutMenu, PictureSegmented, LensRow, LensArt, LensTile, UnfoldGroup, Unfolding, SectionHeading, ChoiceField, TextField } from "@ui-kit/ui-kit.slint";
 
 // One lens as the phone says it: the kit's tile is the card's own struct
 export { LensTile as Lens }
@@ -19,6 +19,16 @@ export struct SourceZoom {
     value: int,
     text: string,
     tip: string,
+}
+
+// A control only this camera has: a switch, a menu, a slider or a value to read. Where each one is comes apart from it.
+export struct OwnControl {
+    name: string,
+    label: string,
+    kind: string,
+    options: [string],
+    steps: int,
+    enabled: bool,
 }
 
 export component CameraCard inherits Card {
@@ -52,6 +62,35 @@ export component CameraCard inherits Card {
     in property <bool> has-zoom;
     in property <SourceZoom> zoom;
     callback zoom-moved(float);
+    // Parts of the exposure and white balance some cameras lack
+    in property <bool> has-iso: true;
+    in property <bool> has-shutter: true;
+    in property <bool> has-tint: true;
+    in property <bool> resettable: true;
+    // A camera that wants its key first, and whether it turned one down
+    in property <bool> needs-key;
+    in property <bool> key-refused;
+    callback key-entered(string);
+    // The f-numbers of a camera that has them
+    in property <[string]> f-stops;
+    in property <int> f-stop;
+    in property <int> f-label-from;
+    in property <bool> aperture-enabled: true;
+    callback aperture-picked(int);
+    in property <[OwnControl]> own-rows;
+    in property <[float]> own-places;
+    in property <[string]> own-texts;
+    // Why the camera didn't take the last change, in its own words
+    in property <string> refused-text;
+    callback own-moved(string, float);
+    // What a camera lacks leaves no gap, so each row knows whether one is above it
+    property <bool> above-exposure: has-lens || has-zoom;
+    property <bool> above-aperture: above-exposure || has-exposure;
+    property <bool> above-brightness: above-aperture || f-stops.length > 0;
+    property <bool> above-wb: above-brightness || has-brightness;
+    property <bool> above-focus: above-wb || has-white-balance;
+    property <bool> above-switches: above-focus || has-focus || stabilization-modes && has-stabilization || has-anti-flicker;
+    property <bool> above-own: above-switches || has-torch || !stabilization-modes || has-noise-reduction || has-sharpening;
     // The white balance can be set from a spot in the picture
     in property <bool> has-wb-point;
     callback wb-point-clicked;
@@ -150,13 +189,52 @@ export component CameraCard inherits Card {
     // dim_until_paired: faded and disabled until there's a phone
     enabled: active;
     visible: !phone-only-hidden;
-    has-reset: has-lens;
+    has-reset: resettable;
     reset-lit: reset-shown;
     reset-label: @tr("Reset");
     reset-detail: @tr("Set every camera setting except the lens back to default.");
     reset => { root.reset-clicked(); }
 
     UnfoldGroup {
+        Unfolding {
+            open: needs-key;
+            lead: 0px;
+            RailRow {
+                icon: Icons.lock;
+                label: @tr("Key");
+                tip-detail: @tr("This camera asks for a key. You'll find it in the camera's own settings.");
+                hue: root.hue;
+                enabled: active;
+                VerticalLayout {
+                    spacing: Theme.gap;
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        key := TextField {
+                            horizontal-stretch: 1;
+                            label: @tr("Key");
+                            placeholder: @tr("The camera's key");
+                            tip: @tr("Key");
+                            tip-detail: @tr("This camera asks for a key. You'll find it in the camera's own settings.");
+                            enabled: active;
+                            accepted => { root.key-entered(self.text); }
+                        }
+                        Button {
+                            horizontal-stretch: 0;
+                            text: @tr("Connect");
+                            enabled: active && key.text != "";
+                            clicked => { root.key-entered(key.text); }
+                        }
+                    }
+                    if key-refused: Text {
+                        text: @tr("The camera didn't take this key.");
+                        font-family: Theme.font;
+                        font-size: Theme.small;
+                        color: Theme.err;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
         // The lens tiles: dim ones before the phone has told its lenses, and the row reflows with motion when the real count arrives or changes. Up to five
         // tiles are the kit's LensRow; more than five lenses, or fewer columns than lenses, go in rows of a PictureSegmented (one outline that goes across and down).
         Unfolding {
@@ -234,6 +312,7 @@ export component CameraCard inherits Card {
         }
         Unfolding {
             open: has-exposure;
+            lead: above-exposure ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.exposure;
                 label: @tr("Exposure");
@@ -254,7 +333,7 @@ export component CameraCard inherits Card {
                 }
             }
             // Always there, dim in Auto and lit in Manual. One above the other: side by side a dial is too narrow to say 1/8000 or 12800 in full
-            RailRow {
+            if has-iso: RailRow {
                 icon: Icons.grain;
                 label: "ISO";
                 tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
@@ -280,7 +359,7 @@ export component CameraCard inherits Card {
                     typed(text) => { iso-typed(text); }
                 }
             }
-            RailRow {
+            if has-shutter: RailRow {
                 icon: Icons.timer;
                 label: @tr("Shutter");
                 tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
@@ -308,7 +387,32 @@ export component CameraCard inherits Card {
             }
         }
         Unfolding {
+            open: f-stops.length > 0;
+            lead: above-aperture ? Theme.gap : 0px;
+            RailRow {
+                icon: Icons.aperture;
+                label: @tr("Aperture");
+                tip-detail: aperture-enabled ? @tr("A smaller number lets in more light and blurs the background more.") : @tr("The camera can't use this right now.");
+                hue: root.hue;
+                enabled: active && aperture-enabled;
+                Dial {
+                    shortcut: "camera.aperture";
+                    label: @tr("Aperture");
+                    hue: root.hue;
+                    enabled: active && aperture-enabled;
+                    stops: f-stops;
+                    current: f-stop;
+                    per-label: f-stops.length > 9 ? 3 : 1;
+                    label-from: f-label-from;
+                    tip: @tr("Aperture");
+                    tip-detail: aperture-enabled ? @tr("A smaller number lets in more light and blurs the background more.") : @tr("The camera can't use this right now.");
+                    moved(i) => { aperture-picked(i); }
+                }
+            }
+        }
+        Unfolding {
             open: has-brightness;
+            lead: above-brightness ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.sun;
                 label: @tr("Brightness");
@@ -338,6 +442,7 @@ export component CameraCard inherits Card {
         }
         Unfolding {
             open: has-white-balance;
+            lead: above-wb ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.thermometer;
                 label: @tr("White balance");
@@ -379,7 +484,7 @@ export component CameraCard inherits Card {
                     moved(v) => { kelvin-moved(v); }
                 }
             }
-            RailRow {
+            if has-tint: RailRow {
                 has-icon: false;
                 enabled: active;
                 Slider {
@@ -414,6 +519,7 @@ export component CameraCard inherits Card {
         }
         Unfolding {
             open: has-focus;
+            lead: above-focus ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.focus;
                 label: @tr("Focus");
@@ -497,7 +603,7 @@ export component CameraCard inherits Card {
         }
         Unfolding {
             open: has-torch || !stabilization-modes;
-            lead: has-lens || has-zoom ? Theme.gap : 0px;
+            lead: above-switches ? Theme.gap : 0px;
             RailRow {
                 icon: Icons.sliders;
                 label: @tr("Image");
@@ -603,6 +709,87 @@ export component CameraCard inherits Card {
                     current: sharpening;
                     picked(i) => { edge-picked(i); }
                 }
+            }
+        }
+        // What the camera has besides, by the names it gives them
+        Unfolding {
+            open: own-rows.length > 0 || refused-text != "";
+            lead: above-own ? Theme.gap : 0px;
+            SectionHeading { text: @tr("More on this camera"); }
+            for row[i] in own-rows: RailRow {
+                icon: Icons.sliders;
+                has-icon: i == 0;
+                label: row.label;
+                hue: root.hue;
+                enabled: active && row.enabled;
+                VerticalLayout {
+                    if row.kind == "switch": ToggleTile {
+                        text: row.label;
+                        tip: row.label;
+                        hue: root.hue;
+                        enabled: active && row.enabled;
+                        checked: own-places[i] == 1;
+                        toggled(on) => { own-moved(row.name, on ? 1 : 0); }
+                    }
+                    if row.kind == "menu": ChoiceField {
+                        caption: row.label;
+                        tip: row.label;
+                        items: row.options;
+                        current: own-places[i];
+                        follows: true;
+                        enabled: active && row.enabled;
+                        picked(place) => { own-moved(row.name, place); }
+                    }
+                    if row.kind == "slider": Text {
+                        text: row.label;
+                        font-family: Theme.font;
+                        font-size: Theme.small;
+                        color: active && row.enabled ? Theme.ink2 : Theme.dis;
+                        overflow: elide;
+                        // The slider carries this text as its name
+                        accessible-role: none;
+                    }
+                    if row.kind == "slider": Slider {
+                        label: row.label;
+                        tip: row.label;
+                        hue: root.hue;
+                        enabled: active && row.enabled;
+                        minimum: 0;
+                        maximum: row.steps;
+                        step: 1;
+                        value: own-places[i];
+                        readout: own-texts[i];
+                        moved(place) => { own-moved(row.name, place); }
+                    }
+                    if row.kind == "text": HorizontalLayout {
+                        height: Theme.row;
+                        spacing: Theme.gap;
+                        Text {
+                            text: row.label;
+                            font-family: Theme.font;
+                            font-size: Theme.body;
+                            color: Theme.ink2;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: own-texts[i];
+                            font-family: Theme.font;
+                            font-size: Theme.body;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            if refused-text != "": Text {
+                text: refused-text;
+                font-family: Theme.font;
+                font-size: Theme.small;
+                color: Theme.warn;
+                wrap: word-wrap;
             }
         }
     }

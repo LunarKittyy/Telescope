@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "记录应用的操作历史以协助排查问题"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "由火柴人代替你。"
 
@@ -1192,6 +1195,9 @@ msgstr "电脑"
 msgid "Confirmation required"
 msgstr "需要确认"
 
+msgid "Connect"
+msgstr ""
+
 msgid "Connect via"
 msgstr "连接方式"
 
@@ -1939,6 +1945,9 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "请输入 iPhone 的 IP 地址，例如 192.168.1.20。"
 
@@ -2017,6 +2026,9 @@ msgstr "曝光"
 
 msgid "Exposure bracket"
 msgstr "包围曝光"
+
+msgid "Exposure compensation"
+msgstr ""
 
 msgid "Exposure mode"
 msgstr "曝光模式"
@@ -3517,6 +3529,9 @@ msgstr "单色"
 msgid "More"
 msgstr "更多"
 
+msgid "More on this camera"
+msgstr ""
+
 msgid "Motion"
 msgstr "运动"
 
@@ -3604,6 +3619,9 @@ msgstr[0] "需要 {plugins}，但插件已关闭。请一并开启。"
 
 msgid "Nerd"
 msgstr "极客"
+
+msgid "Network camera"
+msgstr ""
 
 msgid "Network presence unavailable"
 msgstr "网络在线检测不可用"
@@ -6667,6 +6685,9 @@ msgstr "Telescope 无法打开此文件。"
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope 无法读取此发送端的画面。请尝试其他发送端，或检查发送端的输出设置。"
 
+msgid "Telescope can't read what the camera says about itself."
+msgstr ""
+
 msgid "Telescope can't start"
 msgstr "Telescope 无法启动"
 
@@ -7046,14 +7067,23 @@ msgstr "相机的图像画质已锁定为 RAW 和 JPEG 同时保存，无法单�
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "相机的图像画质已锁定为 RAW，无法拍摄 JPEG。"
 
+msgid "The camera can't use this right now."
+msgstr ""
+
 msgid "The camera couldn't take the photo."
 msgstr "相机无法完成拍照。"
+
+msgid "The camera didn't take this key."
+msgstr ""
 
 msgid "The camera didn't turn back on"
 msgstr "相机未能重新开启"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "相机未能重新开启。可能有其他应用正在使用。"
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself, over HTTP or RTSP."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7076,6 +7106,10 @@ msgstr "相机生成的帧数少于请求值。光线昏暗会降低帧率。"
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 
+#, python-brace-format
+msgid "The camera says: {text}"
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
 
@@ -7083,6 +7117,9 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "相机拒绝了用户名或密码。请检查串流地址中的用户名和密码。"
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7716,6 +7753,9 @@ msgstr "如果缺少 USB 直连，也会一并配置。"
 msgid "This app needs an update"
 msgstr "此应用需要更新"
 
+msgid "This camera asks for a key. You'll find it in the camera's own settings."
+msgstr ""
+
 msgid "This camera can't set the ISO."
 msgstr "此相机无法设置 ISO。"
 
@@ -7731,6 +7771,9 @@ msgstr "此相机无法为单张照片设置 {what}。"
 
 msgid "This camera can't take that kind of photo."
 msgstr "此相机无法拍摄此类照片。"
+
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "此相机的麦克风不经过 Telescope。请直接在使用此相机的应用中选择此麦克风。"

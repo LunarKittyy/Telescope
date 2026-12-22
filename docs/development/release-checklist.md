@@ -208,7 +208,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/discovery.rs rust/crates/streams/src/usbmux/** -->
 
 - [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone and iPad**, **LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
@@ -229,11 +229,12 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Network stream
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** rust/crates/streams/src/mic.rs rust/crates/media/src/sound.rs -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** rust/crates/streams/src/discovery.rs rust/crates/streams/src/mic.rs rust/crates/media/src/sound.rs -->
 
 - [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
 - [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
 - [ ] With sound in the stream the **Microphone** card can be switched on once it runs and an app hears it in time with the picture, also after 10 minutes. A stream without sound leaves the card as it is for a webcam.
+- [ ] Run `python3 docs/development/pretend_camera.py --key cat` on another computer. **Add a source** lists it, Start asks for the key on the Camera card and `cat` brings the picture. Zoom, Torch, Exposure, Aperture and Night light change it, a preset brings Aperture back and stopping and restarting the script brings back what you set.
 - [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
 
 ### Moblin

@@ -50,6 +50,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
 | Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
+| Cameras with [the camera API](camera-api.md) | `streams/src/network/camera_api.rs` checks what a camera says and `camera.rs` talks to it |
 | Moblin (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
 | The virtual camera | `outputs/src/v4l2.rs`, `pipewire_camera.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |

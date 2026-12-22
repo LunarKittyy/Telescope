@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Catatan tentang hal yang dilakukan aplikasi untuk membantu melacak masalah"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Orang lidi menggantikan posisi Anda."
 
@@ -1192,6 +1195,9 @@ msgstr "Komputer"
 msgid "Confirmation required"
 msgstr "Konfirmasi diperlukan"
 
+msgid "Connect"
+msgstr ""
+
 msgid "Connect via"
 msgstr "Hubungkan via"
 
@@ -1939,6 +1945,9 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Masukkan alamat IP iPhone, misalnya 192.168.1.20."
 
@@ -2017,6 +2026,9 @@ msgstr "Eksposur"
 
 msgid "Exposure bracket"
 msgstr "Bracket eksposur"
+
+msgid "Exposure compensation"
+msgstr ""
 
 msgid "Exposure mode"
 msgstr "Mode eksposur"
@@ -3517,6 +3529,9 @@ msgstr "Monokrom"
 msgid "More"
 msgstr "Lainnya"
 
+msgid "More on this camera"
+msgstr ""
+
 msgid "Motion"
 msgstr "Gerakan"
 
@@ -3604,6 +3619,9 @@ msgstr[0] "Membutuhkan {plugins}, yang nonaktif. Aktifkan juga."
 
 msgid "Nerd"
 msgstr "Detail"
+
+msgid "Network camera"
+msgstr ""
 
 msgid "Network presence unavailable"
 msgstr "Presensi jaringan tidak tersedia"
@@ -6667,6 +6685,9 @@ msgstr "Telescope tidak dapat membuka file tersebut."
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope tidak dapat membaca gambar pengirim ini. Coba pengirim lain, atau periksa pengaturan output pengirim."
 
+msgid "Telescope can't read what the camera says about itself."
+msgstr ""
+
 msgid "Telescope can't start"
 msgstr "Telescope tidak dapat dimulai"
 
@@ -7046,14 +7067,23 @@ msgstr "Kamera tidak dapat mengambil JPEG saja saat kualitas gambarnya terkunci 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kamera tidak dapat mengambil JPEG saat kualitas gambarnya terkunci pada RAW."
 
+msgid "The camera can't use this right now."
+msgstr ""
+
 msgid "The camera couldn't take the photo."
 msgstr "Kamera tidak dapat mengambil foto."
+
+msgid "The camera didn't take this key."
+msgstr ""
 
 msgid "The camera didn't turn back on"
 msgstr "Kamera tidak menyala kembali"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera tidak menyala kembali. Aplikasi lain mungkin sedang menggunakannya."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself, over HTTP or RTSP."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7076,6 +7106,10 @@ msgstr "Kamera menghasilkan lebih sedikit frame dari yang diminta. Cahaya redup 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan."
 
+#, python-brace-format
+msgid "The camera says: {text}"
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
 
@@ -7083,6 +7117,9 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Kamera menolak nama pengguna atau kata sandi. Periksa keduanya di alamat stream."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7716,6 +7753,9 @@ msgstr "Ini juga menyiapkan koneksi USB jika belum ada."
 msgid "This app needs an update"
 msgstr "Aplikasi ini memerlukan pembaruan"
 
+msgid "This camera asks for a key. You'll find it in the camera's own settings."
+msgstr ""
+
 msgid "This camera can't set the ISO."
 msgstr "Kamera ini tidak bisa mengatur ISO."
 
@@ -7731,6 +7771,9 @@ msgstr "Kamera ini tidak bisa mengatur {what} untuk satu foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Kamera ini tidak dapat mengambil jenis foto tersebut."
+
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Mikrofon kamera ini tidak melewati Telescope. Pilih langsung sebagai mikrofon di aplikasi yang menggunakan kamera."

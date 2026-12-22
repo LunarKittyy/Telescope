@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "문제 해결을 돕기 위한 앱 작업 기록"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "스틱맨이 내 자리를 대신해요."
 
@@ -1192,6 +1195,9 @@ msgstr "컴퓨터"
 msgid "Confirmation required"
 msgstr "확인 필요"
 
+msgid "Connect"
+msgstr ""
+
 msgid "Connect via"
 msgstr "연결 방법"
 
@@ -1939,6 +1945,9 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "카메라 주소를 입력하세요(예: rtsp://192.168.1.20:8554/stream)."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone의 IP 주소를 입력하세요(예: 192.168.1.20)."
 
@@ -2017,6 +2026,9 @@ msgstr "노출"
 
 msgid "Exposure bracket"
 msgstr "노출 브라케팅"
+
+msgid "Exposure compensation"
+msgstr ""
 
 msgid "Exposure mode"
 msgstr "노출 모드"
@@ -3517,6 +3529,9 @@ msgstr "단색"
 msgid "More"
 msgstr "더보기"
 
+msgid "More on this camera"
+msgstr ""
+
 msgid "Motion"
 msgstr "모션"
 
@@ -3604,6 +3619,9 @@ msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요. 이것도 켜 주
 
 msgid "Nerd"
 msgstr "상세"
+
+msgid "Network camera"
+msgstr ""
 
 msgid "Network presence unavailable"
 msgstr "네트워크 연결 확인 불가"
@@ -6667,6 +6685,9 @@ msgstr "Telescope에서 해당 파일을 열 수 없어요."
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope에서 이 센더의 화면을 읽을 수 없어요. 다른 센더를 시도하거나 센더의 출력 설정을 확인해 보세요."
 
+msgid "Telescope can't read what the camera says about itself."
+msgstr ""
+
 msgid "Telescope can't start"
 msgstr "Telescope를 시작할 수 없음"
 
@@ -7046,14 +7067,23 @@ msgstr "카메라의 화질 설정이 RAW 및 JPEG 동시 저장으로 고정되
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "카메라의 화질 설정이 RAW로 고정되어 있어 JPEG를 촬영할 수 없어요."
 
+msgid "The camera can't use this right now."
+msgstr ""
+
 msgid "The camera couldn't take the photo."
 msgstr "카메라가 사진을 찍지 못했어요."
+
+msgid "The camera didn't take this key."
+msgstr ""
 
 msgid "The camera didn't turn back on"
 msgstr "카메라가 다시 켜지지 않음"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "카메라가 다시 켜지지 않았어요. 다른 앱에서 사용 중일 수 있어요."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself, over HTTP or RTSP."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7076,6 +7106,10 @@ msgstr "카메라가 요청된 것보다 적은 프레임을 생성하고 있어
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만 저장돼요."
 
+#, python-brace-format
+msgid "The camera says: {text}"
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진이 나중에라도 전송되면 저장되고 알림을 받게 돼요."
 
@@ -7083,6 +7117,9 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "카메라가 사용자 이름이나 비밀번호를 거부했어요. 스트림 주소에서 확인하세요."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7716,6 +7753,9 @@ msgstr "USB 직결이 없으면 이것도 함께 설정해요."
 msgid "This app needs an update"
 msgstr "이 앱 업데이트 필요"
 
+msgid "This camera asks for a key. You'll find it in the camera's own settings."
+msgstr ""
+
 msgid "This camera can't set the ISO."
 msgstr "이 카메라는 ISO를 설정할 수 없어요."
 
@@ -7731,6 +7771,9 @@ msgstr "이 카메라는 사진 한 장에 {what}을(를) 설정할 수 없어�
 
 msgid "This camera can't take that kind of photo."
 msgstr "이 카메라로는 해당 유형의 사진을 촬영할 수 없어요."
+
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "이 카메라의 마이크는 Telescope를 거치지 않아요. 대신 카메라를 쓰는 앱에서 이 마이크를 직접 선택하세요."

@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Un registro de lo que hizo la app para ayudar a detectar problemas"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Una figura de palitos toma tu lugar."
 
@@ -1193,6 +1196,9 @@ msgstr "Computadora"
 msgid "Confirmation required"
 msgstr "Se requiere confirmación"
 
+msgid "Connect"
+msgstr ""
+
 msgid "Connect via"
 msgstr "Conectar por"
 
@@ -1942,6 +1948,9 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Escribe la dirección de la cámara, por ejemplo rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Escribe la dirección IP del iPhone, por ejemplo 192.168.1.20."
 
@@ -2020,6 +2029,9 @@ msgstr "Exposición"
 
 msgid "Exposure bracket"
 msgstr "Horquillado de exposición"
+
+msgid "Exposure compensation"
+msgstr ""
 
 msgid "Exposure mode"
 msgstr "Modo de exposición"
@@ -3524,6 +3536,9 @@ msgstr "Monocromático"
 msgid "More"
 msgstr "Más"
 
+msgid "More on this camera"
+msgstr ""
+
 msgid "Motion"
 msgstr "Movimiento"
 
@@ -3613,6 +3628,9 @@ msgstr[1] "Necesita {plugins}, que están desactivados. Actívalos también."
 
 msgid "Nerd"
 msgstr "Nerd"
+
+msgid "Network camera"
+msgstr ""
 
 msgid "Network presence unavailable"
 msgstr "Presencia de red no disponible"
@@ -6683,6 +6701,9 @@ msgstr "Telescope no puede abrir ese archivo."
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope no puede leer la imagen de este emisor. Prueba con otro emisor o revisa la configuración de salida del emisor."
 
+msgid "Telescope can't read what the camera says about itself."
+msgstr ""
+
 msgid "Telescope can't start"
 msgstr "Telescope no puede iniciarse"
 
@@ -7063,14 +7084,23 @@ msgstr "La cámara no puede tomar solo un JPEG si su calidad de imagen está blo
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "La cámara no puede tomar un JPEG si su calidad de imagen está bloqueada en RAW."
 
+msgid "The camera can't use this right now."
+msgstr ""
+
 msgid "The camera couldn't take the photo."
 msgstr "La cámara no pudo tomar la foto."
+
+msgid "The camera didn't take this key."
+msgstr ""
 
 msgid "The camera didn't turn back on"
 msgstr "La cámara no volvió a activarse"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "La cámara no volvió a activarse. Puede que otra app la esté usando."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself, over HTTP or RTSP."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7093,6 +7123,10 @@ msgstr "La cámara está produciendo menos fotogramas de los solicitados. La luz
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La cámara solo envió parte de la foto. La parte que llegó se guarda."
 
+#, python-brace-format
+msgid "The camera says: {text}"
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La cámara tardó demasiado en tomar la foto. La foto se guarda y recibirás una notificación si aún llega."
 
@@ -7100,6 +7134,9 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "La cámara rechazó el nombre de usuario o la contraseña. Revísalos en la dirección de transmisión."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7734,6 +7771,9 @@ msgstr "Esto también configura el enlace USB si falta."
 msgid "This app needs an update"
 msgstr "Esta app necesita una actualización"
 
+msgid "This camera asks for a key. You'll find it in the camera's own settings."
+msgstr ""
+
 msgid "This camera can't set the ISO."
 msgstr "Esta cámara no puede definir el ISO."
 
@@ -7749,6 +7789,9 @@ msgstr "Esta cámara no puede definir {what} para una foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Esta cámara no puede tomar ese tipo de foto."
+
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "El micrófono de esta cámara no pasa por Telescope. Elígelo como micrófono en la app que usa la cámara."

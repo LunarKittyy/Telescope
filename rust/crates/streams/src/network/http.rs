@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
-use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
+use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, USER_AGENT};
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
 const TIMEOUT: Duration = Duration::from_secs(6);
@@ -90,11 +90,21 @@ fn shown_type(content_type: &str) -> String {
     if kind.is_empty() { "no type".into() } else { kind }
 }
 
-fn agent() -> ureq::Agent {
+/// What each request to an address carries.
+#[derive(Clone, Debug, Default)]
+pub struct Request {
+    pub auth: Option<String>,
+    /// The Host header, for an address whose name was looked up already.
+    pub host: Option<String>,
+    /// A camera that named this address itself isn't followed to another one.
+    pub stay: bool,
+}
+
+fn agent(stay: bool) -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .proxy(None)
-        .max_redirects(3)
+        .max_redirects(if stay { 0 } else { 3 })
         .timeout_resolve(Some(TIMEOUT))
         .timeout_connect(Some(TIMEOUT))
         .timeout_send_request(Some(TIMEOUT))
@@ -112,10 +122,12 @@ impl FeedStopper for Stop {
     }
 }
 
-fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+fn get(agent: &ureq::Agent, url: &str, with: &Request) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
     let mut request = agent.get(url).header(USER_AGENT, "Telescope").header(ACCEPT, "multipart/x-mixed-replace, image/jpeg, */*");
-    if let Some(auth) = auth {
-        request = request.header(AUTHORIZATION, auth);
+    for (name, value) in [(AUTHORIZATION, &with.auth), (HOST, &with.host)] {
+        if let Some(value) = value {
+            request = request.header(name, value);
+        }
     }
     let answer = request.call().map_err(|e| {
         let text = e.to_string();
@@ -142,12 +154,12 @@ fn packet(data: Vec<u8>) -> Packet {
 }
 
 /// Opens the address and answers with the feed its Content-Type calls for. `url` has no user name or password (see split_credentials).
-pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn VideoFeed>, HttpError> {
+pub fn open(url: &str, with: Request, open: &OpenStop) -> Result<Box<dyn VideoFeed>, HttpError> {
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     open.watch(move || flag.store(true, Ordering::SeqCst));
-    let agent = agent();
-    let answer = get(&agent, url, auth.as_deref());
+    let agent = agent(with.stay);
+    let answer = get(&agent, url, &with);
     if open.stopped() || stop.load(Ordering::SeqCst) {
         return Err(HttpError::Stopped);
     }
@@ -163,7 +175,7 @@ pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn 
             let mut rate = FrameRate::default();
             // Asked at this rate, so the stream needn't wait to measure it
             rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
-            Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), auth, first: Some(first), last: Instant::now(), stop, fails: 0, rate }))
+            Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), with, first: Some(first), last: Instant::now(), stop, fails: 0, rate }))
         }
         Err(()) => Err(HttpError::NotMjpeg(shown_type(&kind))),
     }
@@ -236,7 +248,7 @@ impl<R: Read + Send> VideoFeed for StreamFeed<R> {
 struct SnapshotFeed {
     agent: ureq::Agent,
     url: String,
-    auth: Option<String>,
+    with: Request,
     /// The picture the first answer already held.
     first: Option<Vec<u8>>,
     last: Instant,
@@ -257,7 +269,7 @@ impl SnapshotFeed {
     }
 
     fn fetch(&self) -> Result<Vec<u8>, HttpError> {
-        let answer = get(&self.agent, &self.url, self.auth.as_deref())?;
+        let answer = get(&self.agent, &self.url, &self.with)?;
         read_picture(answer.into_body().into_reader())
     }
 }

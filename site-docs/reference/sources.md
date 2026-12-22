@@ -204,6 +204,10 @@ The **Change address** button next to a network stream in the **Sources**{{ <but
 Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
 {% </upcoming> %}
 
+{% <upcoming version="5.6.0"> %}
+A camera with [Telescope's camera API](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/camera-api.md) can be controlled from the **Camera** card, with everything from zoom and aperture to controls only that camera has. It's made for cameras you build or program yourself, like an ESP32 board. If the camera announces itself it's listed in **Add a source**, otherwise choose **HTTP** and enter its address, like `192.168.1.50`. A camera that asks for a key gets it on the Camera card.
+{% </upcoming> %}
+
 ## Android through scrcpy {#android-through-scrcpy}
 
 The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.

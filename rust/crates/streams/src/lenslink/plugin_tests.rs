@@ -3,7 +3,7 @@ use std::time::Duration;
 use telescope_core::testing::FakeHost;
 
 fn seen(name: &str, address: &str) -> discovery::Found {
-    discovery::Found { name: name.into(), address: address.parse().unwrap() }
+    discovery::Found { name: name.into(), address: address.parse().unwrap(), port: PORT }
 }
 
 fn entered(address: &str) -> Event {

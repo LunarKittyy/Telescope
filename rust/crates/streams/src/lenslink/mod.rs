@@ -1,4 +1,3 @@
-pub mod discovery;
 mod control;
 mod feed;
 mod protocol;
@@ -6,6 +5,7 @@ mod state;
 
 use crate::added::Added;
 use crate::mic::{self, Kind, Mics};
+use crate::discovery;
 use crate::cable::{self, unused, Cabled, Cables};
 use crate::socket::DeadlineSocket;
 use crate::usbmux;
@@ -308,7 +308,7 @@ impl LensLinkPlugin {
 
     fn start_watching(&mut self, host: &mut dyn Host) {
         let Some(poster) = host.poster().filter(|_| self.discover) else { return };
-        self.watching = discovery::watch(move |found| poster.post(P_FOUND, json!(found)));
+        self.watching = discovery::watch(discovery::LENSLINK, move |found| poster.post(P_FOUND, json!(found)));
     }
 
 }
@@ -504,7 +504,7 @@ impl LensLinkSource {
             *locked(&self.address) = Some(address);
             return Ok((address, guessed));
         }
-        let found = discovery::find(open, FIND_TIME, FIND_MORE_TIME);
+        let found = discovery::find(discovery::LENSLINK, open, FIND_TIME, FIND_MORE_TIME);
         let events = telescope_core::diagnostics::events();
         for phone in &found {
             events.add("INFO", &format!("LensLink: found {} at {}", phone.name, phone.address));

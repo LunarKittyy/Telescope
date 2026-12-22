@@ -55,8 +55,24 @@ pub fn parse_http(text: &str) -> Result<NetworkStream, String> {
     Ok(NetworkStream::Http { url: format!("{}://{rest}", if secure { "https" } else { "http" }) })
 }
 
+/// What someone typed for an HTTP camera, with http:// put in front of a bare address like 192.168.1.50 or camera.local:8080.
+pub fn with_scheme(text: &str) -> String {
+    let text = text.trim();
+    let bare = !text.is_empty() && !text.contains("://");
+    if bare { format!("http://{text}") } else { text.into() }
+}
+
+/// The "http://host:port" of an address that may be a camera with Telescope's camera API: one with no path, or with the API's own.
+pub fn api_origin(url: &str) -> Option<&str> {
+    let start = url.find("://")? + 3;
+    let end = url[start..].find(['/', '?']).map_or(url.len(), |at| start + at);
+    let root = matches!(url[end..].trim_end_matches('/'), "" | super::camera_api::PATH);
+    // The API has a key and no user name
+    (root && !url[start..end].contains('@')).then_some(&url[..end])
+}
+
 /// (host, port) of `host`, `host:port`, `[v6]` or `[v6]:port`, the default port when left out.
-fn host_and_port(text: &str, default_port: u16) -> Result<(&str, u16), String> {
+pub(super) fn host_and_port(text: &str, default_port: u16) -> Result<(&str, u16), String> {
     let (host, port) = if let Some(inner) = text.strip_prefix('[') {
         let (host, after) = inner.split_once(']').ok_or("the address has an unclosed [")?;
         if host.is_empty() || !host.bytes().all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.') || !host.contains(':') {

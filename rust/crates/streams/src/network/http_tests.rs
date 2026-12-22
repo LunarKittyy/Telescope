@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use telescope_core::media::FeedEnd;
 
-fn jpeg(tag: u8) -> Vec<u8> {
+pub(super) fn jpeg(tag: u8) -> Vec<u8> {
     let mut data = vec![0xff, 0xd8];
     data.extend(std::iter::repeat_n(tag, 200));
     data.extend([0xff, 0xd9]);
@@ -13,7 +13,7 @@ fn jpeg(tag: u8) -> Vec<u8> {
 }
 
 /// Serves `answer(request)` to each connection on a local port, one request per connection, and keeps the requests.
-fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+pub(super) fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -34,13 +34,13 @@ fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<V
     (port, seen)
 }
 
-fn reply(status: &str, kind: &str, body: &[u8]) -> Vec<u8> {
+pub(super) fn reply(status: &str, kind: &str, body: &[u8]) -> Vec<u8> {
     let mut out = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nConnection: close\r\n\r\n").into_bytes();
     out.extend(body);
     out
 }
 
-fn multipart(pictures: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn multipart(pictures: &[Vec<u8>]) -> Vec<u8> {
     let mut body = Vec::new();
     for p in pictures {
         body.extend(format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", p.len()).as_bytes());

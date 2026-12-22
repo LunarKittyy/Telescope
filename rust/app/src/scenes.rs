@@ -1464,6 +1464,43 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // The Camera card for a camera with Telescope's camera API: one with the usual controls, one with some of its own, and one that wants its key
+    let usual = json!({
+        "zoom": {"value": 1.4, "min": 1, "max": 4}, "torch": {"value": false}, "exposureMode": {"value": "manual", "options": ["continuous", "manual"]},
+        "exposureTime": {"value": 0.01, "min": 0.0001, "max": 0.033}, "iso": {"value": 400, "min": 100, "max": 6400},
+        "aperture": {"value": 2.8, "options": [1.8, 2.8, 4, 5.6, 8]}, "exposureCompensation": {"value": 0, "min": -2, "max": 2, "step": 0.5},
+        "whiteBalanceMode": {"value": "manual", "options": ["continuous", "manual"]}, "colorTemperature": {"value": 4800, "min": 2500, "max": 9000},
+        "focusMode": {"value": "continuous", "options": ["continuous", "manual"]}, "focusDistance": {"value": 1.2, "min": 0.1, "max": 10},
+    });
+    let own = json!({
+        "torch": {"value": true}, "aperture": {"value": 4, "min": 1.8, "max": 22},
+        "nightLight": {"value": 40, "min": 0, "max": 100, "unit": "%", "label": "Night light"}, "pan": {"value": -15, "min": -90, "max": 90, "unit": "°"},
+        "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"}, "wiper": {"value": false, "label": "Wiper"},
+        "heater": {"value": false, "label": "Heater", "disabled": true}, "temperature": {"value": 41.5, "unit": "°C", "label": "Temperature"},
+    });
+    let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
+    let wants_key = |refused: bool| json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": refused});
+    for (id, state) in [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key(false)), ("camera-api-key-refused", wants_key(true))] {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            let state = state.clone();
+            Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let whole = state.get("cameras").is_some().then(|| state.clone());
+                    {
+                        let window = w.state.borrow_mut();
+                        window.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state });
+                        window.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    }
+                    w.process();
+                    start_stream(w, "scrcpy", whole.as_ref());
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
+            }
+        }));
+    }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)
     for (id, dslr, width, open) in [("photos-dslr", true, CARD_WIDTH, false), ("photos-dslr-narrow", true, 350.0, false), ("photos-phone", false, CARD_WIDTH, false), ("photos-phone-narrow", false, 350.0, false),
                                     ("photos-phone-shot-open", false, CARD_WIDTH, true), ("photos-phone-shot-open-narrow", false, 350.0, true)] {
