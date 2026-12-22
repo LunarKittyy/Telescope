@@ -43,13 +43,19 @@ impl Latest {
     }
 }
 
-fn enum_format(width: u32, height: u32) -> Pod {
+/// The formats offered: any frame rate from a range, then the usual two as a list, which OBS's camera source needs (it reads no format from a range).
+fn formats(width: u32, height: u32) -> [Pod; 2] {
+    let range = Value::Choice(Choice::Range, vec![Scalar::Frac(30, 1), Scalar::Frac(1, 1), Scalar::Frac(1000, 1)]);
+    let list = Value::Choice(Choice::Enum, vec![Scalar::Frac(30, 1), Scalar::Frac(30, 1), Scalar::Frac(60, 1)]);
+    [enum_format(width, height, range), enum_format(width, height, list)]
+}
+
+fn enum_format(width: u32, height: u32, framerate: Value) -> Pod {
     let props = [
         Prop { key: pod::FORMAT_MEDIA_TYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_TYPE_VIDEO)) },
         Prop { key: pod::FORMAT_MEDIA_SUBTYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_SUBTYPE_RAW)) },
         Prop { key: pod::FORMAT_VIDEO_SIZE, flags: 0, value: Value::One(Scalar::Rect(width, height)) },
-        // A list (the default, then the choices): OBS's camera source reads no formats from a range
-        Prop { key: pod::FORMAT_VIDEO_FRAMERATE, flags: 0, value: Value::Choice(Choice::Enum, vec![Scalar::Frac(30, 1), Scalar::Frac(30, 1), Scalar::Frac(60, 1)]) },
+        Prop { key: pod::FORMAT_VIDEO_FRAMERATE, flags: 0, value: framerate },
         Prop { key: pod::FORMAT_VIDEO_FORMAT, flags: 0, value: Value::One(Scalar::Id(VideoFormat::Bgra.spa_id())) },
     ];
     Pod::object(pod::OBJECT_FORMAT, pod::PARAM_ENUM_FORMAT, &props)
@@ -166,7 +172,7 @@ impl VideoSender {
         let props = [("media.class", "Video/Source"), ("node.name", node.as_str()), ("node.description", description), ("media.role", "Camera")];
         let latest = Arc::new(Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(width), height: AtomicU32::new(height), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), bytes: Mutex::new(Arc::default()) });
         let config = StreamConfig { name: description, props: &props, direction: PW_DIRECTION_OUTPUT, target: SPA_ID_INVALID, flags: PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS };
-        let stream = Stream::connect(connection, &config, &[enum_format(width, height)], Box::new(Producer(latest.clone())))?;
+        let stream = Stream::connect(connection, &config, &formats(width, height), Box::new(Producer(latest.clone())))?;
         Ok(VideoSender { connection: connection.clone(), stream, latest })
     }
 
@@ -200,7 +206,7 @@ impl VideoSender {
             latest.width.store(width, Ordering::SeqCst);
             latest.height.store(height, Ordering::SeqCst);
             *latest.bytes.lock().unwrap_or_else(|e| e.into_inner()) = Arc::default();
-            stream.update_params(&[enum_format(width, height)]);
+            stream.update_params(&formats(width, height));
         });
     }
 
@@ -262,8 +268,10 @@ mod tests {
 
     #[test]
     fn a_negotiated_format_says_which_size_it_was_agreed_for() {
-        let format = ObjectPod::parse(&enum_format(1280, 720).bytes()).unwrap();
-        assert_eq!(format_size(&format), Some((1280, 720)));
+        for offered in formats(1280, 720) {
+            let format = ObjectPod::parse(&offered.bytes()).unwrap();
+            assert_eq!(format_size(&format), Some((1280, 720)));
+        }
     }
 
     #[test]
