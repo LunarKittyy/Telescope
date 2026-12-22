@@ -49,6 +49,8 @@ const MAX_EXTRADATA: usize = 256 * 1024;
 const SOUND_LEAD_NS: i64 = 40_000_000;
 /// Sound this far ahead isn't timed by the same clock (a camera with a wrong one), so it isn't held for its picture.
 const MAX_HOLD_NS: i64 = 1_000_000_000;
+/// The most sound held for its picture, two seconds of it: a sender whose picture times stand still would fill the memory.
+const MAX_HELD: usize = 2 * 96_000;
 
 /// Sound that comes up to this long after its picture is left alone, since holding pictures adds delay for everyone.
 const LATE_ALLOWED_NS: i64 = 30_000_000;
@@ -302,6 +304,8 @@ struct Track {
 struct Waiting {
     /// By when it was recorded on the stream's clock, in nanoseconds.
     pcm: VecDeque<(Option<i64>, Vec<u8>)>,
+    /// Bytes in pcm.
+    held: usize,
     /// The newest picture's time on the same clock.
     picture: Option<i64>,
     /// How far behind the newest picture sound came lately, the latest one before each picture.
@@ -321,6 +325,7 @@ impl Waiting {
                 self.latest = self.latest.max(late);
             }
         }
+        self.held += pcm.len();
         self.pcm.push_back((time, pcm));
     }
 
@@ -342,10 +347,17 @@ impl Waiting {
             (Some(sound), Some(picture)) => sound.saturating_sub(picture),
             _ => 0,
         };
-        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS {
+        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS && self.held <= MAX_HELD {
             return None;
         }
-        self.pcm.pop_front().map(|(_, pcm)| pcm)
+        let (_, pcm) = self.pcm.pop_front()?;
+        self.held -= pcm.len();
+        Some(pcm)
+    }
+
+    fn clear(&mut self) {
+        self.pcm.clear();
+        self.held = 0;
     }
 }
 
@@ -371,7 +383,7 @@ impl Track {
         self.index = Some(index);
         if !self.sink.wanted() {
             self.decoder = None;
-            self.waiting.pcm.clear();
+            self.waiting.clear();
             return;
         }
         if self.decoder.is_none() {
@@ -877,7 +889,10 @@ mod tests {
     /// What is handed on of sound recorded at these ms, with the newest picture at `picture`.
     fn handed_on(sound: &[Option<i64>], picture: Option<i64>) -> usize {
         let ns = |ms: &i64| ms * 1_000_000;
-        let mut waiting = Waiting { pcm: sound.iter().map(|at| (at.as_ref().map(ns), vec![0; 2])).collect(), picture: picture.as_ref().map(ns), ..Waiting::default() };
+        let mut waiting = Waiting { picture: picture.as_ref().map(ns), ..Waiting::default() };
+        for at in sound {
+            waiting.arrived(at.as_ref().map(ns), vec![0; 2]);
+        }
         std::iter::from_fn(|| waiting.next()).count()
     }
 
@@ -888,6 +903,16 @@ mod tests {
         assert_eq!(handed_on(&[Some(5_000), Some(i64::MAX / 1_000_000)], Some(-5_000)), 2, "the two clocks have nothing to do with each other");
         assert_eq!(handed_on(&[Some(0), Some(500)], None), 2, "no picture yet");
         assert_eq!(handed_on(&[None, None], Some(0)), 2, "no times at all");
+    }
+
+    #[test]
+    fn sound_held_for_a_picture_that_never_comes_stays_limited() {
+        let mut waiting = Waiting { picture: Some(0), ..Waiting::default() };
+        for _ in 0..1000 {
+            waiting.arrived(Some(500_000_000), vec![0; 1920]);
+            while waiting.next().is_some() {}
+        }
+        assert_eq!(waiting.pcm.iter().map(|(_, pcm)| pcm.len()).sum::<usize>(), MAX_HELD);
     }
 
     /// The hold in ms after 10 s of pictures, with sound that comes `late` ms after its picture every fifth one.
