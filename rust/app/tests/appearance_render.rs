@@ -196,7 +196,7 @@ fn build_saved(name: &str, saved: Option<Appearance>) -> Rc<Window> {
     let folder = telescope_core::testing::scratch_dir(name);
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
-        updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     assert!(file.update(|cfg| {

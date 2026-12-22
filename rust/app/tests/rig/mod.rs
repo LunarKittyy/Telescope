@@ -767,7 +767,7 @@ impl Rig {
         let (tray, notes) = (Arc::<Mutex<TrayState>>::default(), Arc::<Notes>::default());
         let services = Arc::new(Services {
             link: link.clone(), media: Arc::new(telescope_media::FfmpegMedia), outputs: cameras.clone(), audio: None,
-            notifier: Some(notes.clone()), autostart: None, updater: None,
+            notifier: Some(notes.clone()), autostart: None, 
             tray: has_tray.then(|| Mutex::new(Box::new(FakeTray(tray.clone())) as Box<dyn Tray>)), plugins: Box::new(Vec::new), vision: None,
             plugin_problems: Default::default(), plugin_admin: None,
         });
