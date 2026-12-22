@@ -3959,7 +3959,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "Требуется однократная загрузка (около {mb} МБ). До ее завершения используется обычное вырезание."
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "На процессоре этого компьютера работает только «Высокое качество вырезания»."
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Только телефон может выключить камеру и продолжать транслировать звук с микрофона."
@@ -4127,7 +4127,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "Подключение телефона для отладки по Wi-Fi"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "Подключи его снова через «Добавить источник»"
 
 msgid "Pair over Wi-Fi"
 msgstr "Подключить по Wi-Fi"
@@ -5253,7 +5253,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Выполни это, придумай пароль, перезагрузи компьютер и на синем экране выбери Enroll MOK."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Boot загружает только модули с цифровой подписью, а этот v4l2loopback не подписан. Шаги, как его подписать, есть в инструкции по ссылке."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Смотри показатели трансляции в реальном времени: входящие и исходящие кадры, пропущенные кадры и их причину, соединение и битрейт, длительность каждого шага и использование ресурсов приложением."
@@ -7397,7 +7397,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "Процессор какое-то время декодирует, потому что видеокарта работала слишком медленно. После этого видеокарта снова получит задачу."
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "Разрешение и частота кадров уже на минимуме."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Изображение может меняться, если на камере включен авторежим."
@@ -7673,7 +7673,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Это графическое окружение не поддерживает глобальные горячие клавиши для приложений."
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "Эта функция не работает на процессоре этого компьютера."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "В этом файле нет adb.exe."
@@ -7914,7 +7914,7 @@ msgid "Try Light or lower quality."
 msgstr "Попробуй Легкий или более низкое качество."
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "Попробуй снизить частоту кадров."
 
 msgid "Try a lower resolution or FPS."
 msgstr "Попробуй снизить разрешение или частоту кадров."
@@ -7923,13 +7923,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Попробуй снизить разрешение или частоту кадров на карточке «Камера в браузере»."
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "Попробуй снизить разрешение."
 
 msgid "Try again"
 msgstr "Попробовать снова"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "Попробуй другое соотношение сторон с меньшими разрешениями."
 
 msgid "Try lower quality."
 msgstr "Попробуй снизить качество."
@@ -9937,7 +9937,7 @@ msgstr "{phone} отключили. Подключи его обратно и п
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "Телефон «{phone}» не найден в сети. Открой LensLink на iPhone. Если iPhone переименовали, добавь его заново."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

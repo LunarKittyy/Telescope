@@ -3950,7 +3950,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "Tek seferlik indirme gerekli (yaklaşık {mb} MB). O zamana kadar normal kırpma kullanılır."
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "Bu bilgisayarın işlemcisinde sadece Yüksek kaliteli kırpma çalışır."
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Sadece bir telefon kamerasını kapatıp mikrofonundan yayın yapmaya devam edebilir."
@@ -4118,7 +4118,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "Kablosuz hata ayıklama için telefonu eşleştir"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "Kaynak ekle ile yeniden eşleştir"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
@@ -5241,7 +5241,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Boot, v4l2loopback'in imzalandığı anahtara henüz güvenmiyor. Bunu çalıştır, bir parola seç, yeniden başlat ve mavi ekranda Enroll MOK'u seç."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Boot sadece imzalı modülleri yükler ve bu v4l2loopback imzalanmamış. İmzalama adımları kılavuzda."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Yayın çalışırken sayılara göz at: gelen ve giden kareler, atlanan kareler ve nedeni, bağlantı ve bit hızı, her adımın ne kadar sürdüğü ve uygulamanın ne kullandığı."
@@ -7379,7 +7379,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "Çözünürlük ve FPS zaten en düşük seviyede."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Kamera otomatiğe ayarlandığında sonuç değişebilir."
@@ -7655,7 +7655,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Bu masaüstü ortamı uygulamalara genel kısayollar sunmuyor."
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "Bu özellik bu bilgisayarın işlemcisinde çalışmıyor."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Bu dosya adb.exe içermiyor."
@@ -7896,7 +7896,7 @@ msgid "Try Light or lower quality."
 msgstr "Hafif formatını veya daha düşük kaliteyi dene."
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "Daha düşük bir FPS dene."
 
 msgid "Try a lower resolution or FPS."
 msgstr "Daha düşük bir çözünürlük veya FPS dene."
@@ -7905,13 +7905,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Tarayıcı kamerası kartında daha düşük bir çözünürlük veya kare hızı dene."
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "Daha düşük bir çözünürlük dene."
 
 msgid "Try again"
 msgstr "Tekrar dene"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "Daha düşük çözünürlükleri olan bir en boy oranı dene."
 
 msgid "Try lower quality."
 msgstr "Daha düşük kalite dene."
@@ -9913,7 +9913,7 @@ msgstr "{phone} çıkarıldı. Yeniden tak ve tekrar dene."
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "{phone} ağda bulunamadı. iPhone'da LensLink'i aç. iPhone'un adını değiştirdiysen, onu kaynak olarak yeniden ekle."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

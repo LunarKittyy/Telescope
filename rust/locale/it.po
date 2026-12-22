@@ -3950,7 +3950,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "È necessario un download una tantum (circa {mb} MB). Fino ad allora verrà usato il ritaglio normale."
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "Con il processore di questo computer funziona solo il ritaglio di alta qualità."
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Solo un telefono può disattivare la fotocamera e continuare a trasmettere il microfono."
@@ -4118,7 +4118,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "Accoppia un telefono per il Debug wireless"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "Accoppialo di nuovo con Aggiungi sorgente"
 
 msgid "Pair over Wi-Fi"
 msgstr "Accoppia via Wi-Fi"
@@ -5241,7 +5241,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Boot non si fida ancora della chiave con cui è firmato v4l2loopback. Esegui questo comando, scegli una password, riavvia e scegli Enroll MOK sulla schermata blu."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Boot carica solo moduli del kernel firmati e questo v4l2loopback non è firmato. La guida spiega come firmarlo."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Visualizza i dati sullo streaming in tempo reale: fotogrammi in entrata e uscita, fotogrammi persi e relative cause, connessione e bitrate, durata di ogni passaggio e risorse usate dall'app."
@@ -7379,7 +7379,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "Il processore decodifica per un po' perché la scheda grafica era troppo lenta. Dopo, la scheda torna a lavorare."
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "La risoluzione e gli FPS sono già al minimo."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Il risultato potrebbe variare se la fotocamera è impostata su automatico."
@@ -7655,7 +7655,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Questo ambiente desktop non supporta le scorciatoie globali per le app."
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "Non funziona con il processore di questo computer."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Questo file non contiene adb.exe."
@@ -7896,7 +7896,7 @@ msgid "Try Light or lower quality."
 msgstr "Prova Leggero o una qualità inferiore."
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "Prova un FPS più basso."
 
 msgid "Try a lower resolution or FPS."
 msgstr "Prova una risoluzione o un FPS più bassi."
@@ -7905,13 +7905,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Prova a impostare una risoluzione o una frequenza fotogrammi inferiore nella scheda Fotocamera del browser."
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "Prova una risoluzione più bassa."
 
 msgid "Try again"
 msgstr "Riprova"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "Prova un'altra proporzione con risoluzioni più basse."
 
 msgid "Try lower quality."
 msgstr "Prova una qualità inferiore."
@@ -9913,7 +9913,7 @@ msgstr "{phone} è stato scollegato. Ricollegalo e riprova."
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "Impossibile trovare {phone} sulla rete. Apri LensLink sull'iPhone. Se hai rinominato l'iPhone, aggiungilo di nuovo."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

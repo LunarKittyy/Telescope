@@ -3941,7 +3941,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "Cần tải về một lần (khoảng {mb} MB). Cho đến lúc đó, bản tách nền thông thường sẽ được dùng."
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "Trên bộ xử lý của máy tính này, chỉ Tách nền chất lượng cao là dùng được."
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Chỉ điện thoại mới có thể tắt camera và tiếp tục truyền phát mic."
@@ -4109,7 +4109,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "Ghép nối điện thoại để dùng Gỡ lỗi qua Wi-Fi"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "Ghép nối lại bằng Thêm nguồn"
 
 msgid "Pair over Wi-Fi"
 msgstr "Ghép nối qua Wi-Fi"
@@ -5229,7 +5229,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Chạy lệnh này, chọn mật khẩu, khởi động lại rồi chọn Enroll MOK trên màn hình xanh."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Boot chỉ nạp mô-đun nhân đã ký số, còn v4l2loopback này thì không. Trang hướng dẫn có các bước để ký số cho mô-đun này."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -7361,7 +7361,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "Bộ xử lý đang giải mã trong một lúc vì card đồ họa quá chậm. Sau đó card sẽ được xử lý tiếp."
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "Độ phân giải và FPS đã ở mức thấp nhất."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Kết quả có thể bị sai lệch khi camera được đặt ở chế độ tự động."
@@ -7637,7 +7637,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt toàn cục cho ứng dụng."
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "Tính năng này không hoạt động trên bộ xử lý của máy tính này."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Tệp này không chứa adb.exe."
@@ -7878,7 +7878,7 @@ msgid "Try Light or lower quality."
 msgstr "Thử định dạng Nhẹ hoặc chất lượng thấp hơn."
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "Thử giảm FPS."
 
 msgid "Try a lower resolution or FPS."
 msgstr "Thử giảm độ phân giải hoặc FPS."
@@ -7887,13 +7887,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Hãy thử độ phân giải hoặc tốc độ khung hình thấp hơn trên thẻ Camera trình duyệt."
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "Thử giảm độ phân giải."
 
 msgid "Try again"
 msgstr "Thử lại"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "Thử chọn tỷ lệ khung hình khác có độ phân giải thấp hơn."
 
 msgid "Try lower quality."
 msgstr "Thử chất lượng thấp hơn."
@@ -9889,7 +9889,7 @@ msgstr "{phone} đã được rút ra. Cắm lại rồi thử lại."
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "Không tìm thấy {phone} trên mạng. Mở LensLink trên iPhone đó. Nếu bạn đã đổi tên iPhone, hãy thêm lại iPhone đó vào Telescope."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
