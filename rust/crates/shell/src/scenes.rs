@@ -282,7 +282,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
         Page::Picker { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &telescope_core::i18n::tr(label)).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
                 .ok_or_else(|| format!("no picker called {label}"))?;
             control.invoke_accessible_default_action();
             crate::offscreen::skip(Duration::from_millis(400));
