@@ -269,9 +269,6 @@ class Clip:
         elif do == "move":
             x, y, w, h = self.where(words)
             self.go((x + w / 2, y + h / 2))
-        elif do == "rest":
-            # out of the way, right of and below what was clicked last
-            self.go((min(self.size[0] - 30, self.pointer[0] + float(words[0])), min(self.size[1] - 40, self.pointer[1] + float(words[1]))))
         elif do == "type":
             self.type(words[0])
         elif do == "key":
@@ -341,6 +338,8 @@ def main():
         clip.finish()
     except Problem as e:
         raise Problem(f"{script.name} line {line}: {e}")
+    except (ValueError, IndexError):
+        raise Problem(f"{script.name} line {line}: `{' '.join([do, *words])}` isn't written the way README.md has it")
     finally:
         if clip.app:
             clip.app.close()
@@ -368,3 +367,5 @@ if __name__ == "__main__":
         main()
     except Problem as e:
         sys.exit(str(e))
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"{Path(next(c for c in e.cmd if c != sys.executable)).name} stopped, what it said is above")

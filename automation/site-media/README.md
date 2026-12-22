@@ -58,14 +58,14 @@ It needs a 1080x2400 emulator with a Google APIs image. It clears the app's data
 
 ```
 python compare.py master ../../rust/target/debug/telescope-rs
-python compare.py v5.4.0 v5.4.1 --lang en --width 560
+python compare.py v5.4.0 v5.4.1 --lang en
 ```
 
-Draws every scene with both and writes `work/compare/index.html` with only the screens that changed. Each one is there before and after with a box around every difference. Each side is a built program or a commit, which it builds in a worktree of its own under `work/builds` (`git worktree remove` it when you're done, it's large). The languages are English, German, Ukrainian and Japanese by default (`--lang` changes them). `--width 560` draws the main window and Settings at the narrowest size, which needs two builds that know the option.
+It draws every scene with both and writes `work/compare/index.html` with only the screens that changed. Each one is there before and after with a box around every difference. A changed screen is drawn twice to leave out clocks and live graphs, which never look the same two times running. Each side is a built program or a commit, which it builds in a worktree of its own under `work/builds` (`git worktree remove` it when you're done, it's large). The languages are English, German, Ukrainian and Japanese by default (`--lang` changes them). `--width 560` draws the main window and Settings at the narrowest size, which needs two builds that know the option.
 
 ## Every screen on one page
 
-`python gallery.py` writes `work/gallery/index.html` with every screen. You can search their names and the text on them. Switches change the language, look and window size.
+`python gallery.py` writes `work/gallery/index.html` with every screen. All languages, looks and sizes together take over half an hour, `--lang en --look dark --width 0` a few minutes. You can search their names and the text on them. Switches change the language, look and window size.
 
 ## Making a clip by hand
 

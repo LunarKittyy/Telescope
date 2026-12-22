@@ -20,9 +20,10 @@ fieldset input { position: absolute; opacity: 0; }
 #list { columns: 420px; column-gap: 20px; padding: 20px 24px 80px; }
 figure { margin: 0 0 24px; break-inside: avoid; }
 figcaption { font-size: 14px; padding: 6px 0 0; color: var(--quiet); }
-a { display: block; }
+a { display: block; width: fit-content; max-width: 100%; max-height: 720px; overflow: hidden; }
+[hidden] { display: none !important; }
 a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-figure img { display: block; max-width: 100%; max-height: 720px; width: auto; height: auto; }
+figure img { display: block; max-width: 100%; height: auto; }
 .none { color: var(--quiet); }
 </style>
 </head>

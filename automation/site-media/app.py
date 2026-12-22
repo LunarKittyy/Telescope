@@ -11,10 +11,10 @@ BIN = Path(os.environ.get("TELESCOPE_RS", ROOT / "rust" / "target" / "debug" / "
 class Problem(Exception):
     """Something to tell the person running the script, without a traceback."""
 
-def environment(lang="en", look="dark"):
-    """The app in one language and look, with its motion on whatever this computer's settings are."""
+def environment(lang="en", look="dark", motion="full"):
+    """The app in one language and look, with its motion like this whatever this computer's settings are."""
     env = {k: v for k, v in os.environ.items() if k not in ("SCENES_LOOK", "SCENES_CLASSIC", "SCENES_TEXT", "TELESCOPE_LANG")}
-    return env | {"TELESCOPE_LANG": lang, "SCENES_LOOK": look, "TELESCOPE_MOTION": "full"}
+    return env | {"TELESCOPE_LANG": lang, "SCENES_LOOK": look, "TELESCOPE_MOTION": motion}
 
 def binary(path=None):
     path = Path(path or BIN)

@@ -1,9 +1,8 @@
 # python gallery.py [--lang en,de,uk,ja] [--look dark,light] [--width 0,560] [--scale 1] [IDS...]: every screen of the app on one page, with search and switches.
 import argparse, json, shutil, sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from app import WORK, Problem, binary
-from compare import draw
+from compare import draw, listing
 
 def texts(path):
     """The words on a picture, for the search: what is shown and its English."""
@@ -30,18 +29,13 @@ def main():
     shutil.rmtree(a.out, ignore_errors=True)
     runs = [(lang, look, int(width)) for lang in a.lang.split(",") for look in a.look.split(",") for width in a.width.split(",")]
     screens, failed = {}, []
-    def one(run):
-        lang, look, width = run
-        key = f"{lang}-{look}-{width}"
-        return key, *draw(prog, a.out / key, lang, look, a.scale, width, ["--controls", *a.ids])
-    with ThreadPoolExecutor(a.jobs) as pool:
-        for key, folder, bad in pool.map(one, runs):
-            failed += [f"{key}: {line}" for line in bad]
-            for png in sorted(folder.glob("*.png")):
-                info = png.with_suffix(".json")
-                screens.setdefault(png.stem, {})[key] = [str(png.relative_to(a.out)), *size_of(png), texts(info)]
-                info.unlink(missing_ok=True)
-            print(f"{key}: drawn")
+    drawn = draw(prog, a.jobs, {a.out / f"{lang}-{look}-{width}": (lang, look, a.scale, width) for lang, look, width in runs}, a.ids or listing(prog)["scenes"], ["--controls"])
+    for out, bad in drawn.items():
+        failed += [f"{out.name}: {line}" for line in bad]
+        for png in sorted(out.glob("*.png")):
+            info = png.with_suffix(".json")
+            screens.setdefault(png.stem, {})[out.name] = [str(png.relative_to(a.out)), *size_of(png), texts(info)]
+            info.unlink(missing_ok=True)
     data = {"screens": screens, "langs": a.lang.split(","), "looks": a.look.split(","), "widths": [int(w) for w in a.width.split(",")], "scale": float(a.scale)}
     page = (Path(__file__).parent / "scenes" / "studio" / "gallery.html").read_text()
     (a.out / "index.html").write_text(page.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
