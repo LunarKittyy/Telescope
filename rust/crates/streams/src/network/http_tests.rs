@@ -141,6 +141,8 @@ fn each_failure_says_what_to_change() {
         ("404 Not Found", "text/html", "Check the path"),
         ("200 OK", "text/html; charset=utf-8", "text/html, not MJPEG"),
         ("200 OK", "video/mp4", "video/mp4, not MJPEG"),
+        ("200 OK", "image/jpeg", "broken or isn't a JPEG"),
+        ("200 OK", "", "doesn't name the kind of file"),
         ("503 Service Unavailable", "text/plain", "error (503)"),
     ] {
         let (port, _) = serve(move |_| reply(status, kind, b"<html>"));

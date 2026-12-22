@@ -38,6 +38,10 @@ pub enum HttpError {
     Status(u16),
     /// A 2xx answer that isn't MJPEG; its Content-Type.
     NotMjpeg(String),
+    /// A 2xx answer said to be a JPEG that isn't one.
+    NotJpeg,
+    /// A 2xx answer with no Content-Type.
+    NoType,
     /// The camera's certificate isn't trusted.
     Certificate,
     /// Couldn't connect or the answer broke off (English, for the log).
@@ -53,6 +57,8 @@ impl std::fmt::Display for HttpError {
             HttpError::NotFound => write!(f, "HTTP 404, nothing at that path"),
             HttpError::Status(code) => write!(f, "HTTP {code}"),
             HttpError::NotMjpeg(kind) => write!(f, "the answer is {kind}, not MJPEG"),
+            HttpError::NotJpeg => write!(f, "the picture isn't a JPEG"),
+            HttpError::NoType => write!(f, "the answer has no type, not MJPEG"),
             HttpError::Certificate => write!(f, "the certificate isn't trusted"),
             HttpError::Unreachable(why) => write!(f, "{why}"),
         }
@@ -92,8 +98,7 @@ fn percent_decode(text: &str) -> String {
 
 /// A Content-Type as the log and the card may show it: its type alone, short and plain.
 fn shown_type(content_type: &str) -> String {
-    let kind: String = content_type.split(';').next().unwrap_or("").trim().chars().filter(|c| c.is_ascii_graphic()).take(40).collect();
-    if kind.is_empty() { "no type".into() } else { kind }
+    content_type.split(';').next().unwrap_or("").trim().chars().filter(|c| c.is_ascii_graphic()).take(40).collect()
 }
 
 fn agent() -> ureq::Agent {
@@ -206,7 +211,7 @@ pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn 
             rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
             Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), auth, first: Some(first), last: Instant::now(), stop, fails: 0, rate }))
         }
-        Err(()) => Err(HttpError::NotMjpeg(shown_type(&kind))),
+        Err(()) => Err(Some(shown_type(&kind)).filter(|shown| !shown.is_empty()).map_or(HttpError::NoType, HttpError::NotMjpeg)),
     }
 }
 
@@ -218,7 +223,7 @@ fn read_picture(body: impl Read) -> Result<Vec<u8>, HttpError> {
         return Err(HttpError::Unreachable("a picture is larger than Telescope takes".into()));
     }
     if !is_jpeg(&data) {
-        return Err(HttpError::NotMjpeg("not a JPEG".into()));
+        return Err(HttpError::NotJpeg);
     }
     Ok(data)
 }
