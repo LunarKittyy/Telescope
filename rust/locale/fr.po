@@ -6944,6 +6944,9 @@ msgstr "La requête de test a réussi."
 msgid "Text size"
 msgstr "Taille du texte"
 
+msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+msgstr ""
+
 #, python-brace-format
 msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
 msgstr ""
@@ -7092,6 +7095,9 @@ msgstr "La caméra génère moins d'images que demandé. Une faible luminosité 
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
+
+msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
+msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La caméra a mis trop de temps pour prendre la photo. La photo est enregistrée et vous recevez une notification si elle finit par arriver."
@@ -7476,6 +7482,9 @@ msgstr "L'image peut osciller brièvement lors du changement."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "L'image a changé. Capturez à nouveau la pièce vide."
+
+msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "L'image s'affiche dans cette fenêtre. Les autres applications ne peuvent pas encore l'utiliser comme caméra sur macOS."
