@@ -83,7 +83,7 @@ fn a_found_phone_is_added_in_one_press_and_followed_to_a_new_address() {
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.31")]);
     assert_eq!(offered(&host).sources[0].sub, "iPhone with LensLink \u{b7} 192.168.1.31");
     let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
-    assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap().0, "192.168.1.31:9979".parse().unwrap());
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn a_followed_phone_that_stops_announcing_is_waited_for_before_its_old_address_i
         std::thread::sleep(Duration::from_millis(300));
         *locked(&seen_now) = vec![seen("Test iPhone", "192.168.1.31")];
     });
-    assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap().0, "192.168.1.31:9979".parse().unwrap());
     back.join().unwrap();
 
     announce(&mut plugin, &mut host, &[]);
@@ -152,7 +152,7 @@ fn a_network_that_stays_silent_gets_the_last_known_address() {
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
     announce(&mut plugin, &mut host, &[]);
     let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
-    assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.30:9979".parse().unwrap());
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap().0, "192.168.1.30:9979".parse().unwrap());
 }
 
 #[test]
@@ -177,12 +177,12 @@ fn the_dev_launchers_source_is_listed_and_another_finder_is_not_taken() {
 #[test]
 fn another_phone_at_a_saved_phones_old_address_is_never_shown() {
     use std::io::{Read, Write};
-    // A phone added as `announced` and gone from the network, whose old address now belongs to one that says `hello`
-    let opened = |announced: &str, hello: &str| {
+    // A phone added as `announced` and now either announcing itself or gone from the network, with one that says `hello` at its address
+    let opened = |announced: &str, announcing: bool, hello: &str| {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let hello = hello.to_string();
         let saved = Saved { id: "lenslink:1".into(), name: "Desk".into(), numbered: false, address: Some("127.0.0.1".parse().unwrap()), announced: announced.into(), udid: String::new() };
-        let mut source = LensLinkSource::saved(&saved, Seen::default(), Arc::new(mic::Mic::new(false)), usbmux::Daemon::system());
+        let mut source = LensLinkSource::saved(&saved, Arc::new(Mutex::new(if announcing { vec![seen(announced, "127.0.0.1")] } else { Vec::new() })), Arc::new(mic::Mic::new(false)), usbmux::Daemon::system());
         source.target = Target::Address(listener.local_addr().unwrap());
         let phone = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().unwrap();
@@ -202,14 +202,27 @@ fn another_phone_at_a_saved_phones_old_address_is_never_shown() {
         (result, source.waiting_text())
     };
     let says = |name: &str| json!({"name": name, "app": "LensLink", "protocol": 1, "kind": "camera"}).to_string();
-    let (result, text) = opened("Luna's iPhone", &says("Sam's iPhone"));
+    let (result, text) = opened("Emma's iPhone", false, &says("Bob's iPhone"));
     assert_eq!(result.unwrap_err(), "LensLink: another phone answered at the last known address");
     assert_eq!(text, "Desk wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again.");
-    assert!(opened("Luna's iPhone", r#"{"app":"LensLink","protocol":1,"kind":"camera"}"#).0.is_err(), "one that doesn't say who it is");
-    // The phone itself, also where Bonjour had to number its name, and any phone for a source added by its address
-    for (announced, name) in [("Luna's iPhone", "Luna's  iPhone"), ("iPhone (2)", "iPhone"), ("", "Sam's iPhone")] {
-        assert_eq!(opened(announced, &says(name)), (Ok(()), String::new()), "{announced}");
-    }
+    // Newer iOS gives apps only the device type, and one that announces itself was found by name already
+    let nameless = r#"{"app":"LensLink","protocol":1,"kind":"camera"}"#.to_string();
+    let works = [
+        ("Emma's iPhone", true, says("iPhone")),
+        ("Emma's iPhone", false, says("iPhone")),
+        ("Emma's iPhone", false, says("iPad (2)")),
+        ("Emma's iPhone", false, nameless),
+        ("Emma's iPhone", false, says("Emma's  iPhone")),
+        ("Emma's iPhone (2)", false, says("Emma's iPhone")),
+        ("Emma's iPhone", true, says("Renamed")),
+        ("", false, says("Bob's iPhone")),
+    ];
+    // Each fallback waits out the search, so they go side by side
+    std::thread::scope(|scope| {
+        for (announced, announcing, hello) in &works {
+            scope.spawn(move || assert_eq!(opened(announced, *announcing, hello), (Ok(()), String::new()), "{announced} {announcing} {hello}"));
+        }
+    });
 }
 
 #[test]

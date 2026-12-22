@@ -147,10 +147,18 @@ fn config(value: &Value) -> Result<Message, String> {
 /// The open error for another phone at the address of the one that was added.
 pub(super) const OTHER_PHONE: &str = "another phone answered at the last known address";
 
-/// Whether the phone called `name` can be the one added as `announced`, which Bonjour numbers when it's taken and cuts after 63 bytes.
-pub(super) fn same_phone(announced: &str, name: &str) -> bool {
-    let unnumbered = announced.strip_suffix(')').and_then(|a| a.rsplit_once(" (")).filter(|(_, n)| n.parse::<u32>().is_ok()).map(|(base, _)| base);
-    [Some(announced), unnumbered].into_iter().flatten().any(|a| a == name || a.len() > 50 && name.starts_with(a))
+/// A name without the number Bonjour adds when it's taken ("iPhone (2)").
+fn unnumbered(name: &str) -> &str {
+    name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).filter(|(_, n)| n.parse::<u32>().is_ok()).map_or(name, |(base, _)| base)
+}
+
+/// Whether the phone that calls itself `name` is another one than was added as `announced`. A device type or no name tells nothing.
+pub(super) fn other_phone(announced: &str, name: &str) -> bool {
+    if matches!(unnumbered(name), "" | "iPhone" | "iPad" | "iPod touch") {
+        return false;
+    }
+    // Bonjour cuts a name after 63 bytes
+    ![announced, unnumbered(announced)].into_iter().any(|a| a == name || a.len() > 50 && name.starts_with(a))
 }
 
 /// The open error for a codec or colour mode that isn't H.264 SDR.

@@ -31,9 +31,9 @@ pub(super) struct LensLinkFeed {
 }
 
 impl LensLinkFeed {
-    /// `announced` is the name the phone was added by, "" for one added by its address.
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, announced: &str) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection(), announced).and_then(|mut feed| {
+    /// `expected` is the name the phone was added by, when only its last address led here.
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, expected: Option<&str>) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), expected).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -44,7 +44,7 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, announced: &str) -> Result<Self, String> {
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, expected: Option<&str>) -> Result<Self, String> {
         let mut feed = Self {
             socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, stated: None,
         };
@@ -60,7 +60,7 @@ impl LensLinkFeed {
                 received => received?,
             };
             match message {
-                Message::Hello { name, .. } if !announced.is_empty() && !protocol::same_phone(announced, &name) => return Err(protocol::OTHER_PHONE.into()),
+                Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
                 Message::Hello { standby, .. } => {
                     hello = true;
                     if standby {
