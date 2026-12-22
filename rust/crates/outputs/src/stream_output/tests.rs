@@ -1187,3 +1187,67 @@ fn a_preset_with_the_size_that_is_being_sent_makes_it_the_pick() {
     p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
     assert_eq!(resolutions(&host).len(), 1, "nothing goes back up to 4K");
 }
+
+/// The state of a source that runs its own format (LensLink), at (w, h) and `fps`.
+fn own_state(w: u32, h: u32, fps: u32) -> Value {
+    let list: Vec<Value> = [(1280, 720), (1920, 1080), (3840, 2160)].iter().map(|(w, h)| json!({"width": w, "height": h})).collect();
+    json!({"codecs": ["h264"], "codec": "h264", "own_format": true, "frame_rates": [30, 60], "stream_width": w, "stream_height": h, "stream_fps": fps,
+           "phone_quality": "maximum", "cameras": [{"id": "Main", "current": true, "supportedSizes": list}]})
+}
+
+fn own_phone(cfg: Value) -> (StreamOutputPlugin, FakeHost) {
+    let mut host = FakeHost::new();
+    host.focused = Some("lenslink:1".into());
+    let mut p = plugin();
+    p.set_config(&cfg).unwrap();
+    p.on_event(&mut host, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    p.on_stream_start(&mut host, &StreamInfo { source_id: "lenslink:1".into(), url: "lenslink://192.168.1.20:9979".into(), session: 1 });
+    (p, host)
+}
+
+fn controls(host: &FakeHost) -> Vec<&String> {
+    host.calls.iter().filter(|c| c.starts_with("phone_control")).collect()
+}
+
+#[test]
+fn a_source_with_its_own_format_is_sent_nothing_nobody_picked() {
+    let (mut p, mut host) = own_phone(json!({"fps": 30, "resolution": "1280 x 720"}));
+    // Before the source has said anything, what goes out isn't marked as picked, which the source goes by
+    p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_INITIAL.into() });
+    assert!(!controls(&host).iter().any(|c| c.contains("picked")));
+    host.calls.clear();
+    p.on_phone_state(&mut host, &own_state(1920, 1080, 60));
+    p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_INITIAL.into() });
+    assert!(controls(&host).is_empty(), "{:?}", controls(&host));
+    let props = p.props();
+    assert_eq!((&props["phone-only-hidden"], &props["own-format"], &props["phone-quality"]), (&json!(false), &json!(true), &json!(1)));
+    assert_eq!((&props["fps-items"], &props["fps-current"]), (&json!(["30 fps", "60 fps"]), &json!(1)));
+    assert_eq!(p.sizes.current(), Some((1920, 1080)));
+}
+
+#[test]
+fn what_is_picked_for_it_is_sent_saved_and_sent_again_only_where_it_differs() {
+    let (mut p, mut host) = own_phone(json!({}));
+    p.on_phone_state(&mut host, &own_state(1920, 1080, 30));
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "fps-picked".into(), args: vec![json!(1)] });
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "phone-quality-picked".into(), args: vec![json!(0)] });
+    assert!(p.run_action(&mut host, "stream.resolution", &json!({"op": "set", "option": "1280 x 720"})).is_some());
+    let sent = controls(&host);
+    assert_eq!(sent.len(), 3, "{sent:?}");
+    assert!(sent.iter().all(|c| c.contains("\"picked\":true")), "{sent:?}");
+    let saved = p.get_config();
+    assert_eq!((&saved["own_fps"], &saved["phone_quality"], &saved["own_resolution"]), (&json!(60), &json!("balanced"), &json!("1280 x 720")));
+    // The next stream of that phone: only what it isn't at already
+    let (mut p, mut host) = own_phone(saved);
+    p.on_phone_state(&mut host, &own_state(1280, 720, 30));
+    let sent = controls(&host);
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert!(!sent.iter().any(|c| c.contains("resolution")), "{sent:?}");
+    // A format changed on the phone is shown and left there
+    host.calls.clear();
+    p.on_phone_state(&mut host, &own_state(3840, 2160, 30));
+    assert!(controls(&host).is_empty() && p.sizes.current() == Some((3840, 2160)));
+    // Another source forgets all of it
+    p.on_event(&mut host, &Event::DeviceChanged { source_id: "phone-a".into() });
+    assert_eq!(p.props()["own-format"], false);
+}
