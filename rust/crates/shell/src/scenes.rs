@@ -1,6 +1,7 @@
 //! The window in each scene state, drawn offscreen (offscreen.rs). Each scene gets a fresh
 //! settings file in a scratch folder, like translation_scenes.use_scratch_profile.
 
+use crate::controls::Control;
 use crate::window;
 use serde_json::{json, Value};
 use slint::ComponentHandle;
@@ -126,6 +127,11 @@ fn scratch(scene: &str) -> std::path::PathBuf {
 /// Builds scenes and writes out/<scale>x/<id>.png for each scale; (pictures written, "<scale>x
 /// <id>: why" for the ones that failed).
 pub fn render(scenes: &[Scene], scales: &[f32], out: &Path) -> Result<(usize, Vec<String>), String> {
+    render_with(scenes, scales, out, false)
+}
+
+/// render(), and with `controls` an <id>.json next to each picture that says where its controls are (controls.rs).
+pub fn render_with(scenes: &[Scene], scales: &[f32], out: &Path, controls: bool) -> Result<(usize, Vec<String>), String> {
     if !crate::offscreen::install() {
         return Err("a window system was already set up".into());
     }
@@ -135,7 +141,8 @@ pub fn render(scenes: &[Scene], scales: &[f32], out: &Path) -> Result<(usize, Ve
         std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         for (n, scene) in scenes.iter().enumerate() {
             match render_one(scene, scale) {
-                Ok(picture) => match picture.save_png(&folder.join(format!("{}.png", scene.id))) {
+                Ok((cut, found)) => match cut.picture.save_png(&folder.join(format!("{}.png", scene.id)))
+                    .and_then(|()| if controls { save_controls(&cut, &found, scale, &folder.join(format!("{}.json", scene.id))) } else { Ok(()) }) {
                     Ok(()) => written += 1,
                     Err(e) => failed.push(format!("{scale}x {}: {e}", scene.id)),
                 },
@@ -148,7 +155,19 @@ pub fn render(scenes: &[Scene], scales: &[f32], out: &Path) -> Result<(usize, Ve
     Ok((written, failed))
 }
 
-fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, String> {
+/// The controls in a picture, from its own top left in logical pixels.
+fn save_controls(cut: &Cut, found: &[Control], scale: f32, path: &Path) -> Result<(), String> {
+    let (left, top) = (cut.left as f32 / scale, cut.top as f32 / scale);
+    let (width, height) = (cut.picture.width as f32 / scale, cut.picture.height as f32 / scale);
+    let moved: Vec<Value> = found.iter().map(|c| Control { x: c.x - left, y: c.y - top, ..c.clone() })
+        .filter(|c| (0.0..width).contains(&(c.x + c.width / 2.0)) && (0.0..height).contains(&(c.y + c.height / 2.0)))
+        .map(|c| c.json()).collect();
+    let all = json!({"language": telescope_core::i18n::language(), "scale": scale, "size": [width, height], "controls": moved});
+    std::fs::write(path, serde_json::to_vec_pretty(&all).unwrap_or_default()).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// A scene's window once it has settled in its state, what of it to draw, and the size asked for.
+pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page, (f32, f32)), String> {
     let setup = (scene.build)();
     let dir = scratch(&scene.id);
     let path = dir.join(telescope_core::config::CONFIG_FILENAME);
@@ -184,18 +203,38 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
         then(&w);
         settle(&w);
     }
-    let picture = match &setup.page {
-        Page::Window => grown(&w, setup.width, setup.height, scale),
-        Page::WindowTop => crate::offscreen::draw(w.ui.window(), setup.width, setup.height, scale),
+    Ok((w, setup.page, (setup.width, setup.height)))
+}
+
+/// What a scene is drawn as, and where its top left is in the window it was cut out of, in pixels.
+struct Cut {
+    picture: crate::offscreen::Picture,
+    left: u32,
+    top: u32,
+}
+
+impl From<crate::offscreen::Picture> for Cut {
+    fn from(picture: crate::offscreen::Picture) -> Self {
+        Self { picture, left: 0, top: 0 }
+    }
+}
+
+fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> {
+    let (w, page, (width, height)) = built(scene)?;
+    // The controls of a window other than the main one, read before it closes
+    let mut elsewhere = None;
+    let picture = match &page {
+        Page::Window => grown(&w, width, height, scale).map(Cut::from),
+        Page::WindowTop => crate::offscreen::draw(w.ui.window(), width, height, scale).map(Cut::from),
         Page::Card { plugin } => {
             if !w.only_card(plugin) {
                 return Err(format!("{plugin} has no card"));
             }
             settle(&w);
             // One column at this width; the column keeps room for its scrollbar, so widen the window by what the card lacks
-            grown(&w, setup.width, setup.height, scale).ok_or("nothing drawn")?;
-            let lack = w.card_rect(plugin).map_or(0.0, |(_, _, cw, _)| setup.width - 2.0 * CARD_MARGIN - cw);
-            grown(&w, setup.width + lack, setup.height, scale).and_then(|p| {
+            grown(&w, width, height, scale).ok_or("nothing drawn")?;
+            let lack = w.card_rect(plugin).map_or(0.0, |(_, _, cw, _)| width - 2.0 * CARD_MARGIN - cw);
+            grown(&w, width + lack, height, scale).and_then(|p| {
                 let (x, y, cw, ch) = w.card_rect(plugin)?;
                 let m = CARD_MARGIN;
                 crop(&p, (x - m) * scale, (y - m) * scale, (cw + 2.0 * m) * scale, (ch + 2.0 * m) * scale)
@@ -217,15 +256,17 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
                 }
                 settle(&w);
             }
-            crate::offscreen::draw(shown.window(), setup.width, setup.height, scale)
+            let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
+            elsewhere = Some(crate::controls::of(shown.window()));
+            picture
         }
-        Page::Dialog { frame, owner } => grown(&w, setup.width, setup.height, scale).and_then(|p| {
+        Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
             if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, owner, scale) }
         }),
         Page::ControlMenu { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::{PointerEventButton, WindowEvent};
-            let shown = grown(&w, setup.width, setup.height, scale).ok_or("nothing drawn")?;
+            let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
             let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
@@ -235,24 +276,24 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             w.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
             w.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
             settle(&w);
-            crate::offscreen::draw(w.ui.window(), setup.width, shown.height as f32 / scale, scale)
+            crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, position.x * scale, position.y * scale, size.0 * scale, size.1 * scale))
         }
         Page::Picker { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-            let shown = grown(&w, setup.width, setup.height, scale).ok_or("nothing drawn")?;
+            let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
             let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
                 .ok_or_else(|| format!("no picker called {label}"))?;
             control.invoke_accessible_default_action();
             crate::offscreen::skip(Duration::from_millis(400));
             settle(&w);
-            crate::offscreen::draw(w.ui.window(), setup.width, shown.height as f32 / scale, scale)
+            crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, 0.0, 0.0, size.0 * scale, size.1 * scale))
         }
         Page::ControlTip { label, from, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::WindowEvent;
-            let shown = grown(&w, setup.width, setup.height, scale).ok_or("nothing drawn")?;
+            let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
             let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
@@ -260,7 +301,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
             crate::offscreen::skip(Duration::from_millis(700));
             settle(&w);
-            crate::offscreen::draw(w.ui.window(), setup.width, shown.height as f32 / scale, scale)
+            crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, (at.x - from.0) * scale, (at.y - from.1) * scale, size.0 * scale, size.1 * scale))
         }
         Page::SettingsDialog { tab, call, then, frame, owner } => {
@@ -274,9 +315,10 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             }
             settle(&w);
             // The popup opens from a changed handler, which runs as the window draws
-            crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale);
-            let picture = crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale)
-                .and_then(|p| if frame.is_empty() { Some(p) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
+            crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
+                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
+            elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
         }
@@ -287,7 +329,8 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             let _ = settings.ui.set_property("query", typed.clone());
             let _ = settings.ui.invoke("query-changed", &[typed]);
             settle(&w);
-            let picture = crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale);
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
+            elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
         }
@@ -297,14 +340,16 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             let settings = crate::settings::current().ok_or("no settings window")?;
             let _ = settings.ui.invoke("focus-search", &[]);
             settle(&w);
-            let picture = crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale);
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
+            elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
         }
     };
+    let controls = elsewhere.unwrap_or_else(|| crate::controls::of(w.ui.window()));
     w.shut_down();
     window::forget();
-    picture.ok_or_else(|| "nothing drawn".into())
+    picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())
 }
 
 /// The window as it is a moment into a stream (for the site's clips): the start button says Stop, the status bar says Live with a frame rate and throughput.
@@ -322,7 +367,7 @@ pub fn hold_still(w: &std::rc::Rc<window::Window>) {
     let _ = w.ui.set_global_property("Motion", "off", slint_interpreter::Value::Bool(true));
 }
 
-fn settle(w: &std::rc::Rc<window::Window>) {
+pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
     let (start, mut quiet) = (Instant::now(), Instant::now());
     while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < Duration::from_millis(150) {
         if crate::offscreen::pump() {
@@ -372,7 +417,7 @@ impl Plugin for StandIn {
 }
 
 /// The part of picture the last open element of type frame covers, in a dialog centred on the window (WindowBox).
-fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<crate::offscreen::Picture> {
+fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
     let size = found.size();
@@ -382,7 +427,7 @@ fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::o
 }
 
 /// The part of picture the last open element of type frame covers, in a popup opened by an element of type owner.
-fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<crate::offscreen::Picture> {
+fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
     let at = ElementHandle::find_by_element_type_name(ui, owner).next()?.absolute_position();
@@ -393,7 +438,7 @@ fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen
 }
 
 /// The part of picture in this rectangle, in its pixels (clamped to the picture).
-fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> Option<crate::offscreen::Picture> {
+fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> Option<Cut> {
     let px = |v: f32| v.round().max(0.0) as u32;
     let (x, y) = (px(x).min(picture.width), px(y).min(picture.height));
     let (width, height) = (px(w).min(picture.width - x), px(h).min(picture.height - y));
@@ -402,7 +447,7 @@ fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> 
         let start = ((row * picture.width + x) * 4) as usize;
         rgba.extend_from_slice(&picture.rgba[start..start + (width * 4) as usize]);
     }
-    Some(crate::offscreen::Picture { width, height, rgba })
+    Some(Cut { picture: crate::offscreen::Picture { width, height, rgba }, left: x, top: y })
 }
 
 /// text_fit._grow_to_content: the window at width, as tall as its columns need (height at least).

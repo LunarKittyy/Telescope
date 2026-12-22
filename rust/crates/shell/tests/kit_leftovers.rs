@@ -1,6 +1,6 @@
 // The kit follow-up after round 2: Segmented that fits, Status that explains itself when cut, the lens row that reflows, the Peek that fades between
 // drawings, LinkText on the same line as other words, SwitchRow's word, ChoiceField's width. KIT2_SHOTS=dir also writes pictures.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

@@ -1,5 +1,5 @@
 // What a stream's phone offers plugins through the window: its sensors and its photos, and a camera's own photos.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, FakeSource, Listener, Picker, Rig};
 use serde_json::{json, Value};

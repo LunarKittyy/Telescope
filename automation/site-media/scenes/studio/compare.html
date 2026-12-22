@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>What changed</title>
+<style>
+:root { color-scheme: dark; --ground: #191a1c; --raise: #2b2c2f; --ink: #ececee; --quiet: #a9abb1; --mark: #ffb000; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--ground); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; box-shadow: 0 1px 12px rgba(0,0,0,0.4); }
+h1 { font-size: 19px; margin: 0 auto 0 0; font-weight: 600; }
+h1 small { display: block; font-weight: 400; font-size: 13px; color: var(--quiet); }
+input[type=search], select { height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raise); color: var(--ink); font: inherit; }
+label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+main { padding: 8px 24px 80px; }
+section { padding: 28px 0 20px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+h2 span { font-weight: 400; color: var(--quiet); margin-left: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+figure { margin: 0; min-width: 0; }
+figcaption { color: var(--quiet); font-size: 13px; margin-bottom: 6px; }
+.shot { position: relative; width: fit-content; max-width: 100%; }
+.shot img { display: block; max-width: 100%; height: auto; }
+.shot i { position: absolute; outline: 2px solid var(--mark); outline-offset: 1px; border-radius: 2px; pointer-events: none; }
+.plain .shot i { display: none; }
+.none { color: var(--quiet); padding: 40px 0; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+@media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="count"></span><small id="builds"></small></h1>
+  <input type="search" id="q" placeholder="Find a screen" aria-label="Find a screen">
+  <select id="run" aria-label="Language and look"></select>
+  <label><input type="checkbox" id="marks" checked> Mark differences</label>
+</header>
+<main id="list"></main>
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, more);
+$("count").textContent = D.changed.length ? `${D.changed.length} of ${D.total} pictures changed` : `Nothing changed in ${D.total} pictures`;
+$("builds").textContent = `${D.titles.before} to ${D.titles.after}${D.width ? `, windows ${D.width} px wide` : ""}${D.failed.length ? `, ${D.failed.length} couldn't be drawn` : ""}`;
+$("run").append(new Option("All languages and looks", ""), ...D.runs.map(r => new Option(`${r.replace("-", ", ")} (${D.changed.filter(c => c.group === r).length})`, r)));
+function shot(title, side, boxes) {
+  const f = make("figure");
+  f.append(make("figcaption", side ? title : `${title}: not there`));
+  if (!side) return f;
+  const [src, w, h] = side, box = make("div", undefined, { className: "shot" });
+  box.append(make("img", undefined, { src, width: w, height: h, loading: "lazy", alt: title }));
+  for (const [x, y, bw, bh] of boxes) {
+    if (x >= w || y >= h) continue;
+    const i = make("i");
+    Object.assign(i.style, { left: `${x / w * 100}%`, top: `${y / h * 100}%`, width: `${Math.min(bw, w - x) / w * 100}%`, height: `${Math.min(bh, h - y) / h * 100}%` });
+    box.append(i);
+  }
+  f.append(box);
+  return f;
+}
+function list() {
+  const q = $("q").value.trim().toLowerCase(), run = $("run").value;
+  const found = D.changed.filter(c => (!run || c.group === run) && c.id.toLowerCase().includes(q));
+  $("list").replaceChildren(...found.map(c => {
+    const s = make("section"), h = make("h2", c.id), pair = make("div", undefined, { className: "pair" });
+    const share = c.share * 100;
+    h.append(make("span", `${c.group.replace("-", ", ")}${!c.before ? ", new" : !c.after ? ", gone" : `, ${share < 0.1 ? "under 0.1" : share.toFixed(1)}% of the picture`}`));
+    pair.append(shot("Before", c.before, c.boxes), shot("After", c.after, c.boxes));
+    s.append(h, pair);
+    return s;
+  }));
+  if (!found.length) $("list").append(make("p", D.changed.length ? "No changed screen matches." : "Both builds draw every screen the same.", { className: "none" }));
+}
+$("q").oninput = $("run").onchange = list;
+$("marks").onchange = () => document.body.classList.toggle("plain", !$("marks").checked);
+list();
+</script>
+</body>
+</html>

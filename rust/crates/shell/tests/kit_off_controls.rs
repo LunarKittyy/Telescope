@@ -1,6 +1,6 @@
 // Controls that go off or fold away while they hold the focus or an open list take no more keys or presses. Driven through the offscreen backend on a clock
 // the test moves itself: nothing reaches the desktop.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::platform::{Key, WindowEvent};

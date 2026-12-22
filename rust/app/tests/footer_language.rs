@@ -1,5 +1,5 @@
 // The footer takes a running stream's camera and size from the facts, whatever the language and the camera's name.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use std::path::Path;

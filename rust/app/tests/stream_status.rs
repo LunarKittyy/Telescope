@@ -1,5 +1,5 @@
 // What the footer says about a running stream: a size on its way, frames arriving slowly, and whose fault that is.
-mod rig;
+use crate::rig;
 
 use rig::{FakeSource, Listener, Rig};
 use serde_json::json;

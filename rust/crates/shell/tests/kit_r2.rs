@@ -1,6 +1,6 @@
 // The kit additions of round 2: Status, ListRow, DialogButtons, Button.reserve, the Card's reset, active and header-only look,
 // the gridded PictureSegmented, SwitchRow's problem mark and Unfolding.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::platform::{Key, WindowEvent};

@@ -4,6 +4,8 @@ description = "Plugins people add: Lua scripts, GPU shaders and .slint cards, be
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+# tests/all.rs builds every test file into one program
+autotests = false
 
 [dependencies]
 telescope-core.workspace = true
@@ -22,6 +24,9 @@ unicode-normalization = "0.1"
 libc.workspace = true
 # User and group lookups into buffers of their own
 nix = { workspace = true, features = ["user"] }
+
+[[test]]
+name = "all"
 
 [lints]
 workspace = true

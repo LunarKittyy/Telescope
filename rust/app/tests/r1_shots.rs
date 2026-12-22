@@ -1,5 +1,5 @@
 // Pictures of what round 1 changed, in both looks, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test r1_shots, each as NAME-new.png and NAME-classic.png at 2x.
+// CARD_SHOTS=dir cargo nextest run -p telescope-app r1_shots::, each as NAME-new.png and NAME-classic.png at 2x.
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::platform::{PointerEventButton, WindowEvent};

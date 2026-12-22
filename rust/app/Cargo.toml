@@ -4,6 +4,8 @@ description = "telescope-rs: wires every crate together into the desktop app"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+# tests/all.rs builds every test file into one program
+autotests = false
 
 [[bin]]
 name = "telescope-rs"
@@ -55,6 +57,9 @@ i-slint-core = "=1.18.1"
 slint-interpreter.workspace = true
 slint.workspace = true
 telescope-ui-kit.workspace = true
+
+[[test]]
+name = "all"
 
 [lints]
 workspace = true

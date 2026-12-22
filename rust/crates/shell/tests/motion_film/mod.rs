@@ -1,4 +1,4 @@
-// Filmstrips and curves of the kit's motions, for looking at the feel: MOTION_SHOTS=dir cargo nextest run -p telescope-shell --test kit_motion_film
+// Filmstrips and curves of the kit's motions, for looking at the feel: MOTION_SHOTS=dir cargo nextest run -p telescope-shell kit_motion_film::
 // With the variable unset every test here passes without drawing anything.
 #![allow(dead_code)]
 use slint::platform::{PointerEventButton, WindowEvent};

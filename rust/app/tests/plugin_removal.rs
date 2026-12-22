@@ -1,6 +1,6 @@
 // Plugins really are plugins: the window starts, streams and quits with any one of them left
 // out, Connection aside. Every built-in plugin as main.rs lists them, with what reaches this computer stood in for.
-mod rig;
+use crate::rig;
 
 use i_slint_backend_testing::ElementHandle;
 use serde_json::Value;
