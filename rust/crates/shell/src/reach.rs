@@ -252,6 +252,11 @@ impl Reach {
         reach
     }
 
+    /// The folders everything readable is in: the kit's and each plugin's.
+    pub fn folders(&self) -> std::collections::BTreeSet<PathBuf> {
+        self.allowed.borrow().values().cloned().chain([self.kit.clone()]).collect()
+    }
+
     pub fn in_kit(&self, path: &Path) -> bool {
         normalise(path).starts_with(&self.kit)
     }

@@ -414,6 +414,9 @@ msgstr "Outro app no celular está usando a câmera"
 msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
 msgstr ""
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Outro programa está deixando a placa de vídeo ocupada."
 
@@ -881,6 +884,13 @@ msgstr "Ordem dos cartões"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Cruz central"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Mude o nome desta fonte."
@@ -1590,6 +1600,9 @@ msgstr "Decodificação"
 msgid "Decoding on the processor"
 msgstr "Decodificação no processador"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Diminuir em"
 
@@ -1905,11 +1918,17 @@ msgstr "Primeiro digite um endereço que comece com http:// ou https://."
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Digite o endereço e o código de seis dígitos que o celular mostra."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Digite o endereço da câmera, como rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Digite o endereço IP do iPhone, como 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Uniforme"
@@ -2427,6 +2446,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Aceleração de hardware"
@@ -3316,6 +3341,9 @@ msgstr "Deixa a imagem mais ou menos colorida."
 msgid "Make the picture warmer or cooler."
 msgstr "Deixa a imagem mais quente ou mais fria."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Destaca a escrita na folha."
 
@@ -3692,6 +3720,9 @@ msgstr "Nenhum plugin corresponde a “{text}”."
 msgid "No shortcuts yet"
 msgstr "Nenhum atalho ainda"
 
+msgid "No sound is coming from the stream"
+msgstr ""
+
 msgid "No source yet"
 msgstr "Nenhuma fonte ainda"
 
@@ -3978,6 +4009,9 @@ msgstr "Download único necessário (cerca de {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Download único necessário (cerca de {mb} MB). Até lá, o recorte normal é usado."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "No processador deste computador, só o Recorte de alta qualidade funciona."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Apenas um celular pode desligar a câmera e continuar transmitindo o microfone."
 
@@ -4148,6 +4182,9 @@ msgstr "Parear"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Parear um celular para a Depuração por Wi-Fi"
+
+msgid "Pair it again with Add a source"
+msgstr "Pareie de novo usando Adicionar fonte"
 
 msgid "Pair over Wi-Fi"
 msgstr "Parear via Wi-Fi"
@@ -4515,6 +4552,9 @@ msgstr "Plugins…"
 msgid "Point focus"
 msgstr "Foco em um ponto"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "Destacar janela"
 
@@ -4690,8 +4730,8 @@ msgstr "Endereço RTSP"
 msgid "RTSP camera"
 msgstr "Câmera RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT ou RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Raio"
@@ -5273,8 +5313,8 @@ msgstr "O Secure Boot ainda não confia na chave com que o v4l2loopback é assin
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "O Secure Boot ainda não confia na chave com que o v4l2loopback é assinado. Execute isto, crie uma senha, reinicie e escolha Enroll MOK na tela azul."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "O Secure Boot só carrega módulos assinados, e o v4l2loopback não está assinado. Ative a assinatura de módulos para o DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "O Secure Boot só carrega módulos do kernel assinados, e este v4l2loopback não está assinado. O guia tem os passos para assiná-lo."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Veja números sobre a transmissão enquanto ela roda: quadros recebidos e enviados, quadros perdidos e o motivo, o link e a taxa de bits, quanto tempo cada etapa leva e o que o app usa."
@@ -6270,6 +6310,9 @@ msgstr "Saída da transmissão"
 msgid "Stream reconnected"
 msgstr "Transmissão reconectada"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Transmissão"
 
@@ -6457,14 +6500,14 @@ msgstr "Aba"
 msgid "Tailscale link"
 msgstr ""
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Receba vídeo H.264 de um app ou câmera por RTSP, SRT ou RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Tire uma rajada de fotos quando algo se mexer nas zonas que você desenhar, para animais selvagens e tudo que aparecer quando ninguém está olhando."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Tira uma foto no celular com as configurações abaixo."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Tire fotos em qualidade máxima no celular ou em uma DSLR, incluindo RAW se a câmera for compatível."
@@ -6501,6 +6544,9 @@ msgstr "Tire esta fonte da sua lista."
 
 msgid "Take this stream out of the picture."
 msgstr "Tire esta transmissão da imagem."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Pega o valor mais brilhante de um quadro a cada poucos segundos, o que desenha as estrelas como linhas."
@@ -6856,6 +6902,10 @@ msgstr "Requisição de teste bem-sucedida."
 msgid "Text size"
 msgstr "Tamanho do texto"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Essa não é uma pasta na pasta de plugins."
 
@@ -6958,6 +7008,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "O navegador avisa que a conexão não é privada porque o certificado é do próprio computador. No iPhone, toque em Mostrar Detalhes e depois em visitar este site. No Chrome, toque em Avançado e depois em Continuar."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "A câmera não consegue fornecer H.264 em {size} neste celular"
 
@@ -6975,6 +7029,9 @@ msgstr "A câmera não voltou a ligar"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "A câmera não voltou a ligar. Outro app pode estar usando a câmera."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "A câmera já está tirando uma foto."
@@ -6999,6 +7056,9 @@ msgstr "A câmera demorou demais para tirar a foto. A foto será salva e você r
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "A câmera recusou o nome de usuário ou a senha. Confira os dados no endereço da transmissão."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "O modo da câmera não permite essa configuração."
@@ -7167,6 +7227,9 @@ msgstr "O nível funciona com as câmeras do próprio celular, não com uma exte
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "A iluminação está mista ou colorida. O balanço de branco não foi alterado."
+
+msgid "The microphone stopped."
+msgstr ""
 
 #, python-brace-format
 msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
@@ -7338,9 +7401,6 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "O microfone do celular está em uso"
 
-msgid "The phone's microphone stopped."
-msgstr "O microfone do celular parou."
-
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "A foto chegou com atraso. Salvo {name}"
@@ -7421,6 +7481,9 @@ msgstr "O processador"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "O processador está decodificando por um tempo porque a placa de vídeo estava lenta demais. Depois, a placa ganha outra chance."
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "A resolução e o FPS já estão no mínimo."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "O resultado pode oscilar com a câmera no automático."
@@ -7695,6 +7758,9 @@ msgstr "Este ambiente de desktop não oferece atalhos globais para apps ({why}).
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Este ambiente de desktop não oferece atalhos globais para apps."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Este recurso não funciona no processador deste computador."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Este arquivo não contém o adb.exe."
 
@@ -7933,14 +7999,23 @@ msgstr "Tente o Dinâmico ou uma qualidade menor."
 msgid "Try Light or lower quality."
 msgstr "Tente o Leve ou uma qualidade menor."
 
+msgid "Try a lower FPS."
+msgstr "Tente um FPS menor."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Tente uma resolução ou FPS menor."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Tente uma resolução ou taxa de quadros menor no cartão Câmera do navegador."
 
+msgid "Try a lower resolution."
+msgstr "Tente uma resolução menor."
+
 msgid "Try again"
 msgstr "Tentar novamente"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Tente outra proporção de tela com resoluções menores."
 
 msgid "Try lower quality."
 msgstr "Tente uma qualidade menor."
@@ -8263,6 +8338,10 @@ msgstr "Usa o microfone do celular neste computador."
 
 msgid "Use the size I picked"
 msgstr "Usar o tamanho que escolhi"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Usar zoom"
@@ -9940,6 +10019,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "O {phone} foi desconectado. Conecte de novo e tente outra vez."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "Não encontramos {phone} na rede. Abra o LensLink no iPhone. Se você renomeou o iPhone, adicione-o de novo."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "A bateria do {phone} está em {level} %"
 
@@ -11351,6 +11434,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "O RNNoise não está disponível nesta cópia do Telescope. Reinstale o Telescope para recuperá-lo."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT ou RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Recompilar"
 
@@ -11441,6 +11527,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "O Secure Boot só carrega módulos assinados, e este v4l2loopback não é assinado. Ative a assinatura de módulos para o DKMS; veja Secure Boot na documentação."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "O Secure Boot só carrega módulos assinados, e o v4l2loopback não está assinado. Ative a assinatura de módulos para o DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Enviar notas"
@@ -11710,6 +11799,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Ativar um destes baixa cerca de {mb} MB primeiro, uma única vez para todos eles."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Receba vídeo H.264 de um app ou câmera por RTSP, SRT ou RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Tirar uma foto no celular com as configurações abaixo"
@@ -12013,6 +12105,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "O microfone do celular precisa do VB-Audio Virtual Cable no Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "O microfone do celular parou."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "A foto foi interrompida por uma alteração na câmera."

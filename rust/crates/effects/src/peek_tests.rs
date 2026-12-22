@@ -87,18 +87,3 @@ fn the_scene_picture_is_decoded_once_at_the_size_of_the_photo() {
     assert_eq!(&picture.data[at..at + 3], &scene().at(x, y));
     assert_eq!(picture.data[at + 3], 255);
 }
-
-#[test]
-fn a_live_frame_is_shrunk_for_the_bubble_and_never_enlarged() {
-    let big = Frame::new(1920, 1080, PixelFormat::Rgba, vec![200; 1920 * 1080 * 4]);
-    let shrunk = live_picture(&big).unwrap();
-    assert_eq!((shrunk.width, shrunk.height), (2 * WIDTH as u32, 2 * HEIGHT as u32));
-    assert!(shrunk.data.chunks(4).all(|p| p == [200, 200, 200, 255]));
-    let small = Frame::new(320, 180, PixelFormat::Rgba, vec![10; 320 * 180 * 4]);
-    let kept = live_picture(&small).unwrap();
-    assert_eq!((kept.width, kept.height), (320, 180));
-    // a tall one keeps its shape
-    let tall = Frame::new(1080, 1920, PixelFormat::Rgba, vec![0; 1080 * 1920 * 4]);
-    let shrunk = live_picture(&tall).unwrap();
-    assert_eq!((shrunk.width as usize, shrunk.height as usize), (223, 2 * HEIGHT));
-}

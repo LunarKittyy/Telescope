@@ -723,7 +723,7 @@ impl UpdatesPlugin {
         }
         if result.relaunch.is_empty() {
             // The setup, started as admin, restarts Telescope itself once it has replaced the files
-            host.quit_app();
+            host.quit_app(&self.quit_reason());
             return;
         }
         if in_use(host) {
@@ -746,6 +746,10 @@ impl UpdatesPlugin {
         self.refresh(host);
     }
 
+    fn quit_reason(&self) -> String {
+        format!("Restarting to finish the update to build {}", self.install_build)
+    }
+
     fn restart_into(&mut self, host: &mut dyn Host, argv: &[String]) {
         if let Err(e) = self.backend.relaunch(argv) {
             // The new version is in place; staying open beats quitting with nothing to replace us
@@ -759,7 +763,7 @@ impl UpdatesPlugin {
             // The installed copy is starting now
             self.backend.started_elsewhere(self.install_build);
         }
-        host.quit_app();
+        host.quit_app(&self.quit_reason());
     }
 }
 
@@ -910,6 +914,14 @@ mod tests {
     use std::collections::BTreeMap;
     use telescope_core::testing::FakeHost;
 
+    #[test]
+    fn default_channel_follows_the_build() {
+        assert_eq!(UpdatesPlugin::default_channel_for("nightly"), "nightly");
+        assert_eq!(UpdatesPlugin::default_channel_for("dev"), "stable");
+        assert_eq!(UpdatesPlugin::default_channel_for("stable"), "stable");
+        assert_eq!(crate::version::channel(), "dev");
+    }
+
     fn asset(name: &str) -> Asset {
         Asset { name: name.into(), url: "https://x".into(), sha256: "a".repeat(64), size: 10 }
     }
@@ -1052,7 +1064,7 @@ mod tests {
     }
 
     fn quits(host: &FakeHost) -> usize {
-        host.calls.iter().filter(|c| *c == "quit_app").count()
+        host.calls.iter().filter(|c| c.starts_with("quit_app")).count()
     }
 
     #[test]
@@ -1200,6 +1212,7 @@ mod tests {
         assert!(fake.asked_for.lock().unwrap().is_empty(), "nothing was swapped in place");
         // The setup restarts Telescope itself
         assert_eq!(quits(&host), 1);
+        assert!(host.calls.contains(&"quit_app Restarting to finish the update to build 200".to_string()), "the log says what for");
         assert!(fake.relaunched.lock().unwrap().is_empty());
     }
 

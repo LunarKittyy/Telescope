@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Rust packages' smoke check: what's in them, what the updater needs, and that the program in them starts and knows its own stamp.
+"""The Rust packages' smoke check: what's in them, what the updater needs, and that the program in them starts, knows its own stamp and opens its first window without compiling it.
 Tests run from the source tree, so only this notices something the package left out.
 
 Usage: check_package.py [--version 4.2.0 --build 123 --channel nightly] [--no-run] <folder, .tar.gz, .zip or .AppImage>...
@@ -11,6 +11,7 @@ import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -19,26 +20,28 @@ import zipfile
 from pathlib import Path
 
 
+# A fresh start's windows, made by the packaging scripts with the program's own save-windows
+SAVED_WINDOWS = ("ui-kit/compiled/window.slint.saved", "ui-kit/compiled/settings.slint.saved", "ui-kit/compiled/popout.slint.saved")
 # The Python updater turns a Linux tarball without main.py and telescope/ away (telescope/updates.py's install_linux)
-LINUX_FILES = ("start.sh", "main.py", "telescope/_build.py", "telescope-rs", "librnnoise.so", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "telescope.png",
+LINUX_FILES = (*SAVED_WINDOWS, "start.sh", "main.py", "telescope/_build.py", "telescope-rs", "librnnoise.so", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "telescope.png",
                "lib/fallback/libva.so.2", "lib/fallback/libva-drm.so.2", "lib/fallback/libdrm.so.2", "lib/fallback-fonts/libfontconfig.so.1",
                "lib/fallback-fonts/libfreetype.so.6", "lib/fallback-fonts/fonts.conf",
                "lib/gphoto2/libgphoto2.so.6", "lib/gphoto2/libgphoto2_port.so.12", "lib/gphoto2/camlibs/ptp2.so", "lib/gphoto2/iolibs/usb1.so")
 # What makes an AppImage one, and what the program needs at run time; the tarball's start.sh and Python files stay out of it
-APPIMAGE_FILES = ("AppRun", "telescope.desktop", "telescope.png", "telescope-rs", "librnnoise.so", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt",
+APPIMAGE_FILES = (*SAVED_WINDOWS, "AppRun", "telescope.desktop", "telescope.png", "telescope-rs", "librnnoise.so", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt",
                   "lib/fallback/libva.so.2", "lib/fallback/libva-drm.so.2", "lib/fallback/libdrm.so.2", "lib/fallback-fonts/libfontconfig.so.1",
                   "lib/fallback-fonts/libfreetype.so.6", "lib/fallback-fonts/fonts.conf",
                   "lib/gphoto2/libgphoto2.so.6", "lib/gphoto2/libgphoto2_port.so.12", "lib/gphoto2/camlibs/ptp2.so", "lib/gphoto2/iolibs/usb1.so")
 LINUX_LIBRARIES = ("lib/libavcodec.so.", "lib/libavformat.so.", "lib/libavutil.so.", "lib/libswresample.so.", "lib/libswscale.so.")
 # Python's windows updater wants the exe; check.ps1 and the rest of Telescope.iss want the other two folders
-WINDOWS_FILES = ("TelescopeDesktop.exe", "rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "virtualcamera/TelescopeCamera.dll",
+WINDOWS_FILES = (*SAVED_WINDOWS, "TelescopeDesktop.exe", "rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "virtualcamera/TelescopeCamera.dll",
                  "unitycapture/UnityCaptureFilter64.dll", "unitycapture/UnityCaptureFilter32.dll", "unitycapture/LICENSE")
 WINDOWS_LIBRARIES = ("avcodec-", "avformat-", "avutil-", "swresample-", "swscale-")
-# What the app asks FFmpeg for (media/src/ffmpeg.rs, opus.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
-DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"png", b"webp", b"bmp")
+# What the app asks FFmpeg for (media/src/ffmpeg.rs, sound.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
+DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"aac", b"pcm_mulaw", b"pcm_alaw", b"png", b"webp", b"bmp")
 HARDWARE = {"linux": (b"vaapi", b"cuda"), "win32": (b"d3d11va", b"cuda")}
 # What network streams need (media/src/netfeed.rs): the demuxers it names and the protocols under them
-DEMUXERS = (b"rtsp", b"mpegts", b"flv")
+DEMUXERS = (b"rtsp", b"mpegts", b"flv", b"aac")
 PROTOCOLS = ("tcp", "udp", "rtp", "rtmp", "srt")
 # FFmpeg's own dependency list adds this one (RTSP can tunnel over HTTP); the program only ever opens the ones it whitelists
 ALLOWED_EXTRA_PROTOCOLS = {"http"}
@@ -96,6 +99,13 @@ def check_libraries(name: str, folder: Path, names: set, prefixes: tuple):
         problems.append(f"{name}'s FFmpeg is {total // (1024 * 1024)} MB, which is no decoder-only build")
 
 
+def check_surface_export(name: str, folder: Path):
+    """Without libdrm FFmpeg leaves this call out and every decoded picture is copied through memory, which nothing else notices."""
+    avutil = first_match(name, folder / "lib", "libavutil.so.*")
+    if avutil and b"vaExportSurfaceHandle" not in avutil.read_bytes():
+        problems.append(f"{name}'s FFmpeg can't leave decoded pictures on the card, build it with --enable-libdrm")
+
+
 def check_ffmpeg_holds(name: str, libraries: list):
     """Loads the libraries in order, avutil, avcodec and avformat last, and asks them what the app will."""
     loaded = [ctypes.CDLL(str(path)) for path in libraries]
@@ -146,6 +156,28 @@ def run_info(program: Path, env=None, flags=()) -> dict:
     return json.loads(result.stdout)
 
 
+def check_first_start(name: str, command: list):
+    """Starts the program as on a new computer. Every window has to come from the files in the package: compiling them takes seconds on a slow laptop."""
+    with tempfile.TemporaryDirectory(prefix="telescope-first-start-", ignore_cleanup_errors=True) as work:
+        # In another language than the files, which hold English
+        env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de")
+        if sys.platform == "linux":
+            env.update(HOME=work, XDG_CONFIG_HOME=work + "/config", XDG_DATA_HOME=work + "/data", XDG_CACHE_HOME=work + "/cache")
+            if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
+                if not shutil.which("xvfb-run"):
+                    problems.append(f"{name} can't be started without a screen: install xvfb")
+                    return
+                command = ["xvfb-run", "-a", *command]
+        # Settings and the pop-out are looked up three seconds into the start
+        result = subprocess.run([*command, "--quit-after", "8"], capture_output=True, text=True, errors="replace", timeout=180, env=env)
+        logs = "".join(p.read_text(encoding="utf-8", errors="replace") for p in Path(work).rglob("telescope.log"))
+    compiled = re.findall(r"(\S+) was compiled", logs)
+    if compiled:
+        problems.append(f"{name}'s first start compiles {', '.join(compiled)}: what's in ui-kit/compiled isn't what a fresh start opens")
+    elif "window.slint was read" not in logs:
+        problems.append(f"{name} opened no window on its first start (exit {result.returncode}): {result.stderr.strip()[-1500:] or logs[-1500:]}")
+
+
 def first_match(name: str, folder: Path, pattern: str):
     """The first file in the folder like the pattern, or None with a problem noted."""
     found = next(iter(sorted(folder.glob(pattern))), None)
@@ -158,6 +190,7 @@ def check_linux(name: str, folder: Path, args):
     names = files_in(folder)
     check_common(name, folder, names, LINUX_FILES)
     check_libraries(name, folder, names, LINUX_LIBRARIES)
+    check_surface_export(name, folder)
     stamp = build_py_stamp(folder)
     check_stamp(f"{name}'s _build.py", stamp, args)
     if args.no_run or sys.platform != "linux":
@@ -171,6 +204,7 @@ def check_linux(name: str, folder: Path, args):
     # Through start.sh, as the app's entries and the updater do: it's also what finds lib/fallback on a system without libva
     if run_info(folder / "start.sh") != stamp:
         problems.append(f"{name}'s program and _build.py disagree")
+    check_first_start(name, [str((folder / "start.sh").resolve())])
     lib = folder.resolve() / "lib"
     # The system's libva when it has one, as start.sh does
     va = [lib / "fallback" / f for f in ("libdrm.so.2", "libva.so.2", "libva-drm.so.2")] if "not found" in linked else []
@@ -213,6 +247,7 @@ def check_appimage(image: Path, args):
         names = files_in(folder)
         check_common(name, folder, names, APPIMAGE_FILES)
         check_libraries(name, folder, names, LINUX_LIBRARIES)
+        check_surface_export(name, folder)
         for entry in ("AppRun", "telescope-rs"):
             if not os.access(folder / entry, os.X_OK):
                 problems.append(f"{name}'s {entry} can't run")
@@ -229,6 +264,7 @@ def check_appimage(image: Path, args):
             if not re.search(rf"{lib}\.so\.\d+ => {re.escape(str(folder.resolve()))}/lib/", linked):
                 problems.append(f"{name}'s program doesn't find its own {lib}: {linked}")
     check_stamp(f"{name}'s program", run_info(image.resolve(), flags=("--appimage-extract-and-run",)), args)
+    check_first_start(name, [str(image.resolve()), "--appimage-extract-and-run"])
 
 
 def pe_imports(data: bytes) -> set[str]:
@@ -267,6 +303,7 @@ def check_windows(name: str, folder: Path, args):
     if not (folder / "TelescopeDesktop.exe").is_file() or args.no_run or sys.platform != "win32":
         return
     check_stamp(f"{name}'s exe", run_info(folder / "TelescopeDesktop.exe"), args)
+    check_first_start(name, [str((folder / "TelescopeDesktop.exe").resolve())])
     os.add_dll_directory(folder.resolve())
     found = [first_match(name, folder.resolve(), "avutil-*.dll"), first_match(name, folder.resolve(), "avcodec-*.dll"), first_match(name, folder.resolve(), "avformat-*.dll")]
     if all(found):

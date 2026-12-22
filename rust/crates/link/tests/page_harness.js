@@ -829,6 +829,35 @@ const scenarios = {
     assert.strictEqual(page.element("resume").hidden, true);
   },
 
+  // A camera that didn't open again is named, also after a reconnect, until Resume or a new page view gets it back
+  async a_camera_that_did_not_reopen_is_not_called_streaming() {
+    const page = await connectedPage();
+    page.world.gumFails = "NotReadableError";
+    page.value("camera").end();
+    await page.flush();
+    const failed = () => {
+      assert.match(page.element("status").textContent, /Couldn't open the camera \(NotReadableError\)/);
+      assert.strictEqual(page.element("status").className, "err");
+      assert.strictEqual(page.element("resume").hidden, false);
+    };
+    failed();
+    page.socket().closed(1006);
+    page.runTimer(page.value("retryTimer"));
+    page.socket().open();
+    await page.flush();
+    page.socket().message({ type: "config", width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "Desk" });
+    page.socket().message({ type: "answer", sdp: "answer" });
+    await page.flush();
+    page.peer().state("connected");
+    failed();
+    page.world.gumFails = null;
+    await page.click("resume");
+    await page.flush();
+    assert.strictEqual(page.element("status").textContent, "Streaming as Desk");
+    assert.strictEqual(page.element("resume").hidden, true);
+    assert.strictEqual(videoSender(page.peer()).track, page.value("camera"));
+  },
+
   // A page that can't reach the computer says why: it waits for Telescope, its link ended, or the link works
   async the_page_tells_a_lost_certificate_from_an_old_code() {
     const cases = [

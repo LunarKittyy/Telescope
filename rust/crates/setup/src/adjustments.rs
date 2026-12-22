@@ -12,17 +12,19 @@ use telescope_core::effort::{EffortSnapshot, MOST};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginLook};
 use telescope_core::i18n::{n_, number, tr, Fields};
-use telescope_core::media::Media;
+use telescope_core::media::{hardware_decode_choice, hardware_decode_default, DecodingStatus, Media};
 use telescope_core::monitor::{likely_cause, Cause, SystemReading};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::off_default;
-use telescope_core::stats::{BalanceSnapshot, NamedTiming, Snapshot, SourceSnapshot, SHED_BEHIND};
-use telescope_core::ui::{Issue, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::stats::{BalanceSnapshot, NamedTiming, Route, Snapshot, SourceSnapshot, SHED_BEHIND};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "adjustments";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/adjustments.slint"));
 const SECTION: &str = "adjustments";
 const BANNER: &str = telescope_core::ui::LIVE_ONLY_BANNERS[0];
+/// The banner's button that switches Hardware acceleration on.
+const A_CARD: &str = "hardware_on";
 /// Dynamic has lowered the bitrate when it is under this share of the highest it has been this stream.
 const LOWERED_BELOW: f64 = 0.8;
 /// A cost under this many ms a frame isn't worth a tag.
@@ -217,9 +219,13 @@ pub fn items(seen: &Seen) -> Vec<Item> {
 }
 
 /// Whether the banner for major trouble shows: the stream sheds a tenth of its frames for a few seconds (and stops once frames keep up) while the
-/// effects are already as light as they go, or can't get lighter because stepping down is off or held.
+/// effects are already as light as they go, or can't get lighter because stepping down is off or held. A decoder that can't keep up shows it at
+/// once, since lighter effects don't help that.
 pub fn falling_behind(showing: bool, source: Option<&SourceSnapshot>, effort: &EffortSnapshot) -> bool {
     let Some(source) = source else { return false };
+    if source.decoder_is_slow() {
+        return true;
+    }
     let at_the_limit = !effort.auto || effort.held || effort.level >= MOST;
     if !at_the_limit {
         return false;
@@ -266,8 +272,35 @@ pub fn status_line(source: &SourceSnapshot) -> (String, &'static str) {
     }
 }
 
+/// What can't keep up with the stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlowPart {
+    Effects,
+    /// card_off: a graphics card could decode this stream and Hardware acceleration is off.
+    Decoder { card_off: bool },
+}
+
+/// Whether a graphics card could decode this stream and Hardware acceleration is off.
+fn card_is_off(host: &dyn Host, source: &SourceSnapshot, status: &DecodingStatus) -> bool {
+    let setup = host.plugin_config("setup");
+    let on = hardware_decode_choice(setup.as_ref()).unwrap_or_else(|| hardware_decode_default(cfg!(target_os = "linux"), status.hardware_device.as_deref()));
+    // A plugin's own feed may be kept off the card on purpose, and Heavy has no H.264 decoder running
+    let could = status.hardware_device.is_some() && !status.hardware_failed && status.backends == ["processor"] && source.link.route != Route::Local;
+    could && !on && host.has_plugin("setup")
+}
+
 /// The banner: the likely cause in one sentence and what helps in another.
-pub fn behind_issue(cause: Option<&Cause>, dearest_effect: Option<&str>) -> Issue {
+pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Option<&str>) -> Issue {
+    let title = tr("Telescope is falling behind");
+    let issue = |text: String, actions: Vec<IssueAction>| Issue { title: title.clone(), text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: true };
+    // A card that another program keeps busy is no help
+    if slow == (SlowPart::Decoder { card_off: true }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
+        let switch_on = IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } };
+        return issue(tr("Decoding the video is too much for the processor. Hardware acceleration can help."), vec![switch_on]);
+    }
+    if slow != SlowPart::Effects && matches!(cause, None | Some(Cause::TelescopeItself)) {
+        return issue(tr("Try a lower resolution or FPS."), Vec::new());
+    }
     let (cause_text, help) = match cause {
         Some(Cause::OtherApp { name, .. }) => (tr("{name} is using most of the processor.").field("name", name.clone()), tr("Closing it will help the most.")),
         Some(Cause::GpuBusy { name: Some(name) }) => (tr("{name} is keeping the graphics card busy.").field("name", name.clone()), tr("Closing it will help the most.")),
@@ -284,7 +317,7 @@ pub fn behind_issue(cause: Option<&Cause>, dearest_effect: Option<&str>) -> Issu
             (cause_text, help)
         }
     };
-    Issue { title: tr("Telescope is falling behind"), text: format!("{cause_text} {help}"), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: true }
+    issue(format!("{cause_text} {help}"), Vec::new())
 }
 
 // ── What the texts say ──────────────────────────────────────────────────────
@@ -508,13 +541,14 @@ impl AdjustmentsPlugin {
     fn on_stats_at(&mut self, host: &mut dyn Host, snapshot: &Snapshot, now: u64) {
         let source = self.shown_source(host, snapshot);
         let system: Option<&SystemReading> = snapshot.app.system.as_ref();
+        let decoding = self.media.decoding_status();
         let seen = Seen {
             effort: snapshot.app.effort.clone(),
             balance: snapshot.app.balance.clone(),
             busiest_gpu: system.and_then(|s| s.gpu_busiest.first().map(|p| p.name.clone())),
             phone: self.phone,
             dynamic_in_use: self.dynamic_in_use(host),
-            decoding_slow: self.media.decoding_status().hardware_slow,
+            decoding_slow: decoding.hardware_slow,
             trimmed: self.trimmed,
         };
         self.rows = if source.is_some() { items(&seen) } else { Vec::new() };
@@ -537,7 +571,11 @@ impl AdjustmentsPlugin {
                 self.dismissed = None;
             }
             if self.dismissed.is_none() {
-                host.show_issue(BANNER, behind_issue(self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str())));
+                let slow = match source.filter(|s| s.decoder_is_slow()) {
+                    Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding) },
+                    None => SlowPart::Effects,
+                };
+                host.show_issue(BANNER, behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str())));
                 self.showing_banner = true;
             }
         } else {
@@ -689,6 +727,14 @@ impl Plugin for AdjustmentsPlugin {
     }
 
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
+        if key == BANNER && id == A_CARD {
+            let mut setup = host.plugin_config("setup").unwrap_or_else(|| json!({}));
+            setup["hw_decode"] = json!(true);
+            host.apply_preset("setup", &setup);
+            host.schedule_save();
+            // The decoder is picked when a stream connects
+            host.reconnect_stream();
+        }
         if key == BANNER && id == "dismiss" {
             let shed = self.last_shed;
             self.dismissed = Some(Dismissal { cause: cause_key(self.last_cause.as_ref()), shed });

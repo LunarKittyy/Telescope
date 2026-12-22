@@ -105,6 +105,7 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
         ("rtsp".into(), "".into(), "".into()),
         ("srt".into(), "9000".into(), "srt://192.0.2.10:{entered}".into()),
         ("rtmp".into(), "1935".into(), "rtmp://192.0.2.10:{entered}/live/telescope".into()),
+        ("http".into(), "".into(), "".into()),
     ]);
 
     *web.addresses.lock().unwrap() = vec!["192.0.2.11".into()];
@@ -116,4 +117,188 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
     web.addresses.lock().unwrap().clear();
     p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
     assert_eq!(send_to(&host)[1], ("srt".into(), "9000".into(), "".into()), "no address, no line");
+}
+
+fn changed(source_id: &str, address: &str) -> Event {
+    Event::SourceAddressChanged { source_id: source_id.into(), address: address.into() }
+}
+
+fn refusal(host: &FakeHost) -> Option<String> {
+    match host.events.last() {
+        Some(Event::SourceRefused { kind, text }) if kind == KIND => Some(text.clone()),
+        _ => None,
+    }
+}
+
+#[test]
+fn changing_the_address_keeps_the_id_the_name_and_the_settings() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("rtsp", "rtsp://admin:hunter2@192.0.2.20:8554/live"));
+    p.on_event(&mut host, &entered("rtsp", "rtsp://192.0.2.21/other"));
+    let (id, name, numbered) = (p.added.saved[0].id.clone(), p.added.saved[0].name(), p.added.saved[0].numbered);
+    assert!(offered(&host).addressable.contains(&id));
+
+    // The field opens with the password hidden
+    p.on_event(&mut host, &Event::SourceAddressRequested { source_id: id.clone() });
+    let Some(Event::SourceAddressOffered { choice, address, .. }) = host.events.last().cloned() else { panic!("{:?}", host.events.last()) };
+    assert_eq!((choice.as_str(), address.as_str()), ("rtsp", "rtsp://admin:*****@192.0.2.20:8554/live"));
+
+    // Saved as it came back: the stars are the old password again
+    host.calls.clear();
+    p.on_event(&mut host, &changed(&id, "rtsp://admin:*****@192.0.2.99:8554/live"));
+    assert!(matches!(host.events.last(), Some(Event::SourceEdited { source_id }) if *source_id == id));
+    assert_eq!(p.added.saved.len(), 2);
+    assert_eq!((p.added.saved[0].id.as_str(), p.added.saved[0].name(), p.added.saved[0].numbered), (id.as_str(), name, numbered));
+    assert_eq!(p.added.saved[0].address, "rtsp://admin:hunter2@192.0.2.99:8554/live");
+    assert!(host.calls.iter().any(|c| c.contains("save_now")), "{:?}", host.calls);
+    // A stream that isn't running isn't started
+    assert!(!host.calls.iter().any(|c| c.contains("reconnect_source")), "{:?}", host.calls);
+    assert!(offered(&host).sources[0].sub.contains("192.0.2.99") && !offered(&host).sources[0].sub.contains("hunter2"));
+    // A new password is taken as typed
+    p.on_event(&mut host, &changed(&id, "rtsp://admin:fresh@192.0.2.99:8554/live"));
+    assert_eq!(p.added.saved[0].address, "rtsp://admin:fresh@192.0.2.99:8554/live");
+}
+
+#[test]
+fn a_running_stream_restarts_on_its_new_address_and_one_that_isnt_changed_does_not() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("srt", "9000"));
+    let id = p.added.saved[0].id.clone();
+    host.live.push(id.clone());
+    host.calls.clear();
+    p.on_event(&mut host, &changed(&id, "9000"));
+    assert!(matches!(host.events.last(), Some(Event::SourceEdited { .. })));
+    assert!(!host.calls.iter().any(|c| c.contains("reconnect_source")), "{:?}", host.calls);
+    p.on_event(&mut host, &changed(&id, "9100"));
+    assert_eq!(p.added.saved[0].address, "9100");
+    assert!(host.calls.iter().any(|c| c == &format!("reconnect_source {id}")), "{:?}", host.calls);
+}
+
+#[test]
+fn a_bad_address_is_refused_with_the_words_adding_uses_and_nothing_changes() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("rtsp", "rtsp://192.0.2.20/a"));
+    p.on_event(&mut host, &entered("srt", "9000"));
+    let (rtsp, srt) = (p.added.saved[0].id.clone(), p.added.saved[1].id.clone());
+    let before = p.added.saved.clone();
+    for (id, protocol, text) in [(&rtsp, "rtsp", ""), (&rtsp, "rtsp", "http://camera/x"), (&rtsp, "rtsp", "RTSPS://camera/x"), (&srt, "srt", "80"), (&srt, "srt", "nine")] {
+        p.on_event(&mut host, &entered(protocol, text));
+        let adding = refusal(&host).expect("adding is refused");
+        p.on_event(&mut host, &changed(id, text));
+        assert_eq!(refusal(&host), Some(adding), "{text}");
+    }
+    // Another stream's address
+    p.on_event(&mut host, &entered("srt", "9001"));
+    let other = p.added.saved[2].id.clone();
+    p.on_event(&mut host, &changed(&other, "9000"));
+    assert!(refusal(&host).unwrap().contains("already uses"));
+    assert_eq!(p.added.saved[..2], before[..]);
+    // Not one of ours
+    let count = host.events.len();
+    p.on_event(&mut host, &changed("browser:1", "9005"));
+    assert_eq!(host.events.len(), count);
+}
+
+#[test]
+fn an_http_camera_is_added_named_kept_and_refused_with_a_reason() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("http", " http://admin:hunter2@192.168.1.20:8080/video?key=abc "));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { .. })));
+    p.on_event(&mut host, &entered("http", "https://camera.local/mjpeg"));
+    let names: Vec<String> = p.added.saved.iter().map(Saved::name).collect();
+    assert_eq!(names, ["HTTP camera", "HTTP camera (camera.local)"]);
+    let subs: Vec<String> = offered(&host).sources.into_iter().map(|s| s.sub).collect();
+    assert_eq!(subs, ["HTTP \u{b7} 192.168.1.20:8080/video", "HTTP \u{b7} camera.local/mjpeg"], "no password or key shown");
+    // The login stays in what is saved, like RTSP's
+    let config = p.get_config();
+    let mut again = plugin(None);
+    again.set_config(&config).unwrap();
+    assert_eq!(again.added.saved, p.added.saved);
+
+    for text in ["", "192.168.1.20", "rtsp://camera/x", "http://host:0/x"] {
+        p.on_event(&mut host, &entered("http", text));
+        match host.events.last() {
+            Some(Event::SourceRefused { text, .. }) => assert!(text.contains("http://192.168.1.20:8080/video"), "{text}"),
+            other => panic!("{text:?} gave {other:?}"),
+        }
+    }
+    assert_eq!(p.added.saved.len(), 2);
+}
+
+#[test]
+fn an_http_address_changes_with_its_password_hidden() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("http", "http://admin:hunter2@192.0.2.20/video"));
+    let id = p.added.saved[0].id.clone();
+    p.on_event(&mut host, &Event::SourceAddressRequested { source_id: id.clone() });
+    let Some(Event::SourceAddressOffered { choice, address, .. }) = host.events.last().cloned() else { panic!("{:?}", host.events.last()) };
+    assert_eq!((choice.as_str(), address.as_str()), ("http", "http://admin:*****@192.0.2.20/video"));
+    p.on_event(&mut host, &changed(&id, "http://admin:*****@192.0.2.99/video"));
+    assert_eq!(p.added.saved[0].address, "http://admin:hunter2@192.0.2.99/video");
+}
+
+/// A stream that has sound from its first packet on.
+struct Sounding;
+
+impl telescope_core::media::Media for Sounding {
+    fn decoder(&self, _: Codec, _: &telescope_core::media::DecodeOptions) -> Result<Box<dyn telescope_core::media::Decoder>, String> {
+        Err("no".into())
+    }
+    fn scaler(&self) -> Box<dyn telescope_core::media::Scaler> {
+        unreachable!()
+    }
+    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        Ok(Box::new(SoundingFeed(None)))
+    }
+}
+
+struct SoundingFeed(Option<Box<dyn SoundSink>>);
+
+impl VideoFeed for SoundingFeed {
+    fn read(&mut self) -> Result<telescope_core::media::Packet, telescope_core::media::FeedEnd> {
+        let sink = self.0.as_mut().expect("the source gave the sound somewhere to go");
+        if sink.wanted() {
+            sink.push(&[1, 0].repeat(480));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        Ok(telescope_core::media::Packet { data: Vec::new(), time_ns: 0 })
+    }
+    fn stopper(&self) -> Box<dyn telescope_core::media::FeedStopper> {
+        unreachable!()
+    }
+    fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {
+        self.0 = Some(sink);
+    }
+}
+
+#[test]
+fn a_stream_has_a_mic_once_its_first_sound_arrived_until_its_address_changes() {
+    let mut p = NetworkStreamPlugin::new(Arc::new(Sounding), None);
+    let mut host = FakeHost::new();
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("srt", "9000"));
+    let (id, mics) = (p.added.saved[0].id.clone(), p.mics());
+    let (_, mut feed) = host.stream_sources.last().unwrap().open_feed().unwrap();
+    assert!(!mics.has(&id) && mics.mic_of(&id).is_none() && mics.open(&id).is_none(), "as before without sound");
+
+    feed.read().unwrap();
+    feed.read().unwrap();
+    let posted = host.take_posted();
+    assert_eq!(posted, [(P_SOUND.to_string(), json!(id))], "said once");
+    p.on_event(&mut host, &Event::Posted { owner: PLUGIN_NAME.into(), token: P_SOUND.into(), data: json!(id) });
+    assert!(matches!(host.events.last(), Some(Event::SourceSoundFound { source_id }) if *source_id == id));
+    assert_eq!(mics.mic_of(&id), Some(MicOf::Stream));
+
+    let reading = std::thread::spawn(move || for _ in 0..100 { feed.read().unwrap(); });
+    let mut heard = mics.open(&id).unwrap().unwrap();
+    assert_eq!(heard.read().unwrap().data[..2], [1, 0]);
+    reading.join().unwrap();
+
+    p.on_event(&mut host, &Event::SourceAddressChanged { source_id: id.clone(), address: "9001".into() });
+    assert!(!mics.has(&id), "another camera may have no sound");
 }

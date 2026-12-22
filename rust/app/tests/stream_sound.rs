@@ -1,0 +1,370 @@
+//! A network stream's sound next to its picture, all the way from a sender to what an app hears: a local FFmpeg program sends a clip that
+//! flashes and beeps at the same moment every two seconds. Skips where there's no `ffmpeg` program that can make one.
+//! `TELESCOPE_SOUND_SECONDS` runs each for longer, to see whether the two drift apart.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
+use telescope_core::media::{DecodeOptions, Media, NetworkStream};
+use telescope_core::testing::FakeHost;
+use telescope_core::Plugin;
+use telescope_media::FfmpegMedia;
+use telescope_streams::network::NetworkStreamPlugin;
+
+const SOURCE: &str = "network:stream";
+/// Seconds from one flash and beep to the next.
+const EVERY: f64 = 2.0;
+
+/// The system's ffmpeg program, with its own libraries even when the test is run against another FFmpeg build.
+fn ffmpeg() -> Command {
+    let mut command = Command::new("ffmpeg");
+    command.env_remove("LD_LIBRARY_PATH");
+    command
+}
+
+fn ready(protocol: &str) -> bool {
+    let has = |list: &str, name: &str| {
+        let out = ffmpeg().args(["-hide_banner", list]).stdin(Stdio::null()).output();
+        out.is_ok_and(|out| String::from_utf8_lossy(&out.stdout).split_whitespace().any(|word| word == name))
+    };
+    let ready = has("-encoders", "libx264") && has("-encoders", "libopus") && has("-protocols", protocol);
+    if !ready {
+        eprintln!("no ffmpeg program that can send H.264 and Opus over {protocol}: skipped");
+    }
+    ready
+}
+
+/// Sends the clip in real time to the outputs `output` maps it to.
+fn sender(output: &[&str]) -> Child {
+    let flash = format!("color=black:s=320x240:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,{EVERY}),0.1)'");
+    let beep = format!("aevalsrc='0.6*sin(2*PI*1000*t)*lt(mod(t,{EVERY}),0.1)+0.02*(random(0)-0.5)':s=48000");
+    ffmpeg()
+        .args(["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", &flash, "-re", "-f", "lavfi", "-i", &beep])
+        .args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
+}
+
+const VIDEO: [&str; 12] = ["-map", "0:v", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency"];
+
+/// Runs a sender until dropped, again when it ends (it may come up before Telescope listens).
+struct Sending(Arc<AtomicBool>, Option<thread::JoinHandle<()>>);
+
+impl Sending {
+    fn to(output: Vec<String>) -> Sending {
+        let done = Arc::new(AtomicBool::new(false));
+        let stop = done.clone();
+        Sending(done, Some(thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                let mut child = sender(&output.iter().map(String::as_str).collect::<Vec<_>>());
+                while !stop.load(Ordering::SeqCst) && child.try_wait().is_ok_and(|end| end.is_none()) {
+                    thread::sleep(Duration::from_millis(50));
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                thread::sleep(Duration::from_millis(100));
+            }
+        })))
+    }
+}
+
+impl Drop for Sending {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.1.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Two UDP ports next to each other, for RTP and its RTCP.
+fn port_pair() -> [UdpSocket; 2] {
+    loop {
+        let first = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = first.local_addr().unwrap().port();
+        if port.is_multiple_of(2) {
+            if let Ok(second) = UdpSocket::bind(("127.0.0.1", port + 1)) {
+                return [first, second];
+            }
+        }
+    }
+}
+
+/// How a camera treats a request to set up its sound.
+#[derive(Clone, Copy, PartialEq)]
+enum Camera {
+    Willing,
+    RefusesSound,
+}
+
+/// A camera: passes a sender's RTP and RTCP on inside RTSP's TCP connection to whoever connects, for as long as the test runs.
+fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
+    let (video_ports, audio_ports) = (port_pair(), port_pair());
+    let port = |pair: &[UdpSocket; 2]| pair[0].local_addr().unwrap().port();
+    let sdp_file = telescope_core::testing::scratch_dir(&format!("stream-sound-{}", port(&video_ports))).join("clip.sdp");
+    let (video_to, audio_to) = (format!("rtp://127.0.0.1:{}", port(&video_ports)), format!("rtp://127.0.0.1:{}", port(&audio_ports)));
+    let mut output: Vec<&str> = VIDEO.to_vec();
+    output.extend(["-f", "rtp", &video_to, "-map", "1:a"]);
+    output.extend(audio);
+    output.extend(["-f", "rtp", &audio_to, "-sdp_file", sdp_file.to_str().unwrap()]);
+    let sending = Sending::to(output.into_iter().map(String::from).collect());
+
+    let players: Arc<Mutex<Option<TcpStream>>> = Arc::default();
+    for (channel, socket) in video_ports.into_iter().chain(audio_ports).enumerate() {
+        let players = players.clone();
+        thread::spawn(move || {
+            let mut packet = [0; 2048];
+            while let Ok(size) = socket.recv(&mut packet) {
+                let mut player = players.lock().unwrap();
+                let framed = [&[b'$', channel as u8][..], &(size as u16).to_be_bytes(), &packet[..size]].concat();
+                if player.as_mut().is_some_and(|to| to.write_all(&framed).is_err()) {
+                    *player = None;
+                }
+            }
+        });
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        // Each on its own, so one that says nothing doesn't keep the others waiting
+        for client in listener.incoming().flatten() {
+            let (sdp_file, players) = (sdp_file.clone(), players.clone());
+            thread::spawn(move || serve(client, &sdp_file, &players, kind));
+        }
+    });
+    (sending, at)
+}
+
+fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Mutex<Option<TcpStream>>, kind: Camera) {
+    let sdp = loop {
+        let text = std::fs::read_to_string(sdp_file).unwrap_or_default();
+        if text.contains("m=audio") && text.ends_with('\n') {
+            break text;
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+    let (mut described, mut track) = (String::new(), 0);
+    for line in sdp.lines().filter(|line| !line.starts_with("SDP:")) {
+        described += &format!("{line}\r\n");
+        if line.starts_with("m=") {
+            track += 1;
+            described += &format!("a=control:track{track}\r\n");
+        }
+    }
+    let mut pending = Vec::new();
+    let mut chunk = [0; 2048];
+    while let Ok(size @ 1..) = client.read(&mut chunk) {
+        pending.extend_from_slice(&chunk[..size]);
+        // The player's own RTCP
+        while pending.len() >= 4 && pending[0] == b'$' {
+            let length = 4 + usize::from(u16::from_be_bytes([pending[2], pending[3]]));
+            if pending.len() < length {
+                break;
+            }
+            pending.drain(..length);
+        }
+        while let Some(end) = pending.windows(4).position(|w| w == b"\r\n\r\n").filter(|_| pending[0] != b'$') {
+            let request = String::from_utf8_lossy(&pending.drain(..end + 4).collect::<Vec<_>>()).into_owned();
+            let header = |name: &str| request.lines().find_map(|l| l.strip_prefix(name)).unwrap_or_default().trim().to_string();
+            let (mut status, mut extra, mut body) = ("200 OK", String::new(), "");
+            match request.split(' ').next().unwrap_or_default() {
+                "DESCRIBE" => {
+                    extra = format!("Content-Type: application/sdp\r\nContent-Length: {}\r\n", described.len());
+                    body = &described;
+                }
+                "SETUP" if kind == Camera::RefusesSound && request.lines().next().unwrap().contains("track2") => status = "400 Bad Request",
+                "SETUP" => {
+                    let first = if request.lines().next().unwrap().contains("track2") { 2 } else { 0 };
+                    extra = format!("Transport: RTP/AVP/TCP;unicast;interleaved={first}-{}\r\nSession: 4242\r\n", first + 1);
+                }
+                "PLAY" => extra = "Session: 4242\r\nRange: npt=0.000-\r\n".into(),
+                _ => {}
+            }
+            let reply = format!("RTSP/1.0 {status}\r\nCSeq: {}\r\n{extra}\r\n{body}", header("CSeq:"));
+            let mut player = players.lock().unwrap();
+            if client.write_all(reply.as_bytes()).is_err() {
+                return;
+            }
+            if request.starts_with("PLAY") {
+                *player = client.try_clone().ok();
+            }
+        }
+    }
+}
+
+/// The virtual microphone's stand-in: takes sound at the speed it plays and notes when each beep starts.
+struct Listener {
+    began: Option<Instant>,
+    samples: u64,
+    quiet: u64,
+    beeps: Arc<Mutex<Vec<Instant>>>,
+}
+
+impl MicSink for Listener {
+    fn write(&mut self, samples: &[i16]) -> std::io::Result<()> {
+        let began = *self.began.get_or_insert_with(Instant::now);
+        let at = |sample: u64| began + Duration::from_micros(sample * 1000 / 48);
+        for (n, sample) in samples.iter().enumerate() {
+            if sample.unsigned_abs() < 2000 {
+                self.quiet += 1;
+                continue;
+            }
+            if self.quiet > 24_000 {
+                self.beeps.lock().unwrap().push(at(self.samples + n as u64));
+            }
+            self.quiet = 0;
+        }
+        self.samples += samples.len() as u64;
+        thread::sleep(at(self.samples).saturating_duration_since(Instant::now()));
+        Ok(())
+    }
+}
+
+fn seconds() -> u64 {
+    std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(18)
+}
+
+/// What came of playing a stream for `seconds()`: how much later than its flash each beep was heard, in ms, or None without sound.
+fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
+    let mut plugin = NetworkStreamPlugin::new(Arc::new(FfmpegMedia), Some(stream));
+    let mics = plugin.mics();
+    let mut host = FakeHost::new();
+    plugin.setup(&mut host);
+    assert!(!mics.has(SOURCE) && mics.mic_of(SOURCE).is_none(), "nothing is known about its sound yet");
+    let source = host.stream_sources[0].clone();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let (codec, feed) = loop {
+        match source.open_feed() {
+            Ok(opened) => break opened,
+            Err(why) => assert!(Instant::now() < deadline, "{name} didn't open: {why}"),
+        }
+    };
+    let decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
+    let mut reader = FfmpegMedia.frame_reader(feed, decoder).unwrap();
+    let beeps: Arc<Mutex<Vec<Instant>>> = Arc::default();
+    let mut worker: Option<AudioWorker> = None;
+    let mut flashes = Vec::new();
+    let (began, mut dark) = (Instant::now(), false);
+    while began.elapsed() < Duration::from_secs(seconds()) {
+        let read = reader.read().unwrap_or_else(|end| panic!("{name} ended: {end:?}"));
+        let now = Instant::now();
+        let bright = read.frame.data[320 * 120 + 160] > 128;
+        if bright && dark {
+            flashes.push(now);
+        }
+        dark = !bright;
+        if worker.is_none() && mics.has(SOURCE) {
+            let (mics, beeps) = (mics.clone(), beeps.clone());
+            let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { began: None, samples: 0, quiet: 0, beeps: beeps.clone() })));
+            let mut new = AudioWorker::with(&mics.key(SOURCE), Arc::new(move |stop| mics.open_stoppable(SOURCE, stop).unwrap()), open_sink,
+                                            Arc::new(|_, _| {}), Duration::from_millis(200), Box::new(|| Ok(None)));
+            new.start();
+            worker = Some(new);
+        }
+    }
+    let mut worker = worker?;
+    worker.stop();
+    let beeps = beeps.lock().unwrap();
+    let late = |beep: &Instant, flash: &Instant| if beep > flash { (*beep - *flash).as_secs_f64() * 1000.0 } else { (*flash - *beep).as_secs_f64() * -1000.0 };
+    let offsets: Vec<f64> = flashes.iter()
+        .filter_map(|flash| beeps.iter().map(|beep| late(beep, flash)).min_by(|a, b| a.abs().total_cmp(&b.abs())))
+        .filter(|offset| offset.abs() < EVERY * 500.0).collect();
+    let middle = |part: &[f64]| {
+        let mut part = part.to_vec();
+        part.sort_by(f64::total_cmp);
+        part.get(part.len() / 2).copied().unwrap_or(f64::NAN)
+    };
+    let part = offsets.len().min(10);
+    eprintln!("{name}: {} beeps for {} flashes, sound after picture by {:.0} ms in the first {part}, {:.0} ms in the last {part}; all: {:.0?}",
+              beeps.len(), flashes.len(), middle(&offsets[..part]), middle(&offsets[offsets.len() - part..]), if offsets.len() > 20 { &offsets[..20] } else { &offsets });
+    Some(offsets)
+}
+
+/// Sound and picture belong together once the buffers have settled and an RTSP sender has said how its two clocks relate, every few seconds.
+fn together(name: &str, stream: NetworkStream) {
+    let offsets = play(name, stream).unwrap_or_else(|| panic!("{name} has sound"));
+    assert!(offsets.len() >= 6, "{name}: {offsets:?}");
+    let far = offsets[offsets.len() - 3..].iter().filter(|offset| !(-45.0..=125.0).contains(*offset)).count();
+    assert!(far <= 1, "{name}: sound too far from its picture: {offsets:?}");
+}
+
+const AAC: [&str; 6] = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"];
+/// One frame of sound in each packet, as an app that streams live sends it. Without this the sender collects about 200 ms.
+const LIVE: [&str; 2] = ["-pes_payload_size", "0"];
+
+fn sent_to(port: u16, audio: &[&str], format: &str, url: &str) -> Sending {
+    let mut output: Vec<String> = VIDEO.iter().chain(&["-map", "1:a"]).chain(audio).map(|s| s.to_string()).collect();
+    output.extend(["-f".into(), format.into(), url.replace("PORT", &port.to_string())]);
+    Sending::to(output)
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
+fn rtsp(port: u16) -> NetworkStream {
+    NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }
+}
+
+#[test]
+fn an_rtsp_cameras_aac_is_heard_with_its_picture() {
+    if ready("rtp") {
+        let (_sending, port) = camera(&AAC, Camera::Willing);
+        together("RTSP with AAC", rtsp(port));
+    }
+}
+
+#[test]
+fn a_cheap_cameras_g711_is_heard_with_its_picture() {
+    if ready("rtp") {
+        let (_sending, port) = camera(&["-c:a", "pcm_mulaw", "-ar", "8000", "-ac", "1"], Camera::Willing);
+        together("RTSP with G.711", rtsp(port));
+    }
+}
+
+#[test]
+fn a_camera_that_wont_send_its_sound_still_shows_its_picture() {
+    if ready("rtp") {
+        let (_sending, port) = camera(&AAC, Camera::RefusesSound);
+        assert!(play("RTSP without sound", rtsp(port)).is_none());
+    }
+}
+
+#[test]
+fn srt_with_aac_is_heard_with_its_picture() {
+    if ready("srt") {
+        let port = free_port();
+        let _sending = sent_to(port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
+        together("SRT with AAC", NetworkStream::SrtListen { port });
+    }
+}
+
+#[test]
+fn srt_with_sound_in_big_packets_is_heard_with_its_picture() {
+    if ready("srt") {
+        let port = free_port();
+        let _sending = sent_to(port, &AAC, "mpegts", "srt://127.0.0.1:PORT");
+        together("SRT with AAC in big packets", NetworkStream::SrtListen { port });
+    }
+}
+
+#[test]
+fn srt_with_opus_is_heard_with_its_picture() {
+    if ready("srt") {
+        let port = free_port();
+        let _sending = sent_to(port, &["-c:a", "libopus", "-b:a", "64k"], "mpegts", "srt://127.0.0.1:PORT");
+        together("SRT with Opus", NetworkStream::SrtListen { port });
+    }
+}
+
+#[test]
+fn rtmp_with_aac_at_another_rate_is_heard_with_its_picture() {
+    if ready("rtmp") {
+        let port = free_port();
+        let _sending = sent_to(port, &["-c:a", "aac", "-ar", "44100"], "flv", "rtmp://127.0.0.1:PORT/live/telescope");
+        together("RTMP with AAC at 44.1 kHz", NetworkStream::RtmpListen { port });
+    }
+}

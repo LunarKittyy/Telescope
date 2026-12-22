@@ -183,6 +183,9 @@ fn damaged(folder: &Path, what: &str) -> LoadError {
 /// The backend from `load` for this version's pack or an older one it still runs, hashed again first: the marker only says the files matched once, and the library is native code that runs as the user.
 /// A pack that can't be used (damaged, or a file locked for a moment) leaves the next older one to be tried.
 fn find_pack(dir: &Path, info: &PackInfo, load: &dyn Fn(&Path) -> Result<Arc<dyn Backend>, LoadError>) -> Result<Arc<dyn Backend>, LoadError> {
+    if info.id.is_none() {
+        return Err(LoadError::Missing("there's no vision pack for this computer or its processor".into()));
+    }
     let mut first = None;
     for pack in info.installed_packs(dir) {
         let folder = pack.folder(dir);

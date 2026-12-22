@@ -91,6 +91,15 @@ pub fn platform_key() -> Option<&'static str> {
     if cfg!(windows) { Some("windows") } else if cfg!(target_os = "linux") { Some("linux") } else { None }
 }
 
+/// Whether this processor runs MediaPipe's library: the Linux one is built for AVX and AES and ends the whole program without them, the Windows one looks first.
+fn runs_mediapipe(key: &str) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    let enough = is_x86_feature_detected!("avx") && is_x86_feature_detected!("aes") && is_x86_feature_detected!("pclmulqdq") && is_x86_feature_detected!("popcnt");
+    #[cfg(not(target_arch = "x86_64"))]
+    let enough = false;
+    key != "linux" || enough
+}
+
 /// This platform's entry in vision_pack.json.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackInfo {
@@ -104,10 +113,14 @@ pub struct PackInfo {
 }
 
 impl PackInfo {
-    /// The entry this build ships with, for this computer.
+    /// The entry this build ships with, for this computer. A processor that can't run MediaPipe has none, so an installed pack isn't loaded either.
     pub fn current() -> PackInfo {
+        PackInfo::current_if(runs_mediapipe)
+    }
+
+    pub(crate) fn current_if(runs: impl Fn(&str) -> bool) -> PackInfo {
         let info: Value = serde_json::from_str(PACK_INFO).unwrap_or(Value::Null);
-        PackInfo::from_json(&info, platform_key())
+        PackInfo::from_json(&info, platform_key().filter(|key| runs(key)))
     }
 
     /// The entry the high quality cutout's download ships with, for this computer.

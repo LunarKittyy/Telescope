@@ -3,6 +3,7 @@
 // and its control key. The window is this test, which turns it over while the command waits.
 #![cfg(target_os = "linux")]
 
+use crate::stand_ins::{NoLink, NoTunnels, OneCamera};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::io::{BufRead, BufReader, Write};
@@ -13,55 +14,16 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::config::{self, ConfigFile, CONFIG_FILENAME, DEV_PROFILE_ENV};
-use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
-use telescope_core::output::{Outputs, Slot, VideoOutput};
+use telescope_core::link::Link;
+use telescope_core::output::Outputs;
 use telescope_core::plugin::Plugin;
 use telescope_core::services::Services;
-use telescope_core::source::PairedPhone;
-use telescope_core::PixelFormat;
 use telescope_shell::window::{self, Window};
 use telescope_system::mcp::{McpHandle, McpPlugin};
 use telescope_system::single_instance as si;
 
 /// One at a time: the tests share a process-wide profile variable.
 static ONE: Mutex<()> = Mutex::new(());
-
-struct NoLink;
-
-impl Link for NoLink {
-    fn new_identity(&self) -> (String, String) {
-        Default::default()
-    }
-    fn resolve(&self, _phone: &PairedPhone, _prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable> {
-        Err(Unreachable::NoAnswer)
-    }
-    fn pair(&self, _id: &str, _name: &str) -> Result<Arc<dyn PairingOffer>, String> {
-        Err("no pairing in tests".into())
-    }
-}
-
-struct OneCamera;
-
-impl Outputs for OneCamera {
-    fn slots(&self) -> Vec<Slot> {
-        vec![Slot { slot: 0, name: "Telescope".into(), device: String::new() }]
-    }
-    fn formats(&self) -> Vec<PixelFormat> {
-        vec![PixelFormat::Rgba]
-    }
-    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-        Err("no cameras in tests".into())
-    }
-}
-
-struct NoTunnels;
-
-impl telescope_link::connection::Tunnels for NoTunnels {
-    fn acquire(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
-        None
-    }
-    fn release(&self, _serial: &str, _remote_port: u16) {}
-}
 
 /// A window with Connection, Colour grading, Transforms and the MCP server, all switched on.
 fn window_with(folder: &Path, handle: McpHandle) -> Rc<Window> {
@@ -71,7 +33,7 @@ fn window_with(folder: &Path, handle: McpHandle) -> Rc<Window> {
     }
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
-        updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     assert!(file.update(|cfg| cfg["plugins"] = json!({"on": ["colour_grading", "transforms", "mcp"]})));

@@ -17,7 +17,7 @@ fn load_ffmpeg_late() {
     println!("cargo:rerun-if-env-changed=FFMPEG_DIR");
     let bin = PathBuf::from(std::env::var_os("FFMPEG_DIR").expect("FFMPEG_DIR names FFmpeg's folder")).join("bin");
     let names = std::fs::read_dir(&bin).expect("FFMPEG_DIR has a bin folder").flatten().map(|e| e.file_name().to_string_lossy().into_owned());
-    for name in names.filter(|n| ["avcodec-", "avformat-", "avutil-", "swscale-"].iter().any(|p| n.starts_with(p)) && n.ends_with(".dll")) {
+    for name in names.filter(|n| ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"].iter().any(|p| n.starts_with(p)) && n.ends_with(".dll")) {
         println!("cargo::rustc-link-arg-bins=/DELAYLOAD:{name}");
     }
     println!("cargo::rustc-link-arg-bins=delayimp.lib");

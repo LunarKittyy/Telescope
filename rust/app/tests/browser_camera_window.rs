@@ -55,6 +55,7 @@ impl Serving for Running {
     }
     fn set_cameras(&self, _cameras: Vec<Camera>) {}
     fn set_names(&self, _names: &[String]) {}
+    fn set_addresses(&self, _addresses: &[String]) {}
     fn reclaim_port(&self) -> bool {
         false
     }

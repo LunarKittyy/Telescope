@@ -4,7 +4,6 @@
 //! name from HOST_API with its arguments. A WASM runtime implements the same trait (docs/development/plugin-wasm.md).
 
 use crate::i18n::{self, Catalog};
-use crate::manifest::PERMISSIONS;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -576,7 +575,7 @@ pub fn call_host(host: &mut dyn Host, info: &PluginInfo, method: &str, args: &Va
                                                       arg::<Option<bool>>(args, "urgent")?.unwrap_or(true)),
         "set_keep_in_tray" => host.set_keep_in_tray(arg(args, "keep")?),
         "toggle_window" => return out(host.toggle_window()),
-        "quit_app" => host.quit_app(),
+        "quit_app" => host.quit_app(&format!("The plugin {owner} quit the app")),
         "restart_app" => return out(host.restart_app()),
         "diagnostics_report" => return out(host.diagnostics_report(&[])),
         "open_settings" => host.open_settings(s("tab").as_deref().unwrap_or("")),
@@ -945,16 +944,6 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
             Some((text(pair.first()?), text(pair.get(1)?)))
         }).collect()
     }
-}
-
-/// Where a plugin's files are, for runtimes that load more than one script.
-pub fn plugin_file(folder: &Path, relative: &str) -> Option<PathBuf> {
-    crate::package::safe_relative(relative).then(|| folder.join(relative))
-}
-
-/// Every permission name, for the Plugins tab and the docs.
-pub fn permission_names() -> impl Iterator<Item = &'static str> {
-    PERMISSIONS.iter().map(|(name, _)| *name)
 }
 
 #[cfg(test)]

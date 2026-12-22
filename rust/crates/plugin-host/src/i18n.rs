@@ -5,6 +5,7 @@ use crate::text::fill;
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::path::Path;
+use telescope_core::i18n::po::Plural;
 
 /// A plugin's catalogs: <plugin folder>/locale/<lang>.po.
 pub const LOCALE: &str = "locale";
@@ -137,10 +138,6 @@ fn field_names(text: &str) -> Vec<String> {
 
 /// The most plural forms a catalog entry may have (no language has more than six).
 const MAX_FORMS: usize = 16;
-/// The most tokens a Plural-Forms expression may have.
-const MAX_PLURAL_TOKENS: usize = 256;
-/// How deep a Plural-Forms expression may nest (parentheses, ! and ?:).
-const MAX_PLURAL_DEPTH: usize = 32;
 
 /// One entry of a .po file.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -329,195 +326,6 @@ fn unquote(s: &str) -> Option<String> {
         });
     }
     Some(out)
-}
-
-/// A Plural-Forms expression (C syntax over n), checked when read and evaluated without panicking.
-#[derive(Debug)]
-enum Plural {
-    N,
-    Num(i64),
-    Not(Box<Plural>),
-    Bin(char, Box<Plural>, Box<Plural>),
-    And(Box<Plural>, Box<Plural>),
-    Or(Box<Plural>, Box<Plural>),
-    Cmp(&'static str, Box<Plural>, Box<Plural>),
-    If(Box<Plural>, Box<Plural>, Box<Plural>),
-}
-
-impl Plural {
-    fn parse(expr: &str) -> Result<Plural, String> {
-        let tokens = tokenize(expr)?;
-        if tokens.len() > MAX_PLURAL_TOKENS {
-            return Err("the plural rule is too long".into());
-        }
-        let mut p = Parser { tokens, at: 0, depth: 0 };
-        let tree = p.ternary()?;
-        if p.at != p.tokens.len() {
-            return Err(format!("the plural rule {expr:?} has more after its end"));
-        }
-        Ok(tree)
-    }
-
-    fn eval(&self, n: i64) -> Option<i64> {
-        Some(match self {
-            Plural::N => n,
-            Plural::Num(v) => *v,
-            Plural::Not(a) => (a.eval(n)? == 0) as i64,
-            Plural::Bin(op, a, b) => {
-                let (a, b) = (a.eval(n)?, b.eval(n)?);
-                match op {
-                    '+' => a.checked_add(b)?,
-                    '-' => a.checked_sub(b)?,
-                    '*' => a.checked_mul(b)?,
-                    '/' => a.checked_div(b)?,
-                    _ => a.checked_rem(b)?,
-                }
-            }
-            Plural::And(a, b) => (a.eval(n)? != 0 && b.eval(n)? != 0) as i64,
-            Plural::Or(a, b) => (a.eval(n)? != 0 || b.eval(n)? != 0) as i64,
-            Plural::Cmp(op, a, b) => {
-                let (a, b) = (a.eval(n)?, b.eval(n)?);
-                (match *op { "==" => a == b, "!=" => a != b, "<" => a < b, ">" => a > b, "<=" => a <= b, _ => a >= b }) as i64
-            }
-            Plural::If(c, a, b) => if c.eval(n)? != 0 { a.eval(n)? } else { b.eval(n)? },
-        })
-    }
-}
-
-fn tokenize(expr: &str) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
-    let b: Vec<char> = expr.chars().collect();
-    let mut i = 0;
-    while i < b.len() {
-        let c = b[i];
-        if c.is_whitespace() {
-            i += 1;
-        } else if c.is_ascii_digit() {
-            let start = i;
-            while i < b.len() && b[i].is_ascii_digit() {
-                i += 1;
-            }
-            out.push(b[start..i].iter().collect());
-        } else if i + 1 < b.len() && ["==", "!=", "<=", ">=", "&&", "||"].contains(&format!("{c}{}", b[i + 1]).as_str()) {
-            out.push(format!("{c}{}", b[i + 1]));
-            i += 2;
-        } else if "n+-*/%<>!?:()".contains(c) {
-            out.push(c.to_string());
-            i += 1;
-        } else {
-            return Err(format!("the plural rule {expr:?} has {c:?} in it"));
-        }
-    }
-    Ok(out)
-}
-
-struct Parser {
-    tokens: Vec<String>,
-    at: usize,
-    depth: usize,
-}
-
-impl Parser {
-    fn peek(&self) -> Option<&str> {
-        self.tokens.get(self.at).map(String::as_str)
-    }
-
-    fn eat(&mut self, t: &str) -> bool {
-        let yes = self.peek() == Some(t);
-        self.at += yes as usize;
-        yes
-    }
-
-    fn ternary(&mut self) -> Result<Plural, String> {
-        self.nested(Self::ternary_inner)
-    }
-
-    /// Runs one nesting level of the expression, refusing to go past MAX_PLURAL_DEPTH.
-    fn nested(&mut self, f: fn(&mut Self) -> Result<Plural, String>) -> Result<Plural, String> {
-        if self.depth >= MAX_PLURAL_DEPTH {
-            return Err("the plural rule nests too deeply".into());
-        }
-        self.depth += 1;
-        let out = f(self);
-        self.depth -= 1;
-        out
-    }
-
-    fn ternary_inner(&mut self) -> Result<Plural, String> {
-        let cond = self.or()?;
-        if !self.eat("?") {
-            return Ok(cond);
-        }
-        let a = self.ternary()?;
-        if !self.eat(":") {
-            return Err("a ? in the plural rule has no :".into());
-        }
-        Ok(Plural::If(Box::new(cond), Box::new(a), Box::new(self.ternary()?)))
-    }
-
-    fn or(&mut self) -> Result<Plural, String> {
-        let mut a = self.and()?;
-        while self.eat("||") {
-            a = Plural::Or(Box::new(a), Box::new(self.and()?));
-        }
-        Ok(a)
-    }
-
-    fn and(&mut self) -> Result<Plural, String> {
-        let mut a = self.cmp()?;
-        while self.eat("&&") {
-            a = Plural::And(Box::new(a), Box::new(self.cmp()?));
-        }
-        Ok(a)
-    }
-
-    fn cmp(&mut self) -> Result<Plural, String> {
-        let mut a = self.sum()?;
-        while let Some(op) = ["==", "!=", "<=", ">=", "<", ">"].into_iter().find(|op| self.peek() == Some(op)) {
-            self.at += 1;
-            a = Plural::Cmp(op, Box::new(a), Box::new(self.sum()?));
-        }
-        Ok(a)
-    }
-
-    fn sum(&mut self) -> Result<Plural, String> {
-        let mut a = self.product()?;
-        while let Some(op) = ['+', '-'].into_iter().find(|op| self.peek() == Some(&op.to_string())) {
-            self.at += 1;
-            a = Plural::Bin(op, Box::new(a), Box::new(self.product()?));
-        }
-        Ok(a)
-    }
-
-    fn product(&mut self) -> Result<Plural, String> {
-        let mut a = self.unary()?;
-        while let Some(op) = ['*', '/', '%'].into_iter().find(|op| self.peek() == Some(&op.to_string())) {
-            self.at += 1;
-            a = Plural::Bin(op, Box::new(a), Box::new(self.unary()?));
-        }
-        Ok(a)
-    }
-
-    fn unary(&mut self) -> Result<Plural, String> {
-        self.nested(Self::unary_inner)
-    }
-
-    fn unary_inner(&mut self) -> Result<Plural, String> {
-        if self.eat("!") {
-            return Ok(Plural::Not(Box::new(self.unary()?)));
-        }
-        if self.eat("(") {
-            let inner = self.ternary()?;
-            return if self.eat(")") { Ok(inner) } else { Err("a ( in the plural rule isn't closed".into()) };
-        }
-        if self.eat("n") {
-            return Ok(Plural::N);
-        }
-        let token = self.peek().ok_or("the plural rule ends too soon")?.to_string();
-        let v = token.parse().map_err(|_| format!("{token:?} in the plural rule isn't a number"))?;
-        self.at += 1;
-        Ok(Plural::Num(v))
-    }
 }
 
 #[cfg(test)]

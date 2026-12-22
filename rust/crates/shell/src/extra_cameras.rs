@@ -107,7 +107,7 @@ impl Window {
                 let _ = ui.set_global_property("Theme", name, value);
             }
         }
-        crate::appearance::apply(&ui);
+        crate::appearance::apply_opening(&ui);
         let string = |t: &str| SValue::String(t.into());
         let _ = ui.set_property("window-title", string(&tr("Set up more virtual cameras")));
         let _ = ui.set_property("text", string(&text));
@@ -157,8 +157,7 @@ impl Window {
         let waiting = self.streams.slots.finish();
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         if let Some(focus) = focus {
-            let (msg, kind) = focus.state.borrow().status.clone();
-            self.set_status(&msg, &kind);
+            self.show_status(&focus);
         }
         if result.ok {
             self.state.borrow_mut().banners.clear(Some("vcam"), None);

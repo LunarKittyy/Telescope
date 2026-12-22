@@ -1023,11 +1023,11 @@ impl BrowserCameraPlugin {
         let Some(unsaved) = self.links.take_unsaved() else { return };
         let text = if unsaved.old_remains {
             tr("The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}")
-                .field("file", LINKS_FILE)
+                .field("file", LINKS_FILE).field("error", &unsaved.error)
         } else {
-            tr("The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}")
+            tr("The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}").field("error", &unsaved.error)
         };
-        h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera links couldn't be saved"), text: text.field("error", &unsaved.error), ..issue() });
+        h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera links couldn't be saved"), text, ..issue() });
     }
 
     /// Tells the server the links that work now and ends the stream of a camera whose link just stopped.

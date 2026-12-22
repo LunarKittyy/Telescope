@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use crate::worker::Running;
 use telescope_core::i18n::tr;
 
 /// What the stream flow asks of a stream's video worker (StreamWorker).
@@ -45,11 +46,6 @@ pub struct StreamSession {
     pub worker: Option<Rc<dyn Worker>>,
 }
 
-/// The frame rate out of a worker's fps report ("30 fps  1920x1080" is "30"): the footer says the size on its own.
-pub fn fps_reading(msg: &str) -> String {
-    msg.split("  ").next().unwrap_or("").trim_end_matches(" fps").to_string()
-}
-
 /// What a source keeps about its own stream (Source's attributes).
 pub struct SourceState {
     pub session: Option<StreamSession>,
@@ -76,6 +72,8 @@ pub struct SourceState {
     pub arrival_slow: bool,
     /// What the footer shows for it while the panels show another: (text, kind).
     pub status: (String, String),
+    /// What `status` says, while it is the running stream's sentence.
+    pub running: Option<Running>,
     pub fps_text: String,
     pub net_text: String,
     pub connected: bool,
@@ -87,7 +85,7 @@ impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
             session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
-            recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(),
+            recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
         st.forget_stream_status();
@@ -99,15 +97,24 @@ impl SourceState {
     /// What the footer shows for this stream while the panels show another, back to before it started.
     pub fn forget_stream_status(&mut self) {
         self.status = (tr("Not streaming"), "dim".into());
+        self.running = None;
         self.fps_text = "-".into();
         self.net_text = "-".into();
         self.connected = false;
     }
 
+    /// The worker's camera opened, kept like any other status.
+    pub fn note_running(&mut self, running: &Running) {
+        self.note_status("ok", &running.sentence());
+        self.running = Some(running.clone());
+    }
+
     /// A status report from this stream's worker, kept for the footer and its tile.
     pub fn note_status(&mut self, kind: &str, msg: &str) {
+        if !matches!(kind, "net" | "net_warn") {
+            self.running = None;
+        }
         match kind {
-            "fps" => self.fps_text = fps_reading(msg),
             "net" | "net_warn" => self.net_text = msg.into(),
             "ok" => {
                 self.connected = true;

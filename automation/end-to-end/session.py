@@ -81,7 +81,11 @@ class Session:
     def pair_by_code(self) -> None:
         for step in ("Add a source", "Android", "Telescope app"):
             self.desktop.click(step)
-        self.desktop.click("Add sdk*")
+        self.pair_from_found(self.desktop.click)
+
+    def pair_from_found(self, click) -> None:
+        """Presses Add on the phone found on the network and confirms the code on both."""
+        click("Add sdk*")
         digits = re.compile(r"\d{3} \d{3}")
         code = wait("A code on the desktop", lambda: next((t for t in self.desktop.texts() if digits.fullmatch(t)), None))
         self.on_phone(code)
@@ -104,6 +108,13 @@ class Session:
         self.desktop.action("camera.lens", op="set", option=name)
 
     # What it checks
+
+    failed = Trouble
+    wait = staticmethod(wait)
+
+    def pause(self, seconds: float) -> None:
+        """Gives something that must not happen the time to."""
+        time.sleep(seconds)
 
     def on_desktop(self, text: str, seconds: float = 30) -> None:
         wait(f"'{text}' on the desktop", lambda: self.desktop.find(text), seconds)

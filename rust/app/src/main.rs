@@ -13,6 +13,7 @@
 //!   telescope-rs scenes OUT --card NAME   one plugin's card alone with settings (--config JSON, --config-lines FILE), for the site's clips
 //!   telescope-rs effect NAME W H          raw RGBA frames on stdin through a plugin's picture change to stdout, for the site's clips
 //!   telescope-rs camera-wait-screen OUT   the Windows 11 camera's built-in wait screen (build_windows.ps1 builds it into the DLL)
+//!   telescope-rs save-windows             a fresh start's windows, compiled into the ui-kit folder of the package this program is in
 //!   telescope-rs build-info               version, build, channel and commit as JSON, for the package checks
 //!   telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]   the dev desktop, in a profile of its own (dev.rs)
 //!
@@ -51,17 +52,13 @@ fn use_own_profile() {
     std::env::set_var(DEV_PROFILE_ENV, folder);
 }
 
-/// The graphics card picked in Settings > Video ("" for Automatic), read before any window opens a card.
-fn chosen_graphics_card() -> String {
+/// Hands the graphics card choices in Settings > Video to the code that opens cards, before any window does.
+fn pick_graphics_card() {
     let cfg = telescope_core::config::ConfigFile::default().load();
-    cfg["plugin_configs"]["setup"]["gpu_card"].as_str().unwrap_or_default().to_string()
-}
-
-/// Whether Settings > Video says "DirectX 12 first": only a saved choice does.
-fn chosen_dx12_first() -> bool {
-    let cfg = telescope_core::config::ConfigFile::default().load();
-    let saved = cfg["plugin_configs"]["setup"]["graphics_mode"].as_str().unwrap_or_default();
-    telescope_core::gpu_pick::dx12_first_for(saved)
+    let video = &cfg["plugin_configs"]["setup"];
+    // "" is Automatic, and only a saved choice makes it DirectX 12 first
+    telescope_core::gpu_pick::set_choice(video["gpu_card"].as_str().unwrap_or_default());
+    telescope_core::gpu_pick::set_dx12_first(telescope_core::gpu_pick::dx12_first_for(video["graphics_mode"].as_str().unwrap_or_default()));
 }
 
 /// The language picked in Settings > General ("" for the system's), read before any window exists.
@@ -136,7 +133,7 @@ fn browser_camera(web: Arc<dyn telescope_core::web::Web>, media: Arc<dyn telesco
     telescope_link::browser::plugin::BrowserCameraPlugin::new(server, move || web.addresses())
 }
 
-/// What the plugins reach this computer through: all of it, or none of it for config-snapshot, which only wants their settings.
+/// What the plugins reach this computer through: all of it, or none of it for config-snapshot and save-windows, which only want what they say.
 struct Machine {
     outputs: Arc<dyn telescope_core::output::Outputs>,
     web: Arc<dyn telescope_core::web::Web>,
@@ -197,8 +194,14 @@ static LINK: std::sync::Mutex<Option<Arc<telescope_link::LinkService>>> = std::s
 /// tray: the window's run, which shows the tray icon.
 fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions, tray: bool) -> Arc<Services> {
     let desktop_version = telescope_system::version::display_version();
-    let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
+    let link = if machine.quiet { telescope_link::LinkService::quiet() } else { telescope_link::LinkService::new() };
+    let link = Arc::new(link.with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
+    if let Some(folder) = telescope_core::config::config_path().parent() {
+        telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
+    }
+    let ending = link.clone();
+    telescope_system::update_guard::before_terminate(move || ending.remove_forwards_now());
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
@@ -223,7 +226,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         audio: (!machine.quiet).then(|| Arc::new(telescope_audio::VirtualMic::default()) as _),
         notifier: Some(Arc::new(telescope_system::Desktop)),
         autostart: Some(Arc::new(telescope_system::Desktop)),
-        updater: Some(Arc::new(telescope_system::Desktop)),
         tray: if tray { telescope_system::system_tray().map(std::sync::Mutex::new) } else { None },
         plugin_problems: problems,
         plugin_admin: Some(admin),
@@ -237,6 +239,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let scrcpy = machine.scrcpy();
             let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
+            let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
+            microphone = microphone.with_source_audio(streams.mics());
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
                 // In the order of the plugin list, which is also the order frames go through them within a stage
                 Box::new({
@@ -254,7 +258,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),
                 Box::new(telescope_streams::mobcam::MobcamPlugin::new(mobcam).with_cables(cables)),
-                Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone())),
+                Box::new(streams),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -586,6 +590,7 @@ fn main() {
         release_memory: memory::release_freed_memory,
         release_memory_soon: memory::release_freed_memory_soon,
         relaunch: update_guard::launch,
+        save_windows: cli::start_saving_windows,
     });
     // Before the decoder and the stream start their threads, which would each get a pool of their own
     telescope_system::memory::limit_malloc_arenas(2);
@@ -720,6 +725,13 @@ fn main() {
         }
         return;
     }
+    if command == Some("save-windows") {
+        if let Err(e) = cli::save_windows(&words[1..], || services(Machine::quiet(), remote, false)) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if command != Some("config-snapshot") {
         use_own_profile();
         start_diagnostics();
@@ -745,8 +757,7 @@ fn main() {
         Some("control") => cli::control(&args, &services(Machine::real(None), remote, false), words.get(1).map(String::as_str).unwrap_or("{}")),
         Some("snapshot") => {
             let out = words.get(1).cloned().unwrap_or_else(|| "snapshot.ppm".into());
-            telescope_core::gpu_pick::set_choice(&chosen_graphics_card());
-            telescope_core::gpu_pick::set_dx12_first(chosen_dx12_first());
+            pick_graphics_card();
             // Cards the start guard skipped stay skipped here too, and nothing is marked
             telescope_core::gpu_marker::load_skipped(&telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default());
             telescope_shell::run(services(Machine::real(args.device.clone()), remote, false), args.window(Some(out), false, None))
@@ -755,6 +766,7 @@ fn main() {
         None => match own_the_lock(|| take_lock(wait_for_lock, &remote, &splash), remove_stale_mic) {
             Some(()) => {
                 begin_window_start();
+                telescope_shell::saved::use_usual_folder();
                 watch_dev_plugins(telescope_plugin_host::package::dev_plugin_folders(), std::time::Duration::from_millis(700), telescope_shell::window::restart);
                 let confirm: Arc<dyn Fn() + Send + Sync> = Arc::new(started_fine);
                 confirm::run_confirming(STARTED_FINE, confirm, |shown| {
@@ -798,8 +810,7 @@ fn main() {
 /// the window has shown. A card the last start closed on is left out from now on, and the window says so once it is up.
 fn begin_window_start() {
     telescope_core::diagnostics::set_starting(true);
-    telescope_core::gpu_pick::set_choice(&chosen_graphics_card());
-    telescope_core::gpu_pick::set_dx12_first(chosen_dx12_first());
+    pick_graphics_card();
     let folder = telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default();
     *CRASHED_ON.lock().unwrap_or_else(|e| e.into_inner()) = telescope_core::gpu_marker::begin_start(&folder);
 }

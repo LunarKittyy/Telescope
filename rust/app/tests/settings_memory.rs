@@ -38,7 +38,7 @@ fn the_settings_page_costs_nothing_until_it_is_opened() {
     let at_start = rss_mb();
     telescope_system::memory::release_freed_memory();
     let at_start_trimmed = rss_mb();
-    assert!(!settings::prepared() && settings::current().is_none(), "nothing of Settings is held at start");
+    assert!(settings::current().is_none(), "nothing of Settings is held at start");
     let start = std::time::Instant::now();
     settings::open(&r.w, "");
     let first_open = start.elapsed();

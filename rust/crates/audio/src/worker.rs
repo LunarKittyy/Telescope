@@ -236,7 +236,7 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
         let packet = match next.take().map(Ok).unwrap_or_else(|| feed.read()) {
             Ok(p) if !p.data.is_empty() => p,
             Err(FeedEnd::Stopped) => break None,
-            Ok(_) | Err(_) => break Some(tr("The phone's microphone stopped.")),
+            Ok(_) | Err(_) => break Some(tr("The microphone stopped.")),
         };
         if s.stopped() || s.current.load(Ordering::SeqCst) != id {
             break None;

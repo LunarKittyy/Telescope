@@ -1,4 +1,5 @@
-use super::{mic, protocol::{self, Message}};
+use super::protocol::{self, Message};
+use crate::mic;
 use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -31,8 +32,9 @@ pub(super) struct LensLinkFeed {
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection()).and_then(|mut feed| {
+    /// `expected` is the name the phone was added by, when only its last address led here.
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, expected: Option<&str>) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), expected).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -43,7 +45,7 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, expected: Option<&str>) -> Result<Self, String> {
         let mut feed = Self {
             socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, stated: None,
         };
@@ -59,7 +61,8 @@ impl LensLinkFeed {
                 received => received?,
             };
             match message {
-                Message::Hello { standby } => {
+                Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
+                Message::Hello { standby, .. } => {
                     hello = true;
                     if standby {
                         if !waiting {
@@ -94,7 +97,7 @@ impl LensLinkFeed {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
-                Message::Audio(data) => feed.mic.push(&data),
+                Message::Audio(data) => feed.mic.push_stereo(&data),
                 Message::Skipped => {}
             }
         }
@@ -157,7 +160,7 @@ impl LensLinkFeed {
                 Message::State(state) => {
                     self.ask_for_h264(&state)?;
                 }
-                Message::Audio(data) => self.mic.push(&data),
+                Message::Audio(data) => self.mic.push_stereo(&data),
             }
         }
     }

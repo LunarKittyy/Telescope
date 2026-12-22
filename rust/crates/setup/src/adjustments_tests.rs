@@ -43,6 +43,21 @@ impl Scaler for NoScaler {
     }
 }
 
+/// A computer whose graphics card could decode, with the processor doing it.
+struct CardMedia(DecodingStatus);
+
+impl Media for CardMedia {
+    fn decoder(&self, _codec: Codec, _options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
+        Err("no".into())
+    }
+    fn scaler(&self) -> Box<dyn Scaler> {
+        Box::new(NoScaler)
+    }
+    fn decoding_status(&self) -> DecodingStatus {
+        self.0.clone()
+    }
+}
+
 struct NoMedia;
 
 impl Media for NoMedia {
@@ -233,7 +248,7 @@ fn the_banner_stays_off_for_a_stream_that_keeps_up_and_clears_when_frames_do() {
 
 #[test]
 fn the_banner_names_the_cause_and_what_helps() {
-    let say = |cause: Option<Cause>, effect: Option<&str>| behind_issue(cause.as_ref(), effect);
+    let say = |cause: Option<Cause>, effect: Option<&str>| behind_issue(SlowPart::Effects, cause.as_ref(), effect);
     let busy = say(Some(Cause::OtherApp { name: "Renderer".into(), cpu_percent: 80.0 }), None);
     assert_eq!((busy.title.as_str(), busy.kind.as_str()), ("Telescope is falling behind", "warn"));
     assert_eq!(busy.text, "Renderer is using most of the processor. Closing it will help the most.");
@@ -445,7 +460,7 @@ fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
 
 #[test]
 fn the_banner_asks_to_hear_about_its_dismissal() {
-    assert!(behind_issue(None, None).tell_dismiss);
+    assert!(behind_issue(SlowPart::Effects, None, None).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true }, None, None).tell_dismiss);
 }
 
 #[test]
@@ -530,4 +545,71 @@ fn polls_during_a_stream_update_the_phones_readings() {
 fn faces_are_not_listed_once_the_effects_are_back_at_full() {
     let tail = Seen { effort: EffortSnapshot { level: 0, heads: true, ..Default::default() }, ..quiet() };
     assert!(items(&tail).is_empty());
+}
+
+/// A phone's stream whose decoder is at work all the time and gets 11 of 30 pictures done.
+fn slow_decoder() -> Snapshot {
+    let hub = Hub::new();
+    let stats = hub.register("phone", 0);
+    stats.set_target_fps(30);
+    stats.set_link("https://192.168.1.20:8080/v1/video.h264", false);
+    let _counting = telescope_core::stats::bind(&stats);
+    let began = telescope_core::time::monotonic_ns();
+    let mut last = Snapshot::default();
+    for second in 1..=4 {
+        stats.received(11, 100_000);
+        stats.decoded(11);
+        telescope_core::stats::note_decoder_busy(990_000_000);
+        last = hub.snapshot_at(began + second * SECOND, None, None);
+    }
+    last
+}
+
+/// The banner over a slow decoder on a computer with this decoding status and Setup's settings.
+fn slow_decoder_on(status: DecodingStatus, setup: Value) -> (AdjustmentsPlugin, FakeHost) {
+    let mut host = FakeHost::new();
+    host.focused = Some("phone".into());
+    host.plugins.push("setup".into());
+    host.plugin_configs.insert("setup".into(), setup);
+    let mut p = AdjustmentsPlugin::new(Arc::new(CardMedia(status)));
+    p.on_stats_at(&mut host, &slow_decoder(), 0);
+    (p, host)
+}
+
+fn on_processor() -> DecodingStatus {
+    DecodingStatus { hardware_device: Some("d3d11va".into()), backends: vec!["processor".into()], ..Default::default() }
+}
+
+#[test]
+fn a_slow_decoder_offers_hardware_acceleration_and_the_button_switches_it_on() {
+    let (mut p, mut host) = slow_decoder_on(on_processor(), json!({"max_zoom": 8, "hw_decode": false}));
+    let issue = host.issues.last().expect("shown at once, with the effects at full").1.clone();
+    assert!(issue.text.contains("Hardware acceleration"), "{}", issue.text);
+    let IssueDoes::Plugin { id } = &issue.actions[0].does else { panic!("the plugin's own button") };
+    p.on_issue_action(&mut host, BANNER, id);
+    assert_eq!(hardware_decode_choice(host.plugin_configs.get("setup")), Some(true));
+    assert_eq!(host.plugin_configs["setup"]["max_zoom"], 8, "the other settings stay");
+    assert!(host.calls.iter().any(|c| c == "schedule_save") && host.calls.iter().any(|c| c.starts_with("reconnect_stream")), "{:?}", host.calls);
+}
+
+#[test]
+fn a_slow_decoder_without_a_card_to_switch_to_suggests_a_smaller_picture() {
+    let off = || json!({"hw_decode": false});
+    for (status, setup, why) in [
+        (DecodingStatus { hardware_device: None, ..on_processor() }, off(), "no card decoder"),
+        (DecodingStatus { hardware_failed: true, ..on_processor() }, off(), "the card failed this run"),
+        (DecodingStatus { backends: vec!["d3d11va".into()], ..on_processor() }, off(), "the card decodes already"),
+        (on_processor(), json!({"hw_decode": true}), "it is on already"),
+    ] {
+        let (_, host) = slow_decoder_on(status, setup);
+        let issue = &host.issues.last().unwrap().1;
+        assert_eq!((issue.text.as_str(), issue.actions.len()), ("Try a lower resolution or FPS.", 0), "{why}");
+    }
+}
+
+#[test]
+fn a_card_another_program_keeps_busy_is_not_offered() {
+    let game = Cause::GpuBusy { name: Some("Game".into()) };
+    let issue = behind_issue(SlowPart::Decoder { card_off: true }, Some(&game), None);
+    assert!(issue.actions.is_empty() && issue.text.starts_with("Game is keeping the graphics card busy."), "{}", issue.text);
 }

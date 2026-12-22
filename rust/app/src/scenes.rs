@@ -431,6 +431,46 @@ impl telescope_audio::backend::MicBackend for SceneMic {
     fn teardown(&self) {}
 }
 
+/// The sound of network:1, which arrived already.
+struct SceneSound;
+
+impl telescope_core::audio::SourceAudio for SceneSound {
+    fn open(&self, _source_id: &str) -> Option<Result<Box<dyn telescope_core::audio::AudioFeed>, String>> {
+        None
+    }
+    fn has(&self, source_id: &str) -> bool {
+        source_id == "network:1"
+    }
+    fn mic_of(&self, source_id: &str) -> Option<telescope_core::audio::MicOf> {
+        self.has(source_id).then_some(telescope_core::audio::MicOf::Stream)
+    }
+    fn key(&self, _source_id: &str) -> String {
+        String::new()
+    }
+}
+
+/// The audio worker of a mic that hears something: loud at first, then quieter, which leaves the peak marker above the bars.
+struct SceneMicWorker {
+    status: telescope_audio::worker::OnStatus,
+    peaked: std::cell::Cell<bool>,
+}
+
+impl telescope_audio::plugin::MicWorker for SceneMicWorker {
+    fn start(&mut self) {
+        (self.status)("ok", "");
+    }
+    fn stop(&mut self) {}
+    fn hand_over(&self, _url: &str, _open: telescope_audio::worker::Opener) {}
+    fn set_gain(&self, _gain: f32) {}
+    fn set_muted(&self, _on: bool) {}
+    fn set_limit(&self, _on: bool) {}
+    fn set_auto_level(&self, _on: bool) {}
+    fn set_noise_reduction(&self, _on: bool) {}
+    fn take_level(&self) -> (f32, f32, bool) {
+        if self.peaked.replace(true) { (0.2, 0.08, false) } else { (0.5, 0.2, false) }
+    }
+}
+
 /// A Nikon D5100 in M mode as it was probed (libgphoto2's settings, in the Nikon driver's own wording with its decimal commas), run
 /// through the real mapping to the card's controls.
 #[cfg(target_os = "linux")]
@@ -694,7 +734,6 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         audio: None,
         notifier: None,
         autostart: None,
-        updater: None,
         plugin_problems: Default::default(),
         plugin_admin: None,
         vision: None,
@@ -729,7 +768,8 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_effects::desk::DeskPlugin::new()),
                 Box::new(telescope_effects::name_tag::NameTagPlugin::new()),
                 Box::new(telescope_effects::notes::NotesPlugin::new()),
-                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None).with_denoise_problem(denoise)),
+                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None)
+                    .with_parts(Box::new(|_, _, _, status| Box::new(SceneMicWorker { status, peaked: Default::default() })), Box::new(|job| job()), denoise).with_source_audio(Arc::new(SceneSound))),
                 Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
                 // No global shortcuts: the scenes stay away from this computer's desktop
                 Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
@@ -1291,6 +1331,16 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
         }),
+        // The decoder can't keep up on the processor, with a card that could decode
+        Scene::new("banner-slow-decoder", || Setup {
+            then: Some(Box::new(|w| {
+                use telescope_setup::adjustments::{behind_issue, SlowPart};
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
@@ -1298,6 +1348,29 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("mic-off", || Setup {
         page: Page::Card { plugin: "microphone".into() },
         ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
+    }));
+    // A network stream with sound and one without
+    for (id, source) in [("mic-stream", "network:1"), ("mic-stream-silent", "network:2")] {
+        scenes.push(Scene::new(id, move || Setup {
+            page: Page::Card { plugin: "microphone".into() },
+            then: Some(Box::new(move |w| w.emit(telescope_core::Event::SourceSelected { source_id: source.into() }))),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
+        }));
+    }
+    // The same stream running with its sound on
+    scenes.push(Scene::new("mic-stream-on", || Setup {
+        page: Page::Card { plugin: "microphone".into() },
+        then: Some(Box::new(|w| {
+            w.emit(telescope_core::Event::SourceSelected { source_id: "network:1".into() });
+            w.process();
+            start_stream(w, "network:1", None);
+            w.call_ui_with("microphone", "card", "toggled", &[json!(true)]);
+            for _ in 0..2 {
+                w.process();
+                w.emit(telescope_core::Event::TimerFired { owner: "microphone".into(), token: "meter".into() });
+            }
+        })),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 600.0)
     }));
     scenes.push(Scene::new("mic-no-rnnoise", || Setup {
         page: Page::Card { plugin: "microphone".into() },
@@ -1708,17 +1781,23 @@ fn run_card(out: &str, words: &[String]) -> Result<(), String> {
 /// A phone streaming with this state ("_state" in a settings line): the source live and shown, and the plugins told the stream started and
 /// what the phone says about itself, as a real start does.
 fn streaming_phone(w: &std::rc::Rc<telescope_shell::window::Window>, state: &Value) {
-    let source = "phone:a";
+    start_stream(w, "phone:a", Some(state));
+}
+
+/// A source live and shown, with the plugins told and what its phone says about itself when it is one.
+fn start_stream(w: &std::rc::Rc<telescope_shell::window::Window>, source: &str, state: Option<&Value>) {
     {
         let mut st = w.state.borrow_mut();
         st.streams.live.push(source.into());
         st.streams.source_id = Some(source.into());
-        st.streams.phone_state = Some(state.clone());
+        st.streams.phone_state = state.cloned();
         let info = telescope_core::plugin::StreamInfo { source_id: source.into(), url: "url".into(), session: 1 };
         for i in 0..st.slots.len() {
             st.call(i, |p, host| {
                 p.on_stream_start(host, &info);
-                p.on_phone_state(host, state);
+                if let Some(state) = state {
+                    p.on_phone_state(host, state);
+                }
             });
         }
     }
@@ -2161,6 +2240,17 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
         network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
     }));
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
+    // Change address on the RTSP stream and on the SRT one, from the Sources tab
+    for (id, stream) in [("network-edit-rtsp", "network:1"), ("network-edit-srt", "network:2")] {
+        scenes.push(Scene::new(id, move || {
+            // The camera's password shows as stars
+            let mut setup = network_setup(Page::Settings("sources".into()), 940.0, 830.0, |_| {});
+            setup.config["plugin_configs"]["network_stream"]["streams"][0]["address"] = json!("rtsp://admin:hunter2@192.0.2.20:8554/stream");
+            setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "edit-address".into()),
+                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: "DialogFrame".into(), owner: "Rectangle".into() };
+            setup
+        }));
+    }
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
     }));
