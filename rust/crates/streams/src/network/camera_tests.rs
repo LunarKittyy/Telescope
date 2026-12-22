@@ -237,6 +237,14 @@ mod pretend {
             let url = format!("http://127.0.0.1:{}/telescope/camera", self.port());
             ureq::post(url).header("Authorization", format!("Bearer {KEY}")).send(changes.to_string()).unwrap();
         }
+
+        /// The status a web page of another site gets for the same change.
+        fn change_from_a_web_page(&self, origin: &str) -> u16 {
+            let url = format!("http://127.0.0.1:{}/telescope/camera", self.port());
+            let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+            let sent = agent.post(url).header("Authorization", format!("Bearer {KEY}")).header("Origin", origin).send(r#"{"zoom": 4}"#);
+            sent.unwrap().status().as_u16()
+        }
     }
 
     impl Drop for Pretend {
@@ -332,9 +340,13 @@ mod pretend {
         told(&states, "the night light", |s| s["own_controls"][0]["value"] == 100.0);
         assert!(colour(picture.as_mut())[2] < lit[2] * 0.6);
 
+        // A web page can't change it, also one that hides where it's from
+        assert_eq!(["https://example.org", "null"].map(|origin| camera.change_from_a_web_page(origin)), [403, 403]);
+
         // A change on the device is told as the camera's own
         camera.change(json!({"zoom": 3, "nightLight": 0}));
-        let state = told(&states, "the zoom from the device", |s| s["zoom_ratio"] == 3.0);
+        let state = told(&states, "the zoom from the device", |s| s["zoom_ratio"] != 1.0);
+        assert_eq!(state["zoom_ratio"], 3.0, "the page's 4 was refused");
         assert_eq!(state["origin"]["zoom"], "phone");
 
         // It goes away and comes back without its settings: what was set here returns, what was set there doesn't

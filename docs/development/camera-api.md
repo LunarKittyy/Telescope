@@ -109,7 +109,7 @@ Authorization: Bearer the-key
 
 Without the right key the camera answers `401` and the Camera card shows a field for it. The key is saved with the camera's address and isn't sent to another one. If the camera moves to a new address, the key has to be entered again.
 
-On plain HTTP other people on the network can read the key and the video. Use HTTPS on a network you share. The video then has to be HTTPS or RTSP. Without a key, any device on the network and any web page you open can change the camera.
+On plain HTTP other people on the network can read the key and the video. Use HTTPS on a network you share. The video then has to be HTTPS or RTSP. Without a key, any device on the network can change the camera.
 
 ## Rules that keep it working
 
@@ -117,6 +117,8 @@ On plain HTTP other people on the network can read the key and the video. Use HT
 - Skip names you don't know in a request. Telescope does the same with fields it doesn't know.
 - A value the camera can't have becomes the nearest one that works. Don't answer with an error.
 - When a mode goes to `manual`, keep the values automatic had. The picture then doesn't jump.
+- Answer `403` to a `POST` that has an `Origin` header. Browsers send it and Telescope and curl don't, which stops web pages you visit from changing the camera. If the camera has a page of its own for this, accept that page's address.
+- Don't change anything on a `GET`. A web page can send one without `Origin`.
 - Don't check the request's `Content-Type`.
 - If something is wrong, answer with an error status and `{"error": "what was wrong"}`. Telescope shows up to 64 characters of it.
 - Answer within 5 seconds. Telescope reads the camera every 3 seconds to pick up changes made on it.

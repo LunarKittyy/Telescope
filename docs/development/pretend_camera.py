@@ -71,6 +71,8 @@ class Api(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536))
+        if "Origin" in self.headers:  # only web pages send it
+            return self.answer(403, {"error": "Web pages can't change this camera"})
         if not self.has_key():
             return self.answer(401, {"error": "This camera needs its key"})
         if self.path != "/telescope/camera":
