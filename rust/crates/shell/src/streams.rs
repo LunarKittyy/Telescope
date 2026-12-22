@@ -1024,7 +1024,6 @@ impl Window {
             WorkerEvent::FrameSizeChanged(w, h) => {
                 self.state.borrow_mut().bus.emit(Event::FrameSizeChanged { source_id: source.id_str().into(), width: w, height: h });
             }
-            WorkerEvent::Preview(..) => {}
             WorkerEvent::LensWaitOver(lens) => {
                 {
                     let st = &mut *self.state.borrow_mut();
@@ -2125,9 +2124,6 @@ impl FlowHost for Host<'_> {
         let slot: Arc<dyn FrameSlot> = Arc::new(WakingSlot { inner: slot, pending: self.w.streams.frame_wake.clone(), unwanted: self.w.streams.frame_unwanted.clone() });
         let weak = self.w.ui.as_weak();
         let events: crate::worker::Events = Arc::new(move |e| {
-            if matches!(e, WorkerEvent::Preview(..)) {
-                return;
-            }
             let _ = weak.upgrade_in_event_loop(move |_| with_window(|w| w.worker_event(id, e)));
         });
         let maker = self.w.streams.maker.borrow().clone();
