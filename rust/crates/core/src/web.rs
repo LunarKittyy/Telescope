@@ -178,6 +178,21 @@ pub trait WebServer: Send + Sync {
     fn stop(&self);
 }
 
+/// Certificates of their own for names a server is reached by (SNI), so an address change doesn't touch them.
+#[derive(Debug, Default)]
+pub struct NamedCertificates(Mutex<HashMap<String, Certificate>>);
+
+impl NamedCertificates {
+    /// What `name` (lower case) is served with from now on.
+    pub fn insert(&self, name: &str, certificate: Certificate) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(name.into(), certificate);
+    }
+
+    pub fn get(&self, name: &str) -> Option<Certificate> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+    }
+}
+
 pub trait Web: Send + Sync {
     /// The addresses another device could reach this computer on, best first (ip_utils.get_pairing_addresses).
     fn addresses(&self) -> Vec<String>;
@@ -187,6 +202,15 @@ pub trait Web: Send + Sync {
     fn certificate(&self, folder: &Path, hosts: &[String]) -> Result<Certificate, String>;
     /// Starts serving `handler` over TLS 1.2 or newer. Err says why it couldn't start.
     fn serve(&self, certificate: &Certificate, serve: &Serve, handler: Arc<dyn PageHandler>) -> Result<Box<dyn WebServer>, String>;
+    /// A certificate for the DNS name alone, made once in folder and kept until it's about to run out.
+    fn named_certificate(&self, _folder: &Path, _name: &str) -> Result<Certificate, String> {
+        Err("this server has no certificates for names".into())
+    }
+    /// serve, showing a connection that asks for a name in `named` that name's certificate and any other one `certificate`.
+    fn serve_named(&self, certificate: &Certificate, _named: Arc<NamedCertificates>, serve: &Serve, handler: Arc<dyn PageHandler>)
+                   -> Result<Box<dyn WebServer>, String> {
+        self.serve(certificate, serve, handler)
+    }
 }
 
 #[cfg(test)]

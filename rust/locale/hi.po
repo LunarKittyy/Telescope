@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "समस्या का पता लगाने में मदद के लिए ऐप की गतिविधियों का रिकॉर्ड"
 
+msgid "A saved link works like a password. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
 
@@ -408,8 +411,15 @@ msgstr "हो सकता है कि कोई अन्य ऐप वे�
 msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
+msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "एंटी-फ़्लिकर"
@@ -724,6 +734,10 @@ msgstr "ब्राउज़र कैमरा"
 msgid "Browser camera isn't available"
 msgstr "ब्राउज़र कैमरा उपलब्ध नहीं है"
 
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "ब्राउज़र का माइक"
 
@@ -732,10 +746,6 @@ msgstr "ब्राउज़र का माइक्रोफ़ोन"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "ब्राउज़र, पिछली बार {date} को कनेक्ट हुआ"
 
 msgid "Bug reports"
 msgstr "बग रिपोर्ट"
@@ -1235,6 +1245,9 @@ msgstr "विवरण डायग्नोस्टिक्स कॉपी 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "पेयरिंग टोकन, पते या फ़ाइल पाथ के बिना बग रिपोर्ट के लिए जानकारी कॉपी करें."
 
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "पता कॉपी करें और उसे ऐप में पेस्ट करें."
 
@@ -1249,6 +1262,9 @@ msgstr "किसी AI ऐप की MCP सेटिंग्स के लि
 
 msgid "Copy the last code to the clipboard again."
 msgstr "पिछले कोड को फिर से क्लिपबोर्ड पर कॉपी करें."
+
+msgid "Copy the link to bookmark"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "लिंक कॉपी करें और उसे ऐसे ब्राउज़र में खोलें जो कोड स्कैन न कर सके."
@@ -3083,6 +3099,12 @@ msgstr "शॉट को फ़्रेम करने में मदद क
 msgid "Link"
 msgstr "लिंक"
 
+msgid "Link to bookmark"
+msgstr ""
+
+msgid "Link with the address"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux को Telescope को USB से आपका फ़ोन इस्तेमाल करने की अनुमति देनी होगी. यह एक बार पासवर्ड माँगेगा."
 
@@ -3239,8 +3261,8 @@ msgstr "MCP सर्वर सेटिंग्स"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "<a href=\"{url}\">LunarKittyy</a> द्वारा निर्मित"
 
-msgid "Make a new code. The old code stops working."
-msgstr "नया कोड बनाएं. पुराना कोड काम करना बंद कर देगा."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "नया लिंक बनाएँ. पुराना लिंक काम करना बंद कर देगा और उस पर जुड़े हेडसेट डिस्कनेक्ट हो जाएँगे."
@@ -4023,6 +4045,9 @@ msgstr "डाउनलोड पेज खोलें"
 msgid "Open folder"
 msgstr "फ़ोल्डर खोलें"
 
+msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgstr ""
+
 msgid "Open log"
 msgstr "लॉग खोलें"
 
@@ -4043,6 +4068,9 @@ msgstr "ब्राउज़र में Telescope पेज को फिर 
 
 msgid "Open the app on the phone first."
 msgstr "पहले फ़ोन पर ऐप खोलें."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "लेआउट के लिए एडिटर खोलें."
@@ -4785,6 +4813,10 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "क्या आप \"{name}\" को अपने स्रोतों से हटाना चाहते हैं? आप इसे “स्रोत जोड़ें” से फिर से जोड़ सकते हैं."
 
 #, python-brace-format
+msgid "Remove \"{name}\"? Its saved link stops working."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "क्या \"{name}\" को हटाना चाहते हैं? यह इस कंप्यूटर पर इसकी कैमरा सेटिंग्स को हटा देता है और अगर Telescope फ़ोन तक पहुंच सकता है तो उसे फ़ोन पर भी अनपेयर कर देता है."
 
@@ -5119,6 +5151,9 @@ msgstr[1] "{n} फ़्रेम का स्टैक सेव हुआ"
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "इस फ़ोन के लिए सेव की गई कैमरा, आउटपुट, घुमाव और ज़ूम, फ़्रेमिंग और बैकग्राउंड सेटिंग्स."
 
+msgid "Saved link problem"
+msgstr ""
+
 msgid "Saved scripts"
 msgstr "सेव की गई स्क्रिप्ट"
 
@@ -5163,9 +5198,6 @@ msgstr "स्कैन करें"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "इसे Telescope ऐप से स्कैन करें. फ़ोन का कैमरा ऐप पेयर नहीं कर सकता."
-
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "जिस डिवाइस का इस्तेमाल करना है, उससे ब्राउज़र कैमरा कार्ड पर मौजूद कोड स्कैन करें."
 
 msgid "Scan the code to open the sign on another device"
 msgstr "किसी अन्य डिवाइस पर साइन खोलने के लिए कोड स्कैन करें"
@@ -6414,6 +6446,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "टैब"
+
+msgid "Tailscale link"
+msgstr ""
 
 msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
 msgstr "RTSP, SRT या RTMP पर किसी ऐप या कैमरे से H.264 वीडियो लें."
@@ -8357,8 +8392,8 @@ msgstr "ऐप से पोर्ट {port} पर RTMP आने का इं
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "ऐप से पोर्ट {port} पर SRT आने का इंतज़ार है"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "पहले फ़्रेम का इंतज़ार है…"
@@ -8701,6 +8736,9 @@ msgstr "कोनों के हिसाब से आकार तय कर
 
 msgid "Working..."
 msgstr "काम जारी है..."
+
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "सेटिंग को /etc/modprobe.d/ और /etc/modules-load.d/ में लिखें ताकि रीबूट के बाद मॉड्यूल लोड हो जाए."
@@ -9739,10 +9777,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n} कनेक्टेड"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -10152,6 +10186,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "ब्राउज़र कहता है कि यह प्राइवेट नहीं है?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "ब्राउज़र, पिछली बार {date} को कनेक्ट हुआ"
 
 #~ msgid "Build"
 #~ msgstr "बिल्ड करें"
@@ -10834,6 +10872,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: हर फ़्रेम एक पूरा JPEG. हल्का फ़ॉर्मैट से कई गुना डेटा, तेज़ गति में ज़्यादा साफ़."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "नया कोड बनाएं. पुराना कोड काम करना बंद कर देगा."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "नया कोड बनाएं; पुराना कोड काम करना बंद कर देता है"
 
@@ -11355,6 +11396,9 @@ msgstr "∞"
 
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "एक क्लिक से सेटिंग्स के ग्रुप सेव और लोड करना."
+
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "जिस डिवाइस का इस्तेमाल करना है, उससे ब्राउज़र कैमरा कार्ड पर मौजूद कोड स्कैन करें."
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "इस्तेमाल करने के लिए डिवाइस से ब्राउज़र कैमरा कार्ड पर दिया कोड स्कैन करें. कनेक्ट होते ही यह स्ट्रीमिंग शुरू कर देता है."
@@ -12152,6 +12196,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "वर्ज़न {version} आ चुका है. <a href=\"{url}\">इसके रिलीज़ पेज से इसे डाउनलोड करें</a> और इसे बदलने के लिए यहां इंस्टॉल करें."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "आपके द्वारा इसकी पुष्टि करने का इंतज़ार है"
 
@@ -12528,6 +12575,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} कोई TelescopePlugin क्लास नहीं है."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n} कनेक्टेड"
 
 #, python-brace-format
 #~ msgid "{n} frames"

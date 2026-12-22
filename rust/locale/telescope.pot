@@ -136,6 +136,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
+msgid "A saved link works like a password. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr ""
 
@@ -399,7 +402,14 @@ msgstr ""
 msgid "Another app on the phone is using the camera"
 msgstr ""
 
+msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
+msgstr ""
+
+#, python-brace-format
+msgid "Another program uses port {port}. Saved links won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -715,6 +725,10 @@ msgstr ""
 msgid "Browser camera isn't available"
 msgstr ""
 
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr ""
 
@@ -722,10 +736,6 @@ msgid "Browser microphone"
 msgstr ""
 
 msgid "Browser warns the connection isn't private?"
-msgstr ""
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
 msgstr ""
 
 msgid "Bug reports"
@@ -1226,6 +1236,9 @@ msgstr ""
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr ""
 
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr ""
 
@@ -1239,6 +1252,9 @@ msgid "Copy the entry for an AI app's MCP settings."
 msgstr ""
 
 msgid "Copy the last code to the clipboard again."
+msgstr ""
+
+msgid "Copy the link to bookmark"
 msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
@@ -3074,6 +3090,12 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
+msgid "Link to bookmark"
+msgstr ""
+
+msgid "Link with the address"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr ""
 
@@ -3230,7 +3252,7 @@ msgstr ""
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr ""
 
-msgid "Make a new code. The old code stops working."
+msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
@@ -4014,6 +4036,9 @@ msgstr ""
 msgid "Open folder"
 msgstr ""
 
+msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgstr ""
+
 msgid "Open log"
 msgstr ""
 
@@ -4033,6 +4058,9 @@ msgid "Open the Telescope page in the browser again."
 msgstr ""
 
 msgid "Open the app on the phone first."
+msgstr ""
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
 msgid "Open the editor for the layout."
@@ -4776,6 +4804,10 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr ""
 
 #, python-brace-format
+msgid "Remove \"{name}\"? Its saved link stops working."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr ""
 
@@ -5110,6 +5142,9 @@ msgstr[1] ""
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr ""
 
+msgid "Saved link problem"
+msgstr ""
+
 msgid "Saved scripts"
 msgstr ""
 
@@ -5153,9 +5188,6 @@ msgid "Scan"
 msgstr ""
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
-msgstr ""
-
-msgid "Scan the code on the Browser camera card with the device to use."
 msgstr ""
 
 msgid "Scan the code to open the sign on another device"
@@ -6404,6 +6436,9 @@ msgid "TCP"
 msgstr ""
 
 msgid "Tab"
+msgstr ""
+
+msgid "Tailscale link"
 msgstr ""
 
 msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
@@ -8316,7 +8351,7 @@ msgstr ""
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr ""
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
 msgstr ""
 
 msgid "Waiting for the first frame…"
@@ -8659,6 +8694,9 @@ msgid "Work out the shape from the corners."
 msgstr ""
 
 msgid "Working..."
+msgstr ""
+
+msgid "Works away from home on a device that's signed in to your Tailscale."
 msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
@@ -9695,10 +9733,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "{n} Mbps"
-msgstr ""
-
-#, python-brace-format
-msgid "{n} connected"
 msgstr ""
 
 #, python-brace-format

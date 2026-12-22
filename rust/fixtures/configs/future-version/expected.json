@@ -615,8 +615,8 @@
       "mobcam": {},
       "browser_camera": {
         "address": "192.168.1.10",
+        "cameras": [],
         "fps": 30,
-        "known": {},
         "size": "720p"
       },
       "cinema": {

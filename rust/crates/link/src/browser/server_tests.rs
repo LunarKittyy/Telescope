@@ -110,9 +110,31 @@ impl Run {
         self.server.feed().unwrap()
     }
 
-    fn browser(&self, bid: &str) -> Browser {
-        Browser::connect(self.server.port(), &self.server.token(), bid)
+    /// A device that opened this camera's link; "" is the first camera's.
+    fn browser(&self, camera: &str) -> Browser {
+        Browser::connect(self.server.port(), &link(if camera.is_empty() { CAMERA } else { camera }))
     }
+
+    /// The first camera gets a new link, and any others keep theirs.
+    fn new_link(&self) -> String {
+        static MADE: AtomicUsize = AtomicUsize::new(0);
+        let token = link(&format!("new-{}", MADE.fetch_add(1, Ordering::SeqCst)));
+        self.server.set_cameras(vec![Camera { id: CAMERA.into(), token: token.clone() }]);
+        token
+    }
+}
+
+const CAMERA: &str = "browser";
+const PHONE: &str = "browser:aaaaaaaaaaaa";
+const LAPTOP: &str = "browser:bbbbbbbbbbbb";
+
+/// The secret in a camera's link, as long as a real one.
+fn link(camera: &str) -> String {
+    format!("{camera:_<32}")
+}
+
+fn cameras(ids: &[&str]) -> Vec<Camera> {
+    ids.iter().map(|id| Camera { id: id.to_string(), token: link(id) }).collect()
 }
 
 fn serve(hub: Arc<BrowserHub>, fails: bool) -> Run {
@@ -122,6 +144,7 @@ fn serve(hub: Arc<BrowserHub>, fails: bool) -> Run {
     let server = BrowserServer::new(hub, Arc::new(SystemWeb), cert(), move || {
         counted.fetch_add(1, Ordering::SeqCst);
     }, 0, "127.0.0.1", maker);
+    server.set_cameras(cameras(&[CAMERA]));
     server.start().unwrap();
     Run { server, made, changes }
 }
@@ -220,11 +243,10 @@ fn get(port: u16, path: &str) -> (u16, String, Vec<u8>) {
 }
 
 impl Browser {
-    fn connect(port: u16, token: &str, bid: &str) -> Browser {
+    fn connect(port: u16, token: &str) -> Browser {
         let mut tls = tls(port);
         let key = "dGhlIHNhbXBsZSBub25jZQ==";
-        let query = if bid.is_empty() { format!("token={token}") } else { format!("token={token}&id={bid}") };
-        tls.write_all(format!("GET /ws?{query} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+        tls.write_all(format!("GET /ws?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
                                Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes()).unwrap();
         let mut head = Vec::new();
         let mut byte = [0u8; 1];
@@ -354,15 +376,9 @@ fn serves_the_page_and_its_script() {
 }
 
 #[test]
-fn url_carries_the_token_after_the_hash() {
-    let run = server();
-    assert_eq!(run.server.url_for("10.0.0.2"), format!("https://10.0.0.2:{}/#{}", run.server.port(), run.server.token()));
-}
-
-#[test]
 fn wrong_token_is_refused() {
     let run = server();
-    let b = Browser::connect(run.server.port(), "nope", "");
+    let b = Browser::connect(run.server.port(), "nope");
     assert_eq!(b.status, 403);
     drop(b);
     assert!(!run.feed().connected());
@@ -391,7 +407,7 @@ fn stats_count_each_step_a_browser_gets_to() {
     let logged = lines.lock().unwrap();
     // only the first time
     assert_eq!(logged.iter().filter(|l| *l == "Browser camera: a device reached this computer").count(), 1, "{logged:?}");
-    let token = run.server.token();
+    let token = link(CAMERA);
     assert!(!logged.iter().any(|l| l.contains("127.0.0.1") || l.contains(&token)), "{logged:?}");
 }
 
@@ -552,7 +568,9 @@ fn a_newer_browser_takes_over_and_the_older_is_told() {
 fn hub_server() -> (Run, Arc<BrowserHub>) {
     let joined = Arc::new(AtomicUsize::new(0));
     let hub = Arc::new(BrowserHub::new(move |_| joined.fetch_add(1, Ordering::SeqCst) < 2));
-    (serve(hub.clone(), false), hub)
+    let run = serve(hub.clone(), false);
+    run.server.set_cameras(cameras(&[CAMERA, PHONE, LAPTOP]));
+    (run, hub)
 }
 
 fn ids(hub: &BrowserHub) -> Vec<String> {
@@ -562,50 +580,69 @@ fn ids(hub: &BrowserHub) -> Vec<String> {
 }
 
 #[test]
-fn each_browser_gets_a_feed_of_its_own() {
+fn each_link_leads_to_its_own_camera() {
     let (run, hub) = hub_server();
-    let mut a = run.browser("pixel-aaaaaaaa");
+    let mut a = run.browser(PHONE);
     a.recv_json();
-    let mut b = run.browser("iphone-bbbbbbbb");
+    let mut b = run.browser(LAPTOP);
     b.recv_json();
-    assert_eq!(ids(&hub), ["iphone-bbbbbbbb", "pixel-aaaaaaaa"]);
+    assert_eq!(ids(&hub), [PHONE, LAPTOP]);
     assert!(hub.feeds().iter().all(|(_, f)| f.connected()));
     a.offer("offer-sdp");
     run.last().video(&[0, 0, 0, 1, 0x65], 10);
-    let (pixel, iphone) = (hub.feed("pixel-aaaaaaaa").unwrap(), hub.feed("iphone-bbbbbbbb").unwrap());
+    let (phone, laptop) = (hub.feed(PHONE).unwrap(), hub.feed(LAPTOP).unwrap());
     let took = |feed: &BrowserFeed| feed.next_frame(feed.generation(), Duration::from_millis(50)).map(|f: Frame| f.data);
-    assert!(wait(|| took(&pixel).is_some(), FIVE));
-    assert!(took(&iphone).is_none());
+    assert!(wait(|| took(&phone).is_some(), FIVE));
+    assert!(took(&laptop).is_none());
 
-    let mut again = run.browser("pixel-aaaaaaaa"); // a reload: the same browser, not a third
+    let mut again = run.browser(PHONE); // a reload, or a second device with the same link
     again.recv_json();
     assert_eq!(a.next_close(), CLOSE_REPLACED);
     assert_eq!(hub.feeds().len(), 2);
+    b.offer("offer-sdp"); // the other camera's device never noticed
 }
 
 #[test]
 fn a_browser_with_no_room_is_told_every_camera_is_taken() {
     let (run, hub) = hub_server();
-    let mut kept: Vec<Browser> = (0..2).map(|n| run.browser(&format!("browser-{n}0000000"))).collect();
+    let mut kept = [run.browser(CAMERA), run.browser(PHONE)];
     for k in &mut kept {
         k.recv_json();
     }
-    let mut late = run.browser("browser-20000000");
+    let mut late = run.browser(LAPTOP);
     assert_eq!(late.next_close(), CLOSE_FULL);
-    assert!(!ids(&hub).contains(&"browser-20000000".to_string()));
+    assert!(!ids(&hub).contains(&LAPTOP.to_string()));
 }
 
 #[test]
 fn the_page_hears_which_camera_it_streams_to() {
     let (run, hub) = hub_server();
-    let mut b = run.browser("pixel-aaaaaaaa");
+    let mut b = run.browser(PHONE);
     assert!(b.recv_json().get("camera").is_none());
-    hub.feed("pixel-aaaaaaaa").unwrap().set_camera("Telescope #2");
+    hub.feed(PHONE).unwrap().set_camera("Telescope #2");
     assert_eq!(b.recv_json()["camera"], "Telescope #2");
     drop(b);
-    assert!(wait(|| !hub.feed("pixel-aaaaaaaa").unwrap().connected(), FIVE));
-    hub.drop_feed("pixel-aaaaaaaa");
+    assert!(wait(|| !hub.feed(PHONE).unwrap().connected(), FIVE));
+    hub.drop_feed(PHONE);
     assert!(hub.feeds().is_empty());
+}
+
+#[test]
+fn a_new_or_removed_link_ends_only_its_own_camera() {
+    let (run, hub) = hub_server();
+    let mut a = run.browser(PHONE);
+    a.recv_json();
+    let mut b = run.browser(LAPTOP);
+    b.recv_json();
+    let mut renewed = cameras(&[CAMERA, PHONE, LAPTOP]);
+    renewed[1].token = link("renewed");
+    run.server.set_cameras(renewed);
+    assert_eq!(a.next_close(), CLOSE_NEW_LINK);
+    assert!(hub.feed(LAPTOP).unwrap().connected());
+    b.offer("offer-sdp");
+    run.server.set_cameras(cameras(&[CAMERA])); // the laptop's camera is removed
+    assert_eq!(b.next_close(), CLOSE_NEW_LINK);
+    assert_eq!(Browser::connect(run.server.port(), &link(LAPTOP)).status, 403);
 }
 
 #[test]
@@ -614,23 +651,85 @@ fn a_new_link_drops_the_browser_and_the_old_token() {
     let feed = run.feed();
     let mut b = run.browser("");
     b.recv_json();
-    let old = run.server.token();
-    run.server.new_token();
+    run.new_link();
     assert!(wait(|| !feed.connected(), FIVE));
     assert_eq!(b.next_close(), CLOSE_NEW_LINK); // ended by its own thread, with the code that tells the page to stop
-    assert_eq!(Browser::connect(run.server.port(), &old, "").status, 403);
+    assert_eq!(Browser::connect(run.server.port(), &link(CAMERA)).status, 403);
 }
 
 #[test]
 fn a_plain_request_to_the_socket_tells_an_old_code_from_a_good_one() {
     let run = server();
     let port = run.server.port();
-    let old = run.server.token();
+    let old = link(CAMERA);
     assert_eq!(get(port, &format!("/ws?token={old}")).0, 400);
-    run.server.new_token();
+    let new = run.new_link();
     assert_eq!(get(port, &format!("/ws?token={old}")).0, 403);
-    assert_eq!(get(port, &format!("/ws?token={}", run.server.token())).0, 400);
+    assert_eq!(get(port, &format!("/ws?token={new}")).0, 400);
     assert_eq!(get(port, "/ws").0, 400);
+}
+
+#[test]
+fn wrong_links_are_answered_ever_more_slowly() {
+    let run = server();
+    run.server.set_penalty(Duration::from_millis(100));
+    let started = Instant::now();
+    for _ in 0..3 {
+        assert_eq!(Browser::connect(run.server.port(), &link("guess")).status, 403);
+    }
+    assert!(started.elapsed() >= Duration::from_millis(700), "{:?}", started.elapsed()); // 100 + 200 + 400
+}
+
+#[test]
+fn a_server_that_lost_its_port_moves_back_once_its_free() {
+    let first = server();
+    let want = first.server.port();
+    let (maker, _) = fake_rtc(false);
+    let second = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), Arc::new(SystemWeb), cert(), || {}, want, "127.0.0.1", maker);
+    second.start().unwrap();
+    let other = second.port();
+    assert!(!second.reclaim_port(), "still taken");
+    assert_eq!(second.port(), other, "and it stays where it was");
+    first.server.stop();
+    assert!(wait(|| second.reclaim_port(), FIVE));
+    assert_eq!(second.port(), want);
+    assert!(!second.reclaim_port(), "nothing left to move");
+}
+
+/// The certificate the server shows a browser that asked for this name.
+fn shown(port: u16, name: &str) -> Vec<u8> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().unwrap()
+        .dangerous().with_custom_certificate_verifier(Arc::new(NoCheck)).with_no_client_auth();
+    let mut tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    tcp.set_read_timeout(Some(FIVE)).unwrap();
+    let mut conn = rustls::ClientConnection::new(Arc::new(config), ServerName::try_from(name.to_string()).unwrap()).unwrap();
+    while conn.is_handshaking() {
+        conn.complete_io(&mut tcp).unwrap();
+    }
+    conn.peer_certificates().unwrap()[0].to_vec()
+}
+
+#[test]
+fn each_name_gets_a_certificate_that_stays_the_same() {
+    let folder = scratch_dir("browser-names");
+    let start = || {
+        let (maker, _) = fake_rtc(false);
+        let server = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), Arc::new(SystemWeb), cert(), || {}, 0, "127.0.0.1", maker)
+            .certificates_in(folder.clone());
+        server.set_names(&["desk.local".into()]);
+        server.start().unwrap();
+        server
+    };
+    let has = |cert: &[u8], name: &str| cert.windows(name.len()).any(|w| w == name.as_bytes());
+    let first = start();
+    let named = shown(first.port(), "desk.local");
+    assert!(has(&named, "desk.local"));
+    assert!(!has(&shown(first.port(), "127.0.0.1"), "desk.local"), "the address keeps its own");
+    first.set_names(&["desk.local".into(), "desk.example.ts.net".into()]); // one added while running
+    assert!(has(&shown(first.port(), "desk.example.ts.net"), "desk.example.ts.net"));
+    first.stop();
+    assert_eq!(shown(start().port(), "desk.local"), named, "no new warning after a restart");
 }
 
 /// A connection the server writes to and never hears from, that hangs up after a second.
@@ -671,6 +770,7 @@ fn a_new_link_that_lands_while_a_browser_is_still_joining_cuts_it_off_too() {
     let (maker, _) = fake_rtc(false);
     let server = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), web.clone(), cert(), || {}, 0, "127.0.0.1", maker);
     server.set_timings(Duration::from_millis(50), Duration::from_secs(5));
+    server.set_cameras(cameras(&[CAMERA]));
     server.start().unwrap();
     let (handler, stats) = {
         let served = web.served.lock().unwrap();
@@ -678,13 +778,13 @@ fn a_new_link_that_lands_while_a_browser_is_still_joining_cuts_it_off_too() {
     };
     let request = Request {
         method: "GET".into(),
-        target: format!("/ws?token={}", server.token()),
+        target: format!("/ws?token={}", link(CAMERA)),
         headers: vec![("Upgrade".into(), "websocket".into()), ("Sec-WebSocket-Key".into(), "dGhlIHNhbXBsZSBub25jZQ==".into()),
                       ("Sec-WebSocket-Version".into(), "13".into())],
     };
     // The token passed, and the link is renewed before the connection is registered
     let upgrade = handler.upgrade(&request, &stats).expect("the token was good");
-    server.new_token();
+    server.set_cameras(cameras(&[PHONE]));
     let wrote: Arc<Mutex<Vec<u8>>> = Arc::default();
     let sock = Mute { wrote: wrote.clone(), born: Instant::now(), wait: None };
     let run = upgrade.run;
@@ -700,6 +800,7 @@ fn a_browser_that_finishes_connecting_after_stop_is_turned_away() {
     let (maker, _) = fake_rtc(false);
     let server = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), web.clone(), cert(), || {}, 0, "127.0.0.1", maker);
     server.set_timings(Duration::from_millis(50), Duration::from_secs(5));
+    server.set_cameras(cameras(&[CAMERA]));
     server.start().unwrap();
     let (handler, stats) = {
         let served = web.served.lock().unwrap();
@@ -707,7 +808,7 @@ fn a_browser_that_finishes_connecting_after_stop_is_turned_away() {
     };
     let request = Request {
         method: "GET".into(),
-        target: format!("/ws?token={}", server.token()),
+        target: format!("/ws?token={}", link(CAMERA)),
         headers: vec![("Upgrade".into(), "websocket".into()), ("Sec-WebSocket-Key".into(), "dGhlIHNhbXBsZSBub25jZQ==".into()),
                       ("Sec-WebSocket-Version".into(), "13".into())],
     };
@@ -729,6 +830,7 @@ fn an_old_links_late_handshake_leaves_the_new_links_browser_alone() {
     let (maker, _) = fake_rtc(false);
     let server = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), web.clone(), cert(), || {}, 0, "127.0.0.1", maker);
     server.set_timings(Duration::from_millis(50), Duration::from_secs(5));
+    server.set_cameras(cameras(&[CAMERA]));
     server.start().unwrap();
     let (handler, stats) = {
         let served = web.served.lock().unwrap();
@@ -752,9 +854,9 @@ fn an_old_links_late_handshake_leaves_the_new_links_browser_alone() {
         wait(|| wrote.lock().unwrap().windows(said.len()).any(|w| w == said.as_slice()), Duration::from_millis(400))
     };
     // A tab's handshake passed with the old link, then the link was renewed and a tab on the new one got in first
-    let old = handler.upgrade(&request(server.token()), &stats).expect("the old token was good");
-    server.new_token();
-    let new = handler.upgrade(&request(server.token()), &stats).expect("the new token is good");
+    let old = handler.upgrade(&request(link(CAMERA)), &stats).expect("the old token was good");
+    server.set_cameras(vec![Camera { id: CAMERA.into(), token: link("renewed") }]);
+    let new = handler.upgrade(&request(link("renewed")), &stats).expect("the new token is good");
     let feed = server.feed().unwrap();
     let valid = start(new);
     assert!(wait(|| feed.connected(), FIVE));
@@ -772,7 +874,7 @@ fn a_browser_that_never_stops_ponging_is_still_cut_off_by_a_new_link() {
     let feed = run.feed();
     let mut b = run.browser("");
     b.recv_json();
-    run.server.new_token();
+    run.new_link();
     // A pong every few ms means the server's read never times out
     let deadline = Instant::now() + FIVE;
     while feed.connected() && Instant::now() < deadline {

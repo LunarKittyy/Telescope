@@ -83,6 +83,8 @@ pub struct BrowserFeed {
     changed: Condvar,
     /// The stream lost its place: the connection asks the browser for a keyframe.
     keyframe: AtomicBool,
+    /// A stream is on it, which keeps its virtual camera while the browser is away.
+    held: AtomicBool,
 }
 
 impl Default for BrowserFeed {
@@ -94,7 +96,7 @@ impl Default for BrowserFeed {
 impl BrowserFeed {
     pub fn new() -> BrowserFeed {
         let state = State { settings: (1280, 720, 30), ..State::default() };
-        BrowserFeed { state: Mutex::new(state), changed: Condvar::new(), keyframe: AtomicBool::new(false) }
+        BrowserFeed { state: Mutex::new(state), changed: Condvar::new(), keyframe: AtomicBool::new(false), held: AtomicBool::new(false) }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -229,6 +231,15 @@ impl BrowserFeed {
     }
 
     // The desktop's side
+
+    pub fn set_held(&self, held: bool) {
+        self.held.store(held, Ordering::SeqCst);
+    }
+
+    /// Whether a stream is on it, connected or not.
+    pub fn held(&self) -> bool {
+        self.held.load(Ordering::SeqCst)
+    }
 
     pub fn connected(&self) -> bool {
         self.lock().connected
@@ -382,16 +393,15 @@ impl BrowserHub {
         if let Some(feed) = &self.single {
             return Some((feed.clone(), connect.then(|| feed.connect())));
         }
-        if self.feed(bid).is_none() && !(self.can_join)(bid) {
+        // A camera a stream is on, or one taking over its own connection, has its place already
+        if !self.feed(bid).is_some_and(|f| f.held() || f.connected()) && !(self.can_join)(bid) {
             return None;
         }
         let mut feeds = self.feeds_lock();
         let feed = match feeds.iter().find(|(id, _)| id == bid) {
             Some((_, feed)) => feed.clone(),
             None => {
-                let feed = Arc::new(BrowserFeed::new());
-                let (w, h, fps) = *self.capture.lock().unwrap_or_else(|e| e.into_inner());
-                feed.set_capture(w, h, fps);
+                let feed = Arc::new(self.new_feed());
                 feeds.push((bid.into(), feed.clone()));
                 feed
             }
@@ -414,6 +424,34 @@ impl BrowserHub {
             return vec![(DEFAULT_ID.into(), feed.clone())];
         }
         self.feeds_lock().clone()
+    }
+
+    /// The feed for bid, made now if there is none: a saved camera has one before anything connects to it.
+    pub fn ensure(&self, bid: &str) -> Arc<BrowserFeed> {
+        if let Some(feed) = &self.single {
+            return feed.clone();
+        }
+        let mut feeds = self.feeds_lock();
+        match feeds.iter().find(|(id, _)| id == bid) {
+            Some((_, feed)) => feed.clone(),
+            None => {
+                let feed = Arc::new(self.new_feed());
+                feeds.push((bid.into(), feed.clone()));
+                feed
+            }
+        }
+    }
+
+    /// Forget a camera that was removed, connected or not.
+    pub fn remove(&self, bid: &str) {
+        self.feeds_lock().retain(|(id, _)| id != bid);
+    }
+
+    fn new_feed(&self) -> BrowserFeed {
+        let feed = BrowserFeed::new();
+        let (w, h, fps) = *self.capture.lock().unwrap_or_else(|e| e.into_inner());
+        feed.set_capture(w, h, fps);
+        feed
     }
 
     /// Forget a browser that left, so it needs room to join again.

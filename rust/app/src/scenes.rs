@@ -1873,7 +1873,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
                                "headset-qr-size": size, "headset-address-shown": true, "headset-addresses": ["192.0.2.25", "198.51.100.7"]})
                     } else {
                         json!({"status-text": tr("Waiting for a browser"), "status-kind": "status_dim", "url": url, "url-short": format!("192.0.2.25:{port}"),
-                               "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
+                               "bookmark-short": format!("desk.local:{port}"), "away-short": format!("desk.example.ts.net:{port}"), "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
                     };
                     card_props(w, plugin, &Some(props));
                 };

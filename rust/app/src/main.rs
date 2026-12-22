@@ -182,7 +182,12 @@ impl Machine {
 
     fn browser(&self, media: Arc<dyn telescope_core::media::Media>) -> telescope_link::browser::plugin::BrowserCameraPlugin {
         let browser = browser_camera(self.web.clone(), media);
-        if self.quiet { browser.with_clock(|| cli::SNAPSHOT_NOW) } else { browser }
+        if self.quiet {
+            return browser.with_clock(|| cli::SNAPSHOT_NOW);
+        }
+        // The links are secrets: a file of their own beside the settings
+        let links = telescope_core::config::config_path().with_file_name(telescope_link::browser::links::LINKS_FILE);
+        browser.with_links(links).with_names(telescope_link::browser::names::SystemNames::default())
     }
 }
 

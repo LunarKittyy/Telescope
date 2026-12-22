@@ -150,7 +150,7 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 
 ### Use a friend's iPhone as a second camera {#use-a-friends-iphone-as-a-second-camera}
 
-Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera**, and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Each device that joins gets its own virtual camera.
+Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera** and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Do the same again for another friend to get them a separate virtual camera. Press **New link** on the card when the evening's over, as their link works until then.
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 

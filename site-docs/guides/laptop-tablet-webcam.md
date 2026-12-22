@@ -54,6 +54,8 @@ Press **Start** on the page and let it use the camera and microphone. The pictur
 
 Leave the page open with the screen on. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card in Telescope.
 
+To use it again later, open the **Link to bookmark** from the card on that device and bookmark it. After a restart of Telescope it connects as the same camera with its settings. Treat it like a password, since it lets a device send video to your computer.
+
 ## Pick Telescope in your app {#pick .step}
 
 Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're using. [Pick Telescope in your app](@/guides/pick-telescope-in-your-app.md) shows where the menu is.

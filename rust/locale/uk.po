@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Запис дій додатку, що допомагає виявити причину проблеми"
 
+msgid "A saved link works like a password. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Схематичний чоловічок займає ваше місце."
 
@@ -408,8 +411,15 @@ msgstr "Можливо, вебкамеру використовує інша п�
 msgid "Another app on the phone is using the camera"
 msgstr "Інша програма на телефоні використовує камеру"
 
+msgid "Another device on this network has this computer's name. Bookmark the link with the address instead."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Інша програма навантажує відеокарту."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Saved links won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "Антимерехтіння"
@@ -725,6 +735,10 @@ msgstr "Камера браузера"
 msgid "Browser camera isn't available"
 msgstr "Камера браузера недоступна"
 
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "Мікрофон браузера"
 
@@ -733,10 +747,6 @@ msgstr "Мікрофон браузера"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "Браузер попереджає, що з'єднання не є приватним?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "Браузер, останнє підключення {date}"
 
 msgid "Bug reports"
 msgstr "Звіти про помилки"
@@ -1236,6 +1246,9 @@ msgstr "У пункті «Скопіювати діагностику» є по�
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Скопіювати інформацію для звіту про помилку без токенів підключення, адрес і шляхів до файлів."
 
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "Скопіюйте адресу, щоб вставити її в програму."
 
@@ -1250,6 +1263,9 @@ msgstr "Скопіювати запис для налаштувань MCP у Ш�
 
 msgid "Copy the last code to the clipboard again."
 msgstr "Знову скопіювати останній код у буфер обміну."
+
+msgid "Copy the link to bookmark"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "Скопіюйте посилання й відкрийте його в браузері, який не вміє сканувати код."
@@ -3089,6 +3105,12 @@ msgstr "Лінії, що допомагають вибудувати кадр."
 msgid "Link"
 msgstr "Посилання"
 
+msgid "Link to bookmark"
+msgstr ""
+
+msgid "Link with the address"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux має дозволити Telescope використовувати ваш телефон через USB. Попросить пароль один раз."
 
@@ -3245,8 +3267,8 @@ msgstr "Налаштування сервера MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Створено <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "Створити новий код. Старий код перестане працювати."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "Створіть нове посилання. Старе перестане працювати, а гарнітури, підключені через нього, буде відключено."
@@ -4032,6 +4054,9 @@ msgstr "Відкрити сторінку завантаження"
 msgid "Open folder"
 msgstr "Відкрити папку"
 
+msgid "Open it on the device once and bookmark it. It connects as this camera from then on."
+msgstr ""
+
 msgid "Open log"
 msgstr "Відкрити журнал"
 
@@ -4052,6 +4077,9 @@ msgstr "Відкрийте сторінку Telescope у браузері зно
 
 msgid "Open the app on the phone first."
 msgstr "Спершу відкрийте додаток на телефоні."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "Відкрити редактор композиції."
@@ -4794,6 +4822,10 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Хочете вилучити «{name}» зі своїх джерел? Додати його знову можна через «Додати джерело»."
 
 #, python-brace-format
+msgid "Remove \"{name}\"? Its saved link stops working."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Вилучити \"{name}\"? Це видалить налаштування його камери на цьому комп'ютері, а також розірве підключення на телефоні, якщо Telescope зможе з ним зв'язатися."
 
@@ -5130,6 +5162,9 @@ msgstr[2] "Збережено стекінг з {n} кадрів"
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Збережені налаштування камери, вихідного потоку, трансформації, кадрування та фону для цього телефону."
 
+msgid "Saved link problem"
+msgstr ""
+
 msgid "Saved scripts"
 msgstr "Збережені тексти"
 
@@ -5175,9 +5210,6 @@ msgstr "Сканувати"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Скануйте його в додатку Telescope. Додаток камери на телефоні не може підключитися."
-
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "Відскануйте код на картці «Камера браузера» пристроєм, який хочете використовувати."
 
 msgid "Scan the code to open the sign on another device"
 msgstr "Відскануйте код, щоб відкрити табличку на іншому пристрої"
@@ -6430,6 +6462,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "Вкладка"
+
+msgid "Tailscale link"
+msgstr ""
 
 msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
 msgstr "Приймати відео H.264 з програми або камери через RTSP, SRT чи RTMP."
@@ -8375,8 +8410,8 @@ msgstr "Очікуємо, що програма надішле RTMP на пор�
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "Очікуємо, що програма надішле SRT на порт {port}"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "Очікування на браузер. Відскануйте код на картці «Камера браузера» й натисніть «Старт»."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "Очікування першого кадру…"
@@ -8719,6 +8754,9 @@ msgstr "Визначити пропорції за кутами."
 
 msgid "Working..."
 msgstr "Виконується..."
+
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Записати параметр у /etc/modprobe.d/ та /etc/modules-load.d/, щоб модуль завантажувався після перезавантаження."
@@ -9760,10 +9798,6 @@ msgid "{n} Mbps"
 msgstr "{n} Мбіт/с"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n} підключено"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} дБм"
 
@@ -10179,6 +10213,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "Браузер каже, що підключення не приватне?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "Браузер, останнє підключення {date}"
 
 #~ msgid "Build"
 #~ msgstr "Зібрати"
@@ -10861,6 +10899,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: кожен кадр - повноцінний JPEG. Трафіку в кілька разів більше, ніж у «Легкому», зате чіткіше під час швидкого руху."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "Створити новий код. Старий код перестане працювати."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "Створити новий код; старий перестане працювати"
 
@@ -11382,6 +11423,9 @@ msgstr "∞"
 
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "Збереження та завантаження груп налаштувань в один клік."
+
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "Відскануйте код на картці «Камера браузера» пристроєм, який хочете використовувати."
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Відскануйте код на картці «Камера браузера» потрібним пристроєм. Трансляція почнеться відразу після підключення."
@@ -12180,6 +12224,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Вийшла версія {version}. <a href=\"{url}\">Завантажте її зі сторінки випуску</a> та встановіть сюди, щоб замінити цю версію."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "Очікування на браузер. Відскануйте код на картці «Камера браузера» й натисніть «Старт»."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "Очікування на ваше підтвердження"
 
@@ -12556,6 +12603,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} не є класом TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n} підключено"
 
 #, python-brace-format
 #~ msgid "{n} frames"

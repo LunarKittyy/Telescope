@@ -7,13 +7,17 @@ use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::server::{ClientHello, ResolvesServerCert};
+use rustls::sign::CertifiedKey;
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use telescope_core::web::{Certificate, PageHandler, Reply, Request, Serve, ServerStats, Socket, Step, Upgrade, Web, WebServer};
+use telescope_core::web::{Certificate, NamedCertificates, PageHandler, Reply, Request, Serve, ServerStats, Socket, Step, Upgrade, Web,
+                         WebServer};
 
 /// Browsers refuse certificates valid for more than 398 days, so it's renewed a month before it runs out.
 const CERT_DAYS: i64 = 397;
@@ -53,6 +57,16 @@ impl Web for SystemWeb {
         let config = tls_config(&certificate.cert, &certificate.key)?;
         Ok(Box::new(Server::start(config, serve, handler).map_err(|e| e.to_string())?))
     }
+
+    fn named_certificate(&self, folder: &Path, name: &str) -> Result<Certificate, String> {
+        ensure_named_certificate(folder, name, unix_now())
+    }
+
+    fn serve_named(&self, certificate: &Certificate, named: Arc<NamedCertificates>, serve: &Serve, handler: Arc<dyn PageHandler>)
+                   -> Result<Box<dyn WebServer>, String> {
+        let config = named_tls_config(certificate, named)?;
+        Ok(Box::new(Server::start(config, serve, handler).map_err(|e| e.to_string())?))
+    }
 }
 
 fn unix_now() -> i64 {
@@ -70,6 +84,32 @@ pub fn ensure_certificate(folder: &Path, hosts: &[String], now: i64) -> Result<C
     }
     let (cert, key) = make_certificate(hosts, now)?;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    write_private(&found.key, pem("PRIVATE KEY", &key).as_bytes())?;
+    write_private(&found.cert, pem("CERTIFICATE", &cert).as_bytes())?;
+    Ok(found)
+}
+
+/// The folder, inside the settings folder, of the certificates made for single names.
+const NAMES_FOLDER: &str = "browser_camera_names";
+
+/// Whether `name` is a DNS name that can also be a file name.
+pub fn is_dns_name(name: &str) -> bool {
+    name.len() <= 253 && name.split('.').all(|label| !label.is_empty() && label.len() <= 63
+        && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
+}
+
+/// (cert, key) for one DNS name. It is left alone when addresses change, so a browser told to trust it keeps doing so.
+pub fn ensure_named_certificate(folder: &Path, name: &str, now: i64) -> Result<Certificate, String> {
+    if !is_dns_name(name) {
+        return Err("not a name a certificate can be made for".into());
+    }
+    let folder = folder.join(NAMES_FOLDER);
+    let found = Certificate { cert: folder.join(format!("{name}.cert.pem")), key: folder.join(format!("{name}.key.pem")) };
+    if certificate_fresh(&found, &[], now) {
+        return Ok(found);
+    }
+    let (cert, key) = make_certificate(&[name.to_string()], now)?;
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     write_private(&found.key, pem("PRIVATE KEY", &key).as_bytes())?;
     write_private(&found.cert, pem("CERTIFICATE", &cert).as_bytes())?;
     Ok(found)
@@ -141,7 +181,7 @@ fn alt_addresses(cert: &[u8]) -> Option<Vec<IpAddr>> {
 
 /// The private key's file is only for us (os.open(..., 0o600)), written beside it and moved over, so a cut-off write never
 /// leaves half a file.
-fn write_private(path: &Path, data: &[u8]) -> Result<(), String> {
+pub(crate) fn write_private(path: &Path, data: &[u8]) -> Result<(), String> {
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".tmp");
     let tmp = path.with_file_name(name);
@@ -284,6 +324,7 @@ fn make_certificate(hosts: &[String], now: i64) -> Result<(Vec<u8>, Vec<u8>), St
         match host.parse::<IpAddr>() {
             Ok(IpAddr::V4(ip)) => names.extend(der(0x87, &ip.octets())),
             Ok(IpAddr::V6(ip)) => names.extend(der(0x87, &ip.octets())),
+            Err(_) if is_dns_name(host) && host != "localhost" => names.extend(der(0x82, host.as_bytes())),
             Err(_) => {}
         }
     }
@@ -328,6 +369,51 @@ fn tls_config(cert: &Path, key: &Path) -> Result<Arc<rustls::ServerConfig>, Stri
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(|e| e.to_string())?;
+    Ok(Arc::new(config))
+}
+
+/// The certificate a name asked for has, loaded the first time it's asked; the default for anything else.
+#[derive(Debug)]
+struct ByName {
+    named: Arc<NamedCertificates>,
+    default: Arc<CertifiedKey>,
+    loaded: Mutex<HashMap<String, Arc<CertifiedKey>>>,
+}
+
+impl ResolvesServerCert for ByName {
+    fn resolve(&self, hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+        // Browsers send no name for an address, so the addresses keep the certificate they always had
+        let Some(name) = hello.server_name().map(str::to_ascii_lowercase) else { return Some(self.default.clone()) };
+        let mut loaded = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(found) = loaded.get(&name) {
+            return Some(found.clone());
+        }
+        let Some(files) = self.named.get(&name) else { return Some(self.default.clone()) };
+        match certified_key(&files.cert, &files.key) {
+            Ok(key) => Some(loaded.entry(name).or_insert(key).clone()),
+            Err(e) => {
+                log::warn!("Couldn't read a certificate: {e}");
+                Some(self.default.clone())
+            }
+        }
+    }
+}
+
+fn certified_key(cert: &Path, key: &Path) -> Result<Arc<CertifiedKey>, String> {
+    let certs = CertificateDer::pem_file_iter(cert).map_err(|e| e.to_string())?.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    let key = PrivateKeyDer::from_pem_file(key).map_err(|e| e.to_string())?;
+    let signer = rustls::crypto::ring::sign::any_supported_type(&key).map_err(|e| e.to_string())?;
+    Ok(Arc::new(CertifiedKey::new(certs, signer)))
+}
+
+fn named_tls_config(default: &Certificate, named: Arc<NamedCertificates>) -> Result<Arc<rustls::ServerConfig>, String> {
+    let resolver = ByName { named, default: certified_key(&default.cert, &default.key)?, loaded: Mutex::default() };
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth()
+        .with_cert_resolver(Arc::new(resolver));
     Ok(Arc::new(config))
 }
 

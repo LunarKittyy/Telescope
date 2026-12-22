@@ -106,12 +106,12 @@ Later: several phones at once through scrcpy, mic only for scrcpy and Browser ca
 
 Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
 
-- [ ] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card says that a saved link works like a password
-- [ ] Two devices with different links never take over each other's camera
-- [ ] The link to bookmark has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
-- [ ] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
-- [ ] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
-- [ ] A page that's already open waits for Telescope and connects when it starts
+- [x] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card says that a saved link works like a password
+- [x] Two devices with different links never take over each other's camera
+- [x] The link to bookmark has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
+- [x] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
+- [x] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
+- [x] A page that's already open waits for Telescope and connects when it starts
 
 Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
 

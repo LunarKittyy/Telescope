@@ -21,8 +21,12 @@ export component BrowserCameraCard inherits Card {
     in property <string> mic-text;
     in property <string> hint-text;
     in property <string> url;
-    // The link without its token, for the row
+    // The links without their tokens, for the rows: the address's, the computer name's and the Tailscale name's ("" for none)
     in property <string> url-short;
+    in property <string> bookmark-short;
+    in property <string> away-short;
+    // Why a saved link wouldn't work just now
+    in property <string> link-problem;
     in property <[int]> qr-cells;
     in property <int> qr-size;
     in property <[string]> addresses;
@@ -41,6 +45,9 @@ export component BrowserCameraCard inherits Card {
         if (mic-text != "") {
             held-warn = @tr("No microphone");
             held-detail = mic-text;
+        } else if (link-problem != "") {
+            held-warn = @tr("Saved link problem");
+            held-detail = link-problem;
         } else if (hint-text != "") {
             held-warn = @tr("Not connected yet");
             held-detail = hint-text;
@@ -49,9 +56,12 @@ export component BrowserCameraCard inherits Card {
     init => { keep(); }
     changed mic-text => { keep(); }
     changed hint-text => { keep(); }
+    changed link-problem => { keep(); }
     callback new-link;
     callback address-picked(int);
     callback copy;
+    callback copy-bookmark;
+    callback copy-away;
     callback size-picked(int);
     callback fps-picked(int);
     in property <bool> reset-shown;
@@ -76,7 +86,7 @@ export component BrowserCameraCard inherits Card {
     has-action: true;
     action-icon: Icons.link;
     action-text: @tr("New link");
-    action-tip-detail: @tr("Make a new code. The old code stops working.");
+    action-tip-detail: @tr("Make a new link and code for this camera. The old ones stop working.");
     action-enabled: new-link-enabled;
     action => { root.new-link(); }
     has-reset: true;
@@ -132,7 +142,7 @@ export component BrowserCameraCard inherits Card {
             }
         }
         Unfolding {
-            open: mic-text != "" || hint-text != "";
+            open: mic-text != "" || hint-text != "" || link-problem != "";
             lead: Theme.gap;
             HorizontalLayout {
                 alignment: center;
@@ -145,10 +155,59 @@ export component BrowserCameraCard inherits Card {
             }
         }
     }
+    // The link to bookmark carries the computer's name, so it stays good when the address changes
+    if bookmark-short != "": RailRow {
+        icon: Icons.bookmark;
+        label: @tr("Link to bookmark");
+        hue: root.hue;
+        HorizontalLayout {
+            spacing: Theme.gap;
+            Text {
+                text: bookmark-short;
+                font-family: Theme.font;
+                font-size: Theme.body;
+                color: Theme.ink;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            IconButton { raised: true;
+                icon: Icons.copy;
+                label: @tr("Copy the link to bookmark");
+                tip: @tr("Copy");
+                tip-detail: @tr("Open it on the device once and bookmark it. It connects as this camera from then on.");
+                clicked => { root.copy-bookmark(); }
+            }
+        }
+    }
+    if away-short != "": RailRow {
+        icon: Icons.broadcast;
+        label: @tr("Tailscale link");
+        hue: root.hue;
+        HorizontalLayout {
+            spacing: Theme.gap;
+            Text {
+                text: away-short;
+                font-family: Theme.font;
+                font-size: Theme.body;
+                color: Theme.ink;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            IconButton { raised: true;
+                icon: Icons.copy;
+                label: @tr("Copy the Tailscale link");
+                tip: @tr("Copy");
+                tip-detail: @tr("Works away from home on a device that's signed in to your Tailscale.");
+                clicked => { root.copy-away(); }
+            }
+        }
+    }
     // The link and its copy button in one row; the picker stands in for the link's text when this computer has more than one address
     RailRow {
         icon: Icons.link;
-        label: @tr("Link");
+        label: @tr("Link with the address");
         hue: root.hue;
         enabled: url != "";
         HorizontalLayout {
@@ -184,6 +243,15 @@ export component BrowserCameraCard inherits Card {
                 clicked => { root.copy(); }
             }
         }
+    }
+    Text {
+        text: @tr("A saved link works like a password. Anyone who has it can send video to this computer.");
+        font-family: Theme.font;
+        font-size: Theme.small;
+        color: Theme.ink2;
+        wrap: word-wrap;
+        line-height-factor: Theme.line-factor(self.font-size);
+        horizontal-alignment: center;
     }
     // Size and rate as the two halves of one row, as Photos pairs its mode and format
     RailRow {

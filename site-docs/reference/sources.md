@@ -37,7 +37,16 @@ The camera of any phone, tablet or laptop with an up-to-date browser. The steps 
 {% </pictures> %}
 
 Code and link
-: The **Browser camera** card shows both. **New link** makes a fresh code, stops the old one and drops the browsers connected with it. Apps then see the wait screen.
+: The **Browser camera** card shows both. Each camera has a separate link that works after Telescope restarts. **New link** makes a fresh one, stops the old one and drops the device connected with it. Removing the camera from Sources ends its link too. Look after a link like a password, since it lets a device send video to your computer.
+
+Link to bookmark
+: This one has the computer's name (ending in `.local`) where the other has its IP address. It works when the address changes. Open it on the device once and bookmark it. The browser shows its certificate and camera prompts the first time. The code has the IP address.
+
+Tailscale link
+: Shown when Tailscale runs on the computer and has a name for it. It works away from home on a device that's signed in to your Tailscale.
+
+A page that's left open
+: Telescope can be closed. The page connects when it starts again.
 
 Resolution and frame rate
 : 480p to 1080p and 15 to 30 fps, on the card. The card also shows what the browser really sends, which can be less when the device or Wi-Fi can't keep up. It warns you if the device itself is too slow.
@@ -46,10 +55,7 @@ Microphone
 : Works with the **Microphone** card. It arrives without echo cancellation or noise suppression, since Discord, Zoom and the like have their own.
 
 Several devices
-: Each device that scans the code gets its own virtual camera.
-
-Saved browsers
-: They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. The bin button{{ <button_icon name="trash" /> }} removes it.
+: Choose **Browser camera** under **Add a source** again to get another camera with a separate link, settings and virtual camera. If two devices open the same link, the camera goes to the one that opened it last.
 
 Settings that don't apply
 : Camera, output and alert settings. On Linux the virtual camera is 1920x1080 unless you change the canvas size under **Video**{{ <button_icon name="video" /> }} in settings.

@@ -199,6 +199,8 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] For the Black screen (portrait and landscape), the page goes black and, on Android, full screen without the status and nav bars. One tap shows the hint and fades again, a double tap shows the page again and the stream goes on throughout.
 - [ ] On an iPhone the Black screen opens a black video in the system player and hides the status bar, the stream goes on behind it and closing the player shows the page again.
 - [ ] Android in Chrome and a second computer's browser behave the same. Resolution and Frame rate on the card change what arrives. New link drops the browser and the old code stops working. Opening the link in a second tab replaces the first.
+- [ ] Bookmark **Link to bookmark** on a phone and on a laptop, restart Telescope and open both. Each connects as the same camera with its settings and without a new certificate warning. A page left open during the restart reconnects. Removing the camera stops it.
+- [ ] On Windows with the network set to Private, the `.local` link opens from an Android phone and an iPhone. With Tailscale the Tailscale link works from mobile data.
 - [ ] On Windows the firewall prompt (or a rule) lets port 7481 through and picking a phone again stops the server.
 
 ### LensLink Camera
@@ -287,7 +289,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
 - [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
-- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and saved browsers are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
+- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and added browser cameras are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
 - [ ] With plugins, installing a newer `.zip` of an added plugin asks, replaces it with its settings preserved and leaves it switched off. One with a GitHub `repo` shows its link and, once a release is newer, a line about it on its tile. **Install updates without asking** asks before it goes on.
 
 ### MCP server
