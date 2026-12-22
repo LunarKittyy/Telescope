@@ -276,13 +276,14 @@ fn persist_steps(shape: Shape) -> Vec<Step> {
          Step::Write(PERSIST_MODULES_CONF.into(), "v4l2loopback".into())]
 }
 
-/// Builds an initramfs that has the module again, in the background since that can take a minute.
+/// Builds each kernel's initramfs that has the module again, in the background since one can take a minute.
 fn initramfs_step() -> Step {
     Step::Run(format!("sh -c {}", quote(REBUILD_INITRAMFS)))
 }
 
 const REBUILD_INITRAMFS: &str = "systemd-run --collect --no-block sh -c \
-    \"lsinitrd | grep -q v4l2loopback.ko && flock /run/telescope-initramfs dracut --force\" >/dev/null 2>&1 || true";
+    \"exec 9>/run/telescope-initramfs; flock 9; cd /usr/lib/modules && for k in *; do \
+    lsinitrd -k \\$k | grep -q v4l2loopback.ko && dracut --force --kver \\$k; done\" >/dev/null 2>&1 || true";
 
 /// Groups of steps run whatever happened to the ones before: the exit code says which failed (21, 22, both 23) and a
 /// line on stderr keeps their errors apart.
