@@ -260,11 +260,26 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&packet(1, false, STANDBY)).unwrap();
         assert_eq!(wait.recv_timeout(Duration::from_secs(2)).unwrap(), "Start the camera in LensLink");
+        // One that doesn't ping may stay quiet for as long as it likes
+        thread::sleep(Duration::from_millis(2500));
         socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
     });
     let open = OpenStop::with_waiting(move |text| { shown.send(text.to_string()).ok(); });
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_phone_that_vanishes_in_standby_is_given_up_on() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&[packet(1, false, STANDBY), packet(4, false, &[])].concat()).unwrap();
+        // Gone from the network with the connection still up
+        thread::sleep(Duration::from_secs(5));
+    });
+    let started = Instant::now();
+    assert_eq!(source.open_feed().err().unwrap(), "LensLink: the phone stopped answering");
+    assert!(started.elapsed() < Duration::from_secs(4), "{:?}", started.elapsed());
     peer.join().unwrap();
 }
 
