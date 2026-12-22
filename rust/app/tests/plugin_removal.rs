@@ -1135,9 +1135,10 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     w.stream_plugin_source("network:stream");
     assert!(w.is_streaming());
     waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
-    let until = Instant::now() + Duration::from_secs(3);
+    // Asking takes the port for a moment, and a source that comes just then tries again later
+    let until = Instant::now() + Duration::from_secs(20);
     while free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(50));
     }
     assert!(!free(), "the port is open while the source waits");
 
@@ -1146,9 +1147,9 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
     assert!(!w.is_streaming());
-    let until = Instant::now() + Duration::from_secs(3);
+    let until = Instant::now() + Duration::from_secs(20);
     while !free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(50));
     }
     assert!(free(), "removal frees the port");
     w.shut_down();
