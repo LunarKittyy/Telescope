@@ -561,8 +561,6 @@ class ProbeSessionAccumulator(
     private val completed = mutableListOf<LensProbeReport>()
     private var active: ActiveLens? = null
 
-    val completedCount: Int get() = completed.size
-
     fun beginLens(lens: ProbeLens) {
         active = ActiveLens(lens)
     }

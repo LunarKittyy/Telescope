@@ -25,7 +25,6 @@ pub const CUT: f64 = 0.6;
 pub const CUT_GRID: usize = 4;
 /// After a lens switch the background follows the picture this long, till the new lens is in
 pub const LENS_SETTLE_S: f64 = 1.5;
-pub const SENSITIVITY_DEFAULT: u32 = 5;
 /// At sensitivity 1 and 10: how many grey levels a pixel has to change by, and what share of a zone has to change
 const LEVELS: (f64, f64) = (40.0, 12.0);
 const SHARE: (f64, f64) = (0.05, 0.003);

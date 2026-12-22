@@ -1,5 +1,6 @@
 //! Every optional plugin's card in the real window, with the real Connection and saved phones: each is there and its first switch works, whatever the phone does.
-use crate::plugin_removal::{every_plugin_on, OneCamera};
+use crate::plugin_removal::every_plugin_on;
+use crate::stand_ins::OneCamera;
 use crate::rig::{FakeSource, Rig};
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};

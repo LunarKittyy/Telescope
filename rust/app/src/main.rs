@@ -219,7 +219,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         audio: (!machine.quiet).then(|| Arc::new(telescope_audio::VirtualMic::default()) as _),
         notifier: Some(Arc::new(telescope_system::Desktop)),
         autostart: Some(Arc::new(telescope_system::Desktop)),
-        updater: Some(Arc::new(telescope_system::Desktop)),
         tray: if tray { telescope_system::system_tray().map(std::sync::Mutex::new) } else { None },
         plugin_problems: problems,
         plugin_admin: Some(admin),
