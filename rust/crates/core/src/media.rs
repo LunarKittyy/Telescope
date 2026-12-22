@@ -3,8 +3,9 @@
 use crate::frame::{Frame, FrameContext, FrameStage, FrameStep};
 use crate::host::{FrameStore, PacketStepFactory};
 use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -248,9 +249,12 @@ pub enum NetworkError {
 }
 
 /// What a network stream leaves for the source's card besides an error (a picture too large, even one that grows while it runs) and what
-/// it remembers for its next open: whether its RTSP camera has to be read over UDP.
+/// it remembers for its next open: whether its RTSP camera has to be read over UDP, and which senders were refused and until when.
 #[derive(Clone, Default)]
-pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>);
+pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>, Arc<Mutex<Vec<(IpAddr, Instant)>>>);
+
+/// How long a refused sender leaves the port to others.
+const REFUSED_FOR: Duration = Duration::from_secs(60);
 
 impl NetworkNotes {
     pub fn too_large(&self, width: u64, height: u64) {
@@ -273,6 +277,17 @@ impl NetworkNotes {
 
     pub fn set_rtsp_udp(&self, udp: bool) {
         self.1.store(udp, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Takes nothing from this sender for a while.
+    pub fn refuse(&self, sender: IpAddr) {
+        self.2.lock().unwrap_or_else(|e| e.into_inner()).push((sender, Instant::now() + REFUSED_FOR));
+    }
+
+    pub fn refused(&self, sender: IpAddr) -> bool {
+        let mut refused = self.2.lock().unwrap_or_else(|e| e.into_inner());
+        refused.retain(|(_, until)| *until > Instant::now());
+        refused.iter().any(|(ip, _)| *ip == sender)
     }
 }
 

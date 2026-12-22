@@ -5,6 +5,8 @@
 pub mod ffmpeg;
 #[cfg(ffmpeg)]
 mod netfeed;
+#[cfg(ffmpeg)]
+mod rtmp;
 mod decode_card;
 pub mod frames;
 pub mod gpu;

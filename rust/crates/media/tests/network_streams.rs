@@ -864,6 +864,88 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
 }
 
+/// Connects to the RTMP listener at `port` from this address and starts publishing `flv` at its speed, with no answer looked at.
+fn publish_by_hand(from: &str, port: u16, flv: &[u8], tags: usize) -> std::io::Result<std::net::TcpStream> {
+    use std::io::{Read, Write};
+    let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)?;
+    socket.bind(&format!("{from}:0").parse::<std::net::SocketAddr>().unwrap().into())?;
+    socket.connect(&format!("127.0.0.1:{port}").parse::<std::net::SocketAddr>().unwrap().into())?;
+    let mut s = std::net::TcpStream::from(socket);
+    s.write_all(&[&[3u8][..], &[0; 1536]].concat())?;
+    let mut answer = vec![0; 1 + 2 * 1536];
+    s.read_exact(&mut answer)?;
+    s.write_all(&answer[1..1537])?;
+    let mut answers = s.try_clone()?;
+    thread::spawn(move || std::io::copy(&mut answers, &mut std::io::sink()));
+    let text = |t: &str| [&[2u8][..], &(t.len() as u16).to_be_bytes(), t.as_bytes()].concat();
+    let number = |n: f64| [&[0u8][..], &n.to_be_bytes()].concat();
+    let connect = [text("connect"), number(1.0), vec![3, 0, 0, 9]].concat();
+    let create = [text("createStream"), number(2.0), vec![5]].concat();
+    let publish = [text("publish"), number(3.0), vec![5], text("telescope"), text("live")].concat();
+    s.write_all(&[rtmp_head(&[2], 0, 4, 1), (1u32 << 20).to_be_bytes().to_vec()].concat())?;
+    for command in [connect, create, publish] {
+        s.write_all(&[rtmp_head(&[3], 0, command.len(), 20), command].concat())?;
+        thread::sleep(Duration::from_millis(50));
+    }
+    // A moment of silence, since FFmpeg's probing waits for a sound track
+    s.write_all(&[rtmp_head(&[4], 0, 161, 8), vec![0x82], vec![0xff; 160]].concat())?;
+    let mut at = 13;
+    for _ in 0..tags {
+        let size = u32::from_be_bytes([0, flv[at + 1], flv[at + 2], flv[at + 3]]) as usize;
+        let time = u32::from_be_bytes([flv[at + 7], flv[at + 4], flv[at + 5], flv[at + 6]]);
+        s.write_all(&[&rtmp_head(&[6], time, size, flv[at])[..], &flv[at + 11..at + 11 + size]].concat())?;
+        at += 11 + size + 4;
+        thread::sleep(FRAME);
+    }
+    Ok(s)
+}
+
+/// A whole chunk header for the channel these bytes name.
+fn rtmp_head(channel: &[u8], time: u32, size: usize, kind: u8) -> Vec<u8> {
+    [channel, &time.to_be_bytes()[1..], &(size as u32).to_be_bytes()[1..], &[kind, 1, 0, 0, 0]].concat()
+}
+
+/// A stream over the memory limit ends, and its sender then leaves the port to another one.
+#[cfg(not(target_os = "macos"))] // which has no second loopback address
+#[test]
+fn an_rtmp_stream_over_the_memory_limit_ends_and_another_sender_gets_in() {
+    use std::io::Write;
+    let Some(encoder) = sender_ready("rtmp") else { return };
+    let flv = encoded_clip(encoder, "320x240", 3, "flv", &[]);
+    let port = free_tcp_port();
+    let notes = NetworkNotes::default();
+    let rx = open_in_thread_with(NetworkStream::RtmpListen { port }, OpenStop::default(), notes.clone());
+    thread::sleep(Duration::from_millis(300));
+    let first = thread::spawn(move || {
+        let mut first = publish_by_hand("127.0.0.2", port, &flv, 80).expect("the listener is up");
+        for channel in 0..3 {
+            let _ = first.write_all(&[rtmp_head(&[0, channel], 0, 0xff_ffff, 9), vec![0; 1 << 20]].concat());
+        }
+        first
+    });
+    let mut feed = opened(&rx, 20);
+    let (mut count, mut last) = (0, Instant::now());
+    while feed.read().is_ok() {
+        (count, last) = (count + 1, Instant::now());
+    }
+    assert!(count > 0 && last.elapsed() < Duration::from_secs(3), "{count} pictures, then it took {:?} to end", last.elapsed());
+    drop(first.join().unwrap());
+    drop(feed);
+
+    let rx = open_in_thread_with(NetworkStream::RtmpListen { port }, OpenStop::default(), notes);
+    let done = Arc::new(AtomicBool::new(false));
+    let again = done.clone();
+    let insists = thread::spawn(move || while !again.load(Ordering::Acquire) {
+        assert!(publish_by_hand("127.0.0.2", port, &[], 0).is_err(), "the refused sender got in");
+        thread::sleep(Duration::from_millis(5));
+    });
+    let publisher = keep_sending(encoder, 20, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/live/key")], done.clone());
+    read_pictures_then_stop(opened(&rx, 20));
+    done.store(true, Ordering::Release);
+    publisher.join().unwrap();
+    insists.join().unwrap();
+}
+
 /// A camera that announces a description larger than the memory limit is turned down before any of it arrives.
 #[test]
 fn a_camera_description_over_the_memory_limit_is_turned_down_at_once() {

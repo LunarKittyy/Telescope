@@ -3,10 +3,12 @@
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
 use crate::ffmpeg::err_text;
+use crate::rtmp;
 use crate::sound::{self, Sound};
 use ffmpeg_sys_next as ff;
 use std::collections::VecDeque;
 use std::ffi::{c_int, c_void, CStr, CString};
+use std::net::TcpListener;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -30,12 +32,10 @@ const FIRST_KEYFRAME_TIME: Duration = Duration::from_secs(20);
 /// What a lost RTSP stream gets to say goodbye in.
 const CLOSE_TIME: Duration = Duration::from_secs(1);
 /// One access unit. A 4K keyframe at a high bit rate is well under this.
-const MAX_PACKET: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_PACKET: usize = 16 * 1024 * 1024;
 /// The most FFmpeg may ask for at once, in the whole program from the first stream on. Four times a packet, or a picture of 64 megapixels.
 pub(crate) const MAX_ALLOC: usize = 64 * 1024 * 1024;
-/// An RTMP listener takes a connection for this long, then listens afresh. A sender that connects but doesn't finish the
-/// handshake in `HANDSHAKE_TIME` after that is dropped, since FFmpeg closes the listening socket once it has accepted one.
-const LISTEN_WINDOW_SECS: u64 = 2;
+/// An RTMP sender that connects but doesn't finish the handshake in this time is dropped, so it can't keep the real one out.
 const HANDSHAKE_TIME: Duration = Duration::from_secs(4);
 /// What FFmpeg may read, wait for and hold before it has to give its parameters: bytes, microseconds, frames and packets.
 const PROBE_BYTES: &str = "2000000";
@@ -82,6 +82,10 @@ impl Control {
         self.stopped.store(true, Ordering::Release);
     }
 
+    fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
     fn wait_at_most(&self, time: Duration) {
         self.deadline_ns.store(monotonic_ns() + time.as_nanos() as u64, Ordering::Release);
     }
@@ -98,7 +102,7 @@ impl Control {
 unsafe extern "C" fn interrupt(opaque: *mut c_void) -> c_int {
     // SAFETY: opaque is the Control the input keeps alive for as long as FFmpeg can call this
     let control = &*(opaque as *const Control);
-    if control.stopped.load(Ordering::Acquire) {
+    if control.stopped() {
         return 1;
     }
     let deadline = control.deadline_ns.load(Ordering::Acquire);
@@ -178,13 +182,9 @@ impl Drop for Dict {
 }
 
 /// How a listening stream takes its sender: on a connection of its own, opened first.
-struct Connection {
-    options: Vec<(&'static str, String)>,
-    /// Listening in short windows with the handshake bounded (RTMP, whose socket is closed once a connection is accepted).
-    windowed: bool,
-    /// The port, and whether it is a TCP one (RTMP) or a UDP one (SRT).
-    port: u16,
-    tcp: bool,
+enum Connection {
+    Srt { port: u16 },
+    Rtmp { port: u16 },
 }
 
 /// What to open and how.
@@ -256,14 +256,13 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
         }
         NetworkStream::SrtListen { port } => {
             options.push(("format_whitelist", "mpegts".into()));
-            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false, port: *port, tcp: false }), options }
+            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection::Srt { port: *port }), options }
         }
         // Read without FFmpeg by the streams crate
         NetworkStream::Http { .. } => Target { url: String::new(), format: "mjpeg", connection: None, options: Vec::new() },
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
-            // Any application path and stream key is taken: FFmpeg only warns when they differ from these
-            Target { url: format!("rtmp://0.0.0.0:{port}/live/telescope"), format: "flv", connection: Some(Connection { options: vec![("rtmp_listen", "1".into())], windowed: true, port: *port, tcp: true }), options }
+            Target { url: format!("rtmp://0.0.0.0:{port}"), format: "flv", connection: Some(Connection::Rtmp { port: *port }), options }
         }
     }
 }
@@ -497,7 +496,7 @@ pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Re
     open.watch(move || abort.stop());
     let result = open_with(stream, &control, notes);
     // A stop during the open leaves nothing to read whatever else went wrong on the way
-    result.map_err(|error| if control.stopped.load(Ordering::Acquire) { NetworkError::Stopped } else { error })
+    result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
 }
 
 fn failed(what: &str, code: c_int) -> NetworkError {
@@ -513,25 +512,6 @@ const ADDRESS_IN_USE: c_int = 98;
 #[cfg(windows)]
 const ADDRESS_IN_USE: c_int = 100;
 
-/// Why listening failed: the port is taken (by FFmpeg's own word for it, or by what binding it here says), or something else went wrong.
-fn listen_error(connection: &Connection, code: c_int) -> NetworkError {
-    listen_failed(connection.port, code, bind_error(connection))
-}
-
-/// What binding the port ourselves says, None when it worked.
-fn bind_error(connection: &Connection) -> Option<std::io::ErrorKind> {
-    if connection.tcp {
-        std::net::TcpListener::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
-    } else {
-        std::net::UdpSocket::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
-    }
-}
-
-/// PortInUse when another program already holds the port.
-fn port_taken(connection: &Connection) -> Option<NetworkError> {
-    (bind_error(connection) == Some(std::io::ErrorKind::AddrInUse)).then_some(NetworkError::PortInUse(connection.port))
-}
-
 /// `bound` is what binding the port ourselves said, None when it worked.
 fn listen_failed(port: u16, code: c_int, bound: Option<std::io::ErrorKind>) -> NetworkError {
     if -code == ADDRESS_IN_USE || bound == Some(std::io::ErrorKind::AddrInUse) {
@@ -541,51 +521,54 @@ fn listen_failed(port: u16, code: c_int, bound: Option<std::io::ErrorKind>) -> N
     }
 }
 
-/// Errno values FFmpeg reports (its own mingw ones on Windows) for a port that can't be listened on at all, as opposed to a sender
-/// that went wrong.
-#[cfg(not(windows))]
-const NO_LISTENING: [c_int; 4] = [1, 13, 98, 99];
-#[cfg(windows)]
-const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
-
-/// Waits for a sender on a connection of its own and returns it, the handshake done. Waiting for one has no limit: Stop and the
-/// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
-/// so one silent connection can't keep the real sender out.
-unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
-    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever.
-    // Not for TCP on Linux: FFmpeg finds a taken port itself there, and a program started meanwhile holds a copy of the check's own listener for a moment
-    if let Some(taken) = (!cfg!(target_os = "linux") || !connection.tcp).then(|| port_taken(connection)).flatten() {
-        return Err(taken);
+/// Waits for a sender and returns its connection, the handshake done. Waiting for one has no limit: Stop and the stream being
+/// closed are the ways out.
+unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, notes: &NetworkNotes) -> Result<*mut ff::AVIOContext, NetworkError> {
+    match *connection {
+        Connection::Srt { port } => {
+            let bound = || std::net::UdpSocket::bind(("0.0.0.0", port)).err().map(|e| e.kind());
+            // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
+            if bound() == Some(std::io::ErrorKind::AddrInUse) {
+                return Err(NetworkError::PortInUse(port));
+            }
+            control.wait_for_ever();
+            open_io(url, &[], control).map_err(|code| if control.stopped() { NetworkError::Stopped } else { listen_failed(port, code, bound()) })
+        }
+        Connection::Rtmp { port } => listen_rtmp(port, control, notes),
     }
+}
+
+unsafe fn open_io(url: &CStr, options: &[(&str, String)], control: &Arc<Control>) -> Result<*mut ff::AVIOContext, c_int> {
+    let mut dict = Dict::new(options);
+    let mut io = ptr::null_mut();
+    let code = ff::avio_open2(&mut io, url.as_ptr(), ff::AVIO_FLAG_READ as c_int, &control.callback(), &mut dict.0);
+    if code < 0 { Err(code) } else { Ok(io) }
+}
+
+/// Listens itself and has FFmpeg read each sender over loopback, one after the other until one finishes the handshake.
+unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -> Result<*mut ff::AVIOContext, NetworkError> {
+    let failed = |e: std::io::Error| if e.kind() == std::io::ErrorKind::AddrInUse { NetworkError::PortInUse(port) } else { NetworkError::Failed(format!("couldn't listen for the stream: {e}")) };
+    let listener = TcpListener::bind(("0.0.0.0", port)).map_err(failed)?;
     let mut told = false;
     loop {
-        let mut options = connection.options.clone();
-        if connection.windowed {
-            options.push(("timeout", LISTEN_WINDOW_SECS.to_string()));
-            control.timed_out.store(false, Ordering::Release);
-            control.wait_at_most(Duration::from_secs(LISTEN_WINDOW_SECS) + HANDSHAKE_TIME);
-        } else {
-            control.wait_for_ever();
-        }
-        let mut dict = Dict::new(&options);
-        let mut io = ptr::null_mut();
-        let code = ff::avio_open2(&mut io, url.as_ptr(), ff::AVIO_FLAG_READ as c_int, callback, &mut dict.0);
-        if code >= 0 {
+        // Picked before the wait, so a program started right now has let go of its copy by the time FFmpeg listens there
+        let inner = TcpListener::bind(("127.0.0.1", 0)).and_then(|l| l.local_addr()).map_err(failed)?.port();
+        let sender = rtmp::next_sender(&listener, || control.stopped(), notes).map_err(failed)?.ok_or(NetworkError::Stopped)?;
+        let over = Arc::new(AtomicBool::new(false));
+        rtmp::pass_on(sender, inner, over.clone(), notes.clone()).map_err(failed)?;
+        control.timed_out.store(false, Ordering::Release);
+        control.wait_at_most(HANDSHAKE_TIME);
+        // Any application path and stream key is taken: FFmpeg only warns when they differ from these
+        let url = CString::new(format!("rtmp://127.0.0.1:{inner}/live/telescope")).unwrap();
+        if let Ok(io) = open_io(&url, &[("rtmp_listen", "1".into())], control) {
             return Ok(io);
         }
-        if control.stopped.load(Ordering::Acquire) {
+        over.store(true, Ordering::Release);
+        if control.stopped() {
             return Err(NetworkError::Stopped);
         }
-        if !connection.windowed || NO_LISTENING.contains(&-code) {
-            return Err(listen_error(connection, code));
-        }
-        if control.timed_out.load(Ordering::Acquire) && !told {
-            told = true;
+        if !std::mem::replace(&mut told, true) {
             telescope_core::diagnostics::events().add("INFO", "Network stream: a sender that didn't finish connecting was dropped");
-        }
-        let pause_until = monotonic_ns() + Duration::from_millis(100).as_nanos() as u64;
-        while monotonic_ns() < pause_until && !control.stopped.load(Ordering::Acquire) {
-            std::thread::sleep(Duration::from_millis(10));
         }
     }
 }
@@ -602,7 +585,7 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
         done => return done,
     };
     // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
-    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
+    let (stopped, timed_out) = (control.stopped(), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
@@ -615,7 +598,7 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
             notes.set_rtsp_udp(transport == Transport::Udp);
             return Ok(feed);
         }
-        if control.stopped.load(Ordering::Acquire) {
+        if control.stopped() {
             break;
         }
     }
@@ -643,7 +626,7 @@ fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control:
         }
         (*input.ctx).interrupt_callback = callback;
         if let Some(connection) = &target.connection {
-            input.io = listen(connection, &url, control, &callback)?;
+            input.io = listen(connection, &url, control, notes)?;
             (*input.ctx).pb = input.io;
             (*input.ctx).flags |= ff::AVFMT_FLAG_CUSTOM_IO as c_int;
             control.wait_at_most(PROBE_TIME);
@@ -826,7 +809,7 @@ impl NetFeed {
 
     fn ended(&self, code: c_int) -> FeedEnd {
         let control = &self.input.control;
-        if control.stopped.load(Ordering::Acquire) {
+        if control.stopped() {
             FeedEnd::Stopped
         } else if control.timed_out.load(Ordering::Acquire) {
             let what = if self.converter.synced() { "no picture for 5 seconds" } else { "no keyframe from the stream" };
@@ -1012,16 +995,5 @@ mod tests {
         assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_UNAUTHORIZED), NetworkError::WrongLogin);
         assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_FORBIDDEN), NetworkError::WrongLogin);
         assert!(matches!(failed("couldn't open the stream", ff::AVERROR_HTTP_NOT_FOUND), NetworkError::Failed(_)));
-    }
-
-    #[test]
-    fn a_real_taken_port_is_found_by_binding_it() {
-        let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
-        let port = held.local_addr().unwrap().port();
-        let connection = Connection { options: Vec::new(), windowed: true, port, tcp: true };
-        assert_eq!(listen_error(&connection, -5), NetworkError::PortInUse(port));
-        let udp = std::net::UdpSocket::bind(("0.0.0.0", 0)).unwrap();
-        let connection = Connection { options: Vec::new(), windowed: false, port: udp.local_addr().unwrap().port(), tcp: false };
-        assert_eq!(listen_error(&connection, -5), NetworkError::PortInUse(connection.port));
     }
 }
