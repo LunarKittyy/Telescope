@@ -230,7 +230,7 @@ export component Probe inherits Window {
     in-out property <float> amount: 0.25;
     in-out property <bool> shown: true;
     out property <string> says: @tr("Search settings");
-    out property <string> elsewhere: @tr("menu" => "Search settings");
+    out property <string> elsewhere: @tr("plugins" => "All");
     out property <length> tall: card.preferred-height;
     out property <float> doubled: amount * 2;
     callback picked(string, float);
