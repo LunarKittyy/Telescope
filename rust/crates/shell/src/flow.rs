@@ -10,7 +10,6 @@ use telescope_core::link::PhoneSession;
 use telescope_core::media::{DecodeOptions, FeedEnd, FeedStopper, Media};
 use telescope_core::output::{Outputs, VideoOutput};
 
-const PREVIEW_PERIOD: Duration = Duration::from_millis(33);
 const STATE_PERIOD: Duration = Duration::from_secs(1);
 
 /// Numbers every frame any stream makes (StreamFrame.number).
@@ -38,8 +37,6 @@ pub struct Stats {
 }
 
 pub trait StreamEvents: Send + Sync + 'static {
-    /// A preview frame, RGB24 at the size set_preview_size() asked for.
-    fn preview(&self, rgb: Vec<u8>, width: u32, height: u32);
     fn state(&self, state: Value);
     fn stats(&self, stats: Stats);
     fn ended(&self, why: String);
@@ -50,7 +47,6 @@ pub struct Streaming {
     running: Arc<AtomicBool>,
     stopper: Arc<Mutex<Option<Box<dyn FeedStopper>>>>,
     /// The preview's size in pixels, (width << 32) | height; 0 means nobody's watching.
-    preview_size: Arc<AtomicU64>,
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -65,14 +61,13 @@ impl Streaming {
                  events: Arc<dyn StreamEvents>) -> Streaming {
         let running = Arc::new(AtomicBool::new(true));
         let stopper: Arc<Mutex<Option<Box<dyn FeedStopper>>>> = Arc::default();
-        let preview_size = Arc::new(AtomicU64::new(0));
         let mut threads = Vec::new();
         {
-            let (session, running, stopper, preview_size, events) =
-                (session.clone(), running.clone(), stopper.clone(), preview_size.clone(), events.clone());
+            let (session, running, stopper, events) =
+                (session.clone(), running.clone(), stopper.clone(), events.clone());
             let pipeline = Pipeline { media, outputs, opts };
             threads.push(std::thread::Builder::new().name("video".into()).spawn(move || {
-                let why = pipeline.run(session.as_ref(), &running, &stopper, &preview_size, events.as_ref());
+                let why = pipeline.run(session.as_ref(), &running, &stopper, events.as_ref());
                 if running.swap(false, Ordering::SeqCst) {
                     events.ended(why);
                 }
@@ -92,11 +87,7 @@ impl Streaming {
                 }
             }).unwrap());
         }
-        Streaming { session, running, stopper, preview_size, threads }
-    }
-
-    pub fn set_preview_size(&self, width: u32, height: u32) {
-        self.preview_size.store(((width as u64) << 32) | height as u64, Ordering::Relaxed);
+        Streaming { session, running, stopper, threads }
     }
 
     pub fn stop(mut self) {
@@ -112,7 +103,7 @@ impl Streaming {
 
 impl Pipeline {
     fn run(&self, session: &dyn PhoneSession, running: &AtomicBool, stopper: &Mutex<Option<Box<dyn FeedStopper>>>,
-           preview_size: &AtomicU64, events: &dyn StreamEvents) -> String {
+           events: &dyn StreamEvents) -> String {
         let (codec, mut feed) = match session.open_video() {
             Ok(f) => f,
             Err(e) => return e,
@@ -123,9 +114,8 @@ impl Pipeline {
             Err(e) => return e,
         };
         let mut camera = Camera::default();
-        let mut scaler = self.media.scaler();
         let mut stats = Stats { hardware: decoder.hardware(), ..Stats::default() };
-        let (mut last_preview, mut window_start) = (Instant::now() - PREVIEW_PERIOD, Instant::now());
+        let mut window_start = Instant::now();
         let (mut window_frames, mut window_bytes, mut decode_time) = (0u32, 0u64, Duration::ZERO);
         while running.load(Ordering::SeqCst) {
             let packet = match feed.read() {
@@ -145,12 +135,6 @@ impl Pipeline {
             feed.decoded();
             frame.number = FRAME_NUMBER.fetch_add(1, Ordering::Relaxed) + 1;
             camera.send(self.outputs.as_ref(), self.opts.slot, self.opts.fps, &frame);
-            let size = preview_size.load(Ordering::Relaxed);
-            if size != 0 && last_preview.elapsed() >= PREVIEW_PERIOD {
-                last_preview = Instant::now();
-                let (pw, ph) = fit((size >> 32) as u32, size as u32, &frame);
-                events.preview(scaler.rgb(&frame, pw, ph), pw, ph);
-            }
             let elapsed = window_start.elapsed();
             if elapsed >= Duration::from_secs(1) {
                 let secs = elapsed.as_secs_f32();
@@ -199,13 +183,6 @@ impl Camera {
             self.cam = None;
         }
     }
-}
-
-/// The largest size with the frame's shape that fits in (w, h), even on both sides.
-fn fit(w: u32, h: u32, frame: &Frame) -> (u32, u32) {
-    let (fw, fh) = (frame.width, frame.height);
-    let scale = (w as f32 / fw as f32).min(h as f32 / fh as f32).min(1.0);
-    (((fw as f32 * scale) as u32 & !1).max(2), ((fh as f32 * scale) as u32 & !1).max(2))
 }
 
 #[cfg(test)]

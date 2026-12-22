@@ -79,8 +79,6 @@ pub enum WorkerEvent {
     LensWaitOver(String),
     /// The frames coming in changed size (also the first frame's size), at this width and height.
     FrameSizeChanged(u32, u32),
-    /// A picture for the preview, RGB24 at the size set_preview_size() asked for.
-    Preview(Vec<u8>, u32, u32),
     /// The decoder changed mid-stream and has nothing to start from until a keyframe.
     NeedsKeyframe,
     /// The virtual camera couldn't be opened or written to, with why. The phone is fine.
@@ -517,7 +515,6 @@ struct Shared {
     /// The feeds being opened right now, which a stop has to reach before they have a stopper.
     opening: Mutex<Vec<telescope_core::media::OpenStop>>,
     /// The preview's size, (width << 32) | height; 0 while nobody shows this stream.
-    preview_size: AtomicU64,
     handover_busy: AtomicBool,
     /// A hand_over()'s reader, healthy and waiting to take over: (cap, url, taken).
     handover_ready: Mutex<Option<(Cap, String, Arc<Flag>, Option<Arc<telescope_core::clock::PhoneClock>>)>>,
@@ -662,7 +659,7 @@ impl StreamWorker {
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, bytes_total: AtomicU64::new(0), newest_arrival: AtomicU64::new(0), frames_arrived: AtomicU64::new(0), frames_shed: AtomicU64::new(0), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
-            preview_size: AtomicU64::new(0), handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
+            handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
         });
         shared.vcam_free.set();
@@ -846,10 +843,6 @@ impl StreamWorker {
 
     pub fn camera_size(&self) -> Option<(u32, u32)> {
         *self.shared.camera_size.lock().unwrap()
-    }
-
-    pub fn set_preview_size(&self, width: u32, height: u32) {
-        self.shared.preview_size.store(((width as u64) << 32) | height as u64, Ordering::Relaxed);
     }
 
     /// Open url through opener next to the running stream and move over once it has kept frames coming for
@@ -1852,7 +1845,6 @@ impl Shared {
         let mut shed0 = self.frames_shed.load(Ordering::Relaxed);
         let mut weak_streak = 0;
         let mut pacer = Pacer::new(period);
-        let mut last_preview = Instant::now() - Duration::from_secs(1);
         let (mut seen, mut fitted): (u64, Option<Frame>) = (0, None);
         let mut fitted_to = (cam_w, cam_h);
         let mut told_fit = (0, 0);
@@ -1872,7 +1864,6 @@ impl Shared {
             Some(CAUGHT_UP) => *self.published.lock().unwrap(), // after a park: what was published while the camera was let go isn't skipped
             other => other.unwrap_or(0),
         };
-        let mut scaler = None;
         let mut ok = true;
         let mut delivery_log = telescope_core::time::DeliveryLog::from_env();
         let mut watch = telescope_core::perf::StallWatch::new();
@@ -2019,13 +2010,6 @@ impl Shared {
                     log.delivered(src.number, self.newest_arrival.load(Ordering::Relaxed), src.time_ns);
                 }
                 pacer.sent(started, Instant::now());
-                let preview = self.preview_size.load(Ordering::Relaxed);
-                if preview != 0 && last_preview.elapsed() >= Duration::from_millis(33) {
-                    last_preview = Instant::now();
-                    let (pw, ph) = fit_inside((preview >> 32) as u32, preview as u32, src.width, src.height);
-                    let scaler = scaler.get_or_insert_with(|| self.media.scaler());
-                    (self.events)(WorkerEvent::Preview(scaler.rgb(&src, pw, ph), pw, ph));
-                }
             }
             let elapsed = t0.elapsed();
             if elapsed >= Duration::from_secs(2) {
@@ -2274,12 +2258,6 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.phone_share = frame.phone_share;
     f.phone_lens = frame.phone_lens.clone();
     f
-}
-
-/// The largest size with the frame's shape that fits in (w, h), even on both sides.
-fn fit_inside(w: u32, h: u32, fw: u32, fh: u32) -> (u32, u32) {
-    let scale = (w as f32 / fw as f32).min(h as f32 / fh as f32).min(1.0);
-    (((fw as f32 * scale) as u32 & !1).max(2), ((fh as f32 * scale) as u32 & !1).max(2))
 }
 
 /// Whether this open failure differs from the last one, which is the only time it's worth a line in the log. Remembers it.
@@ -2769,11 +2747,7 @@ mod tests {
 
     fn start(setup: WorkerSetup, media: Arc<dyn Media>, cams: &Arc<Cams>, log: &Log) -> StreamWorker {
         let log = log.clone();
-        let events: Events = Arc::new(move |e| {
-            if !matches!(e, WorkerEvent::Preview(..)) {
-                log.lock().unwrap().push(e)
-            }
-        });
+        let events: Events = Arc::new(move |e| log.lock().unwrap().push(e));
         let slot: Arc<dyn FrameSlot> = telescope_media_free_slot(Duration::ZERO);
         StreamWorker::start(setup, media, Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap()
     }
