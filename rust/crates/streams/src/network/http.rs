@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
+use ureq::http::Uri;
+use ureq::ResponseExt;
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
 const TIMEOUT: Duration = Duration::from_secs(6);
@@ -20,6 +22,7 @@ const SNAPSHOT_EVERY: Duration = Duration::from_millis(200);
 const SNAPSHOT_FAILS: u32 = 3;
 /// Parts in a row that aren't JPEG before the stream counts as not MJPEG at all.
 const MAX_NOT_JPEG: u32 = 20;
+const MAX_REDIRECTS: u32 = 3;
 
 /// Why an HTTP address didn't give video.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +97,7 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .proxy(None)
-        .max_redirects(3)
+        .max_redirects(MAX_REDIRECTS)
         .timeout_resolve(Some(TIMEOUT))
         .timeout_connect(Some(TIMEOUT))
         .timeout_send_request(Some(TIMEOUT))
@@ -112,15 +115,40 @@ impl FeedStopper for Stop {
     }
 }
 
-fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+/// Whether the login typed for `from` may go to `to`: the same scheme, host and port, or the same host moving up to https.
+pub(super) fn same_server(from: &Uri, to: &Uri) -> bool {
+    let port = |uri: &Uri| uri.port_u16().unwrap_or(if uri.scheme_str() == Some("https") { 443 } else { 80 });
+    from.host().zip(to.host()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+        && match (from.scheme_str(), to.scheme_str()) {
+            (Some("http"), Some("https")) => true,
+            (a, b) => a == b && port(from) == port(to),
+        }
+}
+
+fn request(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
     let mut request = agent.get(url).header(USER_AGENT, "Telescope").header(ACCEPT, "multipart/x-mixed-replace, image/jpeg, */*");
     if let Some(auth) = auth {
         request = request.header(AUTHORIZATION, auth);
     }
-    let answer = request.call().map_err(|e| {
+    request.call().map_err(|e| {
         let text = e.to_string();
         if text.to_ascii_lowercase().contains("certificate") { HttpError::Certificate } else { HttpError::Unreachable(text) }
-    })?;
+    })
+}
+
+fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+    let mut answer = request(agent, url, auth)?;
+    // ureq leaves the login behind at a redirect. It's sent again here, and only to the same server
+    if let (Some(auth), Ok(mut asked)) = (auth, url.parse::<Uri>()) {
+        for _ in 0..MAX_REDIRECTS {
+            let moved = answer.get_uri().clone();
+            if answer.status().as_u16() != 401 || moved == asked || !same_server(&asked, &moved) {
+                break;
+            }
+            answer = request(agent, &moved.to_string(), Some(auth))?;
+            asked = moved;
+        }
+    }
     match answer.status().as_u16() {
         200..=299 => Ok(answer),
         401 | 403 => Err(HttpError::Unauthorized),

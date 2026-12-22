@@ -75,6 +75,37 @@ fn a_multipart_stream_gives_one_jpeg_per_packet_and_sends_the_login() {
     assert!(!request.contains("p%40ss"), "the login isn't in the path or the host");
 }
 
+/// A camera that sends /video on to `target` and wants the login there.
+fn redirects_to(target: String) -> (u16, Arc<Mutex<Vec<String>>>) {
+    serve(move |request| {
+        if request.starts_with("GET /video ") {
+            format!("HTTP/1.1 301 Moved\r\nLocation: {target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
+        } else if request.contains("uthorization: Basic") {
+            multipart(&[jpeg(1)])
+        } else {
+            reply("401 Unauthorized", "text/plain", b"")
+        }
+    })
+}
+
+#[test]
+fn a_redirect_keeps_the_login_only_on_the_same_camera() {
+    let (port, _) = redirects_to("/video/".into());
+    assert!(http_source(format!("http://admin:pw@127.0.0.1:{port}/video")).open_feed().is_ok());
+    // Another port or another host name never hears it
+    let (other, heard) = redirects_to(String::new());
+    for target in [format!("http://127.0.0.1:{other}/x"), format!("http://localhost:{other}/x")] {
+        let (port, _) = redirects_to(target.clone());
+        assert!(http_source(format!("http://admin:pw@127.0.0.1:{port}/video")).open_feed().is_err(), "{target}");
+    }
+    let heard = heard.lock().unwrap();
+    assert!(!heard.is_empty() && heard.iter().all(|r| !r.contains("uthorization")), "{heard:?}");
+    let same = |from: &str, to: &str| http::same_server(&from.parse().unwrap(), &to.parse().unwrap());
+    assert!(same("http://cam/video", "https://cam/video") && same("http://CAM:80/", "http://cam/x"));
+    assert!(!same("https://cam/video", "http://cam/video") && !same("https://cam/", "https://cam:8443/"));
+    assert!(!same("http://cam/", "https://other/"));
+}
+
 #[test]
 fn a_single_jpeg_answer_is_polled_for_more() {
     let count = Arc::new(AtomicUsize::new(0));
