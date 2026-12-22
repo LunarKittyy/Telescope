@@ -5,6 +5,7 @@ use crate::doc::{self, CardPlace, HeaderPlace, Piece};
 use crate::layout::Region;
 use crate::shell::{Effect, State};
 use crate::slint_source::{scan, to_json, to_property};
+use crate::worker::Running;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use slint_interpreter::{ComponentInstance, Struct, Value as SValue};
@@ -463,6 +464,62 @@ pub(crate) fn header_place(info: &PluginInfo, header: &UiSpec, id: &str) -> (Hea
     (place, (file, text))
 }
 
+/// The window as the plugins describe it, before it's compiled.
+struct Document {
+    cards: Vec<CardPlace>,
+    headers: Vec<HeaderPlace>,
+    files: Vec<(String, String)>,
+    pieces: Vec<PieceRef>,
+    text: String,
+}
+
+impl Document {
+    const NAME: &str = "window.slint";
+    const COMPONENT: &str = "TelescopeWindow";
+
+    fn of(state: &State) -> Document {
+        let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (i, slot) in state.slots.iter().enumerate() {
+            let name = &slot.info.name;
+            if let Some(card) = &slot.card {
+                let id = format!("p{i}");
+                let (place, file) = card_place(&slot.info, card, &id);
+                cards.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
+            }
+            if let Some(header) = &slot.header {
+                let id = format!("h{i}");
+                let (place, file) = header_place(&slot.info, header, &id);
+                headers.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
+            }
+        }
+        // Cards are numbered by their slot, so the panels' indexes are slot indexes too
+        let mut panels = state.panels.clone();
+        let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
+        renumber(&mut panels.left);
+        renumber(&mut panels.center);
+        renumber(&mut panels.right);
+        let text = doc::window(&cards, &panels, &headers);
+        Document { cards, headers, files, pieces, text }
+    }
+}
+
+/// Has the windows of a start with the settings `cfg` in their files, compiling what isn't there. No window opens and no plugin starts.
+pub fn save_windows(services: &Services, cfg: &Value) -> Result<(), String> {
+    save_windows_of(|bus| app_plugins(services, bus), cfg)
+}
+
+pub fn save_windows_of(plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<(), String> {
+    let mut state = State::described(plugins, cfg)?;
+    let Document { files, text, .. } = Document::of(&state);
+    crate::compile::save(Document::NAME, &text, &files, Document::COMPONENT)?;
+    crate::settings::page(&mut state).save()?;
+    crate::compile::save("popout.slint", POPOUT, &[], "PreviewPopout")
+}
+
 /// Registers plugins into a fresh state and builds their window. services is None for scene renders.
 pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, services: Option<Arc<Services>>,
              opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
@@ -492,32 +549,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         |c| c.get("phones").and_then(Value::as_array).map_or(0, |p| p.len() as u32));
     state.bus.emit(Event::PhonesChanged { count: phones });
 
-    let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (i, slot) in state.slots.iter().enumerate() {
-        let name = &slot.info.name;
-        if let Some(card) = &slot.card {
-            let id = format!("p{i}");
-            let (place, file) = card_place(&slot.info, card, &id);
-            cards.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
-        }
-        if let Some(header) = &slot.header {
-            let id = format!("h{i}");
-            let (place, file) = header_place(&slot.info, header, &id);
-            headers.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
-        }
-    }
-    // Cards are numbered by their slot, so the panels' indexes are slot indexes too
-    let mut panels = state.panels.clone();
-    let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
-    renumber(&mut panels.left);
-    renumber(&mut panels.center);
-    renumber(&mut panels.right);
-    let text = doc::window(&cards, &panels, &headers);
-    let def = crate::compile::compile("window.slint", &text, files.clone(), "TelescopeWindow")?;
+    let Document { cards, headers, files, pieces, text } = Document::of(&state);
+    let def = crate::compile::compile(Document::NAME, &text, files.clone(), Document::COMPONENT)?;
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
     }
@@ -1609,7 +1642,7 @@ impl Window {
                         });
                     }
                     set_app_icon(&p);
-                    crate::appearance::apply(&p);
+                    crate::appearance::apply_opening(&p);
                     if let Ok(accent) = self.ui.get_global_property("Theme", "accent-soft") {
                         let _ = p.set_property("marker-colour", accent);
                     }
@@ -1779,7 +1812,7 @@ impl Window {
         if let Ok(look) = self.ui.get_global_property("Theme", "look") {
             let _ = ui.set_global_property("Theme", "look", look);
         }
-        crate::appearance::apply(&ui);
+        crate::appearance::apply_opening(&ui);
         let _ = ui.show();
         crate::frame::dress(&ui);
         crate::parent::attach(&ui, &self.ui);
@@ -1840,9 +1873,8 @@ impl Window {
         }
         let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui) else {
             // Not a card or a header: one of its settings sections, if the settings window has been built
-            match crate::settings::current() {
-                Some(settings) => settings.set_props(plugin, ui, props),
-                None => crate::settings::hold_props(plugin, ui, props),
+            if let Some(settings) = crate::settings::current() {
+                settings.set_props(plugin, ui, props);
             }
             return;
         };
@@ -1872,10 +1904,11 @@ impl Window {
                     log::warn!("{plugin} set {prop} on its {ui}: {e:?}");
                 }
             }
-            None => match crate::settings::current() {
-                Some(settings) => settings.set_image(plugin, ui, prop, image),
-                None => crate::settings::hold_image(plugin, ui, prop, image),
-            },
+            None => {
+                if let Some(settings) = crate::settings::current() {
+                    settings.set_image(plugin, ui, prop, image);
+                }
+            }
         }
     }
 
@@ -1957,7 +1990,7 @@ impl Window {
             Effect::PhoneControl { source_id, body } => self.phone_control(source_id.as_deref(), &body),
             Effect::RequestPhoneState { source_id } => self.request_phone_state(source_id.as_deref()),
             Effect::Packets(makers) => self.change_packets(makers),
-            Effect::Quit => self.quit("A plugin quit the app"),
+            Effect::Quit(reason) => self.quit(&reason),
             Effect::Restart => {
                 self.restart_app();
             }
@@ -2117,13 +2150,17 @@ impl Window {
 
     pub(crate) fn set(&self, name: &str, text: impl Into<SharedString>) {
         let text = text.into();
-        // The footer shows a stream by its camera and size, not the sentence that says them
         if name == "status" {
-            let (camera, size) = streaming_parts(&text).unwrap_or_default();
-            let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
-            let _ = self.ui.set_property("status-size", SValue::String(size.into()));
+            self.set_status_parts(None);
         }
         let _ = self.ui.set_property(name, SValue::String(text));
+    }
+
+    /// The footer shows a running stream by its camera and size, not the sentence that says them.
+    pub(crate) fn set_status_parts(&self, running: Option<&Running>) {
+        let (camera, size) = running.map_or_else(Default::default, |r| (r.camera.clone(), r.size_text()));
+        let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
+        let _ = self.ui.set_property("status-size", SValue::String(size.into()));
     }
 
     /// _show_focus_stopped and the start button as it is while idle.
@@ -2158,6 +2195,7 @@ impl Window {
     /// restart_app: the launcher starts a supervised copy again from its exit code; any other starts a new copy of itself,
     /// which waits for this one to let go.
     pub(crate) fn restart_app(&self) -> bool {
+        crate::next_start::stop();
         if telescope_core::dev_profile::supervised() {
             EXIT_CODE.store(restart_exit_code(self.is_streaming()), Ordering::SeqCst);
             self.quit("Restarting");
@@ -2180,6 +2218,7 @@ impl Window {
     }
 
     pub fn shut_down(self: &Rc<Self>) {
+        crate::next_start::stop();
         self.stop_streams_for_quit();
         if self.save_timer.running() {
             self.save_timer.stop();
@@ -2218,6 +2257,8 @@ pub struct AppHooks {
     pub release_memory_soon: fn(),
     /// Starts argv on its own, outliving this process.
     pub relaunch: fn(&[String]) -> std::io::Result<()>,
+    /// Starts the hidden run that has the windows of these cards saved in the folder (`telescope-rs save-windows FOLDER CARDS`).
+    pub save_windows: fn(&std::path::Path, &str) -> std::io::Result<std::process::Child>,
 }
 
 static APP_HOOKS: OnceLock<AppHooks> = OnceLock::new();
@@ -2233,6 +2274,7 @@ pub(crate) fn app_hooks() -> &'static AppHooks {
         release_memory: || {},
         release_memory_soon: || {},
         relaunch: |_| Err(std::io::ErrorKind::Unsupported.into()),
+        save_windows: |_, _| Err(std::io::ErrorKind::Unsupported.into()),
     })
 }
 
@@ -2285,11 +2327,13 @@ thread_local! {
 }
 
 pub fn build_app(file: ConfigFile, services: Arc<Services>, opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
-    build(file, |bus| {
-        let mut plugins = crate::plugins::builtins(Some(&services), bus);
-        plugins.extend((services.plugins)());
-        crate::plugins::in_order(plugins)
-    }, Some(services.clone()), opts)
+    build(file, |bus| app_plugins(&services, bus), Some(services.clone()), opts)
+}
+
+fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
+    let mut plugins = crate::plugins::builtins(Some(services), bus);
+    plugins.extend((services.plugins)());
+    crate::plugins::in_order(plugins)
 }
 
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
@@ -2343,13 +2387,18 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         slint::Timer::single_shot(Duration::from_secs(2), || (app_hooks().release_memory)());
     };
     // Slint says a frame is drawn before it is presented, and a card that can't present to the window's surface fails at the present. So a few
-    // frames over about a second confirm the start. One notifier does this and the first-paint timing, since a window has only one.
+    // frames over about a second confirm the start. One notifier does this, the first-paint timing and the end of the still opening, since a
+    // window has only one.
     let mut confirm = telescope_core::gpu_marker::Confirm::default();
     let weak_ui = window.ui.as_weak();
     let started = std::time::Instant::now();
+    let first = Cell::new(true);
     let noted = window.ui.window().set_rendering_notifier(move |state, _| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
+        }
+        if first.replace(false) {
+            crate::appearance::let_move(weak_ui.clone());
         }
         match confirm.frame(started.elapsed().as_millis() as u64) {
             telescope_core::gpu_marker::Frame::AskForAnother => {
@@ -2364,8 +2413,12 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             telescope_core::gpu_marker::Frame::Nothing => {}
         }
     });
-    if noted.is_err() {
+    if noted.is_ok() {
+        // The first picture is the settled window
+        crate::motion::set(&window.ui, crate::motion::Motion::Off);
+    } else {
         // A renderer without notifiers (the processor's) can't be waited for, and it doesn't use a graphics card
+        crate::appearance::keep_still(&window.ui);
         start_confirmed();
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.
@@ -2378,6 +2431,14 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             }
         });
     }
+    // Settings and the pop-out are read from their files the first time they open too
+    let weak = Rc::downgrade(&window);
+    slint::Timer::single_shot(Duration::from_secs(3), move || {
+        if let Some(w) = weak.upgrade() {
+            crate::settings::save_ahead(&w);
+            crate::compile::save_ahead("popout.slint", POPOUT, Vec::new(), "PreviewPopout");
+        }
+    });
     if let Some(secs) = opts.quit_after {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_secs(secs), move || {
@@ -2485,63 +2546,5 @@ mod popout_tests {
         size(500, 300);
         super::fit_popout(&p, 0, 0, None);
         assert_eq!(now(), (500, 300), "no frame to take the shape of");
-    }
-}
-
-/// The camera and the size in the sentence "Streaming {size} at {fps} fps to {camera}" (the worker's, in the person's language), or None
-/// for any other status.
-pub(crate) fn streaming_parts(text: &str) -> Option<(String, String)> {
-    let template = tr("Streaming {size} at {fps} fps to {camera}");
-    // The template's text between its blanks (one more of these than there are blanks) and the blanks' names
-    let (mut literals, mut names) = (vec![String::new()], Vec::new());
-    let mut rest = template.as_str();
-    while let Some(open) = rest.find('{') {
-        let close = rest[open..].find('}')? + open;
-        literals.last_mut()?.push_str(&rest[..open]);
-        names.push(&rest[open + 1..close]);
-        literals.push(String::new());
-        rest = &rest[close + 1..];
-    }
-    literals.last_mut()?.push_str(rest);
-    if !text.starts_with(literals[0].as_str()) {
-        return None;
-    }
-    let mut at = literals[0].len();
-    let (mut size, mut camera) = (None, None);
-    for (i, name) in names.iter().enumerate() {
-        let next = &literals[i + 1];
-        // A blank runs to the text after it, or to the end of the sentence when nothing follows
-        let (end, resume) = if i + 1 == names.len() && next.is_empty() { (text.len(), text.len()) } else {
-            let end = text[at..].find(next.as_str())? + at;
-            (end, end + next.len())
-        };
-        let value = text[at..end].to_string();
-        match *name {
-            "size" => size = Some(value),
-            "camera" => camera = Some(value),
-            _ => {}
-        }
-        at = resume;
-    }
-    Some((camera?, size?))
-}
-
-#[cfg(test)]
-mod streaming_parts_tests {
-    use super::streaming_parts;
-
-    #[test]
-    fn the_camera_and_size_come_out_of_the_streaming_sentence() {
-        assert_eq!(streaming_parts("Streaming 1920 \u{d7} 1080 at 30 fps to Telescope"), Some(("Telescope".into(), "1920 \u{d7} 1080".into())));
-        assert_eq!(streaming_parts("Streaming 4 \u{d7} 4 at 24 fps to Telescope"), Some(("Telescope".into(), "4 \u{d7} 4".into())));
-        // a camera whose own name has the words in it
-        assert_eq!(streaming_parts("Streaming 640 \u{d7} 480 at 15 fps to Cam to go"), Some(("Cam to go".into(), "640 \u{d7} 480".into())));
-    }
-
-    #[test]
-    fn any_other_status_is_left_as_it_is() {
-        for text in ["Not streaming", "Stream reconnected", "Reconnecting.", "Streaming", "", "Virtual camera error: busy"] {
-            assert_eq!(streaming_parts(text), None, "{text:?}");
-        }
     }
 }

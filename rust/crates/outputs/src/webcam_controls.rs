@@ -8,10 +8,8 @@ use telescope_core::i18n::{tr, Fields};
 pub const AUTO_OF: [(&str, &str); 3] = [("exposure_time", "exposure_auto"), ("white_balance", "white_balance_auto"), ("focus", "focus_auto")];
 pub const AUTOS: [&str; 3] = ["exposure_auto", "white_balance_auto", "focus_auto"];
 
-pub const FLICKER_OFF: i64 = 0;
 pub const FLICKER_50: i64 = 1;
 pub const FLICKER_60: i64 = 2;
-pub const FLICKER_AUTO: i64 = 3;
 /// Where mains electricity runs at 60 Hz; everywhere else is 50 Hz.
 const MAINS_60: [&str; 34] = ["US", "CA", "MX", "BR", "CO", "VE", "EC", "PE", "BO", "GT", "HN", "SV", "NI", "CR", "PA", "CU", "DO",
                               "PR", "HT", "BS", "BZ", "TT", "JM", "BB", "GU", "KR", "TW", "PH", "SA", "LR", "SR", "GY", "AS", "VI"];

@@ -1,7 +1,7 @@
 // Four kit rules from the owner's 12:26 feedback: a ProblemMark lines up with its row's control (circle and "!" both centred), an icon that is part of a row
 // shows the row's own tooltip, the lens row reflows slowly enough to see, and a Smooth-like tile keeps its word at any width.
 // FIX_SHOTS=dir also writes pictures.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

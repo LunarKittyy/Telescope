@@ -29,14 +29,6 @@ pub enum RouteSpec {
     Network { address: String },
 }
 
-/// A source's identity: phones are keyed by their id, plugin sources by an id that doesn't look like one ("browser:...").
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SourceInfo {
-    pub id: String,
-    pub name: String,
-    pub kind: SourceKind,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {

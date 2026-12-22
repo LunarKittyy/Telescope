@@ -363,7 +363,6 @@ export component Banner inherits Rectangle {
     // How far open, 0 to 1, and how far the second layer has taken over, for a test
     out property <float> value: unfold.value;
     out property <float> mixed: swap.value;
-    out property <length> strip-height: card.height;
     // A banner is made shut and opens in its first frame, so even the first one grows
     property <bool> here;
     unfold := Unfold { open: root.open && here; open-for: Motion.reflow-open; close-for: Motion.reflow-close; }

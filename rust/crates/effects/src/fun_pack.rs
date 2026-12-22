@@ -1053,11 +1053,6 @@ impl Plugin for FunPackPlugin {
     }
 }
 
-/// The effect's name as the card shows it, in English.
-pub fn english_name(effect: &str) -> &'static str {
-    effect_text(effect)
-}
-
 #[cfg(test)]
 #[path = "fun_pack_tests.rs"]
 mod tests;

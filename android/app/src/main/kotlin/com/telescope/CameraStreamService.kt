@@ -53,7 +53,8 @@ data class CameraEntry(
     val afModes: Set<Int> = emptySet(),
     val nrModes: Set<Int> = emptySet(),
     val edgeModes: Set<Int> = emptySet(),
-    val supportedSizes: List<android.util.Size> = emptyList(),
+    val supportedSizes: List<android.util.Size> = emptyList(),  // JPEG, which Heavy streams
+    val videoSizes: List<android.util.Size> = emptyList(),  // into the H.264 encoder, often with smaller ones than JPEG has; empty = not said
     val maxAfRegions: Int = 0,
     val maxAeRegions: Int = 0,
     val activeArray: SensorBox? = null,
@@ -71,7 +72,15 @@ data class CameraEntry(
     val focusCalibration: String = "",  // LENS_INFO_FOCUS_DISTANCE_CALIBRATION: "uncalibrated", "approximate" or "calibrated"
     val hyperfocal: Float = 0f,  // LENS_INFO_HYPERFOCAL_DISTANCE in diopters; 0 = not said
     val postRawBoostMax: Int = 100,  // CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE's top in percent; 100 = no boost
-)
+) {
+    // What the lens can stream with this codec
+    fun sizesFor(codec: String): List<android.util.Size> =
+        if (codec == H264Stream.CODEC_H264) videoSizes.ifEmpty { supportedSizes } else supportedSizes
+
+    // The size to keep as picked for w x h: any the lens streams with one codec or the other
+    fun pickSize(w: Int, h: Int): Pair<Int, Int> =
+        CameraRequestSelection.closestSize(w, h, (supportedSizes + videoSizes).map { it.width to it.height }.distinct())
+}
 
 // The sensor's active pixel array (SENSOR_INFO_ACTIVE_ARRAY_SIZE), kept free of android.graphics.Rect so
 // the metering math runs in JVM tests.
@@ -371,6 +380,8 @@ class CameraStreamService : Service() {
                 if (c.maxAfRegions > 0) append(", AF regions ${c.maxAfRegions}")
                 if (c.supportsFlash) append(", flash")
                 appendLine()
+                DiagnosticsExtras.sizesLine(c.supportedSizes.map { it.width to it.height }, c.videoSizes.map { it.width to it.height })
+                    ?.let { appendLine("      $it") }
                 if (c.highSpeed.isNotEmpty()) appendLine("      high-speed only: ${c.highSpeed.joinToString("; ")}")
             }
             if (encoders != null) appendLine(DiagnosticsExtras.encoderLine(encoders))
@@ -473,6 +484,8 @@ class CameraStreamService : Service() {
                     ?.takeIf { it.isNotEmpty() }
                     ?.toList()
                     ?: listOf(android.util.Size(1920, 1080), android.util.Size(1280, 720))
+                val videoSizes = runCatching { streamMap?.getOutputSizes(android.media.MediaCodec::class.java) }.getOrNull()
+                    ?.sortedByDescending { it.width * it.height }.orEmpty()
                 // Sizes that share their rates go on one entry, so the report stays a line per camera plus this one
                 // Its own try: a camera that trips over this is still listed, just without it
                 val highSpeed = if (streamMap != null && caps?.contains(
@@ -502,7 +515,7 @@ class CameraStreamService : Service() {
                             supportsManualSensor, supportsManualWB, supportsManualFocus,
                             supportsAeLock, supportsAwbLock, supportsAfLock, minFocusDist, hwLevel,
                             aeCompMin, aeCompMax, aeCompStep, supportsFlash,
-                            aeFpsRanges, afModes, nrModes, edgeModes, supportedSizes,
+                            aeFpsRanges, afModes, nrModes, edgeModes, supportedSizes, videoSizes,
                             maxAfRegions, maxAeRegions, activeArray,
                             zoomRatioMax.coerceAtLeast(1f), cropZoomMax.coerceAtLeast(1f), freeformCrop, lensZooms,
                             highSpeed = highSpeed, facing = facing, focalMm = focalEq, lensKind = kind,
@@ -751,8 +764,8 @@ class CameraStreamService : Service() {
     // A lens that doesn't list the current size gets the closest one it does, or its session would fail
     private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry) {
         keepSavedSelection = false
-        val size = ctrl.getAskedSize()
-        val (w, h) = fitSize(entry, size.width, size.height)
+        val size = ctrl.getPickedSize()
+        val (w, h) = entry.pickSize(size.width, size.height)
         ctrl.switchTo(entry)
         stills?.lensChanged()
         if (w != size.width || h != size.height) ctrl.switchResolution(w, h)
@@ -763,7 +776,7 @@ class CameraStreamService : Service() {
         if (keepSavedSelection) return
         val ctrl = controller ?: return
         val cam = ctrl.snapshot().currentCamera ?: return
-        val size = ctrl.getAskedSize()
+        val size = ctrl.getPickedSize()
         StreamPrefs.updateSelection(this) {
             it.copy(cameraId = cam.id, logicalId = cam.logicalId ?: "", width = size.width, height = size.height)
         }
@@ -910,7 +923,7 @@ class CameraStreamService : Service() {
         val initialEntry = found ?: allCameras.firstOrNull()
             ?: CameraEntry(cameraId, logicalId.ifEmpty { null }, "ID $cameraId",
                            initialOis, 50, 3200, 100_000L, 1_000_000_000L)
-        val (fitW, fitH) = fitSize(initialEntry, streamWidth, streamHeight)
+        val (fitW, fitH) = initialEntry.pickSize(streamWidth, streamHeight)
         if ((found == null && allCameras.isNotEmpty()) || fitW != streamWidth || fitH != streamHeight) {
             stateMachine.record("selectionReset", IllegalStateException(
                 "camera $cameraId at ${streamWidth}x$streamHeight unavailable, using ${initialEntry.id} at ${fitW}x$fitH"))
@@ -984,9 +997,6 @@ class CameraStreamService : Service() {
         val lease = takeOwnershipLease()
         if (lease != 0L) CameraOwnership.release(lease)
     }
-
-    private fun fitSize(entry: CameraEntry, w: Int, h: Int): Pair<Int, Int> =
-        CameraRequestSelection.closestSize(w, h, entry.supportedSizes.map { it.width to it.height })
 
     private fun enumerateAllCameras() {
         val manager = getSystemService(CAMERA_SERVICE) as CameraManager
@@ -1162,7 +1172,7 @@ class CameraStreamService : Service() {
                 aeCompMin = e.aeCompMin, aeCompMax = e.aeCompMax, aeCompStep = e.aeCompStep,
                 supportsFlash = e.supportsFlash, hwLevel = e.hwLevel,
                 supportedSizes = e.supportedSizes.map { CameraSize(it.width, it.height) },
-                h264Sizes = if (h264Available) e.supportedSizes.filter { H264Encoder.supportsSize(it.width, it.height) }
+                h264Sizes = if (h264Available) e.sizesFor(H264Stream.CODEC_H264).filter { H264Encoder.supportsSize(it.width, it.height) }
                     .map { CameraSize(it.width, it.height) } else null,
                 supportsFocusPoint = e.maxAfRegions > 0 && e.activeArray != null &&
                     CaptureRequest.CONTROL_AF_MODE_AUTO in e.afModes,

@@ -1,6 +1,6 @@
 // With real pixels and the real Transforms card: the view's steps run on the graphics card (they skip
 // without one), and the card and the controller meet in the window.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::{json, Value};

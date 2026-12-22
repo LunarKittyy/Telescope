@@ -72,7 +72,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends build-essential curl ca-certificates git cmake nasm clang libclang-dev pkg-config \
-            python3 python3-pip libfontconfig1-dev libxkbcommon-dev libva-dev libdrm-dev zlib1g-dev squashfs-tools libgphoto2-6 libgphoto2-port12 xz-utils
+            python3 python3-pip libfontconfig1-dev libxkbcommon-dev libva-dev libdrm-dev zlib1g-dev squashfs-tools libgphoto2-6 libgphoto2-port12 xz-utils \
+            xvfb xauth libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
           curl -sSf https://sh.rustup.rs -o rustup-init.sh
           sh rustup-init.sh -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"

@@ -1,6 +1,6 @@
 // The picked lens's outline is part of its tile: when the placeholders become the phone's lenses the outline is on the tile's own
 // place and size in every frame, never at the placeholder's and then jumping. RING_SHOTS=dir (or MOTION_SHOTS) draws the film.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::{ComponentHandle, Model};

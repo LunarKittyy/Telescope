@@ -7,7 +7,7 @@ use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_stat
 use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, MAX_SLOTS};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
-use crate::worker::{StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
+use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
 use serde_json::Value;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use slint_interpreter::{Struct, Value as SValue};
@@ -992,7 +992,9 @@ impl Window {
     fn worker_event(self: &Rc<Self>, id: u64, event: WorkerEvent) {
         let Some((source, worker)) = self.find_worker(id) else { return }; // a worker that's been let go
         match event {
-            WorkerEvent::Status(kind, msg) => self.worker_status(&source, &kind, &msg),
+            WorkerEvent::Status(kind, msg) => self.worker_status(&source, &kind, &msg, None),
+            WorkerEvent::Running(running) => self.worker_status(&source, "ok", &running.sentence(), Some(running)),
+            WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
             WorkerEvent::Moved(url) => self.moved_over(&source, Some(&worker), &url),
@@ -1022,7 +1024,6 @@ impl Window {
             WorkerEvent::FrameSizeChanged(w, h) => {
                 self.state.borrow_mut().bus.emit(Event::FrameSizeChanged { source_id: source.id_str().into(), width: w, height: h });
             }
-            WorkerEvent::Preview(..) => {}
             WorkerEvent::LensWaitOver(lens) => {
                 {
                     let st = &mut *self.state.borrow_mut();
@@ -1042,13 +1043,28 @@ impl Window {
         drop(worker);
     }
 
-    /// _on_worker_status: the footer for the shown stream, the tile and recovery for the others.
-    pub fn worker_status(self: &Rc<Self>, source: &SourceRef, kind: &str, msg: &str) {
-        source.state.borrow_mut().note_status(kind, msg);
+    fn worker_rate(self: &Rc<Self>, source: &SourceRef, fps: f64, size: (u32, u32)) {
+        let text = format!("{fps:.1}");
+        source.state.borrow_mut().fps_text = text.clone();
+        if !crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
+            return;
+        }
+        self.set("fps", text); // the status line already gives the size
+        if source.state.borrow().pending_resolution == Some(size) {
+            self.clear_pending_resolution(source);
+        }
+    }
+
+    /// _on_worker_status: the footer for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
+    pub fn worker_status(self: &Rc<Self>, source: &SourceRef, kind: &str, msg: &str, running: Option<Running>) {
+        match &running {
+            Some(running) => source.state.borrow_mut().note_running(running),
+            None => source.state.borrow_mut().note_status(kind, msg),
+        }
         if matches!(kind, "info" | "ok" | "waiting" | "reconnecting" | "error" | "warn") {
-            // The output is in the label already
-            let msg = if msg.starts_with("Streaming ") { msg.rsplit_once(" fps to ").map_or(msg.to_string(), |(head, _)| format!("{head} fps")) } else { msg.to_string() };
-            log::info!("{}: {msg}", crate::session::stream_label(source));
+            // The camera is in the label already
+            let logged = running.as_ref().map_or_else(|| msg.to_string(), Running::log_line);
+            log::info!("{}: {logged}", crate::session::stream_label(source));
         }
         let (active, several) = {
             let flow = self.streams.flow.borrow();
@@ -1070,14 +1086,6 @@ impl Window {
             return;
         }
         match kind {
-            "fps" => {
-                self.set("fps", crate::session::fps_reading(msg)); // the status line already gives the size
-                let pending = source.state.borrow().pending_resolution;
-                let size = msg.rsplit(' ').next().and_then(|t| t.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
-                if pending.is_some() && size == pending {
-                    self.clear_pending_resolution(source);
-                }
-            }
             "net" => {
                 source.state.borrow_mut().arrival_slow = false;
                 self.set("net", msg.to_string());
@@ -1090,6 +1098,7 @@ impl Window {
             }
             "ok" => {
                 self.set_status_for(Some(source), msg, "ok");
+                self.set_status_parts(running.as_ref());
                 self.set_behind(source, false);
                 let keep_others = |k: &str| k == "h264" || (k.starts_with("stopped:") && k != format!("stopped:{}", source.id_str()));
                 {
@@ -1195,6 +1204,15 @@ impl Window {
             source.state.borrow_mut().behind = behind;
             self.state.borrow_mut().bus.emit(Event::StreamBehind { source_id: source.id_str().into(), behind });
         }
+    }
+
+    /// Puts what `source` keeps as its status back in the footer.
+    pub(crate) fn show_status(&self, source: &SourceRef) {
+        let state = source.state.borrow();
+        let ((msg, kind), running) = (state.status.clone(), state.running.clone());
+        drop(state);
+        self.set_status(&msg, &kind);
+        self.set_status_parts(running.as_ref());
     }
 
     /// _set_status: only trouble gets a colour.
@@ -2006,7 +2024,9 @@ impl FlowHost for Host<'_> {
     }
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str) {
         // The flow only reports on the source it's starting, which is the one the footer shows
-        source.state.borrow_mut().status = (msg.into(), kind.into());
+        let mut state = source.state.borrow_mut();
+        (state.status, state.running) = ((msg.into(), kind.into()), None);
+        drop(state);
         if msg != tr("Not streaming") {
             log::info!("{}: {msg}", crate::session::stream_label(source));
         }
@@ -2020,9 +2040,8 @@ impl FlowHost for Host<'_> {
         let st = source.state.borrow();
         self.w.set("fps", st.fps_text.clone());
         self.w.set("net", st.net_text.clone());
-        let (msg, kind) = st.status.clone();
         drop(st);
-        self.w.set_status(&msg, &kind);
+        self.w.show_status(source);
     }
     fn show_stopped(&mut self) {
         self.w.set("fps", "-");
@@ -2105,9 +2124,6 @@ impl FlowHost for Host<'_> {
         let slot: Arc<dyn FrameSlot> = Arc::new(WakingSlot { inner: slot, pending: self.w.streams.frame_wake.clone(), unwanted: self.w.streams.frame_unwanted.clone() });
         let weak = self.w.ui.as_weak();
         let events: crate::worker::Events = Arc::new(move |e| {
-            if matches!(e, WorkerEvent::Preview(..)) {
-                return;
-            }
             let _ = weak.upgrade_in_event_loop(move |_| with_window(|w| w.worker_event(id, e)));
         });
         let maker = self.w.streams.maker.borrow().clone();

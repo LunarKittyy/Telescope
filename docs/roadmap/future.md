@@ -89,7 +89,8 @@ For 5.4.1:
 
 For 5.5:
 
-- [ ] **Sound** from network streams and Moblin on the **Microphone** card, in time with the picture. Both drop it now. AAC first, then Opus and the G.711 many IP cameras use
+- [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
+- [ ] **Sound from Moblin over USB**. Its Mobcam stream carries it and Telescope drops it
 - [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
 - [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
@@ -125,7 +126,7 @@ A hardware-decoded picture reaches the effects on the card without a copy throug
 
 ### The window's weight and start time
 
-Compiling the cards of hidden tabs only when they open would save more memory. Compiling is about 80 % of the time to the first frame, 600 to 1000 ms depending on how busy the machine is. Compiling ahead of time isn't a small change because the document is written at launch from the cards that are on, in the person's language, and the shell reaches every card by name through the interpreter. A compiled window would be a second path next to the one plugins use. Reusing the Vulkan instance would save 24 ms.
+Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after an update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
 
 ## Carried over from the desktop notes
 

@@ -4,7 +4,6 @@
 use std::collections::VecDeque;
 
 pub const RATE: usize = 48_000;
-pub const BYTES_PER_MS: usize = RATE * 2 / 1000;
 /// Samples the writer hands the output at a time (10 ms).
 pub const CHUNK: usize = 10 * RATE / 1000;
 pub const TARGET_MS: usize = 60;

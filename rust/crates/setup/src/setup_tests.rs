@@ -820,6 +820,11 @@ fn hardware_decoding_follows_the_card_until_a_choice_is_made() {
     r.media.status.lock().unwrap().stream_colours = Some("BT.709, limited range (converted)".into());
     assert_eq!(r.plugin.diagnostics()[1].1, "BT.709, limited range (converted)");
     r.media.status.lock().unwrap().backends = vec!["processor".into()];
+    r.media.status.lock().unwrap().decoded_pictures = Some("stay on the card".into());
+    r.media.status.lock().unwrap().backends = vec!["vaapi".into()];
+    assert_eq!(r.plugin.diagnostics()[0].1, "graphics card (vaapi), decoded pictures stay on the card");
+    r.media.status.lock().unwrap().decoded_pictures = None;
+    r.media.status.lock().unwrap().backends = vec!["processor".into()];
     r.media.status.lock().unwrap().hardware_failed = true;
     assert_eq!(r.plugin.diagnostics()[0].1, "processor (graphics card failed; processor until restart)");
     r.media.status.lock().unwrap().backends = vec![];

@@ -1,0 +1,30 @@
+# Pairing a phone with its code. README.md has the words a script can use. Names are the app's English texts, whatever language it is played in.
+start start-empty 1300x760 vertical 620x860
+
+caption "Click {Add a source} on the computer"
+zoom button "Add a source" in "OnboardingCard" 1.45
+read
+click button "Add a source" in "OnboardingCard"
+
+wait "Pairing code"
+zoom "DialogFrame"
+phone in home
+caption "Tap {phone:btnPairFirst} in the phone app"
+read
+phone tap btnPairFirst
+phone show scan
+phone over "Pairing code"
+caption "Point the phone at the code"
+poster
+read
+cue phone-pairs
+phone show paired
+wait "Done"
+caption "Paired. Click {Done}"
+phone out
+click "Done"
+wait "DialogFrame" gone
+zoom out
+
+caption "Your phone is ready to stream"
+pause 0.6

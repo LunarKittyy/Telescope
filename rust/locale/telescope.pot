@@ -399,6 +399,9 @@ msgstr ""
 msgid "Another app on the phone is using the camera"
 msgstr ""
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr ""
 
@@ -858,6 +861,13 @@ msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
+msgstr ""
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
 msgstr ""
 
 msgid "Change how this source is named."
@@ -1558,6 +1568,9 @@ msgstr ""
 msgid "Decoding on the processor"
 msgstr ""
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr ""
 
@@ -1873,10 +1886,16 @@ msgstr ""
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr ""
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
+msgid "Enter the stream's new address."
 msgstr ""
 
 msgid "Even"
@@ -2394,6 +2413,12 @@ msgid "HDR"
 msgstr ""
 
 msgid "HEIC"
+msgstr ""
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -3278,6 +3303,9 @@ msgstr ""
 msgid "Make the picture warmer or cooler."
 msgstr ""
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr ""
 
@@ -3654,6 +3682,9 @@ msgstr ""
 msgid "No shortcuts yet"
 msgstr ""
 
+msgid "No sound is coming from the stream"
+msgstr ""
+
 msgid "No source yet"
 msgstr ""
 
@@ -3940,6 +3971,9 @@ msgstr ""
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr ""
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr ""
 
@@ -4103,6 +4137,9 @@ msgid "Pair"
 msgstr ""
 
 msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
+msgid "Pair it again with Add a source"
 msgstr ""
 
 msgid "Pair over Wi-Fi"
@@ -4471,6 +4508,9 @@ msgstr ""
 msgid "Point focus"
 msgstr ""
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr ""
 
@@ -4646,7 +4686,7 @@ msgstr ""
 msgid "RTSP camera"
 msgstr ""
 
-msgid "RTSP, SRT or RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
 
 msgid "Radius"
@@ -5225,7 +5265,7 @@ msgstr ""
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr ""
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
 msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
@@ -6222,6 +6262,9 @@ msgstr ""
 msgid "Stream reconnected"
 msgstr ""
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr ""
 
@@ -6406,13 +6449,13 @@ msgstr ""
 msgid "Tab"
 msgstr ""
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr ""
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr ""
 
 msgid "Take a photo on the phone with the settings below."
+msgstr ""
+
+msgid "Take an MJPEG stream and enter its address."
 msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
@@ -6449,6 +6492,9 @@ msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
+msgstr ""
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -6792,6 +6838,10 @@ msgstr ""
 msgid "Text size"
 msgstr ""
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr ""
 
@@ -6894,6 +6944,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr ""
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr ""
 
@@ -6910,6 +6964,9 @@ msgid "The camera didn't turn back on"
 msgstr ""
 
 msgid "The camera didn't turn back on. Another app may be using it."
+msgstr ""
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
 
 msgid "The camera is already taking a photo."
@@ -6934,6 +6991,9 @@ msgid "The camera took too long to take the photo. The photo is saved and you ge
 msgstr ""
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr ""
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7100,6 +7160,9 @@ msgstr ""
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr ""
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr ""
 
@@ -7247,9 +7310,6 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr ""
 
-msgid "The phone's microphone stopped."
-msgstr ""
-
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr ""
@@ -7329,6 +7389,9 @@ msgid "The processor"
 msgstr ""
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+msgstr ""
+
+msgid "The resolution and FPS are already at their lowest."
 msgstr ""
 
 msgid "The result may drift with the camera set to auto."
@@ -7607,6 +7670,9 @@ msgstr ""
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr ""
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr ""
 
@@ -7845,13 +7911,22 @@ msgstr ""
 msgid "Try Light or lower quality."
 msgstr ""
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr ""
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr ""
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
+msgstr ""
+
+msgid "Try an aspect ratio with lower resolutions."
 msgstr ""
 
 msgid "Try lower quality."
@@ -8174,6 +8249,10 @@ msgid "Use the phone's microphone on this computer."
 msgstr ""
 
 msgid "Use the size I picked"
+msgstr ""
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
 msgstr ""
 
 msgid "Use zoom"
@@ -9853,6 +9932,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
 msgstr ""
 
 #, python-brace-format

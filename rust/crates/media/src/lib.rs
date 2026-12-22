@@ -14,7 +14,7 @@ pub mod jpeg_guard;
 #[cfg(ffmpeg)]
 pub mod mjpeg;
 #[cfg(ffmpeg)]
-pub mod opus;
+pub mod sound;
 #[cfg(ffmpeg)]
 pub mod vp8;
 pub mod packets;
@@ -291,7 +291,7 @@ impl Media for FfmpegMedia {
     fn opus_decoder(&self) -> Result<Box<dyn AudioDecoder>, String> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
-            return Ok(Box::new(opus::Opus::new()?));
+            return Ok(Box::new(sound::Sound::opus()?));
         }
         Err(decoder_missing("Opus", FFMPEG_WHY.get().map(String::as_str)))
     }

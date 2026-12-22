@@ -285,11 +285,6 @@ impl Curve {
         Change::None
     }
 
-    /// Whether a point is under the pointer, for the cursor.
-    pub fn over_point(&self, size: (f64, f64), pos: (f64, f64)) -> bool {
-        self.near(size, pos) >= 0
-    }
-
     pub fn release(&mut self) {
         self.dragging = false;
     }

@@ -1,6 +1,6 @@
 # Release testing
 
-Tools and notes for going through [the release checklist](../../docs/development/release-checklist.md) against a nightly without touching your own install, on a Windows 11 VM and the Android emulator. They don't replace the real phone and desktop part of the checklist (see the end of this page).
+Tools and notes for going through [the release checklist](../../docs/development/release-checklist.md) against a nightly without touching your own install, on a Windows 11 VM, a Linux VM and the Android emulator. They don't replace the real phone and desktop part of the checklist (see the end of this page).
 
 `fetch_nightly.sh [tag]` downloads a release's assets (the nightly by default) with `gh` into `downloads/n<build>` and checks each one against the manifest's sha256. Set `NIGHTLY_DIR` to put them somewhere else, such as a folder your Windows VM can see. `downloads/` is ignored by git.
 
@@ -27,6 +27,27 @@ Things to know:
 - The checks move the main window inside the screen before clicking it, after `window_fits_screen` has read where it opened. Because controls scrolled out of view aren't in UI Automation's tree at all, the checks turn the mouse wheel until they appear.
 - **Get adb** is skipped unless you pass `--agree-adb-licence`, because it means accepting Google's SDK licence in the app.
 - Windows' firewall question can't be reached through UI Automation and it swallows clicks elsewhere. The script closes it whenever it comes up, like dismissing it would.
+
+## The Linux pass
+
+`linux_pass.py` does the same for Linux on a throwaway GNOME VM. It installs the build with the README's command, starts it, sets up the virtual camera, opens the camera in OBS and in Firefox, restarts, uninstalls, lists what was left behind, starts the tarball and then updates from the release before through the app. It prints one PASS or FAIL line per check, with a screenshot for each failure. `--list` shows the checks.
+
+```bash
+./fetch_nightly.sh
+./fetch_nightly.sh v5.4.0
+python3 linux_pass.py downloads/n5623 --previous downloads/n5436 --vm fedora --vm ubuntu
+```
+
+The phone is `rust/tools/fake_phone.py` inside the VM. The script writes it into the settings as if it had been paired, and it presses buttons through their accessible names (`linux/ui.py`, whose `dump` command lists what's on screen).
+
+The VM needs a snapshot called `clean` with these in it.
+- A GNOME desktop with automatic login and a user who can `sudo` over SSH without a password.
+- v4l2loopback installed by following [Set up on Linux](../../site-docs/guides/phone-webcam-linux.md), with the Secure Boot key enrolled. On Fedora run `sudo dracut --force` afterwards. A kernel update does the same to a real install.
+- OBS and Firefox. No Telescope.
+
+`linux/machine.py` drives the VM through `linvm`, a small QEMU wrapper that isn't in this repo. For another kind of machine, write a class with the same methods.
+
+It breaks when a button or dialog is renamed (the failed check names what it couldn't find), when GNOME, OBS or Firefox add a dialog, and when the download line in `tools/install.sh` changes. An update check only passes while the build you give it is still the newest one on its channel.
 
 ## Windows
 

@@ -1,7 +1,8 @@
 //! UnityCapture, the camera older Windows gets: frames go to the shared image an app's filter makes when it opens the
 //! camera, as RGBA bottom row first, the way pyvirtualcam's unitycapture backend sends them (UnityCapture's shared.inl).
 
-use crate::convert::{fit_frame, i420_to_rgba_flipped_into, rgb_to_i420};
+use crate::convert::{i420_to_rgba_flipped_into, rgb_to_i420};
+use telescope_core::image::fit_frame;
 use crate::shared_region::Region;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::output::VideoOutput;

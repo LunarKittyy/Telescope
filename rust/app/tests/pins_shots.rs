@@ -1,6 +1,6 @@
 // Pictures of the Stats card and the bottom bar with its pins, new look only, for a look by eye:
-// PIN_SHOTS=dir cargo nextest run -p telescope-app --test pins_shots, each as NAME.png at 2x.
-mod rig;
+// PIN_SHOTS=dir cargo nextest run -p telescope-app pins_shots::, each as NAME.png at 2x.
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::{json, Value as Json};
@@ -105,8 +105,8 @@ fn rig() -> Rig {
     r.w.process();
     r.start();
     let w = r.worker(0);
-    w.says("ok", "Streaming 1920 \u{d7} 1080 at 30 fps to Telescope");
-    w.says("fps", "30 fps  1920x1080");
+    w.running("Telescope", (1920, 1080), 30);
+    w.rate(30.0, (1920, 1080));
     w.says("net", "12.4 Mbps");
     r.pump();
     let hub = Hub::new();

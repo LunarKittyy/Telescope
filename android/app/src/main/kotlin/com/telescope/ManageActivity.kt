@@ -126,7 +126,7 @@ class ManageActivity : LookActivity() {
             .setTitle(R.string.remove_all_title)
             .setMessage(R.string.remove_all_message)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.remove_all) { _, _ -> PairedComputers.removeAll(this) }
+            .setPositiveButton(R.string.remove_all) { _, _ -> PairedComputers.removeByHand(this, PairedComputers.list(this).computers.map { it.id }) }
             .showLook(LookButton.Role.DANGER)
     }
 
@@ -136,7 +136,7 @@ class ManageActivity : LookActivity() {
             .setTitle(getString(R.string.remove_computer_title, computer.name))
             .setMessage(R.string.remove_computer_message)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.remove) { _, _ -> PairedComputers.remove(this, computer.id) }
+            .setPositiveButton(R.string.remove) { _, _ -> PairedComputers.removeByHand(this, listOf(computer.id)) }
             .showLook(LookButton.Role.DANGER)
     }
 

@@ -38,7 +38,6 @@ internal class Ink(context: Context) {
     val dis = context.attrColor(R.attr.tsDis)
     val accent = context.attrColor(R.attr.tsAccent)
     val overlay = context.attrColor(R.attr.tsOverlay)
-    val overlayEdge = context.attrColor(R.attr.tsOverlayEdge)
     val card = context.attrColor(R.attr.tsCard)
     val scrim = context.attrColor(R.attr.tsScrim)
     val popOutline = context.attrColor(R.attr.tsPopOutline)
