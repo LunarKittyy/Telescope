@@ -1,6 +1,6 @@
 // Round 1 of the motion pass: the bubble's one outline, the held bubble following the handle, the switch's ease-in, the dropdown and the
 // button's press. With MOTION_SHOTS=dir set it also draws pictures of them (both looks) for looking at.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

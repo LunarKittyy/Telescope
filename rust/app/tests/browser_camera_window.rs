@@ -1,5 +1,5 @@
 // Browser camera in the real window: the real plugin and its sources, with a stand-in for its network server, as
-mod rig;
+use crate::rig;
 
 use rig::{FakeLink, Listener, Picker, Rig};
 use serde_json::{json, Value};

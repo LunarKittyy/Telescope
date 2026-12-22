@@ -1,5 +1,4 @@
 // Stand-ins for what reaches a phone, the computer or the network, for the tests that build a window with the real plugins.
-#![allow(dead_code)]
 
 use std::sync::Arc;
 use telescope_core::frame::PixelFormat;

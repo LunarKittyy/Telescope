@@ -1,5 +1,5 @@
 // Streaming from something that isn't a phone: a plugin's source, a browser in these tests.
-mod rig;
+use crate::rig;
 
 use rig::{FakeSource, Listener, Picker, Rig};
 use serde_json::json;

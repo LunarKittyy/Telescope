@@ -1,13 +1,11 @@
 // What a screen reader gets from the window: every control says what it is, so "Off" is never all there is to hear. The
 // window is built with every plugin (and the example plugin from the plugins folder) and read through Slint's testing
 // backend, which sees the same accessible tree AccessKit hands to Orca, NVDA and Narrator. Nothing reaches the desktop.
-mod rig;
-mod stand_ins;
 
+use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 use i_slint_backend_testing::ElementHandle;
 
 use slint::ComponentHandle;
-use stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 use std::cell::Cell;
 
 use std::path::Path;

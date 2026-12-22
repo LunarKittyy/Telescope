@@ -4,6 +4,8 @@ description = "Transforms and Colour grading: the picture's zoom, flips and turn
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+# tests/all.rs builds every test file into one program
+autotests = false
 
 [dependencies]
 telescope-core.workspace = true
@@ -37,6 +39,9 @@ telescope-ui-kit.workspace = true
 [target.'cfg(windows)'.dependencies]
 # Photos asks for the Pictures known folder, as Qt does
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
+
+[[test]]
+name = "all"
 
 [lints]
 workspace = true

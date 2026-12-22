@@ -1,5 +1,5 @@
 // The header button stops every stream, so it says so once there's more than one.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use slint::ComponentHandle;

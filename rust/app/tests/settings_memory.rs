@@ -1,7 +1,7 @@
 // What the process holds at start with Settings never opened, what the first open costs, and what dropping the window would give back.
-// A measurement, not a check: `cargo test -p telescope-app --release --test settings_memory -- --ignored --nocapture`.
+// A measurement, not a check: `cargo test -p telescope-app --release --test all settings_memory:: -- --ignored --nocapture`.
 #![cfg(target_os = "linux")]
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use telescope_core::plugin::Plugin;

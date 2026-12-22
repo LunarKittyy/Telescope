@@ -1,12 +1,11 @@
 // Plugins really are plugins: the window starts, streams and quits with any one of them left
 // out, Connection aside. Every built-in plugin as main.rs lists them, with what reaches this computer stood in for.
-mod rig;
-mod stand_ins;
+use crate::rig;
+use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 
 use i_slint_backend_testing::ElementHandle;
 use serde_json::Value;
 use slint::ComponentHandle;
-use stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::path::Path;

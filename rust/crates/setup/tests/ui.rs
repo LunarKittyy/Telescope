@@ -1,7 +1,7 @@
 //! The Phone card and Setup's sections compile against ui-kit the way the shell builds plugin UI, and every property the plugins
 //! set and callback they listen for is really there.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 use telescope_core::plugin::Plugin;

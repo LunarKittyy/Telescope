@@ -1,5 +1,5 @@
 // Streaming the mic alone: the camera goes off and comes back while the stream carries on.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Listener, Rig};
 use serde_json::{json, Value};

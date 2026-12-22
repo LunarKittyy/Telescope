@@ -1,5 +1,5 @@
 // The folded pins' list stays inside the window and scrolls when its rows would not fit above the bar.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint_interpreter::Value;

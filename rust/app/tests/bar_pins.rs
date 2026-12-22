@@ -1,6 +1,6 @@
 // The bottom bar's pins in the real window: the defaults, which stream they follow, what persists, what the camera pin does with two
 // streams, and a bar whose Stats plugin is switched off.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::json;

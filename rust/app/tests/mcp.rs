@@ -3,10 +3,8 @@
 // and its control key. The window is this test, which turns it over while the command waits.
 #![cfg(target_os = "linux")]
 
-mod stand_ins;
-
+use crate::stand_ins::{NoLink, NoTunnels, OneCamera};
 use serde_json::{json, Value};
-use stand_ins::{NoLink, NoTunnels, OneCamera};
 use std::cell::Cell;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;

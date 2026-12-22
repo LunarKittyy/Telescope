@@ -1,5 +1,5 @@
 // The tray and closing the window: what stays running, and what the plugins hear about the window being on screen.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::json;

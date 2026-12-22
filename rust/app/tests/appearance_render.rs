@@ -3,15 +3,13 @@
 // the columns stay where they were and the default is the picture that was there before the option was touched. The longest
 // languages are drawn at the largest text. APPEARANCE_SHOTS=dir writes the pictures and a list of the texts that end in an ellipsis.
 // Offscreen: nothing reaches the desktop.
-mod stand_ins;
-
+use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, OneCamera, TestMic};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::{ComplexText, SimpleText, TextOverflow, TextWrap};
 use i_slint_core::layout::Orientation;
 use slint::ComponentHandle;
 use slint_interpreter::{ComponentInstance, Value};
-use stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, OneCamera, TestMic};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;

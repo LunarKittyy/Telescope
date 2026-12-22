@@ -1,4 +1,4 @@
-// Pictures for the 12:26 fixes, for a look by eye: FIX_SHOTS=dir cargo nextest run -p telescope-app --test fix0912_shots
+// Pictures for the 12:26 fixes, for a look by eye: FIX_SHOTS=dir cargo nextest run -p telescope-app fix0912_shots::
 // The Stats card with a hovered row (its star shows, the others' room stays), and the Preview card's button row at a wide and a narrow card.
 use serde_json::json;
 use slint::platform::WindowEvent;

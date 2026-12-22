@@ -1,5 +1,5 @@
 // Picking another phone while streams run: everything stops with the old settings up, then the new phone's load.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::{json, Value};
