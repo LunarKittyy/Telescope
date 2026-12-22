@@ -3300,6 +3300,9 @@ msgstr ""
 msgid "Make the picture warmer or cooler."
 msgstr ""
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr ""
 
@@ -3674,6 +3677,9 @@ msgid "No plugins match “{text}”."
 msgstr ""
 
 msgid "No shortcuts yet"
+msgstr ""
+
+msgid "No sound is coming from the stream"
 msgstr ""
 
 msgid "No source yet"
@@ -6247,6 +6253,9 @@ msgstr ""
 msgid "Stream reconnected"
 msgstr ""
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr ""
 
@@ -7142,6 +7151,9 @@ msgstr ""
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr ""
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr ""
 
@@ -7287,9 +7299,6 @@ msgid ""
 msgstr ""
 
 msgid "The phone's microphone is in use"
-msgstr ""
-
-msgid "The phone's microphone stopped."
 msgstr ""
 
 #, python-brace-format
@@ -8213,6 +8222,10 @@ msgid "Use the phone's microphone on this computer."
 msgstr ""
 
 msgid "Use the size I picked"
+msgstr ""
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
 msgstr ""
 
 msgid "Use zoom"

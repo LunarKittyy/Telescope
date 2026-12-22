@@ -34,11 +34,11 @@ LINUX_LIBRARIES = ("lib/libavcodec.so.", "lib/libavformat.so.", "lib/libavutil.s
 WINDOWS_FILES = ("TelescopeDesktop.exe", "rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "virtualcamera/TelescopeCamera.dll",
                  "unitycapture/UnityCaptureFilter64.dll", "unitycapture/UnityCaptureFilter32.dll", "unitycapture/LICENSE")
 WINDOWS_LIBRARIES = ("avcodec-", "avformat-", "avutil-", "swresample-", "swscale-")
-# What the app asks FFmpeg for (media/src/ffmpeg.rs, opus.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
-DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"png", b"webp", b"bmp")
+# What the app asks FFmpeg for (media/src/ffmpeg.rs, sound.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
+DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"aac", b"pcm_mulaw", b"pcm_alaw", b"png", b"webp", b"bmp")
 HARDWARE = {"linux": (b"vaapi", b"cuda"), "win32": (b"d3d11va", b"cuda")}
 # What network streams need (media/src/netfeed.rs): the demuxers it names and the protocols under them
-DEMUXERS = (b"rtsp", b"mpegts", b"flv")
+DEMUXERS = (b"rtsp", b"mpegts", b"flv", b"aac")
 PROTOCOLS = ("tcp", "udp", "rtp", "rtmp", "srt")
 # FFmpeg's own dependency list adds this one (RTSP can tunnel over HTTP); the program only ever opens the ones it whitelists
 ALLOWED_EXTRA_PROTOCOLS = {"http"}

@@ -241,3 +241,64 @@ fn an_http_address_changes_with_its_password_hidden() {
     p.on_event(&mut host, &changed(&id, "http://admin:*****@192.0.2.99/video"));
     assert_eq!(p.added.saved[0].address, "http://admin:hunter2@192.0.2.99/video");
 }
+
+/// A stream that has sound from its first packet on.
+struct Sounding;
+
+impl telescope_core::media::Media for Sounding {
+    fn decoder(&self, _: Codec, _: &telescope_core::media::DecodeOptions) -> Result<Box<dyn telescope_core::media::Decoder>, String> {
+        Err("no".into())
+    }
+    fn scaler(&self) -> Box<dyn telescope_core::media::Scaler> {
+        unreachable!()
+    }
+    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        Ok(Box::new(SoundingFeed(None)))
+    }
+}
+
+struct SoundingFeed(Option<Box<dyn SoundSink>>);
+
+impl VideoFeed for SoundingFeed {
+    fn read(&mut self) -> Result<telescope_core::media::Packet, telescope_core::media::FeedEnd> {
+        let sink = self.0.as_mut().expect("the source gave the sound somewhere to go");
+        if sink.wanted() {
+            sink.push(&[1, 0].repeat(480));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        Ok(telescope_core::media::Packet { data: Vec::new(), time_ns: 0 })
+    }
+    fn stopper(&self) -> Box<dyn telescope_core::media::FeedStopper> {
+        unreachable!()
+    }
+    fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {
+        self.0 = Some(sink);
+    }
+}
+
+#[test]
+fn a_stream_has_a_mic_once_its_first_sound_arrived_until_its_address_changes() {
+    let mut p = NetworkStreamPlugin::new(Arc::new(Sounding), None);
+    let mut host = FakeHost::new();
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("srt", "9000"));
+    let (id, mics) = (p.added.saved[0].id.clone(), p.mics());
+    let (_, mut feed) = host.stream_sources.last().unwrap().open_feed().unwrap();
+    assert!(!mics.has(&id) && mics.mic_of(&id).is_none() && mics.open(&id).is_none(), "as before without sound");
+
+    feed.read().unwrap();
+    feed.read().unwrap();
+    let posted = host.take_posted();
+    assert_eq!(posted, [(P_SOUND.to_string(), json!(id))], "said once");
+    p.on_event(&mut host, &Event::Posted { owner: PLUGIN_NAME.into(), token: P_SOUND.into(), data: json!(id) });
+    assert!(matches!(host.events.last(), Some(Event::SourceSoundFound { source_id }) if *source_id == id));
+    assert_eq!(mics.mic_of(&id), Some(MicOf::Stream));
+
+    let reading = std::thread::spawn(move || for _ in 0..100 { feed.read().unwrap(); });
+    let mut heard = mics.open(&id).unwrap().unwrap();
+    assert_eq!(heard.read().unwrap().data[..2], [1, 0]);
+    reading.join().unwrap();
+
+    p.on_event(&mut host, &Event::SourceAddressChanged { source_id: id.clone(), address: "9001".into() });
+    assert!(!mics.has(&id), "another camera may have no sound");
+}

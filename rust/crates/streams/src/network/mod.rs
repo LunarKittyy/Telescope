@@ -11,12 +11,15 @@ pub use address::{parse_http, parse_port, parse_rtsp};
 
 use self::http::HttpError;
 use crate::added::Added;
+use crate::mic::{self, Kind, Mics};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
+use telescope_core::audio::{MicOf, SoundSink, SourceAudio};
 use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::host::Poster;
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::web::Web;
@@ -29,6 +32,12 @@ pub const KIND: &str = "network";
 const DEV_SOURCE_ID: &str = "network:stream";
 /// The lowest port to listen on: the ones under it need an administrator.
 const FIRST_PORT: u16 = 1024;
+
+/// Posted with a source's id once its first sound arrives.
+const P_SOUND: &str = "sound";
+
+/// A stream's own sound. Whether there's any shows once some arrived.
+static SOUND: Kind = Kind { key: "network://wifi/audio", mic_of: MicOf::Stream, once_heard: true, silent: |_| tr("No sound is coming from the stream") };
 
 /// A stream added as a source, as the settings file keeps it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -130,30 +139,40 @@ pub struct NetworkStreamPlugin {
     added: Added<Saved, NetworkStream>,
     /// This computer's addresses, for where an SRT or RTMP app sends to; none shown without it.
     web: Option<Arc<dyn Web>>,
+    /// Each source's sound.
+    mics: Mics,
+    /// Reaches this plugin from the streams' threads, once it's set up.
+    poster: Option<Arc<dyn Poster>>,
 }
 
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None }
+        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None }
     }
 
     pub fn with_web(self, web: Arc<dyn Web>) -> Self {
         Self { web: Some(web), ..self }
     }
 
+    /// The streams' sound, for the Microphone plugin.
+    pub fn mics(&self) -> Arc<dyn SourceAudio> {
+        Arc::new(self.mics.clone())
+    }
+
     fn source(&self, saved: &Saved) -> Option<Arc<NetworkSource>> {
-        let stream = saved.stream().ok()?;
-        let mut source = NetworkSource::new(self.media.clone(), stream);
-        source.id = saved.id.clone();
-        source.saved = Some(saved.clone());
+        let source = NetworkSource { saved: Some(saved.clone()), ..self.source_at(&saved.id, saved.stream().ok()?) };
         Some(Arc::new(source))
+    }
+
+    fn source_at(&self, id: &str, stream: NetworkStream) -> NetworkSource {
+        NetworkSource { id: id.into(), mic: self.mics.of(id, &SOUND), poster: self.poster.clone(), ..NetworkSource::new(self.media.clone(), stream) }
     }
 
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
         if let Some(stream) = &self.added.dev {
-            host.add_stream_source(Arc::new(NetworkSource::new(self.media.clone(), stream.clone())));
+            host.add_stream_source(Arc::new(self.source_at(DEV_SOURCE_ID, stream.clone())));
         }
         for source in self.added.saved.iter().filter_map(|s| self.source(s)) {
             host.add_stream_source(source);
@@ -242,6 +261,8 @@ impl NetworkStreamPlugin {
         let address = address_of(&stream);
         if self.added.saved[at].address != address {
             self.added.saved[at].address = address;
+            // Another camera may have no sound
+            self.mics.remove(source_id);
             if let Some(source) = self.source(&self.added.saved[at]) {
                 host.add_stream_source(source);
             }
@@ -256,6 +277,7 @@ impl NetworkStreamPlugin {
 
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
+            self.mics.remove(source_id);
             self.announce(host);
         }
     }
@@ -286,6 +308,7 @@ impl Plugin for NetworkStreamPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
+        self.poster = host.poster();
         self.register(host);
         self.announce(host);
     }
@@ -298,6 +321,11 @@ impl Plugin for NetworkStreamPlugin {
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_SOUND => {
+                if let Some(source_id) = data.as_str() {
+                    host.emit(Event::SourceSoundFound { source_id: source_id.into() });
+                }
+            }
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
             Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
             Event::SourceAddressRequested { source_id } => self.offer_address(host, source_id),
@@ -325,11 +353,38 @@ struct NetworkSource {
     notes: NetworkNotes,
     /// The sender's rate as the last feed found it.
     rate: crate::feed::LastRate,
+    mic: Arc<mic::Mic>,
+    poster: Option<Arc<dyn Poster>>,
+}
+
+/// Hands one connection's sound to the source's mic.
+struct Sound {
+    mic: mic::Connection,
+    source_id: String,
+    poster: Option<Arc<dyn Poster>>,
+}
+
+impl SoundSink for Sound {
+    fn wanted(&mut self) -> bool {
+        if self.mic.heard() {
+            if let Some(poster) = &self.poster {
+                poster.post(P_SOUND, Value::from(self.source_id.as_str()));
+            }
+        }
+        self.mic.listened()
+    }
+
+    fn push(&mut self, pcm: &[u8]) {
+        self.mic.push_mono(pcm);
+    }
 }
 
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
-        Self { id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default() }
+        Self {
+            id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
+            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None,
+        }
     }
 
     /// What to tell the person once an open has failed and Telescope waits to try again.
@@ -414,8 +469,9 @@ impl StreamSource for NetworkSource {
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
-            Ok(feed) => {
+            Ok(mut feed) => {
                 self.rate.remember(feed.as_ref());
+                feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
                 Ok((Codec::H264, feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),

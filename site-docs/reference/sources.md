@@ -184,6 +184,10 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
+{% <upcoming version="5.5.0"> %}
+Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
+{% </upcoming> %}
+
 ## Android through scrcpy {#android-through-scrcpy}
 
 The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.

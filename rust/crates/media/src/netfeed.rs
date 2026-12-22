@@ -1,14 +1,17 @@
-//! Network streams (RTSP, SRT, RTMP) read through libavformat as H.264 access units in Annex B. Audio and every video track
-//! after the first are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
+//! Network streams (RTSP, SRT, RTMP) read through libavformat as H.264 access units in Annex B, with the first sound track that
+//! can be played going to a `SoundSink`. The other tracks are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
 use crate::ffmpeg::err_text;
+use crate::sound::{self, Sound};
 use ffmpeg_sys_next as ff;
+use std::collections::VecDeque;
 use std::ffi::{c_int, c_void, CStr, CString};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
+use telescope_core::audio::SoundSink;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::{self, Config, Converter, Refusal};
 use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
@@ -41,6 +44,20 @@ const MAX_DELAY_MICROS: &str = "500000";
 const MAX_STREAMS: &str = "16";
 /// A new configuration (RTMP sequence header sent again) is a few hundred bytes; this is far more.
 const MAX_EXTRADATA: usize = 256 * 1024;
+
+/// How far the sound may be ahead of the picture when it's handed on: about what the audio buffer holds it back longer than a picture takes.
+const SOUND_LEAD_NS: i64 = 40_000_000;
+/// Sound this far ahead isn't timed by the same clock (a camera with a wrong one), so it isn't held for its picture.
+const MAX_HOLD_NS: i64 = 1_000_000_000;
+
+/// Sound that comes up to this long after its picture is left alone, since holding pictures adds delay for everyone.
+const LATE_ALLOWED_NS: i64 = 30_000_000;
+/// The most a picture is held for its sound; the reader waits no longer than this either.
+const MAX_PICTURE_HOLD_NS: i64 = 240_000_000;
+/// How much the hold changes from one picture to the next, too little to see.
+const HOLD_STEP_NS: i64 = 3_000_000;
+/// Pictures over which the latest sound counts, a few seconds.
+const LATE_WINDOW: usize = 90;
 
 /// What the interrupt callback and `FeedStopper` share. FFmpeg calls the callback from inside its blocking calls (connect,
 /// accept, read) on the thread that made them.
@@ -208,7 +225,12 @@ fn refuses_transport(code: c_int, stopped: bool, timed_out: bool) -> bool {
     !stopped && !timed_out && (code == -EPROTONOSUPPORT || code == ff::AVERROR_INVALIDDATA)
 }
 
-fn target(stream: &NetworkStream, transport: Transport) -> Target {
+/// Whether an RTSP open that failed with this code may work without asking for the sound: the camera turned down one of its requests.
+fn may_refuse_sound(code: c_int) -> bool {
+    [ff::AVERROR_HTTP_BAD_REQUEST, ff::AVERROR_HTTP_NOT_FOUND, ff::AVERROR_HTTP_OTHER_4XX, ff::AVERROR_HTTP_SERVER_ERROR].contains(&code)
+}
+
+fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
     let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer+discardcorrupt"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
         .iter().map(|(k, v)| (*k, v.to_string())).collect();
     match stream {
@@ -216,7 +238,7 @@ fn target(stream: &NetworkStream, transport: Transport) -> Target {
             // Media goes over the control connection unless the camera refuses that, and it has no business with other kinds of address
             options.extend([
                 ("rtsp_transport", transport.option().into()),
-                ("allowed_media_types", "video".into()),
+                ("allowed_media_types", if sound { "video+audio" } else { "video" }.into()),
                 ("timeout", (CONNECT_TIME.as_micros() / 2).to_string()),
                 ("protocol_whitelist", "rtsp,tcp,rtp,udp".into()),
                 ("format_whitelist", "rtsp".into()),
@@ -260,6 +282,182 @@ pub struct NetFeed {
     end: Option<FeedEnd>,
     /// The sender's rate, as it says and as its pictures show.
     rate: FrameRate,
+    sound: Option<Track>,
+}
+
+/// The sound of a stream on its way to who listens.
+struct Track {
+    sink: Box<dyn SoundSink>,
+    /// The stream's track it's read from: the first that sends sound Telescope can play.
+    index: Option<c_int>,
+    /// Made when someone listens; None inside when the track can't be decoded.
+    decoder: Option<Option<Sound>>,
+    /// A track that can't be played was noted in the log.
+    said: bool,
+    waiting: Waiting,
+}
+
+/// Decoded sound waiting for the picture it was recorded with, since many senders send sound sooner than the encoder gives its picture.
+#[derive(Default)]
+struct Waiting {
+    /// By when it was recorded on the stream's clock, in nanoseconds.
+    pcm: VecDeque<(Option<i64>, Vec<u8>)>,
+    /// The newest picture's time on the same clock.
+    picture: Option<i64>,
+    /// How far behind the newest picture sound came lately, the latest one before each picture.
+    late: VecDeque<i64>,
+    /// The same since the last picture.
+    latest: i64,
+    /// How long pictures wait for their sound, for senders that collect sound into big packets.
+    hold: i64,
+}
+
+impl Waiting {
+    /// Sound recorded at `time` arrived.
+    fn arrived(&mut self, time: Option<i64>, pcm: Vec<u8>) {
+        if let (Some(sound), Some(picture)) = (time, self.picture) {
+            let late = picture.saturating_sub(sound);
+            if late <= MAX_HOLD_NS {
+                self.latest = self.latest.max(late);
+            }
+        }
+        self.pcm.push_back((time, pcm));
+    }
+
+    /// A picture arrived: how long it should wait for its sound.
+    fn picture(&mut self, time: Option<i64>) {
+        self.picture = time;
+        self.late.push_back(std::mem::take(&mut self.latest));
+        if self.late.len() > LATE_WINDOW {
+            self.late.pop_front();
+        }
+        let late = self.late.iter().copied().max().unwrap_or(0);
+        let wanted = if late <= LATE_ALLOWED_NS { 0 } else { late.min(MAX_PICTURE_HOLD_NS) };
+        self.hold += (wanted - self.hold).clamp(-HOLD_STEP_NS, HOLD_STEP_NS);
+    }
+
+    /// The next sound that needn't wait anymore.
+    fn next(&mut self) -> Option<Vec<u8>> {
+        let ahead = match (self.pcm.front()?.0, self.picture) {
+            (Some(sound), Some(picture)) => sound.saturating_sub(picture),
+            _ => 0,
+        };
+        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS {
+            return None;
+        }
+        self.pcm.pop_front().map(|(_, pcm)| pcm)
+    }
+}
+
+impl Track {
+    /// Takes in a packet that isn't the picture's.
+    ///
+    /// # Safety
+    /// ctx is the open input the packet was just read from.
+    unsafe fn take(&mut self, ctx: *mut ff::AVFormatContext, packet: *mut ff::AVPacket) {
+        let index = (*packet).stream_index;
+        if self.index.is_some_and(|ours| ours != index) {
+            return;
+        }
+        let st = *(*ctx).streams.add(index as usize);
+        let par = (*st).codecpar;
+        if (*par).codec_type != ff::AVMediaType::AVMEDIA_TYPE_AUDIO {
+            return;
+        }
+        if !sound::plays((*par).codec_id) {
+            self.note(&format!("Telescope can't play its sound ({})", codec_name((*par).codec_id)));
+            return;
+        }
+        self.index = Some(index);
+        if !self.sink.wanted() {
+            self.decoder = None;
+            self.waiting.pcm.clear();
+            return;
+        }
+        if self.decoder.is_none() {
+            let cut = CStr::from_ptr((*(*ctx).iformat).name) == c"mpegts";
+            let made = Sound::of_stream(par, cut);
+            if let Err(why) = &made {
+                self.note(why);
+            }
+            self.decoder = Some(made.ok());
+        }
+        let Some(Some(decoder)) = &mut self.decoder else { return };
+        let pcm = decoder.decode_packet(packet);
+        if !pcm.is_empty() {
+            self.waiting.arrived(nanoseconds((*packet).pts, (*st).time_base), pcm);
+        }
+    }
+
+    fn note(&mut self, what: &str) {
+        if !std::mem::replace(&mut self.said, true) {
+            telescope_core::diagnostics::events().add("INFO", &format!("Network stream: {what}"));
+        }
+    }
+
+    fn hand_on(&mut self) {
+        while let Some(pcm) = self.waiting.next() {
+            self.sink.push(&pcm);
+        }
+    }
+}
+
+fn codec_name(id: ff::AVCodecID) -> String {
+    // SAFETY: always a static C string, whatever the id
+    unsafe { CStr::from_ptr(ff::avcodec_get_name(id)) }.to_string_lossy().into_owned()
+}
+
+/// A stream's timestamp in nanoseconds, when it has one that makes sense.
+fn nanoseconds(time: i64, base: ff::AVRational) -> Option<i64> {
+    if time == ff::AV_NOPTS_VALUE || base.num <= 0 || base.den <= 0 {
+        return None;
+    }
+    i64::try_from(i128::from(time) * 1_000_000_000 * i128::from(base.num) / i128::from(base.den)).ok()
+}
+
+/// Sound tracks as the stream described them, kept while probing sees plain data in their place.
+struct Hidden(Vec<(usize, *mut ff::AVCodecParameters)>);
+
+impl Hidden {
+    /// Drops every track that is neither video nor sound to play and hides the sound. Probing waits out its whole time for a track that
+    /// is announced and never sent (RTMP always announces sound), and it has nothing to wait for in plain data.
+    unsafe fn all(ctx: *mut ff::AVFormatContext) -> Hidden {
+        let mut hidden = Hidden(Vec::new());
+        for index in 0..(*ctx).nb_streams as usize {
+            let st = *(*ctx).streams.add(index);
+            let par = (*st).codecpar;
+            if (*par).codec_type == ff::AVMediaType::AVMEDIA_TYPE_VIDEO {
+                continue;
+            }
+            let copy = if (*par).codec_type == ff::AVMediaType::AVMEDIA_TYPE_AUDIO && sound::plays((*par).codec_id) { ff::avcodec_parameters_alloc() } else { ptr::null_mut() };
+            if copy.is_null() {
+                (*st).discard = ff::AVDiscard::AVDISCARD_ALL;
+                (*par).codec_id = ff::AVCodecID::AV_CODEC_ID_NONE;
+            } else {
+                hidden.0.push((index, copy));
+                ff::avcodec_parameters_copy(copy, par);
+                // The MPEG-TS reader holds everything back to find out what a track without a codec is
+                (*par).codec_id = ff::AVCodecID::AV_CODEC_ID_BIN_DATA;
+            }
+            (*par).codec_type = ff::AVMediaType::AVMEDIA_TYPE_DATA;
+        }
+        hidden
+    }
+
+    unsafe fn put_back(self, ctx: *mut ff::AVFormatContext) {
+        for (index, par) in &self.0 {
+            ff::avcodec_parameters_copy((**(*ctx).streams.add(*index)).codecpar, *par);
+        }
+    }
+}
+
+impl Drop for Hidden {
+    fn drop(&mut self) {
+        for (_, par) in &mut self.0 {
+            // SAFETY: each was allocated in all() and is freed once
+            unsafe { ff::avcodec_parameters_free(par) };
+        }
+    }
 }
 
 // SAFETY: the raw pointers belong to this feed alone and one thread at a time (the stream's) uses them
@@ -371,30 +569,38 @@ unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, ca
 }
 
 /// Opens the stream. An RTSP camera is read over TCP, or over UDP when it refused TCP before (remembered in `notes`). One that refuses
-/// the transport asked for is asked once more with the other, and what worked is remembered for the next open.
+/// the transport asked for is asked once more with the other, then without its sound, and the transport that worked is remembered for
+/// the next open.
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
-    match open_over(stream, first, control, notes, &mut setup_code) {
-        Err(first_error) => {
-            let retry = matches!(stream, NetworkStream::Rtsp { .. })
-                && setup_code.is_some_and(|code| refuses_transport(code, control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire)));
-            if !retry {
-                return Err(first_error);
-            }
-            let second = first.other();
-            telescope_core::diagnostics::events().add("INFO", &format!("Network stream: the camera refused {}, trying {}", first.option(), second.option()));
-            // The first error is the one to report when the second way fails too
-            let feed = open_over(stream, second, control, notes, &mut None).map_err(|_| first_error)?;
-            notes.set_rtsp_udp(second == Transport::Udp);
-            Ok(feed)
+    let first_error = match open_over(stream, first, true, control, notes, &mut setup_code) {
+        Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
+        done => return done,
+    };
+    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire));
+    let ways: &[(Transport, bool)] = match setup_code {
+        Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
+        Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
+        _ => &[],
+    };
+    for &(transport, sound) in ways {
+        let without = if sound { "" } else { " without sound" };
+        telescope_core::diagnostics::events().add("INFO", &format!("Network stream: the camera refused {}, trying {}{without}", first.option(), transport.option()));
+        if let Ok(feed) = open_over(stream, transport, sound, control, notes, &mut None) {
+            notes.set_rtsp_udp(transport == Transport::Udp);
+            return Ok(feed);
         }
-        ok => ok,
+        if control.stopped.load(Ordering::Acquire) {
+            break;
+        }
     }
+    // The first error is the one to report when the other ways fail too
+    Err(first_error)
 }
 
-fn open_over(stream: &NetworkStream, transport: Transport, control: &Arc<Control>, notes: &NetworkNotes, setup_code: &mut Option<c_int>) -> Result<NetFeed, NetworkError> {
-    let target = target(stream, transport);
+fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control: &Arc<Control>, notes: &NetworkNotes, setup_code: &mut Option<c_int>) -> Result<NetFeed, NetworkError> {
+    let target = target(stream, transport, sound);
     let url = CString::new(target.url.as_str()).map_err(|_| NetworkError::Failed("the address has a null byte".into()))?;
     let format_name = CString::new(target.format).unwrap();
     // SAFETY: FFmpeg's C API; every pointer made here is freed or handed to the Input that frees it
@@ -435,17 +641,9 @@ fn open_over(stream: &NetworkStream, transport: Transport, control: &Arc<Control
             telescope_core::diagnostics::events().add("INFO", &format!("Network stream: this FFmpeg ignored the options {}", unknown.join(", ")));
         }
         control.wait_at_most(PROBE_TIME);
-        // Audio and the rest are dropped before probing. Probing waits out its whole time for a track it can't decode (RTMP always
-        // announces audio), so what is left out is also turned into plain data, which it has nothing to wait for.
-        for index in 0..(*ctx).nb_streams as usize {
-            let st = *(*ctx).streams.add(index);
-            if (*(*st).codecpar).codec_type != ff::AVMediaType::AVMEDIA_TYPE_VIDEO {
-                (*st).discard = ff::AVDiscard::AVDISCARD_ALL;
-                (*(*st).codecpar).codec_type = ff::AVMediaType::AVMEDIA_TYPE_DATA;
-                (*(*st).codecpar).codec_id = ff::AVCodecID::AV_CODEC_ID_NONE;
-            }
-        }
+        let hidden = Hidden::all(ctx);
         let code = ff::avformat_find_stream_info(ctx, ptr::null_mut());
+        hidden.put_back(ctx);
         if code < 0 {
             return Err(failed("couldn't read the stream's description", code));
         }
@@ -459,7 +657,7 @@ fn open_over(stream: &NetworkStream, transport: Transport, control: &Arc<Control
         if let Some(said) = stated_rate(*(*ctx).streams.add(video as usize)) {
             rate.stated(said);
         }
-        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None, rate })
+        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None, rate, sound: None })
     }
 }
 
@@ -483,8 +681,7 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
         return Err(NetworkError::Failed("the stream has no video".into()));
     };
     if (*par).codec_id != ff::AVCodecID::AV_CODEC_ID_H264 {
-        let name = std::ffi::CStr::from_ptr(ff::avcodec_get_name((*par).codec_id)).to_string_lossy().into_owned();
-        return Err(NetworkError::Unsupported(name));
+        return Err(NetworkError::Unsupported(codec_name((*par).codec_id)));
     }
     if (*par).bits_per_raw_sample > 8 {
         return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
@@ -549,6 +746,17 @@ impl NetFeed {
                         if !read.corrupt && size <= MAX_PACKET && !pkt.data.is_null() {
                             read.data = Some(std::slice::from_raw_parts(pkt.data, size).to_vec());
                         }
+                    }
+                    if let Some(sound) = &mut self.sound {
+                        if ours {
+                            let st = *(*self.input.ctx).streams.add(self.video as usize);
+                            // In decoding order, which is when a picture comes out even where some are sent ahead of their turn
+                            let time = if pkt.dts == ff::AV_NOPTS_VALUE { pkt.pts } else { pkt.dts };
+                            sound.waiting.picture(nanoseconds(time, (*st).time_base));
+                        } else {
+                            sound.take(self.input.ctx, self.packet);
+                        }
+                        sound.hand_on();
                     }
                     ff::av_packet_unref(self.packet);
                     Ok(read)
@@ -618,6 +826,7 @@ impl VideoFeed for NetFeed {
             }
             // Whatever still blocks in FFmpeg lets go and the sender sees the connection end
             self.input.control.stop();
+            self.sound = None;
             self.end = Some(end.clone());
         }
         result
@@ -633,6 +842,15 @@ impl VideoFeed for NetFeed {
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
         h264::has_idr(data)
+    }
+
+    fn show_at_ns(&mut self) -> Option<u64> {
+        let hold = self.sound.as_ref().map_or(0, |sound| sound.waiting.hold);
+        (hold > 0).then(|| self.last_picture + hold as u64)
+    }
+
+    fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {
+        self.sound = Some(Track { sink, index: None, decoder: None, said: false, waiting: Waiting::default() });
     }
 }
 
@@ -655,6 +873,52 @@ mod tests {
         assert!(!refuses_transport(ff::AVERROR_INVALIDDATA, false, true));
     }
 
+    /// What is handed on of sound recorded at these ms, with the newest picture at `picture`.
+    fn handed_on(sound: &[Option<i64>], picture: Option<i64>) -> usize {
+        let ns = |ms: &i64| ms * 1_000_000;
+        let mut waiting = Waiting { pcm: sound.iter().map(|at| (at.as_ref().map(ns), vec![0; 2])).collect(), picture: picture.as_ref().map(ns), ..Waiting::default() };
+        std::iter::from_fn(|| waiting.next()).count()
+    }
+
+    #[test]
+    fn sound_waits_for_its_picture_but_not_for_a_clock_that_is_off() {
+        assert_eq!(handed_on(&[Some(0), Some(20), Some(41), Some(60)], Some(0)), 2, "the picture is behind");
+        assert_eq!(handed_on(&[Some(0), Some(20)], Some(500)), 2, "the sound is behind");
+        assert_eq!(handed_on(&[Some(5_000), Some(i64::MAX / 1_000_000)], Some(-5_000)), 2, "the two clocks have nothing to do with each other");
+        assert_eq!(handed_on(&[Some(0), Some(500)], None), 2, "no picture yet");
+        assert_eq!(handed_on(&[None, None], Some(0)), 2, "no times at all");
+    }
+
+    /// The hold in ms after 10 s of pictures, with sound that comes `late` ms after its picture every fifth one.
+    fn held(late: i64) -> i64 {
+        let mut waiting = Waiting::default();
+        for n in 0..300 {
+            waiting.picture(Some(n * 33_000_000));
+            if n % 5 == 0 {
+                waiting.arrived(Some((n * 33 - late) * 1_000_000), Vec::new());
+            }
+        }
+        waiting.hold / 1_000_000
+    }
+
+    #[test]
+    fn pictures_wait_for_sound_that_comes_late_within_limits() {
+        assert_eq!(held(150), 150);
+        assert_eq!(held(20), 0, "too little to add delay for");
+        assert_eq!(held(-200), 0, "the sound is ahead");
+        assert_eq!(held(900), 240);
+        assert_eq!(held(5_000), 0, "not the same clock");
+    }
+
+    #[test]
+    fn a_time_that_makes_no_sense_is_none() {
+        let base = |num, den| ff::AVRational { num, den };
+        assert_eq!(nanoseconds(90_000, base(1, 90_000)), Some(1_000_000_000));
+        assert_eq!(nanoseconds(ff::AV_NOPTS_VALUE, base(1, 90_000)), None);
+        assert_eq!(nanoseconds(1, base(1, 0)), None);
+        assert_eq!(nanoseconds(i64::MAX, base(1, 1)), None);
+    }
+
     fn libc_errno_refused() -> c_int {
         #[cfg(not(windows))]
         return libc::ECONNREFUSED;
@@ -669,7 +933,7 @@ mod tests {
         notes.set_rtsp_udp(true);
         assert!(notes.clone().rtsp_udp(), "shared with its clones");
         let url = NetworkStream::Rtsp { url: "rtsp://camera/x".into() };
-        let option = |transport| target(&url, transport).options.into_iter().find(|(k, _)| *k == "rtsp_transport").map(|(_, v)| v);
+        let option = |transport| target(&url, transport, true).options.into_iter().find(|(k, _)| *k == "rtsp_transport").map(|(_, v)| v);
         assert_eq!(option(Transport::Tcp).as_deref(), Some("tcp"));
         assert_eq!(option(Transport::Udp).as_deref(), Some("udp"));
         assert_eq!(Transport::Tcp.other(), Transport::Udp);

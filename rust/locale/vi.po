@@ -3303,6 +3303,9 @@ msgstr "Làm ảnh rực rỡ hơn hoặc nhạt màu hơn."
 msgid "Make the picture warmer or cooler."
 msgstr "Làm ảnh ấm hơn hoặc lạnh hơn."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Làm chữ viết trên tờ giấy nổi bật rõ hơn."
 
@@ -3675,6 +3678,9 @@ msgstr "Không có tiện ích bổ sung nào khớp với “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Chưa có phím tắt nào"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Chưa có nguồn nào"
@@ -6241,6 +6247,9 @@ msgstr "Đầu ra luồng phát"
 msgid "Stream reconnected"
 msgstr "Luồng phát đã kết nối lại"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Truyền phát"
 
@@ -7151,6 +7160,9 @@ msgstr "Thước thủy hoạt động với camera của chính điện thoại
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ánh sáng bị pha trộn hoặc có màu. Cân bằng trắng đã không thay đổi."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Điện thoại đã có ứng dụng Telescope mới hơn."
 
@@ -7312,9 +7324,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Micrô của điện thoại đang được sử dụng"
-
-msgid "The phone's microphone stopped."
-msgstr "Micrô của điện thoại đã dừng."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8237,6 +8246,10 @@ msgstr "Dùng micrô của điện thoại trên máy tính này."
 
 msgid "Use the size I picked"
 msgstr "Dùng kích thước tôi đã chọn"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Dùng thu phóng"
@@ -11974,6 +11987,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Mic điện thoại cần có VB-Audio Virtual Cable trên Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Micrô của điện thoại đã dừng."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Việc chụp ảnh đã bị gián đoạn do có thay đổi trên camera."

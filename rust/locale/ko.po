@@ -3303,6 +3303,9 @@ msgstr "화면의 색감을 더 진하거나 옅게 만들어요."
 msgid "Make the picture warmer or cooler."
 msgstr "화면을 더 따뜻하거나 차갑게 만들어요."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "용지의 글씨가 눈에 잘 띄게 해요."
 
@@ -3675,6 +3678,9 @@ msgstr "“{text}”와(과) 일치하는 플러그인이 없어요."
 
 msgid "No shortcuts yet"
 msgstr "아직 단축키 없음"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "아직 소스가 없어요"
@@ -6241,6 +6247,9 @@ msgstr "스트림 출력"
 msgid "Stream reconnected"
 msgstr "스트림이 다시 연결됨"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "스트리밍"
 
@@ -7151,6 +7160,9 @@ msgstr "수평계는 외장 카메라가 아닌 휴대폰 자체 카메라에서
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "휴대폰에 이미 더 최신 버전의 Telescope 앱이 있어요."
 
@@ -7312,9 +7324,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
-
-msgid "The phone's microphone stopped."
-msgstr "휴대폰 마이크가 중지되었어요."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8237,6 +8246,10 @@ msgstr "이 컴퓨터에서 휴대폰의 마이크를 사용해요."
 
 msgid "Use the size I picked"
 msgstr "내가 고른 크기 사용"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "줌 사용"
@@ -11974,6 +11987,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Windows에서 휴대폰 마이크를 사용하려면 VB-Audio Virtual Cable이 필요해요."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "휴대폰 마이크가 중지되었어요."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "카메라 설정 변경으로 인해 사진 촬영이 중단되었어요."

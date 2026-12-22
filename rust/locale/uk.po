@@ -3315,6 +3315,9 @@ msgstr "Зробити картинку більш або менш барвис�
 msgid "Make the picture warmer or cooler."
 msgstr "Зробити картинку теплішою або холоднішою."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Зробити написи на аркуші виразнішими."
 
@@ -3693,6 +3696,9 @@ msgstr "Жоден плагін не відповідає запиту «{text}�
 
 msgid "No shortcuts yet"
 msgstr "Комбінацій клавіш ще немає"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Джерела ще немає"
@@ -6271,6 +6277,9 @@ msgstr "Вихідний потік"
 msgid "Stream reconnected"
 msgstr "Трансляцію відновлено"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Трансляція"
 
@@ -7185,6 +7194,9 @@ msgstr "Рівень працює з власними камерами теле�
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Освітлення змішане або кольорове. Баланс білого не змінено."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "На телефоні вже встановлено новіший додаток Telescope."
 
@@ -7346,9 +7358,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Мікрофон телефону використовується"
-
-msgid "The phone's microphone stopped."
-msgstr "Мікрофон телефону зупинився."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8273,6 +8282,10 @@ msgstr "Використовувати мікрофон телефону на ц
 
 msgid "Use the size I picked"
 msgstr "Використовувати обраний розмір"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Використовувати масштаб"
@@ -12030,6 +12043,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Для мікрофона телефону потрібен VB-Audio Virtual Cable у Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Мікрофон телефону зупинився."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Зйомку фото перервано через зміну в камері."

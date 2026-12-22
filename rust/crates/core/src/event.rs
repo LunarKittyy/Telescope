@@ -308,6 +308,8 @@ events! {
     "source_address_changed" => SourceAddressChanged { source_id: String, address: String },
     /// A source got the address asked for in SourceAddressChanged.
     "source_edited" => SourceEdited { source_id: String },
+    /// The first sound arrived from a source that didn't know whether it has any (a network stream), so SourceAudio answers for it from now on.
+    "source_sound_found" => SourceSoundFound { source_id: String },
     /// A kind's step is working on what was entered: text is a short line for where an error would show ("Pairing…"), and its fields and
     /// button wait. An empty text ends it; SourceAdded and SourceRefused end it too.
     "source_step_busy" => SourceStepBusy { kind: String, text: String },

@@ -93,6 +93,8 @@ impl SensorReader for HeldReading {
 /// A host with nothing streaming that writes down every call (calls) and event (events), for testing a plugin on its own.
 #[derive(Default)]
 pub struct FakeHost {
+    /// Every source added, in order.
+    pub stream_sources: Vec<Arc<dyn StreamSource>>,
     pub calls: Vec<String>,
     pub events: Vec<Event>,
     /// Every pick_file, in order.
@@ -478,6 +480,7 @@ impl HostCamera for FakeHost {
 impl HostSources for FakeHost {
     fn add_stream_source(&mut self, source: Arc<dyn StreamSource>) {
         self.note(format!("add_stream_source {}", source.id()));
+        self.stream_sources.push(source);
     }
     fn remove_stream_source(&mut self, source_id: &str) {
         self.note(format!("remove_stream_source {source_id}"));

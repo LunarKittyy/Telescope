@@ -1,19 +1,18 @@
 pub mod discovery;
 mod feed;
-mod mic;
 mod protocol;
 
 use crate::added::Added;
+use crate::mic::{self, Kind, Mics};
 use crate::cable::{self, unused, Cabled, Cables};
 use crate::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::audio::{AudioFeed, SourceAudio};
+use telescope_core::audio::{MicOf, SourceAudio};
 use telescope_core::event::{Event, FoundSource, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
@@ -88,36 +87,15 @@ impl Saved {
     }
 }
 
-/// A mic for each source, made with the source.
-#[derive(Clone, Default)]
-struct PhoneMics(Arc<Mutex<BTreeMap<String, Arc<mic::Mic>>>>);
-
-impl PhoneMics {
-    fn of(&self, source_id: &str, usb: bool) -> Arc<mic::Mic> {
-        locked(&self.0).entry(source_id.to_string()).or_insert_with(|| Arc::new(mic::Mic::new(usb))).clone()
-    }
-
-    fn get(&self, source_id: &str) -> Option<Arc<mic::Mic>> {
-        locked(&self.0).get(source_id).cloned()
-    }
+/// The phone's microphone, sent as SCREEN_AUDIO packets (48 kHz stereo s16le) while "Send phone mic to OBS" is on.
+fn mic_kind(usb: bool) -> &'static Kind {
+    const WIFI: Kind = Kind { key: "lenslink://wifi/audio", mic_of: MicOf::Phone, once_heard: false, silent: no_audio };
+    const USB: Kind = Kind { key: "lenslink://127.0.0.1/audio", ..WIFI };
+    if usb { &USB } else { &WIFI }
 }
 
-impl SourceAudio for PhoneMics {
-    fn open(&self, source_id: &str) -> Option<Result<Box<dyn AudioFeed>, String>> {
-        self.open_stoppable(source_id, &OpenStop::default())
-    }
-
-    fn open_stoppable(&self, source_id: &str, stop: &OpenStop) -> Option<Result<Box<dyn AudioFeed>, String>> {
-        self.get(source_id).map(|mic| mic.listen(stop))
-    }
-
-    fn has(&self, source_id: &str) -> bool {
-        self.get(source_id).is_some()
-    }
-
-    fn key(&self, source_id: &str) -> String {
-        self.get(source_id).map_or_else(String::new, |mic| mic.key().into())
-    }
+fn no_audio(picture: bool) -> String {
+    if picture { tr("Turn on Send phone mic to OBS in LensLink") } else { tr("Start the camera in LensLink") }
 }
 
 /// The phones announcing themselves now, shared with the sources.
@@ -134,7 +112,7 @@ pub struct LensLinkPlugin {
     watching: Option<discovery::Watcher>,
     discover: bool,
     /// Each source's phone mic.
-    mics: PhoneMics,
+    mics: Mics,
     /// The phones on USB cables.
     cable: Cabled,
     watch_usb: bool,
@@ -144,7 +122,7 @@ impl LensLinkPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(dev: Option<Target>) -> Self {
         Self {
-            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default(),
+            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: Mics::default(),
             cable: Cabled::new(KIND, Cables::default()), watch_usb: true,
         }
     }
@@ -182,7 +160,7 @@ impl LensLinkPlugin {
     }
 
     fn source(&self, saved: &Saved) -> Arc<LensLinkSource> {
-        Arc::new(LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, saved.cabled()), self.cable.cables.daemon().clone()))
+        Arc::new(LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, mic_kind(saved.cabled())), self.cable.cables.daemon().clone()))
     }
 
     /// Where a saved Wi-Fi phone is now: what it announces, else where it was.
@@ -248,7 +226,7 @@ impl LensLinkPlugin {
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
         if let Some(target) = self.added.dev {
-            host.add_stream_source(Arc::new(LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, target == Target::Usb))));
+            host.add_stream_source(Arc::new(LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, mic_kind(target == Target::Usb)))));
         }
         for saved in &self.added.saved {
             host.add_stream_source(self.source(saved));
@@ -299,7 +277,7 @@ impl LensLinkPlugin {
 
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
-            locked(&self.mics.0).remove(source_id);
+            self.mics.remove(source_id);
             self.cable.forget(host, source_id);
             self.announce(host);
         }
@@ -422,12 +400,12 @@ struct LensLinkSource {
 impl LensLinkSource {
     #[cfg(test)]
     fn new(address: SocketAddr) -> Self {
-        Self::with_target(Target::Address(address), Arc::new(mic::Mic::new(false)))
+        Self::with_target(Target::Address(address), Arc::new(mic::Mic::new(mic_kind(false))))
     }
 
     #[cfg(test)]
     fn over_usb(daemon: usbmux::Daemon) -> Self {
-        Self { usb: daemon, ..Self::with_target(Target::Usb, Arc::new(mic::Mic::new(true))) }
+        Self { usb: daemon, ..Self::with_target(Target::Usb, Arc::new(mic::Mic::new(mic_kind(true)))) }
     }
 
     fn with_target(target: Target, mic: Arc<mic::Mic>) -> Self {

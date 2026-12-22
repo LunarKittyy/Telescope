@@ -3315,6 +3315,9 @@ msgstr "Сделать цвета картинки более или менее 
 msgid "Make the picture warmer or cooler."
 msgstr "Сделать картинку теплее или холоднее."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Сделать текст и линии на листе четче."
 
@@ -3693,6 +3696,9 @@ msgstr "Нет плагинов, соответствующих «{text}»."
 
 msgid "No shortcuts yet"
 msgstr "Горячих клавиш пока нет"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Источников пока нет"
@@ -6271,6 +6277,9 @@ msgstr "Выходной поток"
 msgid "Stream reconnected"
 msgstr "Трансляция переподключена"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Трансляция"
 
@@ -7185,6 +7194,9 @@ msgstr "Уровень работает со встроенными камера
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Свет смешанный или цветной. Баланс белого не изменялся."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "На телефоне уже установлена более новая версия Telescope."
 
@@ -7346,9 +7358,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Микрофон телефона уже используется"
-
-msgid "The phone's microphone stopped."
-msgstr "Микрофон телефона перестал работать."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8273,6 +8282,10 @@ msgstr "Использовать микрофон телефона на этом
 
 msgid "Use the size I picked"
 msgstr "Использовать выбранный размер"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Использовать зум"
@@ -12030,6 +12043,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Для микрофона телефона в Windows требуется VB-Audio Virtual Cable."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Микрофон телефона перестал работать."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Съемка фото была прервана из-за изменения параметров камеры."

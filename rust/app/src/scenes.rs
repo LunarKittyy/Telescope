@@ -427,6 +427,24 @@ impl telescope_audio::backend::MicBackend for SceneMic {
     fn teardown(&self) {}
 }
 
+/// The sound of network:1, which arrived already.
+struct SceneSound;
+
+impl telescope_core::audio::SourceAudio for SceneSound {
+    fn open(&self, _source_id: &str) -> Option<Result<Box<dyn telescope_core::audio::AudioFeed>, String>> {
+        None
+    }
+    fn has(&self, source_id: &str) -> bool {
+        source_id == "network:1"
+    }
+    fn mic_of(&self, source_id: &str) -> Option<telescope_core::audio::MicOf> {
+        self.has(source_id).then_some(telescope_core::audio::MicOf::Stream)
+    }
+    fn key(&self, _source_id: &str) -> String {
+        String::new()
+    }
+}
+
 /// A Nikon D5100 in M mode as it was probed (libgphoto2's settings, in the Nikon driver's own wording with its decimal commas), run
 /// through the real mapping to the card's controls.
 #[cfg(target_os = "linux")]
@@ -725,7 +743,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_effects::desk::DeskPlugin::new()),
                 Box::new(telescope_effects::name_tag::NameTagPlugin::new()),
                 Box::new(telescope_effects::notes::NotesPlugin::new()),
-                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None).with_denoise_problem(denoise)),
+                Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(SceneMic), None).with_denoise_problem(denoise).with_source_audio(Arc::new(SceneSound))),
                 Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
                 // No global shortcuts: the scenes stay away from this computer's desktop
                 Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
@@ -1295,6 +1313,14 @@ pub fn all() -> Vec<Scene> {
         page: Page::Card { plugin: "microphone".into() },
         ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
     }));
+    // A network stream with sound and one without
+    for (id, source) in [("mic-stream", "network:1"), ("mic-stream-silent", "network:2")] {
+        scenes.push(Scene::new(id, move || Setup {
+            page: Page::Card { plugin: "microphone".into() },
+            then: Some(Box::new(move |w| w.emit(telescope_core::Event::SourceSelected { source_id: source.into() }))),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), CARD_WIDTH, 400.0)
+        }));
+    }
     scenes.push(Scene::new("mic-no-rnnoise", || Setup {
         page: Page::Card { plugin: "microphone".into() },
         ..Setup::window(Some(services_with(quiet(), Changes { no_rnnoise: true, ..Changes::default() })), mic_config(), CARD_WIDTH, 400.0)

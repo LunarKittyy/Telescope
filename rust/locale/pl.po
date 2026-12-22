@@ -3315,6 +3315,9 @@ msgstr "Zwiększ lub zmniejsz nasycenie kolorów obrazu."
 msgid "Make the picture warmer or cooler."
 msgstr "Ociepl lub ochłodź obraz."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Spraw, by tekst na kartce był bardziej wyraźny."
 
@@ -3693,6 +3696,9 @@ msgstr "Żadna wtyczka nie pasuje do „{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Brak skrótów"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Nie ma jeszcze źródła"
@@ -6271,6 +6277,9 @@ msgstr "Wyjście strumienia"
 msgid "Stream reconnected"
 msgstr "Połączono ponownie ze strumieniem"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Przesyłanie"
 
@@ -7185,6 +7194,9 @@ msgstr "Poziomica działa z kamerami w telefonie, a nie z zewnętrzną kamerą."
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Światło jest mieszane lub kolorowe. Balans bieli nie został zmieniony."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Na telefonie jest już zainstalowana nowsza aplikacja Telescope."
 
@@ -7346,9 +7358,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Mikrofon telefonu jest używany"
-
-msgid "The phone's microphone stopped."
-msgstr "Mikrofon telefonu przestał działać."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8273,6 +8282,10 @@ msgstr "Używaj mikrofonu telefonu na tym komputerze."
 
 msgid "Use the size I picked"
 msgstr "Użyj wybranego rozmiaru"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Użyj zoomu"
@@ -12030,6 +12043,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Mikrofon telefonu wymaga oprogramowania VB-Audio Virtual Cable w systemie Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Mikrofon telefonu przestał działać."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Robienie zdjęcia zostało przerwane przez zmianę ustawień kamery."

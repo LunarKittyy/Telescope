@@ -11,11 +11,14 @@ FFMPEG_VERSION=8.1.3
 FFMPEG_SHA256=7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
 NVCODEC_VERSION=12.2.72.0
 NVCODEC_SHA256=dbeaec433d93b850714760282f1d0992b1254fc3b5a6cb7d76fc1340a1e47563
-# Every decoder the app opens (media/src/ffmpeg.rs and opus.rs). H.265 is not one: docs/roadmap/dropped.md has why
-DECODERS=h264,mjpeg,vp8,opus,png,webp,bmp
-# Network streams (media/src/netfeed.rs): rtsp pulls H.264 from a phone or camera, mpegts is what SRT carries, flv is what RTMP carries.
+# Every decoder the app opens (media/src/ffmpeg.rs and sound.rs). H.265 is not one: docs/roadmap/dropped.md has why
+DECODERS=h264,mjpeg,vp8,opus,aac,pcm_mulaw,pcm_alaw,png,webp,bmp
+# The sound ones cut what MPEG-TS carries into frames
+PARSERS=h264,aac,opus
+# Network streams (media/src/netfeed.rs): rtsp pulls video and sound from a phone or camera, mpegts is what SRT carries, flv is what RTMP carries.
 # Everything else a demuxer or protocol needs comes along through FFmpeg's own dependency list (configure prints it into BUILD.txt)
-DEMUXERS=rtsp,mpegts,flv
+# The MPEG-TS one recognises AAC with the aac one and holds the picture back for seconds without it
+DEMUXERS=rtsp,mpegts,flv,aac
 PROTOCOLS=tcp,udp,rtp,rtmp,libsrt
 # SRT, built here as a static library without encryption (so no OpenSSL or mbed TLS) and linked into libavformat. MPL-2.0, its licence ships with the package
 SRT_VERSION=1.5.7
@@ -61,7 +64,7 @@ flags=(
     --prefix="$out" --enable-shared --disable-static --enable-pic
     --disable-autodetect --disable-everything --disable-programs --disable-doc --disable-debug --enable-network
     --disable-avdevice --enable-avformat --disable-avfilter
-    --enable-decoder="$DECODERS" --enable-parser=h264
+    --enable-decoder="$DECODERS" --enable-parser="$PARSERS"
     --enable-demuxer="$DEMUXERS" --enable-protocol="$PROTOCOLS" --enable-libsrt
     --pkg-config-flags=--static
     --enable-zlib --enable-ffnvcodec --enable-nvdec --enable-hwaccel=h264_nvdec
