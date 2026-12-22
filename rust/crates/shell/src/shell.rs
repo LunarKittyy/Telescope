@@ -462,6 +462,8 @@ pub struct State {
     pub panels: Panels,
     /// The custom card order the settings file holds. The running order only follows it from the next start.
     saved_layout: Option<CardLayout>,
+    /// The cards this start came up with (next_start::cards).
+    pub(crate) started_with: Value,
     pub collapse: Collapsing,
     pub banners: Banners,
     /// The pins in the bottom bar and what plugins offer it (bar.rs).
@@ -610,6 +612,7 @@ impl State {
             slots: Vec::new(),
             panels: Panels::default(),
             saved_layout: None,
+            started_with: Value::Null,
             start_cfg: None,
             collapse: Collapsing::default(),
             banners: Banners::default(),
@@ -1001,6 +1004,29 @@ impl State {
 
     /// register_plugin: sets it up and gives it its place. A plugin that panics while setting up is left out.
     pub fn register(&mut self, plugin: Box<dyn Plugin>) -> Result<(), String> {
+        self.add(plugin, true)
+    }
+
+    /// A state that's only good for writing down the windows of a start with the settings `cfg`. The plugins that are on say what their
+    /// cards are and none of them is set up, so nothing they do begins.
+    pub(crate) fn described(plugins: impl FnOnce(&telescope_core::BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<State, String> {
+        let mut state = State::new(ConfigFile::default());
+        for plugin in plugins(&state.bus.sender()) {
+            let info = plugin.info();
+            if info.added {
+                return Err(format!("{} is an added plugin, and those only run in the window", info.name));
+            }
+            if switches::starts(cfg, &info.name, info.required, info.optional) {
+                state.add(plugin, false)?;
+            }
+        }
+        if let Some(layout) = WindowState::from_config(cfg).card_layout {
+            state.panels.apply_layout(&layout);
+        }
+        Ok(state)
+    }
+
+    fn add(&mut self, plugin: Box<dyn Plugin>, set_up: bool) -> Result<(), String> {
         let info = plugin.info();
         if self.slots.iter().any(|s| s.info.name == info.name) {
             return Err(format!("{} is already running", info.name));
@@ -1008,7 +1034,9 @@ impl State {
         let i = self.slots.len();
         self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
         let made = self.call(i, |p, host| {
-            p.setup(host);
+            if set_up {
+                p.setup(host);
+            }
             let card = p.card();
             let header = p.header_widget();
             let tray = p.tray_actions();
@@ -1039,6 +1067,7 @@ impl State {
     pub fn load_builtins(&mut self, plugins: Vec<Box<dyn Plugin>>) -> Result<(), String> {
         // The start's one read: apply_saved_config takes it from here
         let cfg = self.file.load_at_start();
+        self.started_with = crate::next_start::cards(&cfg);
         let mut broke = Vec::new();
         for plugin in plugins {
             let info = plugin.info();

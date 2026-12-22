@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Instant;
 
 /// Where the files the shell makes up live. Nothing is read from here; the loader answers for it.
 pub const ROOT: &str = "/telescope-ui";
@@ -37,14 +38,13 @@ pub fn compiled() -> usize {
 
 /// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`, out of its saved file when there is one.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
-    let started = std::time::Instant::now();
-    let file = saved::folder().map(|folder| folder.join(saved::id(name, doc, &files, component)));
-    let (made, how) = match file.as_ref().and_then(|file| saved::read(file, component)) {
-        Some(def) => (Ok(def), "read from its file"),
-        None => (compile_into(file.as_deref(), name, doc, &files, component), "compiled"),
-    };
-    log::info!("{name} was {how} in {} ms", started.elapsed().as_millis());
-    made
+    let started = Instant::now();
+    let place = saved::place(name, doc, &files, component);
+    if let Some(def) = place.as_ref().and_then(|place| place.read(component)) {
+        log::info!("{name} was read from its file in {} ms", started.elapsed().as_millis());
+        return Ok(def);
+    }
+    compile_into(place.as_ref(), name, doc, &files, component)
 }
 
 /// Whether a window compiles, which is only tried once for the same one.
@@ -58,24 +58,43 @@ pub(crate) fn check(name: &str, doc: &str, files: Vec<(String, String)>, compone
     Ok(())
 }
 
-/// Has a window that will be wanted later in its file. It's compiled on a thread, unless it's there already.
-pub(crate) fn save_ahead(name: &'static str, doc: &str, files: Vec<(String, String)>, component: &'static str) {
-    let Some(file) = saved::folder().map(|folder| folder.join(saved::id(name, doc, &files, component))).filter(|file| !file.exists()) else { return };
-    let doc = doc.to_string();
-    // The compiler recurses deeply, and a thread gets less stack than the main one
-    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || compile_into(Some(&file), name, &doc, &files, component).map(drop));
+/// Has a window in its file, compiling it if it isn't there. Nothing of it stays in memory.
+pub(crate) fn save(name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<(), String> {
+    let place = saved::place(name, doc, files, component).ok_or("compiled windows aren't saved here")?;
+    save_in(&place, name, doc, files, component)
 }
 
-/// Compiles a window. With a file it's saved there, and what comes back is what the next start will read.
-fn compile_into(file: Option<&Path>, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<ComponentDefinition, String> {
-    COMPILED.set(COMPILED.get() + 1);
-    if let Some(file) = file {
-        match saved::write(file, component, &from_source(name, doc, files, component, true)?) {
-            Ok(def) => return Ok(def),
-            Err(e) => log::warn!("{name} can't be saved for the next start: {e}"),
-        }
+fn save_in(place: &saved::Place, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<(), String> {
+    if !place.is_saved() {
+        compile_into(Some(place), name, doc, files, component)?;
     }
-    from_source(name, doc, files, component, false)
+    if place.is_saved() { Ok(()) } else { Err(format!("{name} couldn't be saved")) }
+}
+
+/// The same on a thread, for a window that will be wanted later.
+pub(crate) fn save_ahead(name: &'static str, doc: &str, files: Vec<(String, String)>, component: &'static str) {
+    let Some(place) = saved::place(name, doc, &files, component) else { return };
+    let doc = doc.to_string();
+    // The compiler recurses deeply, and a thread gets less stack than the main one
+    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || save_in(&place, name, &doc, &files, component));
+}
+
+/// Compiles a window. With a place it's saved there, and what comes back is what the next start will read.
+fn compile_into(place: Option<&saved::Place>, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<ComponentDefinition, String> {
+    let started = Instant::now();
+    COMPILED.set(COMPILED.get() + 1);
+    let made = (|| {
+        if let Some(place) = place {
+            match place.write(component, &from_source(name, doc, files, component, true)?) {
+                Ok(def) => return Ok(def),
+                Err(e) => log::warn!("{name} can't be saved for the next start: {e}"),
+            }
+        }
+        from_source(name, doc, files, component, false)
+    })();
+    // tools/check_package.py looks for this line
+    log::info!("{name} was compiled in {} ms", started.elapsed().as_millis());
+    made
 }
 
 /// What the document's files may read besides the shell's own.

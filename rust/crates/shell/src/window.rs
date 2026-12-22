@@ -464,6 +464,62 @@ pub(crate) fn header_place(info: &PluginInfo, header: &UiSpec, id: &str) -> (Hea
     (place, (file, text))
 }
 
+/// The window as the plugins describe it, before it's compiled.
+struct Document {
+    cards: Vec<CardPlace>,
+    headers: Vec<HeaderPlace>,
+    files: Vec<(String, String)>,
+    pieces: Vec<PieceRef>,
+    text: String,
+}
+
+impl Document {
+    const NAME: &str = "window.slint";
+    const COMPONENT: &str = "TelescopeWindow";
+
+    fn of(state: &State) -> Document {
+        let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (i, slot) in state.slots.iter().enumerate() {
+            let name = &slot.info.name;
+            if let Some(card) = &slot.card {
+                let id = format!("p{i}");
+                let (place, file) = card_place(&slot.info, card, &id);
+                cards.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
+            }
+            if let Some(header) = &slot.header {
+                let id = format!("h{i}");
+                let (place, file) = header_place(&slot.info, header, &id);
+                headers.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
+            }
+        }
+        // Cards are numbered by their slot, so the panels' indexes are slot indexes too
+        let mut panels = state.panels.clone();
+        let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
+        renumber(&mut panels.left);
+        renumber(&mut panels.center);
+        renumber(&mut panels.right);
+        let text = doc::window(&cards, &panels, &headers);
+        Document { cards, headers, files, pieces, text }
+    }
+}
+
+/// Has the windows of a start with the settings `cfg` in their files, compiling what isn't there. No window opens and no plugin starts.
+pub fn save_windows(services: &Services, cfg: &Value) -> Result<(), String> {
+    save_windows_of(|bus| app_plugins(services, bus), cfg)
+}
+
+pub fn save_windows_of(plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<(), String> {
+    let mut state = State::described(plugins, cfg)?;
+    let Document { files, text, .. } = Document::of(&state);
+    crate::compile::save(Document::NAME, &text, &files, Document::COMPONENT)?;
+    crate::settings::page(&mut state).save()?;
+    crate::compile::save("popout.slint", POPOUT, &[], "PreviewPopout")
+}
+
 /// Registers plugins into a fresh state and builds their window. services is None for scene renders.
 pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, services: Option<Arc<Services>>,
              opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
@@ -493,32 +549,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         |c| c.get("phones").and_then(Value::as_array).map_or(0, |p| p.len() as u32));
     state.bus.emit(Event::PhonesChanged { count: phones });
 
-    let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (i, slot) in state.slots.iter().enumerate() {
-        let name = &slot.info.name;
-        if let Some(card) = &slot.card {
-            let id = format!("p{i}");
-            let (place, file) = card_place(&slot.info, card, &id);
-            cards.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
-        }
-        if let Some(header) = &slot.header {
-            let id = format!("h{i}");
-            let (place, file) = header_place(&slot.info, header, &id);
-            headers.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
-        }
-    }
-    // Cards are numbered by their slot, so the panels' indexes are slot indexes too
-    let mut panels = state.panels.clone();
-    let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
-    renumber(&mut panels.left);
-    renumber(&mut panels.center);
-    renumber(&mut panels.right);
-    let text = doc::window(&cards, &panels, &headers);
-    let def = crate::compile::compile("window.slint", &text, files.clone(), "TelescopeWindow")?;
+    let Document { cards, headers, files, pieces, text } = Document::of(&state);
+    let def = crate::compile::compile(Document::NAME, &text, files.clone(), Document::COMPONENT)?;
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
     }
@@ -2163,6 +2195,7 @@ impl Window {
     /// restart_app: the launcher starts a supervised copy again from its exit code; any other starts a new copy of itself,
     /// which waits for this one to let go.
     pub(crate) fn restart_app(&self) -> bool {
+        crate::next_start::stop();
         if telescope_core::dev_profile::supervised() {
             EXIT_CODE.store(restart_exit_code(self.is_streaming()), Ordering::SeqCst);
             self.quit("Restarting");
@@ -2185,6 +2218,7 @@ impl Window {
     }
 
     pub fn shut_down(self: &Rc<Self>) {
+        crate::next_start::stop();
         self.stop_streams_for_quit();
         if self.save_timer.running() {
             self.save_timer.stop();
@@ -2223,6 +2257,8 @@ pub struct AppHooks {
     pub release_memory_soon: fn(),
     /// Starts argv on its own, outliving this process.
     pub relaunch: fn(&[String]) -> std::io::Result<()>,
+    /// Starts the hidden run that has the windows of these cards saved in the folder (`telescope-rs save-windows FOLDER CARDS`).
+    pub save_windows: fn(&std::path::Path, &str) -> std::io::Result<std::process::Child>,
 }
 
 static APP_HOOKS: OnceLock<AppHooks> = OnceLock::new();
@@ -2238,6 +2274,7 @@ pub(crate) fn app_hooks() -> &'static AppHooks {
         release_memory: || {},
         release_memory_soon: || {},
         relaunch: |_| Err(std::io::ErrorKind::Unsupported.into()),
+        save_windows: |_, _| Err(std::io::ErrorKind::Unsupported.into()),
     })
 }
 
@@ -2290,11 +2327,13 @@ thread_local! {
 }
 
 pub fn build_app(file: ConfigFile, services: Arc<Services>, opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
-    build(file, |bus| {
-        let mut plugins = crate::plugins::builtins(Some(&services), bus);
-        plugins.extend((services.plugins)());
-        crate::plugins::in_order(plugins)
-    }, Some(services.clone()), opts)
+    build(file, |bus| app_plugins(&services, bus), Some(services.clone()), opts)
+}
+
+fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
+    let mut plugins = crate::plugins::builtins(Some(services), bus);
+    plugins.extend((services.plugins)());
+    crate::plugins::in_order(plugins)
 }
 
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
@@ -2379,6 +2418,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         crate::motion::set(&window.ui, crate::motion::Motion::Off);
     } else {
         // A renderer without notifiers (the processor's) can't be waited for, and it doesn't use a graphics card
+        crate::appearance::keep_still(&window.ui);
         start_confirmed();
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.

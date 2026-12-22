@@ -53,6 +53,22 @@ fn the_windows_of_a_fresh_start() {
     saves_and_reads_back(&prepare("saved-fresh"));
 }
 
+// What a package comes with, and what a switch in Settings has saved before the restart
+#[test]
+fn windows_saved_without_starting_a_plugin_are_the_ones_a_start_reads() {
+    for (name, mut cfg) in [
+        ("saved-before-fresh", serde_json::json!({})),
+        ("saved-before-all", serde_json::json!({"plugins": {"on": telescope_shell::plugins::ORDER}, "card_layout": {"left": ["monitoring", "connection"], "right": ["microphone"]}})),
+    ] {
+        let folder = prepare(name);
+        let windows = folder.join("windows");
+        saved::use_folder(Some(windows.clone()));
+        window::save_windows_of(|bus| telescope_shell::plugins::in_order(every_plugin(bus)), &cfg).unwrap();
+        assert!(ConfigFile::at(folder.join(CONFIG_FILENAME)).save(&mut cfg));
+        assert_eq!(start(&folder, Some(&windows)).1, 0, "{name}: a window wasn't the one that was saved");
+    }
+}
+
 #[test]
 fn the_windows_with_every_card_and_an_added_plugin() {
     let folder = prepare("saved-all");

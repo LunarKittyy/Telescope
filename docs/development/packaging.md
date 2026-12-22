@@ -39,7 +39,9 @@ A stamped build (channel `stable` or `nightly`) uses the real settings folder, w
 
 Both scripts build a `stable` channel with Cargo's `release` profile (fat LTO and one codegen unit: the fastest program and the slowest build). `nightly` and `dev` use the `nightly` profile from `rust/Cargo.toml`, which keeps the rest of `release` with thin LTO and 16 codegen units.
 
-`python rust/tools/check_package.py --version 4.2.0 --build 123 --channel nightly <folder, archive or AppImage>` is the package's smoke check.
+`python rust/tools/check_package.py --version 4.2.0 --build 123 --channel nightly <folder, archive or AppImage>` is the package's smoke check. It also starts the package once with an empty profile, which on Linux needs a screen or `xvfb`.
+
+Both scripts end by running the packaged program with `save-windows`. It writes a fresh start's windows into `ui-kit/compiled` to save the first start from compiling them. If that fails the script stops. The check fails when a first start still compiles a window ("Saved windows" in `rust/crates/shell/README.md`).
 
 The packaging scripts use Python 3 for two small jobs, `tools/fetch_rnnoise.py` (RNNoise out of a pinned wheel) and `tools/write_notices.py` (the notices file).
 
