@@ -111,7 +111,7 @@ fn the_menu_loads_renames_and_deletes_a_preset_by_clicking() {
             for y in 0..ch {
                 rgba.extend_from_slice(&pic.rgba[(y * pic.width as usize) * 4..(y * pic.width as usize + cw) * 4]);
             }
-            telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba, origin: (0, 0) }.save_png(&std::path::Path::new(&dir).join(name)).unwrap();
+            telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba }.save_png(&std::path::Path::new(&dir).join(name)).unwrap();
         };
         open_menu(&w);
         shot("presets-menu.png");
@@ -305,7 +305,7 @@ fn the_save_prompt_shows_a_plugins_question_and_hands_back_the_answer() {
         for row in y..y + ch {
             rgba.extend_from_slice(&pic.rgba[(row * pic.width as usize + x) * 4..(row * pic.width as usize + x + cw) * 4]);
         }
-        telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba, origin: (0, 0) }.save_png(&std::path::Path::new(&dir).join("presets-save-options.png")).unwrap();
+        telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba }.save_png(&std::path::Path::new(&dir).join("presets-save-options.png")).unwrap();
     }
     assert!(!labelled(&w, "One picture layout: Leave the layout").is_empty(), "with its choices");
     press_in(&w, "One picture layout: Leave the layout", 0, (0.0, 0.0));

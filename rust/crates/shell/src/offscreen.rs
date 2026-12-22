@@ -122,8 +122,6 @@ pub struct Picture {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-    /// Where its top left is in the window it was cut out of, in its pixels.
-    pub origin: (u32, u32),
 }
 
 impl Picture {
@@ -162,7 +160,7 @@ pub fn frame(width: f32, height: f32, scale: f32) -> Option<Picture> {
         r.render(&mut buffer, pw as usize);
     });
     let rgba = opaque(&buffer);
-    Some(Picture { width: pw, height: ph, rgba, origin: (0, 0) })
+    Some(Picture { width: pw, height: ph, rgba })
 }
 
 /// Draws `window` if it asked to be drawn again since it was last drawn (a property it paints changed, an animation ran), and
@@ -189,7 +187,7 @@ pub fn repaint(window: &slint::Window, whole: bool) -> Option<Picture> {
         r.render(&mut buffer, size.width as usize);
         rgba = Some(opaque(&buffer));
     });
-    rgba.map(|rgba| Picture { width: size.width, height: size.height, rgba, origin: (0, 0) })
+    rgba.map(|rgba| Picture { width: size.width, height: size.height, rgba })
 }
 
 /// Draws `window` (the most recently created one if it isn't one of this platform's) at width x height logical pixels and scale.
@@ -213,5 +211,5 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
         r.render(&mut buffer, pw as usize);
     });
     let rgba = opaque(&buffer);
-    Some(Picture { width: pw, height: ph, rgba, origin: (0, 0) })
+    Some(Picture { width: pw, height: ph, rgba })
 }

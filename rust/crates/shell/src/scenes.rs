@@ -141,8 +141,8 @@ pub fn render_with(scenes: &[Scene], scales: &[f32], out: &Path, controls: bool)
         std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         for (n, scene) in scenes.iter().enumerate() {
             match render_one(scene, scale) {
-                Ok((picture, found)) => match picture.save_png(&folder.join(format!("{}.png", scene.id)))
-                    .and_then(|()| if controls { save_controls(&picture, &found, scale, &folder.join(format!("{}.json", scene.id))) } else { Ok(()) }) {
+                Ok((cut, found)) => match cut.picture.save_png(&folder.join(format!("{}.png", scene.id)))
+                    .and_then(|()| if controls { save_controls(&cut, &found, scale, &folder.join(format!("{}.json", scene.id))) } else { Ok(()) }) {
                     Ok(()) => written += 1,
                     Err(e) => failed.push(format!("{scale}x {}: {e}", scene.id)),
                 },
@@ -156,9 +156,9 @@ pub fn render_with(scenes: &[Scene], scales: &[f32], out: &Path, controls: bool)
 }
 
 /// The controls in a picture, from its own top left in logical pixels.
-fn save_controls(picture: &crate::offscreen::Picture, found: &[Control], scale: f32, path: &Path) -> Result<(), String> {
-    let (left, top) = (picture.origin.0 as f32 / scale, picture.origin.1 as f32 / scale);
-    let (width, height) = (picture.width as f32 / scale, picture.height as f32 / scale);
+fn save_controls(cut: &Cut, found: &[Control], scale: f32, path: &Path) -> Result<(), String> {
+    let (left, top) = (cut.left as f32 / scale, cut.top as f32 / scale);
+    let (width, height) = (cut.picture.width as f32 / scale, cut.picture.height as f32 / scale);
     let moved: Vec<Value> = found.iter().map(|c| Control { x: c.x - left, y: c.y - top, ..c.clone() })
         .filter(|c| (0.0..width).contains(&(c.x + c.width / 2.0)) && (0.0..height).contains(&(c.y + c.height / 2.0)))
         .map(|c| c.json()).collect();
@@ -206,13 +206,26 @@ pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page,
     Ok((w, setup.page, (setup.width, setup.height)))
 }
 
-fn render_one(scene: &Scene, scale: f32) -> Result<(crate::offscreen::Picture, Vec<Control>), String> {
+/// What a scene is drawn as, and where its top left is in the window it was cut out of, in pixels.
+struct Cut {
+    picture: crate::offscreen::Picture,
+    left: u32,
+    top: u32,
+}
+
+impl From<crate::offscreen::Picture> for Cut {
+    fn from(picture: crate::offscreen::Picture) -> Self {
+        Self { picture, left: 0, top: 0 }
+    }
+}
+
+fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> {
     let (w, page, (width, height)) = built(scene)?;
     // The controls of a window other than the main one, read before it closes
     let mut elsewhere = None;
     let picture = match &page {
-        Page::Window => grown(&w, width, height, scale),
-        Page::WindowTop => crate::offscreen::draw(w.ui.window(), width, height, scale),
+        Page::Window => grown(&w, width, height, scale).map(Cut::from),
+        Page::WindowTop => crate::offscreen::draw(w.ui.window(), width, height, scale).map(Cut::from),
         Page::Card { plugin } => {
             if !w.only_card(plugin) {
                 return Err(format!("{plugin} has no card"));
@@ -243,7 +256,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(crate::offscreen::Picture, V
                 }
                 settle(&w);
             }
-            let picture = crate::offscreen::draw(shown.window(), width, height, scale);
+            let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(crate::controls::of(shown.window()));
             picture
         }
@@ -304,7 +317,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(crate::offscreen::Picture, V
             // The popup opens from a changed handler, which runs as the window draws
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
-                .and_then(|p| if frame.is_empty() { Some(p) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
+                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
             elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
@@ -316,7 +329,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(crate::offscreen::Picture, V
             let _ = settings.ui.set_property("query", typed.clone());
             let _ = settings.ui.invoke("query-changed", &[typed]);
             settle(&w);
-            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
@@ -327,7 +340,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(crate::offscreen::Picture, V
             let settings = crate::settings::current().ok_or("no settings window")?;
             let _ = settings.ui.invoke("focus-search", &[]);
             settle(&w);
-            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
@@ -404,7 +417,7 @@ impl Plugin for StandIn {
 }
 
 /// The part of picture the last open element of type frame covers, in a dialog centred on the window (WindowBox).
-fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<crate::offscreen::Picture> {
+fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
     let size = found.size();
@@ -414,7 +427,7 @@ fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::o
 }
 
 /// The part of picture the last open element of type frame covers, in a popup opened by an element of type owner.
-fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<crate::offscreen::Picture> {
+fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
     let at = ElementHandle::find_by_element_type_name(ui, owner).next()?.absolute_position();
@@ -425,7 +438,7 @@ fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen
 }
 
 /// The part of picture in this rectangle, in its pixels (clamped to the picture).
-fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> Option<crate::offscreen::Picture> {
+fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> Option<Cut> {
     let px = |v: f32| v.round().max(0.0) as u32;
     let (x, y) = (px(x).min(picture.width), px(y).min(picture.height));
     let (width, height) = (px(w).min(picture.width - x), px(h).min(picture.height - y));
@@ -434,7 +447,7 @@ fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> 
         let start = ((row * picture.width + x) * 4) as usize;
         rgba.extend_from_slice(&picture.rgba[start..start + (width * 4) as usize]);
     }
-    Some(crate::offscreen::Picture { width, height, rgba, origin: (picture.origin.0 + x, picture.origin.1 + y) })
+    Some(Cut { picture: crate::offscreen::Picture { width, height, rgba }, left: x, top: y })
 }
 
 /// text_fit._grow_to_content: the window at width, as tall as its columns need (height at least).

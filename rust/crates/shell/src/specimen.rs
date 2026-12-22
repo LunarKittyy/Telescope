@@ -181,7 +181,7 @@ fn tips_sheet(cells: &ComponentDefinition, look: usize) -> Result<Picture, Strin
     let (width, height) = (TIP_COLUMNS * (cw + GAP) - GAP, rows * (ch + GAP) - GAP);
     let background = stage(look)?;
     let rgba = background.iter().copied().cycle().take(width * height * 4).collect();
-    let mut out = Picture { width: width as u32, height: height as u32, rgba, origin: (0, 0) };
+    let mut out = Picture { width: width as u32, height: height as u32, rgba };
     for (i, case) in TIP_CASES.iter().enumerate() {
         blit(&mut out, &tip_cell(cells, look, case)?, (i % TIP_COLUMNS) * (cw + GAP), (i / TIP_COLUMNS) * (ch + GAP));
     }
@@ -204,7 +204,7 @@ fn sheet(cells: &ComponentDefinition, headings: &ComponentDefinition, look: usiz
     let height = head_h + GAP + KINDS.iter().map(|k| k.height as usize + GAP).sum::<usize>();
     let background = stage(look)?;
     let rgba = background.iter().copied().cycle().take(width * height * 4).collect();
-    let mut out = Picture { width: width as u32, height: height as u32, rgba, origin: (0, 0) };
+    let mut out = Picture { width: width as u32, height: height as u32, rgba };
     for (i, (_, name)) in COLUMNS.iter().enumerate() {
         blit(&mut out, &heading(headings, look, name, true, CELL_WIDTH)?, label_w + GAP + i * (cell_w + GAP), 0);
     }
