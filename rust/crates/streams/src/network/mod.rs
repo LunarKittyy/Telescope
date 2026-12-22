@@ -204,10 +204,10 @@ impl NetworkStreamPlugin {
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
-                choice("rtsp", "RTSP", tr("Start an H.264 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
-                listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
+                choice("rtsp", "RTSP", tr("Start an H.264 or H.265 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
+                listen("srt", "SRT", tr("Send H.264 or H.265 as the caller, with no passphrase."), "9000", ""),
                 // Any app path and stream key is taken; a full one suits the apps that want one
-                listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
+                listen("rtmp", "RTMP", tr("Send H.264 or H.265 from the app to this computer."), "1935", "/live/telescope"),
                 choice("http", "HTTP", tr("Take an MJPEG stream and enter its address."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
             ],
             sources,
@@ -461,7 +461,7 @@ impl StreamSource for NetworkSource {
         }
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
-            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
+            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings.").field("codec", codec),
             Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
             Err(NetworkError::PortInUse(port)) => tr("Port {port} is already used by another program. Close it or pick another port.").field("port", port),
             Err(NetworkError::Failed(_)) => self.not_started(),
@@ -472,7 +472,7 @@ impl StreamSource for NetworkSource {
             Ok(mut feed) => {
                 self.rate.remember(feed.as_ref());
                 feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
-                Ok((Codec::H264, feed))
+                Ok((feed.codec(), feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),

@@ -1,4 +1,4 @@
-//! H.264 (Annex-B, in chunks of any size) to I420 (h264_reader.Decoder): on the graphics card when that's on and works,
+//! H.264 and H.265 (Annex-B, in chunks of any size) to I420 (h264_reader.Decoder): on the graphics card when that's on and works,
 //! else in software. A card decoder that errors, or takes in pieces of the stream and gives no picture for a moment, is swapped
 //! for software on the spot without ending the stream, and not tried again this run. The stream is asked for a keyframe, so the
 //! picture resumes right away instead of at the next one the phone was going to send.
@@ -16,8 +16,8 @@ use std::sync::{mpsc, Arc, Mutex, Weak};
 use telescope_core::stats::SourceStats;
 use telescope_core::clock::PhoneClock;
 use telescope_core::frame::Frame;
-use telescope_core::h264::{has_idr, start_codes};
-use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe, ACCESS_UNIT_DELIMITER};
+use telescope_core::h264::{start_codes, Standard};
+use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe};
 
 /// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux; macOS has VideoToolbox.
 #[cfg(windows)]
@@ -32,8 +32,10 @@ const SILENT_UNITS: u32 = 15;
 /// How long nothing is started beside the running decoder after the stream's conditions changed, so a view being moved doesn't restart it every frame.
 const SETTLE: Duration = Duration::from_secs(3);
 
-/// A card decoder errored this run: software from then on.
+/// A card decoder errored on H.264 this run: software from then on.
 static HW_FAILED: AtomicBool = AtomicBool::new(false);
+/// The same for H.265, which a card that decodes H.264 may not have.
+static HW_FAILED_H265: AtomicBool = AtomicBool::new(false);
 /// Streams trying software right now because their card looked too slow.
 static TRYING: AtomicUsize = AtomicUsize::new(0);
 /// What each live decoder uses ("vaapi", "processor"), counted.
@@ -57,6 +59,14 @@ fn first_that_opens(opens: impl Fn(Hw) -> bool) -> Option<Hw> {
     HW_TYPES.into_iter().find(|&h| opens(h))
 }
 
+fn failed(standard: Standard) -> &'static AtomicBool {
+    match standard {
+        Standard::H264 => &HW_FAILED,
+        Standard::H265 => &HW_FAILED_H265,
+    }
+}
+
+/// Whether the card failed at H.264, which every one of them has.
 pub fn hardware_failed() -> bool {
     HW_FAILED.load(Ordering::SeqCst)
 }
@@ -103,31 +113,34 @@ fn mark_constrained_baseline(unit: &mut [u8]) {
     }
 }
 
-/// The stream's SPS and PPS as last seen, kept so a fresh decoder or a new packet step can start from a keyframe.
-#[derive(Default)]
+/// The stream's parameter sets (SPS and PPS, and H.265's VPS) as last seen, kept so a fresh decoder or a new packet step can start from a keyframe.
 struct Headers {
-    sps: Option<Vec<u8>>,
-    pps: Option<Vec<u8>>,
+    standard: Standard,
+    /// In the order of `Standard::sets`, empty until seen.
+    sets: Vec<Vec<u8>>,
     tail: Vec<u8>,
 }
 
 impl Headers {
+    fn new(standard: Standard) -> Headers {
+        Headers { standard, sets: vec![Vec::new(); standard.sets().len()], tail: Vec::new() }
+    }
+
     fn remember(&mut self, data: &[u8]) {
         let data = [&self.tail[..], data].concat();
         let starts = start_codes(&data);
+        let set = |at: usize| self.standard.sets().iter().position(|&kind| kind == self.standard.kind(data[at]));
         for pair in starts.windows(2) {
             let (first, last) = (pair[0], pair[1]);
             if first.1 < last.0 {
-                match data[first.1] & 31 {
-                    7 => self.sps = Some(data[first.0..last.0].to_vec()),
-                    8 => self.pps = Some(data[first.0..last.0].to_vec()),
-                    _ => {}
+                if let Some(at) = set(first.1) {
+                    self.sets[at] = data[first.0..last.0].to_vec();
                 }
             }
         }
-        // Keep split start codes and incomplete SPS/PPS, without holding on to ordinary video frames
+        // Keep split start codes and incomplete parameter sets, without holding on to ordinary video frames
         self.tail = match starts.last() {
-            Some(&(s, e)) if e < data.len() && matches!(data[e] & 31, 7 | 8) => {
+            Some(&(s, e)) if e < data.len() && set(e).is_some() => {
                 let rest = &data[s..];
                 rest[rest.len().saturating_sub(65536)..].to_vec()
             }
@@ -135,9 +148,13 @@ impl Headers {
         };
     }
 
-    /// The SPS and PPS closed off by a delimiter, so data that starts mid-picture can't end up stuck to the PPS.
+    fn complete(&self) -> bool {
+        self.sets.iter().all(|set| !set.is_empty())
+    }
+
+    /// The parameter sets closed off by a delimiter, so data that starts mid-picture can't end up stuck to the last one.
     fn setup(&self) -> Vec<u8> {
-        [self.sps.as_deref().unwrap_or_default(), self.pps.as_deref().unwrap_or_default(), &ACCESS_UNIT_DELIMITER].concat()
+        [&self.sets.concat(), self.standard.delimiter()].concat()
     }
 }
 
@@ -147,6 +164,7 @@ struct Timed {
     backend: &'static str,
 }
 
+/// The decoder of a stream in H.264 or H.265: which one is `codec`'s to know.
 pub struct H264 {
     codec: Codec,
     headers: Headers,
@@ -316,10 +334,10 @@ enum Report {
     Stale,
 }
 
-/// Lets a decoder started beside the running one start where a decoder can: at a whole access unit with an IDR picture in it.
+/// Lets a decoder started beside the running one start where a decoder can: at a whole access unit with a key picture in it.
 struct Gate {
     waiting: bool,
-    /// The stream's SPS and PPS as the skipped units showed them, put in front of the first unit it lets through.
+    /// The stream's parameter sets as the skipped units showed them, put in front of the first unit it lets through.
     headers: Headers,
 }
 
@@ -328,7 +346,7 @@ impl Gate {
         if !self.waiting {
             return Some(std::borrow::Cow::Borrowed(unit));
         }
-        if !has_idr(unit) {
+        if !self.headers.standard.has_key(unit) {
             self.headers.remember(unit);
             return None;
         }
@@ -537,17 +555,20 @@ struct Trial {
 
 impl H264 {
     /// On the card when hardware is asked for, one opens and none failed this run; software otherwise.
-    pub fn new(hardware: bool, tap: Option<Arc<Tap>>) -> Result<H264, String> {
-        H264::opening(hardware, hardware_device, Codec::h264, tap)
+    pub fn new(standard: Standard, hardware: bool, tap: Option<Arc<Tap>>) -> Result<H264, String> {
+        // The packet steps read and rewrite H.264
+        let tap = tap.filter(|_| standard == Standard::H264);
+        H264::opening(standard, hardware, hardware_device, |hw| Codec::video(standard, hw), tap)
     }
 
     /// new, with how a computer finds its card decoder and opens a codec.
-    fn opening(hardware: bool, device: impl FnOnce() -> Option<Hw>, open: impl Fn(Option<Hw>) -> Result<Codec, String>, tap: Option<Arc<Tap>>) -> Result<H264, String> {
-        if hardware && hardware_failed() {
+    fn opening(standard: Standard, hardware: bool, device: impl FnOnce() -> Option<Hw>, open: impl Fn(Option<Hw>) -> Result<Codec, String>, tap: Option<Arc<Tap>>) -> Result<H264, String> {
+        let card_failed = failed(standard).load(Ordering::SeqCst);
+        if hardware && card_failed {
             log::info!("Decoding this stream in software: the graphics card failed earlier this run");
         }
         let policy = stream_policy();
-        let mut wanted = if hardware && !hardware_failed() { device() } else { None };
+        let mut wanted = if hardware && !card_failed { device() } else { None };
         // The card was too slow lately: software until the wait is over, and then the card again
         let mut retry_hw = None;
         if let Some(h) = wanted {
@@ -568,12 +589,12 @@ impl H264 {
         let codec = match opened {
             Some(Ok(c)) => c,
             Some(Err((h, why))) => {
-                HW_FAILED.store(true, Ordering::SeqCst);
+                failed(standard).store(true, Ordering::SeqCst);
                 log::warn!("Hardware decoding ({}) didn't start ({why}); decoding in software from now on", h.name());
                 open(None)?
             }
             None => {
-                if hardware && !hardware_failed() && retry_hw.is_none() {
+                if hardware && !card_failed && retry_hw.is_none() {
                     log::info!("Decoding this stream in software: no graphics card decoder here");
                 }
                 open(None)?
@@ -586,13 +607,13 @@ impl H264 {
     }
 
     fn with_codec(codec: Codec, tap: Option<Arc<Tap>>) -> H264 {
-        let codec_hw = codec.hw;
+        let (codec_hw, standard) = (codec.hw, codec.standard());
         count_live(codec.hw, 1);
         let steps = tap.as_ref().map(|t| t.open());
         let step_generation = steps.as_ref().map_or(0, Steps::generation);
         H264 {
             codec,
-            headers: Headers::default(),
+            headers: Headers::new(standard),
             tap,
             steps,
             step_generation,
@@ -662,7 +683,7 @@ impl H264 {
             }
         }
         // Joined the stream before its headers: nothing can decode that, so it says nothing about the card
-        let strict = self.codec.hw.is_some() && !self.hw_proven && self.headers.sps.is_some() && self.headers.pps.is_some();
+        let strict = self.codec.hw.is_some() && !self.hw_proven && self.headers.complete();
         #[cfg(test)]
         let result = if std::mem::take(&mut self.break_next) {
             Err("the driver failed after receiving setup".to_string())
@@ -697,7 +718,7 @@ impl H264 {
                 (fed.newest, fed.count)
             }
             Err(why) if self.codec.hw.is_none() => {
-                log::warn!("H.264 decoding failed ({why}); skipping this data");
+                log::warn!("{} decoding failed ({why}); skipping this data", self.headers.standard.name());
                 telescope_core::stats::note_drop(telescope_core::stats::DropReason::DecoderFailed, 1);
                 (None, 0)
             }
@@ -748,7 +769,7 @@ impl H264 {
             }
             return fed;
         }
-        HW_FAILED.store(true, Ordering::SeqCst);
+        failed(self.headers.standard).store(true, Ordering::SeqCst);
         log::warn!("Hardware decoding ({}) failed ({why}); decoding in software from now on", hw.name());
         self.swap_to_software(hw, data)
     }
@@ -790,10 +811,10 @@ impl H264 {
     /// Opens a decoder to run beside the one that has the stream (None: software).
     fn open_beside(&self, hw: Option<Hw>) -> Result<Codec, String> {
         #[cfg(not(test))]
-        let opened = Codec::h264(hw);
+        let opened = Codec::video(self.headers.standard, hw);
         // Tests: the pretend card is software opened as a card
         #[cfg(test)]
-        let opened = Codec::h264(None).and_then(|mut c| {
+        let opened = Codec::video(self.headers.standard, None).and_then(|mut c| {
             if hw.is_none() && self.no_software {
                 return Err("forced by the test".to_string());
             }
@@ -817,7 +838,7 @@ impl H264 {
             codec,
             steps,
             step_generation,
-            gate: Gate { waiting: true, headers: Headers::default() },
+            gate: Gate { waiting: true, headers: Headers::new(self.headers.standard) },
             crops: stamp::CropTags::default(),
             #[cfg(test)]
             hold: self.hold.clone(),
@@ -1010,7 +1031,7 @@ impl H264 {
                     log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node", hw.name());
                     return;
                 }
-                HW_FAILED.store(true, Ordering::SeqCst);
+                failed(self.headers.standard).store(true, Ordering::SeqCst);
                 self.retry_hw = None;
                 log::warn!("Hardware decoding ({}) didn't start again ({why}); decoding in software from now on", hw.name());
             }
@@ -1110,7 +1131,7 @@ impl H264 {
         match self.open_beside(Some(hw)).and_then(|codec| self.start_candidate(codec, Plan::Card(hw))) {
             Ok(()) => {}
             Err(why) => {
-                HW_FAILED.store(true, Ordering::SeqCst);
+                failed(self.headers.standard).store(true, Ordering::SeqCst);
                 self.retry_hw = None;
                 log::warn!("Hardware decoding ({}) didn't start again ({why}); decoding in software from now on", hw.name());
             }
@@ -1155,7 +1176,7 @@ impl H264 {
     }
 
     fn swap_to_software(&mut self, hw: Hw, data: &[u8]) -> (Option<Frame>, u32) {
-        let codec = match Codec::h264(None) {
+        let codec = match Codec::video(self.headers.standard, None) {
             #[cfg(test)]
             Ok(mut c) => {
                 (c.delays, c.refusals) = ((self.software.0, self.software.1), self.software.2);
@@ -1278,6 +1299,7 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
     let mut took = Duration::ZERO;
     let mut fault = None;
     let steps = steps.filter(|s| s.on());
+    let h264 = codec.standard() == Standard::H264;
     codec.parse(data, |codec, unit| {
         if fault.is_some() {
             return;
@@ -1291,7 +1313,7 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             None => std::borrow::Cow::Borrowed(unit),
         };
         let unit = &unit[..];
-        let (found, tag) = stamp::read(unit);
+        let (found, tag) = if h264 { stamp::read(unit) } else { Default::default() };
         let pts = found.and_then(Stamp::to_pts);
         crops.note(pts, tag);
         let units = match steps {
@@ -1299,7 +1321,7 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             None => vec![unit.to_vec()],
         };
         for mut u in units {
-            if codec.hw.is_some() {
+            if h264 && codec.hw.is_some() {
                 mark_constrained_baseline(&mut u);
             }
             units_in += 1;
@@ -1418,7 +1440,7 @@ pub(crate) mod tests {
     }
 
     fn software() -> H264 {
-        H264::new(false, None).unwrap()
+        H264::new(Standard::H264, false, None).unwrap()
     }
 
     #[test]
@@ -1458,10 +1480,10 @@ pub(crate) mod tests {
             for hardware in [false, true] {
                 for units in [&bare, &dressed] {
                     let ended: Vec<Vec<u8>> = units.iter().map(|unit| [&unit[..], &ACCESS_UNIT_DELIMITER].concat()).collect();
-                    let mut dec = H264::new(hardware, None).unwrap();
+                    let mut dec = H264::new(Standard::H264, hardware, None).unwrap();
                     let with = pictures_by_push(&mut dec, &ended, &values);
                     let on = dec.hw().map_or("software", Hw::name);
-                    let without = pictures_by_push(&mut H264::new(hardware, None).unwrap(), units, &values);
+                    let without = pictures_by_push(&mut H264::new(Standard::H264, hardware, None).unwrap(), units, &values);
                     eprintln!("{slices} slices on {on}, delimiter after: {with:?}");
                     eprintln!("{slices} slices on {on}, none after:      {without:?}");
                     assert_eq!(with, (0..values.len()).map(Some).collect::<Vec<_>>());
@@ -1531,7 +1553,7 @@ pub(crate) mod tests {
     fn sps_and_pps_are_remembered_across_split_chunks_without_keeping_frames() {
         let Some(packets) = testenc::h264(&[50, 60], 64, 48, 5) else { return };
         let data = packets.concat();
-        let mut h = Headers::default();
+        let mut h = Headers::new(Standard::H264);
         for c in data.chunks(3) {
             h.remember(c);
         }
@@ -1573,7 +1595,7 @@ pub(crate) mod tests {
     #[test]
     fn nothing_extra_runs_while_no_plugin_changes_packets() {
         let Some(packets) = testenc::h264(&[50; 8], 64, 48, 5) else { return };
-        let mut dec = H264::new(false, Some(Tap::new())).unwrap();
+        let mut dec = H264::new(Standard::H264, false, Some(Tap::new())).unwrap();
         let (frame, count) = dec.feed(&packets.concat());
         assert!(frame.is_some() && count == 8);
         assert!(!dec.steps.as_ref().unwrap().on());
@@ -1594,7 +1616,7 @@ pub(crate) mod tests {
                 if seen.len() == 3 { vec![u.to_vec(), u.to_vec()] } else { vec![u.to_vec()] }
             }))
         }));
-        let (_, count) = H264::new(false, Some(tap)).unwrap().feed(&packets.concat());
+        let (_, count) = H264::new(Standard::H264, false, Some(tap)).unwrap().feed(&packets.concat());
         let seen = seen.lock().unwrap();
         assert!(seen.len() == 6 && seen.iter().all(|u| u.starts_with(b"\x00\x00")));
         assert_eq!(count, 7);
@@ -1605,7 +1627,7 @@ pub(crate) mod tests {
         // SPS and PPS only at the start, as TCP sends them
         let Some(packets) = testenc::h264(&[50; 12], 64, 48, 100) else { return };
         let tap = Tap::new();
-        let mut dec = H264::new(false, Some(tap.clone())).unwrap();
+        let mut dec = H264::new(Standard::H264, false, Some(tap.clone())).unwrap();
         dec.feed(&packets[..6].concat());
         let units = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
         let u = units.clone();
@@ -1634,7 +1656,7 @@ pub(crate) mod tests {
                 if p_frame && n.fetch_add(1, Ordering::SeqCst) % 2 == 1 { vec![] } else { vec![u.to_vec()] }
             }))
         }));
-        let (_, count) = H264::new(false, Some(tap)).unwrap().feed(&packets.concat());
+        let (_, count) = H264::new(Standard::H264, false, Some(tap)).unwrap().feed(&packets.concat());
         assert!(count < 10);
     }
 
@@ -1646,24 +1668,29 @@ pub(crate) mod tests {
             m.fetch_add(1, Ordering::SeqCst);
             Box::new(FnStep(|u: &[u8]| vec![u.to_vec()]))
         }));
-        let _a = H264::new(false, Some(tap.clone())).unwrap();
-        let _b = H264::new(false, Some(tap)).unwrap();
+        let _a = H264::new(Standard::H264, false, Some(tap.clone())).unwrap();
+        let _b = H264::new(Standard::H264, false, Some(tap)).unwrap();
         assert_eq!(made.load(Ordering::SeqCst), 2);
     }
 
     /// HW_FAILED and the live count are one per run: tests that touch them take turns, and leave them as they found them.
     struct CardTest(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
 
+    fn reset_cards() {
+        HW_FAILED.store(false, Ordering::SeqCst);
+        HW_FAILED_H265.store(false, Ordering::SeqCst);
+    }
+
     fn card_test() -> CardTest {
         static TURN: Mutex<()> = Mutex::new(());
         let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-        HW_FAILED.store(false, Ordering::SeqCst);
+        reset_cards();
         CardTest(turn)
     }
 
     impl Drop for CardTest {
         fn drop(&mut self) {
-            HW_FAILED.store(false, Ordering::SeqCst);
+            reset_cards();
         }
     }
 
@@ -1683,7 +1710,7 @@ pub(crate) mod tests {
         let _turn = card_test();
         let card = pretend_hardware(None);
         // Hardware decoding switched off: the next connection asks for software, and the running decoder doesn't hear of it
-        let next = H264::new(false, None).unwrap();
+        let next = H264::new(Standard::H264, false, None).unwrap();
         assert!(next.hw().is_none() && card.hw() == Some(Hw::Cuda));
         assert!(status().backends.contains(&"cuda".to_string()));
         assert!(hardware_in_use());
@@ -1696,7 +1723,7 @@ pub(crate) mod tests {
         // On a machine with VA-API this decodes on the card; anywhere else it's software, and either way frames come
         let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
         let _turn = card_test();
-        let mut dec = H264::new(true, None).unwrap();
+        let mut dec = H264::new(Standard::H264, true, None).unwrap();
         let (frame, count) = dec.feed(&packets.concat());
         assert!(frame.is_some() && count >= 1, "on {:?}", dec.hw());
     }
@@ -1722,7 +1749,7 @@ pub(crate) mod tests {
         let (frame, count) = dec.feed(&packets.concat());
         assert!(frame.is_some() && count == 3, "{count}");
         // Not tried again this run, even on a computer that has a card that opens
-        let next = H264::opening(true, || Some(Hw::Cuda), |hw| {
+        let next = H264::opening(Standard::H264, true, || Some(Hw::Cuda), |hw| {
             let mut codec = Codec::h264(None)?;
             codec.hw = hw;
             Ok(codec)
@@ -1732,13 +1759,60 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn h265_gives_each_picture_on_its_own_push_on_every_card_decoder_and_in_software() {
+        let values = [20, 60, 100, 140, 180, 220, 40, 80];
+        let Some(packets) = testenc::greys(Standard::H265, &values, 320, 240, 4) else { return };
+        let _turn = card_test();
+        for hw in std::iter::once(None).chain(HW_TYPES.map(Some)) {
+            let Ok(codec) = Codec::video(Standard::H265, hw) else {
+                eprintln!("no {hw:?} here");
+                continue;
+            };
+            // A card without H.265 hands over to software, with the same pictures
+            let mut dec = H264::with_codec(codec, None);
+            assert_eq!(pictures_by_push(&mut dec, &packets, &values), (0..values.len()).map(Some).collect::<Vec<_>>(), "on {hw:?}");
+            eprintln!("H.265 opened on {hw:?}, ended on {:?}", dec.hw());
+        }
+    }
+
+    #[test]
+    fn a_card_without_h265_hands_over_with_no_picture_lost_and_keeps_h264() {
+        let values = [60, 90, 120, 150, 180];
+        let Some(packets) = testenc::greys(Standard::H265, &values, 320, 240, 100) else { return };
+        let _turn = card_test();
+        let mut codec = Codec::video(Standard::H265, None).unwrap();
+        (codec.hw, codec.refusals) = (Some(Hw::Cuda), 1);
+        let mut dec = H264::with_codec(codec, None);
+        assert_eq!(pictures_by_push(&mut dec, &packets, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
+        assert!(dec.hw().is_none() && failed(Standard::H265).load(Ordering::SeqCst) && !hardware_failed());
+    }
+
+    #[test]
+    fn h265_starts_beside_a_running_decoder_at_a_key_picture_with_its_parameter_sets() {
+        let values = [60, 90, 120, 150, 180, 210];
+        let Some(packets) = testenc::greys(Standard::H265, &values, 320, 240, 4) else { return };
+        // The second key picture without its own parameter sets, which the stream sent at its start only
+        let at = Standard::H265.kind(packets[4][4]);
+        assert_eq!(at, 32, "a parameter set comes first");
+        let bare = packets[4].windows(4).position(|w| w[..3] == [0, 0, 1] && (16..=21).contains(&Standard::H265.kind(w[3]))).unwrap();
+        let mut gate = Gate { waiting: true, headers: Headers::new(Standard::H265) };
+        // Setup as a decoder beside another gets it, then a picture that needs others
+        assert!(gate.admit(&[&packets[0][..bare], Standard::H265.delimiter()].concat()).is_none());
+        assert!(gate.admit(&packets[1]).is_none());
+        let first = gate.admit(&packets[4][bare..]).expect("a key picture").into_owned();
+        let mut dec = H264::new(Standard::H265, false, None).unwrap();
+        assert!((mean(&dec.feed(&first).0.expect("its picture")) - luma(180)).abs() <= 8.0);
+        assert!((mean(&dec.feed(&packets[5]).0.expect("the next one")) - luma(210)).abs() <= 8.0);
+    }
+
+    #[test]
     fn no_graphics_card_decoder_means_software() {
         let Some(packets) = testenc::h264(&[90], 64, 48, 5) else { return };
         let _turn = card_test();
         let tried = Arc::new(AtomicUsize::new(0));
         let t = tried.clone();
         // The computer says it has one, and it doesn't open
-        let mut dec = H264::opening(true, || Some(Hw::Cuda), move |hw| {
+        let mut dec = H264::opening(Standard::H264, true, || Some(Hw::Cuda), move |hw| {
             if hw.is_some() {
                 t.fetch_add(1, Ordering::SeqCst);
                 return Err("no card here".into());
@@ -1753,7 +1827,7 @@ pub(crate) mod tests {
     #[test]
     fn a_computer_without_a_card_decoder_isnt_a_card_that_failed() {
         let _turn = card_test();
-        let dec = H264::opening(true, || None, Codec::h264, None).unwrap();
+        let dec = H264::opening(Standard::H264, true, || None, Codec::h264, None).unwrap();
         assert!(dec.hw().is_none() && !hardware_failed());
     }
 
@@ -1826,7 +1900,7 @@ pub(crate) mod tests {
         let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 320, 240, 5) else { return };
         for kind in [Forced::Copy, Forced::Empty, Forced::Blank, Forced::Silent, Forced::Reject, Forced::Broken] {
             let _turn = card_test();
-            let mut dec = H264::new(true, None).unwrap();
+            let mut dec = H264::new(Standard::H264, true, None).unwrap();
             if dec.hw().is_none() {
                 return eprintln!("no graphics card decoder; skipped");
             }
@@ -1851,7 +1925,7 @@ pub(crate) mod tests {
         let _turn = card_test();
         for hardware in [false, true] {
             for group in [1usize, 3, 4, 7] {
-                let mut new = H264::new(hardware, None).unwrap();
+                let mut new = H264::new(Standard::H264, hardware, None).unwrap();
                 if hardware && new.hw().is_none() {
                     eprintln!("no graphics card decoder; skipped");
                     continue;
@@ -1878,11 +1952,11 @@ pub(crate) mod tests {
     fn a_real_card_gives_the_same_picture_as_software() {
         let Some(packets) = testenc::h264(&[40, 90, 140, 200], 320, 240, 5) else { return };
         let _turn = card_test();
-        let mut card = H264::new(true, None).unwrap();
+        let mut card = H264::new(Standard::H264, true, None).unwrap();
         if card.hw().is_none() {
             return eprintln!("no graphics card decoder; skipped");
         }
-        let mut soft = H264::new(false, None).unwrap();
+        let mut soft = H264::new(Standard::H264, false, None).unwrap();
         for p in &packets {
             let (a, b) = (card.feed(p).0.unwrap(), soft.feed(p).0.unwrap());
             let worst = a.data.iter().zip(b.data.iter()).map(|(x, y)| (*x as i32 - *y as i32).abs()).max().unwrap();
@@ -1895,7 +1969,7 @@ pub(crate) mod tests {
     fn a_plain_baseline_stream_decodes_on_the_card() {
         let Some(mut packets) = testenc::h264_moving(8, 320, 240, 5, "baseline") else { return };
         let _turn = card_test();
-        let mut card = H264::new(true, None).unwrap();
+        let mut card = H264::new(Standard::H264, true, None).unwrap();
         if card.hw().is_none() {
             return eprintln!("no graphics card decoder; skipped");
         }
@@ -1910,7 +1984,7 @@ pub(crate) mod tests {
         }
         let mut pictures = 0;
         for p in &packets {
-            pictures += card.feed(&[&p[..], &ACCESS_UNIT_DELIMITER].concat()).1;
+            pictures += card.feed(&[&p[..], &telescope_core::media::ACCESS_UNIT_DELIMITER].concat()).1;
         }
         assert!(pictures >= 1 && card.hw().is_some(), "{pictures} pictures, on {:?}", card.hw());
     }
@@ -2330,9 +2404,9 @@ pub(crate) mod tests {
         assert!(!lost && !kept);
         // A decoder made for the stream again (after a reconnect) finds what the stream learned
         let _counting = telescope_core::stats::bind(&a);
-        assert!(Arc::ptr_eq(&H264::new(false, None).unwrap().policy, &pa));
+        assert!(Arc::ptr_eq(&H264::new(Standard::H264, false, None).unwrap().policy, &pa));
         drop(_counting);
-        let unbound = H264::new(false, None).unwrap();
+        let unbound = H264::new(Standard::H264, false, None).unwrap();
         assert!(!Arc::ptr_eq(&unbound.policy, &pa) && !Arc::ptr_eq(&unbound.policy, &pb));
     }
 
@@ -2342,7 +2416,7 @@ pub(crate) mod tests {
         let hub = telescope_core::stats::Hub::new();
         let stream = hub.register("phone", 7);
         let _counting = telescope_core::stats::bind(&stream);
-        let dec = H264::new(false, None).unwrap();
+        let dec = H264::new(Standard::H264, false, None).unwrap();
         assert!(!hardware_slow());
         dec.policy.lock().unwrap().cooldown.fell(slow::now());
         assert!(hardware_slow());
@@ -2429,15 +2503,15 @@ pub(crate) mod tests {
             }))
         }));
         let stream = packets.concat();
-        let mut running = H264::new(false, Some(tap.clone())).unwrap();
+        let mut running = H264::new(Standard::H264, false, Some(tap.clone())).unwrap();
         assert!(running.feed(&stream).1 > 0);
-        let mut new = H264::new(false, Some(tap)).unwrap();
+        let mut new = H264::new(Standard::H264, false, Some(tap)).unwrap();
         running.feed(&stream);
         assert!(new.feed(&stream).1 > 0);
     }
 
     fn rig() -> Rig {
-        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::default() }, crops: stamp::CropTags::default(), hold: None }
+        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::new(Standard::H264) }, crops: stamp::CropTags::default(), hold: None }
     }
 
     fn named(report: &Report) -> &'static str {
@@ -3013,7 +3087,7 @@ pub(crate) mod tests {
     fn a_card_decoder_gives_each_frame_its_time_too() {
         let Some(packets) = testenc::h264(&GREYS, 320, 240, 5) else { return };
         let _turn = card_test();
-        let mut card = H264::new(true, None).unwrap();
+        let mut card = H264::new(Standard::H264, true, None).unwrap();
         if card.hw().is_none() {
             return eprintln!("no graphics card decoder; skipped");
         }
@@ -3038,7 +3112,7 @@ mod bench {
     fn decode_speed() {
         let Some(packets) = testenc::h264(&(0..120).map(|i| (i * 2) as u8).collect::<Vec<_>>(), 1920, 1080, 30) else { return };
         for hardware in [false, true] {
-            let mut dec = H264::new(hardware, None).unwrap();
+            let mut dec = H264::new(Standard::H264, hardware, None).unwrap();
             let start = Instant::now();
             let mut last = None;
             let frames: u32 = packets.iter().map(|p| {
@@ -3073,7 +3147,7 @@ mod bench {
         for name in ["p1080.h264", "p4k.h264"] {
             let Some(packets) = packets(name) else { continue };
             for hardware in [false, true, false, true] {
-                let mut dec = H264::new(hardware, None).unwrap();
+                let mut dec = H264::new(Standard::H264, hardware, None).unwrap();
                 let (cpu, began) = (cpu_seconds(), Instant::now());
                 let frames: u32 = packets.iter().map(|p| dec.feed(p).1).sum();
                 let (wall, cpu) = (began.elapsed().as_secs_f64(), cpu_seconds() - cpu);
@@ -3096,7 +3170,7 @@ mod bench {
                     let mut best = f64::MAX;
                     let (mut hash, mut backend, mut finished) = (0, None, 0);
                     for _ in 0..3 {
-                        let mut dec = H264::new(hardware, None).unwrap();
+                        let mut dec = H264::new(Standard::H264, hardware, None).unwrap();
                         let (mut newest, mut times) = (Vec::new(), Vec::new());
                         finished = 0;
                         for chunk in packets.chunks(group) {

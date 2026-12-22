@@ -1,10 +1,10 @@
-//! Test streams made with this FFmpeg's encoders: H.264 framed like the phone sends it, and JPEGs.
+//! Test streams made with this FFmpeg's encoders: H.264 and H.265 framed like the phone sends it, and JPEGs.
 
 use ffmpeg_sys_next as ff;
 use std::ffi::CString;
 use std::ptr;
+use telescope_core::h264::Standard;
 use telescope_core::media::ACCESS_UNIT_DELIMITER;
-
 
 /// Encodes flat frames (Y as each value is, every U and V the same) with the given pixel format and options.
 fn encode(name: &str, values: &[u8], chroma: (u8, u8), w: u32, h: u32, fmt: ff::AVPixelFormat, opts: &[(&str, &str)]) -> Option<Vec<Vec<u8>>> {
@@ -82,15 +82,37 @@ fn encode_with_pts(name: &str, count: usize, w: u32, h: u32, fmt: ff::AVPixelFor
     }
 }
 
+/// The encoder for a standard and what it needs to send low-delay Annex B with parameter sets at each keyframe.
+fn low_delay(standard: Standard) -> (&'static str, Vec<(&'static str, &'static str)>) {
+    let mut opts = vec![("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast")];
+    match standard {
+        Standard::H264 => ("libx264", opts),
+        Standard::H265 => {
+            opts.push(("x265-params", "log-level=none:repeat-headers=1"));
+            ("libx265", opts)
+        }
+    }
+}
+
+/// The packets with a delimiter after each, as a feed gives them.
+fn ended(standard: Standard, packets: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    packets.into_iter().map(|p| [&p, standard.delimiter()].concat()).collect()
+}
+
 /// Annex-B H.264 of flat grey frames, one packet per value, framed like the phone sends them: no B-frames, and a
 /// delimiter after each packet. gop: frames between keyframes.
 pub fn h264(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    greys(Standard::H264, values, w, h, gop)
+}
+
+/// h264() in either standard. None without its encoder.
+pub fn greys(standard: Standard, values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
     let g = gop.to_string();
     // As BGR greys turn into YUV: the limited range
     let limited: Vec<u8> = values.iter().map(|&v| (16.0 + v as f64 * 219.0 / 255.0).round() as u8).collect();
-    let packets = encode("libx264", &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                         &[("tune", "zerolatency"), ("g", &g), ("bf", "0"), ("preset", "ultrafast")])?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    let (name, opts) = low_delay(standard);
+    let packets = encode(name, &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("g", &g)]].concat())?;
+    Some(ended(standard, packets))
 }
 
 /// Greys as bare access units, with no delimiter, each picture cut into `slices` slices. None without libx264.
@@ -173,12 +195,17 @@ pub fn jpeg_422(value: u8, w: u32, h: u32) -> Vec<u8> {
     encode("mjpeg", &[value], (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUVJ422P, &[]).and_then(|mut p| p.pop()).expect("FFmpeg always has its MJPEG encoder")
 }
 
-/// One flat H.264 picture with these Y, U and V values as they are in the stream, saying in its headers what matrix
+/// One flat picture with these Y, U and V values as they are in the stream, saying in its headers what matrix
 /// ("bt709") and range ("tv" or "pc") they are in. Framed as h264() is.
+pub fn flat_yuv(standard: Standard, (y, u, v): (u8, u8, u8), w: u32, h: u32, matrix: &str, range: &str) -> Option<Vec<Vec<u8>>> {
+    let (name, opts) = low_delay(standard);
+    let packets = encode(name, &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", matrix), ("color_range", range)]].concat())?;
+    Some(ended(standard, packets))
+}
+
+/// flat_yuv() in H.264.
 pub fn h264_yuv(y: u8, u: u8, v: u8, w: u32, h: u32, matrix: &str, range: &str) -> Option<Vec<Vec<u8>>> {
-    let packets = encode("libx264", &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                         &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", matrix), ("color_range", range)])?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    flat_yuv(Standard::H264, (y, u, v), w, h, matrix, range)
 }
 
 /// A JPEG of a flat colour with these full-range Y, U and V values.
@@ -209,6 +236,11 @@ pub fn h264_noisy(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>
 
 /// H.264 saying it is BT.709 in the limited range, as an HD phone stream does, of noisy colours that change every frame, framed as h264() is.
 pub fn h264_hd(count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+    hd(Standard::H264, count, w, h)
+}
+
+/// h264_hd() in either standard.
+pub fn hd(standard: Standard, count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
     let plane = |i: usize, plane: usize, pw: usize, ph: usize| -> Vec<u8> {
         let i = i as u32;
         let base = [40 + i * 7 % 150, 80 + i * 5 % 90, 170 - i * 3 % 90][plane];
@@ -218,9 +250,9 @@ pub fn h264_hd(count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
             (base + (seed >> 24) % 48) as u8
         }).collect()
     };
-    let packets = encode_with("libx264", count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                              &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", "bt709"), ("color_range", "tv")], &plane)?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    let (name, opts) = low_delay(standard);
+    let packets = encode_with(name, count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", "bt709"), ("color_range", "tv")]].concat(), &plane)?;
+    Some(ended(standard, packets))
 }
 
 /// H.264 packets (no delimiters) of a grey square moving right over a picture that changes completely every 6 frames, the

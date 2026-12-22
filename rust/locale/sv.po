@@ -2346,8 +2346,8 @@ msgstr "Gå tillbaka till en kamera. Använd Lägg till kamera för att ställa 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam://localhost:7790). Videokodeken måste vara H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Gå till nästa rad."
@@ -4466,8 +4466,8 @@ msgstr "Koppla in iPhonen. Om den redan är inkopplad, kontrollera att iTunes el
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Koppla in iPhonen. Om den redan är inkopplad, kontrollera att usbmuxd är installerat."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "Koppla in iPhonen. Skapa en Mobcam-ström i Moblin med URL:en mobcam://localhost:7790, ställ in videokodeken till H.264/AVC och tryck på Gå Live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Koppla in med USB-felsökning på, eller klicka på Tillbaka och välj Telescope-appen via USB."
@@ -5279,11 +5279,11 @@ msgstr "Välj APK"
 msgid "Select device"
 msgstr "Välj enhet"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "Skicka H.264 som caller, utan lösenfras."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "Skicka H.264 från appen till den här datorn."
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Skicka ett test"
@@ -5984,8 +5984,8 @@ msgstr "Starta en ström för att se dess siffror."
 msgid "Start again to continue streaming."
 msgstr "Starta igen för att fortsätta strömma."
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "Starta en H.264-ström och ange dess adress."
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "Starta och stoppa automatiskt"
@@ -6744,8 +6744,8 @@ msgstr ""
 "Vill du öppna loggen?"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope läser H.264 här, 8-bitars. Appen skickar {codec}. Byt till H.264 i appens inställningar."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope avvisade begäran eftersom den inte kom från den här användarens Telescope-kommando."
@@ -7278,11 +7278,11 @@ msgstr "Telefonen mäter på punkten du valde för hand."
 msgid "The phone needs Android 12 or newer"
 msgstr "Telefonen behöver Android 12 eller nyare"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonen måste skicka H.264 i standardfärg. Stäng av HEVC, HDR och Log i LensLink."
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "Telefonen behöver skicka H.264. Ställ in videokodeken till H.264/AVC i Moblin."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -10525,6 +10525,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Gå tillbaka till den äldre Python-versionen av Telescope"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam://localhost:7790). Videokodeken måste vara H.264/AVC."
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Tryck på Go live i Moblin med Mobcam-strömmen"
 
@@ -11278,6 +11281,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Spelar upp varje bildrutas rörelse så här många extra gånger"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Koppla in iPhonen. Skapa en Mobcam-ström i Moblin med URL:en mobcam://localhost:7790, ställ in videokodeken till H.264/AVC och tryck på Gå Live."
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "Koppla in iPhonen. Skapa en Mobcam-ström i Moblin, ställ in videokodeken på H.264/AVC och tryck på Go live."
 
@@ -11437,6 +11443,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "Skicka H.264 som caller, utan lösenfras."
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "Skicka H.264 från appen till den här datorn."
+
 #~ msgid "Send notes"
 #~ msgstr "Skicka anteckningar"
 
@@ -11549,6 +11561,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "Börja om med de aktiva strömmarna ordnade så här"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "Starta en H.264-ström och ange dess adress."
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "Starta och stoppa av sig själv"
@@ -11787,6 +11802,10 @@ msgstr "∞"
 #~ msgstr "Telescope behöver slå på sin virtuella kamera först. Du behöver ange ditt lösenord."
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope läser H.264 här, 8-bitars. Appen skickar {codec}. Byt till H.264 i appens inställningar."
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope startar om som version {version}, den senaste Python-versionen. Dina inställningar och parkopplade telefoner följer med, och en kopia av dina nuvarande inställningar sparas först i {folder}."
 
@@ -11971,6 +11990,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Telefontillverkarens egna lägen Natt, HDR och Bokeh pausar videon under tagningen"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "Telefonen behöver skicka H.264. Ställ in videokodeken till H.264/AVC i Moblin."
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."

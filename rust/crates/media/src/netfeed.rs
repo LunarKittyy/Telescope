@@ -1,4 +1,4 @@
-//! Network streams (RTSP, SRT, RTMP) read through libavformat as H.264 access units in Annex B, with the first sound track that
+//! Network streams (RTSP, SRT, RTMP) read through libavformat as H.264 or H.265 access units in Annex B, with the first sound track that
 //! can be played going to a `SoundSink`. The other tracks are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use telescope_core::audio::SoundSink;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
-use telescope_core::h264::{self, Config, Converter, Refusal};
-use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
+use telescope_core::h264::{self, Config, Converter, Refusal, Standard};
+use telescope_core::media::{Codec, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
 use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
@@ -667,7 +667,13 @@ unsafe fn stated_rate(st: *mut ff::AVStream) -> Option<f64> {
     per_second((*(*st).codecpar).framerate).or_else(|| per_second((*st).avg_frame_rate))
 }
 
-/// The first video track, checked: H.264 in 8 bits, a size that is allowed and a configuration that makes sense.
+// Takes the format as C's int, since a newer FFmpeg may have one the bindings' enum lacks
+unsafe extern "C" {
+    #[link_name = "av_pix_fmt_desc_get"]
+    fn pixel_layout(format: c_int) -> *const ff::AVPixFmtDescriptor;
+}
+
+/// The first video track, checked: H.264 or H.265 in 8 bits, a size that is allowed and a configuration that makes sense.
 unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Result<(c_int, Converter), NetworkError> {
     let mut found = None;
     for index in 0..(*ctx).nb_streams as usize {
@@ -680,11 +686,15 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     let Some((index, par)) = found else {
         return Err(NetworkError::Failed("the stream has no video".into()));
     };
-    if (*par).codec_id != ff::AVCodecID::AV_CODEC_ID_H264 {
-        return Err(NetworkError::Unsupported(codec_name((*par).codec_id)));
-    }
-    if (*par).bits_per_raw_sample > 8 {
-        return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
+    let standard = match (*par).codec_id {
+        ff::AVCodecID::AV_CODEC_ID_H264 => Standard::H264,
+        ff::AVCodecID::AV_CODEC_ID_HEVC => Standard::H265,
+        other => return Err(NetworkError::Unsupported(codec_name(other))),
+    };
+    // What probing saw, for streams whose parameter sets only come with the pictures (SRT)
+    let layout = pixel_layout((*par).format);
+    if let Some(layout) = layout.as_ref() {
+        standard.check_colour(layout.comp[0].depth.max(0) as u32, layout.log2_chroma_w == 1 && layout.log2_chroma_h == 1).map_err(|why| refused(notes, &why))?;
     }
     let (width, height) = (u64::try_from((*par).width).unwrap_or(0), u64::try_from((*par).height).unwrap_or(0));
     h264::check_size(width, height).map_err(|why| refused(notes, &why))?;
@@ -693,14 +703,16 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     } else {
         std::slice::from_raw_parts((*par).extradata, (*par).extradata_size as usize)
     };
-    let config = Config::from_extradata(extra).map_err(|why| refused(notes, &why))?;
+    let config = Config::from_extradata(standard, extra).map_err(|why| refused(notes, &why))?;
     Ok((index, Converter::new(config)))
 }
 
 /// What a refused picture is reported as; one that is too large is also left on the notes for the card.
 fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
-    if let Refusal::TooLarge { width, height } = why {
-        notes.too_large(*width, *height);
+    match why {
+        Refusal::TooLarge { width, height } => notes.too_large(*width, *height),
+        Refusal::Unsupported(what) => return NetworkError::Unsupported(what.clone()),
+        Refusal::Bad(_) => {}
     }
     NetworkError::Failed(why.to_string())
 }
@@ -774,11 +786,11 @@ impl NetFeed {
                 return Err(FeedEnd::Error(format!("network stream: a packet of {} bytes is too big", read.size)));
             }
             if read.extradata_size > MAX_EXTRADATA {
-                return Err(FeedEnd::Error("network stream: the new H.264 configuration is too big".into()));
+                return Err(FeedEnd::Error("network stream: the new configuration is too big".into()));
             }
             // The sender changed its parameter sets (RTMP's sequence header sent again): what follows is read by the new ones
             if let Some(extra) = read.extradata {
-                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&why))?;
+                let config = Config::from_extradata(self.converter.config().standard(), &extra).map_err(|why| self.refuse(&why))?;
                 self.converter.set_config(config);
                 self.lose_sync();
             }
@@ -841,7 +853,11 @@ impl VideoFeed for NetFeed {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::has_idr(data)
+        self.converter.can_start_at(data)
+    }
+
+    fn codec(&self) -> Codec {
+        self.converter.config().standard().codec()
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {

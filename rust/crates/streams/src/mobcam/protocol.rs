@@ -3,6 +3,7 @@
 
 use crate::socket::DeadlineSocket;
 use std::time::{Duration, Instant};
+use telescope_core::h264::Standard;
 use telescope_core::json;
 use telescope_core::names::clean_name;
 
@@ -24,8 +25,8 @@ pub(super) const CLIENT_HELLO: [u8; 6] = [HELLO, 0, 0, 0, 1, VERSION];
 pub(super) enum Message {
     /// The app's version, for the log. Its JSON has the phone's name too, which stays out.
     Hello(String),
-    /// `record` is the avcC or hvcC box's contents.
-    Config { h264: bool, width: u16, height: u16, record: Vec<u8> },
+    /// `standard` is None for a codec Telescope doesn't know; `record` is the avcC or hvcC box's contents.
+    Config { standard: Option<Standard>, width: u16, height: u16, record: Vec<u8> },
     /// `captured_ns` is on the phone's clock.
     Video { data: Vec<u8>, keyframe: bool, captured_ns: u64, arrived_ns: u64 },
     /// Audio, and types this version doesn't list.
@@ -82,5 +83,6 @@ fn device_hello(payload: &[u8]) -> Result<Message, String> {
 fn video_config(payload: &[u8]) -> Result<Message, String> {
     let ([codec, w0, w1, h0, h1], rest) = payload.split_first_chunk::<5>().map(|(head, rest)| (*head, rest)).ok_or("video config is too short")?;
     let record = counted(rest).ok_or("invalid video config length")?;
-    Ok(Message::Config { h264: codec == 0, width: u16::from_be_bytes([w0, w1]), height: u16::from_be_bytes([h0, h1]), record: record.to_vec() })
+    let standard = [Standard::H264, Standard::H265].get(usize::from(codec)).copied();
+    Ok(Message::Config { standard, width: u16::from_be_bytes([w0, w1]), height: u16::from_be_bytes([h0, h1]), record: record.to_vec() })
 }

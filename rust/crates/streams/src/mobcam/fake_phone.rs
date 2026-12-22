@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-/// Encoded pictures of one size, and the avcC record that goes with them.
+/// Encoded pictures of one size, and the avcC or hvcC record that goes with them.
 #[derive(Clone)]
 pub(super) struct Video {
     pub size: (u16, u16),
+    codec: u8,
     record: Vec<u8>,
     /// Access units with four-byte lengths and no parameter sets, and whether each is a keyframe.
     frames: Vec<(Vec<u8>, bool)>,
@@ -45,8 +46,44 @@ impl Video {
         record.push(1);
         record.extend_from_slice(&u16::try_from(pps.len()).unwrap().to_be_bytes());
         record.extend_from_slice(&pps);
-        Some(Self { size: (width, height), record, frames })
+        Some(Self { size: (width, height), codec: 0, record, frames })
     }
+
+    /// The same in H.265.
+    pub(super) fn encode_h265(width: u16, height: u16) -> Option<Self> {
+        let greys: Vec<u8> = (0..30).map(|n| 60 + n * 5).collect();
+        let packets = telescope_media::test_h265(&greys, width.into(), height.into(), 10)?;
+        let mut sets = std::collections::BTreeMap::new();
+        let frames = packets.iter().map(|packet| {
+            let (mut unit, mut keyframe) = (Vec::new(), false);
+            for nal in nals(packet) {
+                match nal[0] >> 1 {
+                    kind @ 32..=34 => {
+                        sets.insert(kind, nal.to_vec());
+                    }
+                    kind => {
+                        keyframe |= (16..=21).contains(&kind);
+                        unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
+                        unit.extend_from_slice(nal);
+                    }
+                }
+            }
+            (unit, keyframe)
+        }).collect();
+        Some(Self { size: (width, height), codec: 1, record: hvcc(&sets.into_iter().collect::<Vec<_>>()), frames })
+    }
+}
+
+/// An hvcC record with one array for each parameter set.
+fn hvcc(sets: &[(u8, Vec<u8>)]) -> Vec<u8> {
+    let mut record = vec![0; 23];
+    (record[0], record[21], record[22]) = (1, 3, sets.len() as u8);
+    for (kind, set) in sets {
+        record.extend_from_slice(&[0x80 | kind, 0, 1]);
+        record.extend_from_slice(&u16::try_from(set.len()).unwrap().to_be_bytes());
+        record.extend_from_slice(set);
+    }
+    record
 }
 
 fn nals(data: &[u8]) -> Vec<&[u8]> {
@@ -59,6 +96,9 @@ fn nals(data: &[u8]) -> Vec<&[u8]> {
         &data[at + 3..end]
     }).collect()
 }
+
+/// An hvcC record with the sequence parameter set of a 10-bit stream.
+pub(super) const TEN_BITS: &[u8] = &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 161, 0, 1, 0, 43, 66, 1, 1, 2, 32, 0, 0, 3, 0, 144, 0, 0, 3, 0, 0, 3, 0, 93, 160, 2, 128, 128, 45, 19, 101, 149, 149, 41, 48, 188, 5, 160, 32, 0, 0, 3, 0, 32, 0, 0, 3, 3, 193];
 
 pub(super) fn message(kind: u8, payload: &[u8]) -> Vec<u8> {
     let mut bytes = vec![kind];
@@ -169,7 +209,7 @@ fn stream(mut socket: TcpStream, video: &Mutex<Video>, stopped: &AtomicBool) -> 
             let video = video.lock().unwrap();
             if video.record != sent_record {
                 sent_record.clone_from(&video.record);
-                bytes = config(0, video.size, &video.record);
+                bytes = config(video.codec, video.size, &video.record);
                 bytes.extend(audio());
             }
             let (unit, keyframe) = &video.frames[usize::try_from(number).unwrap() % video.frames.len()];

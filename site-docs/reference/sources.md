@@ -161,6 +161,10 @@ Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/mobl
 
 Moblin has to be open on the screen, since iOS stops an app that goes to the background. The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream), which needs a separate SRT or RTMP stream in Moblin. The Mobcam stream doesn't work there. To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
+{% <upcoming version="5.5.0"> %}
+H.265 works too. Leave **Codec** the way Moblin sets it. 10-bit video doesn't work.
+{% </upcoming> %}
+
 ## Network stream {#network-stream}
 
 For video that an app or IP camera sends over the network by RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
@@ -186,6 +190,10 @@ The **Change address** button next to a network stream in the **Sources**{{ <but
 
 {% <upcoming version="5.5.0"> %}
 Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
+{% </upcoming> %}
+
+{% <upcoming version="5.5.0"> %}
+RTSP, SRT and RTMP streams can be H.264 or H.265, both 8-bit. For 10-bit or HDR video, switch the app or camera to 8-bit. The graphics card decodes H.265 if it can and the processor does it otherwise, which takes more work at 4K.
 {% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}

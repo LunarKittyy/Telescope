@@ -372,6 +372,7 @@ fn modifier_supported(hal: &wgpu::hal::vulkan::Device, plane: &Plane) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::h264::Standard;
     use crate::ffmpeg::{Codec, Hw};
     use crate::gpu::Gpu;
     use crate::testenc;
@@ -478,25 +479,27 @@ mod tests {
     #[test]
     fn an_imported_vaapi_picture_matches_the_transfer_path() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
-        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
-        codec.surfaces(true);
-        for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc")] {
-            let Some(packets) = testenc::h264_yuv(y, u, v, 256, 144, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
-            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
-            assert!(frame.data.is_empty(), "decode downloaded pixels before a RAM reader");
-            let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
-            let mut imported = gpu.lift_with(&frame, true).unwrap();
-            assert!(imported.was_imported(), "VA-API device exists but DMA-BUF import fell back: {}", !surface.stream.enabled());
-            let imported_pixels = gpu.land(&mut imported).unwrap();
-            gpu.put_down(imported);
-            assert!(surface.ram.get().is_none(), "import used the transfer path");
-            let transfer = frame.materialise();
-            assert_eq!(frame.materialise().data, transfer.data, "the RAM landing is cached");
-            let mut uploaded = gpu.lift_with(&transfer, true).unwrap();
-            let transferred_pixels = gpu.land(&mut uploaded).unwrap();
-            gpu.put_down(uploaded);
-            let worst = imported_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-            assert_eq!(worst, 0, "{matrix}/{range}: imported and transferred pixels differ by {worst} levels");
+        for standard in [Standard::H264, Standard::H265] {
+            let Ok(mut codec) = Codec::video(standard, Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+            codec.surfaces(true);
+            for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc")] {
+                let Some(packets) = testenc::flat_yuv(standard, (y, u, v), 256, 144, matrix, range) else { return eprintln!("no {standard:?} encoder; skipped") };
+                let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+                assert!(frame.data.is_empty(), "decode downloaded pixels before a RAM reader");
+                let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
+                let mut imported = gpu.lift_with(&frame, true).unwrap();
+                assert!(imported.was_imported(), "VA-API device exists but DMA-BUF import fell back: {}", !surface.stream.enabled());
+                let imported_pixels = gpu.land(&mut imported).unwrap();
+                gpu.put_down(imported);
+                assert!(surface.ram.get().is_none(), "import used the transfer path");
+                let transfer = frame.materialise();
+                assert_eq!(frame.materialise().data, transfer.data, "the RAM landing is cached");
+                let mut uploaded = gpu.lift_with(&transfer, true).unwrap();
+                let transferred_pixels = gpu.land(&mut uploaded).unwrap();
+                gpu.put_down(uploaded);
+                let worst = imported_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+                assert_eq!(worst, 0, "{standard:?} {matrix}/{range}: imported and transferred pixels differ by {worst} levels");
+            }
         }
     }
 
@@ -537,7 +540,7 @@ mod tests {
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let Ok(mut decoder) = crate::h264::H264::new(true, None) else { return eprintln!("no decoder; skipped") };
+        let Ok(mut decoder) = crate::h264::H264::new(telescope_core::h264::Standard::H264, true, None) else { return eprintln!("no decoder; skipped") };
         if decoder.hw().is_none() {
             return eprintln!("no VA-API device; skipped");
         }
@@ -671,7 +674,7 @@ mod tests {
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let Ok(mut decoder) = crate::h264::H264::new(true, None) else { return eprintln!("no decoder; skipped") };
+        let Ok(mut decoder) = crate::h264::H264::new(telescope_core::h264::Standard::H264, true, None) else { return eprintln!("no decoder; skipped") };
         if decoder.hw().is_none() {
             return eprintln!("no VA-API device; skipped");
         }
@@ -696,7 +699,7 @@ mod tests {
     #[test]
     fn a_decoder_opened_for_a_stream_with_no_card_step_keeps_its_small_pool_and_never_leaves_pictures_on_the_card() {
         use telescope_core::media::{Decoder, Packet};
-        let Ok(mut decoder) = crate::h264::H264::new(true, None) else { return eprintln!("no decoder; skipped") };
+        let Ok(mut decoder) = crate::h264::H264::new(telescope_core::h264::Standard::H264, true, None) else { return eprintln!("no decoder; skipped") };
         if decoder.hw().is_none() {
             return eprintln!("no VA-API device; skipped");
         }

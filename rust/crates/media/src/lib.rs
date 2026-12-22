@@ -85,6 +85,18 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     }
 }
 
+/// test_h264 without noise, in H.265.
+#[doc(hidden)]
+pub fn test_h265(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    #[cfg(ffmpeg)]
+    return testenc::greys(telescope_core::h264::Standard::H265, values, w, h, gop);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (values, w, h, gop);
+        None
+    }
+}
+
 /// Opus packets of a 20 ms mono tone, made with this build's encoder for tests in other crates (None where it has none).
 #[doc(hidden)]
 pub fn test_opus_tone(packets: usize, peak: f64) -> Option<Vec<Vec<u8>>> {
@@ -157,8 +169,10 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
     if ffmpeg {
         // Only our own taps hand out steps; someone else's PacketTap can't be fed from here
         let tap = arc_tap(&tap);
+        use telescope_core::h264::Standard;
         match codec {
-            Codec::H264 => return Ok(Box::new(h264::H264::new(options.hardware, tap)?)),
+            Codec::H264 => return Ok(Box::new(h264::H264::new(Standard::H264, options.hardware, tap)?)),
+            Codec::H265 => return Ok(Box::new(h264::H264::new(Standard::H265, options.hardware, tap)?)),
             Codec::Mjpeg => return Ok(Box::new(mjpeg::Mjpeg::new()?)),
             Codec::Vp8 => return Ok(Box::new(vp8::Vp8::new()?)),
             _ => {}

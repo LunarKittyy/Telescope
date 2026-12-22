@@ -2344,8 +2344,8 @@ msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려�
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790). 비디오 코덱은 H.264/AVC여야 해요."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "다음 줄로 가요."
@@ -4458,8 +4458,8 @@ msgstr "iPhone을 꽂으세요. 이미 꽂혀 있다면 iTunes 또는 Apple Devi
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone을 꽂으세요. 이미 꽂혀 있다면 usbmuxd가 설치돼 있는지 확인하세요."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone을 연결하세요. Moblin에서 URL mobcam://localhost:7790을 넣어 Mobcam 스트림을 만들고, 비디오 코덱은 H.264/AVC로 설정한 뒤 방송 시작을 누르세요."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB 디버깅을 켜고 연결하거나, 뒤로를 누른 다음 USB로 Telescope 앱을 선택해 주세요."
@@ -5268,11 +5268,11 @@ msgstr "APK 선택"
 msgid "Select device"
 msgstr "기기 선택"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "암호 없이 H.264를 caller로 보내세요."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "앱에서 이 컴퓨터로 H.264를 보내세요."
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "테스트 보내기"
@@ -5971,8 +5971,8 @@ msgstr "수치를 보려면 스트림을 시작하세요."
 msgid "Start again to continue streaming."
 msgstr "스트리밍을 계속하려면 다시 시작하세요."
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "H.264 스트림을 시작하고 주소를 입력하세요."
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "자동으로 시작 및 중지"
@@ -6729,8 +6729,8 @@ msgstr ""
 "로그를 열까요?"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope는 여기서 8비트 H.264를 읽어요. 앱이 지금 보내는 코덱: {codec}. 앱 설정에서 H.264로 바꾸세요."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "이 사용자의 Telescope 명령에서 시작된 요청이 아니므로 Telescope가 요청을 거부했어요."
@@ -7262,11 +7262,11 @@ msgstr "휴대폰이 직접 지정한 위치를 기준으로 측광하고 있어
 msgid "The phone needs Android 12 or newer"
 msgstr "휴대폰은 Android 12 이상이어야 해요"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "휴대폰은 표준 색상의 H.264로 보내야 해요. LensLink에서 HEVC, HDR, Log를 끄세요."
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "휴대폰이 H.264를 보내야 해요. Moblin에서 비디오 코덱을 H.264/AVC로 설정하세요."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -10499,6 +10499,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope의 이전 Python 버전으로 돌아가기"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790). 비디오 코덱은 H.264/AVC여야 해요."
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Moblin에서 Mobcam 스트림으로 'Go live'를 누르세요"
 
@@ -11255,6 +11258,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "각 프레임의 움직임을 이 횟수만큼 추가로 반복해요"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone을 연결하세요. Moblin에서 URL mobcam://localhost:7790을 넣어 Mobcam 스트림을 만들고, 비디오 코덱은 H.264/AVC로 설정한 뒤 방송 시작을 누르세요."
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "iPhone을 꽂으세요. Moblin에서 Mobcam 스트림을 만들고, 비디오 코덱을 H.264/AVC로 설정한 뒤 'Go live'를 누르세요."
 
@@ -11414,6 +11420,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot는 서명된 모듈만 불러오는데 이 v4l2loopback에는 서명이 없어요. DKMS의 모듈 서명을 켜세요. 문서의 Secure Boot 항목을 참고하세요."
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "암호 없이 H.264를 caller로 보내세요."
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "앱에서 이 컴퓨터로 H.264를 보내세요."
+
 #~ msgid "Send notes"
 #~ msgstr "노트 보내기"
 
@@ -11526,6 +11538,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "실행 중인 스트림을 이와 같이 배치하여 다시 시작"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "H.264 스트림을 시작하고 주소를 입력하세요."
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "자동 시작 및 중지"
@@ -11768,6 +11783,10 @@ msgstr "∞"
 #~ msgstr "{phone}의 Telescope가 응답하지 않아요. 휴대폰에서 닫고, 휴대폰을 뽑았다가 다시 꽂은 뒤 다시 시도해 주세요."
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope는 여기서 8비트 H.264를 읽어요. 앱이 지금 보내는 코덱: {codec}. 앱 설정에서 H.264로 바꾸세요."
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope가 마지막 Python 버전인 {version} 버전으로 다시 시작돼요. 설정과 페어링된 휴대폰은 유지되며, 현재 설정의 복사본이 먼저 {folder}에 저장돼요."
 
@@ -11951,6 +11970,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "휴대폰 제조사의 자체 야간, HDR, 보케 모드는 촬영 중에 동영상이 일시 정지돼요"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "휴대폰이 H.264를 보내야 해요. Moblin에서 비디오 코덱을 H.264/AVC로 설정하세요."
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."

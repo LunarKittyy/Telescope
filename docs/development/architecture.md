@@ -130,7 +130,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 |---|---|
 | UI | Slint, with the cards interpreted at start-up |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
-| H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
+| H.264 and H.265 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
 | RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. Their sound (AAC, Opus or G.711) becomes 48 kHz mono in `media/src/sound.rs` and `netfeed.rs` keeps it in time with the picture. Without FFmpeg the Network stream source can't open |
 | MJPEG over HTTP and HTTPS | `streams/src/network/http.rs` with ureq and the multipart reader in `multipart.rs`, which caps part and header sizes. FFmpeg isn't involved. The JPEGs go to the same decoder as the phone's MJPEG |
 | Frame steps and the preview | wgpu |

@@ -2338,7 +2338,7 @@ msgstr ""
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr ""
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
 msgstr ""
 
 msgid "Go to the next line."
@@ -4458,7 +4458,7 @@ msgstr ""
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
 msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
@@ -5271,10 +5271,10 @@ msgstr ""
 msgid "Select device"
 msgstr ""
 
-msgid "Send H.264 as the caller, with no passphrase."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 or H.265 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"
@@ -5976,7 +5976,7 @@ msgstr ""
 msgid "Start again to continue streaming."
 msgstr ""
 
-msgid "Start an H.264 stream and enter its address."
+msgid "Start an H.264 or H.265 stream and enter its address."
 msgstr ""
 
 msgid "Start and stop automatically"
@@ -6726,7 +6726,7 @@ msgid ""
 msgstr ""
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
 msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
@@ -7244,10 +7244,10 @@ msgstr ""
 msgid "The phone needs Android 12 or newer"
 msgstr ""
 
-msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
 msgstr ""
 
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr ""
 
 #, python-brace-format

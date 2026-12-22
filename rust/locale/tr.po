@@ -2347,8 +2347,8 @@ msgstr "Tek kameraya geri dön. Diğerlerini tekrar kurmak için Kamera ekle'yi 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790). Video kodeki H.264/AVC olmalı."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "Sonraki satıra git."
@@ -4467,8 +4467,8 @@ msgstr "iPhone'u tak. Zaten takılıysa iTunes ya da Apple Devices uygulamasın�
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone'u tak. Zaten takılıysa usbmuxd'nin yüklü olduğundan emin ol."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone'u bilgisayara tak. Moblin'de mobcam://localhost:7790 adresiyle bir Mobcam yayını oluştur, video kodekini H.264/AVC'ye ayarla ve Canlı yayına geç'e bas."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB hata ayıklama açıkken tak ya da Geri'ye tıklayıp Telescope uygulamasını USB üzerinden seç."
@@ -5280,11 +5280,11 @@ msgstr "APK Seç"
 msgid "Select device"
 msgstr "Cihaz seç"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "H.264'ü caller olarak gönder, parola olmadan."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "H.264'ü uygulamadan bu bilgisayara gönder."
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Test gönder"
@@ -5985,8 +5985,8 @@ msgstr "Sayılarını görmek için bir yayın başlat."
 msgid "Start again to continue streaming."
 msgstr "Yayına devam etmek için tekrar başlat."
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "Bir H.264 yayını başlat ve adresini gir."
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "Otomatik olarak başlat ve durdur"
@@ -6745,8 +6745,8 @@ msgstr ""
 "Günlüğü açmak istiyor musun?"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope burada 8 bit H.264 okur. Uygulama {codec} gönderiyor. Ayarlarında H.264'e geç."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope bu kullanıcının Telescope komutundan gelmediği için isteği reddetti."
@@ -7279,11 +7279,11 @@ msgstr "Telefon elle seçtiğin noktaya göre ölçüm yapıyor."
 msgid "The phone needs Android 12 or newer"
 msgstr "Telefonun Android 12 ya da daha yeni olması gerekiyor"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonun H.264'ü standart renkle göndermesi gerekiyor. LensLink'te HEVC, HDR ve Log'u kapat."
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "Telefonun H.264 göndermesi gerekiyor. Moblin'de video kodekini H.264/AVC yap."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -10526,6 +10526,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope'un daha eski Python sürümüne geri dön"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790). Video kodeki H.264/AVC olmalı."
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Mobcam yayınıyla Moblin'de Go live düğmesine bas"
 
@@ -11282,6 +11285,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Her karenin hareketini bu kadar kez fazladan oynatır"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone'u bilgisayara tak. Moblin'de mobcam://localhost:7790 adresiyle bir Mobcam yayını oluştur, video kodekini H.264/AVC'ye ayarla ve Canlı yayına geç'e bas."
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "iPhone'u tak. Moblin'de bir Mobcam yayını oluştur, video kodekini H.264/AVC yap ve Go live düğmesine bas."
 
@@ -11441,6 +11447,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot sadece imzalı modülleri yükler, bu v4l2loopback ise imzalı değil. DKMS için modül imzalamayı aç, belgelerdeki Secure Boot bölümüne bak."
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "H.264'ü caller olarak gönder, parola olmadan."
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "H.264'ü uygulamadan bu bilgisayara gönder."
+
 #~ msgid "Send notes"
 #~ msgstr "Notları gönder"
 
@@ -11553,6 +11565,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "Çalışan yayınları bu şekilde yerleştirerek yeniden başla"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "Bir H.264 yayını başlat ve adresini gir."
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "Kendiliğinden başla ve dur"
@@ -11795,6 +11810,10 @@ msgstr "∞"
 #~ msgstr "{phone} üzerindeki Telescope yanıt vermiyor. Telefonda kapat, telefonu çıkarıp tekrar tak ve yeniden dene."
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope burada 8 bit H.264 okur. Uygulama {codec} gönderiyor. Ayarlarında H.264'e geç."
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope son Python sürümü olan {version} sürümü olarak yeniden başlar. Mevcut ayarlarının bir kopyası önce {folder} konumuna kaydedilerek ayarların ve eşleştirilmiş telefonların aktarılır."
 
@@ -11979,6 +11998,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Telefon üreticisinin kendi Gece, HDR ve Bokeh modları çekim yaparken videoyu duraklatır"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "Telefonun H.264 göndermesi gerekiyor. Moblin'de video kodekini H.264/AVC yap."
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."

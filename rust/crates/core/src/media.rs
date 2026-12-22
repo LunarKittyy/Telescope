@@ -12,6 +12,8 @@ use std::time::Duration;
 pub enum Codec {
     /// Annex-B H.264, in chunks that needn't line up with access units.
     H264,
+    /// Annex-B H.265, framed as H.264 is (network streams and Mobcam).
+    H265,
     /// One JPEG per packet (Heavy streams).
     Mjpeg,
     /// One VP8 frame per packet (the Browser camera, from a browser that has no H.264).
@@ -95,6 +97,10 @@ impl OpenStop {
 pub trait VideoFeed: Send {
     fn read(&mut self) -> Result<Packet, FeedEnd>;
     fn stopper(&self) -> Box<dyn FeedStopper>;
+    /// What its packets hold.
+    fn codec(&self) -> Codec {
+        Codec::H264
+    }
     /// What the last read gave decoded to a picture; a feed that falls back while none has (UDP) waits for this.
     fn decoded(&mut self) {}
     /// A flag the reader sets when a picture came out of the decoder, for a feed that is blocked in read() when that happens and so can't be told

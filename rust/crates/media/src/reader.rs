@@ -386,7 +386,7 @@ mod tests {
     fn reads_frames_then_reports_the_end() {
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 5) else { return };
         let total: usize = packets.iter().map(Vec::len).sum();
-        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         let (mut frames, mut bytes) = (0, 0);
         loop {
             match r.read() {
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn frames_read_unseen_are_counted_and_the_next_one_shows_its_own_picture() {
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 100) else { return };
-        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         assert_eq!(r.read().unwrap().count, 1);
         for _ in 0..2 {
             let arrived = r.read_unseen().unwrap();
@@ -424,7 +424,7 @@ mod tests {
         // Frames that come in together are all decoded; only the newest is shown, to stay live, but each counts as
         // arrived, or the stream would look like it's falling behind
         let Some(packets) = testenc::h264(&[30, 60, 90, 120, 150, 180], 64, 48, 5) else { return };
-        let mut r = Reader::new(Box::new(Chunks(vec![packets[..3].concat(), packets[3..].concat()])), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(vec![packets[..3].concat(), packets[3..].concat()])), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         let (mut shown, mut arrived) = (0, 0);
         while let Ok(f) = r.read() {
             shown += 1;
@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn data_that_never_makes_a_frame_ends_the_stream() {
-        let mut r = Reader::new(Box::new(Endless), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Endless), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         r.max_bytes = 1024 * 1024;
         assert!(matches!(r.read(), Err(FeedEnd::Error(_))));
     }

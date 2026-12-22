@@ -86,12 +86,12 @@ fn a_listening_source_says_what_port_it_waits_on() {
 }
 
 #[test]
-fn a_stream_that_is_not_h264_is_said_so_on_the_card_until_one_opens() {
-    let media = Scripted::new(vec![Err(NetworkError::Unsupported("hevc".into())), Ok(())]);
+fn a_codec_telescope_cant_read_is_said_so_on_the_card_until_one_opens() {
+    let media = Scripted::new(vec![Err(NetworkError::Unsupported("av1".into())), Ok(())]);
     let source = source(&media, NetworkStream::RtmpListen { port: 1935 });
     assert_eq!(source.waiting_text(), "");
-    assert!(source.open_feed().err().unwrap().contains("hevc"));
-    assert!(source.waiting_text().contains("hevc") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
+    assert!(source.open_feed().err().unwrap().contains("av1"));
+    assert!(source.waiting_text().contains("av1") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
     assert!(source.open_feed().is_ok());
     assert_eq!(source.waiting_text(), "");
 }
