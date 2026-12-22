@@ -1,5 +1,5 @@
 // Pictures of the Transforms card (the zoom and pan map) and the Colour grading card (the wheels), open and closed, in both looks:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test map_wheel_shots, each as NAME-new.png and NAME-classic.png at 2x.
+// CARD_SHOTS=dir cargo nextest run -p telescope-app map_wheel_shots::, each as NAME-new.png and NAME-classic.png at 2x.
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;

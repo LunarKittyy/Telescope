@@ -1,7 +1,7 @@
 //! Setup and Monitoring against what the Python app does. fixtures/setup_configs.json holds what each plugin saves after loading odd
 //! settings (recorded from the Python app), and the config fixtures what it ends up saving from real files.
 
-mod common;
+use crate::common;
 
 use serde_json::{json, Value};
 use std::path::PathBuf;

@@ -2,7 +2,7 @@
 #![cfg(target_os = "linux")]
 
 // Changing the canvas: the stream stops, the virtual camera reloads, and the stream starts again, unless something changed.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use std::sync::atomic::Ordering;

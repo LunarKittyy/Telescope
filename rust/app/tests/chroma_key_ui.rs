@@ -1,5 +1,5 @@
 //! Chroma key's colour row and the kit's bubble, in a real offscreen window: where the bubble goes, how it closes, and that a pick
-//! on the pad changes what the plugin stores. SHOTS=dir cargo test --test chroma_key_ui shots draws the card for a look by eye.
+//! on the pad changes what the plugin stores. SHOTS=dir cargo test --test all chroma_key_ui::shots draws the card for a look by eye.
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::{json, Map, Value as Json};
@@ -367,7 +367,7 @@ fn the_exact_values_sit_behind_a_toggle_and_typing_one_sets_the_colour() {
     assert_eq!(rig.colour(), json!([10, 136, 255]));
 }
 
-/// Pictures of the card, the bubble closed and open, in both looks: SHOTS=dir cargo test --test chroma_key_ui shots
+/// Pictures of the card, the bubble closed and open, in both looks: SHOTS=dir cargo test --test all chroma_key_ui::shots
 #[test]
 fn shots() {
     let Ok(dir) = std::env::var("SHOTS") else { return };

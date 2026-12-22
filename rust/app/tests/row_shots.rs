@@ -1,4 +1,4 @@
-//! Pictures of rows whose note wraps, for a look by eye: SHOTS=dir cargo test --test row_shots, at 1x and 2x.
+//! Pictures of rows whose note wraps, for a look by eye: SHOTS=dir cargo test --test all row_shots::, at 1x and 2x.
 
 use slint_interpreter::{Compiler, ComponentHandle};
 use std::path::{Path, PathBuf};

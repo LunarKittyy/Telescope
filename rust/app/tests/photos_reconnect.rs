@@ -3,7 +3,7 @@
 // The real Webcam plugin, its source, its capture thread and the Photos plugin run against a fake camera; only the stream worker is
 // the rig's, and the test does what the worker does: reads the feed, reopens it when it breaks and says so.
 #![cfg(target_os = "linux")]
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Picker, Rig};
 use serde_json::{json, Value};

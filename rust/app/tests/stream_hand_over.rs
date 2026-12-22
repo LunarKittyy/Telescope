@@ -1,5 +1,5 @@
 // Moving a running stream onto another route, USB when a cable comes, without a gap (PhoneSource.hand_over).
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use std::sync::atomic::Ordering;

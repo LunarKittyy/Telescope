@@ -1,5 +1,5 @@
 // The worm: the picked option's outline stretches onto a newly picked option. With MOTION_SHOTS=dir set it also draws filmstrips of it.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

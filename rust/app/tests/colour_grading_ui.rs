@@ -224,7 +224,7 @@ fn it_is_an_optional_built_in_that_rides_in_presets_per_phone() {
     assert!(info.optional && info.in_presets && info.device_local && !info.needs_vision);
 }
 
-/// Pictures of the card for a look by eye: SHOTS=dir cargo test --test colour_grading_ui shots, at 1x and 2x.
+/// Pictures of the card for a look by eye: SHOTS=dir cargo test --test all colour_grading_ui::shots, at 1x and 2x.
 #[test]
 fn shots() {
     let Ok(dir) = std::env::var("SHOTS") else { return };

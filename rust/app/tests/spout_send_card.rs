@@ -1,5 +1,5 @@
 // The Spout send card is in the window once the plugin is on, and the plugin can switch it off and on like any card.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use serde_json::json;

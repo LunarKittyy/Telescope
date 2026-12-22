@@ -1,5 +1,5 @@
 // Pictures of the eight redesigned cards in their main states, in both looks, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test card_shots, each as NAME-new.png and NAME-classic.png at 2x (NAME-dot-* with the dot change mark).
+// CARD_SHOTS=dir cargo nextest run -p telescope-app card_shots::, each as NAME-new.png and NAME-classic.png at 2x (NAME-dot-* with the dot change mark).
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;
 use slint_interpreter::Value;

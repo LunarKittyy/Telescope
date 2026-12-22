@@ -1,9 +1,9 @@
-// What the preview and the stream thumbnails cost the UI thread, headless: `cargo test --release -p telescope-app --test preview_cost -- --ignored --nocapture`.
+// What the preview and the stream thumbnails cost the UI thread, headless: `cargo test --release -p telescope-app --test all preview_cost:: -- --ignored --nocapture`.
 // Every scenario prints its mean and best time and a hash of the pictures it handed Slint, so a change can be checked byte for byte against an older run.
 // `what_the_card_route_costs` runs the real window with the graphics card's painter (tints and scopes on the card) and with the CPU's, and prints the process's CPU time
-// per frame and the longest the UI thread was held by a paint: `SLINT_BACKEND=testing cargo test --release -p telescope-app --test preview_cost what_the_card_route_costs -- --ignored --nocapture`
+// per frame and the longest the UI thread was held by a paint: `SLINT_BACKEND=testing cargo test --release -p telescope-app --test all preview_cost::what_the_card_route_costs -- --ignored --nocapture`
 // (PREVIEW_COST_ONLY=zebras keeps to the runs whose label has that in it).
-mod rig;
+use crate::rig;
 
 use i_slint_backend_testing::ElementHandle;
 use rig::Rig;
