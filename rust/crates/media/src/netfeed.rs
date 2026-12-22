@@ -191,6 +191,8 @@ fn target(stream: &NetworkStream) -> Target {
             options.push(("format_whitelist", "mpegts".into()));
             Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false, port: *port, tcp: false }), options }
         }
+        // Read without FFmpeg by the streams crate
+        NetworkStream::Http { .. } => Target { url: String::new(), format: "mjpeg", connection: None, options: Vec::new() },
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
             // Any application path and stream key is taken: FFmpeg only warns when they differ from these

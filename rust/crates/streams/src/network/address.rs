@@ -27,12 +27,36 @@ pub fn parse_rtsp(text: &str) -> Result<NetworkStream, String> {
     let end = rest.find(['/', '?']).unwrap_or(rest.len());
     let authority = &rest[..end];
     let (_, host_port) = authority.rsplit_once('@').unwrap_or(("", authority));
-    host_and_port(host_port)?;
+    host_and_port(host_port, RTSP_PORT)?;
     Ok(NetworkStream::Rtsp { url: format!("rtsp://{rest}") })
 }
 
-/// (host, port) of `host`, `host:port`, `[v6]` or `[v6]:port`, the port 554 when left out.
-fn host_and_port(text: &str) -> Result<(&str, u16), String> {
+/// `http://` or `https://` with an optional `user:password@` (Basic), host, port, path and query, the scheme in lower case.
+pub fn parse_http(text: &str) -> Result<NetworkStream, String> {
+    let text = text.trim();
+    if text.len() > MAX_URL {
+        return Err(format!("the address is longer than {MAX_URL} characters"));
+    }
+    if text.bytes().any(|b| !b.is_ascii_graphic()) {
+        return Err("the address has spaces, control characters or letters outside ASCII (use percent codes)".into());
+    }
+    let (scheme, rest) = text.split_once("://").ok_or("the address has to start with http:// or https://")?;
+    let secure = scheme.eq_ignore_ascii_case("https");
+    if !secure && !scheme.eq_ignore_ascii_case("http") {
+        return Err("the address has to start with http:// or https://".into());
+    }
+    if rest.contains('#') {
+        return Err("the address has a # in it".into());
+    }
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    let (_, host_port) = authority.rsplit_once('@').unwrap_or(("", authority));
+    host_and_port(host_port, if secure { 443 } else { 80 })?;
+    Ok(NetworkStream::Http { url: format!("{}://{rest}", if secure { "https" } else { "http" }) })
+}
+
+/// (host, port) of `host`, `host:port`, `[v6]` or `[v6]:port`, the default port when left out.
+fn host_and_port(text: &str, default_port: u16) -> Result<(&str, u16), String> {
     let (host, port) = if let Some(inner) = text.strip_prefix('[') {
         let (host, after) = inner.split_once(']').ok_or("the address has an unclosed [")?;
         if host.is_empty() || !host.bytes().all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.') || !host.contains(':') {
@@ -60,7 +84,7 @@ fn host_and_port(text: &str) -> Result<(&str, u16), String> {
         }
     }
     let port = match port {
-        None => RTSP_PORT,
+        None => default_port,
         Some(port) => parse_port(port)?,
     };
     Ok((host, port))
@@ -81,14 +105,14 @@ pub fn parse_port(text: &str) -> Result<u16, String> {
 /// The address as logs and plugins may see it: no user name or password.
 pub fn shown(stream: &NetworkStream) -> String {
     match stream {
-        NetworkStream::Rtsp { url } => {
-            let rest = url.strip_prefix("rtsp://").unwrap_or(url);
+        NetworkStream::Rtsp { url } | NetworkStream::Http { url } => {
+            let (scheme, rest) = url.split_once("://").unwrap_or(("rtsp", url));
             let end = rest.find(['/', '?']).unwrap_or(rest.len());
             let (authority, tail) = rest.split_at(end);
             let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
             // A query often carries a token too
             let path = tail.split_once('?').map_or(tail, |(path, _)| path);
-            format!("rtsp://{host}{path}")
+            format!("{scheme}://{host}{path}")
         }
         NetworkStream::SrtListen { port } => format!("srt://0.0.0.0:{port}"),
         NetworkStream::RtmpListen { port } => format!("rtmp://0.0.0.0:{port}"),
@@ -145,6 +169,34 @@ mod tests {
     }
 
     #[test]
+    fn http_addresses_are_taken_as_typed() {
+        for url in ["http://192.168.1.20:8080/video", "https://camera.local/mjpeg", "http://[fe80::1]:81/stream", "http://admin:s3cret@10.0.0.5/video?x=1", "http://host", "http://pi.local/webcam/?action=stream"] {
+            assert_eq!(parse_http(url), Ok(NetworkStream::Http { url: url.into() }), "{url}");
+        }
+        assert_eq!(parse_http("  HTTP://Phone:8080/a \n"), Ok(NetworkStream::Http { url: "http://Phone:8080/a".into() }));
+    }
+
+    #[test]
+    fn other_http_addresses_are_refused_with_a_reason() {
+        for (url, why) in [
+            ("", "start with http"),
+            ("192.168.1.20:8080/video", "start with http"),
+            ("rtsp://camera/stream", "start with http"),
+            ("ftp://camera/stream", "start with http"),
+            ("http://", "no valid host"),
+            ("http:///video", "no valid host"),
+            ("http://host:0/x", "port"),
+            ("http://host:99999/x", "port"),
+            ("http://host name/x", "spaces"),
+            ("http://host/x#frag", "#"),
+            ("http://0.0.0.0/x", "no valid host"),
+        ] {
+            let error = parse_http(url).unwrap_err();
+            assert!(error.contains(why), "{url:?}: {error}");
+        }
+    }
+
+    #[test]
     fn ports_are_numbers_from_1_to_65535() {
         assert_eq!(parse_port("9710"), Ok(9710));
         assert_eq!(parse_port(" 65535 "), Ok(65535));
@@ -157,6 +209,7 @@ mod tests {
     fn what_is_shown_has_no_password_or_token() {
         assert_eq!(shown(&rtsp("rtsp://admin:s3cret@10.0.0.5:554/ch1?token=abc")), "rtsp://10.0.0.5:554/ch1");
         assert_eq!(shown(&rtsp("rtsp://10.0.0.5/ch1")), "rtsp://10.0.0.5/ch1");
+        assert_eq!(shown(&NetworkStream::Http { url: "https://admin:s3cret@10.0.0.5:8443/video?key=abc".into() }), "https://10.0.0.5:8443/video");
         assert_eq!(shown(&NetworkStream::SrtListen { port: 9000 }), "srt://0.0.0.0:9000");
         assert_eq!(shown(&NetworkStream::RtmpListen { port: 1935 }), "rtmp://0.0.0.0:1935");
     }

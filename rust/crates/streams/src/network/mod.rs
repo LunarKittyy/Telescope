@@ -1,11 +1,15 @@
-//! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP (Telescope pulls from the phone
+//! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP and HTTP (Telescope pulls from the phone
 //! or camera), SRT and RTMP (the app sends to Telescope, which listens only while this source is in use). FFmpeg does the
-//! reading (telescope-media) and this side holds what people add in Add a source, the texts and the status.
+//! reading of the first three kinds but HTTP (telescope-media) and this side holds what people add in Add a source, the texts and the status.
+//! HTTP carries MJPEG and is read here (`http`, `multipart`).
 
 mod address;
+mod http;
+mod multipart;
 
-pub use address::{parse_port, parse_rtsp};
+pub use address::{parse_http, parse_port, parse_rtsp};
 
+use self::http::HttpError;
 use crate::added::Added;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,9 +34,9 @@ const FIRST_PORT: u16 = 1024;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Saved {
     id: String,
-    /// "rtsp", "srt" or "rtmp".
+    /// "rtsp", "srt", "rtmp" or "http".
     protocol: String,
-    /// The camera's rtsp:// address (with its password), or the port listened on.
+    /// The camera's rtsp:// or http(s):// address (with its password), or the port listened on.
     address: String,
     /// The name carries the address or port, to tell it from the first of its protocol.
     #[serde(default)]
@@ -53,6 +57,7 @@ impl Saved {
     fn name(&self) -> String {
         let name = match self.protocol.as_str() {
             "rtsp" => tr("RTSP camera"),
+            "http" => tr("HTTP camera"),
             "srt" => tr("SRT stream"),
             _ => tr("RTMP stream"),
         };
@@ -66,9 +71,9 @@ impl Saved {
 /// The part of the address that tells two sources of one protocol apart.
 fn told_apart(stream: &NetworkStream) -> String {
     match stream {
-        NetworkStream::Rtsp { .. } => {
+        NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => {
             let shown = address::shown(stream);
-            let rest = shown.trim_start_matches("rtsp://");
+            let rest = shown.split_once("://").map_or(shown.as_str(), |(_, rest)| rest);
             rest.split('/').next().unwrap_or(rest).to_string()
         }
         NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
@@ -79,6 +84,7 @@ fn told_apart(stream: &NetworkStream) -> String {
 fn detail(stream: &NetworkStream) -> String {
     match stream {
         NetworkStream::Rtsp { .. } => format!("RTSP \u{b7} {}", address::shown(stream)),
+        NetworkStream::Http { .. } => format!("HTTP \u{b7} {}", address::shown(stream).split_once("://").map_or("", |(_, rest)| rest)),
         NetworkStream::SrtListen { port } => tr("SRT \u{b7} port {port}").field("port", port),
         NetworkStream::RtmpListen { port } => tr("RTMP \u{b7} port {port}").field("port", port),
     }
@@ -94,6 +100,9 @@ fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
                 tr("Enter the camera's address, like rtsp://192.168.1.20:8554/stream.")
             }
         });
+    }
+    if protocol == "http" {
+        return parse_http(text).map_err(|_| tr("Enter the camera's address, like http://192.168.1.20:8080/video."));
     }
     let port = parse_port(text).ok().filter(|p| *p >= FIRST_PORT).ok_or_else(|| tr("Enter a port number from 1024 to 65535."))?;
     match protocol {
@@ -157,7 +166,7 @@ impl NetworkStreamPlugin {
         SourceKindOffer {
             id: KIND.into(),
             title: tr("Network stream"),
-            sub: tr("RTSP, SRT or RTMP"),
+            sub: tr("RTSP, SRT, RTMP or HTTP"),
             systems: vec!["network".into()],
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
@@ -166,6 +175,7 @@ impl NetworkStreamPlugin {
                 listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
                 // Any app path and stream key is taken; a full one suits the apps that want one
                 listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
+                choice("http", "HTTP", tr("Take an MJPEG stream and enter its address."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
             ],
             sources,
             ..SourceKindOffer::default()
@@ -185,7 +195,7 @@ impl NetworkStreamPlugin {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
         let address = match &stream {
-            NetworkStream::Rtsp { url } => url.clone(),
+            NetworkStream::Rtsp { url } | NetworkStream::Http { url } => url.clone(),
             NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
         };
         let numbered = self.added.saved.iter().any(|s| s.protocol == protocol);
@@ -209,7 +219,7 @@ impl Plugin for NetworkStreamPlugin {
         PluginInfo {
             name: PLUGIN_NAME.into(),
             title: n_("Network stream").into(),
-            about: n_("Take H.264 video from an app or camera over RTSP, SRT or RTMP.").into(),
+            about: n_("Take video from an app or camera over RTSP, SRT, RTMP or HTTP.").into(),
             when_off: n_("Network streams are removed from Add a source and the source picker.").into(),
             category: "sources".into(),
             icon: "stream".into(),
@@ -276,14 +286,39 @@ impl NetworkSource {
     /// What to tell the person once an open has failed and Telescope waits to try again.
     fn not_started(&self) -> String {
         match &self.stream {
-            NetworkStream::Rtsp { .. } => tr("Can't reach the camera. Check that the app is still streaming."),
+            NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => tr("Can't reach the camera. Check that the app is still streaming."),
             _ => tr("Couldn't start reading the app's stream. Check its settings."),
+        }
+    }
+
+    /// MJPEG over HTTP, read here: the pictures are JPEGs for the decoder as they come.
+    fn open_http(&self, url: &str, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
+        let (url, auth) = http::split_credentials(url);
+        let opened = http::open(&url, auth, open);
+        let problem = match &opened {
+            Err(HttpError::Unauthorized) => tr("The camera turned down the user name or password. Check them in the stream address."),
+            Err(HttpError::NotFound) => tr("The camera has nothing at that address. Check the path at the end of it."),
+            Err(HttpError::NotMjpeg(kind)) => tr("That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here.").field("kind", kind),
+            Err(HttpError::Status(code)) => tr("The camera answered with an error ({code}).").field("code", code),
+            Err(HttpError::Certificate) => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
+            Err(HttpError::Unreachable(_)) => self.not_started(),
+            Err(HttpError::Stopped) | Ok(_) => String::new(),
+        };
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
+        match opened {
+            Ok(feed) => {
+                self.rate.remember(feed.as_ref());
+                Ok((Codec::Mjpeg, feed))
+            }
+            Err(HttpError::Stopped) => Err("Network stream: stopped".into()),
+            Err(HttpError::Unauthorized) => Err("Network stream: the camera refused the user name or password".into()),
+            Err(e) => Err(format!("Network stream: {e}")),
         }
     }
 
     fn waiting_for(&self) -> String {
         match &self.stream {
-            NetworkStream::Rtsp { .. } => tr("Connecting to the camera"),
+            NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => tr("Connecting to the camera"),
             NetworkStream::SrtListen { port } => tr("Waiting for the app to send SRT to port {port}").field("port", port),
             NetworkStream::RtmpListen { port } => tr("Waiting for the app to send RTMP to port {port}").field("port", port),
         }
@@ -317,6 +352,9 @@ impl StreamSource for NetworkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         open.report_waiting(&self.waiting_for());
+        if let NetworkStream::Http { url } = &self.stream {
+            return self.open_http(url, open);
+        }
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
             Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
@@ -356,12 +394,16 @@ impl StreamSource for NetworkSource {
 
     fn lost_hint(&self) -> String {
         match &self.stream {
-            NetworkStream::Rtsp { .. } => tr("Check that the app or camera is still streaming and on the same network"),
+            NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => tr("Check that the app or camera is still streaming and on the same network"),
             _ => tr("Start streaming from the app"),
         }
     }
 }
 
+#[cfg(test)]
+mod http_tests;
+#[cfg(test)]
+mod multipart_tests;
 #[cfg(test)]
 mod plugin_tests;
 #[cfg(test)]

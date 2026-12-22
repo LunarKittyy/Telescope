@@ -214,7 +214,7 @@ fn systems() -> [System; 4] {
     [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
      System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
-     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT or RTMP"), icon: "stream" }]
+     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" }]
 }
 
 pub struct ConnectionPlugin {

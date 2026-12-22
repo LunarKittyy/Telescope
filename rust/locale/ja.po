@@ -1879,6 +1879,9 @@ msgstr "まずhttp://またはhttps://で始まるアドレスを入力してく
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "スマートフォンに表示されているペアリング アドレスと6桁のコードを入力してください。"
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "カメラのアドレスを入力してください。例: rtsp://192.168.1.20:8554/stream。"
 
@@ -2401,6 +2404,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "ハードウェア アクセラレーション"
@@ -4652,8 +4661,8 @@ msgstr "RTSPアドレス"
 msgid "RTSP camera"
 msgstr "RTSPカメラ"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP、SRT、RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -6405,14 +6414,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "タブ"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "RTSP、SRT、RTMPで、アプリまたはカメラからH.264の映像を受信します。"
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "ゾーン内で何かが動いたときに連続撮影します。野生動物や、誰も見ていない間に現れるものを撮るのに使えます。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "以下の設定でスマートフォンで写真を撮影します。"
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "スマートフォンや一眼レフで高画質な写真を撮影します（カメラが対応していればRAWも可能）。"
@@ -6449,6 +6458,9 @@ msgstr "このソースを一覧から外します。"
 
 msgid "Take this stream out of the picture."
 msgstr "このストリームを映像の外に出します。"
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "数秒ごとに1フレームの最も明るい値を取り、星を線として描きます。"
@@ -6803,6 +6815,10 @@ msgstr "テスト リクエストが成功しました。"
 msgid "Text size"
 msgstr "文字サイズ"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "pluginsフォルダー内のフォルダーではありません。"
 
@@ -6905,6 +6921,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "証明書がこのコンピューター自身のものであるため、ブラウザーに接続がプライベートではないという警告が表示されます。iPhoneでは「詳細を表示」をタップし、次に「このWebサイトを閲覧」をタップします。Chromeでは「詳細設定」をタップし、次に「アクセスする」をタップします。"
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "このスマートフォンではカメラから{size}のH.264を出力できません"
 
@@ -6922,6 +6942,9 @@ msgstr "カメラが再度オンになりませんでした"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "カメラが再度オンになりませんでした。別のアプリが使用している可能性があります。"
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "カメラはすでに写真を撮影中です。"
@@ -6946,6 +6969,9 @@ msgstr "写真の撮影に時間がかかりすぎました。写真は保存さ
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "カメラがユーザー名またはパスワードを受け付けませんでした。ストリーム アドレスに含まれるユーザー名とパスワードを確認してください。"
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "カメラのモードにより、その設定は許可されていません。"
@@ -11293,6 +11319,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "このTelescopeにRNNoiseが見つかりません。再インストールすると元に戻ります。"
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP、SRT、RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "再ビルド"
 
@@ -11652,6 +11681,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "これらのいずれかをオンにすると、まず約{mb} MBがダウンロードされます。全プラグインで共通のため、ダウンロードは1回だけです。"
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "RTSP、SRT、RTMPで、アプリまたはカメラからH.264の映像を受信します。"
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "以下の設定でスマートフォンで写真を撮影します"

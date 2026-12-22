@@ -1882,6 +1882,9 @@ msgstr "Gib zuerst eine Adresse ein, die mit http:// oder https:// beginnt."
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Gib die Adresse und den sechsstelligen Code ein, den das Smartphone anzeigt."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Gib die Adresse der Kamera ein, zum Beispiel rtsp://192.168.1.20:8554/stream."
 
@@ -2404,6 +2407,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Hardwarebeschleunigung"
@@ -4661,8 +4670,8 @@ msgstr "RTSP-Adresse"
 msgid "RTSP camera"
 msgstr "RTSP-Kamera"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT oder RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Radius"
@@ -6421,14 +6430,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Empfange H.264-Video von einer App oder Kamera über RTSP, SRT oder RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Macht eine Fotoserie, wenn sich in den Zonen, die du zeichnest, etwas bewegt, für Tiere und alles, was auftaucht, während niemand hinschaut."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Ein Foto mit dem Smartphone und den Einstellungen unten aufnehmen."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Nimm Fotos in voller Qualität mit dem Smartphone oder einer DSLR auf, inklusive RAW, falls die Kamera es unterstützt."
@@ -6465,6 +6474,9 @@ msgstr "Entferne diese Quelle aus deiner Liste."
 
 msgid "Take this stream out of the picture."
 msgstr "Diesen Stream aus dem Bild nehmen."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Übernimmt alle paar Sekunden den hellsten Wert eines Bildes. So werden die Sterne als Linien gezeichnet."
@@ -6820,6 +6832,10 @@ msgstr "Testanfrage erfolgreich."
 msgid "Text size"
 msgstr "Schriftgröße"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Das ist kein Ordner im Plugins-Ordner."
 
@@ -6922,6 +6938,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Der Browser warnt vor einer nicht privaten Verbindung, da das Zertifikat von diesem Computer selbst stammt. Tippe auf dem iPhone auf „Details einblenden“ und dann auf „diese Website besuchen“. Tippe in Chrome auf „Erweitert“ und dann auf „Weiter“."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Die Kamera kann H.264 bei {size} auf dem Smartphone nicht liefern"
 
@@ -6939,6 +6959,9 @@ msgstr "Die Kamera hat sich nicht wieder eingeschaltet"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Die Kamera hat sich nicht wieder eingeschaltet. Möglicherweise wird sie von einer anderen App verwendet."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Die Kamera nimmt bereits ein Foto auf."
@@ -6963,6 +6986,9 @@ msgstr "Die Kamera hat zu lange für das Foto gebraucht. Das Foto wird gespeiche
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "Die Kamera hat den Benutzernamen oder das Passwort abgelehnt. Prüfe beides in der Stream-Adresse."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Der Modus der Kamera erlaubt diese Einstellung nicht."
@@ -11320,6 +11346,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise fehlt in dieser Installation von Telescope. Eine Neuinstallation bringt es zurück."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT oder RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Neu bauen"
 
@@ -11679,6 +11708,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Beim ersten Einschalten eines Plugins werden einmalig ungefähr {mb} MB für alle heruntergeladen."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Empfange H.264-Video von einer App oder Kamera über RTSP, SRT oder RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Ein Foto mit den Einstellungen unten auf dem Smartphone aufnehmen"

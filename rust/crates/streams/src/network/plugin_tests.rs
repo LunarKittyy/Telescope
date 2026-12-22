@@ -105,6 +105,7 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
         ("rtsp".into(), "".into(), "".into()),
         ("srt".into(), "9000".into(), "srt://192.0.2.10:{entered}".into()),
         ("rtmp".into(), "1935".into(), "rtmp://192.0.2.10:{entered}/live/telescope".into()),
+        ("http".into(), "".into(), "".into()),
     ]);
 
     *web.addresses.lock().unwrap() = vec!["192.0.2.11".into()];
@@ -116,4 +117,31 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
     web.addresses.lock().unwrap().clear();
     p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
     assert_eq!(send_to(&host)[1], ("srt".into(), "9000".into(), "".into()), "no address, no line");
+}
+
+#[test]
+fn an_http_camera_is_added_named_kept_and_refused_with_a_reason() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("http", " http://admin:hunter2@192.168.1.20:8080/video?key=abc "));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { .. })));
+    p.on_event(&mut host, &entered("http", "https://camera.local/mjpeg"));
+    let names: Vec<String> = p.added.saved.iter().map(Saved::name).collect();
+    assert_eq!(names, ["HTTP camera", "HTTP camera (camera.local)"]);
+    let subs: Vec<String> = offered(&host).sources.into_iter().map(|s| s.sub).collect();
+    assert_eq!(subs, ["HTTP \u{b7} 192.168.1.20:8080/video", "HTTP \u{b7} camera.local/mjpeg"], "no password or key shown");
+    // The login stays in what is saved, like RTSP's
+    let config = p.get_config();
+    let mut again = plugin(None);
+    again.set_config(&config).unwrap();
+    assert_eq!(again.added.saved, p.added.saved);
+
+    for text in ["", "192.168.1.20", "rtsp://camera/x", "http://host:0/x"] {
+        p.on_event(&mut host, &entered("http", text));
+        match host.events.last() {
+            Some(Event::SourceRefused { text, .. }) => assert!(text.contains("http://192.168.1.20:8080/video"), "{text}"),
+            other => panic!("{text:?} gave {other:?}"),
+        }
+    }
+    assert_eq!(p.added.saved.len(), 2);
 }

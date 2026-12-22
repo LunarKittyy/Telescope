@@ -176,6 +176,10 @@ RTMP
 
 It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
+{% <upcoming version="5.5.0"> %}
+There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. Telescope connects to the camera. Enter the address of the video, like `http://192.168.1.20:8080/video`. A user name and password go in the address as `user:password@` (Basic only) and are kept like RTSP's. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. `https://` works if the camera's certificate is trusted. HTTP takes MJPEG only, not H.264.
+{% </upcoming> %}
+
 ## Android through scrcpy {#android-through-scrcpy}
 
 The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.

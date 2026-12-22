@@ -1882,6 +1882,9 @@ msgstr "पहले ऐसा एड्रेस डालें जो http://
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "फ़ोन पर दिख रहा पता और छह अंकों का कोड डालें."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "कैमरे का पता डालें, जैसे rtsp://192.168.1.20:8554/stream."
 
@@ -2404,6 +2407,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "हार्डवेयर एक्सेलेरेशन"
@@ -4661,8 +4670,8 @@ msgstr "RTSP पता"
 msgid "RTSP camera"
 msgstr "RTSP कैमरा"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT या RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "रेडियस"
@@ -6421,14 +6430,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "टैब"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "RTSP, SRT या RTMP पर किसी ऐप या कैमरे से H.264 वीडियो लें."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "आपके बनाए ज़ोन में कुछ हिलने पर फ़ोटो का बर्स्ट लें, जंगली जीवों और उन चीज़ों के लिए जो किसी के न देखने पर दिख जाती हैं."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "नीचे दी गई सेटिंग्स के साथ फ़ोन पर फ़ोटो लें."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "फ़ोन या DSLR पर पूरी क्वालिटी की फ़ोटो लें, और अगर कैमरा सपोर्ट करे तो RAW भी."
@@ -6465,6 +6474,9 @@ msgstr "इस स्रोत को अपनी सूची से हटा
 
 msgid "Take this stream out of the picture."
 msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "हर कुछ सेकंड में एक फ़्रेम की सबसे चमकदार वैल्यू लेता है, जिससे तारे लकीरों के रूप में बनते हैं."
@@ -6820,6 +6832,10 @@ msgstr "टेस्ट रिक्वेस्ट सफल रही."
 msgid "Text size"
 msgstr "टेक्स्ट साइज़"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "यह प्लगइन्स फ़ोल्डर में कोई फ़ोल्डर नहीं है."
 
@@ -6922,6 +6938,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है क्योंकि सर्टिफ़िकेट इस कंप्यूटर का अपना है. iPhone पर 'विवरण दिखाएं' पर टैप करें, फिर 'यह वेबसाइट देखें' पर. Chrome में 'उन्नत' पर टैप करें, फिर 'आगे बढ़ें' पर."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "इस फ़ोन पर कैमरा {size} पर H.264 फ़ीड नहीं दे सकता"
 
@@ -6939,6 +6959,9 @@ msgstr "कैमरा दोबारा चालू नहीं हुआ"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "कैमरा दोबारा चालू नहीं हुआ. हो सकता है कि कोई अन्य ऐप इसका इस्तेमाल कर रहा हो."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "कैमरा पहले से ही एक फ़ोटो ले रहा है."
@@ -6963,6 +6986,9 @@ msgstr "कैमरे ने फ़ोटो लेने में बहु�
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "कैमरा ने यूज़रनेम या पासवर्ड स्वीकार नहीं किया. स्ट्रीम के पते में उन्हें जाँचें."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "कैमरा का मोड उस सेटिंग की अनुमति नहीं देता."
@@ -11320,6 +11346,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "Telescope की इस कॉपी में RNNoise मौजूद नहीं है. फिर से इंस्टॉल करने पर यह वापस आ जाएगा."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT या RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "फिर से बिल्ड करें"
 
@@ -11679,6 +11708,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "इनमें से किसी एक को चालू करने पर पहले लगभग {mb} MB डाउनलोड होता है, जो इन सभी के लिए सिर्फ़ एक बार होता है."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "RTSP, SRT या RTMP पर किसी ऐप या कैमरे से H.264 वीडियो लें."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "नीचे दी गई सेटिंग्स के साथ फ़ोन पर फ़ोटो लें"

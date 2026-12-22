@@ -6070,6 +6070,7 @@ dependencies = [
 name = "telescope-streams"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "libc",
  "mdns-sd",
  "polling",
@@ -6080,6 +6081,7 @@ dependencies = [
  "socket2",
  "telescope-core",
  "telescope-media",
+ "ureq",
 ]
 
 [[package]]
