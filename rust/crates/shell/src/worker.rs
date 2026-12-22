@@ -60,11 +60,39 @@ fn mjpeg_decoders() -> usize {
     cpus.saturating_sub(1).clamp(1, 2)
 }
 
+/// A running stream as its status says it; the footer and the log word it from here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Running {
+    pub size: (u32, u32),
+    pub fps: u32,
+    pub camera: String,
+}
+
+impl Running {
+    pub fn size_text(&self) -> String {
+        format!("{} × {}", self.size.0, self.size.1)
+    }
+
+    /// What the log says, without the camera (its label has it), in English.
+    pub fn log_line(&self) -> String {
+        format!("Streaming {} at {} fps", self.size_text(), self.fps)
+    }
+
+    /// The whole status, in the person's language.
+    pub fn sentence(&self) -> String {
+        fill(&tr("Streaming {size} at {fps} fps to {camera}"), &[("size", &self.size_text()), ("fps", &self.fps.to_string()), ("camera", &self.camera)])
+    }
+}
+
 /// What a worker reports, from its own threads.
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkerEvent {
-    /// (kind, text): info, ok, warn, err, waiting, reconnecting, fps, net, net_warn, idle, error.
+    /// (kind, text): info, ok, warn, err, waiting, reconnecting, net, net_warn, idle, error.
     Status(String, String),
+    /// The camera opened and pictures go to it: an "ok" status.
+    Running(Running),
+    /// Frames a second that came from the phone over the last window, and the size of its pictures.
+    Rate { fps: f64, size: (u32, u32) },
     /// A reconnect mid-stream worked (not the first connect).
     Reconnected,
     /// hand_over() moved the stream to this URL without a gap.
@@ -1810,9 +1838,7 @@ impl Shared {
         *self.camera_size.lock().unwrap() = Some((cam_w, cam_h));
         self.set_camera_fit(Some(cam.fit_size().unwrap_or((cam_w, cam_h))));
         (self.events)(WorkerEvent::VcamOpened(cam_w, cam_h));
-        let size = format!("{cam_w} × {cam_h}");
-        self.status("ok", &fill(&tr("Streaming {size} at {fps} fps to {camera}"),
-                                &[("size", &size), ("fps", &fps.to_string()), ("camera", &shown_as)]));
+        (self.events)(WorkerEvent::Running(Running { size: (cam_w, cam_h), fps, camera: shown_as }));
         let period = Duration::from_secs_f64(1.0 / fps as f64);
         let arrived = self.stats.totals();
         let (mut t0, mut bytes0, mut recv0) = (Instant::now(), arrived.bytes, arrived.received);
@@ -2008,7 +2034,7 @@ impl Shared {
                 // What the steps took of them: frames dropped on the way in (a decoder or steps that can't keep up) don't count as keeping up
                 let shed_now = self.frames_shed.load(Ordering::Relaxed);
                 let delivered_fps = (recv_now - recv0).saturating_sub(shed_now - shed0) as f64 / secs;
-                self.status("fps", &format!("{delivered_fps:.1} fps  {src_w}x{src_h}"));
+                (self.events)(WorkerEvent::Rate { fps: delivered_fps, size: (src_w, src_h) });
                 let mbps = (bytes_now - bytes0) as f64 * 8.0 / secs / 1_000_000.0;
                 // Warn only if frames sustainedly arrive well under the target rate. A window that started while the
                 // phone was still settling says nothing about the link, and nothing at all is a dropped link.
@@ -2915,7 +2941,7 @@ mod tests {
         let log = log.lock().unwrap();
         assert_eq!(log[0], WorkerEvent::Status("info".into(), "Connecting to http://phone/v1/video...".into()));
         assert!(log.contains(&WorkerEvent::VcamOpened(4, 4)));
-        assert!(log.contains(&WorkerEvent::Status("ok".into(), "Streaming 4 × 4 at 24 fps to Telescope".into())));
+        assert!(log.contains(&WorkerEvent::Running(Running { size: (4, 4), fps: 24, camera: "Telescope".into() })));
         assert_eq!(log.last().unwrap(), &WorkerEvent::Status("idle".into(), "Not streaming".into()));
     }
 
@@ -4864,10 +4890,10 @@ mod tests {
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(1)])]); // one frame, then the phone sends nothing new
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = started(WorkerSetup { fps: 60, ..setup(opener) }, &cams, &log);
-        wait_for(|| kinds(&log).iter().any(|k| k == "fps"));
-        let fps = log.lock().unwrap().iter().find_map(|e| match e { WorkerEvent::Status(k, m) if k == "fps" => Some(m.clone()), _ => None }).unwrap();
+        let rate = || log.lock().unwrap().iter().find_map(|e| match e { WorkerEvent::Rate { fps, .. } => Some(*fps), _ => None });
+        wait_for(|| rate().is_some());
         w.stop();
-        assert!(fps.starts_with("0.0 fps"), "{fps}");
+        assert_eq!(rate(), Some(0.0));
         assert!(cams.sent.lock().unwrap().len() > 10, "the last frame was resent meanwhile");
     }
 

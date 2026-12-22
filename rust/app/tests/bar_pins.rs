@@ -46,8 +46,8 @@ fn settle(r: &Rig) {
 /// A stream's footer reports: its camera sentence, frame rate and throughput.
 fn reports(r: &Rig, worker: usize, camera: &str, fps: u32, mbps: &str) {
     let w = r.worker(worker);
-    w.says("ok", &format!("Streaming 1920 \u{d7} 1080 at 30 fps to {camera}"));
-    w.says("fps", &format!("{fps} fps  1920x1080"));
+    w.running(camera, (1920, 1080), 30);
+    w.rate(f64::from(fps), (1920, 1080));
     w.says("net", mbps);
     r.pump();
     settle(r);
@@ -120,7 +120,7 @@ fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_las
     assert_eq!((pin(&r, "camera")["value"].as_str(), pin(&r, "fps")["value"].as_str(), pin(&r, "throughput")["value"].as_str()), (name, fps, net));
     // The other stream reports again: the bar does not move
     let other = if shown == "pixel" { 1 } else { 0 };
-    r.worker(other).says("fps", "99 fps  1920x1080");
+    r.worker(other).rate(99.0, (1920, 1080));
     r.worker(other).says("net", "99 Mbps");
     r.pump();
     settle(&r);
@@ -539,7 +539,7 @@ fn the_status_word_starts_after_the_pins_on_its_left() {
     let r = Rig::seeded("bar-status-left", json!({"bar_pins": {"left": ["fps"], "right": ["throughput"]}}), |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>]);
     shown(&r);
     r.start();
-    r.worker(0).says("fps", "30 fps  1920x1080");
+    r.worker(0).rate(30.0, (1920, 1080));
     r.worker(0).says("net", "12.4 Mbps");
     r.worker(0).says("reconnecting", "Reconnecting");
     r.pump();

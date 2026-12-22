@@ -43,13 +43,13 @@ fn resolution_pending_shows_warn_color_until_confirmed() {
     assert_eq!(r.text("fps-tone"), "warn");
     assert_eq!(pending(&r, "pixel"), Some((1280, 720)));
     assert_eq!(r.worker(0).settled.load(Ordering::SeqCst), 1, "the stream settles for the phone's camera reopen");
-    r.worker(0).says("fps", "30 fps  1920x1080");
+    r.worker(0).rate(30.0, (1920, 1080));
     r.pump();
     assert_eq!(r.text("fps-tone"), "warn", "still the old size");
     assert_eq!(pending(&r, "pixel"), Some((1280, 720)));
-    r.worker(0).says("fps", "30 fps  1280x720");
+    r.worker(0).rate(30.0, (1280, 720));
     r.pump();
-    assert_eq!(r.text("fps"), "30");
+    assert_eq!(r.text("fps"), "30.0");
     assert_eq!(r.text("fps-tone"), "");
     assert_eq!(pending(&r, "pixel"), None);
 }
@@ -78,10 +78,10 @@ fn resolution_pending_replaced_by_a_second_request() {
     r.skip(6000);
     assert_eq!(r.text("fps-tone"), "warn", "the second one has its own eight seconds");
     assert_eq!(pending(&r, "pixel"), Some((640, 480)));
-    r.worker(0).says("fps", "30 fps  1280x720");
+    r.worker(0).rate(30.0, (1280, 720));
     r.pump();
     assert_eq!(r.text("fps-tone"), "warn", "the first size no longer counts");
-    r.worker(0).says("fps", "30 fps  640x480");
+    r.worker(0).rate(30.0, (640, 480));
     r.pump();
     assert_eq!(r.text("fps-tone"), "");
     assert_eq!(pending(&r, "pixel"), None);
