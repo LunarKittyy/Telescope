@@ -5246,8 +5246,8 @@ msgstr "Secure Boot пока не доверяет ключу, которым п
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot пока не доверяет ключу, которым подписан v4l2loopback. Выполни это, придумай пароль, перезагрузи компьютер и на синем экране выбери Enroll MOK."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot загружает только подписанные модули, а v4l2loopback не подписан. Включи подпись модулей для DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Смотри показатели трансляции в реальном времени: входящие и исходящие кадры, пропущенные кадры и их причину, соединение и битрейт, длительность каждого шага и использование ресурсов приложением."
@@ -11421,6 +11421,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot загружает только подписанные модули, а этот v4l2loopback не подписан. Включи подпись модулей для DKMS, см. раздел Secure Boot в документации."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot загружает только подписанные модули, а v4l2loopback не подписан. Включи подпись модулей для DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Отправить заметки"

@@ -5222,8 +5222,8 @@ msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -11367,6 +11367,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 #~ msgid "Send notes"
 #~ msgstr "发送提词"

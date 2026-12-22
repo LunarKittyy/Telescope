@@ -5222,8 +5222,8 @@ msgstr "Secure Boot chưa tin khóa dùng để ký v4l2loopback. Hãy đăng k�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Chạy lệnh này, chọn mật khẩu, khởi động lại rồi chọn Enroll MOK trên màn hình xanh."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot chỉ tải mô-đun đã ký, còn v4l2loopback chưa được ký. Bật ký mô-đun cho DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -11367,6 +11367,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot chỉ nạp mô-đun đã ký, mà v4l2loopback này chưa được ký. Bật ký mô-đun cho DKMS, xem Secure Boot trong tài liệu."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot chỉ tải mô-đun đã ký, còn v4l2loopback chưa được ký. Bật ký mô-đun cho DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Gửi ghi chú"

@@ -5222,8 +5222,8 @@ msgstr "Secure Boot belum mempercayai kunci yang dipakai menandatangani v4l2loop
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot belum mempercayai kunci yang dipakai untuk menandatangani v4l2loopback. Jalankan perintah ini, pilih kata sandi, mulai ulang, lalu pilih Enroll MOK di layar biru."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame yang terbuang dan alasannya, tautan dan bitrate, berapa lama setiap langkah berlangsung, dan apa yang digunakan aplikasi."
@@ -11367,6 +11367,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback ini belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS, lihat Secure Boot di dokumentasi."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Kirim catatan"
