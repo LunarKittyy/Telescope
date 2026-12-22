@@ -2042,8 +2042,8 @@ msgstr "Modo de exposición"
 msgid "Exposure time"
 msgstr "Tiempo de exposición"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Exposición, balance de blancos, enfoque, lentes y otros ajustes de la cámara del teléfono."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Externo"
@@ -2596,8 +2596,8 @@ msgstr "Qué tan brillante debe ser una luz para pintar."
 msgid "How bright something has to be to get stripes."
 msgstr "Qué tan brillante debe ser algo para mostrar franjas."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Qué tan lejos enfoca la cámara, como lo indica el teléfono: ∞ es lejos y los números más altos son más cerca."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "A qué distancia enfoca la cámara."
@@ -2943,8 +2943,8 @@ msgstr "Mantén el fondo, desenfócalo o reemplázalo por una imagen."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Evita que el nivel de negro cambie cuando cambia la luz."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Mantiene encendido el flash del teléfono como luz."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Mantener la imagen como está cuando se gira el teléfono."
@@ -3066,17 +3066,14 @@ msgstr "Deja que los efectos que pueden ejecutarse en la tarjeta gráfica o en e
 msgid "Let the camera decide."
 msgstr "Deja que la cámara decida."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Deja pasar el siguiente fotograma clave para restaurar la imagen."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Deja que el teléfono enfoque automáticamente, haz clic en la vista previa para enfocar un punto o ajusta tú la distancia."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Deja que el teléfono elija la exposición o ajusta tú el ISO y la velocidad de obturación."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Deja que el teléfono ajuste el balance de blancos o ajústalo tú."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Permite que la cámara web baje su velocidad de fotogramas con poca luz para dar una imagen más clara."
@@ -3365,8 +3362,8 @@ msgstr "Sube o baja el volumen del micrófono del navegador para otras apps. El 
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Sube o baja el volumen del micrófono del teléfono para otras apps. El rango está en Avanzado."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Aclara u oscurece la imagen respecto a la exposición automática del teléfono."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Haz la imagen más brillante o más oscura que la exposición automática de la cámara web."
@@ -8371,6 +8368,9 @@ msgstr "Usa USB o Wi-Fi, o deja que Telescope elija."
 msgid "Use a fixed bitrate"
 msgstr "Usar una tasa de bits fija"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "Usar predeterminado"
 
@@ -9039,7 +9039,7 @@ msgstr "El zoom que supera el rango propio del teléfono se recorta en esta comp
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Acerca la imagen en el teléfono con la vista más amplia (el derecho sobre el 100 %, el izquierdo por debajo) para que ambos muestren lo mismo."
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10633,6 +10633,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Exportar gradación…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Exposición, balance de blancos, enfoque, lentes y otros ajustes de la cámara del teléfono."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "los archivos de desarrollo de FFmpeg"
 
@@ -10775,6 +10778,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Qué tan colorida es la imagen"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Qué tan lejos enfoca la cámara, como lo indica el teléfono: ∞ es lejos y los números más altos son más cerca."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Hasta dónde llega el control de Ganancia. Menos rango da pasos más finos y más rango ayuda a un teléfono con volumen bajo."
@@ -10989,6 +10995,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Mantén la página abierta con la pantalla encendida: los teléfonos pausan la cámara al salir del navegador."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Mantiene encendido el flash del teléfono como luz."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Guardar esta imagen con un nombre"
 
@@ -11009,6 +11018,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Deja pasar el siguiente fotograma clave para que vuelva la imagen"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Deja que el teléfono enfoque automáticamente, haz clic en la vista previa para enfocar un punto o ajusta tú la distancia."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Deja que el teléfono elija la exposición o ajusta tú el ISO y la velocidad de obturación."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Deja que el teléfono ajuste el balance de blancos o ajústalo tú."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Permite que una aplicación de IA como Claude Desktop consulte Telescope y cambie su configuración mediante un comando que no abre ningún puerto de red."
@@ -11072,6 +11090,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Ajustar el cuadro a la forma original de la transmisión, sin recortar ni estirar nada"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Aclara u oscurece la imagen respecto a la exposición automática del teléfono."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Haz que la escritura en la hoja se destaque"

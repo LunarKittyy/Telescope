@@ -184,7 +184,7 @@ export component CameraCard inherits Card {
     callback reset-clicked;
 
     title: @tr("Camera");
-    tip: @tr("Exposure, white balance, focus, lenses and the phone camera's other settings.");
+    tip: @tr("Exposure, white balance, focus, lenses and the camera's other settings.");
     icon: Icons.camera;
     // dim_until_paired: faded and disabled until there's a phone
     enabled: active;
@@ -316,7 +316,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.exposure;
                 label: @tr("Exposure");
-                tip-detail: @tr("Let the phone pick the exposure or set ISO and shutter speed yourself.");
+                tip-detail: @tr("Let the camera pick the exposure or set ISO and shutter speed yourself.");
                 hue: root.hue;
                 enabled: active;
                 changed: exposure-mode != 0;
@@ -416,7 +416,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.sun;
                 label: @tr("Brightness");
-                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
+                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : @tr("Only used in Auto exposure.");
                 hue: root.hue;
                 enabled: active && ae-enabled;
                 changed: ae-comp != 0;
@@ -434,7 +434,7 @@ export component CameraCard inherits Card {
                     has-default: true;
                     default-value: 0;
                     tip: @tr("Brightness");
-                    tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
+                    tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : @tr("Only used in Auto exposure.");
                     moved(v) => { ae-moved(v); }
                     typed(text) => { ae-typed(text); }
                 }
@@ -446,7 +446,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.thermometer;
                 label: @tr("White balance");
-                tip-detail: @tr("Let the phone set the white balance or set it yourself.");
+                tip-detail: @tr("Let the camera set the white balance or set it yourself.");
                 hue: root.hue;
                 enabled: active;
                 changed: wb-mode != 0 || kelvin != 5500 || tint != 0;
@@ -523,7 +523,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.focus;
                 label: @tr("Focus");
-                tip-detail: @tr("Let the phone focus automatically, click the preview to focus on a point or set the distance yourself.");
+                tip-detail: @tr("Use autofocus, click the preview to focus on a point or set the distance yourself.");
                 hue: root.hue;
                 enabled: active;
                 changed: focus-mode != 0;
@@ -554,7 +554,7 @@ export component CameraCard inherits Card {
                     readout: focus-text;
                     typing: focus-text;
                     tip: @tr("Distance");
-                    tip-detail: focus-enabled ? @tr("How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer.") : focus-tips[2] != "" ? focus-tips[2] : @tr("Set Focus to Manual to use this");
+                    tip-detail: focus-enabled ? @tr("How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer.") : focus-tips[2] != "" ? focus-tips[2] : @tr("Set Focus to Manual to use this");
                     moved(v) => { focus-moved(v); }
                     typed(text) => { focus-typed(text); }
                 }

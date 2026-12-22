@@ -29,7 +29,7 @@ const MODES: [(&str, i64); 3] = [("Off", 0), ("Fast", 1), ("High Quality", 2)];
 const MODE_NAMES: [&str; 3] = [n_("Off"), n_("Fast"), n_("High quality")];
 const OIS_TIP: &str = n_("Reduce shake with optical stabilisation in the lens.");
 const BLACK_LEVEL_LOCK_TIP: &str = n_("Keep the black level from changing as the light changes.");
-const TORCH_TIP: &str = n_("Keep the phone's flash on as a light.");
+const TORCH_TIP: &str = n_("Keep the camera's flash on as a light.");
 const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.");
 const NOISE_HIGH_TIP: &str = n_("Reduce noise as much as possible, even if the frame rate drops.");
 const SHARPEN_FAST_TIP: &str = n_("Sharpen without lowering the frame rate.");
@@ -2088,7 +2088,7 @@ impl CameraControl {
         props["own-places"] = self.own.iter().map(own_place).collect();
         props["own-texts"] = self.own.iter().map(own_text).collect();
         if let Some(zoom) = self.zoom_steps() {
-            let tip = tr("Zoom in with the phone's own camera. The picture stays sharp.");
+            let tip = tr("Zoom in with the camera itself. The picture stays sharp.");
             props["zoom"] = json!({"min": zoom.min, "max": zoom.max, "value": self.own_zoom.clamp(zoom.min, zoom.max), "text": ZoomSteps::text(self.own_zoom), "tip": tip});
         }
         props["has-zoom"] = json!(self.zoom_steps().is_some());
@@ -2489,8 +2489,8 @@ impl Plugin for CameraControl {
         PluginInfo {
             name: "camera_control".into(),
             title: "Camera".into(),
-            about: "Exposure, white balance, focus, lenses and the phone camera's other settings.".into(),
-            when_off: "Without it there's no Camera card and the phone uses its own automatic settings.".into(),
+            about: "Exposure, white balance, focus, lenses and the camera's other settings.".into(),
+            when_off: "Without it there's no Camera card and the camera uses its own automatic settings.".into(),
             category: "camera".into(),
             icon: "camera".into(),
             in_presets: true,

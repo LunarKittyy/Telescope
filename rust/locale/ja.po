@@ -2039,8 +2039,8 @@ msgstr "露出モード"
 msgid "Exposure time"
 msgstr "露光時間"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "露出、ホワイト バランス、フォーカス、レンズ、およびスマートフォン カメラのその他の設定。"
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "外部"
@@ -2593,8 +2593,8 @@ msgstr "描画されるために必要な光の明るさです。"
 msgid "How bright something has to be to get stripes."
 msgstr "縞模様を表示する明るさのしきい値です。"
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "スマートフォンが表示する数値で、カメラの合焦距離を示します。∞ は遠く、数値が大きいほど近いことを示します。"
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "カメラのフォーカス距離です。"
@@ -2937,8 +2937,8 @@ msgstr "背景をそのままにするか、ぼかすか、別の画像に置き
 msgid "Keep the black level from changing as the light changes."
 msgstr "明るさが変わっても黒レベルが変化しないように保ちます。"
 
-msgid "Keep the phone's flash on as a light."
-msgstr "スマートフォンのフラッシュをライトとして点灯し続けます。"
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "スマートフォンを回しても、映像はそのままにします。"
@@ -3060,17 +3060,14 @@ msgstr "グラフィックス カードでもプロセッサーでも動かせ�
 msgid "Let the camera decide."
 msgstr "カメラの設定に従います。"
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "次のキーフレームを通して画像を元に戻します。"
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "スマートフォンで自動フォーカスするか、プレビューをクリックして一点に合わせるか、距離を手動で設定します。"
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "露出をスマートフォンに任せるか、ISOとシャッター速度を手動で設定します。"
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "ホワイト バランスをスマートフォンに任せるか、手動で設定します。"
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "暗い場所でフレームレートを下げ、より明るい画像にします。"
@@ -3359,8 +3356,8 @@ msgstr "他のアプリ向けにブラウザー マイクの音量を調整し�
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "他のアプリ向けにスマートフォン マイクの音量を調整します。範囲は「詳細設定」にあります。"
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "スマートフォンの自動露出より画像を明るく、または暗くします。"
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "ウェブカメラの自動露出よりも画像を明るく、または暗くします。"
@@ -8353,6 +8350,9 @@ msgstr "USBまたはWi-Fiを使用するか、Telescopeに自動選択させま�
 msgid "Use a fixed bitrate"
 msgstr "固定ビットレートを使う"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "デフォルトを使用"
 
@@ -9020,7 +9020,7 @@ msgstr "スマートフォンの性能を超えるズームは、このコンピ
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "両方に同じ範囲が映るよう、画角が広い方のスマートフォンをズームします（右側を100%超、左側を100%未満に設定）。"
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10606,6 +10606,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "グレーディングをエクスポート…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "露出、ホワイト バランス、フォーカス、レンズ、およびスマートフォン カメラのその他の設定。"
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpegの開発ファイル"
 
@@ -10748,6 +10751,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "映像の鮮やかさ"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "スマートフォンが表示する数値で、カメラの合焦距離を示します。∞ は遠く、数値が大きいほど近いことを示します。"
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "「ゲイン」スライダーの最大範囲です。範囲を狭めると細かく調整でき、広げると音量が小さいスマートフォンを補えます。"
@@ -10962,6 +10968,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "画面をオンにしたままページを開いておいてください。ブラウザーを離れると、スマートフォンはカメラを一時停止します。"
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "スマートフォンのフラッシュをライトとして点灯し続けます。"
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "この画像を名前を付けて保存"
 
@@ -10982,6 +10991,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "次のキーフレームを受信して映像を元に戻します"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "スマートフォンで自動フォーカスするか、プレビューをクリックして一点に合わせるか、距離を手動で設定します。"
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "露出をスマートフォンに任せるか、ISOとシャッター速度を手動で設定します。"
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "ホワイト バランスをスマートフォンに任せるか、手動で設定します。"
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "ネットワーク ポートを開かないコマンドを通じて、Claude DesktopなどのAIアプリがTelescopeの状態を見たり設定を変更したりできるようにします。"
@@ -11045,6 +11063,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "切り抜きや引き伸ばしを解除し、枠をストリーム本来の縦横比に戻します"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "スマートフォンの自動露出より画像を明るく、または暗くします。"
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "書類上の文字をくっきり強調"

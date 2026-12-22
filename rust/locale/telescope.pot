@@ -2033,7 +2033,7 @@ msgstr ""
 msgid "Exposure time"
 msgstr ""
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
 msgstr ""
 
 msgid "External"
@@ -2587,7 +2587,7 @@ msgstr ""
 msgid "How bright something has to be to get stripes."
 msgstr ""
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
 msgstr ""
 
 msgid "How far away the camera focuses."
@@ -2934,7 +2934,7 @@ msgstr ""
 msgid "Keep the black level from changing as the light changes."
 msgstr ""
 
-msgid "Keep the phone's flash on as a light."
+msgid "Keep the camera's flash on as a light."
 msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
@@ -3057,16 +3057,13 @@ msgstr ""
 msgid "Let the camera decide."
 msgstr ""
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
-msgstr ""
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr ""
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr ""
-
-msgid "Let the phone set the white balance or set it yourself."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3356,7 +3353,7 @@ msgstr ""
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr ""
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
+msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
@@ -8330,6 +8327,9 @@ msgstr ""
 msgid "Use a fixed bitrate"
 msgstr ""
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr ""
 
@@ -8998,7 +8998,7 @@ msgstr ""
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."

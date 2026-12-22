@@ -2045,8 +2045,8 @@ msgstr "Режим експозиції"
 msgid "Exposure time"
 msgstr "Час експозиції"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Експозиція, баланс білого, фокус, об'єктиви та інші налаштування камери телефону."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Зовнішній"
@@ -2599,8 +2599,8 @@ msgstr "Наскільки яскравим має бути світло, щоб
 msgid "How bright something has to be to get stripes."
 msgstr "Наскільки яскравим має бути об'єкт, щоб з'явилися смужки."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Як далеко фокусується камера, в одиницях телефона: ∞ означає далеко, чим більше число, тим ближче."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "На якій відстані фокусується камера."
@@ -2949,8 +2949,8 @@ msgstr "Залишити фон, розмити його або замінити
 msgid "Keep the black level from changing as the light changes."
 msgstr "Утримувати рівень чорного незмінним за зміни освітлення."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Тримати спалах телефону увімкненим як ліхтарик."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Не повертати картинку, коли телефон повертають."
@@ -3072,17 +3072,14 @@ msgstr "Дозволити ефектам, які можуть працюват�
 msgid "Let the camera decide."
 msgstr "Нехай вирішує камера."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Пропустити наступний ключовий кадр, щоб відновити картинку."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Дозволити телефону фокусуватися автоматично, клацнути на попередньому перегляді для фокусування на точці або задати відстань вручну."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Дозволити телефону вибирати експозицію або задати ISO та витримку вручну."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Дозволити телефону визначати баланс білого або задати його вручну."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Дозволити веб-камері знижувати частоту кадрів за слабкого освітлення для яскравішої картинки."
@@ -3371,8 +3368,8 @@ msgstr "Зробити мікрофон браузера гучнішим або
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Зробити мікрофон телефону гучнішим або тихішим для інших програм. Діапазон у «Розширених»."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Зробити картинку яскравішою або темнішою за автоматичну експозицію телефону."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Зробити картинку світлішою або темнішою за автоматичну експозицію вебкамери."
@@ -8389,6 +8386,9 @@ msgstr "Використовувати USB чи Wi-Fi або дозволити 
 msgid "Use a fixed bitrate"
 msgstr "Використовувати сталий бітрейт"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "Використовувати типове"
 
@@ -9058,7 +9058,7 @@ msgstr "Масштабування понад власний діапазон т
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Збільште масштаб для телефону з ширшим кутом огляду (правий понад 100 %, лівий менше), щоб обидва показували одне й те саме."
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10660,6 +10660,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Експортувати корекцію…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Експозиція, баланс білого, фокус, об'єктиви та інші налаштування камери телефону."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "файли розробки FFmpeg"
 
@@ -10802,6 +10805,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Наскільки барвистим є зображення"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Як далеко фокусується камера, в одиницях телефона: ∞ означає далеко, чим більше число, тим ближче."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Межа повзунка «Підсилення». Менший діапазон дає точніший крок, а більший допомагає з тихим телефоном."
@@ -11016,6 +11022,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Тримайте сторінку відкритою з увімкненим екраном: телефони призупиняють роботу камери, коли ви виходите з браузера."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Тримати спалах телефону увімкненим як ліхтарик."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Зберегти це зображення під назвою"
 
@@ -11036,6 +11045,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Пропустити наступний ключовий кадр, щоб зображення відновилося"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Дозволити телефону фокусуватися автоматично, клацнути на попередньому перегляді для фокусування на точці або задати відстань вручну."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Дозволити телефону вибирати експозицію або задати ISO та витримку вручну."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Дозволити телефону визначати баланс білого або задати його вручну."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Дозволяє ШІ-додатку, наприклад Claude Desktop, переглядати та змінювати налаштування Telescope через команду без відкриття мережевого порту."
@@ -11099,6 +11117,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Повернути рамці власну форму потоку, без обрізання чи розтягування"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Зробити картинку яскравішою або темнішою за автоматичну експозицію телефону."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Зробити текст на аркуші виразнішим"

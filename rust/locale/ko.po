@@ -2039,8 +2039,8 @@ msgstr "노출 모드"
 msgid "Exposure time"
 msgstr "노출 시간"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "노출, 화이트 밸런스, 초점, 렌즈 및 휴대폰 카메라의 기타 설정이에요."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "외부"
@@ -2593,8 +2593,8 @@ msgstr "그림을 그리기 위해 빛이 얼마나 밝아야 하는지 조절�
 msgid "How bright something has to be to get stripes."
 msgstr "줄무늬를 표시할 밝기 기준을 조절해요."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "휴대폰이 나타내는 숫자로 카메라가 얼마나 멀리 초점을 맞추는지 보여 줘요. ∞는 멀리, 숫자가 클수록 가까워요."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "카메라가 초점을 맞추는 거리예요."
@@ -2937,8 +2937,8 @@ msgstr "배경을 유지하거나 흐리게 하고, 또는 사진으로 바꿔�
 msgid "Keep the black level from changing as the light changes."
 msgstr "조명이 바뀌어도 블랙 레벨이 변하지 않게 유지해요."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "휴대폰을 돌려도 화면은 그대로 둬요."
@@ -3060,17 +3060,14 @@ msgstr "그래픽 카드든 프로세서든 실행할 수 있는 효과가, 카�
 msgid "Let the camera decide."
 msgstr "카메라가 결정하도록 해요."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "다음 키프레임을 통과시켜 화면을 복원해요."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "휴대폰이 자동으로 초점을 맞추게 하거나, 미리보기를 클릭해 지점에 초점을 맞추거나, 거리를 직접 설정하세요."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "휴대폰이 노출을 자동으로 맞추게 하거나 ISO와 셔터 속도를 직접 설정하세요."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "휴대폰이 화이트 밸런스를 자동으로 맞추게 하거나 직접 설정하세요."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "어두운 곳에서 웹캠이 프레임 레이트를 낮춰 화면을 더 밝게 만들어요."
@@ -3359,8 +3356,8 @@ msgstr "다른 앱에 전달되는 브라우저 마이크 소리를 키우거나
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "다른 앱에 전달되는 휴대폰 마이크 소리를 키우거나 줄여요. 범위는 고급에 있어요."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "휴대폰의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "웹캠의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
@@ -8353,6 +8350,9 @@ msgstr "USB나 Wi-Fi를 사용하거나 Telescope가 선택하게 해요."
 msgid "Use a fixed bitrate"
 msgstr "고정 비트레이트 사용"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "기본값 사용"
 
@@ -9020,7 +9020,7 @@ msgstr "휴대폰 자체 지원 범위를 초과하는 줌은 이 컴퓨터에�
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "더 넓은 시야를 보는 휴대폰의 줌을 조정해(오른쪽은 100% 초과, 왼쪽은 100% 미만) 두 화면에 같은 장면이 보이게 하세요."
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10606,6 +10606,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "그레이딩 내보내기…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "노출, 화이트 밸런스, 초점, 렌즈 및 휴대폰 카메라의 기타 설정이에요."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg 개발 파일"
 
@@ -10748,6 +10751,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "화면의 색감이 얼마나 짙은지예요"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "휴대폰이 나타내는 숫자로 카메라가 얼마나 멀리 초점을 맞추는지 보여 줘요. ∞는 멀리, 숫자가 클수록 가까워요."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "게인 슬라이더의 최대 범위예요. 범위가 좁으면 더 세밀하게 조절할 수 있고, 넓으면 소리가 작은 휴대폰에 도움이 돼요."
@@ -10962,6 +10968,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "화면을 켠 채로 페이지를 열어 두세요. 브라우저를 벗어나면 휴대폰에서 카메라가 일시 중지돼요."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "이 화면을 이름으로 저장"
 
@@ -10982,6 +10991,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "다음 키프레임을 통과시켜 원래 화면으로 되돌리기"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "휴대폰이 자동으로 초점을 맞추게 하거나, 미리보기를 클릭해 지점에 초점을 맞추거나, 거리를 직접 설정하세요."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "휴대폰이 노출을 자동으로 맞추게 하거나 ISO와 셔터 속도를 직접 설정하세요."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "휴대폰이 화이트 밸런스를 자동으로 맞추게 하거나 직접 설정하세요."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "네트워크 포트를 열지 않는 명령어를 통해 Claude Desktop 같은 AI 앱이 Telescope를 확인하고 설정을 변경할 수 있게 해요."
@@ -11045,6 +11063,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "잘리거나 늘어나는 부분 없이 상자를 스트림 고유의 모양으로 되돌리기"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "휴대폰의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "종이에 적힌 글씨를 더 또렷하게 보정"

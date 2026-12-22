@@ -2042,8 +2042,8 @@ msgstr "Pozlama modu"
 msgid "Exposure time"
 msgstr "Pozlama süresi"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Pozlama, beyaz dengesi, odak, lensler ve telefon kamerasının diğer ayarları."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Harici"
@@ -2596,8 +2596,8 @@ msgstr "Boyama yapması için bir ışığın ne kadar parlak olması gerektiği
 msgid "How bright something has to be to get stripes."
 msgstr "Çizgilerin görünmesi için bir yerin ne kadar parlak olması gerektiği."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Kameranın ne kadar uzağa odaklandığı, telefonun gösterdiği sayılarla: ∞ uzak anlamına gelir, büyük sayılar daha yakındır."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Kameranın ne kadar uzağa odaklandığı."
@@ -2943,8 +2943,8 @@ msgstr "Arka planı koru, bulanıklaştır veya bir görüntüyle değiştir."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Işık değiştikçe siyah seviyesinin değişmesini önle."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Telefonun flaşını ışık olarak açık tut."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Telefon döndürüldüğünde görüntüyü olduğu gibi tut."
@@ -3066,17 +3066,14 @@ msgstr "Grafik kartı veya işlemcide çalışabilen efektlerin, kart meşgulken
 msgid "Let the camera decide."
 msgstr "Kameranın karar vermesine izin ver."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Görüntüyü eski haline getirmek için sonraki anahtar karenin geçmesine izin ver."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Telefonun otomatik odaklamasına izin ver, bir noktaya odaklamak için önizlemeye tıkla veya mesafeyi kendin ayarla."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Pozlamayı telefonun seçmesine izin ver veya ISO ve enstantane hızını kendin ayarla."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Beyaz dengesini telefonun ayarlamasına izin ver veya kendin ayarla."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Web kamerasının daha parlak bir görüntü için loş ışıkta kare hızını düşürmesine izin ver."
@@ -3365,8 +3362,8 @@ msgstr "Diğer uygulamalar için tarayıcı mikrofonunun sesini yükselt veya k�
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Diğer uygulamalar için telefon mikrofonunun sesini yükselt veya kıs. Aralık, Gelişmiş bölümündedir."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Görüntüyü telefonun otomatik pozlamasından daha parlak veya daha karanlık yap."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Görüntüyü web kamerasının otomatik pozlamasından daha parlak veya daha karanlık yap."
@@ -8371,6 +8368,9 @@ msgstr "USB veya Wi-Fi kullan ya da seçimi Telescope'a bırak."
 msgid "Use a fixed bitrate"
 msgstr "Sabit bit hızı kullan"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "Varsayılanı kullan"
 
@@ -9039,7 +9039,7 @@ msgstr "Telefonun kendi aralığının ötesindeki yakınlaştırma bu bilgisaya
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Her ikisinin de aynı şeyi göstermesini sağlamak için daha geniş açıyı gören telefona yakınlaştır (sağdaki %100'ün üzerinde, soldaki altında)."
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10633,6 +10633,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Derecelendirmeyi dışa aktar…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Pozlama, beyaz dengesi, odak, lensler ve telefon kamerasının diğer ayarları."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg geliştirme dosyaları"
 
@@ -10775,6 +10778,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Görüntünün ne kadar renkli olduğu"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Kameranın ne kadar uzağa odaklandığı, telefonun gösterdiği sayılarla: ∞ uzak anlamına gelir, büyük sayılar daha yakındır."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Kazanç kaydırıcısının ne kadar ileri gideceği. Daha dar aralık daha hassas adımlar sunar, daha geniş aralık ise sesi kısık bir telefona yardımcı olur."
@@ -10989,6 +10995,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Ekran açıkken sayfayı açık tut: telefonlar tarayıcıdan ayrıldığında kamerayı duraklatır."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Telefonun flaşını ışık olarak açık tut."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Bu görüntüyü bir ad altında sakla"
 
@@ -11009,6 +11018,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Görüntünün geri gelmesi için sonraki ana karenin geçmesine izin ver"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Telefonun otomatik odaklamasına izin ver, bir noktaya odaklamak için önizlemeye tıkla veya mesafeyi kendin ayarla."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Pozlamayı telefonun seçmesine izin ver veya ISO ve enstantane hızını kendin ayarla."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Beyaz dengesini telefonun ayarlamasına izin ver veya kendin ayarla."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Claude Desktop gibi bir yapay zeka uygulamasının ağ bağlantı noktası açmayan bir komut aracılığıyla Telescope'a bakmasına ve ayarlarını değiştirmesine olanak tanır."
@@ -11072,6 +11090,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Kutuyu kırpılmamış veya esnetilmemiş şekilde tekrar yayının kendi boyutuna getir"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Görüntüyü telefonun otomatik pozlamasından daha parlak veya daha karanlık yap."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Kağıttaki yazıların belirginleşmesini sağla"

@@ -2042,8 +2042,8 @@ msgstr "एक्सपोज़र मोड"
 msgid "Exposure time"
 msgstr "एक्सपोज़र टाइम"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "एक्सपोज़र, व्हाइट बैलेंस, फ़ोकस, लेंस और फ़ोन के कैमरे की अन्य सेटिंग्स."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "एक्सटर्नल"
@@ -2596,8 +2596,8 @@ msgstr "पेंट करने के लिए रोशनी का कि
 msgid "How bright something has to be to get stripes."
 msgstr "धारियाँ दिखने के लिए किसी हिस्से का कितना चमकदार होना ज़रूरी है."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "कैमरा कितनी दूर फ़ोकस करता है, फ़ोन जैसे नंबर दिखाता है वैसे: ∞ दूर है और बड़े नंबर पास हैं."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "कैमरा कितनी दूरी पर फ़ोकस करता है."
@@ -2943,8 +2943,8 @@ msgstr "बैकग्राउंड वैसा ही रखें, उस�
 msgid "Keep the black level from changing as the light changes."
 msgstr "रोशनी बदलने पर काले रंग के स्तर को बदलने न दें."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "रोशनी के लिए फ़ोन का फ़्लैश चालू रखें."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "फ़ोन घुमाने पर तस्वीर जैसी है वैसी ही रखें."
@@ -3066,17 +3066,14 @@ msgstr "जो इफ़ेक्ट ग्राफ़िक्स कार्
 msgid "Let the camera decide."
 msgstr "कैमरे को तय करने दें."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "तस्वीर को ठीक करने के लिए अगले कीफ़्रेम को आने दें."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "फ़ोन को अपने आप फ़ोकस करने दें, किसी बिंदु पर फ़ोकस करने के लिए प्रीव्यू पर क्लिक करें या दूरी खुद सेट करें."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "फ़ोन को एक्सपोज़र चुनने दें या ISO और शटर स्पीड खुद सेट करें."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "फ़ोन को व्हाइट बैलेंस सेट करने दें या इसे खुद सेट करें."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "कम रोशनी में साफ़ तस्वीर के लिए वेबकैम को फ़्रेम रेट कम करने दें."
@@ -3365,8 +3362,8 @@ msgstr "दूसरे ऐप्स के लिए ब्राउज़र �
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "दूसरे ऐप्स के लिए फ़ोन का माइक तेज़ या धीमा करें. इसकी रेंज उन्नत सेटिंग्स में है."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "तस्वीर को फ़ोन के ऑटोमैटिक एक्सपोज़र से ज़्यादा चमकदार या गहरा बनाएं."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "वेबकैम के ऑटोमैटिक एक्सपोज़र की तुलना में तस्वीर को चमकाएं या गहरा करें."
@@ -8371,6 +8368,9 @@ msgstr "USB या Wi-Fi इस्तेमाल करें, या Telescope
 msgid "Use a fixed bitrate"
 msgstr "स्थिर बिटरेट इस्तेमाल करें"
 
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
+
 msgid "Use default"
 msgstr "डिफ़ॉल्ट इस्तेमाल करें"
 
@@ -9039,7 +9039,7 @@ msgstr "फ़ोन की अपनी रेंज से परे ज़ू
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "चौड़ा व्यू देखने वाले फ़ोन पर ज़ूम इन करें (दायां 100% से ऊपर, बायां इसके नीचे) ताकि दोनों एक ही चीज़ दिखाएं."
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10633,6 +10633,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "ग्रेड एक्सपोर्ट करें…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "एक्सपोज़र, व्हाइट बैलेंस, फ़ोकस, लेंस और फ़ोन के कैमरे की अन्य सेटिंग्स."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg की डेवलपमेंट फ़ाइलें"
 
@@ -10775,6 +10778,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "तस्वीर कितनी रंगीन है"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "कैमरा कितनी दूर फ़ोकस करता है, फ़ोन जैसे नंबर दिखाता है वैसे: ∞ दूर है और बड़े नंबर पास हैं."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "गेन स्लाइडर कहां तक जाता है. कम रेंज से बारीक कंट्रोल मिलता है और ज़्यादा रेंज से धीमी आवाज़ वाले फ़ोन में मदद मिलती है."
@@ -10989,6 +10995,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "स्क्रीन चालू रखते हुए पेज खुला रखें: ब्राउज़र से बाहर जाने पर फ़ोन कैमरा रोक देते हैं."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "रोशनी के लिए फ़ोन का फ़्लैश चालू रखें."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "इस तस्वीर को किसी नाम से सेव रखें"
 
@@ -11009,6 +11018,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "अगला कीफ़्रेम आने दें ताकि तस्वीर वापस आ जाए"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "फ़ोन को अपने आप फ़ोकस करने दें, किसी बिंदु पर फ़ोकस करने के लिए प्रीव्यू पर क्लिक करें या दूरी खुद सेट करें."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "फ़ोन को एक्सपोज़र चुनने दें या ISO और शटर स्पीड खुद सेट करें."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "फ़ोन को व्हाइट बैलेंस सेट करने दें या इसे खुद सेट करें."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Claude Desktop जैसे किसी AI ऐप को बिना कोई नेटवर्क पोर्ट खोले एक कमांड के ज़रिए Telescope को देखने और उसकी सेटिंग्स बदलने देता है."
@@ -11072,6 +11090,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "बिना किसी क्रॉप या स्ट्रेच के, बॉक्स को फिर से स्ट्रीम के अपने आकार का बनाएं"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "तस्वीर को फ़ोन के ऑटोमैटिक एक्सपोज़र से ज़्यादा चमकदार या गहरा बनाएं."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "कागज़ पर लिखी लिखावट को साफ़ दिखाएं"
