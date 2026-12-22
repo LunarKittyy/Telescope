@@ -78,6 +78,10 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 
 If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
 
+{% <upcoming version="5.5.0"> %}
+A Browser camera link no longer changes, and 7481 is also open once one is in use. If the port is taken, the code and the links on the card show another one for as long as that lasts. Your bookmarks still point to 7481 and work again when it's free. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
+{% </upcoming> %}
+
 If 7479 is taken, pairing uses another port that's only in the QR code. Allow Telescope itself in the firewall then instead of a port.
 
 ## Open the firewall {#firewall}

@@ -128,8 +128,8 @@
       },
       "browser_camera": {
         "address": "",
+        "cameras": [],
         "fps": 30,
-        "known": {},
         "size": "720p"
       },
       "composite": {

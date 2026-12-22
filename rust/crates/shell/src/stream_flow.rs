@@ -297,6 +297,9 @@ impl StreamFlow {
         let worker = if source.camera_off() { None } else { Some(self.start_worker(host, &url, source)) };
         let session = StreamSession { id: session_id, url: url.clone(), client: ctrl, worker };
         self.sessions.add(source, session.clone());
+        if same(&self.sessions.pending, source) {
+            self.sessions.pending = None; // the tile that waited is this stream's own now
+        }
 
         if first {
             host.emit(Event::StreamStarted { url: url.clone() });
@@ -1303,6 +1306,21 @@ mod tests {
         flow.stop_stream(&mut host, Some("b"));
         assert_eq!(ids(&flow.sessions.streams), ["a", "browser:pixel"]);
         assert!(flow.sessions.pending.is_none() && is(&flow.sessions.focus, "browser:pixel"));
+    }
+
+    #[test]
+    fn a_waiting_camera_that_starts_streaming_keeps_its_tile_as_the_stream() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        host.stands["b"].refuse.set(true); // nothing is connected to it yet
+        flow.add_stream(&mut host, "b");
+        assert!(is(&flow.sessions.pending, "b"));
+        host.stands["b"].refuse.set(false);
+        flow.add_stream(&mut host, "b");
+        assert_eq!(ids(&flow.sessions.streams), ["a", "b"]);
+        assert!(flow.sessions.pending.is_none());
+        flow.stop_stream(&mut host, Some("b"));
+        assert_eq!(ids(&flow.sessions.streams), ["a"], "stopping it stops the stream");
     }
 
     #[test]

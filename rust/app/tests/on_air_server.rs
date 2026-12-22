@@ -30,7 +30,8 @@ fn server() -> Running {
     let serve = Serve { port: 0, host: "127.0.0.1".into(), label: "On Air".into() };
     let server = SystemWeb.serve(&certificate, &serve, sign.clone()).unwrap();
     let pem = std::fs::read_to_string(&certificate.cert).unwrap();
-    let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
+    // The key comes after the certificate in the same file
+    let body: String = pem.lines().skip(1).take_while(|l| !l.starts_with("-----")).collect();
     let pin = fingerprint(&base64::engine::general_purpose::STANDARD.decode(body).unwrap());
     Running { sign, server, pin }
 }

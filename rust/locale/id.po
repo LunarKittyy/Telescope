@@ -386,6 +386,9 @@ msgstr "Android lewat scrcpy dihapus dari Tambahkan sumber dan ponselnya dari da
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Alat Android untuk berkomunikasi dengan ponsel melalui USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Aplikasi lain sudah menggunakan tombol ini"
 
@@ -408,11 +411,18 @@ msgstr "Aplikasi lain mungkin sedang menggunakan webcam. Tutup webcam di aplikas
 msgid "Another app on the phone is using the camera"
 msgstr "Aplikasi lain di ponsel sedang menggunakan kamera"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "Antikedip"
@@ -659,6 +669,9 @@ msgstr "Seluruh tubuh"
 msgid "Bokeh"
 msgstr "Bokeh"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Kuatkan warna kusam lebih banyak daripada warna pekat dan warna kulit."
 
@@ -729,6 +742,13 @@ msgstr "Kamera browser"
 msgid "Browser camera isn't available"
 msgstr "Kamera browser tidak tersedia"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "Mikrofon browser"
 
@@ -737,10 +757,6 @@ msgstr "Mikrofon browser"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "Browser memperingatkan bahwa koneksi tidak privat?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "Browser, terakhir terhubung {date}"
 
 msgid "Bug reports"
 msgstr "Laporan bug"
@@ -1256,6 +1272,12 @@ msgstr "Salin diagnostik memiliki detailnya."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Salin info untuk laporan bug tanpa token penyambungan, alamat, atau jalur file."
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "Salin alamatnya untuk ditempelkan ke aplikasi."
 
@@ -1270,6 +1292,9 @@ msgstr "Salin entri untuk pengaturan MCP aplikasi AI."
 
 msgid "Copy the last code to the clipboard again."
 msgstr "Salin lagi kode terakhir ke papan klip."
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "Salin tautan untuk membukanya di browser yang tidak bisa memindai kode."
@@ -1443,6 +1468,10 @@ msgstr[0] "Tidak dapat memulai {n} plugin"
 msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Tidak dapat memulai {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -2693,6 +2722,9 @@ msgstr "Hue vs hue"
 msgid "Hue vs sat"
 msgstr "Hue vs sat"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3117,6 +3149,9 @@ msgstr "Garis bantu untuk membingkai bidikan."
 msgid "Link"
 msgstr "Tautan"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux harus mengizinkan Telescope memakai ponsel lewat USB. Diminta kata sandi sekali."
 
@@ -3273,8 +3308,8 @@ msgstr "Pengaturan server MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Dibuat oleh <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "Buat kode baru. Kode lama tidak akan berfungsi lagi."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "Buat tautan baru. Tautan lama berhenti berfungsi dan headset yang memakainya terputus."
@@ -4069,6 +4104,9 @@ msgstr "Buka halaman unduhan"
 msgid "Open folder"
 msgstr "Buka folder"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "Buka log"
 
@@ -4089,6 +4127,9 @@ msgstr "Buka kembali halaman Telescope di browser."
 
 msgid "Open the app on the phone first."
 msgstr "Buka aplikasi di ponsel terlebih dahulu."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "Buka editor untuk tata letak."
@@ -4125,6 +4166,9 @@ msgstr "Atau colokkan ponsel lewat USB. Ini butuh debugging USB."
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Aplikasi lain melihat Telescope sebagai webcam melalui driver ini. Penginstalannya memerlukan akses admin."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Beri garis tepi pada bagian gambar yang fokus."
@@ -4843,6 +4887,10 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "Ingin menghapus \"{name}\" dari sumber Anda? Anda bisa menambahkannya lagi lewat Tambahkan sumber."
 
 #, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Ingin menghapus \"{name}\"? Tindakan ini akan menghapus pengaturan kameranya di komputer ini dan membatalkan penyambungan di ponsel juga jika Telescope dapat menjangkaunya."
 
@@ -5218,9 +5266,6 @@ msgstr "Pindai"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Pindai dari dalam aplikasi Telescope. Aplikasi kamera ponsel tidak bisa menyambungkan."
-
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan."
 
 msgid "Scan the code to open the sign on another device"
 msgstr "Pindai kode untuk membuka tanda di perangkat lain"
@@ -6478,6 +6523,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
+msgid "Tailscale"
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ambil burst foto saat ada yang bergerak di zona yang Anda gambar, untuk satwa liar dan apa saja yang muncul saat tak ada yang melihat."
 
@@ -7206,6 +7254,14 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
 
 msgid "The microphone stopped."
+msgstr ""
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
 msgstr ""
 
 msgid "The phone already has a newer Telescope app."
@@ -7988,6 +8044,9 @@ msgstr "Coba rasio aspek dengan pilihan resolusi yang lebih rendah."
 msgid "Try lower quality."
 msgstr "Coba kualitas lebih rendah."
 
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
+
 msgid "Tungsten"
 msgstr "Tungsten"
 
@@ -8454,8 +8513,8 @@ msgstr "Menunggu aplikasi mengirim RTMP ke port {port}"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "Menunggu aplikasi mengirim SRT ke port {port}"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "Menunggu browser. Pindai kode di kartu Kamera browser dan ketuk Mulai."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "Menunggu frame pertama…"
@@ -8798,6 +8857,9 @@ msgstr "Tentukan bentuknya dari sudut-sudutnya."
 
 msgid "Working..."
 msgstr "Memproses..."
+
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Tulis pengaturan ke /etc/modprobe.d/ dan /etc/modules-load.d/ agar modul dimuat setelah mulai ulang."
@@ -9836,10 +9898,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n} terhubung"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -10247,6 +10305,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "Browser mengatakan koneksi tidak pribadi?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "Browser, terakhir terhubung {date}"
 
 #~ msgid "Build"
 #~ msgstr "Build"
@@ -10929,6 +10991,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: setiap frame berupa JPEG penuh. Datanya beberapa kali lipat format Ringan, lebih tajam pada gerakan cepat."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "Buat kode baru. Kode lama tidak akan berfungsi lagi."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "Buat kode baru; kode lama akan berhenti berfungsi"
 
@@ -11453,6 +11518,9 @@ msgstr "∞"
 
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "Menyimpan dan memuat kelompok pengaturan dengan sekali klik."
+
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan."
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan. Streaming akan dimulai segera setelah terhubung."
@@ -12258,6 +12326,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Versi {version} telah dirilis. <a href=\"{url}\">Unduh dari halaman rilisnya</a> dan instal di sini untuk menggantikan versi ini."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "Menunggu browser. Pindai kode di kartu Kamera browser dan ketuk Mulai."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "Menunggu konfirmasi Anda"
 
@@ -12634,6 +12705,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} bukan class TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n} terhubung"
 
 #, python-brace-format
 #~ msgid "{n} frames"

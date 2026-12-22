@@ -15,6 +15,7 @@ use telescope_core::source::{ControlClient, StreamSource};
 use telescope_core::web::ServerStats;
 use telescope_link::browser::feed::BrowserHub;
 use telescope_link::browser::plugin::{BrowserCameraPlugin, Serving, SOURCE_ID};
+use telescope_link::browser::server::Camera;
 
 /// The real picker's part: the pick moves, and it tells the plugins.
 struct Panels(Arc<FakeLink>);
@@ -49,10 +50,15 @@ impl Serving for Running {
     fn stop(&self) {
         self.0.stopped.store(true, Ordering::SeqCst);
     }
-    fn url_for(&self, host: &str) -> String {
-        format!("https://{host}:7481/#t1")
+    fn port(&self) -> u16 {
+        7481
     }
-    fn new_token(&self) {}
+    fn set_cameras(&self, _cameras: Vec<Camera>) {}
+    fn set_names(&self, _names: &[String]) {}
+    fn set_addresses(&self, _addresses: &[String]) {}
+    fn reclaim_port(&self) -> bool {
+        false
+    }
     fn stats(&self) -> Option<Arc<ServerStats>> {
         None
     }
@@ -60,7 +66,6 @@ impl Serving for Running {
 
 struct Browsers {
     hub: Arc<BrowserHub>,
-    launcher: Arc<dyn StreamSource>,
     server: Arc<Server>,
 }
 
@@ -74,7 +79,7 @@ fn window(name: &str) -> (Rig, Browsers) {
             *made.on_change.lock().unwrap() = Some(on_change);
             Ok(Box::new(Running(made.clone())) as Box<dyn Serving>)
         }), || vec!["192.168.1.20".into()]);
-        *filled.lock().unwrap() = Some(Browsers { hub: plugin.hub.clone(), launcher: plugin.launcher(), server });
+        *filled.lock().unwrap() = Some(Browsers { hub: plugin.hub.clone(), server });
         vec![Box::new(Panels(link.clone())) as Box<dyn Plugin>, Box::new(plugin)]
     });
     rig.pump();
@@ -83,13 +88,22 @@ fn window(name: &str) -> (Rig, Browsers) {
 }
 
 /// A browser connects and says what it runs on, as the server's thread would report it.
-fn arrive(r: &Rig, b: &Browsers, bid: &str, device: &str) {
-    let feed = b.hub.join(bid).expect("room for it");
+fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
+    let feed = b.hub.join(camera).expect("room for it");
     let gen = feed.connect();
     feed.note_hello(gen, device, "");
     let on_change = b.server.on_change.lock().unwrap().clone().expect("the server runs");
     on_change();
     r.pump();
+}
+
+/// One more camera, as Add a source makes it; its id.
+fn add(r: &Rig, b: &Browsers) -> String {
+    let ids = || b.hub.feeds().into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let before = ids();
+    r.emit(Event::SourceKindStepOpened { kind: SOURCE_ID.into() });
+    r.pump();
+    ids().into_iter().find(|id| !before.contains(id)).expect("a camera was added")
 }
 
 fn pick(r: &Rig, id: &str) {
@@ -114,66 +128,69 @@ fn a_browser_takes_the_waiting_tile_over_next_to_a_phone() {
     r.pump();
     assert_eq!(tiles(&r), ["pixel", SOURCE_ID]);
 
-    arrive(&r, &b, "pixel-aaaaaaaa", "Chrome on Android");
-    r.until("the browser streams", |r| streams_from(r, "browser:pixel-aaaaaaaa")); // it used to stop the server on the way, and itself
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("the browser streams", |r| streams_from(r, SOURCE_ID)); // it used to stop the server on the way, and itself
     r.pump();
-    assert_eq!(tiles(&r), ["pixel", "browser:pixel-aaaaaaaa"]);
+    assert_eq!(tiles(&r), ["pixel", SOURCE_ID]);
     assert!(r.w.streams.flow.borrow().sessions.pending.is_none());
-    assert_eq!(r.shown().as_deref(), Some("browser:pixel-aaaaaaaa"));
+    assert_eq!(r.shown().as_deref(), Some(SOURCE_ID));
     assert!(!b.server.stopped.load(Ordering::SeqCst));
-    assert!(!b.launcher.waiting());
 }
 
 #[test]
 fn every_browser_that_joined_during_a_phone_start_streams_after_it() {
     let (r, b) = window("browser-during-start");
+    let (second, third) = (add(&r, &b), add(&r, &b));
     pick(&r, SOURCE_ID);
-    arrive(&r, &b, "browser-initial1", "Chrome on Mac");
+    arrive(&r, &b, SOURCE_ID, "Chrome on Mac");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
 
     r.link.hold_wakes(true);
     r.w.with_flow(|flow, host| flow.add_stream(host, "pixel"));
     r.until("the phone wakes", |r| r.w.streams.flow.borrow().sessions.waking);
-    arrive(&r, &b, "browser-aaaaaaaa", "Chrome on Android");
-    arrive(&r, &b, "browser-bbbbbbbb", "Safari on iOS");
+    arrive(&r, &b, &second, "Chrome on Android");
+    arrive(&r, &b, &third, "Safari on iOS");
     r.pump();
     assert_eq!(r.streaming().len(), 1, "they wait for the phone");
 
     r.link.hold_wakes(false);
     r.until("all four stream", |r| r.streaming().len() == 4);
-    assert!(streams_from(&r, "browser:browser-aaaaaaaa") && streams_from(&r, "browser:browser-bbbbbbbb"));
+    assert!(streams_from(&r, &second) && streams_from(&r, &third));
 }
 
 #[test]
 fn a_browser_that_joins_while_the_extra_cameras_are_set_up_streams_after() {
     let (r, b) = window("browser-during-slots");
     r.cameras.extras.store(0, Ordering::SeqCst);
+    let (second, third) = (add(&r, &b), add(&r, &b));
     pick(&r, SOURCE_ID);
-    arrive(&r, &b, "browser-aaaaaaaa", "Chrome");
+    arrive(&r, &b, SOURCE_ID, "Chrome");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
     r.cameras.held.store(true, Ordering::SeqCst);
-    arrive(&r, &b, "browser-bbbbbbbb", "Firefox"); // sets up the extra cameras
+    arrive(&r, &b, &second, "Firefox"); // sets up the extra cameras
     r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are being set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
-    arrive(&r, &b, "browser-cccccccc", "Safari"); // while that's under way
+    arrive(&r, &b, &third, "Safari"); // while that's under way
     r.cameras.held.store(false, Ordering::SeqCst);
-    r.until("both stream", |r| streams_from(r, "browser:browser-bbbbbbbb") && streams_from(r, "browser:browser-cccccccc"));
+    r.until("both stream", |r| streams_from(r, &second) && streams_from(r, &third));
 }
 
 #[test]
-fn a_browser_that_leaves_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone() {
+fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone() {
     let (r, b) = window("browser-leaves-during-slots");
     r.cameras.extras.store(0, Ordering::SeqCst);
+    let second = add(&r, &b);
     pick(&r, SOURCE_ID);
-    arrive(&r, &b, "browser-aaaaaaaa", "Chrome");
+    arrive(&r, &b, SOURCE_ID, "Chrome");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
-    arrive(&r, &b, "browser-bbbbbbbb", "Firefox"); // asks about the extra cameras
-    r.w.remove_plugin_source("browser:browser-bbbbbbbb");
+    arrive(&r, &b, &second, "Firefox"); // asks about the extra cameras
+    r.emit(Event::ForgetSourceRequested { source_id: second.clone() });
+    r.pump();
     r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
     r.pump();
     r.pump();
-    assert_eq!(r.link.logged("start_route browser:browser-bbbbbbbb"), 0, "a source that is gone was started as a phone");
+    assert_eq!(r.link.logged(&format!("start_route {second}")), 0, "a source that is gone was started as a phone");
     assert_eq!(r.streaming().len(), 1);
 }
 

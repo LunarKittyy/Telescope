@@ -1983,8 +1983,8 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
                         json!({"on": true, "headset": true, "headset-problem": "", "headset-url-shown": true, "headset-url-text": url, "headset-qr-cells": cells,
                                "headset-qr-size": size, "headset-address-shown": true, "headset-addresses": ["192.0.2.25", "198.51.100.7"]})
                     } else {
-                        json!({"status-text": tr("Waiting for a browser"), "status-kind": "status_dim", "url": url, "url-short": format!("192.0.2.25:{port}"),
-                               "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
+                        json!({"status-text": tr("Waiting for a browser"), "status-kind": "status_dim", "url": url, "link-short": format!("desk.local:{port}"),
+                               "ip-short": format!("192.0.2.25:{port}"), "away-short": "", "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
                     };
                     card_props(w, plugin, &Some(props));
                 };

@@ -56,6 +56,9 @@ pub struct SourceKindOffer {
     /// A source its plugin offers already, picked as soon as this kind is; "" for a kind with a step.
     #[serde(default)]
     pub source: String,
+    /// Picked with no source named, its plugin makes one and announces it (it hears SourceKindStepOpened): there's no step to show.
+    #[serde(default)]
+    pub instant: bool,
     /// An icon's name (Icons.named).
     pub icon: String,
     /// One short line on getting the other end ready, on the kind's step.

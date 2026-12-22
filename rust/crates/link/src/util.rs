@@ -56,6 +56,32 @@ pub fn hostname() -> String {
     std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()).unwrap_or_else(|| "Computer".into())
 }
 
+/// The name the computer answers to on the network, which Windows may have cut short in hostname().
+pub fn dns_hostname() -> String {
+    #[cfg(windows)]
+    {
+        const COMPUTER_NAME_DNS_HOSTNAME: i32 = 1;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetComputerNameExW(kind: i32, buffer: *mut u16, size: *mut u32) -> i32;
+        }
+        let mut buf = [0u16; 256];
+        let mut size = buf.len() as u32;
+        // SAFETY: buf is valid for the size given, and size comes back as what was written
+        if unsafe { GetComputerNameExW(COMPUTER_NAME_DNS_HOSTNAME, buf.as_mut_ptr(), &mut size) } != 0 {
+            return String::from_utf16_lossy(&buf[..(size as usize).min(buf.len())]);
+        }
+    }
+    hostname()
+}
+
+/// A few bytes from the system's random source.
+pub fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut buf = [0u8; N];
+    ring::rand::SystemRandom::new().fill(&mut buf).expect("system random");
+    buf
+}
+
 /// Standard base64 with padding, how the USB pairing offer travels through adb.
 pub fn base64(data: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(data)

@@ -51,6 +51,14 @@ Several devices
 Saved browsers
 : They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. The bin button{{ <button_icon name="trash" /> }} removes it.
 
+{% <upcoming version="5.5.0"> %}
+Each camera has a separate link that works after Telescope restarts, until you press **New link** or remove the camera. Bookmark the **Link** on the card to connect again without scanning. Anyone who has it can send video to your computer.
+
+Where it can, **Link** uses the computer's name (ending in `.local`) and keeps working when the address changes. Otherwise it uses the IP address. **Other links** can be opened for the **IP address**, with a list if the computer has several, and with Tailscale running for a **Tailscale** link that works away from home. A page that's left open connects when Telescope starts again.
+
+For another camera, pick **Browser camera** under **Add a source** again. If two devices open the same link, the camera goes to the one that opened it last. This replaces the list of saved browsers.
+{% </upcoming> %}
+
 Settings that don't apply
 : Camera, output and alert settings. On Linux the virtual camera is 1920x1080 unless you change the canvas size under **Video**{{ <button_icon name="video" /> }} in settings.
 

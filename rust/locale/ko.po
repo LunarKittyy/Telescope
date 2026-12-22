@@ -386,6 +386,9 @@ msgstr "scrcpy 경유 Android은 '소스 추가'에서 빠지고, 그 휴대폰�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "다른 앱에서 이미 이 키를 사용하고 있어요"
 
@@ -408,11 +411,18 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "다른 프로그램이 그래픽 카드를 계속 점유하고 있어요."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "깜빡임 방지"
@@ -659,6 +669,9 @@ msgstr "전신"
 msgid "Bokeh"
 msgstr "보케"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "강한 색상이나 피부 톤보다 칙칙한 색상을 더 살려줘요."
 
@@ -729,6 +742,13 @@ msgstr "브라우저 카메라"
 msgid "Browser camera isn't available"
 msgstr "브라우저 카메라를 사용할 수 없어요"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "브라우저 마이크"
 
@@ -737,10 +757,6 @@ msgstr "브라우저 마이크"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "브라우저, 최근 연결: {date}"
 
 msgid "Bug reports"
 msgstr "버그 신고"
@@ -1256,6 +1272,12 @@ msgstr "자세한 내용은 '진단 정보 복사'에서 확인할 수 있어요
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "페어링 토큰, 주소 또는 파일 경로를 제외하고 버그 신고용 정보를 복사해요."
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "주소를 복사해서 앱에 붙여넣으세요."
 
@@ -1270,6 +1292,9 @@ msgstr "AI 앱의 MCP 설정에 넣을 항목을 복사해요."
 
 msgid "Copy the last code to the clipboard again."
 msgstr "마지막 코드를 클립보드에 다시 복사해요."
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "코드를 스캔할 수 없는 브라우저에서 열려면 링크를 복사하세요."
@@ -1443,6 +1468,10 @@ msgstr[0] "플러그인 {n}개를 시작할 수 없음"
 msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "시작할 수 없는 플러그인: {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -2693,6 +2722,9 @@ msgstr "색상 vs 색상"
 msgid "Hue vs sat"
 msgstr "색상 vs 채도"
 
+msgid "IP address"
+msgstr ""
+
 msgid "ISO"
 msgstr "ISO"
 
@@ -3117,6 +3149,9 @@ msgstr "구도를 잡는 데 도움이 되는 보조선이에요."
 msgid "Link"
 msgstr "링크"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux에서 USB로 휴대폰을 사용하도록 Telescope를 허용해야 해요. 비밀번호는 한 번만 입력하면 돼요."
 
@@ -3273,8 +3308,8 @@ msgstr "MCP 서버 설정"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "제작: <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "새 코드를 만들어요. 기존 코드는 더 이상 작동하지 않아요."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "새 링크를 만드세요. 기존 링크는 작동하지 않게 되고, 그 링크의 헤드셋은 연결이 끊겨요."
@@ -4069,6 +4104,9 @@ msgstr "다운로드 페이지 열기"
 msgid "Open folder"
 msgstr "폴더 열기"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "로그 열기"
 
@@ -4089,6 +4127,9 @@ msgstr "브라우저에서 Telescope 페이지를 다시 여세요."
 
 msgid "Open the app on the phone first."
 msgstr "먼저 휴대폰에서 앱을 여세요."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "레이아웃 편집기를 열어요."
@@ -4125,6 +4166,9 @@ msgstr "또는 휴대폰을 USB로 연결해 주세요. USB 디버깅이 필요�
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "다른 앱은 이 드라이버를 통해 Telescope를 웹캠으로 인식해요. 설치하려면 관리자 권한이 필요해요."
+
+msgid "Other links"
+msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "화면에서 초점이 맞은 부분의 윤곽을 표시해요."
@@ -4843,6 +4887,10 @@ msgid "Remove \"{name}\" from your sources? You can add it again from Add a sour
 msgstr "\"{name}\" 소스를 제거할까요? '소스 추가'에서 다시 추가할 수 있어요."
 
 #, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, Telescope와 연결할 수 있는 상태라면 휴대폰에서도 페어링이 해제돼요."
 
@@ -5218,9 +5266,6 @@ msgstr "스캔"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Telescope 앱에서 스캔하세요. 휴대폰 카메라 앱으로는 페어링할 수 없어요."
-
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "사용할 기기로 브라우저 카메라 카드의 코드를 스캔하세요."
 
 msgid "Scan the code to open the sign on another device"
 msgstr "다른 기기에서 표시를 열려면 코드를 스캔하세요"
@@ -6478,6 +6523,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "탭"
 
+msgid "Tailscale"
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "그려 둔 영역에서 무언가 움직이면 연사로 사진을 찍어요. 야생동물이나 아무도 보지 않을 때 나타나는 것을 잡는 데 좋아요."
 
@@ -7206,6 +7254,14 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
 
 msgid "The microphone stopped."
+msgstr ""
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
 msgstr ""
 
 msgid "The phone already has a newer Telescope app."
@@ -7988,6 +8044,9 @@ msgstr "더 낮은 해상도가 있는 화면비를 선택해 보세요."
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."
 
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
+
 msgid "Tungsten"
 msgstr "텅스텐"
 
@@ -8454,8 +8513,8 @@ msgstr "포트 {port}에서 앱이 RTMP를 보내기를 기다리는 중"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "포트 {port}에서 앱이 SRT를 보내기를 기다리는 중"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "브라우저를 기다리는 중이에요. 브라우저 카메라 카드의 코드를 스캔하고 '시작'을 탭하세요."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "첫 프레임 대기 중…"
@@ -8798,6 +8857,9 @@ msgstr "모서리 위치를 바탕으로 모양을 계산해요."
 
 msgid "Working..."
 msgstr "처리 중..."
+
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "재부팅 후에도 커널 모듈이 로드되도록 /etc/modprobe.d/ 및 /etc/modules-load.d/에 설정을 저장해요."
@@ -9836,10 +9898,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n}대 연결됨"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -10247,6 +10305,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "브라우저에서 비공개 연결이 아니라고 하나요?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "브라우저, 최근 연결: {date}"
 
 #~ msgid "Build"
 #~ msgstr "빌드"
@@ -10929,6 +10991,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: 모든 프레임이 온전한 JPEG예요. 가볍게 포맷보다 몇 배 많은 데이터를 사용하지만, 빠른 움직임에서 더 선명해요."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "새 코드를 만들어요. 기존 코드는 더 이상 작동하지 않아요."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "새 코드를 생성해요. 이전 코드는 더 이상 작동하지 않아요"
 
@@ -11453,6 +11518,9 @@ msgstr "∞"
 
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "클릭 한 번으로 여러 설정을 저장하고 불러와요."
+
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "사용할 기기로 브라우저 카메라 카드의 코드를 스캔하세요."
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "사용할 기기로 브라우저 카메라 카드의 코드를 스캔하세요. 연결되는 즉시 스트리밍이 시작돼요."
@@ -12258,6 +12326,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "{version} 버전이 출시되었어요. <a href=\"{url}\">릴리스 페이지에서 다운로드</a>하여 여기에 설치하면 기존 버전을 대체할 수 있어요."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "브라우저를 기다리는 중이에요. 브라우저 카메라 카드의 코드를 스캔하고 '시작'을 탭하세요."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "확인 대기 중"
 
@@ -12634,6 +12705,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name}은(는) TelescopePlugin 클래스가 아니에요."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n}대 연결됨"
 
 #, python-brace-format
 #~ msgid "{n} frames"

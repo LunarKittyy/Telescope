@@ -55,9 +55,9 @@ fn the_private_key_is_for_this_user_only() {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&cert.key).unwrap().permissions().mode() & 0o777, 0o600);
     }
-    assert!(std::fs::read_to_string(&cert.key).unwrap().starts_with("-----BEGIN PRIVATE KEY-----\n"));
-    assert!(std::fs::read_to_string(&cert.cert).unwrap().starts_with("-----BEGIN CERTIFICATE-----\n"));
-    assert!(cert.cert.ends_with("browser_camera_cert.pem") && cert.key.ends_with("browser_camera_key.pem"));
+    let text = std::fs::read_to_string(&cert.cert).unwrap();
+    assert!(text.starts_with("-----BEGIN CERTIFICATE-----\n") && text.contains("-----BEGIN PRIVATE KEY-----\n"));
+    assert!(cert.cert.ends_with("browser_camera_cert.pem") && cert.key == cert.cert, "one file, written in one step");
 }
 
 #[test]
@@ -102,13 +102,30 @@ fn an_unreadable_certificate_is_replaced() {
     std::fs::write(&cert.cert, "not a certificate").unwrap();
     ensure_certificate(&folder, &[], unix_now()).unwrap();
     assert!(std::fs::read_to_string(&cert.cert).unwrap().contains("BEGIN CERTIFICATE"));
-    // A key that isn't this certificate's counts as unreadable too
+    // An earlier version's two files with a key that isn't the certificate's count as unreadable too
+    std::fs::copy(fixture("python_cert.pem"), folder.join(CERT_FILE)).unwrap();
     let other = ensure_certificate(&scratch_dir("cert"), &[], unix_now()).unwrap();
-    std::fs::copy(&other.key, &cert.key).unwrap();
-    let before = std::fs::read(&cert.cert).unwrap();
-    ensure_certificate(&folder, &[], unix_now()).unwrap();
+    std::fs::write(folder.join(KEY_FILE), std::fs::read_to_string(&other.key).unwrap().split("-----BEGIN PRIVATE KEY-----").nth(1)
+        .map(|key| format!("-----BEGIN PRIVATE KEY-----{key}")).unwrap()).unwrap();
+    let before = std::fs::read(folder.join(CERT_FILE)).unwrap();
+    let cert = ensure_certificate(&folder, &[], unix_now()).unwrap();
     assert!(tls_config(&cert.cert, &cert.key).is_ok());
     assert_ne!(std::fs::read(&cert.cert).unwrap(), before);
+    assert!(!folder.join(KEY_FILE).exists(), "the old key goes with its certificate");
+}
+
+/// Making the temporary file's name a folder stops the write, as a full disk would.
+#[test]
+fn a_renewal_that_fails_leaves_the_pair_that_was_there() {
+    let folder = scratch_dir("cert-stuck");
+    std::fs::copy(fixture("python_cert.pem"), folder.join(CERT_FILE)).unwrap();
+    std::fs::copy(fixture("python_key.pem"), folder.join(KEY_FILE)).unwrap();
+    let read = || (std::fs::read(folder.join(CERT_FILE)).unwrap(), std::fs::read(folder.join(KEY_FILE)).unwrap());
+    let before = read();
+    std::fs::create_dir(folder.join(format!("{CERT_FILE}.tmp"))).unwrap();
+    let end = days_from_civil(2027, 11, 30) * 86400 + 12 * 3600;
+    assert!(ensure_certificate(&folder, &[], end - 10 * 86400).is_err());
+    assert!(read() == before, "neither half of the pair was touched");
 }
 
 #[test]

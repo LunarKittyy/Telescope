@@ -17,7 +17,7 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 2. Against that commit's nightly, run `windows_pass.py`, go through [Every release](#every-release), then run `python3 .github/checklist_due.py` and go through each section it lists.
 3. Tag it and push the tag: `git tag v3.1.0 <commit> && git push origin v3.1.0`.
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
-5. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly.
+5. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
 6. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
@@ -202,6 +202,8 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] For the Black screen (portrait and landscape), the page goes black and, on Android, full screen without the status and nav bars. One tap shows the hint and fades again, a double tap shows the page again and the stream goes on throughout.
 - [ ] On an iPhone the Black screen opens a black video in the system player and hides the status bar, the stream goes on behind it and closing the player shows the page again.
 - [ ] Android in Chrome and a second computer's browser behave the same. Resolution and Frame rate on the card change what arrives. New link drops the browser and the old code stops working. Opening the link in a second tab replaces the first.
+- [ ] Bookmark the card's **Link** on a phone and on a laptop, restart Telescope and open both. Each connects as the same camera with its settings and without a new certificate warning. A page left open during the restart reconnects. Removing the camera stops it.
+- [ ] On Windows with the network set to Private, the `.local` link opens from an Android phone and an iPhone. With Tailscale the **Tailscale** link under **Other links** works from mobile data.
 - [ ] On Windows the firewall prompt (or a rule) lets port 7481 through and picking a phone again stops the server.
 
 ### LensLink Camera
@@ -301,7 +303,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
 - [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
-- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and saved browsers are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
+- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and added browser cameras are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
 - [ ] With plugins, installing a newer `.zip` of an added plugin asks, replaces it with its settings preserved and leaves it switched off. One with a GitHub `repo` shows its link and, once a release is newer, a line about it on its tile. **Install updates without asking** asks before it goes on.
 
 ### MCP server

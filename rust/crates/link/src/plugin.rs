@@ -177,6 +177,11 @@ struct AddPhone {
     firewall_allowed: Option<firewall::Allowed>,
 }
 
+/// What Remove asks about a Browser camera, whose link stops working.
+fn removing_a_camera(name: &str) -> String {
+    tr("Remove \"{name}\"? Its link stops working.").field("name", name)
+}
+
 /// The sources that are only there once someone adds them in Add a source: the Browser camera and Android through scrcpy.
 fn by_hand(id: &str) -> bool {
     id == BROWSER_SOURCE || id == SCRCPY_SOURCE
@@ -555,8 +560,10 @@ impl ConnectionPlugin {
                 let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
-                    let mut row = source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
-                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source"));
+                    let ask = if kind.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
+                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name)
+                    };
+                    let mut row = source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id), ask, tr("Remove source"));
                     row["address-editable"] = json!(kind.addressable.contains(&s.id));
                     yours.push(row);
                 } else if about.added || listed {
@@ -564,8 +571,10 @@ impl ConnectionPlugin {
                         continue; // the Browser camera taken off the list, or a browser that streamed (which has its own line below)
                     }
                     let status = if live { status } else { (tr("Ready"), "") };
-                    yours.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
-                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
+                    let ask = if s.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
+                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name)
+                    };
+                    yours.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id), ask, tr("Remove source")));
                 } else {
                     plugged.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, false, c.is_hidden(&s.id), String::new(), String::new()));
                 }
@@ -1924,6 +1933,10 @@ impl ConnectionPlugin {
                 let source = self.kinds[other].source.clone();
                 self.add_offered(host, &source);
             }
+            other if self.kinds.get(other).is_some_and(|k| k.instant) => {
+                self.close_add(host);
+                host.emit(Event::SourceKindStepOpened { kind: other.to_string() });
+            }
             other if self.kinds.contains_key(other) => {
                 self.add_kind = other.to_string();
                 self.step_error.clear();
@@ -2308,6 +2321,9 @@ impl ConnectionPlugin {
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
             self.remove_added_source(host, id);
+            if id == BROWSER_SOURCE {
+                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
+            }
         }
         self.refresh_sources(host);
     }
