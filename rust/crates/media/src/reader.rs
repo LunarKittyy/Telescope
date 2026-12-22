@@ -281,7 +281,9 @@ impl Reader {
             if self.pending_bytes > self.max_bytes {
                 return Err(FeedEnd::Error("data that never makes a frame".into()));
             }
+            let began = telescope_core::time::monotonic_ns();
             let decoded = if unseen { self.decoder.decode_unseen(&packet) } else { self.decoder.decode(&packet) };
+            telescope_core::stats::note_decoder_busy(telescope_core::time::monotonic_ns().saturating_sub(began));
             self.pending_frames += decoded.count;
             let finished = decoded.count.max(decoded.newest.is_some() as u32);
             telescope_core::stats::note_decoded(finished as u64);
@@ -490,6 +492,67 @@ mod stall_tests {
         fn hardware(&self) -> bool {
             true
         }
+    }
+
+    /// Hands out a packet every `every`, like a live camera or a link that carries less.
+    struct Paced {
+        every: Duration,
+        next: Instant,
+    }
+
+    impl VideoFeed for Paced {
+        fn read(&mut self) -> Result<Packet, FeedEnd> {
+            std::thread::sleep(self.next.saturating_duration_since(Instant::now()));
+            self.next += self.every;
+            Ok(Packet { data: vec![1; 100], time_ns: 0 })
+        }
+        fn stopper(&self) -> Box<dyn FeedStopper> {
+            Box::new(NoStop)
+        }
+    }
+
+    /// A decoder that takes this long over every picture.
+    struct Takes(Duration);
+
+    impl Decoder for Takes {
+        fn decode(&mut self, _packet: &Packet) -> Decoded {
+            std::thread::sleep(self.0);
+            Decoded { newest: Some(Frame::dark(2, 2, telescope_core::frame::PixelFormat::I420)), count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
+    /// What the stats say of a 30 fps stream after a few seconds of this feed and decoder.
+    fn streamed(every_ms: u64, decode_ms: u64) -> telescope_core::stats::SourceSnapshot {
+        let hub = telescope_core::stats::Hub::new();
+        let stats = hub.register("phone", 0);
+        stats.set_target_fps(30);
+        let _counting = telescope_core::stats::bind(&stats);
+        let feed = Paced { every: Duration::from_millis(every_ms), next: Instant::now() };
+        let mut r = Reader::new(Box::new(feed), Box::new(Takes(Duration::from_millis(decode_ms))));
+        let mut last = None;
+        for _ in 0..4 {
+            let until = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < until {
+                let f = r.read().unwrap();
+                stats.received(f.count as u64, f.bytes);
+            }
+            last = hub.snapshot_at(telescope_core::time::monotonic_ns(), None, None).sources.pop();
+        }
+        last.unwrap()
+    }
+
+    #[test]
+    fn a_slow_decoder_counts_as_the_computer_and_a_slow_link_does_not() {
+        // Both bring about 11 of 30 pictures a second, and neither sheds any
+        let run = |every_ms, decode_ms| std::thread::spawn(move || streamed(every_ms, decode_ms));
+        let (decoder, link, neither) = (run(33, 90), run(90, 5), run(33, 5));
+        let (decoder, link, neither) = (decoder.join().unwrap(), link.join().unwrap(), neither.join().unwrap());
+        assert!(decoder.computer_is_slow() && decoder.decoder_is_slow(), "{:?}", decoder.series);
+        assert!(!link.computer_is_slow(), "{:?}", link.series);
+        assert!(!neither.computer_is_slow(), "{:?}", neither.series);
     }
 
     #[test]

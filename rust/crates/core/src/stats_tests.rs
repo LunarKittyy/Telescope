@@ -381,6 +381,37 @@ fn the_computer_is_slow_when_a_tenth_of_the_frames_are_shed_for_a_few_seconds() 
     assert_eq!(four_a_second.shed_share(100), None, "not that many seconds counted yet");
 }
 
+/// The stream after these seconds, each as (pictures decoded, ms the decoder was at work).
+fn decoding(seconds: &[(u64, u64)]) -> SourceSnapshot {
+    let (hub, stats, began) = running();
+    stats.set_target_fps(30);
+    let _counting = bind(&stats);
+    let mut last = None;
+    for (i, (pictures, busy_ms)) in seconds.iter().enumerate() {
+        stats.received(*pictures, 100_000);
+        stats.decoded(*pictures);
+        note_decoder_busy(busy_ms * MS);
+        last = hub.snapshot_at(began + (i as u64 + 1) * SECOND, None, None).sources.pop();
+    }
+    last.unwrap()
+}
+
+#[test]
+fn a_decoder_that_cant_keep_up_makes_the_computer_the_slow_part() {
+    // 11 pictures of 90 ms each second, with nothing shed because the phone waits
+    let slow = decoding(&[(11, 990); 4]);
+    assert_eq!((slow.shed_share(3), slow.decoder_is_slow(), slow.computer_is_slow()), (Some(0.0), true, true));
+    assert!(!decoding(&[(11, 990); 2]).computer_is_slow(), "too early to say");
+}
+
+#[test]
+fn a_slow_network_and_a_late_picture_are_not_a_slow_decoder() {
+    assert!(!decoding(&[(11, 60); 4]).computer_is_slow(), "the decoder waits for the network most of the time");
+    assert!(!decoding(&[(30, 150), (30, 150), (22, 950), (30, 150)]).computer_is_slow(), "one picture took most of a second");
+    assert!(!decoding(&[(11, 60), (11, 60), (0, 0), (60, 900)]).computer_is_slow(), "a burst after a gap in the network");
+    assert!(!decoding(&[(30, 960); 4]).computer_is_slow(), "busy, but every picture gets through");
+}
+
 #[test]
 fn the_delivered_total_is_the_bound_streams_own() {
     let (_hub, stats, _) = running();

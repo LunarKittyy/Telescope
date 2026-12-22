@@ -1577,6 +1577,9 @@ msgstr "डीकोडिंग"
 msgid "Decoding on the processor"
 msgstr "प्रोसेसर पर डिकोड हो रहा है"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "इससे घटाएं"
 

@@ -1577,6 +1577,9 @@ msgstr "Çözme"
 msgid "Decoding on the processor"
 msgstr "İşlemcide kod çözme"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Azalt"
 

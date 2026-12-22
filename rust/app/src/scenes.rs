@@ -1290,6 +1290,16 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
         }),
+        // The decoder can't keep up on the processor, with a card that could decode
+        Scene::new("banner-slow-decoder", || Setup {
+            then: Some(Box::new(|w| {
+                use telescope_setup::adjustments::{behind_issue, SlowPart};
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];

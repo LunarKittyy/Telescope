@@ -1577,6 +1577,9 @@ msgstr "Decodificación"
 msgid "Decoding on the processor"
 msgstr "Decodificando en el procesador"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Disminuir en"
 

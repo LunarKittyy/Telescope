@@ -212,7 +212,7 @@ pub struct StreamOutputPlugin {
     stop_for: Option<Option<String>>,
     /// Adjustments asked for a fixed bitrate in place of Dynamic, for now.
     fixed_bitrate: bool,
-    /// The shown stream's frame steps or decoder are shedding frames, so the slowdown isn't the network's.
+    /// The shown stream's frame steps or decoder can't keep up, so the slowdown isn't the network's.
     computer_slow: bool,
     /// The stream that is behind while the banner is held back or showing.
     behind: Option<String>,

@@ -255,7 +255,7 @@ mod tests {
             stages: vec![NamedTiming { name: "decode".into(), timing: Timing { mean_ms: 4.0, max_ms: 9.0, count: 30 } }],
             series: SourceSeries {
                 received_fps: fps.clone(), delivered_fps: fps.clone(), decoded_fps: fps, dropped_fps: vec![0.0; n], mbps: vec![8.0; n],
-                decode_ms: vec![4.0; n], step_ms: vec![2.0; n], camera_ms: vec![1.0; n], repeated_fps: vec![0.0; n], drop_totals: drops,
+                decode_ms: vec![4.0; n], decoder_busy: Vec::new(), step_ms: vec![2.0; n], camera_ms: vec![1.0; n], repeated_fps: vec![0.0; n], drop_totals: drops,
             },
             ..SourceSnapshot::default()
         }
