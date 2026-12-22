@@ -30,6 +30,7 @@ const RETRY: Duration = Duration::from_secs(3);
 
 // Result numbers of a Connect
 const CONNECTED: i64 = 0;
+const BAD_DEVICE: i64 = 2;
 const REFUSED: i64 = 3;
 
 /// Where the service listens.
@@ -40,6 +41,12 @@ pub enum Daemon {
 }
 
 impl Daemon {
+    /// Whether the program behind this service is there. Only the Linux service is a program that may be missing, and it only runs while an iPhone is plugged in.
+    pub(crate) fn installed(&self) -> bool {
+        const PROGRAMS: [&str; 5] = ["/usr/sbin/usbmuxd", "/usr/bin/usbmuxd", "/sbin/usbmuxd", "/usr/local/sbin/usbmuxd", "/usr/local/bin/usbmuxd"];
+        !cfg!(target_os = "linux") || *self != Self::Unix(UNIX_PATH.into()) || PROGRAMS.iter().any(|path| std::path::Path::new(path).exists())
+    }
+
     /// This computer's, or the one in USBMUXD_SOCKET_ADDRESS ("UNIX:/path" or "host:port"), which libimobiledevice reads too.
     pub fn system() -> Self {
         if let Some(daemon) = std::env::var("USBMUXD_SOCKET_ADDRESS").ok().and_then(|text| Self::parse(&text)) {
@@ -78,8 +85,10 @@ pub enum Error {
     NoDevice,
     /// Nothing on the phone listens on the port.
     Refused,
-    /// The service said something we can't use, or the exchange with it failed.
+    /// The exchange with the service failed, like a connection that closed on us.
     Failed(String),
+    /// The service answered with something that isn't usbmuxd's protocol.
+    Protocol(String),
 }
 
 impl Error {
@@ -91,6 +100,7 @@ impl Error {
             Self::Daemon(_) => tr("Plug in the iPhone. If it already is, check that usbmuxd is installed."),
             Self::NoDevice => tr("Plug in the iPhone with a USB cable. Unlock it and tap Trust."),
             Self::Refused => refused,
+            Self::Protocol(_) => tr("The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."),
             Self::Failed(_) => String::new(),
         }
     }
@@ -102,7 +112,7 @@ impl std::fmt::Display for Error {
             Self::Daemon(error) => write!(f, "usbmuxd can't be reached: {error}"),
             Self::NoDevice => f.write_str("no iPhone is connected by USB"),
             Self::Refused => f.write_str("the iPhone refused the connection"),
-            Self::Failed(reason) => write!(f, "usbmuxd: {reason}"),
+            Self::Failed(reason) | Self::Protocol(reason) => write!(f, "usbmuxd: {reason}"),
         }
     }
 }
@@ -152,12 +162,14 @@ fn tunnel(daemon: &Daemon, device: i64, port: u16, deadline: Instant, open: &Ope
     let extra = format!("<key>DeviceID</key><integer>{device}</integer><key>PortNumber</key><integer>{}</integer>", port.to_be());
     let reply = exchange(&mut socket, "Connect", &extra, deadline)?;
     if reply["MessageType"].as_str() != Some("Result") {
-        return Err(Error::Failed("Connect: the reply isn't a Result".into()));
+        return Err(Error::Protocol("Connect: the reply isn't a Result".into()));
     }
     match reply["Number"].as_i64() {
         Some(CONNECTED) => Ok(socket),
         Some(REFUSED) => Err(Error::Refused),
-        number => Err(Error::Failed(format!("Connect failed with result {}", number.map_or_else(|| "missing".into(), |n| n.to_string())))),
+        // The phone was unplugged after it was listed
+        Some(BAD_DEVICE) => Err(Error::NoDevice),
+        number => Err(Error::Protocol(format!("Connect failed with result {}", number.map_or_else(|| "missing".into(), |n| n.to_string())))),
     }
 }
 
@@ -195,8 +207,15 @@ pub(crate) fn device_name(daemon: &Daemon, device: i64, open: &OpenStop) -> Opti
     (!name.is_empty()).then_some(name)
 }
 
-/// The phones on a cable, or None while the service can't be reached.
-pub(crate) type Attached = Option<Vec<Device>>;
+/// What the service says about the cables.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Cable {
+    Phones(Vec<Device>),
+    /// The service can't be reached or went away.
+    Missing,
+    /// The service answered with something that can't be used.
+    Broken,
+}
 
 /// Follows the service's own announcements until dropped, so nothing is asked over and over. Dialling registers each connection
 /// with `open`, so dropping the watcher ends a read at once.
@@ -213,25 +232,25 @@ impl Drop for Watcher {
 }
 
 /// Calls `changed` with the phones on a cable at the start and whenever that changes, on a thread of its own.
-pub(crate) fn watch(daemon: Daemon, changed: impl FnMut(Attached) + Send + 'static) -> Watcher {
+pub(crate) fn watch(daemon: Daemon, changed: impl FnMut(Cable) + Send + 'static) -> Watcher {
     watch_every(daemon, RETRY, changed)
 }
 
-fn watch_every(daemon: Daemon, retry: Duration, mut changed: impl FnMut(Attached) + Send + 'static) -> Watcher {
+fn watch_every(daemon: Daemon, retry: Duration, mut changed: impl FnMut(Cable) + Send + 'static) -> Watcher {
     let open = OpenStop::default();
     let (wake, woken) = mpsc::channel::<()>();
     let stop = open.clone();
     std::thread::spawn(move || {
-        let mut told: Option<Attached> = None;
-        let mut tell = |now: Attached| {
+        let mut told: Option<Cable> = None;
+        let mut tell = |now: Cable| {
             if told.as_ref() != Some(&now) && !stop.stopped() {
                 told = Some(now.clone());
                 changed(now);
             }
         };
         while !stop.stopped() {
-            listen(&daemon, &stop, &mut tell);
-            tell(None);
+            let down = listen(&daemon, &stop, &mut tell);
+            tell(down);
             if woken.recv_timeout(retry) != Err(mpsc::RecvTimeoutError::Timeout) {
                 break;
             }
@@ -240,18 +259,19 @@ fn watch_every(daemon: Daemon, retry: Duration, mut changed: impl FnMut(Attached
     Watcher { open, _wake: wake }
 }
 
-/// One Listen connection, until the service or the watcher ends it.
-fn listen(daemon: &Daemon, open: &OpenStop, tell: &mut impl FnMut(Attached)) -> Option<()> {
+/// One Listen connection, until the service or the watcher ends it. What it returns is how that ended.
+fn listen(daemon: &Daemon, open: &OpenStop, tell: &mut impl FnMut(Cable)) -> Cable {
     let deadline = Instant::now() + NAME_TIME;
-    let mut socket = daemon.dial(deadline, open).ok()?;
-    let reply = exchange(&mut socket, "Listen", "", deadline).ok()?;
-    if reply["Number"].as_i64() != Some(0) {
-        return None;
+    let Ok(mut socket) = daemon.dial(deadline, open) else { return Cable::Missing };
+    match exchange(&mut socket, "Listen", "", deadline) {
+        Ok(reply) if reply["Number"].as_i64() == Some(0) => {}
+        Ok(_) | Err(Error::Protocol(_)) => return Cable::Broken,
+        Err(_) => return Cable::Missing,
     }
     let mut devices: Vec<Device> = Vec::new();
-    tell(Some(devices.clone()));
+    tell(Cable::Phones(devices.clone()));
     loop {
-        let event = receive(&mut socket)?;
+        let Some(event) = receive(&mut socket) else { return Cable::Missing };
         match event["MessageType"].as_str() {
             Some("Attached") => {
                 if let Some(device) = usb_device(&event) {
@@ -262,7 +282,7 @@ fn listen(daemon: &Daemon, open: &OpenStop, tell: &mut impl FnMut(Attached)) -> 
             Some("Detached") => devices.retain(|d| Some(d.id) != event["DeviceID"].as_i64()),
             _ => continue,
         }
-        tell(Some(devices.clone()));
+        tell(Cable::Phones(devices.clone()));
     }
 }
 
@@ -287,7 +307,7 @@ fn usb_device(entry: &Value) -> Option<Device> {
 }
 
 fn usb_devices(reply: &Value) -> Result<Vec<Device>, Error> {
-    let list = reply["DeviceList"].as_array().ok_or_else(|| Error::Failed("ListDevices gave no DeviceList".into()))?;
+    let list = reply["DeviceList"].as_array().ok_or_else(|| Error::Protocol("ListDevices gave no DeviceList".into()))?;
     Ok(list.iter().filter_map(usb_device).collect())
 }
 
@@ -307,15 +327,15 @@ fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: I
     socket.until(deadline).read_exact(&mut header).map_err(failed)?;
     let word = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap());
     if [word(4), word(8), word(12)] != [PLIST_VERSION, PLIST_MESSAGE, TAG] {
-        return Err(Error::Failed(format!("{message}: reply with version {}, message {}, tag {}", word(4), word(8), word(12))));
+        return Err(Error::Protocol(format!("{message}: reply with version {}, message {}, tag {}", word(4), word(8), word(12))));
     }
     let length = word(0) as usize;
     if !(HEADER_LEN..=MAX_REPLY).contains(&length) {
-        return Err(Error::Failed(format!("{message}: reply of {length} bytes")));
+        return Err(Error::Protocol(format!("{message}: reply of {length} bytes")));
     }
     let mut body = vec![0; length - HEADER_LEN];
     socket.until(deadline).read_exact(&mut body).map_err(failed)?;
-    plist(&body).ok_or_else(|| Error::Failed(format!("{message}: the reply isn't a property list")))
+    plist(&body).ok_or_else(|| Error::Protocol(format!("{message}: the reply isn't a property list")))
 }
 
 /// An XML property list holding one dict.

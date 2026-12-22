@@ -95,8 +95,20 @@ pub fn system_languages() -> Vec<String> {
     names.iter().flat_map(|n| expand(n)).collect()
 }
 
-#[cfg(not(windows))]
+/// The languages in the Mac's settings, in its order. An app opened from the Finder has no LANG, so the environment can't be what says.
+#[cfg(target_os = "macos")]
 fn system_locale_names() -> Vec<String> {
+    let preferred: Vec<String> = objc2_foundation::NSLocale::preferredLanguages().iter().map(|tag| tag.to_string()).filter(|tag| !tag.is_empty()).collect();
+    if preferred.is_empty() { environment_locale_names() } else { preferred }
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn system_locale_names() -> Vec<String> {
+    environment_locale_names()
+}
+
+#[cfg(not(windows))]
+fn environment_locale_names() -> Vec<String> {
     // Qt's order: LANGUAGE's list when set, else the first of LC_ALL, LC_MESSAGES and LANG
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
     if let Some(list) = var("LANGUAGE") {

@@ -1354,6 +1354,10 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "vb-audio.com से संपर्क नहीं हो सका. इंटरनेट कनेक्शन जांचें और फिर कोशिश करें."
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr "{phone} से adb के ज़रिए संपर्क नहीं हो सका. फ़ोन का USB केबल निकालें, दोबारा लगाएं और फिर से पेयर करें."
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
 msgstr "{phone} तक पहुँच नहीं हो सकी."
 
@@ -1875,6 +1879,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr "फ़ोन पर दिख रहा पता और छह अंकों का कोड डालें."
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "कैमरे का पता डालें, जैसे rtsp://192.168.1.20:8554/stream."
 
@@ -2138,6 +2145,9 @@ msgstr "एक व्यक्ति को फ़ॉलो करें"
 msgid "Follow your body"
 msgstr "अपने शरीर को फ़ॉलो करें"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr "Android के लिए, Wi-Fi पर scrcpy के ज़रिए"
+
 msgid "Format"
 msgstr "फ़ॉर्मेट"
 
@@ -2318,11 +2328,11 @@ msgstr "अपने चेहरे पर एक्सपोज़र मा�
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "वापस एक कैमरे पर जाएं. बाकी कैमरों को फिर से सेट अप करने के लिए 'कैमरा जोड़ें' का इस्तेमाल करें."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr "Moblin में पोर्ट 7790 पर Mobcam स्ट्रीम के साथ “लाइव जाएं” दबाएं (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें. इसका वीडियो कोडेक H.264/AVC होना चाहिए."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr "Moblin में पोर्ट 7790 पर Mobcam स्ट्रीम के साथ “लाइव जाएं” दबाएं (mobcam://localhost:7790). वीडियो कोडेक H.264/AVC होना ज़रूरी है."
 
 msgid "Go to the next line."
 msgstr "अगली लाइन पर जाएं."
@@ -2340,11 +2350,12 @@ msgid "Golden ratio"
 msgstr "गोल्डन रेशियो"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google ने डाउनलोड अस्वीकार कर दिया (गड़बड़ी {code}). Google कुछ देशों में Android डाउनलोड को ब्लॉक करता है. अगर आप किसी अन्य तरीके से platform-tools प्राप्त करते हैं, तो इसके बजाय इसकी adb.exe या zip चुनें."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr "Google ने डाउनलोड से इनकार कर दिया (त्रुटि {code}). कुछ देशों में Google Android डाउनलोड पर रोक लगाता है. अगर platform-tools किसी और तरीके से मिले, तो {file} या ज़िप फ़ाइल खुद चुनें."
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Google के डाउनलोड में अब adb.exe नहीं है."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr "Google के डाउनलोड में अब {file} नहीं है."
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Google का लाइसेंस adb को बंडल करने की अनुमति नहीं देता. इसे डाउनलोड करें या अपनी पहले से मौजूद कॉपी चुनें."
@@ -2630,6 +2641,9 @@ msgstr "Secure Boot को कैसे पार करें"
 msgid "How to turn on USB debugging"
 msgstr "USB डीबगिंग कैसे चालू करें"
 
+msgid "How to use scrcpy over Wi-Fi"
+msgstr "Wi-Fi पर scrcpy कैसे इस्तेमाल करें"
+
 msgid "How wide the picture is compared to its height."
 msgstr "तस्वीर अपनी ऊंचाई की तुलना में कितनी चौड़ी है."
 
@@ -2745,6 +2759,9 @@ msgstr "v4l2loopback पैकेज इंस्टॉल करें. Fedora 
 
 msgid "Install updates without asking"
 msgstr "बिना पूछे अपडेट इंस्टॉल करें"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr "USB केबल इस्तेमाल करने के लिए usbmuxd इंस्टॉल करें."
 
 msgid "Installed"
 msgstr "इंस्टॉल हो गया"
@@ -3794,8 +3811,8 @@ msgstr "“{text}” से कुछ भी मेल नहीं खाता
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "कुछ भी बदलने की ज़रूरत नहीं है. ऑटो के पुराने बदलाव हटा दिए गए."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएँ, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB की सूचना पर टैप करें और फ़ाइल ट्रांसफ़र चुनें."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएं, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB सूचना टैप करें और फ़ाइल ट्रांसफ़र करना चुनें, ताकि कंप्यूटर उसे देख सके. उसके बाद Telescope इसी केबल को संभाल लेता है."
 
 msgid "Nothing to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
@@ -3908,6 +3925,9 @@ msgstr "स्क्रीन पर"
 
 msgid "On the phone"
 msgstr "फ़ोन पर है"
+
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr "फ़ोन पर डेवलपर के लिए सेटिंग और टूल खोलें, फिर वॉयरलेस डीबगिंग पर जाएं और जोड़ने का कोड इस्तेमाल करके, डिवाइस जोड़ें पर टैप करें. फ़ोन पर दिख रहा पता और कोड डालें."
 
 msgid "On this computer"
 msgstr "इस कंप्यूटर पर"
@@ -4088,6 +4108,12 @@ msgstr "पेज"
 msgid "Page failed to start"
 msgstr "पेज शुरू होने में विफल रहा"
 
+msgid "Pair"
+msgstr "पेयर करें"
+
+msgid "Pair a phone for Wireless debugging"
+msgstr "वॉयरलेस डीबगिंग के लिए फ़ोन पेयर करें"
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
 
@@ -4103,8 +4129,17 @@ msgstr "{phone} पेयर करें"
 msgid "Paired with {name}"
 msgstr "{name} के साथ पेयर किया गया"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr "पेयर किया गया, पर Telescope कनेक्ट नहीं हो सका. जाँचें कि वॉयरलेस डीबगिंग अब भी चालू है, फिर से कोशिश करें."
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr "पेयर किया गया, पर फ़ोन नहीं दिखा. जाँचें कि फ़ोन और यह कंप्यूटर एक ही Wi-Fi पर हैं और वॉयरलेस डीबगिंग चालू रहे, फिर से कोशिश करें."
+
 msgid "Paired."
 msgstr "पेयर किया गया."
+
+msgid "Pairing address"
+msgstr "पेयरिंग पता"
 
 msgid "Pairing code"
 msgstr "पेयरिंग कोड"
@@ -4128,6 +4163,9 @@ msgstr "{phone} के साथ पेयरिंग नहीं हो स�
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "{phone} पेयर हो रहा है. ऐप खुला रखें."
+
+msgid "Pairing…"
+msgstr "पेयर हो रहा है…"
 
 msgid "Pan"
 msgstr "पैन"
@@ -4310,8 +4348,8 @@ msgstr "किसी प्लगइन की .zip फ़ाइल चुने
 msgid "Pick a source"
 msgstr "स्रोत चुनें"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "adb.exe या platform-tools ज़िप चुनें"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr "पहले से मौजूद adb या platform-tools की ज़िप चुनें."
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "अपने पास पहले से मौजूद adb.exe या platform-tools ज़िप चुनें."
@@ -4339,6 +4377,10 @@ msgstr "एक से ज़्यादा फ़ोन कनेक्ट ह�
 
 msgid "Pick your phone."
 msgstr "फ़ोन चुनें."
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr "{file} या platform-tools ज़िप चुनें"
 
 msgid "Picked"
 msgstr "चुना गया"
@@ -4397,8 +4439,8 @@ msgstr "iPhone लगाएं. अगर वह पहले से लगा �
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone लगाएं. अगर वह पहले से लगा है, तो जांचें कि usbmuxd इंस्टॉल है."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhone लगाएं. Moblin में एक Mobcam स्ट्रीम बनाएं, उसका वीडियो कोडेक H.264/AVC सेट करें और “Go live” दबाएं."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr "iPhone को USB केबल से लगाएं. Moblin में URL mobcam://localhost:7790 वाली Mobcam स्ट्रीम बनाएं, वीडियो कोडेक H.264/AVC पर सेट करें और “लाइव जाएं” दबाएं."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB डीबगिंग चालू करके लगाएँ, या वापस पर क्लिक करके USB से Telescope ऐप चुनें."
@@ -4446,6 +4488,10 @@ msgstr "प्रीव्यू को अलग विंडो में ख�
 
 msgid "Port to listen on"
 msgstr "सुनने के लिए पोर्ट"
+
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr "पोर्ट {port} पहले से किसी और प्रोग्राम में इस्तेमाल हो रहा है. उसे बंद करें या कोई और पोर्ट चुनें."
 
 msgid "Position"
 msgstr "पोजीशन"
@@ -6495,6 +6541,9 @@ msgstr "Telescope आपके लिए Google से adb ला सकता �
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope adb के बिना USB केबल इस्तेमाल कर सकता है."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr "Telescope को adb नहीं मिल रहा. इस विंडो को बंद करें और कार्ड पर adb पाएं बटन दबाएं."
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "तस्वीरें कब ली गई थीं, इसके आधार पर Telescope उनका मिलान नहीं कर सकता (दोनों फ़ोनों में नया फ़ोन ऐप होना चाहिए). प्रत्येक की सबसे नई तस्वीर का इस्तेमाल किया जाता है."
 
@@ -6525,6 +6574,9 @@ msgstr "Telescope ऐसे फ़ोल्डर में खुद को अ
 #, python-brace-format
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope उसी जगह पर खुद को अपडेट नहीं कर सकता क्योंकि इस फ़ोल्डर में {name} नाम से आपकी कोई चीज़ भी है. डाउनलोड को किसी अलग फ़ोल्डर में अनपैक करें."
+
+msgid "Telescope can't update itself on a Mac yet."
+msgstr "Mac पर Telescope अभी अपने आप अपडेट नहीं हो सकता."
 
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope यहां आपका पासवर्ड नहीं मांग सका. इसे टर्मिनल में चलाएं, फिर कोशिश करें."
@@ -6626,8 +6678,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "{phone} पर Telescope जवाब से पहले बंद हो गई."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "{phone} पर Telescope जवाब नहीं दे रहा. फ़ोन पर इसे बंद करें, फ़ोन निकालकर फिर से लगाएँ और दोबारा कोशिश करें."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr "{phone} पर Telescope ऐप जवाब नहीं दे रही है. फ़ोन पर Telescope ऐप को हाल के ऐप्स से स्वाइप करके हटाएं. फिर फ़ोन का USB केबल निकालें, दोबारा लगाएं और फिर से कोशिश करें."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6819,6 +6871,9 @@ msgstr "USB नियम इंस्टॉल नहीं है"
 msgid "The USB rule wasn't removed: {message}"
 msgstr "USB नियम हटाया नहीं जा सका: {message}"
 
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr "इस कंप्यूटर की USB सेवा से ऐसा जवाब मिला जो इस्तेमाल नहीं हो सकता. iPhone का USB केबल निकालें और फिर से लगाएं."
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows का वह हिस्सा जो वर्चुअल कैमरा उपलब्ध कराता है"
 
@@ -6827,6 +6882,9 @@ msgstr "कार्रवाई पूरी नहीं हो सकी. ड
 
 msgid "The address has to start with http:// or https://"
 msgstr "एड्रेस http:// या https:// से शुरू होना चाहिए"
+
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr "पता 192.168.1.20:37099 जैसा दिखता है. इसमें पोर्ट कोलन (:) के बाद होता है. इसे पेयरिंग स्क्रीन से कॉपी करें."
 
 msgid "The address of this computer that the link uses."
 msgstr "इस कंप्यूटर का पता जिसका लिंक इस्तेमाल करता है."
@@ -6897,6 +6955,9 @@ msgstr "कैमरे ने फ़ोटो का केवल कुछ ह
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "कैमरे ने फ़ोटो लेने में बहुत ज़्यादा समय लिया. फ़ोटो सेव कर ली गई है और यदि यह आती है तो आपको सूचना मिलेगी."
 
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr "कैमरा ने यूज़रनेम या पासवर्ड स्वीकार नहीं किया. स्ट्रीम के पते में उन्हें जाँचें."
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "कैमरा का मोड उस सेटिंग की अनुमति नहीं देता."
 
@@ -6918,6 +6979,9 @@ msgstr ""
 "iPhone: 'विवरण दिखाएं' पर टैप करें, फिर 'यह वेबसाइट देखें' पर.\n"
 "Chrome: 'उन्नत' पर टैप करें, फिर 'आगे बढ़ें' पर.\n"
 "स्क्रीन चालू रखते हुए पेज खुला रखें."
+
+msgid "The code is six digits."
+msgstr "कोड छह अंकों का है."
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "कोडेक वह तरीका है जिससे फ़ोन तस्वीर भेजने से पहले उसे कंप्रेस करता है."
@@ -7448,6 +7512,9 @@ msgstr "थीम"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "थीम, रंग, आकार, मोशन और भाषा."
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr "Mac के लिए अभी कोई अपडेट नहीं है. नए वर्ज़न Telescope की वेबसाइट से लें."
+
 msgid "There are none to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
 
@@ -7583,6 +7650,10 @@ msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल �
 
 msgid "This file doesn't contain adb.exe."
 msgstr "इस फ़ाइल में adb.exe नहीं है."
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr "इस फ़ाइल में {file} नहीं है."
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "यह फ़ाइल बहुत बड़ी है और इसे Telescope में LUT के तौर पर इस्तेमाल नहीं किया जा सकता."
@@ -8350,6 +8421,9 @@ msgstr "वेबकैम"
 msgid "Webcams"
 msgstr "वेबकैम"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr "Mac पर वेबकैम और कैप्चर कार्ड अभी इस्तेमाल नहीं हो सकते."
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "इस कंप्यूटर से जुड़े वेबकैम, कैमरे और फ़ोन. कोई एक लगाने पर वह यहाँ जुड़ जाता है."
 
@@ -8373,6 +8447,9 @@ msgstr "शॉर्टकट क्या करता है"
 
 msgid "What to install on your distro"
 msgstr "अपने डिस्ट्रो पर क्या इंस्टॉल करें"
+
+msgid "What to try"
+msgstr "क्या आज़माएं"
 
 msgid "What your phones call this computer."
 msgstr "आपके फ़ोन इस कंप्यूटर को किस नाम से बुलाते हैं."
@@ -8634,6 +8711,9 @@ msgstr "सेटिंग को /etc/modprobe.d/ और /etc/modules-load.d/ �
 msgid "Writing"
 msgstr "लिखावट"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr "कोड गलत है, या फ़ोन पर पेयरिंग स्क्रीन बंद हो गई है. उसे फिर से खोलें और नया कोड डालें."
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "{first} और {second} लिखे गए"
@@ -8774,6 +8854,9 @@ msgstr "पेयरिंग डाउनलोड केबल adb android deb
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb फ़ोन से कनेक्शन नहीं खोल सका. इसे अनप्लग करें, फिर से लगाएं और फिर कोशिश करें."
 
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr "adb फ़ोन के साथ पेयर नहीं कर सका. जाँचें कि दोनों एक ही नेटवर्क पर हैं और पता वही है जो पेयरिंग स्क्रीन पर दिख रहा है."
+
 msgid "adb install failed"
 msgstr "adb install विफल रहा"
 
@@ -8793,9 +8876,6 @@ msgstr "adb इंस्टॉल नहीं है"
 
 msgid "adb not found"
 msgstr "adb नहीं मिला"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe या platform-tools ज़िप (adb.exe *.zip)"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9520,6 +9600,10 @@ msgid "{file} isn't valid."
 msgstr "{file} मान्य नहीं है."
 
 #, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr "{file} या platform-tools ज़िप ({file} *.zip)"
+
+#, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} से {last}"
 
@@ -9757,12 +9841,20 @@ msgid "{phone} didn't answer."
 msgstr "{phone} ने जवाब नहीं दिया."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr "{phone} से पेयर नहीं हो सका. उस पर Telescope ऐप खोलें, उसे स्क्रीन पर खुला रखें और फिर से पेयर करें."
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
 msgstr "{phone} अब इस कंप्यूटर को नहीं पहचानता (फ़ोन पर इसे हटा दिया गया, या Telescope ऐप फिर से इंस्टॉल की गई). उसे फिर से पेयर करने के लिए “स्रोत जोड़ें” दबाएं."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr "{phone} पर “सिर्फ़ लोकल” चालू है. USB से पेयर करें, या कोड स्कैन करें."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr "{phone} पर यूएसबी डीबग करना चालू है. वापस दबाएं और केबल से पेयर करने के लिए Telescope ऐप चुनें."
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
@@ -10385,6 +10477,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Telescope के पुराने Python वर्ज़न पर वापस जाएं"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Mobcam स्ट्रीम के साथ Moblin में “Go live” करें. इसका वीडियो कोडेक H.264/AVC होना चाहिए."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "{camera} पर जाता है."
@@ -10399,8 +10497,15 @@ msgstr "∞"
 #~ msgstr "ज़्यादातर कॉल के लिए अच्छा है"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google ने डाउनलोड अस्वीकार कर दिया (गड़बड़ी {code}). Google कुछ देशों में Android डाउनलोड को ब्लॉक करता है. अगर आप किसी अन्य तरीके से platform-tools प्राप्त करते हैं, तो इसके बजाय इसकी adb.exe या zip चुनें."
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google ने इस कंप्यूटर पर adb नहीं भेजा ({code} कहा). Google कुछ देशों में Android डाउनलोड रोकता है. अगर आप platform-tools किसी दूसरे तरीके से लाते हैं, तो इसकी adb.exe या zip चुनें."
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Google के डाउनलोड में अब adb.exe नहीं है."
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Google की डाउनलोड सूची वैसी नहीं थी जैसी Telescope को उम्मीद थी. बाद में फिर कोशिश करें."
@@ -10957,6 +11062,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "अब कुछ बदलने की ज़रूरत नहीं है, इसलिए ऑटो के पिछले बदलाव हटा दिए गए."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएँ, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB की सूचना पर टैप करें और फ़ाइल ट्रांसफ़र चुनें."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "कुछ बदलने की ज़रूरत नहीं, तस्वीर पहले से सही लग रही है."
 
@@ -11104,6 +11212,9 @@ msgstr "∞"
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "प्लगइन की .zip फ़ाइल चुनें. आप इसे इस विंडो पर ड्रॉप भी कर सकते हैं."
 
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "adb.exe या platform-tools ज़िप चुनें"
+
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "अपने पास पहले से मौजूद adb.exe या platform-tools zip चुनें"
 
@@ -11121,6 +11232,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "हर फ़्रेम के मोशन को इतनी अतिरिक्त बार चलाता है"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhone लगाएं. Moblin में एक Mobcam स्ट्रीम बनाएं, उसका वीडियो कोडेक H.264/AVC सेट करें और “Go live” दबाएं."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "आपके जोड़े गए प्लगइन्स बाकियों के साथ लिस्ट होते हैं, जिन पर 'जोड़ा गया' मार्क होता है."
@@ -11620,6 +11734,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope को पहले अपना वर्चुअल कैमरा चालू करना होगा. इसके लिए आपका पासवर्ड मांगा जाएगा."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} पर Telescope जवाब नहीं दे रहा. फ़ोन पर इसे बंद करें, फ़ोन निकालकर फिर से लगाएँ और दोबारा कोशिश करें."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
@@ -12282,6 +12400,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adb इंस्टॉल नहीं है, इसलिए USB का उपयोग नहीं हो सकता (फ़ोन जोड़ें इसे ला सकता है)"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe या platform-tools ज़िप (adb.exe *.zip)"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

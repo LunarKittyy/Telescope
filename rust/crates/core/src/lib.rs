@@ -18,6 +18,7 @@ pub mod diagnostics;
 pub mod effort;
 pub mod event;
 pub mod frame;
+pub mod frame_rate;
 pub mod gpu_marker;
 pub mod gpu_pick;
 pub mod fuzzy;

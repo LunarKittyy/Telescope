@@ -214,13 +214,14 @@ impl LensLinkPlugin {
             placeholder: "192.168.1.20".into(),
             sources,
             choices: Vec::new(),
+            ..SourceKindOffer::default()
         }
     }
 
     /// The phones announcing themselves that aren't added yet.
     fn found(&self) -> Vec<FoundSource> {
         locked(&self.seen).iter()
-            .filter(|f| !self.added.saved.iter().any(|s| s.announced == f.name || (s.announced.is_empty() && s.address == Some(IpAddr::V4(f.address)))))
+            .filter(|f| !self.added.saved.iter().any(|s| s.announced == f.name || (s.announced.is_empty() && s.address == Some(f.address))))
             .map(|f| FoundSource {
                 id: format!("{KIND}:{}", f.name),
                 name: f.name.clone(),
@@ -292,7 +293,7 @@ impl LensLinkPlugin {
         let found = source_id.strip_prefix("lenslink:").and_then(|name| locked(&self.seen).iter().find(|f| f.name == name).cloned());
         if let Some(found) = found {
             let name = self.unused_name(&found.name);
-            self.add(host, Saved { id: String::new(), name, numbered: false, address: Some(found.address.into()), announced: found.name, udid: String::new() });
+            self.add(host, Saved { id: String::new(), name, numbered: false, address: Some(found.address), announced: found.name, udid: String::new() });
         }
     }
 
@@ -329,7 +330,7 @@ fn migrated_name(saved: &str) -> String {
 }
 
 fn current_address(last: IpAddr, announced: &str, seen: &[discovery::Found]) -> IpAddr {
-    seen.iter().find(|f| !announced.is_empty() && f.name == announced).map_or(last, |f| f.address.into())
+    seen.iter().find(|f| !announced.is_empty() && f.name == announced).map_or(last, |f| f.address)
 }
 
 impl Plugin for LensLinkPlugin {
@@ -414,6 +415,8 @@ struct LensLinkSource {
     address: Mutex<Option<SocketAddr>>,
     /// Why the last open failed, when the phone itself has to change something.
     problem: Mutex<String>,
+    /// The sender's rate as the last feed found it.
+    rate: crate::feed::LastRate,
 }
 
 impl LensLinkSource {
@@ -434,7 +437,7 @@ impl LensLinkSource {
         };
         Self {
             id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, usb: usbmux::Daemon::system(),
-            address: Mutex::new(address), problem: Mutex::new(String::new()),
+            address: Mutex::new(address), problem: Mutex::new(String::new()), rate: Default::default(),
         }
     }
 
@@ -448,15 +451,16 @@ impl LensLinkSource {
         self.name.as_ref().filter(|s| s.cabled()).map(|s| s.udid.as_str())
     }
 
-    /// Where the followed phone announces itself now. Its old address is never tried: it may be another phone's by now.
-    fn wait_for_announcement(&self, open: &OpenStop) -> Result<IpAddr, String> {
+    /// Where the followed phone announces itself now. A network that says nothing (multicast dropped) gets `last`, the address it had when it was added or last seen.
+    fn wait_for_announcement(&self, last: IpAddr, open: &OpenStop) -> Result<IpAddr, String> {
         let deadline = Instant::now() + FIND_TIME;
         while !open.stopped() {
             if let Some(found) = locked(&self.seen).iter().find(|f| f.name == self.announced) {
-                return Ok(found.address.into());
+                return Ok(found.address);
             }
             if Instant::now() >= deadline {
-                return Err("LensLink: the phone isn't announcing itself on the network".into());
+                telescope_core::diagnostics::events().add("INFO", "LensLink: the phone isn't announcing itself, trying its last address");
+                return Ok(last);
             }
             std::thread::sleep(SEEN_POLL);
         }
@@ -479,7 +483,7 @@ impl LensLinkSource {
     /// The phone to connect to, looked for on the network when the target says so.
     fn resolve(&self, open: &OpenStop) -> Result<SocketAddr, String> {
         if let Target::Address(last) = self.target {
-            let address = SocketAddr::new(if self.announced.is_empty() { last.ip() } else { self.wait_for_announcement(open)? }, last.port());
+            let address = SocketAddr::new(if self.announced.is_empty() { last.ip() } else { self.wait_for_announcement(last.ip(), open)? }, last.port());
             *locked(&self.address) = Some(address);
             return Ok(address);
         }
@@ -491,7 +495,7 @@ impl LensLinkSource {
         let Some(first) = found.first() else {
             return Err(if open.stopped() { "LensLink: stopped" } else { "LensLink: no phone found on the network" }.into());
         };
-        let address = SocketAddr::new(first.address.into(), PORT);
+        let address = SocketAddr::new(first.address, PORT);
         *locked(&self.address) = Some(address);
         Ok(address)
     }
@@ -533,7 +537,9 @@ impl StreamSource for LensLinkSource {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
         }
         *locked(&self.problem) = problem;
-        Ok((Codec::H264, Box::new(opened?)))
+        let opened = opened?;
+        self.rate.remember(&opened);
+        Ok((Codec::H264, Box::new(opened)))
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
@@ -541,7 +547,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn fps(&self) -> u32 {
-        30
+        self.rate.fps()
     }
 
     fn waiting_text(&self) -> String {

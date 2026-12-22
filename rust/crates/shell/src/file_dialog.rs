@@ -63,9 +63,106 @@ pub fn ask(dialog: &FileDialog) -> Answer {
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+pub fn ask(dialog: &FileDialog) -> Answer {
+    // AppKit only takes panels on the main thread, and the caller waits here on a worker
+    dispatch2::run_on_main(|mtm| mac_dialog::show(mtm, dialog))
+}
+
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 pub fn ask(_dialog: &FileDialog) -> Answer {
     (false, "no file dialog in this build".into(), json!({}))
+}
+
+/// The extensions the filters allow ("LUT files (*.cube *.3dl)" gives cube and 3dl), or None when any file is fine. A Mac panel has
+/// one list for all of them, so it's every filter's together.
+#[cfg(any(target_os = "macos", test))]
+fn extensions(filters: &[String]) -> Option<Vec<String>> {
+    let mut all = Vec::new();
+    for filter in filters {
+        for (_, glob) in portal_filter(filter).1 {
+            match glob.strip_prefix("*.") {
+                Some(ext) if !ext.is_empty() && !ext.contains(['*', '?']) => all.push(ext.to_lowercase()),
+                _ => return None,
+            }
+        }
+    }
+    (!all.is_empty()).then_some(all)
+}
+
+/// The filter this file belongs to, as the portal's answer names it: the first whose extensions have it, else the first.
+#[cfg(any(target_os = "macos", test))]
+fn filter_of(path: &str, filters: &[String]) -> Option<String> {
+    let ext = std::path::Path::new(path).extension().map(|e| e.to_string_lossy().to_lowercase());
+    let has = |filter: &&String| ext.as_ref().is_some_and(|ext| extensions(std::slice::from_ref(*filter)).is_some_and(|list| list.contains(ext)));
+    filters.iter().find(has).or(filters.first()).cloned()
+}
+
+/// NSOpenPanel and NSSavePanel, what Qt shows on a Mac.
+#[cfg(target_os = "macos")]
+mod mac_dialog {
+    use super::{extensions, filter_of, Answer};
+    use objc2::rc::Retained;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
+    use objc2_foundation::{NSArray, NSString, NSURL};
+    use serde_json::json;
+    use std::path::Path;
+    use telescope_core::host::{FileDialog, FileDialogKind};
+
+    fn folder_url(folder: &Path) -> Option<Retained<NSURL>> {
+        folder.is_dir().then(|| NSURL::fileURLWithPath_isDirectory(&NSString::from_str(&folder.to_string_lossy()), true))
+    }
+
+    /// Shows the panel and waits for the person. Main thread only.
+    pub fn show(mtm: MainThreadMarker, dialog: &FileDialog) -> Answer {
+        let title = NSString::from_str(&dialog.title);
+        let start = Path::new(&dialog.start);
+        let types = extensions(&dialog.filters).map(|list| NSArray::from_retained_slice(&list.iter().map(|e| NSString::from_str(e)).collect::<Vec<_>>()));
+        let (response, url) = match dialog.kind {
+            FileDialogKind::Save => {
+                let panel = NSSavePanel::savePanel(mtm);
+                panel.setTitle(Some(&title));
+                panel.setMessage(Some(&title));
+                let (folder, name) = if start.is_dir() || dialog.start.ends_with('/') {
+                    (start.to_path_buf(), None)
+                } else {
+                    (start.parent().map(Path::to_path_buf).unwrap_or_default(), start.file_name().map(|n| n.to_string_lossy().into_owned()))
+                };
+                if let Some(name) = name {
+                    panel.setNameFieldStringValue(&NSString::from_str(&name));
+                }
+                if let Some(url) = folder_url(&folder) {
+                    panel.setDirectoryURL(Some(&url));
+                }
+                #[allow(deprecated)]
+                panel.setAllowedFileTypes(types.as_deref());
+                (panel.runModal(), panel.URL())
+            }
+            FileDialogKind::Open | FileDialogKind::Folder => {
+                let panel = NSOpenPanel::openPanel(mtm);
+                panel.setTitle(Some(&title));
+                panel.setMessage(Some(&title));
+                panel.setCanChooseFiles(dialog.kind == FileDialogKind::Open);
+                panel.setCanChooseDirectories(dialog.kind == FileDialogKind::Folder);
+                panel.setAllowsMultipleSelection(false);
+                if let Some(url) = folder_url(start) {
+                    panel.setDirectoryURL(Some(&url));
+                }
+                if dialog.kind == FileDialogKind::Open {
+                    #[allow(deprecated)]
+                    panel.setAllowedFileTypes(types.as_deref());
+                }
+                (panel.runModal(), panel.URL())
+            }
+        };
+        // Cancel isn't a problem to tell anyone about
+        let Some(path) = (response == NSModalResponseOK).then_some(url).flatten().and_then(|u| u.path()).map(|p| p.to_string()) else {
+            return (false, String::new(), json!({}));
+        };
+        let filter = filter_of(&path, &dialog.filters);
+        (true, String::new(), json!({"path": path, "filter": filter}))
+    }
 }
 
 /// The common item dialog (IFileOpenDialog, IFileSaveDialog), what QFileDialog shows on Windows.
@@ -261,6 +358,23 @@ mod tests {
     fn qt_filters_become_the_portals() {
         assert_eq!(portal_filter("LUT files (*.cube *.3dl)"), ("LUT files".into(), vec![(0, "*.cube".into()), (0, "*.3dl".into())]));
         assert_eq!(portal_filter("All files"), ("All files".into(), vec![(0, "*".into())]));
+    }
+
+    #[test]
+    fn a_mac_panel_gets_the_extensions_of_every_filter() {
+        let luts = vec!["LUT files (*.cube *.3DL)".to_string(), "Images (*.png)".to_string()];
+        assert_eq!(extensions(&luts), Some(vec!["cube".into(), "3dl".into(), "png".into()]));
+        assert_eq!(extensions(&["All files".to_string()]), None);
+        assert_eq!(extensions(&["Images (*.png)".to_string(), "Anything (*)".to_string()]), None);
+        assert_eq!(extensions(&[]), None);
+    }
+
+    #[test]
+    fn the_filter_of_a_file_is_the_one_with_its_extension() {
+        let luts = vec!["LUT files (*.cube)".to_string(), "Images (*.png)".to_string()];
+        assert_eq!(filter_of("/a/b/pic.PNG", &luts).as_deref(), Some("Images (*.png)"));
+        assert_eq!(filter_of("/a/b/other.txt", &luts).as_deref(), Some("LUT files (*.cube)"));
+        assert_eq!(filter_of("/a/b", &[]), None);
     }
 
     /// What the fake portal was asked.

@@ -22,8 +22,8 @@ Avoid: данный, настоящий, осуществлять, произв�
 | stream (verb) | транслировать ("Камера транслирует", "Трансляция по Wi-Fi", "Нет трансляции") |
 | streaming (activity, heading) / the stream | трансляция / видеопоток (или трансляция) |
 | Start streaming / Stop streaming | Начать трансляцию / Остановить трансляцию |
-| pair / paired / pairing / pairing code | связать (или сопрячь) / сопряжено (или связано) / сопряжение / код сопряжения |
-| Scan pairing code | Сканировать код сопряжения |
+| pair / paired / pairing / pairing code | подключить / подключено / подключение / код подключения |
+| Scan pairing code | Сканировать код подключения |
 | connect / reconnect / reconnecting | подключить(ся) / переподключить(ся) / переподключение |
 | switch on / switch off | включить / выключить |
 | on / off (states) | вкл. / выкл. |

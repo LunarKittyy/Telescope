@@ -50,7 +50,10 @@ fn says_why_there_is_no_connection() {
     let closed = fake::start(vec![Phone { connection: "USB", result: REFUSED, ..usb_phone(1) }], |_| {});
     assert!(matches!(connect_error(&closed.daemon), Error::Refused));
     let gone = fake::start(vec![Phone { connection: "USB", result: 2, ..usb_phone(1) }], |_| {});
-    assert!(matches!(connect_error(&gone.daemon), Error::Failed(reason) if reason == "Connect failed with result 2"));
+    // A phone unplugged between the list and the Connect is a missing phone, not a failure
+    assert!(matches!(connect_error(&gone.daemon), Error::NoDevice));
+    let odd = fake::start(vec![Phone { connection: "USB", result: 9, ..usb_phone(1) }], |_| {});
+    assert!(matches!(connect_error(&odd.daemon), Error::Protocol(reason) if reason == "Connect failed with result 9"));
     let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     assert!(matches!(connect_error(&Daemon::Tcp(unused)), Error::Daemon(_)));
 }
@@ -68,7 +71,7 @@ fn a_reply_that_makes_no_sense_is_refused() {
             socket.shutdown(std::net::Shutdown::Write).unwrap();
             let _ = socket.read_to_end(&mut Vec::new());
         });
-        assert!(matches!(connect_error(&daemon), Error::Failed(_)));
+        assert!(matches!(connect_error(&daemon), Error::Protocol(_) | Error::Failed(_)));
         peer.join().unwrap();
     }
 }
@@ -205,7 +208,10 @@ fn the_watcher_follows_cables_and_a_service_that_goes_and_comes_back() {
     let mux = fake::start(vec![usb_phone(1), Phone { connection: "Network", ..usb_phone(9) }], |_| {});
     let (say, told) = mpsc::channel();
     let watcher = watch_every(mux.daemon.clone(), Duration::from_millis(50), move |attached| {
-        let _ = say.send(attached.map(|devices| devices.iter().map(|d| d.id).collect::<Vec<_>>()));
+        let _ = say.send(match attached {
+            Cable::Phones(devices) => Some(devices.iter().map(|d| d.id).collect::<Vec<_>>()),
+            _ => None,
+        });
     });
     let next = || told.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_eq!(next(), Some(vec![]));
@@ -222,6 +228,35 @@ fn the_watcher_follows_cables_and_a_service_that_goes_and_comes_back() {
     // Dropping it ends the read it's blocked in, and with it the thread
     drop(watcher);
     assert_eq!(told.recv_timeout(Duration::from_secs(5)), Err(mpsc::RecvTimeoutError::Disconnected));
+}
+
+#[test]
+fn a_service_that_answers_oddly_is_told_apart_from_one_that_is_missing() {
+    let watched = |reply: Option<Vec<u8>>| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let daemon = Daemon::Tcp(listener.local_addr().unwrap());
+        let peer = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.read_exact(&mut [0; HEADER_LEN]).unwrap();
+            if let Some(bytes) = reply {
+                socket.write_all(&bytes).unwrap();
+            }
+            let _ = socket.read_to_end(&mut Vec::new());
+        });
+        let (open, mut told) = (OpenStop::default(), Vec::new());
+        let stop = open.clone();
+        // A silent end after the request is the service going away
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(400));
+            stop.stop();
+        });
+        let ended = listen(&daemon, &open, &mut |now| told.push(now));
+        drop(peer);
+        (ended, told)
+    };
+    assert_eq!(watched(Some(packet(1, b"not a plist"))).0, Cable::Broken);
+    let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    assert_eq!(listen(&Daemon::Tcp(unused), &OpenStop::default(), &mut |_| {}), Cable::Missing);
 }
 
 #[test]

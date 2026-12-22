@@ -224,6 +224,8 @@ pub enum CableRefused {
     /// Taken back by whoever asked.
     GivenUp,
     Failed,
+    /// USB debugging is on and adb has the phone: it's the Telescope app's to add, which uses the cable through adb.
+    Debugging,
 }
 
 /// Linux: whether the udev rules let this user open a phone for the direct cable link.
@@ -266,6 +268,10 @@ pub trait Link: Send + Sync {
     /// Who answers on this plugged-in phone's session port; None when nothing does (the app is closed). Blocking.
     fn usb_hello(&self, _serial: &str) -> Option<UsbHello> {
         None
+    }
+    /// A saved phone that answers on a cable but has forgotten this computer (its token no longer works). Blocking.
+    fn usb_unpaired(&self, _phone: &PairedPhone) -> bool {
+        false
     }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;

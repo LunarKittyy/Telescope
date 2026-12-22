@@ -1,7 +1,7 @@
 <!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: 532e11545 -->
 # Writing a plugin
 
-Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](../features/plugins.md). Plugins written in Python for the old Telescope (API 1) don't run any more.
+Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](https://telescope.webcam/reference/plugins/). Plugins written in Python for the old Telescope (API 1) don't run any more.
 
 - [Start from an example](#start-from-an-example)
 - [Checking your plugin](#checking-your-plugin)
@@ -313,7 +313,7 @@ fn a_drop_shows_one_notification() {
 - **Keep your functions quick.** They run on the window's thread. One that takes longer than 3 seconds is stopped with an error. A plugin can use up to 64 MB of memory.
 - **A failing `frame_step()` in a plugin that hides things shows a dark picture.** For `background`, `privacy` and `cover` plugins an error or a timeout in `frame_step()` isn't taken as "no shader" (that would show the clear picture). Return `nil` when nothing needs hiding.
 - **Don't flood the bus.** A plugin can have 4096 of its own events, or 8 MB of their data, waiting to be delivered. `host.emit` raises an error past that.
-- **Name files differently on Windows.** Two files in a `.zip` whose names differ only in capital letters can't be installed, since Windows treats them as one file.
+- **Name files differently on Windows and macOS.** Two files in a `.zip` whose names differ only in capital letters or accents can't be installed, since Windows and macOS treat them as one file.
 - **Don't count on the order of a table's keys.** Lua doesn't preserve it and neither does `json.encode`.
 - **Don't write files into your plugin's folder.** Telescope doesn't let your code do that anyway. A file you or another person changes there by hand counts as a new version, which remains off until it's switched on again.
 - **Ship source code.** A plugin with compiled files in it (Lua bytecode, `.so`, `.dll` and the like) isn't loaded.

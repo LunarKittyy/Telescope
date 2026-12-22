@@ -74,7 +74,7 @@ impl Header {
 pub(super) enum Message {
     Hello { standby: bool },
     /// `usable` is whether the picture is H.264 in standard colour, which is all this source shows.
-    Config { usable: bool },
+    Config { usable: bool, fps: Option<f64> },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
     State(Value),
     /// The phone's microphone, 48 kHz stereo s16le.
@@ -140,7 +140,7 @@ fn config(value: &Value) -> Result<Message, String> {
     if usable && h264::check_size(width, height).is_err() {
         return Err(format!("invalid VIDEO_CONFIG dimensions {width}x{height}"));
     }
-    Ok(Message::Config { usable })
+    Ok(Message::Config { usable, fps: value["fps"].as_f64() })
 }
 
 /// The open error for a codec or colour mode that isn't H.264 SDR.

@@ -1,0 +1,27 @@
+name: Site
+
+# Builds the website and checks its links, addresses and pages. pages.yml publishes it from master.
+on:
+  pull_request:
+    paths: [site/**, site-docs/**, tools/site.py, rust/crates/ui-kit/ui/icons/**, android/app/src/main/res/drawable/**, .github/workflows/site.yml, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and check
+        run: python3 tools/site.py check
+
+      # Download it, unpack it and run `python3 -m http.server` in the folder to look at it
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/public
+          retention-days: 7

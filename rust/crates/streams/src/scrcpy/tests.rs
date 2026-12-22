@@ -664,3 +664,99 @@ fn the_camera_card_orders_go_through_the_source() {
     client.send(&json!({"action": "torch", "value": "0"})).unwrap();
     assert!(!plugin.shared.live.state().0);
 }
+
+#[test]
+fn the_pairing_form_takes_an_address_and_six_digits() {
+    let ok = |typed: &str| protocol::pair_input(typed);
+    assert_eq!(ok("192.168.1.20:37099 123456"), Ok(("192.168.1.20:37099".into(), "123456".into())));
+    assert_eq!(ok("  192.168.1.20:37099   012345 "), Ok(("192.168.1.20:37099".into(), "012345".into())));
+    assert!(ok("192.168.1.20:37099").is_err(), "no code");
+    assert!(ok("").is_err());
+    assert!(ok("192.168.1.20 123456").is_err(), "no port");
+    assert!(ok("192.168.1.20:99999 123456").is_err(), "a port that doesn't exist");
+    assert!(ok("phone.local:37099 123456").is_err(), "a name, not an address");
+    assert!(ok("192.168.1.20:37099 12345").is_err(), "five digits");
+    assert!(ok("192.168.1.20:37099 1234567").is_err(), "seven digits");
+    assert!(ok("192.168.1.20:37099 12345a").is_err(), "a letter");
+    assert!(ok("192.168.1.20:37099 123456 7").is_err(), "something extra");
+    assert!(ok("[fe80::1]:37099 123456").is_ok(), "IPv6 in brackets");
+}
+
+#[test]
+fn adb_pair_output_is_told_apart() {
+    use protocol::Pairing::*;
+    let said = "Successfully paired to 192.168.1.20:37099 [guid=adb-R58MC0-AbCdEf]\n";
+    assert_eq!(protocol::parse_pair(said), Paired(Some("adb-R58MC0-AbCdEf".into())));
+    assert_eq!(protocol::parse_pair("Successfully paired to 192.168.1.20:37099\n"), Paired(None), "an older adb names no guid");
+    assert_eq!(protocol::parse_pair("Enter pairing code: Failed: Wrong password or connection was dropped.\n"), WrongCode);
+    assert_eq!(protocol::parse_pair("error: protocol fault (couldn't read status message): Success\n"), WrongCode);
+    assert_eq!(protocol::parse_pair("error: connection refused\n"), Failed("error: connection refused".into()));
+    assert_eq!(protocol::parse_pair(""), Failed("adb said nothing".into()));
+}
+
+#[test]
+fn the_wireless_address_comes_from_the_services_not_the_pairing_port() {
+    let services = "List of discovered mdns services\n\
+        adb-R58MC0-AbCdEf\t_adb-tls-connect._tcp.\t192.168.1.20:41234\n\
+        adb-R58MC0-AbCdEf\t_adb-tls-pairing._tcp.\t192.168.1.20:37099\n\
+        adb-OTHER-xyz\t_adb-tls-connect._tcp.\t192.168.1.30:40000\n";
+    let target = |name| protocol::connect_target(services, "192.168.1.20:37099", name);
+    assert_eq!(target(Some("adb-R58MC0-AbCdEf")).as_deref(), Some("192.168.1.20:41234"));
+    assert_eq!(target(None).as_deref(), Some("192.168.1.20:41234"), "found by the computer's address");
+    assert_eq!(target(Some("adb-OTHER-xyz")).as_deref(), Some("192.168.1.30:40000"), "the name wins");
+    assert_eq!(protocol::connect_target("List of discovered mdns services\n", "192.168.1.20:37099", None), None);
+    assert_eq!(protocol::connect_target(services, "192.168.1.99:37099", None), None, "a phone that isn't the one paired");
+}
+
+#[test]
+fn adb_connect_output_is_read() {
+    assert!(protocol::connected("connected to 192.168.1.20:41234\n"));
+    assert!(protocol::connected("already connected to 192.168.1.20:41234\n"));
+    assert!(!protocol::connected("failed to connect to '192.168.1.20:41234': Connection refused\n"));
+    assert!(!protocol::connected("cannot connect to 192.168.1.20:41234: No route to host\n"));
+    assert!(!protocol::connected(""));
+}
+
+#[test]
+fn the_pairing_step_is_offered_and_answers_a_bad_form() {
+    let mut host = telescope_core::testing::FakeHost::default();
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, std::env::temp_dir());
+    plugin.setup(&mut host);
+    let offered = host.events.iter().find_map(|e| match e {
+        Event::SourceKindOffered { offer } if offer.id == PAIR_KIND => Some(offer.clone()),
+        _ => None,
+    }).expect("the pairing step is offered");
+    assert!(offered.source.is_empty() && !offered.code_label.is_empty() && offered.systems == ["android"]);
+    host.events.clear();
+    plugin.on_event(&mut host, &Event::SourceAddressEntered { kind: PAIR_KIND.into(), address: "192.168.1.20:37099 12".into(), choice: String::new() });
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceRefused { kind, .. } if kind == PAIR_KIND)));
+    assert!(!host.events.iter().any(|e| matches!(e, Event::SourceStepBusy { .. })), "a bad form never starts the work");
+    plugin.shutdown(&mut host);
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceKindRemoved { kind } if kind == PAIR_KIND)));
+}
+
+#[test]
+fn the_pairing_step_says_what_it_is_doing_and_stops_when_it_has_an_answer() {
+    let mut host = telescope_core::testing::FakeHost::default();
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, std::env::temp_dir());
+    plugin.setup(&mut host);
+    let busy = |host: &telescope_core::testing::FakeHost| host.events.iter().filter_map(|e| match e {
+        Event::SourceStepBusy { kind, text } if kind == PAIR_KIND => Some(text.clone()),
+        _ => None,
+    }).collect::<Vec<_>>();
+    let posted = |token: &str, data: serde_json::Value| Event::Posted { owner: PLUGIN_NAME.into(), token: token.into(), data };
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("pair_stage", json!({"text": "Connecting…"})));
+    assert_eq!(busy(&host), ["Connecting…"]);
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("paired", json!({"ok": false, "text": "Paired, but the phone didn't show up."})));
+    assert_eq!(busy(&host), [""], "the line goes before the error shows");
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceRefused { text, .. } if text.starts_with("Paired, but the phone"))));
+
+    host.events.clear();
+    plugin.on_event(&mut host, &posted("paired", json!({"ok": true, "text": ""})));
+    assert_eq!(busy(&host), [""]);
+    assert!(host.events.iter().any(|e| matches!(e, Event::SourceAdded { .. })));
+}

@@ -1232,7 +1232,7 @@ msgid "Copy diagnostics has the details."
 msgstr "Salin diagnostik memiliki detailnya."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
-msgstr "Salin info untuk laporan bug tanpa token penyandingan, alamat, atau jalur file."
+msgstr "Salin info untuk laporan bug tanpa token penyambungan, alamat, atau jalur file."
 
 msgid "Copy the address to paste it into the app."
 msgstr "Salin alamatnya untuk ditempelkan ke aplikasi."
@@ -1351,6 +1351,10 @@ msgstr "Tidak dapat menjangkau ponsel. Buka Telescope di ponsel dan coba lagi."
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Tidak dapat menjangkau vb-audio.com. Periksa koneksi internet dan coba lagi."
+
+#, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr "Tidak bisa menghubungi {phone} lewat adb. Cabut ponselnya, colokkan lagi, lalu klik Sambungkan lagi."
 
 #, python-brace-format
 msgid "Couldn't reach {phone}."
@@ -1677,7 +1681,7 @@ msgid "Download about {mb} MB?"
 msgstr "Ingin mengunduh sekitar {mb} MB?"
 
 msgid "Download adb from Google for pairing and installing over USB."
-msgstr "Unduh adb dari Google untuk menyandingkan dan menginstal via USB."
+msgstr "Unduh adb dari Google untuk menyambungkan dan menginstal via USB."
 
 msgid "Download and install"
 msgstr "Unduh dan instal"
@@ -1872,6 +1876,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr "Masukkan alamat dan kode enam digit yang ditampilkan di ponsel."
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
@@ -1894,10 +1901,10 @@ msgid "Every plugin is switched on."
 msgstr "Semua plugin aktif."
 
 msgid "Every setting will go back to default and Telescope will restart. Your paired phones, presets and notes aren't reset."
-msgstr "Semua pengaturan akan kembali ke default dan Telescope akan dimulai ulang. Ponsel tersanding, preset, dan catatan Anda tidak direset."
+msgstr "Semua pengaturan akan kembali ke default dan Telescope akan dimulai ulang. Ponsel tersambung, preset, dan catatan Anda tidak direset."
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
-msgstr "Semua pengaturan akan kembali ke default. Telescope akan dimulai ulang dan stream akan berhenti. Ponsel tersanding, preset, dan catatan Anda tidak direset."
+msgstr "Semua pengaturan akan kembali ke default. Telescope akan dimulai ulang dan stream akan berhenti. Ponsel tersambung, preset, dan catatan Anda tidak direset."
 
 msgid "Everything you can pick to stream from."
 msgstr "Semua sumber yang bisa dipilih untuk di-streaming."
@@ -2135,6 +2142,9 @@ msgstr "Ikuti satu orang"
 msgid "Follow your body"
 msgstr "Ikuti tubuh Anda"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr "Untuk Android, scrcpy melalui Wi-Fi"
+
 msgid "Format"
 msgstr "Format"
 
@@ -2315,11 +2325,11 @@ msgstr "Kembali mengukur eksposur pada wajah Anda."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Kembali ke satu kamera. Gunakan Tambahkan kamera untuk menyiapkan yang lain lagi."
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr "Go live di Moblin dengan stream Mobcam"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr "Go live di Moblin dengan stream Mobcam. Codec video-nya harus H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790). Codec video-nya harus H.264/AVC."
 
 msgid "Go to the next line."
 msgstr "Maju ke baris berikutnya."
@@ -2337,11 +2347,12 @@ msgid "Golden ratio"
 msgstr "Rasio emas"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google menolak unduhan (error {code}). Google memblokir unduhan Android di beberapa negara. Jika Anda mendapatkan platform-tools dengan cara lain, pilih file adb.exe atau zip-nya."
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr "Google menolak unduhan (kesalahan {code}). Google memblokir unduhan Android di beberapa negara. Kalau platform-tools didapat dengan cara lain, pilih {file} atau zip-nya."
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Unduhan Google tidak lagi berisi adb.exe."
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr "Unduhan dari Google tidak lagi berisi {file}."
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Lisensi Google tidak mengizinkan membundel adb. Unduh atau pilih salinan yang sudah Anda miliki."
@@ -2627,6 +2638,9 @@ msgstr "Cara melewati Secure Boot"
 msgid "How to turn on USB debugging"
 msgstr "Cara mengaktifkan debugging USB"
 
+msgid "How to use scrcpy over Wi-Fi"
+msgstr "Cara memakai scrcpy melalui Wi-Fi"
+
 msgid "How wide the picture is compared to its height."
 msgstr "Seberapa lebar gambar dibandingkan dengan tingginya."
 
@@ -2670,7 +2684,7 @@ msgid "In sync"
 msgstr "Sinkron"
 
 msgid "In the phone app, tap Pair a computer"
-msgstr "Di aplikasi ponsel, ketuk Sandingkan komputer"
+msgstr "Di aplikasi ponsel, ketuk Sambungkan komputer"
 
 msgid "In the picture"
 msgstr "Di gambar"
@@ -2742,6 +2756,9 @@ msgstr "Instal paket v4l2loopback. Fedora dan Nobara: v4l2loopback (dari RPM Fus
 
 msgid "Install updates without asking"
 msgstr "Instal pembaruan tanpa bertanya"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr "Instal usbmuxd untuk memakai kabel USB."
 
 msgid "Installed"
 msgstr "Terinstal"
@@ -3686,7 +3703,7 @@ msgid "Not connected yet"
 msgstr "Belum terhubung"
 
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
-msgstr "Tidak ditemukan. Penyandingan dan penginstalan melalui USB memerlukan adb; Wi-Fi tidak."
+msgstr "Tidak ditemukan. Penyambungan dan penginstalan melalui USB memerlukan adb; Wi-Fi tidak."
 
 msgid "Not going out"
 msgstr "Tidak dikirim keluar"
@@ -3722,7 +3739,7 @@ msgid "Not on the phone yet"
 msgstr "Belum ada di ponsel"
 
 msgid "Not paired"
-msgstr "Belum tersanding"
+msgstr "Belum tersambung"
 
 msgid "Not plugged in"
 msgstr "Tidak tersambung"
@@ -3785,8 +3802,8 @@ msgstr "Tidak ada yang cocok dengan “{text}”. Coba gunakan lebih sedikit kat
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Tidak ada yang perlu diubah. Perubahan sebelumnya oleh Otomatis telah dihapus."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
-msgstr "Tidak ada yang muncul? Coba kabel lain, ada kabel yang hanya mengisi daya. Di ponsel, ketuk notifikasi USB lalu pilih Transfer file."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr "Tidak ada yang muncul? Coba kabel lain, beberapa kabel hanya untuk mengisi daya. Di ponsel, ketuk notifikasi USB lalu pilih Transfer file agar komputer bisa melihatnya. Setelah itu, Telescope mengambil alih kabelnya."
 
 msgid "Nothing to remove"
 msgstr "Tidak ada yang perlu dihapus"
@@ -3900,6 +3917,9 @@ msgstr "Di layar"
 msgid "On the phone"
 msgstr "Di ponsel"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr "Di ponsel, buka Opsi developer dan Proses debug nirkabel, lalu ketuk Sambungkan perangkat dengan kode penyambungan. Ketik alamat dan kode yang ditampilkan."
+
 msgid "On this computer"
 msgstr "Di komputer ini"
 
@@ -3998,7 +4018,7 @@ msgid "Open log"
 msgstr "Buka log"
 
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
-msgstr "Buka atau tutup panduan langkah demi langkah untuk kamera virtual, aplikasi ponsel, dan penyandingan."
+msgstr "Buka atau tutup panduan langkah demi langkah untuk kamera virtual, aplikasi ponsel, dan penyambungan."
 
 msgid "Open plugins folder"
 msgstr "Buka folder plugin"
@@ -4079,46 +4099,64 @@ msgstr "Halaman"
 msgid "Page failed to start"
 msgstr "Halaman gagal dimulai"
 
+msgid "Pair"
+msgstr "Sambungkan"
+
+msgid "Pair a phone for Wireless debugging"
+msgstr "Sambungkan ponsel untuk Proses debug nirkabel"
+
 msgid "Pair over Wi-Fi"
-msgstr "Sandingkan via Wi-Fi"
+msgstr "Sambungkan via Wi-Fi"
 
 #, python-brace-format
 msgid "Pair with {phone}"
-msgstr "Sandingkan dengan {phone}"
+msgstr "Sambungkan dengan {phone}"
 
 #, python-brace-format
 msgid "Pair {phone}"
-msgstr "Sandingkan {phone}"
+msgstr "Sambungkan {phone}"
 
 #, python-brace-format
 msgid "Paired with {name}"
-msgstr "Tersanding dengan {name}"
+msgstr "Tersambung dengan {name}"
+
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr "Tersambung, tetapi Telescope tidak bisa terhubung. Pastikan Proses debug nirkabel masih aktif, lalu coba lagi."
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr "Tersambung, tetapi ponsel tidak muncul. Pastikan ponsel dan komputer ini terhubung ke Wi-Fi yang sama dan Proses debug nirkabel tetap aktif, lalu coba lagi."
 
 msgid "Paired."
-msgstr "Tersanding."
+msgstr "Tersambung."
+
+msgid "Pairing address"
+msgstr "Alamat penyambungan"
 
 msgid "Pairing code"
-msgstr "Kode penyandingan"
+msgstr "Kode penyambungan"
 
 msgid "Pairing doesn't work?"
-msgstr "Penyandingan tidak berhasil?"
+msgstr "Penyambungan tidak berhasil?"
 
 msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
-msgstr "Penyandingan ponsel, pemilihan perangkat, dan koneksi ke ponsel melalui Wi-Fi atau USB."
+msgstr "Penyambungan ponsel, pemilihan perangkat, dan koneksi ke ponsel melalui Wi-Fi atau USB."
 
 msgid "Pairing required"
-msgstr "Penyandingan diperlukan"
+msgstr "Penyambungan diperlukan"
 
 msgid "Pairing tokens, addresses and file paths are left out."
-msgstr "Token penyandingan, alamat, dan jalur file tidak disertakan."
+msgstr "Token penyambungan, alamat, dan jalur file tidak disertakan."
 
 #, python-brace-format
 msgid "Pairing with {phone} didn't work."
-msgstr "Penyandingan dengan {phone} gagal."
+msgstr "Penyambungan dengan {phone} gagal."
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
-msgstr "Menyandingkan {phone}. Biarkan aplikasi tetap terbuka."
+msgstr "Menyambungkan {phone}. Biarkan aplikasi tetap terbuka."
+
+msgid "Pairing…"
+msgstr "Menyambungkan…"
 
 msgid "Pan"
 msgstr "Geser"
@@ -4293,7 +4331,7 @@ msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr "Pilih ponsel yang tercolok atau terhubung dengan adb lewat Wi-Fi."
 
 msgid "Pick a phone to pair over USB."
-msgstr "Pilih ponsel untuk disandingkan via USB."
+msgstr "Pilih ponsel untuk disambungkan via USB."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Pilih file .zip plugin. Anda juga dapat menjatuhkan file tersebut ke jendela ini."
@@ -4301,8 +4339,8 @@ msgstr "Pilih file .zip plugin. Anda juga dapat menjatuhkan file tersebut ke jen
 msgid "Pick a source"
 msgstr "Pilih sumber"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "Pilih adb.exe atau zip platform-tools"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr "Pilih zip adb atau platform-tools yang sudah ada di komputer ini."
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "Pilih file adb.exe atau zip platform-tools yang sudah Anda miliki."
@@ -4330,6 +4368,10 @@ msgstr "Pilih ponsel mana yang menerima aplikasi saat lebih dari satu ponsel ter
 
 msgid "Pick your phone."
 msgstr "Pilih ponsel."
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr "Pilih {file} atau zip platform-tools"
 
 msgid "Picked"
 msgstr "Dipilih"
@@ -4388,8 +4430,8 @@ msgstr "Colokkan iPhone. Jika sudah tercolok, pastikan iTunes atau aplikasi Appl
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Colokkan iPhone. Jika sudah tercolok, pastikan usbmuxd terinstal."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam, atur codec video-nya ke H.264/AVC, lalu tekan Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam dengan URL mobcam://localhost:7790, atur codec video-nya ke H.264/AVC, lalu tekan Mulai siaran langsung."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Colokkan dengan debugging USB aktif, atau klik Kembali dan pilih Aplikasi Telescope lewat USB."
@@ -4437,6 +4479,10 @@ msgstr "Pisahkan jendela pratinjau"
 
 msgid "Port to listen on"
 msgstr "Port untuk menerima stream"
+
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr "Port {port} sudah dipakai program lain. Tutup program itu atau pilih port lain."
 
 msgid "Position"
 msgstr "Posisi"
@@ -4731,7 +4777,7 @@ msgstr "Ingin menghapus \"{name}\" dari sumber Anda? Anda bisa menambahkannya la
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
-msgstr "Ingin menghapus \"{name}\"? Tindakan ini akan menghapus pengaturan kameranya di komputer ini dan membatalkan penyandingan di ponsel juga jika Telescope dapat menjangkaunya."
+msgstr "Ingin menghapus \"{name}\"? Tindakan ini akan menghapus pengaturan kameranya di komputer ini dan membatalkan penyambungan di ponsel juga jika Telescope dapat menjangkaunya."
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
@@ -5104,7 +5150,7 @@ msgid "Scan"
 msgstr "Pindai"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
-msgstr "Pindai dari dalam aplikasi Telescope. Aplikasi kamera ponsel tidak bisa menyandingkan."
+msgstr "Pindai dari dalam aplikasi Telescope. Aplikasi kamera ponsel tidak bisa menyambungkan."
 
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan."
@@ -5403,7 +5449,7 @@ msgid "Set up the virtual camera, its size, extra cameras and the video and micr
 msgstr "Siapkan kamera virtual, ukurannya, kamera tambahan, serta batas video dan mikrofon, dan periksa pembaruan."
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
-msgstr "Siapkan kamera virtual, aplikasi ponsel, dan penyandingan langkah demi langkah."
+msgstr "Siapkan kamera virtual, aplikasi ponsel, dan penyambungan langkah demi langkah."
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Kembalikan izin tindakan aplikasi AI ke default. Log aktivitas dan riwayat pembatalan tidak direset."
@@ -6479,6 +6525,9 @@ msgstr "Telescope bisa mengambil adb dari Google."
 msgid "Telescope can use the USB cable without adb."
 msgstr "Telescope bisa memakai kabel USB tanpa adb."
 
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr "Telescope tidak bisa menemukan adb. Tutup jendela ini, lalu klik Dapatkan adb di kartu."
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope tidak dapat mencocokkan gambar berdasarkan waktu pengambilannya (kedua ponsel memerlukan aplikasi ponsel yang lebih baru). Gambar terbaru dari masing-masing ponsel yang digunakan."
 
@@ -6509,6 +6558,9 @@ msgstr "Telescope tidak dapat memperbarui dirinya sendiri di folder yang tidak d
 #, python-brace-format
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope tidak dapat memperbarui dirinya sendiri secara langsung karena folder ini juga memuat item milik Anda yang bernama {name}. Ekstrak unduhan ke folder terpisah."
+
+msgid "Telescope can't update itself on a Mac yet."
+msgstr "Telescope belum bisa memperbarui dirinya sendiri di Mac."
 
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope tidak dapat meminta kata sandi Anda di sini. Jalankan ini di terminal, lalu coba lagi."
@@ -6610,8 +6662,8 @@ msgid "Telescope on {phone} closed before an answer."
 msgstr "Telescope di {phone} ditutup sebelum sempat menjawab."
 
 #, python-brace-format
-msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
-msgstr "Telescope di {phone} tidak merespons. Tutup di ponsel, cabut ponsel, colokkan lagi, lalu coba lagi."
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr "Aplikasi Telescope di {phone} tidak merespons. Di ponsel, geser Telescope dari daftar aplikasi terbaru. Lalu cabut ponselnya, colokkan lagi, dan coba lagi."
 
 #, python-brace-format
 msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
@@ -6647,7 +6699,7 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescope milik pengguna ini."
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
-msgstr "Telescope dimulai dengan pengaturan default dan ponsel tersanding perlu disandingkan kembali."
+msgstr "Telescope dimulai dengan pengaturan default dan ponsel tersambung perlu disambungkan kembali."
 
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr "Telescope masih tidak bisa memakai kabel. Hapus tautan USB di Pengaturan, lalu siapkan lagi di sini."
@@ -6774,7 +6826,7 @@ msgstr "Aplikasi Telescope di ponsel ditandatangani secara berbeda. Uninstal di 
 
 #, python-brace-format
 msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
-msgstr "Aplikasi Telescope di {phone} sudah berubah sejak disandingkan. Klik Tambahkan sumber untuk menyandingkan ulang."
+msgstr "Aplikasi Telescope di {phone} sudah berubah sejak disambungkan. Klik Tambahkan sumber untuk menyambungkan ulang."
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6802,6 +6854,9 @@ msgstr "Aturan USB belum terinstal"
 msgid "The USB rule wasn't removed: {message}"
 msgstr "Aturan USB tidak bisa dihapus: {message}"
 
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr "Layanan USB di komputer ini memberi balasan yang tidak bisa dipakai. Cabut iPhone, lalu colokkan lagi."
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Komponen Windows yang menyediakan kamera virtual"
 
@@ -6810,6 +6865,9 @@ msgstr "Tindakan gagal. Salin diagnostik berisi detailnya."
 
 msgid "The address has to start with http:// or https://"
 msgstr "Alamat harus diawali dengan http:// atau https://"
+
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr "Format alamatnya seperti 192.168.1.20:37099, dengan port di belakang titik dua. Salin dari layar penyambungan di ponsel."
 
 msgid "The address of this computer that the link uses."
 msgstr "Alamat komputer ini yang digunakan oleh tautan."
@@ -6880,6 +6938,9 @@ msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan.
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
 
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr "Kamera menolak nama pengguna atau kata sandi. Periksa keduanya di alamat stream."
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Mode kamera tidak mengizinkan pengaturan tersebut."
 
@@ -6901,6 +6962,9 @@ msgstr ""
 "iPhone: ketuk Tampilkan Detail, lalu kunjungi situs web ini.\n"
 "Chrome: ketuk Lanjutan, lalu Lanjutkan.\n"
 "Biarkan halaman tetap terbuka dengan layar aktif."
+
+msgid "The code is six digits."
+msgstr "Kodenya terdiri dari enam digit."
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "Codec adalah cara ponsel mengompresi gambar sebelum mengirimkannya."
@@ -7076,7 +7140,7 @@ msgid ""
 msgstr ""
 "Ponsel tidak lagi mengenali komputer ini.\n"
 "\n"
-"Klik Tambahkan sumber untuk menyandingkan lagi."
+"Klik Tambahkan sumber untuk menyambungkan lagi."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7430,6 +7494,9 @@ msgstr "Tema"
 msgid "Theme, colours, sizes, motion and language."
 msgstr "Tema, warna, ukuran, gerakan, dan bahasa."
 
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr "Belum ada pembaruan untuk Mac. Dapatkan versi baru dari situs Telescope."
+
 msgid "There are none to remove"
 msgstr "Tidak ada yang perlu dihapus"
 
@@ -7554,7 +7621,7 @@ msgid "This computer isn't connected to a network. Reconnect it, or plug the pho
 msgstr "Komputer ini tidak terhubung ke jaringan. Hubungkan lagi, atau colokkan ponsel dengan kabel USB."
 
 msgid "This computer isn't on a network right now. Pair over USB."
-msgstr "Komputer ini tidak berada di jaringan saat ini. Sandingkan via USB."
+msgstr "Komputer ini tidak berada di jaringan saat ini. Sambungkan via USB."
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -7565,6 +7632,10 @@ msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi.
 
 msgid "This file doesn't contain adb.exe."
 msgstr "File ini tidak berisi adb.exe."
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr "File ini tidak berisi {file}."
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "File ini terlalu besar untuk menjadi LUT yang dapat digunakan Telescope."
@@ -7691,7 +7762,7 @@ msgstr "Versi ini"
 
 #, python-brace-format
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
-msgstr "Versi Telescope ini mengenkripsi koneksi ke {phone}, yang memerlukan penyandingan baru. Klik Tambahkan sumber, lalu pindai kodenya lagi."
+msgstr "Versi Telescope ini mengenkripsi koneksi ke {phone}, yang memerlukan penyambungan baru. Klik Tambahkan sumber, lalu pindai kodenya lagi."
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Sudut-sudut tersebut terlalu berdekatan atau sejajar dan tidak digunakan. Tandai lembaran lagi dengan titik di setiap sudut."
@@ -7727,7 +7798,7 @@ msgid "Tint"
 msgstr "Corak"
 
 msgid "To pair over USB, click Back and pick Telescope app over USB."
-msgstr "Untuk menyandingkan lewat USB, klik Kembali dan pilih Aplikasi Telescope lewat USB."
+msgstr "Untuk menyambungkan lewat USB, klik Kembali dan pilih Aplikasi Telescope lewat USB."
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -8024,7 +8095,7 @@ msgstr "Perbarui aplikasi Telescope di {phone} untuk terhubung"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
-msgstr "Perbarui aplikasi Telescope di {phone} untuk menyandingkan lewat jaringan."
+msgstr "Perbarui aplikasi Telescope di {phone} untuk menyambungkan lewat jaringan."
 
 msgid "Update the phone app"
 msgstr "Perbarui aplikasi ponsel"
@@ -8052,7 +8123,7 @@ msgid "Updates & About"
 msgstr "Pembaruan & Tentang"
 
 msgid "Updating also installs it for your user with a Start menu entry and removes this unzipped copy. Settings and paired phones carry over."
-msgstr "Memperbarui juga akan menginstalnya untuk pengguna Anda dengan entri menu Mulai dan menghapus salinan hasil ekstrak ini. Pengaturan dan ponsel tersanding tetap dipertahankan."
+msgstr "Memperbarui juga akan menginstalnya untuk pengguna Anda dengan entri menu Mulai dan menghapus salinan hasil ekstrak ini. Pengaturan dan ponsel tersambung tetap dipertahankan."
 
 msgid "Updating needs admin permission because Telescope is installed for all users."
 msgstr "Pembaruan membutuhkan izin admin karena Telescope dipasang untuk semua pengguna."
@@ -8332,6 +8403,9 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcam"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr "Webcam dan capture card belum bisa dipakai di Mac."
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr "Webcam, kamera, dan ponsel yang terhubung ke komputer ini. Mencolokkan perangkat akan menambahkannya di sini."
 
@@ -8356,11 +8430,14 @@ msgstr "Fungsi pintasan"
 msgid "What to install on your distro"
 msgstr "Yang perlu diinstal di distro"
 
+msgid "What to try"
+msgstr "Yang bisa dicoba"
+
 msgid "What your phones call this computer."
 msgstr "Nama komputer ini di ponsel Anda."
 
 msgid "What your phones call this computer. It applies to phones you pair from now on."
-msgstr "Nama komputer ini di ponsel Anda. Berlaku untuk ponsel yang disandingkan mulai sekarang."
+msgstr "Nama komputer ini di ponsel Anda. Berlaku untuk ponsel yang disambungkan mulai sekarang."
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -8616,6 +8693,9 @@ msgstr "Tulis pengaturan ke /etc/modprobe.d/ dan /etc/modules-load.d/ agar modul
 msgid "Writing"
 msgstr "Tulisan"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr "Kode salah atau jendela penyambungan di ponsel sudah ditutup. Buka lagi jendelanya dan masukkan kode yang baru."
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "Berhasil menulis {first} dan {second}"
@@ -8750,10 +8830,13 @@ msgstr "tentang pembuat kredit dibuat oleh nomor versi about author credits made
 
 msgctxt "search"
 msgid "adb android debug bridge usb pairing download get platform-tools google own cable"
-msgstr "penyandingan unduh dapatkan kabel sendiri adb android debug bridge usb pairing download get platform-tools google own cable"
+msgstr "penyambungan unduh dapatkan kabel sendiri adb android debug bridge usb pairing download get platform-tools google own cable"
 
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb tidak dapat membuka koneksi ke ponsel. Cabut kabel, hubungkan kembali, lalu coba lagi."
+
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr "adb gagal menyambungkan ponsel. Pastikan keduanya di jaringan yang sama, dan alamatnya sama dengan yang ada di layar penyambungan."
 
 msgid "adb install failed"
 msgstr "adb install gagal"
@@ -8774,9 +8857,6 @@ msgstr "adb belum terinstal"
 
 msgid "adb not found"
 msgstr "adb tidak ditemukan"
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe atau zip platform-tools (adb.exe *.zip)"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -9501,6 +9581,10 @@ msgid "{file} isn't valid."
 msgstr "{file} tidak valid."
 
 #, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr "{file} atau zip platform-tools ({file} *.zip)"
+
+#, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} sampai {last}"
 
@@ -9617,7 +9701,7 @@ msgstr "{name} tidak streaming"
 
 #, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
-msgstr "{name} tersanding sebagai ponsel baru. Ini terjadi setelah Telescope diinstal ulang di ponsel atau data aplikasi dihapus. Ya akan memindahkan pengaturan dan preset {name} ke entri baru serta menghapus entri lama."
+msgstr "{name} tersambung sebagai ponsel baru. Ini terjadi setelah Telescope diinstal ulang di ponsel atau data aplikasi dihapus. Ya akan memindahkan pengaturan dan preset {name} ke entri baru serta menghapus entri lama."
 
 #, python-brace-format
 msgid "{name} to {value}"
@@ -9722,7 +9806,7 @@ msgstr "Baterai {phone} berada di tingkat {level}%."
 
 #, python-brace-format
 msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
-msgstr "{phone} tidak bisa terhubung dengan cara ini. Klik Kembali dan pilih Aplikasi Telescope untuk menyandingkannya lewat Wi-Fi."
+msgstr "{phone} tidak bisa terhubung dengan cara ini. Klik Kembali dan pilih Aplikasi Telescope untuk menyambungkannya lewat Wi-Fi."
 
 #, python-brace-format
 msgid "{phone} declined."
@@ -9733,16 +9817,24 @@ msgid "{phone} didn't answer."
 msgstr "{phone} tidak menjawab."
 
 #, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr "{phone} belum tersambung. Buka Telescope di ponselnya, biarkan tetap di layar, lalu klik Sambungkan lagi."
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
-msgstr "{phone} tidak lagi mengenali komputer ini (dihapus di ponsel, atau aplikasinya diinstal ulang). Klik Tambahkan sumber untuk menyandingkan lagi."
+msgstr "{phone} tidak lagi mengenali komputer ini (dihapus di ponsel, atau aplikasinya diinstal ulang). Klik Tambahkan sumber untuk menyambungkan lagi."
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
-msgstr "{phone} mengaktifkan Hanya lokal. Sandingkan lewat USB atau pindai kodenya."
+msgstr "{phone} mengaktifkan Hanya lokal. Sambungkan lewat USB atau pindai kodenya."
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr "Proses debug USB di {phone} sedang aktif. Klik Kembali, lalu pilih Aplikasi Telescope untuk menyambungkannya lewat kabel."
 
 #, python-brace-format
 msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
-msgstr "{phone} berubah sejak disandingkan. Hapus di Pengaturan, di bawah Sumber, lalu tambahkan lagi."
+msgstr "{phone} berubah sejak disambungkan. Hapus di Pengaturan, di bawah Sumber, lalu tambahkan lagi."
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -10358,6 +10450,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Kembali ke versi Python Telescope yang lebih lama"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "Go live di Moblin dengan stream Mobcam"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "Go live di Moblin dengan stream Mobcam. Codec video-nya harus H.264/AVC."
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "Dikeluarkan di {camera}."
@@ -10372,8 +10470,15 @@ msgstr "∞"
 #~ msgstr "Cocok untuk panggilan"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google menolak unduhan (error {code}). Google memblokir unduhan Android di beberapa negara. Jika Anda mendapatkan platform-tools dengan cara lain, pilih file adb.exe atau zip-nya."
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google tidak dapat mengirimkan adb ke komputer ini (respons: {code}). Google memblokir unduhan Android di beberapa negara. Jika Anda mendapatkan platform-tools dengan cara lain, pilih adb.exe atau zip tersebut."
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Unduhan Google tidak lagi berisi adb.exe."
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Daftar unduhan Google tidak sesuai dengan yang diharapkan Telescope. Coba lagi nanti."
@@ -10930,6 +11035,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Tidak ada yang perlu diubah sekarang, jadi perubahan Otomatis sebelumnya dilepas."
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "Tidak ada yang muncul? Coba kabel lain, ada kabel yang hanya mengisi daya. Di ponsel, ketuk notifikasi USB lalu pilih Transfer file."
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Tidak ada yang perlu diubah, gambar sudah tampak pas."
 
@@ -11077,6 +11185,9 @@ msgstr "∞"
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "Pilih file .zip plugin. Anda juga dapat menyeretnya ke jendela ini."
 
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "Pilih adb.exe atau zip platform-tools"
+
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "Pilih adb.exe atau zip platform-tools yang sudah Anda miliki"
 
@@ -11094,6 +11205,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Memutar gerakan setiap frame sekian kali lebih banyak"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam, atur codec video-nya ke H.264/AVC, lalu tekan Go live."
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Plugin yang Anda tambahkan dicantumkan bersama yang lain, ditandai Ditambahkan."
@@ -11593,6 +11707,10 @@ msgstr "∞"
 
 #~ msgid "Telescope needs to switch on its virtual camera first. This asks for your password."
 #~ msgstr "Telescope perlu mengaktifkan kamera virtualnya terlebih dahulu. Tindakan ini akan meminta kata sandi Anda."
+
+#, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "Telescope di {phone} tidak merespons. Tutup di ponsel, cabut ponsel, colokkan lagi, lalu coba lagi."
 
 #, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
@@ -12254,6 +12372,9 @@ msgstr "∞"
 
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "adb belum terinstal, jadi USB tidak dapat digunakan (Tambahkan ponsel dapat mengunduhnya)"
+
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe atau zip platform-tools (adb.exe *.zip)"
 
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"

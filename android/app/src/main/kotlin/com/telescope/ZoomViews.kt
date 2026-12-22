@@ -367,7 +367,8 @@ internal class TorchButton(context: Context, private val ink: Ink) : View(contex
         }
         if (on) {
             ring.color = ink.accent
-            canvas.drawCircle(cx, cy, r + RING_GAP * d + RING_W * d / 2f, ring)
+            // Inside the bubble, so it stays the size of the others
+            canvas.drawCircle(cx, cy, r - RING_W * d / 2f, ring)
         }
     }
 
@@ -375,7 +376,6 @@ internal class TorchButton(context: Context, private val ink: Ink) : View(contex
         const val BUBBLE = ZoomPill.HEIGHT
         const val SIZE = FlipButton.SIZE
         private const val ICON = 22f
-        private const val RING_GAP = 2f
         private const val RING_W = 2f
     }
 }
