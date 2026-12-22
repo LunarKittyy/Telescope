@@ -109,7 +109,7 @@ impl LensLinkFeed {
                     state_seen = true;
                     if feed.take_state(&state) && unusable {
                         progress = Some((Instant::now() + HANDSHAKE_TIME, protocol::UNSUPPORTED));
-                    } else if unusable {
+                    } else if unusable && !feed.expecting_format() {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }

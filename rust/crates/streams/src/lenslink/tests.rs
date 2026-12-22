@@ -435,6 +435,12 @@ fn a_phone_in_hevc_is_asked_for_h264_in_standard_colour_before_its_config_is_jud
         [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
         Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
     );
+    // The phone says it has switched before the new config arrives
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")],
+        [packet(8, false, br#"{"codec":"h264","codecs":["hevc","h264"],"colors":["sdr"]}"#), packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
+    );
 }
 
 #[test]
