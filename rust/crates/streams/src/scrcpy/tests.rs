@@ -351,6 +351,25 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");
     drop(socket);
+
+    // The torch stays with its phone. Another one, on a camera with the same id, starts dark
+    plugin.shared.live.set_torch(true).unwrap();
+    write("devices", "List of devices attached\n10.0.0.2:5555 device model:Test_Phone\nOTHER device model:Other_Phone\n");
+    for (serial, lit) in [("10.0.0.2:5555", true), ("OTHER", false)] {
+        plugin.shared.state().device = Some(serial.into());
+        plugin.shared.state().phones.entry(serial.into()).or_default().camera = Some("front".into());
+        std::fs::remove_file(folder.join("forwarded")).unwrap();
+        std::fs::remove_file(folder.join("calls")).unwrap();
+        let asked = folder.clone();
+        let server = std::thread::spawn(move || phone_with_control(&TcpListener::bind(("127.0.0.1", forwarded(&asked))).unwrap()));
+        let feed = source.open_feed().unwrap_or_else(|e| panic!("{e}")).1;
+        let sockets = server.join().unwrap();
+        drop(feed);
+        let calls = std::fs::read_to_string(folder.join("calls")).unwrap();
+        let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
+        assert!(start.contains("camera_id=1") && start.contains("camera_torch=true") == lit, "{serial}: {start}");
+        drop(sockets);
+    }
 }
 
 #[cfg(unix)]
