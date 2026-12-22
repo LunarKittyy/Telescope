@@ -324,6 +324,32 @@ pub(crate) fn fetch_state(controls: &dyn PhoneControl, pause: impl Fn(Duration),
     }
 }
 
+/// Whether a stream's first picture came, for a thread that waits for it.
+#[derive(Default)]
+pub struct FirstPicture(Mutex<bool>, std::sync::Condvar);
+
+impl FirstPicture {
+    fn came(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        self.1.notify_all();
+    }
+
+    /// Whether it came within `time`.
+    fn wait(&self, time: Duration) -> bool {
+        let came = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        *self.1.wait_timeout_while(came, time, |came| !*came).unwrap_or_else(|e| e.into_inner()).0
+    }
+}
+
+/// The state of a stream that just began: as soon as its first picture shows the camera runs, and again at the usual moment, when the phone
+/// has taken in the settings and knows about a codec that failed.
+fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
+    let began = Instant::now();
+    let early = picture.wait(STATE_WAIT) && !controls.closed();
+    let told = early && controls.get_state().filter(|s| s.as_object().is_some_and(|o| !o.is_empty())).map(&report).is_some();
+    fetch_state(controls, |time| pause(if time == STATE_WAIT { time.saturating_sub(began.elapsed()) } else { time }), !told, report);
+}
+
 /// 0: a phone too old to say, or no answer: the link, as before.
 pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
@@ -436,6 +462,8 @@ struct PhoneInner {
     /// What the phone said about its rates, while it holds, and whether it's being asked.
     rates: Option<CameraRates>,
     rate_check_busy: bool,
+    /// Who waits for this stream's first picture, until it came.
+    first_picture: Option<Arc<FirstPicture>>,
 }
 
 /// Where a hand-over keeps the session it opened, until the stream takes it or it goes.
@@ -563,6 +591,13 @@ impl PhoneKind {
 
     pub fn session(&self) -> Option<Arc<dyn PhoneSession>> {
         self.inner.borrow().session.clone()
+    }
+
+    /// The stream shows a picture: whoever waited for its first one goes on.
+    pub fn picture_came(&self) {
+        if let Some(waiting) = self.inner.borrow_mut().first_picture.take() {
+            waiting.came();
+        }
     }
 
     pub fn wake_id(&self) -> u64 {
@@ -1030,8 +1065,10 @@ impl SourceKind for PhoneKind {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
         let (post, sid) = (self.post.clone(), self.sid());
         let watched = controls.clone();
+        let picture = Arc::new(FirstPicture::default());
+        self.inner.borrow_mut().first_picture = Some(picture.clone());
         let _ = std::thread::Builder::new().name("state-fetch".into()).spawn(move || {
-            fetch_state(&*controls, std::thread::sleep, true, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
+            fetch_first_state(&*controls, &picture, std::thread::sleep, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
         });
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         self.heat_timer.start(slint::TimerMode::Repeated, HEAT_CHECK, move || cb("heat", &sid));
@@ -1437,6 +1474,24 @@ mod tests {
         assert_eq!(*got.lock().unwrap(), [json!({"auto": true})]);
         assert_eq!(controls.asked.load(Ordering::SeqCst), 2);
         assert_eq!(*paused.lock().unwrap(), [Duration::from_millis(1500), Duration::from_secs(2)]);
+    }
+
+    #[test]
+    fn a_first_picture_asks_for_the_state_at_once_and_again_at_the_usual_moment() {
+        let first_state = |answers: Vec<Option<Value>>| {
+            let controls = Answers { left: Mutex::new(answers), ..Default::default() };
+            let (got, paused, picture) = (Mutex::new(Vec::new()), Mutex::new(Vec::new()), FirstPicture::default());
+            picture.came();
+            fetch_first_state(&controls, &picture, |wait| paused.lock().unwrap().push(wait), |state| got.lock().unwrap().push(state));
+            (got.into_inner().unwrap(), paused.into_inner().unwrap())
+        };
+        // Answers go from the last one to the first
+        let (got, paused) = first_state(vec![Some(json!({"n": 2})), Some(json!({"n": 1}))]);
+        assert_eq!(got, [json!({"n": 1}), json!({"n": 2})]);
+        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= STATE_WAIT, "the usual moment stays where it was: {paused:?}");
+        // A phone that isn't ready that early is asked like before, and one that never answers still gives the empty state
+        assert_eq!(first_state(vec![Some(json!({"n": 1})), None]).0, [json!({"n": 1})]);
+        assert_eq!(first_state(Vec::new()).0, [json!({})]);
     }
 
     #[test]

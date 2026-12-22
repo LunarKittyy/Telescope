@@ -997,7 +997,12 @@ impl Window {
         let Some((source, worker)) = self.find_worker(id) else { return }; // a worker that's been let go
         match event {
             WorkerEvent::Status(kind, msg) => self.worker_status(&source, &kind, &msg, None),
-            WorkerEvent::Running(running) => self.worker_status(&source, "ok", &running.sentence(), Some(running)),
+            WorkerEvent::Running(running) => {
+                if let Some(phone) = source.kind.as_phone() {
+                    phone.picture_came();
+                }
+                self.worker_status(&source, "ok", &running.sentence(), Some(running));
+            }
             WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
