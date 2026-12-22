@@ -645,6 +645,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
+    #[serde(default)]
+    pub decoded_pictures: Option<String>,
     /// The colour tags of the last stream picture, like "BT.709, limited range (converted)", or None before one arrived.
     #[serde(default)]
     pub stream_colours: Option<String>,

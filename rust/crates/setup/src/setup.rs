@@ -1308,6 +1308,9 @@ impl SetupPlugin {
                 format!(" ({chosen} selected for the next connection)")
             };
         }
+        if let Some(path) = status.decoded_pictures {
+            text += &format!(", decoded pictures {path}");
+        }
         text
     }
 
