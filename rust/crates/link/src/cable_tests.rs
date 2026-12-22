@@ -339,7 +339,7 @@ fn no_phone_on_the_cable_says_what_to_try_until_one_shows_up() {
 #[test]
 fn every_way_it_can_fail_says_what_to_do() {
     for (why, says, retry) in [
-        (CableRefused::NoAnswer, "Make sure it's installed", true), (CableRefused::Closed, "pick File transfer", true), (CableRefused::Busy, "Stop the stream", true),
+        (CableRefused::NoAnswer, "installed and up to date", true), (CableRefused::Closed, "pick File transfer", true), (CableRefused::Busy, "Stop the stream", true),
         (CableRefused::Unplugged, "was unplugged", true), (CableRefused::Unsupported, "over Wi-Fi", false), (CableRefused::Failed, "plug it back in", true),
         (CableRefused::NoRule, "plug it back in", true), (CableRefused::Debugging, "pick Telescope app", false),
     ] {

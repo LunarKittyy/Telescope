@@ -374,7 +374,7 @@ impl Flow {
             CableRefused::NoRule => says(tr("This computer couldn't open {phone}. Unplug it, plug it back in and try again."), "err", true),
             CableRefused::Closed => says(tr("This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."), "warn", true),
             CableRefused::Busy => says(tr("{phone} is streaming over the cable. Stop the stream and try again."), "warn", true),
-            CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."), "warn", true),
+            CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."), "warn", true),
             CableRefused::Unplugged => says(tr("{phone} was unplugged. Plug it back in and try again."), "warn", true),
             CableRefused::Unsupported => says(tr("{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."), "warn", false),
             CableRefused::Debugging => says(tr("{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."), "warn", false),

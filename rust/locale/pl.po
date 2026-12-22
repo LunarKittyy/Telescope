@@ -6779,8 +6779,8 @@ msgid "Telescope didn't answer in time."
 msgstr "Telescope nie odpowiedział na czas."
 
 #, python-brace-format
-msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr "Telescope nie otworzył się na {phone}. Sprawdź, czy jest zainstalowany, odblokuj telefon i spróbuj ponownie."
+msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
+msgstr ""
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope nie rozpoznał żądania. Czy uruchomiony Telescope to starsza wersja? Zaktualizuj Telescope, aby używać --action."
@@ -11934,6 +11934,10 @@ msgstr "∞"
 
 #~ msgid "Telescope couldn't start a new copy of itself. Close it and open it again to apply your changes."
 #~ msgstr "Telescope nie mógł uruchomić nowej instancji programu. Zamknij go i otwórz ponownie, aby zastosować zmiany."
+
+#, python-brace-format
+#~ msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+#~ msgstr "Telescope nie otworzył się na {phone}. Sprawdź, czy jest zainstalowany, odblokuj telefon i spróbuj ponownie."
 
 #~ msgid "Telescope didn't understand that. Is it an older version? Update it to use --action."
 #~ msgstr "Telescope nie rozpoznał tego polecenia. Czy to starsza wersja? Zaktualizuj program, aby używać parametru --action."

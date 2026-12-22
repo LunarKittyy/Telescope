@@ -6747,8 +6747,8 @@ msgid "Telescope didn't answer in time."
 msgstr "Telescope không phản hồi kịp thời."
 
 #, python-brace-format
-msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr "Telescope không mở được trên {phone}. Hãy kiểm tra đã cài chưa, mở khóa điện thoại rồi thử lại."
+msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
+msgstr ""
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope không hiểu yêu cầu. Có phải Telescope đang chạy là phiên bản cũ hơn không? Hãy cập nhật Telescope để dùng --action."
@@ -11880,6 +11880,10 @@ msgstr "∞"
 
 #~ msgid "Telescope couldn't start a new copy of itself. Close it and open it again to apply your changes."
 #~ msgstr "Telescope không thể khởi chạy một phiên bản mới của ứng dụng. Hãy đóng và mở lại ứng dụng để áp dụng các thay đổi của bạn."
+
+#, python-brace-format
+#~ msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+#~ msgstr "Telescope không mở được trên {phone}. Hãy kiểm tra đã cài chưa, mở khóa điện thoại rồi thử lại."
 
 #~ msgid "Telescope didn't understand that. Is it an older version? Update it to use --action."
 #~ msgstr "Telescope không hiểu lệnh đó. Đây có phải là phiên bản cũ hơn không? Hãy cập nhật để dùng --action."
