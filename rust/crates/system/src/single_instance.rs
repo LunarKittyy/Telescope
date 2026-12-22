@@ -671,9 +671,13 @@ mod tests {
         if cfg!(target_os = "linux") {
             Address::Abstract(format!("telescope-test-{}-{name}", std::process::id()))
         } else {
-            // One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine
-            Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
+            free_port()
         }
+    }
+
+    /// One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine. A fixed one may be in use.
+    fn free_port() -> Address {
+        Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
     }
 
     #[test]
@@ -936,8 +940,7 @@ mod tests {
     #[test]
     fn a_reset_connection_does_not_stop_later_raises() {
         use std::os::fd::AsRawFd;
-        let address = Address::Port(47850 + (std::process::id() % 50) as u16);
-        let run = Running::at(address, "reset", write_control_key, |accept| accept());
+        let run = Running::at(free_port(), "reset", write_control_key, |accept| accept());
         let Conn::Tcp(rude) = connect(&run.address, Duration::from_secs(5)).unwrap() else { panic!("a port") };
         let linger = libc::linger { l_onoff: 1, l_linger: 0 };
         // SAFETY: the socket is open and linger is the size given

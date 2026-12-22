@@ -84,11 +84,14 @@ pub fn whole_number(text: &str) -> Option<i64> {
 
 /// Makes an empty file in `folder` under the first of `name(1)`, `name(2)` and so on that is free, so nothing saving at the same time can take it too.
 pub fn reserve_file(folder: &std::path::Path, name: impl Fn(u32) -> String) -> std::io::Result<std::path::PathBuf> {
+    let mut denied = 0;
     for n in 1..1000 {
         let path = folder.join(name(n));
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            // Windows also says this about a name whose file is being replaced right then; a folder that can't be written says it for every name
+            Err(e) if cfg!(windows) && e.kind() == std::io::ErrorKind::PermissionDenied && denied < 20 => denied += 1,
             Err(e) => return Err(e),
         }
     }

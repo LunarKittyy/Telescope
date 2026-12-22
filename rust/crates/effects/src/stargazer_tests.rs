@@ -1823,6 +1823,26 @@ fn the_first_photos_default_gives_way_to_camera_on_a_dial_the_camera_cant_set() 
     assert_eq!((plugin.shot.shutter_s, plugin.shot.iso), (Some(10.0), Some(800)));
 }
 
+#[cfg(windows)]
+#[test]
+fn a_stack_is_saved_though_another_program_holds_the_file_for_a_moment() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let path = telescope_core::testing::scratch_dir("stargazer-held").join("stack.png");
+    std::fs::write(&path, b"").unwrap();
+    let read_only_for_others = 1;
+    let held = std::fs::OpenOptions::new().read(true).share_mode(read_only_for_others).open(&path).unwrap();
+    let other = path.with_file_name("other.png");
+    std::fs::write(&other, b"other").unwrap();
+    assert!(std::fs::rename(&other, &path).is_err(), "the hold has to block a rename for this to test anything");
+    let holder = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        drop(held);
+    });
+    write_atomic(&path, b"picture").unwrap();
+    holder.join().unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"picture");
+}
+
 #[test]
 fn stacks_saved_at_the_same_moment_never_replace_each_other() {
     let dir = telescope_core::testing::scratch_dir("stargazer-same-moment");
