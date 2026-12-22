@@ -19,7 +19,7 @@ Desktop  (Rust, Slint)
       +-- plugins            one per card (connection, camera control, transforms, ...)
 ```
 
-- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS
+- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS. Each camera is also a PipeWire video source (`outputs/src/pipewire_camera.rs`) for apps that look for cameras there, such as Firefox on Fedora. It goes away while WirePlumber lists the device itself, which keeps the camera listed once
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
 
@@ -50,7 +50,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
 | Moblin (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
-| The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
+| The virtual camera | `outputs/src/v4l2.rs`, `pipewire_camera.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
 | Cameras that behave differently (webcams and DSLRs) | `outputs/src/webcam_capture/quirks.rs`, one table the rest of the code asks by kind of quirk and never by model. Add a camera by its name as `gphoto2 --auto-detect` lists it, with a note of where you saw it, only once confirmed on the real camera. A new kind of quirk is a new variant with a test against the fake camera |
 | The microphone | `audio/src/` (`worker.rs`, `denoise.rs`, `virtual_mic.rs`, `plugin.rs`) |
 | Saved settings | `core/src/config.rs` |
