@@ -1609,7 +1609,7 @@ impl Window {
                         });
                     }
                     set_app_icon(&p);
-                    crate::appearance::apply(&p);
+                    crate::appearance::apply_opening(&p);
                     if let Ok(accent) = self.ui.get_global_property("Theme", "accent-soft") {
                         let _ = p.set_property("marker-colour", accent);
                     }
@@ -1779,7 +1779,7 @@ impl Window {
         if let Ok(look) = self.ui.get_global_property("Theme", "look") {
             let _ = ui.set_global_property("Theme", "look", look);
         }
-        crate::appearance::apply(&ui);
+        crate::appearance::apply_opening(&ui);
         let _ = ui.show();
         crate::frame::dress(&ui);
         crate::parent::attach(&ui, &self.ui);
@@ -1840,9 +1840,8 @@ impl Window {
         }
         let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui) else {
             // Not a card or a header: one of its settings sections, if the settings window has been built
-            match crate::settings::current() {
-                Some(settings) => settings.set_props(plugin, ui, props),
-                None => crate::settings::hold_props(plugin, ui, props),
+            if let Some(settings) = crate::settings::current() {
+                settings.set_props(plugin, ui, props);
             }
             return;
         };
@@ -1872,10 +1871,11 @@ impl Window {
                     log::warn!("{plugin} set {prop} on its {ui}: {e:?}");
                 }
             }
-            None => match crate::settings::current() {
-                Some(settings) => settings.set_image(plugin, ui, prop, image),
-                None => crate::settings::hold_image(plugin, ui, prop, image),
-            },
+            None => {
+                if let Some(settings) = crate::settings::current() {
+                    settings.set_image(plugin, ui, prop, image);
+                }
+            }
         }
     }
 
@@ -2334,7 +2334,6 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     *window.painter.borrow_mut() = gpu_painter.or_else(|| Some(Box::new(crate::preview::ThreadedPainter::for_window(services.media.scaler())) as Box<dyn crate::preview::Painter>));
     let t0 = std::env::var("TELESCOPE_T0").ok().and_then(|v| v.parse::<u64>().ok());
     let timed = std::cell::Cell::new(false);
-    let painted_once = Cell::new(false);
     // The start is only confirmed once pictures have gone out, and until then a failure still ends in the start-up message
     let start_confirmed = || {
         telescope_core::gpu_marker::confirmed();
@@ -2344,16 +2343,18 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         slint::Timer::single_shot(Duration::from_secs(2), || (app_hooks().release_memory)());
     };
     // Slint says a frame is drawn before it is presented, and a card that can't present to the window's surface fails at the present. So a few
-    // frames over about a second confirm the start. One notifier does this and the first-paint timing, since a window has only one.
+    // frames over about a second confirm the start. One notifier does this, the first-paint timing and the end of the still opening, since a
+    // window has only one.
     let mut confirm = telescope_core::gpu_marker::Confirm::default();
     let weak_ui = window.ui.as_weak();
     let started = std::time::Instant::now();
+    let first = Cell::new(true);
     let noted = window.ui.window().set_rendering_notifier(move |state, _| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
-        if std::env::var_os("TELESCOPE_T0").is_some() && !painted_once.replace(true) {
-            println!("rss-first-paint-mb {:.1}", rss_mb());
+        if first.replace(false) {
+            crate::appearance::let_move(weak_ui.clone());
         }
         match confirm.frame(started.elapsed().as_millis() as u64) {
             telescope_core::gpu_marker::Frame::AskForAnother => {
@@ -2368,7 +2369,10 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             telescope_core::gpu_marker::Frame::Nothing => {}
         }
     });
-    if noted.is_err() {
+    if noted.is_ok() {
+        // The first picture is the settled window
+        crate::motion::set(&window.ui, crate::motion::Motion::Off);
+    } else {
         // A renderer without notifiers (the processor's) can't be waited for, and it doesn't use a graphics card
         start_confirmed();
     }
@@ -2382,15 +2386,14 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             }
         });
     }
-    // Settings and the pop-out open from their files, also the first time
+    // Settings and the pop-out are read from their files the first time they open too
     let weak = Rc::downgrade(&window);
     slint::Timer::single_shot(Duration::from_secs(3), move || {
         if let Some(w) = weak.upgrade() {
             crate::settings::save_ahead(&w);
-            crate::compile::save_ahead("popout.slint", POPOUT.into(), Vec::new(), "PreviewPopout");
+            crate::compile::save_ahead("popout.slint", POPOUT, Vec::new(), "PreviewPopout");
         }
     });
-    time_settings(&window);
     if let Some(secs) = opts.quit_after {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_secs(secs), move || {
@@ -2456,39 +2459,6 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.shut_down();
     WINDOW.with(|w| *w.borrow_mut() = None);
     Ok(())
-}
-
-/// TELESCOPE_TIME_SETTINGS=MS opens Settings twice that long after the start and prints how long each took to its first picture.
-fn time_settings(window: &Rc<Window>) {
-    let Some(after) = std::env::var("TELESCOPE_TIME_SETTINGS").ok().and_then(|v| v.parse::<u64>().ok()) else { return };
-    let clicked = Rc::new(Cell::new(None::<(&str, std::time::Instant)>));
-    for (which, at) in [("first", after), ("second", after + 1500)] {
-        let (weak, clicked) = (Rc::downgrade(window), clicked.clone());
-        slint::Timer::single_shot(Duration::from_millis(at), move || {
-            let Some(w) = weak.upgrade() else { return };
-            if which == "first" {
-                println!("rss-before-settings-mb {:.1}", rss_mb());
-            }
-            clicked.set(Some((which, std::time::Instant::now())));
-            // Built first, as the click does, so the notifier is there before the window can draw
-            let Some(ui) = crate::settings::built(&w) else { return };
-            let clicked = clicked.clone();
-            let _ = ui.window().set_rendering_notifier(move |state, _| {
-                if let (slint::RenderingState::AfterRendering, Some((which, since))) = (state, clicked.get()) {
-                    println!("settings-{which}-ms {:.1}", since.elapsed().as_secs_f64() * 1e3);
-                    clicked.set(None);
-                }
-            });
-            crate::settings::open(&w, "");
-            slint::Timer::single_shot(Duration::from_millis(800), move || drop(ui.hide()));
-        });
-    }
-}
-
-/// The memory this process holds, in MB (0 where there is no /proc).
-fn rss_mb() -> f64 {
-    let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-    statm.split_whitespace().nth(1).and_then(|p| p.parse::<f64>().ok()).map_or(0.0, |pages| pages * 4096.0 / f64::from(1 << 20))
 }
 
 #[cfg(test)]

@@ -126,12 +126,16 @@ Measured (nightly profile, idle main window with every built-in plugin, headless
 
 Tenth change, in saved.rs, api.rs and component.rs (search for "Telescope patch"): ComponentDefinition::save writes a compiled document to bytes and ComponentDefinition::load reads it back without the compiler.
 
-Why: most of a start is Slint's compiler making the same document as the start before. What comes out of it (llr::CompilationUnit) is plain data that doesn't refer to the source, and it's all the interpreter
-runs on, so a window made from the bytes is the same window. crates/shell/src/saved.rs decides when the bytes still hold.
+Why: most of a start is Slint's compiler making the same document as the start before. What comes out of it (llr::CompilationUnit) is plain data and all the interpreter runs on, so a window made from the bytes is the
+same window. crates/shell/src/saved.rs decides when the bytes still hold. Saving works until the first instance, which moves expressions out of the document (Unit::shared_slot).
 
-What it does: every struct and enum of the LLR is taken apart by name, so an update that adds a field or a variant doesn't compile until saved.rs knows it. Texts are written once each, types are too
-(and shared again when read). Left out: use counts, property analysis, debug info and source locations, which nothing in the interpreter reads except the file and line in front of a debug() message.
-A text under the library's folder is written relative to it, and the English in an @tr call goes through the caller's translation when it's read.
-Saving works until the first instance, which moves expressions out of the document (Unit::shared_slot).
+On a Slint update:
+  1. Copy saved.rs over as it is, with its `mod saved` in lib.rs, save and load in api.rs and Unit::untouched in component.rs.
+  2. Build. Every field and variant is listed by name in saved.rs, so the compiler names each one that's new or gone. Add or remove it in that list.
+     A field goes after the `|` with an empty value only if nothing in this folder reads it (grep for its name), else before it.
+  3. Look at `translated` in saved.rs: it takes the arguments of an @tr call by their order, which BuiltinFunction::Translate in i-slint-compiler decides.
+  4. Run the tests called saved_windows and saved. They fail when a window can't be read back or looks different.
+  5. Draw the scenes with TELESCOPE_SAVED_WINDOWS=off and with a folder, and compare them (automation/site-media/compare.py).
+Short of time? Take telescope_shell::saved::use_usual_folder() out of app/src/main.rs and let ComponentDefinition::save return None. Every window is then compiled like before.
 
 Drop it when Slint can save a compiled document itself.

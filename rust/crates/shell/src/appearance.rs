@@ -3,7 +3,7 @@
 //! Theme, Tips and Motion globals. The look and the card colours have their own calls (Effect::Look, Effect::PluginHues).
 
 use crate::motion::{self, Motion};
-use slint_interpreter::{ComponentInstance, Value};
+use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
 use std::sync::Mutex;
 use telescope_core::host::{Appearance, MotionChoice};
 
@@ -64,4 +64,28 @@ pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
 pub fn apply(ui: &ComponentInstance) {
     apply_to(ui, &current());
     wire_commands(ui);
+}
+
+/// `apply` for a side window that's about to open. Its first picture is the settled one: nothing moves until that's drawn.
+pub fn apply_opening(ui: &ComponentInstance) {
+    apply(ui);
+    let weak = ui.as_weak();
+    let first = std::cell::Cell::new(true);
+    let noted = ui.window().set_rendering_notifier(move |state, _| {
+        if matches!(state, slint::RenderingState::AfterRendering) && first.replace(false) {
+            let_move(weak.clone());
+        }
+    });
+    if noted.is_ok() {
+        motion::set(ui, Motion::Off);
+    }
+}
+
+/// Lets a window that has just drawn its first picture move things, once that picture is done.
+pub fn let_move(ui: slint::Weak<ComponentInstance>) {
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        if let Some(ui) = ui.upgrade() {
+            motion::set(&ui, motion_of(&current()));
+        }
+    });
 }

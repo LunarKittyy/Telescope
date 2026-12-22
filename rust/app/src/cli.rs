@@ -222,24 +222,6 @@ pub fn config_snapshot(folder: Option<&str>, services: Arc<Services>, scratch: &
     Ok(())
 }
 
-/// Compiles the windows a start with the settings file `config` makes (a fresh one's without it) and saves them in `out`.
-pub fn save_windows(out: Option<&str>, config: Option<&str>, services: Arc<Services>, scratch: &Path) -> Result<(), String> {
-    use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
-    use telescope_shell::saved;
-    let out = std::path::absolute(out.ok_or("Usage: telescope-rs save-windows <folder> [telescope_config.json]")?).map_err(|e| e.to_string())?;
-    let file = scratch.join(CONFIG_FILENAME);
-    if let Some(config) = config {
-        std::fs::copy(config, &file).map_err(|e| format!("{config}: {e}"))?;
-    }
-    saved::use_folders(saved::Folders { shipped: None, own: Some(out) });
-    telescope_shell::offscreen::install();
-    let window = telescope_shell::window::build_app(ConfigFile::at(&file), services, None)?;
-    telescope_shell::settings::open(&window, "general");
-    saved::finish_writing();
-    let _ = std::fs::remove_dir_all(scratch);
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

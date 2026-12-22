@@ -1104,18 +1104,18 @@ impl State {
             let mut panels = Panels::default();
             panels.place(place.region, 0, false, &place.category);
             let text = crate::doc::window(&[place], &panels, &[]);
-            tried.push(("card".into(), crate::compile::compile("window.slint", &text, vec![file], "TelescopeWindow").map(drop)));
+            tried.push(("card".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         if let Some(header) = &slot.header {
             let (place, file) = crate::window::header_place(&slot.info, header, "h0");
             let text = crate::doc::window(&[], &Panels::default(), &[place]);
-            tried.push(("header".into(), crate::compile::compile("window.slint", &text, vec![file], "TelescopeWindow").map(drop)));
+            tried.push(("header".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         for s in &sections {
             let (place, files) = crate::settings::section_place(name, s, 0, 0, slot.info.card_group());
             let text = crate::doc::settings(1, None, None, &[place]);
             let ui = format!("settings {}{}", s.id, if s.footer.is_some() { " (or its footer)" } else { "" });
-            tried.push((ui, crate::compile::compile("settings.slint", &text, files, "TelescopeSettings").map(drop)));
+            tried.push((ui, crate::compile::check("settings.slint", &text, files, "TelescopeSettings")));
         }
         let broken = tried.into_iter().find_map(|(ui, result)| result.err().map(|e| format!("{ui}: {}", e.trim_end())));
         let Some(error) = broken else { return Ok(()) };

@@ -1265,10 +1265,10 @@ impl ComponentDefinition {
     #[cfg(feature = "internal")]
     pub fn save(&self, library: &str) -> Option<Vec<u8>> {
         let unit = &self.inner.compilation_unit;
-        unit.untouched().then(|| crate::saved::save(unit, &crate::saved::Places { library }))
+        unit.untouched().then(|| crate::saved::save(unit, library))
     }
 
-    /// Telescope patch: `name` out of a document [`Self::save`] wrote. `translate` gets the context and the English of each `@tr`.
+    /// Telescope patch: `name` out of a document [`Self::save`] wrote, which the caller knows to be whole. `translate` gets the context and the English of each `@tr`.
     #[doc(hidden)]
     #[cfg(feature = "internal")]
     pub fn load(
@@ -1276,11 +1276,10 @@ impl ComponentDefinition {
         name: &str,
         library: &str,
         translate: &dyn Fn(&str, &str) -> String,
-    ) -> Result<Self, &'static str> {
-        let unit = crate::saved::load(bytes, &crate::saved::Places { library }, translate)?;
-        let public_index =
-            unit.public_components.iter().position(|c| c.name == name).ok_or("no such component")?;
-        Ok(Self {
+    ) -> Option<Self> {
+        let unit = crate::saved::load(bytes, library, translate)?;
+        let public_index = unit.public_components.iter().position(|c| c.name == name)?;
+        Some(Self {
             inner: std::rc::Rc::new(crate::component::ComponentDefinitionInner {
                 compilation_unit: std::rc::Rc::new(crate::component::Unit::new(unit)),
                 public_index,

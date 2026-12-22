@@ -206,7 +206,7 @@ thread_local! {
 }
 
 /// Every built-in plugin there is.
-fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+pub fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     every_plugin_on(bus, Arc::new(OneCamera))
 }
 

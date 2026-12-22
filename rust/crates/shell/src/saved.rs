@@ -1,218 +1,125 @@
 //! Compiled windows kept between starts. Compiling the window's .slint is most of a start, and what comes out only changes when the cards,
-//! their order, the kit or Telescope itself do. So the compiled window goes to a file (ComponentDefinition::save in the vendored
-//! interpreter) in English, and a later start reads it back and puts the texts in the person's language on the way in.
+//! their order, the kit or Telescope itself do. So it goes to a file in English (ComponentDefinition::save in the vendored interpreter), and
+//! a later start reads it back and puts the texts in the person's language on the way in.
 //!
-//! A file is named by everything the shell hands the compiler and lists every other file the compiler read. Any difference and the
-//! window is compiled again.
+//! A file is named by a hash of everything the compiler could read, and starts with a hash of what's in it. Without a right one the window
+//! is compiled. TELESCOPE_SAVED_WINDOWS=off never saves or reads any, and TELESCOPE_SAVED_WINDOWS=FOLDER keeps them there, also for scenes and tests.
 
-use crate::compile::Sources;
 use slint_interpreter::ComponentDefinition;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use telescope_core::i18n::{tr, tr_ctx};
 
-pub type Hash = [u8; 32];
+/// How many stay in the folder: the main window, Settings and the small ones, and the main window and Settings of the cards before.
+const KEPT: usize = 8;
+/// And how many notes that an added plugin's card or settings section compiled. They're empty files.
+const NOTES_KEPT: usize = 200;
 
-/// The first bytes of a saved window.
-const MAGIC: &[u8] = b"telescope window 1\n";
-const FOLDER: &str = "saved-windows";
-/// How many saved windows stay in the folder: the main window, Settings and the small ones, for a few sets of cards.
-const KEPT: usize = 24;
-/// No real one is near this big.
-const LARGEST: u64 = 64 << 20;
-/// Slint's own switches that change what comes out of the compiler: with one of them set nothing is saved or read.
-const COMPILER_SWITCHES: &[&str] = &["SLINT_STYLE", "SLINT_INLINING", "SLINT_SCALE_FACTOR", "SLINT_ENABLE_EXPERIMENTAL_FEATURES", "SLINT_EMBED_RESOURCES", "SLINT_EMBED_TEXTURES", "SLINT_EMIT_DEBUG_INFO"];
-
-static FOLDERS: Mutex<Option<Folders>> = Mutex::new(None);
-static WRITING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
-
-/// Where saved windows are: the ones that came with the program, and this person's own.
-#[derive(Clone, Default)]
-pub struct Folders {
-    pub shipped: Option<PathBuf>,
-    pub own: Option<PathBuf>,
+thread_local! {
+    static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
-/// The folders of a normal start: saved-windows beside the program, and the one in the settings folder.
-pub fn use_usual_folders() {
-    let beside = |path: PathBuf| Some(path.parent()?.join(FOLDER));
-    use_folders(Folders { shipped: std::env::current_exe().ok().and_then(beside), own: beside(telescope_core::config::config_path()) });
+/// Where this thread's windows are saved from now on. Until it's said every window is compiled, which is what tests want.
+pub fn use_folder(folder: Option<PathBuf>) {
+    FOLDER.set(folder);
 }
 
-/// Waits until every window saved so far is in its file.
-pub fn finish_writing() {
-    let writing = std::mem::take(&mut *WRITING.lock().unwrap_or_else(|e| e.into_inner()));
-    writing.into_iter().for_each(|t| drop(t.join()));
+/// The real app's: this computer's cache folder, or the dev profile's own.
+pub fn use_usual_folder() {
+    let env = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+    let cache = if cfg!(windows) {
+        env("LOCALAPPDATA").map(|p| p.join("Telescope").join("cache"))
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|p| p.join("Library/Caches/Telescope"))
+    } else {
+        env("XDG_CACHE_HOME").or_else(|| Some(env("HOME")?.join(".cache"))).map(|p| p.join("telescope"))
+    };
+    use_folder(telescope_core::config::dev_profile().or(cache).map(|folder| folder.join("windows")));
 }
 
-/// Turns saving on. Until this is called every window is compiled, which is what tests want.
-pub fn use_folders(folders: Folders) {
-    *FOLDERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(folders);
-}
-
-pub(crate) fn folders() -> Option<Folders> {
-    if COMPILER_SWITCHES.iter().any(|name| std::env::var_os(name).is_some()) {
-        return None;
+/// Where windows are saved, if they are.
+pub(crate) fn folder() -> Option<PathBuf> {
+    match std::env::var_os("TELESCOPE_SAVED_WINDOWS") {
+        Some(off) if off == "off" => None,
+        Some(folder) => Some(folder.into()),
+        None => FOLDER.with_borrow(Clone::clone),
     }
-    let chosen = FOLDERS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    // Runs a whole test suite on saved windows: cargo nextest with TELESCOPE_TEST_SAVED_WINDOWS=FOLDER
-    let for_tests = || Some(Folders { shipped: None, own: Some(std::env::var_os("TELESCOPE_TEST_SAVED_WINDOWS")?.into()) });
-    chosen.or_else(|| if cfg!(debug_assertions) { for_tests() } else { None })
 }
 
-pub fn hash(parts: &[&[u8]]) -> Hash {
+fn hash<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> ring::digest::Digest {
     let mut all = ring::digest::Context::new(&ring::digest::SHA256);
     for part in parts {
         all.update(&(part.len() as u64).to_le_bytes());
         all.update(part);
     }
-    let mut out = [0; 32];
-    out.copy_from_slice(all.finish().as_ref());
-    out
+    all.finish()
 }
 
-/// The name of a window's file: the compiler that made it, the system it was made for and everything the shell gave it.
+/// Every .slint file under `folder`, by its place in it.
+fn slint_files(folder: &Path, inside: &str, found: &mut Vec<(String, String)>) {
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let (path, name) = (entry.path(), format!("{inside}/{}", entry.file_name().to_string_lossy()));
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            slint_files(&path, &name, found);
+        } else if path.extension().is_some_and(|e| e == "slint") {
+            found.push((name, std::fs::read_to_string(path).unwrap_or_default()));
+        }
+    }
+}
+
+/// A window's file name: a hash of the compiler that made it, what steers that, and every text it could read.
 pub(crate) fn id(name: &str, doc: &str, files: &[(String, String)], component: &str) -> String {
-    let shell = crate::compile::shell_files();
-    let mut parts: Vec<&[u8]> = vec![env!("TELESCOPE_UI_STAMP").as_bytes(), include_bytes!("compile.rs"), std::env::consts::OS.as_bytes(), name.as_bytes(), doc.as_bytes(), component.as_bytes()];
-    for (path, text) in shell.iter().chain(files) {
-        parts.extend([path.as_bytes(), text.as_bytes()]);
+    let mut texts: Vec<(String, String)> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into(), v.to_string_lossy().into())).filter(|(k, _): &(String, _)| k.starts_with("SLINT_")).collect();
+    for folder in crate::compile::reach(doc).folders() {
+        slint_files(&folder, "", &mut texts);
     }
-    hash(&parts).iter().map(|b| format!("{b:02x}")).collect()
+    texts.sort();
+    texts.extend(crate::compile::shell_files().into_iter().chain(files.iter().cloned()));
+    let made_by = [env!("TELESCOPE_UI_STAMP"), include_str!("compile.rs"), std::env::consts::OS, name, doc, component];
+    let texts = texts.iter().flat_map(|(path, text)| [path, text]).map(String::as_str);
+    hash(made_by.into_iter().chain(texts).map(str::as_bytes)).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A file the compiler read, as a saved window names it: the kit's by its place in the kit, which can be elsewhere on another computer.
-fn spelled(path: &Path, kit: &Path) -> String {
-    match path.strip_prefix(crate::reach::normalise(kit)) {
-        Ok(inside) => format!("kit:{}", inside.to_string_lossy().replace('\\', "/")),
-        Err(_) => format!("at:{}", path.to_string_lossy()),
-    }
+fn load(document: &[u8], component: &str) -> Option<ComponentDefinition> {
+    let translate = |context: &str, english: &str| if context.is_empty() { tr(english) } else { tr_ctx(context, english) };
+    ComponentDefinition::load(document, component, &telescope_ui_kit::library_path().to_string_lossy(), &translate)
 }
 
-fn unspelled(name: &str, kit: &Path) -> Option<PathBuf> {
-    match name.split_once(':')? {
-        ("kit", inside) => Some(crate::reach::normalise(kit).join(inside)),
-        ("at", path) => Some(path.into()),
-        _ => None,
-    }
+/// The window in `file`, if that's there and whole.
+pub(crate) fn read(file: &Path, component: &str) -> Option<ComponentDefinition> {
+    let data = std::fs::read(file).ok()?;
+    let (sum, document) = data.split_at_checked(32)?;
+    let def = (hash([document]).as_ref() == sum).then(|| load(document, component)).flatten()?;
+    // The ones in use are the last to go
+    let _ = std::fs::File::options().append(true).open(file).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    Some(def)
 }
 
-fn translated(context: &str, english: &str) -> String {
-    if context.is_empty() { tr(english) } else { tr_ctx(context, english) }
+/// Writes a window that was just compiled in English, and gives it back the way the next start will read it.
+pub(crate) fn write(file: &Path, component: &str, def: &ComponentDefinition) -> Result<ComponentDefinition, String> {
+    let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
+    let back = load(&document, component).ok_or("it can't be read back")?;
+    if let Err(e) = put_in_place(file, &[hash([&document[..]]).as_ref(), &document].concat(), KEPT) {
+        log::warn!("A compiled window couldn't be saved: {e}");
+    }
+    Ok(back)
 }
 
-/// Takes `n` bytes off the front.
-fn take<'a>(data: &mut &'a [u8], n: usize) -> Result<&'a [u8], &'static str> {
-    let (front, rest) = data.split_at_checked(n).ok_or("ends early")?;
-    *data = rest;
-    Ok(front)
+/// Notes that what `file` would hold compiled, for a check that doesn't need the window itself.
+pub(crate) fn note(file: &Path) {
+    let _ = put_in_place(file, b"", NOTES_KEPT);
 }
 
-fn take_number(data: &mut &[u8]) -> Result<usize, &'static str> {
-    Ok(u32::from_le_bytes(take(data, 4)?.try_into().map_err(|_| "ends early")?) as usize)
-}
-
-fn written(read: &[(PathBuf, Hash)], kit: &Path, document: &[u8]) -> Vec<u8> {
-    let mut body = Vec::with_capacity(document.len() + 4096);
-    body.extend((read.len() as u32).to_le_bytes());
-    for (path, hash) in read {
-        let name = spelled(path, kit);
-        body.extend((name.len() as u32).to_le_bytes());
-        body.extend(name.as_bytes());
-        body.extend(hash);
-    }
-    body.extend(document);
-    let mut out = MAGIC.to_vec();
-    out.extend(hash(&[&body]));
-    out.extend(body);
-    out
-}
-
-/// A saved window's document, once the file is whole and every file it was made from still says the same.
-fn checked<'a>(mut data: &'a [u8], kit: &Path, sources: &Sources) -> Result<&'a [u8], &'static str> {
-    if take(&mut data, MAGIC.len())? != MAGIC {
-        return Err("isn't a saved window");
-    }
-    let sum = take(&mut data, 32)?;
-    if sum != hash(&[data]) {
-        return Err("is damaged");
-    }
-    for _ in 0..take_number(&mut data)? {
-        let len = take_number(&mut data)?;
-        let name = std::str::from_utf8(take(&mut data, len)?).map_err(|_| "names a file badly")?;
-        let path = unspelled(name, kit).ok_or("names a file badly")?;
-        let was = take(&mut data, 32)?;
-        // The same loader in the same order, so an added plugin's files are held to its folder again
-        let now = sources.load(&path).map_err(|_| "is made from a file that's gone")?;
-        if was != hash(&[now.as_bytes()]) {
-            return Err("is made from a file that changed");
-        }
-    }
-    Ok(data)
-}
-
-impl Folders {
-    /// The saved window `id`, when there is one and it still holds.
-    pub(crate) fn find(&self, id: &str, component: &str, kit: &Path, sources: impl Fn() -> Sources) -> Option<ComponentDefinition> {
-        for folder in [&self.shipped, &self.own].into_iter().flatten() {
-            let file = folder.join(id);
-            if !std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() <= LARGEST) {
-                continue;
-            }
-            let Ok(data) = std::fs::read(&file) else { continue };
-            let read = checked(&data, kit, &sources()).and_then(|document| read_back(document, component, kit));
-            match read {
-                Ok(def) => return Some(def),
-                Err(e) => log::info!("The saved window {} {e}, it's compiled again", file.display()),
-            }
-        }
-        None
-    }
-
-    /// Whether `id` is saved and still holds.
-    pub(crate) fn holds(&self, id: &str, kit: &Path, sources: impl Fn() -> Sources) -> bool {
-        [&self.shipped, &self.own].into_iter().flatten().any(|folder| std::fs::read(folder.join(id)).is_ok_and(|data| checked(&data, kit, &sources()).is_ok()))
-    }
-
-    /// Writes a compiled window to this person's folder, here and now.
-    pub(crate) fn write(&self, id: &str, kit: &Path, def: &ComponentDefinition, read: &[(PathBuf, Hash)]) -> Result<(), String> {
-        let document = def.save(&kit.to_string_lossy()).ok_or("it's already in use")?;
-        let own = self.own.as_ref().ok_or("there is no folder for it")?;
-        write(own, id, &written(read, kit, &document)).map_err(|e| e.to_string())
-    }
-
-    /// Writes a window that was just compiled, and gives it back the way the next start will read it.
-    pub(crate) fn keep(&self, id: &str, component: &str, kit: &Path, def: &ComponentDefinition, read: &[(PathBuf, Hash)]) -> Result<ComponentDefinition, &'static str> {
-        let document = def.save(&kit.to_string_lossy()).ok_or("it's already in use")?;
-        let back = read_back(&document, component, kit)?;
-        if let Some(own) = self.own.clone() {
-            let (id, data) = (id.to_string(), written(read, kit, &document));
-            let write = move || {
-                if let Err(e) = write(&own, &id, &data) {
-                    log::info!("The compiled window couldn't be saved: {e}");
-                }
-            };
-            if let Ok(thread) = std::thread::Builder::new().name("save window".into()).spawn(write) {
-                WRITING.lock().unwrap_or_else(|e| e.into_inner()).push(thread);
-            }
-        }
-        Ok(back)
-    }
-}
-
-fn read_back(document: &[u8], component: &str, kit: &Path) -> Result<ComponentDefinition, &'static str> {
-    ComponentDefinition::load(document, component, &kit.to_string_lossy(), &translated)
-}
-
-/// Puts the file in place in one step, and lets go of the oldest ones.
-fn write(folder: &Path, id: &str, data: &[u8]) -> std::io::Result<()> {
+/// The file appears whole or not at all, and the ones used longest ago go.
+fn put_in_place(file: &Path, data: &[u8], kept: usize) -> std::io::Result<()> {
+    let folder = file.parent().unwrap_or(Path::new(""));
     std::fs::create_dir_all(folder)?;
-    let half = folder.join(format!("{id}.{}.part", std::process::id()));
+    let half = file.with_extension(std::process::id().to_string());
     std::fs::write(&half, data)?;
-    std::fs::rename(&half, folder.join(id))?;
-    let mut all: Vec<_> = std::fs::read_dir(folder)?.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+    std::fs::rename(&half, file)?;
+    let mut all: Vec<_> = std::fs::read_dir(folder)?.flatten().filter_map(|e| Some((e.metadata().ok().filter(|m| m.is_file())?.modified().ok()?, e.path()))).collect();
     all.sort_by(|a, b| b.cmp(a));
-    all.iter().skip(KEPT).for_each(|(_, path)| drop(std::fs::remove_file(path)));
+    all.iter().skip(kept).for_each(|(_, path)| drop(std::fs::remove_file(path)));
     Ok(())
 }
 
@@ -245,28 +152,32 @@ export component Probe inherits Window {
 }
 "#;
 
-    fn made(folder: &Path) -> (Folders, String, PathBuf) {
-        (Folders { shipped: None, own: Some(folder.to_path_buf()) }, id("probe.slint", CARD, &[], "Probe"), telescope_ui_kit::library_path())
+    /// The probe out of `folder`, and whether it was read from its file.
+    fn probe(folder: &Path) -> (ComponentDefinition, bool) {
+        crate::offscreen::install();
+        use_folder(Some(folder.to_path_buf()));
+        let before = crate::compile::compiled();
+        let def = crate::compile::compile("probe.slint", CARD, Vec::new(), "Probe").unwrap();
+        use_folder(None);
+        (def, crate::compile::compiled() == before)
     }
 
-    /// Compiles and saves the probe, and gives back its bytes.
-    fn save_probe(folder: &Path) -> (Folders, String, PathBuf, Vec<u8>) {
-        let (folders, id, kit) = made(folder);
-        let (def, read) = crate::compile::compile_as("probe.slint", CARD, &[], "Probe", true).unwrap();
-        folders.keep(&id, "Probe", &kit, &def, &read).unwrap();
-        finish_writing();
-        let data = std::fs::read(folder.join(&id)).unwrap();
-        (folders, id, kit, data)
+    fn only_file(folder: &Path) -> PathBuf {
+        let files: Vec<_> = std::fs::read_dir(folder).unwrap().flatten().map(|e| e.path()).collect();
+        let [file] = &files[..] else { panic!("{files:?}") };
+        file.clone()
     }
 
     #[test]
     fn a_window_saves_the_same_after_being_read_back() {
-        i_slint_backend_testing::init_no_event_loop();
+        let folder = scratch_dir("saved-same");
+        probe(&folder);
+        let file = only_file(&folder);
+        let first = std::fs::read(&file).unwrap();
+        let (back, read) = probe(&folder);
+        assert!(read);
         let kit = telescope_ui_kit::library_path().to_string_lossy().into_owned();
-        let (def, _) = crate::compile::compile_as("probe.slint", CARD, &[], "Probe", true).unwrap();
-        let first = def.save(&kit).unwrap();
-        let back = ComponentDefinition::load(&first, "Probe", &kit, &|_, english| english.to_string()).unwrap();
-        assert!(first == back.save(&kit).unwrap(), "what is read back isn't what was written");
+        assert!(first[32..] == back.save(&kit).unwrap(), "what is read back isn't what was written");
         assert!(!first.windows(kit.len()).any(|w| w == kit.as_bytes()), "it names the kit's folder on this computer");
         let _used = back.create().unwrap();
         assert!(back.save(&kit).is_none(), "an instance takes the expressions out, so there is nothing whole left to save");
@@ -274,13 +185,14 @@ export component Probe inherits Window {
 
     #[test]
     fn a_window_read_back_works_like_a_compiled_one() {
-        i_slint_backend_testing::init_no_event_loop();
         let folder = scratch_dir("saved-works");
-        let (folders, id, kit, _) = save_probe(&folder);
-        let saved = folders.find(&id, "Probe", &kit, || Sources::new(CARD, &[], true)).expect("it's saved").create().unwrap();
+        probe(&folder);
+        let (saved, read) = probe(&folder);
+        assert!(read);
+        let saved = saved.create().unwrap();
         let compiled = crate::compile::compile("probe.slint", CARD, Vec::new(), "Probe").unwrap().create().unwrap();
         for ui in [&saved, &compiled] {
-            let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            let heard = std::rc::Rc::new(RefCell::new(Vec::new()));
             let into = heard.clone();
             ui.set_callback("picked", move |args| { into.borrow_mut().extend(args.to_vec()); Value::Void }).unwrap();
             ui.set_property("amount", Value::Number(3.0)).unwrap();
@@ -301,56 +213,66 @@ export component Probe inherits Window {
 
     #[test]
     fn one_file_serves_every_language() {
-        i_slint_backend_testing::init_no_event_loop();
         let folder = scratch_dir("saved-language");
-        let (folders, id, kit, _) = save_probe(&folder);
-        let says = |name: &str| {
-            let ui = folders.find(&id, "Probe", &kit, || Sources::new(CARD, &[], true)).unwrap().create().unwrap();
-            ui.get_property(name).unwrap()
+        let says = || {
+            let (def, read) = probe(&folder);
+            let ui = def.create().unwrap();
+            (["says", "elsewhere"].map(|name| ui.get_property(name).unwrap()), read)
         };
-        assert_eq!(says("says"), Value::String("Search settings".into()));
-        telescope_core::i18n::set_translator(|m| (m == "Search settings").then(|| "Suchen".to_string()));
-        let german = says("says");
+        assert_eq!(says(), (["Search settings", "All"].map(|t| Value::String(t.into())), false));
+        telescope_core::i18n::set_translator(|m| match m {
+            "Search settings" => Some("Suchen".into()),
+            m if m.ends_with("All") => Some("Alle".into()),
+            _ => None,
+        });
+        let german = says();
         telescope_core::i18n::set_translator(|_| None);
-        assert_eq!(german, Value::String("Suchen".into()));
+        assert_eq!(german, (["Suchen", "Alle"].map(|t| Value::String(t.into())), true));
     }
 
     #[test]
-    fn a_damaged_or_outdated_file_is_never_used() {
+    fn a_damaged_file_is_compiled_again() {
         let folder = scratch_dir("saved-damaged");
-        let (folders, id, kit, data) = save_probe(&folder);
-        let find = || folders.find(&id, "Probe", &kit, || Sources::new(CARD, &[], true)).is_some();
-        assert!(find());
-        for bad in [&data[..data.len() / 2], &data[..10], b"", b"something else"] {
-            std::fs::write(folder.join(&id), bad).unwrap();
-            assert!(!find());
+        assert!(!probe(&folder).1);
+        let file = only_file(&folder);
+        let good = std::fs::read(&file).unwrap();
+        let mut flipped = good.clone();
+        flipped[good.len() / 2] ^= 1;
+        for bad in [&good[..good.len() / 2], &flipped, b"", b"something else"] {
+            std::fs::write(&file, bad).unwrap();
+            assert!(!probe(&folder).1);
+            assert!(std::fs::read(&file).unwrap() == good, "and the file is whole again");
         }
-        // A file of the kit that says something else now
-        let at = MAGIC.len() + 32;
-        let (def, mut read) = crate::compile::compile_as("probe.slint", CARD, &[], "Probe", true).unwrap();
-        assert!(read.iter().any(|(path, _)| path.ends_with("theme.slint")), "{read:?}");
-        read[0].1 = [7; 32];
-        let other = written(&read, &kit, &def.save(&kit.to_string_lossy()).unwrap());
-        assert_eq!(other[at..at + 4], data[at..at + 4]);
-        std::fs::write(folder.join(&id), other).unwrap();
-        assert!(!find());
     }
 
     #[test]
-    fn a_document_with_any_byte_wrong_is_an_error_or_a_document_and_never_a_panic() {
-        let kit = telescope_ui_kit::library_path().to_string_lossy().into_owned();
-        let doc = "export component Probe inherits Window { in property <int> n: 2; for i in n: Text { text: i + @tr(\"x\"); } }";
-        let (def, _) = crate::compile::compile_as("probe.slint", doc, &[], "Probe", true).unwrap();
-        let good = def.save(&kit).unwrap();
-        let read = |data: &[u8]| ComponentDefinition::load(data, "Probe", &kit, &|_, english| english.to_string()).is_ok();
-        assert!(read(&good));
-        for at in 0..good.len() {
-            assert!(!read(&good[..at]), "cut at {at}");
-            for wrong in [0, 0x7f, 0xff] {
-                let mut data = good.clone();
-                data[at] = wrong;
-                read(&data);
-            }
+    fn any_change_to_what_a_window_is_made_of_is_another_file() {
+        let plugin = scratch_dir("saved-plugin");
+        std::fs::create_dir(plugin.join("parts")).unwrap();
+        std::fs::write(plugin.join("plugin.json"), "{}").unwrap();
+        let part = plugin.join("parts/part.slint");
+        std::fs::write(&part, "export component Part { }").unwrap();
+        let doc = format!("export {{ Card }} from {:?};", plugin.join("card.slint").to_string_lossy());
+        let files = vec![("plugins/a/card.slint".to_string(), "one".to_string())];
+        let first = id("main.slint", &doc, &files, "Main");
+        assert_eq!(first, id("main.slint", &doc, &files, "Main"));
+        assert_ne!(first, id("main.slint", &format!("{doc} "), &files, "Main"));
+        assert_ne!(first, id("main.slint", &doc, &[(files[0].0.clone(), "two".into())], "Main"));
+        std::fs::write(&part, "export component Part { width: 1px; }").unwrap();
+        assert_ne!(first, id("main.slint", &doc, &files, "Main"), "a file the plugin's card imports");
+        assert!(crate::compile::reach("").folders().iter().any(|kit| kit.join("ui-kit.slint").is_file()), "and the kit's");
+    }
+
+    #[test]
+    fn only_the_last_ones_used_are_kept() {
+        let folder = scratch_dir("saved-kept");
+        for n in 0..KEPT + 3 {
+            put_in_place(&folder.join(n.to_string()), b"window", KEPT).unwrap();
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(100 - n as u64);
+            std::fs::File::options().append(true).open(folder.join(n.to_string())).unwrap().set_modified(old).unwrap();
         }
+        let mut left: Vec<usize> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().parse().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, (3..KEPT + 3).collect::<Vec<_>>());
     }
 }

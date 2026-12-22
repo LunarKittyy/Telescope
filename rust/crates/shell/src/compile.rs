@@ -1,11 +1,12 @@
 //! Compiling a generated document with slint-interpreter. Plugins' .slint text, the shell's own frame and the kit come
-//! through one file loader, which also puts every text in the person's language first (slint_source::translate).
+//! through one file loader. A window that's kept for the next start (saved.rs) is compiled in English and translated as it's read back, any
+//! other has every text put in the person's language first (slint_source::translate).
 
 use crate::reach::{normalise, Reach};
 use crate::saved;
 use crate::slint_source::translate;
 use slint_interpreter::{Compiler, ComponentDefinition};
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -25,139 +26,103 @@ pub fn shell_files() -> Vec<(String, String)> {
     ]
 }
 
-/// Where the compiler gets its files' texts, and how: in the person's language, or as written for a window that's saved.
-pub(crate) struct Sources {
-    known: HashMap<PathBuf, String>,
-    reach: Reach,
-    english: bool,
-    /// The files read so far that aren't the shell's own, in order, with their text's hash.
-    read: RefCell<Vec<(PathBuf, saved::Hash)>>,
+thread_local! {
+    static COMPILED: Cell<usize> = const { Cell::new(0) };
 }
 
-impl Sources {
-    pub(crate) fn new(doc: &str, files: &[(String, String)], english: bool) -> Sources {
-        let known = shell_files().into_iter().chain(files.iter().cloned()).map(|(path, text)| (Path::new(ROOT).join(path), text)).collect();
-        // Slint reads whatever an import names when the loader says nothing, so every refusal is an answer (Some(Err))
-        let reach = Reach::new(&telescope_ui_kit::library_path(), telescope_ui_kit::LIBRARY, doc, Path::new(ROOT));
-        Sources { known, reach, english, read: RefCell::default() }
-    }
-
-    /// A file for the compiler: the shell's own, the kit's, or an added plugin's (only its own folder and what its files import from it).
-    pub(crate) fn load(&self, path: &Path) -> io::Result<String> {
-        let text = self.text(path)?;
-        Ok(if self.english { text } else { translate(&text) })
-    }
-
-    fn text(&self, path: &Path) -> io::Result<String> {
-        let missing = || io::Error::new(io::ErrorKind::NotFound, "no such file");
-        let slint_file = |path: &Path| path.extension().is_some_and(|e| e == "slint").then(|| std::fs::read_to_string(path).ok()).flatten();
-        let path = &normalise(path);
-        if path.starts_with(ROOT) {
-            return self.known.get(path).cloned().ok_or_else(missing);
-        }
-        let text = if self.reach.in_kit(path) {
-            slint_file(path).ok_or_else(missing)?
-        } else {
-            let denied = |why: String| io::Error::new(io::ErrorKind::PermissionDenied, why);
-            let root = self.reach.plugin_folder(path).ok_or_else(|| denied(format!("{} isn't a file a plugin may use", path.display())))?;
-            let text = self.known.get(path).cloned().or_else(|| slint_file(path)).ok_or_else(missing)?;
-            self.reach.vet(path, &root, &text).map_err(denied)?;
-            text
-        };
-        if self.english {
-            self.read.borrow_mut().push((path.clone(), saved::hash(&[text.as_bytes()])));
-        }
-        Ok(text)
-    }
+/// How many windows this thread had to compile, for tests.
+pub fn compiled() -> usize {
+    COMPILED.get()
 }
 
-/// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`: read back from an earlier start
-/// when nothing it's made from changed (saved.rs).
+/// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`, out of its saved file when there is one.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let started = std::time::Instant::now();
-    let (made, how) = match saved::folders() {
-        Some(folders) => saved_or_compiled(name, doc, &files, component, &folders),
-        None => (compile_as(name, doc, &files, component, false).map(|(def, _)| def), "compiled"),
+    let file = saved::folder().map(|folder| folder.join(saved::id(name, doc, &files, component)));
+    let (made, how) = match file.as_ref().and_then(|file| saved::read(file, component)) {
+        Some(def) => (Ok(def), "read from its file"),
+        None => (compile_into(file.as_deref(), name, doc, &files, component), "compiled"),
     };
-    if std::env::var_os("TELESCOPE_T0").is_some() {
-        println!("compile-ms {name} {:.1} {how}", started.elapsed().as_secs_f64() * 1e3);
-    }
+    log::info!("{name} was {how} in {} ms", started.elapsed().as_millis());
     made
 }
 
-fn saved_or_compiled(name: &str, doc: &str, files: &[(String, String)], component: &str, folders: &saved::Folders) -> (Result<ComponentDefinition, String>, &'static str) {
-    let kit = telescope_ui_kit::library_path();
-    let id = saved::id(name, doc, files, component);
-    if let Some(def) = folders.find(&id, component, &kit, || Sources::new(doc, files, true)) {
-        return (Ok(def), "saved");
+/// Whether a window compiles, which is only tried once for the same one.
+pub(crate) fn check(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<(), String> {
+    let note = saved::folder().map(|folder| folder.join("checked").join(saved::id(name, doc, &files, component)));
+    if note.as_ref().is_some_and(|note| note.exists()) {
+        return Ok(());
     }
-    let (def, read) = match compile_as(name, doc, files, component, true) {
-        Ok(made) => made,
-        Err(e) => return (Err(e), "failed"),
-    };
-    // What this start shows is what the next one will read back
-    match folders.keep(&id, component, &kit, &def, &read) {
-        Ok(def) => (Ok(def), "compiled and saved"),
-        Err(e) => {
-            log::warn!("{name} couldn't be saved for the next start: {e}");
-            (compile_as(name, doc, files, component, false).map(|(def, _)| def), "compiled twice")
-        }
-    }
+    compile_into(None, name, doc, &files, component)?;
+    note.iter().for_each(|note| saved::note(note));
+    Ok(())
 }
 
-/// Compiles a window that will be wanted later and saves it, on a thread of its own, unless it's saved already.
-pub(crate) fn save_ahead(name: &'static str, doc: String, files: Vec<(String, String)>, component: &'static str) {
-    let Some(folders) = saved::folders() else { return };
-    let work = move || {
-        let kit = telescope_ui_kit::library_path();
-        let id = saved::id(name, &doc, &files, component);
-        if folders.holds(&id, &kit, || Sources::new(&doc, &files, true)) {
-            return;
-        }
-        let started = std::time::Instant::now();
-        let made = compile_as(name, &doc, &files, component, true).and_then(|(def, read)| folders.write(&id, &kit, &def, &read));
-        match made {
-            Ok(()) => log::info!("{name} was saved for its first opening ({:.0} ms)", started.elapsed().as_secs_f64() * 1e3),
-            Err(e) => log::info!("{name} couldn't be saved ahead: {}", e.trim_end()),
-        }
-    };
+/// Has a window that will be wanted later in its file. It's compiled on a thread, unless it's there already.
+pub(crate) fn save_ahead(name: &'static str, doc: &str, files: Vec<(String, String)>, component: &'static str) {
+    let Some(file) = saved::folder().map(|folder| folder.join(saved::id(name, doc, &files, component))).filter(|file| !file.exists()) else { return };
+    let doc = doc.to_string();
     // The compiler recurses deeply, and a thread gets less stack than the main one
-    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(work);
+    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || compile_into(Some(&file), name, &doc, &files, component).map(drop));
 }
 
-pub(crate) type Made = (ComponentDefinition, Vec<(PathBuf, saved::Hash)>);
+/// Compiles a window. With a file it's saved there, and what comes back is what the next start will read.
+fn compile_into(file: Option<&Path>, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<ComponentDefinition, String> {
+    COMPILED.set(COMPILED.get() + 1);
+    if let Some(file) = file {
+        match saved::write(file, component, &from_source(name, doc, files, component, true)?) {
+            Ok(def) => return Ok(def),
+            Err(e) => log::warn!("{name} can't be saved for the next start: {e}"),
+        }
+    }
+    from_source(name, doc, files, component, false)
+}
 
-/// Runs the compiler. `english` leaves the texts as written, with their contexts, and lists the files that were read.
-pub(crate) fn compile_as(name: &str, doc: &str, files: &[(String, String)], component: &str, english: bool) -> Result<Made, String> {
+/// What the document's files may read besides the shell's own.
+pub(crate) fn reach(doc: &str) -> Reach {
+    Reach::new(&telescope_ui_kit::library_path(), telescope_ui_kit::LIBRARY, doc, Path::new(ROOT))
+}
+
+/// Runs the compiler. `english` leaves the texts as they're written, with their contexts.
+fn from_source(name: &str, doc: &str, files: &[(String, String)], component: &str, english: bool) -> Result<ComponentDefinition, String> {
+    let texts: Texts = if english { str::to_string } else { translate };
+    let mut known: HashMap<PathBuf, String> = HashMap::new();
+    for (path, text) in shell_files().iter().chain(files) {
+        known.insert(Path::new(ROOT).join(path), texts(text));
+    }
+    let known = Rc::new(known);
     // The made-up document has texts of its own (the Settings rail, the top bar)
-    let text = &if english { doc.to_string() } else { translate(doc) };
+    let doc = &texts(doc);
     // A plugin may use Slint's own widgets, which need the style's std-widgets-impl and can't have the kit's menus in its place: that
     // window keeps Slint's menus. A file only the loader reads shows it by failing, or by a panic for the widgets that are built in
-    let stock = doc.contains("std-widgets") || files.iter().any(|(_, text)| text.contains("std-widgets"));
-    let sources = || Rc::new(Sources::new(doc, files, english));
+    let stock = doc.contains("std-widgets") || known.values().any(|text| text.contains("std-widgets"));
     if !stock {
-        let with_menus = std::panic::AssertUnwindSafe(|| build(name, text, sources(), component, true));
-        if let Ok(Ok(made)) = std::panic::catch_unwind(with_menus) {
-            return Ok(made);
+        let with_menus = std::panic::AssertUnwindSafe(|| build(name, doc, known.clone(), component, true, english));
+        if let Ok(Ok(def)) = std::panic::catch_unwind(with_menus) {
+            return Ok(def);
         }
     }
-    build(name, text, sources(), component, false)
+    build(name, doc, known, component, false, english)
 }
 
-fn build(name: &str, doc: &str, sources: Rc<Sources>, component: &str, kit_menus: bool) -> Result<Made, String> {
+/// Gives a text back in the language the document is compiled in.
+type Texts = fn(&str) -> String;
+
+fn build(name: &str, doc: &str, known: Rc<HashMap<PathBuf, String>>, component: &str, kit_menus: bool, english: bool) -> Result<ComponentDefinition, String> {
     let mut compiler = Compiler::default();
     compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
     if kit_menus {
         // The kit's menus, in place of the style's (ui/menus/std-widgets-impl.slint)
         compiler.set_include_paths(vec![telescope_ui_kit::library_path().join("menus")]);
     }
-    if sources.english {
-        // A text without a context of its own has to be told from one with, when it's translated later
+    if english {
+        // Slint puts the component's name on a text without a context of its own, which the translations don't know
         compiler.set_default_translation_context(slint_interpreter::DefaultTranslationContext::None);
     }
-    let loader = sources.clone();
+    // Slint reads whatever an import names when this loader says nothing, so every refusal is an answer (Some(Err))
+    let reach = reach(doc);
     compiler.set_file_loader(move |path: &Path| {
-        let found = Some(loader.load(path));
+        let found = load(&known, &reach, path, if english { str::to_string } else { translate });
         Box::pin(async move { found })
     });
     let path = Path::new(ROOT).join(name);
@@ -171,9 +136,29 @@ fn build(name: &str, doc: &str, sources: Rc<Sources>, component: &str, kit_menus
         }
     }
     match result.component(component) {
-        Some(def) if errors.is_empty() => Ok((def, sources.read.take())),
+        Some(def) if errors.is_empty() => Ok(def),
         _ => Err(if errors.is_empty() { format!("{component} isn't in {name}") } else { errors }),
     }
+}
+
+/// A file for the compiler: the shell's own, the kit's, or an added plugin's (only its own folder and what its files import from it).
+/// `known` has been through `texts` already.
+fn load(known: &HashMap<PathBuf, String>, reach: &Reach, path: &Path, texts: Texts) -> Option<io::Result<String>> {
+    let missing = || io::Error::new(io::ErrorKind::NotFound, "no such file");
+    let slint_file = |path: &Path| path.extension().is_some_and(|e| e == "slint").then(|| std::fs::read_to_string(path).ok()).flatten();
+    let path = &normalise(path);
+    if path.starts_with(ROOT) {
+        return Some(known.get(path).cloned().ok_or_else(missing));
+    }
+    if reach.in_kit(path) {
+        // A real file of the kit: read it here so its texts get translated too
+        return Some(slint_file(path).map(|text| texts(&text)).ok_or_else(missing));
+    }
+    let Some(root) = reach.plugin_folder(path) else {
+        return Some(Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} isn't a file a plugin may use", path.display()))));
+    };
+    let Some(text) = known.get(path).cloned().or_else(|| slint_file(path).map(|text| texts(&text))) else { return Some(Err(missing())) };
+    Some(reach.vet(path, &root, &text).map(|()| text).map_err(|why| io::Error::new(io::ErrorKind::PermissionDenied, why)))
 }
 
 /// Compiling never waits on anything (the loader answers straight away), so polling once more is enough.
