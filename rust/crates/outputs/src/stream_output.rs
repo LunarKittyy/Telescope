@@ -190,6 +190,8 @@ pub struct StreamOutputPlugin {
     pending_resolution_text: Option<String>,
     had_saved_resolution: bool,
     saved_resolution_text: Option<String>,
+    /// The size picked, while only the other format has it and the card shows the nearest one.
+    other_format_pick: Option<String>,
     format: &'static str,
     phone_codecs: Vec<String>,
     phone_dynamic: Option<bool>,
@@ -240,7 +242,7 @@ impl StreamOutputPlugin {
     pub fn new(h264_available: bool) -> StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
             h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
-            had_saved_resolution: false, saved_resolution_text: None, format: FORMAT_H264, phone_codecs: Vec::new(),
+            had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
             phone_dynamic: None, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
@@ -370,6 +372,7 @@ impl StreamOutputPlugin {
     fn forget_sizes(&mut self) {
         self.h264_sizes = None;
         self.good_size = None;
+        self.other_format_pick = None;
         self.camera_max_fps = 0;
         self.show_fps();
         self.sizes.clear();
@@ -377,9 +380,8 @@ impl StreamOutputPlugin {
         self.current_camera_id = None;
     }
 
-    fn light_sizes(cam: &Value) -> Option<HashSet<(u32, u32)>> {
-        let listed = cam.get("h264Sizes")?.as_array()?;
-        Some(listed.iter().filter_map(size_of).collect())
+    fn listed_sizes(cam: &Value, field: &str) -> Option<Vec<(u32, u32)>> {
+        Some(cam.get(field)?.as_array()?.iter().filter_map(size_of).collect())
     }
 
     fn default_resolution(&self) -> Option<(u32, u32)> {
@@ -398,14 +400,13 @@ impl StreamOutputPlugin {
     }
 
     fn apply_camera(&mut self, host: &mut dyn Host, cam: &Value, live: (Option<u32>, Option<u32>)) {
-        let mut sizes: Vec<(u32, u32)> = cam.get("supportedSizes").and_then(Value::as_array).map(|a| a.iter().filter_map(size_of).collect()).unwrap_or_default();
-        self.h264_sizes = Self::light_sizes(cam);
+        let mut sizes = Self::listed_sizes(cam, "supportedSizes").unwrap_or_default();
+        let light = Self::listed_sizes(cam, "h264Sizes");
+        let either: Vec<(u32, u32)> = sizes.iter().chain(light.iter().flatten()).copied().collect();
+        self.h264_sizes = light.as_ref().map(|s| s.iter().copied().collect());
         if self.stream_format() == FORMAT_H264 {
-            if let Some(light) = self.h264_sizes.as_ref().filter(|s| !s.is_empty()) {
-                let can: Vec<(u32, u32)> = sizes.iter().copied().filter(|s| light.contains(s)).collect();
-                if !can.is_empty() {
-                    sizes = can; // leave out what Light can't do
-                }
+            if let Some(light) = light.filter(|s| !s.is_empty()) {
+                sizes = light; // a list of its own: it leaves out what Light can't do and can have smaller sizes than Heavy
             }
         }
         if sizes.is_empty() {
@@ -438,7 +439,10 @@ impl StreamOutputPlugin {
                 self.on_resolution(host);
             }
             self.sizes.enabled = true;
-            self.pending_resolution_text = None;
+            if let Some(pending) = self.pending_resolution_text.take() {
+                let only_other = target_wh.is_none() && parse_size_label(&pending).is_some_and(|size| either.contains(&size));
+                self.other_format_pick = only_other.then_some(pending);
+            }
         } else if let (Some(w), Some(h)) = live {
             // The phone may still show the size from before a restore it hasn't taken yet: that isn't the pick
             let pending = self.restoring.filter(|(_, at)| telescope_core::time::monotonic_ns().saturating_sub(*at) < trim::RESTORE_GRACE_NS);
@@ -453,6 +457,7 @@ impl StreamOutputPlugin {
 
     fn on_resolution(&mut self, host: &mut dyn Host) {
         self.end_trim(host); // a size picked now is the new pick
+        self.other_format_pick = None;
         self.restoring = None;
         self.no_retrim = None;
         let Some((w, h)) = self.sizes.current() else { return };
@@ -470,8 +475,11 @@ impl StreamOutputPlugin {
 
     // ── Sending less than was picked ──────────────────────────────────────
 
-    /// The size picked, which isn't what the card shows while a smaller one is sent.
+    /// The size picked, which isn't what the card shows while a smaller one is sent or the format doesn't have it.
     fn picked_text(&self) -> String {
+        if let Some(pick) = &self.other_format_pick {
+            return pick.clone();
+        }
         self.trim.map_or_else(|| self.sizes.current_text(), |t| size_label(t.picked.0, t.picked.1))
     }
 
@@ -547,6 +555,7 @@ impl StreamOutputPlugin {
         let label = size_label(good.0, good.1);
         self.saved_resolution_text = Some(label.clone());
         self.pending_resolution_text = Some(label.clone());
+        self.other_format_pick = None;
         host.schedule_save();
         Some(label)
     }
@@ -632,6 +641,20 @@ impl StreamOutputPlugin {
         self.show_behind(host);
     }
 
+    /// What can still be picked lower once Dynamic has done its part.
+    fn less_to_send(&self) -> String {
+        let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
+        let smaller = |sizes: &[(u32, u32)]| self.sizes.current().is_none_or(|now| sizes.iter().any(|s| area(*s) < area(now)));
+        let slower = self.fps_current > 0;
+        match (smaller(&self.sizes.res), smaller(&self.sizes.listed()), slower) {
+            (true, _, true) => tr("Try a lower resolution or FPS."),
+            (true, _, false) => tr("Try a lower resolution."),
+            (false, true, _) => tr("Try an aspect ratio with lower resolutions."),
+            (false, false, true) => tr("Try a lower FPS."),
+            (false, false, false) => tr("The resolution and FPS are already at their lowest."),
+        }
+    }
+
     /// The banner for a stream that is behind, unless the computer is the slow part: Adjustments says that, and its advice isn't about the network.
     fn show_behind(&mut self, host: &mut dyn Host) {
         if self.behind.is_none() {
@@ -646,7 +669,7 @@ impl StreamOutputPlugin {
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
         } else if on_light && self.dynamic() {
-            (tr("Try a lower resolution or FPS."), None) // Dynamic already lowered what it could
+            (self.less_to_send(), None) // Dynamic already lowered what it could
         } else if on_light && self.phone_dynamic != Some(false) {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {
@@ -991,6 +1014,7 @@ impl Plugin for StreamOutputPlugin {
         }
         self.pending_resolution_text = res.clone();
         self.saved_resolution_text = res.clone();
+        self.other_format_pick = None;
         self.had_saved_resolution = res.is_some();
         if let Some(fps) = cfg.get("fps").filter(|v| truthy(Some(v))) {
             self.wanted_fps = Self::nearest_fps(fps);

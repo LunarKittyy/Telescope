@@ -14,7 +14,7 @@ Each file covers the work that led up to one release. Once a release ships its f
 
 The files up to 3.5 were written afterwards from the release notes, the commit history and the issues people opened. They're shorter than the notes but explain more about why.
 
-- [5.4](5.4.md) (December 2026) had iPhones, IP cameras and Android phones without the app as sources, a Sources tab and pairing without scanning
+- [5.4](5.4.md) (December 2026) had iPhones, IP cameras and Android phones without the app as sources, a Sources tab and pairing without scanning, with a 5.4.1 patch the day after
 - [5.3](5.3.md) (December 2026) had camera controls on the phone and a one-line install command for Linux
 - [5.2](5.2.md) (November 2026) had Stargazer and Phototrap, 3D in a headset, one picture as a scene editor, a graphics card choice and a lighter, faster app
 - [5.1](5.1.md) (November 2026) had both apps redone, about a third of the processor with every effect on, and Filters, Stats and an MCP server

@@ -157,8 +157,7 @@ impl Window {
         let waiting = self.streams.slots.finish();
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         if let Some(focus) = focus {
-            let (msg, kind) = focus.state.borrow().status.clone();
-            self.set_status(&msg, &kind);
+            self.show_status(&focus);
         }
         if result.ok {
             self.state.borrow_mut().banners.clear(Some("vcam"), None);

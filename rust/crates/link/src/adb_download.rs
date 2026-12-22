@@ -128,10 +128,6 @@ fn fetch_error(e: ureq::Error) -> FetchError {
     }
 }
 
-pub fn downloaded_adb() -> Option<PathBuf> {
-    Some(downloaded_dir().join(Target::here().exe)).filter(|p| p.is_file())
-}
-
 fn child<'a, 'i>(node: roxmltree::Node<'a, 'i>, name: &str) -> Option<roxmltree::Node<'a, 'i>> {
     node.children().find(|c| c.is_element() && c.tag_name().name() == name)
 }

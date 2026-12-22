@@ -50,7 +50,7 @@ Old setups still call the camera **Phone Camera** until you click **Unload**, th
 
 ## Load it when the computer starts {#boot}
 
-**Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Fedora and other dracut distros also get one in `/etc/dracut.conf.d/`, which stops them from loading the camera before these settings count. The initramfs may then be rebuilt in the background for up to a minute. Unticking it removes them all. Extra cameras you add while it's on are included.
+**Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Fedora and other dracut distros also get one in `/etc/dracut.conf.d/`, which stops them from loading the camera before these settings count. The initramfs of each installed kernel may then be rebuilt in the background, for up to a minute each. Unticking it removes them all. Extra cameras you add while it's on are included.
 
 Telescope won't write them if another config already sets `v4l2loopback` options.
 

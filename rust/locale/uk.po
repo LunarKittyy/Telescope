@@ -3958,6 +3958,9 @@ msgstr "Потрібне одноразове завантаження (близ
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Потрібне одноразове завантаження (близько {mb} МБ). До того часу використовується звичайне вирізання."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "На процесорі цього комп'ютера працює лише «Високоякісне вирізання»."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Лише телефон може вимкнути камеру та продовжувати транслювати мікрофон."
 
@@ -4122,6 +4125,9 @@ msgstr "Підключити"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Підключити телефон для налагодження через Wi-Fi"
+
+msgid "Pair it again with Add a source"
+msgstr "Підключіть його знову через «Додати джерело»"
 
 msgid "Pair over Wi-Fi"
 msgstr "Підключити через Wi-Fi"
@@ -5246,8 +5252,8 @@ msgstr "Secure Boot ще не довіряє ключу, яким підписа
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot ще не довіряє ключу, яким підписано v4l2loopback. Виконайте це, виберіть пароль, перезапустіть комп'ютер і на синьому екрані виберіть «Enroll MOK»."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot завантажує лише підписані модулі, а v4l2loopback не підписаний. Увімкніть підписування модулів для DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot завантажує лише підписані модулі ядра, а цей v4l2loopback не підписаний. В інструкції описано, як його підписати."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Переглядайте показники трансляції під час її роботи: вхідні та вихідні кадри, пропущені кадри та їх причини, стан з'єднання й бітрейт, тривалість кожного кроку та використання ресурсів додатком."
@@ -7390,6 +7396,9 @@ msgstr "Процесор"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Процесор якийсь час декодує, бо відеокарта працювала занадто повільно. Після цього відеокарта знову візьметься до роботи."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Роздільна здатність і FPS вже на мінімумі."
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Результат може змінюватися, якщо камеру налаштовано на авторежим."
 
@@ -7663,6 +7672,9 @@ msgstr "Це графічне середовище не підтримує гл�
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Це графічне середовище не підтримує глобальні комбінації клавіш для програм."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Ця функція не працює на процесорі цього комп'ютера."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Цей файл не містить adb.exe."
 
@@ -7901,14 +7913,23 @@ msgstr "Спробуйте «Динамічний» або нижчу якіст
 msgid "Try Light or lower quality."
 msgstr "Спробуйте «Легкий» або нижчу якість."
 
+msgid "Try a lower FPS."
+msgstr "Спробуйте нижчий FPS."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Спробуйте нижчу роздільну здатність або FPS."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Спробуйте нижчу роздільну здатність або частоту кадрів на картці «Камера браузера»."
 
+msgid "Try a lower resolution."
+msgstr "Спробуйте нижчу роздільну здатність."
+
 msgid "Try again"
 msgstr "Спробувати знову"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Спробуйте інше співвідношення сторін з нижчими роздільними здатностями."
 
 msgid "Try lower quality."
 msgstr "Спробуйте нижчу якість."
@@ -9915,6 +9936,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} від'єднано. Підключіть його знову та спробуйте ще раз."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone} не знайдено у мережі. Відкрийте LensLink на iPhone. Якщо ви перейменували iPhone, додайте його знову."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Заряд акумулятора {phone}: {level} %"
 
@@ -11409,6 +11434,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot завантажує лише підписані модулі, а цей v4l2loopback не підписано. Увімкніть підписування модулів для DKMS, див. розділ Secure Boot у документації."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot завантажує лише підписані модулі, а v4l2loopback не підписаний. Увімкніть підписування модулів для DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Надіслати нотатки"

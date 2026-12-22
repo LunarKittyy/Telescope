@@ -3940,6 +3940,9 @@ msgstr "需要一次性下载（约 {mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "需要一次性下载（约 {mb} MB）。在此之前将使用标准抠图。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "这台电脑的处理器只支持“高质量抠图”。"
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
@@ -4104,6 +4107,9 @@ msgstr "配对"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "为无线调试配对手机"
+
+msgid "Pair it again with Add a source"
+msgstr "点击“添加来源”重新配对"
 
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
@@ -5222,8 +5228,8 @@ msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot 只加载带数字签名的内核模块，而 v4l2loopback 没有数字签名。网站上的指南里有给它签名的步骤。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -7354,6 +7360,9 @@ msgstr "处理器"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "分辨率和 FPS 已经是最低了。"
+
 msgid "The result may drift with the camera set to auto."
 msgstr "如果相机设为自动，调整结果可能会发生漂移。"
 
@@ -7627,6 +7636,9 @@ msgstr "此桌面环境不支持向应用提供全局快捷键（{why}）。"
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "此桌面环境不支持向应用提供全局快捷键。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr "这台电脑的处理器不支持这项功能。"
+
 msgid "This file doesn't contain adb.exe."
 msgstr "此文件不包含 adb.exe。"
 
@@ -7865,14 +7877,23 @@ msgstr "请尝试“动态”或降低质量。"
 msgid "Try Light or lower quality."
 msgstr "请尝试“轻量”或降低质量。"
 
+msgid "Try a lower FPS."
+msgstr "请尝试降低 FPS。"
+
 msgid "Try a lower resolution or FPS."
 msgstr "请尝试降低分辨率或 FPS。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "请在“浏览器相机”卡片中降低分辨率或帧率。"
 
+msgid "Try a lower resolution."
+msgstr "请尝试降低分辨率。"
+
 msgid "Try again"
 msgstr "重试"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "请尝试换用可选分辨率更低的宽高比。"
 
 msgid "Try lower quality."
 msgstr "请尝试降低质量。"
@@ -9867,6 +9888,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} 已拔出。请重新插上，然后再试一次。"
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "在网络上找不到 {phone}。请在 iPhone 上打开 LensLink。如果你重命名过 iPhone，请在此应用中重新添加它。"
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone} 电量为 {level}%"
 
@@ -11355,6 +11380,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 #~ msgid "Send notes"
 #~ msgstr "发送提词"

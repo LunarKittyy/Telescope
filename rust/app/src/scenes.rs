@@ -694,7 +694,6 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         audio: None,
         notifier: None,
         autostart: None,
-        updater: None,
         plugin_problems: Default::default(),
         plugin_admin: None,
         vision: None,

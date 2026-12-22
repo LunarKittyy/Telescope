@@ -3949,6 +3949,9 @@ msgstr "एक बार डाउनलोड करना ज़रूरी �
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "एक बार डाउनलोड करना ज़रूरी है (लगभग {mb} MB). तब तक सामान्य कटआउट का इस्तेमाल किया जाता है."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "सिर्फ़ एक फ़ोन ही अपना कैमरा बंद कर सकता है और अपना माइक स्ट्रीम करना जारी रख सकता है."
 
@@ -4113,6 +4116,9 @@ msgstr "पेयर करें"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "वॉयरलेस डीबगिंग के लिए फ़ोन पेयर करें"
+
+msgid "Pair it again with Add a source"
+msgstr "“स्रोत जोड़ें” दबाकर इसे फिर से पेयर करें"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
@@ -5234,8 +5240,8 @@ msgstr "Secure Boot अभी v4l2loopback को साइन करने व�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. यह चलाएं, एक पासवर्ड चुनें, रीस्टार्ट करें और नीली स्क्रीन पर “Enroll MOK” चुनें."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot सिर्फ़ साइन किए गए कर्नेल मॉड्यूल लोड करता है, और यह v4l2loopback साइन नहीं किया गया है. इसे साइन करने के तरीके गाइड में बताए गए हैं."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "चलते समय स्ट्रीम के आंकड़े देखें: आने और जाने वाले फ़्रेम, ड्रॉप हुए फ़्रेम और उनका कारण, लिंक और बिटरेट, प्रत्येक चरण में लगने वाला समय और ऐप क्या इस्तेमाल करता है."
@@ -7372,6 +7378,9 @@ msgstr "प्रोसेसर"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "रेज़ोल्यूशन और FPS पहले से ही सबसे कम स्तर पर हैं."
+
 msgid "The result may drift with the camera set to auto."
 msgstr "कैमरा ऑटो पर सेट होने पर नतीजा बदल सकता है."
 
@@ -7645,6 +7654,9 @@ msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल �
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल शॉर्टकट ऑफ़र नहीं करता."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "इस कंप्यूटर के प्रोसेसर पर यह सुविधा काम नहीं करती."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "इस फ़ाइल में adb.exe नहीं है."
 
@@ -7883,14 +7895,23 @@ msgstr "डाइनैमिक या कम क्वालिटी आज�
 msgid "Try Light or lower quality."
 msgstr "हल्का या कम क्वालिटी आज़माएं."
 
+msgid "Try a lower FPS."
+msgstr "कम FPS आज़माएं."
+
 msgid "Try a lower resolution or FPS."
 msgstr "कम रेज़ोल्यूशन या FPS आज़माएं."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "ब्राउज़र कैमरा कार्ड पर कम रेज़ोल्यूशन या फ़्रेम रेट आज़माएं."
 
+msgid "Try a lower resolution."
+msgstr "कम रेज़ोल्यूशन आज़माएं."
+
 msgid "Try again"
 msgstr "फिर कोशिश करें"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "कम रेज़ोल्यूशन वाला कोई आस्पेक्ट रेशियो आज़माएं."
 
 msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."
@@ -9891,6 +9912,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} निकाल दिया गया. इसे फिर से लगाएँ और दोबारा कोशिश करें."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "नेटवर्क पर {phone} नाम का कोई फ़ोन नहीं मिला. iPhone पर LensLink खोलें. अगर आपने iPhone का नाम बदला है, तो उसे फिर से जोड़ें."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone} की बैटरी {level}% पर है"
 
@@ -11382,6 +11407,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और यह v4l2loopback साइन किया हुआ नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें, दस्तावेज़ में Secure Boot वाला भाग देखें."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
 
 #~ msgid "Send notes"
 #~ msgstr "नोट्स भेजें"

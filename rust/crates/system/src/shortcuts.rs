@@ -207,12 +207,6 @@ impl ShortcutsPlugin {
         }
     }
 
-    /// How the desktop's own settings get started, for a test to stand in for it.
-    pub fn with_launcher(mut self, launch: impl Fn(&[&str]) -> bool + Send + 'static) -> ShortcutsPlugin {
-        self.launch = Box::new(launch);
-        self
-    }
-
     fn start(&mut self, host: &mut dyn Host) {
         if self.started {
             return;

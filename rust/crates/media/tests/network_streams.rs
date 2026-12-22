@@ -378,6 +378,31 @@ fn rtmp_takes_one_publish_and_stops_cleanly() {
     publisher.join().unwrap();
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
+    let done = AtomicBool::new(false);
+    thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| while !done.load(Ordering::Acquire) {
+                let _ = Command::new("true").status();
+            });
+        }
+        let ends: Vec<_> = (0..40).map(|_| {
+            let port = free_tcp_port();
+            // Any copy of the listener that found the port is gone by then
+            thread::sleep(Duration::from_millis(10));
+            let open = OpenStop::default();
+            let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
+            thread::sleep(Duration::from_millis(20));
+            open.stop();
+            rx.recv_timeout(Duration::from_secs(5)).expect("the stop ended the wait").map(|_| ())
+        }).collect();
+        done.store(true, Ordering::Release);
+        assert!(ends.iter().all(|end| *end == Err(NetworkError::Stopped)), "{ends:?}");
+    });
+}
+
 #[test]
 fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     let Some(encoder) = sender_ready("rtmp") else { return };

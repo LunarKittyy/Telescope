@@ -2075,7 +2075,7 @@ pub(crate) mod tests {
         assert_eq!(costs.down, 1);
         assert!(picture.landed().is_none(), "the whole picture stayed on the card");
         assert_eq!((fitted.width, fitted.height, fitted.number), (40, 40, 9));
-        assert_eq!(fitted.data.as_slice(), gpu::cpu_fit(&picture.land(), 40, 40).as_slice());
+        assert_eq!(fitted.data.as_slice(), telescope_core::image::fit_frame(&picture.land(), 40, 40).data.as_slice());
         // At the camera's own size there's nothing to fit, and a cut-out goes over the camera's background first, which the card doesn't do
         assert!(picture.land_fitted_until(64, 36, &|| false).is_none());
         let mut keep = shader(INVERT);

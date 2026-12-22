@@ -1,35 +1,6 @@
 //! Pixel work the cameras need: fitting a frame to the size an app picked, and the formats each camera takes.
 
 use telescope_core::frame::{Frame, PixelFormat};
-use telescope_core::image::resize_linear_into;
-
-/// frame scaled to fit width x height, keeping its shape, with black bars as needed (the same frame if it fits).
-pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
-    if (frame.width, frame.height) == (width, height) || frame.format != PixelFormat::I420 {
-        return frame.clone();
-    }
-    let scale = (width as f64 / frame.width as f64).min(height as f64 / frame.height as f64);
-    let (nw, nh) = ((frame.width as f64 * scale) as u32, (frame.height as f64 * scale) as u32);
-    let (x, y) = ((width - nw.min(width)) / 2, (height - nh.min(height)) / 2);
-    let mut out = vec![0u8; PixelFormat::I420.size(width, height)];
-    let (sy, su, sv) = frame.i420_planes().unwrap();
-    let (cw, ch) = (width.div_ceil(2) as usize, height.div_ceil(2) as usize);
-    let (oy, rest) = out.split_at_mut((width * height) as usize);
-    let (ou, ov) = rest.split_at_mut(cw * ch);
-    ou.fill(128);
-    ov.fill(128);
-    let (fw, fh) = (frame.width as usize, frame.height as usize);
-    resize_linear_into(sy, fw, fh, 1, oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
-    let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
-    let chroma = ((x / 2) as usize, (y / 2) as usize, nw.div_ceil(2) as usize, nh.div_ceil(2) as usize);
-    resize_linear_into(su, fcw, fch, 1, ou, cw, chroma);
-    resize_linear_into(sv, fcw, fch, 1, ov, cw, chroma);
-    let mut fitted = Frame::new(width, height, PixelFormat::I420, out);
-    fitted.number = frame.number;
-    fitted.time_ns = frame.time_ns;
-    fitted.capture_ns = frame.capture_ns;
-    fitted
-}
 
 /// Writes an I420 frame as NV12 into out (Y plane, then U and V interleaved), which must hold w * h * 3 / 2 bytes.
 pub fn write_nv12(frame: &Frame, out: &mut [u8]) {
@@ -437,6 +408,7 @@ pub(crate) fn grey(w: u32, h: u32, y: u8) -> Frame {
 
 #[cfg(test)]
 mod tests {
+    use telescope_core::image::fit_frame;
     use super::*;
 
     #[test]
@@ -460,20 +432,6 @@ mod tests {
                 assert_eq!(out, want, "{w}x{h}");
             }
         }
-    }
-
-    #[test]
-    fn a_frame_that_fits_is_the_same_frame() {
-        let f = grey(8, 4, 50);
-        assert!(std::sync::Arc::ptr_eq(&fit_frame(&f, 8, 4).data, &f.data));
-    }
-
-    #[test]
-    fn a_wider_frame_gets_bars_above_and_below() {
-        let fitted = fit_frame(&grey(8, 2, 200), 8, 8);
-        let (y, _, _) = fitted.i420_planes().unwrap();
-        assert_eq!(y[0], 0);
-        assert_eq!(y[4 * 8], 200);
     }
 
     #[test]

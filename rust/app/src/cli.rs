@@ -98,7 +98,6 @@ fn record_pairing(cfg: &mut Value, section: Value, selected: Option<String>) {
 struct Printer;
 
 impl StreamEvents for Printer {
-    fn preview(&self, _rgb: Vec<u8>, _w: u32, _h: u32) {}
     fn state(&self, _state: Value) {}
     fn stats(&self, s: Stats) {
         println!("{}x{} {:.1} fps {:.1} Mbps decode {:.2} ms/frame {}{} {}",

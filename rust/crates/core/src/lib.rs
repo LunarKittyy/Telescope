@@ -17,6 +17,7 @@ pub mod dev_profile;
 pub mod diagnostics;
 pub mod effort;
 pub mod event;
+pub mod forwards;
 pub mod frame;
 pub mod frame_rate;
 pub mod gpu_marker;
