@@ -641,7 +641,6 @@ class CameraStreamService : Service() {
     // The controller Preview's surface was attached to, until it is detached
     @Volatile private var previewOwner: CameraSessionController? = null
     // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
-    private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
     // Paired computer IDs that have called GET /v1/changes during this stream run.
@@ -856,8 +855,7 @@ class CameraStreamService : Service() {
         phoneControls?.close()
         phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
-        orientationWatcher?.stop()
-        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
+        sensors.watchDirection { deg -> phoneControls?.setOrientation(deg) }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -889,8 +887,7 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
-            orientationWatcher?.stop()
-            orientationWatcher = null
+            sensors.stopAll()
             phoneControls?.close()
             phoneControls = null
             changesCallers.clear()
@@ -1431,8 +1428,6 @@ class CameraStreamService : Service() {
         stills?.stop()
         stills = null
         stillJobs.clear()
-        orientationWatcher?.stop()
-        orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
         changesCallers.clear()
