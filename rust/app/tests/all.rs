@@ -102,6 +102,7 @@ mod stream_recovery;
 mod stream_services;
 mod stream_sources;
 mod stream_start;
+mod stream_sound;
 mod stream_status;
 mod stream_switch;
 mod stream_two;

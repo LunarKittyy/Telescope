@@ -3311,6 +3311,9 @@ msgstr "Gör bilden mer eller mindre färgrik."
 msgid "Make the picture warmer or cooler."
 msgstr "Gör bilden varmare eller kallare."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Få texten på arket att synas tydligare."
 
@@ -3686,6 +3689,9 @@ msgstr "Inga tillägg matchar “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Inga kortkommandon än"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Inga källor än"
@@ -6264,6 +6270,9 @@ msgstr "Utgående ström"
 msgid "Stream reconnected"
 msgstr "Strömmen är återansluten"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Strömning"
 
@@ -7176,6 +7185,9 @@ msgstr "Vattenpasset fungerar med telefonens egna kameror, inte en extern."
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ljuset är blandat eller färgat. Vitbalansen ändrades inte."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Telefonen har redan en nyare Telescope-app."
 
@@ -7337,9 +7349,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Telefonens mikrofon används"
-
-msgid "The phone's microphone stopped."
-msgstr "Telefonens mikrofon slutade strömma."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8278,6 +8287,10 @@ msgstr "Använd telefonens mikrofon på den här datorn."
 
 msgid "Use the size I picked"
 msgstr "Använd storleken jag valde"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Använd zoom"
@@ -12025,6 +12038,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Telefonens mikrofon behöver VB-Audio Virtual Cable på Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Telefonens mikrofon slutade strömma."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Fotot avbröts av en ändring i kameran."

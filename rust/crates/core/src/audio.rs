@@ -47,11 +47,21 @@ pub trait AudioFeed: Send {
     }
 }
 
+/// Takes the sound that comes along with a video feed, on the thread that reads the feed.
+pub trait SoundSink: Send {
+    /// Called for each packet of sound that arrives; false while nobody listens, so it isn't decoded for nothing.
+    fn wanted(&mut self) -> bool;
+    /// Decoded sound, 48 kHz mono s16le.
+    fn push(&mut self, pcm: &[u8]);
+}
+
 /// Whose microphone a source brings, which is what the Microphone card calls it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MicOf {
     Phone,
     Browser,
+    /// The sound of a network stream, whatever records it.
+    Stream,
 }
 
 /// The microphones of stream sources that aren't phones (a browser's), by source id.

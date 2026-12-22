@@ -3312,6 +3312,9 @@ msgstr "तस्वीर के रंगों को गहरा या ह
 msgid "Make the picture warmer or cooler."
 msgstr "तस्वीर को ज़्यादा गर्म या ठंडा बनाएं."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "पन्ने पर लिखे अक्षरों को साफ़ उभारें."
 
@@ -3687,6 +3690,9 @@ msgstr "“{text}” से कोई प्लगइन मेल नहीं 
 
 msgid "No shortcuts yet"
 msgstr "अभी कोई शॉर्टकट नहीं है"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "अभी कोई स्रोत नहीं"
@@ -6265,6 +6271,9 @@ msgstr "स्ट्रीम आउटपुट"
 msgid "Stream reconnected"
 msgstr "स्ट्रीम फिर से कनेक्ट हो गई"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "स्ट्रीमिंग"
 
@@ -7177,6 +7186,9 @@ msgstr "लेवल फ़ोन के अपने कैमरों के 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "रोशनी मिली-जुली या रंगीन है. व्हाइट बैलेंस नहीं बदला गया."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "फ़ोन पर पहले से नया Telescope ऐप है."
 
@@ -7338,9 +7350,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "फ़ोन का माइक्रोफ़ोन उपयोग में है"
-
-msgid "The phone's microphone stopped."
-msgstr "फ़ोन का माइक्रोफ़ोन बंद हो गया."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8279,6 +8288,10 @@ msgstr "इस कंप्यूटर पर फ़ोन का माइक 
 
 msgid "Use the size I picked"
 msgstr "मेरा चुना हुआ साइज़ इस्तेमाल करें"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "ज़ूम लगाएँ"
@@ -12033,6 +12046,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Windows पर फ़ोन के माइक के लिए VB-Audio Virtual Cable की ज़रूरत होती है."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "फ़ोन का माइक्रोफ़ोन बंद हो गया."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "कैमरे में बदलाव के कारण फ़ोटो लेने में रुकावट आई."

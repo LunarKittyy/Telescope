@@ -2,6 +2,7 @@ mod added;
 mod cable;
 mod feed;
 pub mod lenslink;
+mod mic;
 pub mod mobcam;
 pub mod network;
 pub mod scrcpy;

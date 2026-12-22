@@ -3306,6 +3306,9 @@ msgstr "Buat gambar lebih berwarna atau lebih pudar."
 msgid "Make the picture warmer or cooler."
 msgstr "Buat gambar lebih hangat atau lebih sejuk."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Buat tulisan pada lembar lebih jelas."
 
@@ -3678,6 +3681,9 @@ msgstr "Tidak ada plugin yang cocok dengan “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Belum ada pintasan"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Belum ada sumber"
@@ -6250,6 +6256,9 @@ msgstr "Output stream"
 msgid "Stream reconnected"
 msgstr "Stream terhubung kembali"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Streaming"
 
@@ -7160,6 +7169,9 @@ msgstr "Level berfungsi dengan kamera ponsel itu sendiri, bukan kamera eksternal
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Ponsel sudah memiliki aplikasi Telescope yang lebih baru."
 
@@ -7321,9 +7333,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Mikrofon ponsel sedang digunakan"
-
-msgid "The phone's microphone stopped."
-msgstr "Mikrofon ponsel berhenti."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8261,6 +8270,10 @@ msgstr "Gunakan mikrofon ponsel di komputer ini."
 
 msgid "Use the size I picked"
 msgstr "Pakai ukuran yang saya pilih"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Pakai zoom"
@@ -12005,6 +12018,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "Mikrofon ponsel memerlukan VB-Audio Virtual Cable di Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "Mikrofon ponsel berhenti."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Pengambilan foto terganggu oleh perubahan pada kamera."

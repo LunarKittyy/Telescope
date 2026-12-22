@@ -3306,6 +3306,9 @@ msgstr "让画面色彩更浓郁或更清淡。"
 msgid "Make the picture warmer or cooler."
 msgstr "让画面色调更暖或更冷。"
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "让纸面上的字迹更清晰醒目。"
 
@@ -3678,6 +3681,9 @@ msgstr "没有与“{text}”匹配的插件。"
 
 msgid "No shortcuts yet"
 msgstr "尚无快捷键"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "还没有来源"
@@ -6250,6 +6256,9 @@ msgstr "串流输出"
 msgid "Stream reconnected"
 msgstr "串流已重新连接"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "串流"
 
@@ -7160,6 +7169,9 @@ msgstr "水平仪仅支持手机自带相机，不支持外接相机。"
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"
 
@@ -7321,9 +7333,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "手机麦克风正在使用中"
-
-msgid "The phone's microphone stopped."
-msgstr "手机麦克风已停止工作。"
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8261,6 +8270,10 @@ msgstr "在这台电脑上使用手机的麦克风。"
 
 msgid "Use the size I picked"
 msgstr "使用我选择的尺寸"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "使用缩放"
@@ -12005,6 +12018,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "在 Windows 上，手机麦克风需要 VB-Audio Virtual Cable。"
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "手机麦克风已停止工作。"
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "相机设置变动中断了拍照。"

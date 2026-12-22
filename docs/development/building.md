@@ -96,7 +96,7 @@ Run both from the repository root.
   - `--rtsp rtsp://192.168.1.20:8554/stream` pulls from a phone or camera over TCP. A user name and password go in the address (`rtsp://user:password@host/path`) and never show in the log
   - `--srt-listen 9000` listens for an app sending SRT (MPEG-TS) to that UDP port. The app has to be the caller and can't use a passphrase
   - `--rtmp-listen 1935` listens for one app publishing RTMP to that TCP port, with any application path and stream key (`rtmp://this-computer:1935/live/key`)
-  - A listening port opens only while that source is streaming and closes when it stops. Reading audio, H.265 and RTSPS isn't there yet. Windows asks to allow the firewall the first time
+  - A listening port opens only while that source is streaming and closes when it stops. The sound (AAC, Opus or G.711) goes to the Microphone card. Reading H.265 and RTSPS isn't there yet. Windows asks to allow the firewall the first time
 
 `rust/tools/measure.py` times the first painted window and the CPU, memory and delivered frame rate of a streaming desktop. `rust/tools/stress/` runs it beside game-like loads. `rust/tools/fake_phone.py` is a stand-in phone that serves a recorded clip, takes photos (JPEG only, the same small picture each time), and emulates grouped controls, Camera2 lock capabilities, device orientation and `/v1/changes` long polling so you can exercise phone controls and Photos without hardware. `python3 -m unittest discover -s rust/tools -p 'test_fake_*.py'` checks it, and `rust/app/tests/fake_phone_photos.rs` runs a photo from it through the desktop's own client into Stargazer's stack.
 

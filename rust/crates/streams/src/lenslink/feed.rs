@@ -1,4 +1,5 @@
-use super::{mic, protocol::{self, Message}};
+use super::protocol::{self, Message};
+use crate::mic;
 use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -96,7 +97,7 @@ impl LensLinkFeed {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
-                Message::Audio(data) => feed.mic.push(&data),
+                Message::Audio(data) => feed.mic.push_stereo(&data),
                 Message::Skipped => {}
             }
         }
@@ -159,7 +160,7 @@ impl LensLinkFeed {
                 Message::State(state) => {
                     self.ask_for_h264(&state)?;
                 }
-                Message::Audio(data) => self.mic.push(&data),
+                Message::Audio(data) => self.mic.push_stereo(&data),
             }
         }
     }

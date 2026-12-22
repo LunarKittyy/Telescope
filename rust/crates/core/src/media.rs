@@ -129,6 +129,10 @@ pub trait VideoFeed: Send {
     fn show_at_ns(&mut self) -> Option<u64> {
         None
     }
+    /// Where the sound that comes in the same stream goes from now on; a feed that carries none ignores it.
+    fn send_sound_to(&mut self, sink: Box<dyn crate::audio::SoundSink>) {
+        let _ = sink;
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -312,7 +316,7 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
-    /// The H.264 of a network stream as Annex B access units, with its audio left out. A listening stream waits for its sender until `open` stops it.
+    /// The H.264 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))

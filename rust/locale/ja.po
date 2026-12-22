@@ -3306,6 +3306,9 @@ msgstr "画像の鮮やかさを調整します。"
 msgid "Make the picture warmer or cooler."
 msgstr "画像の色味を暖かく、または冷たくします。"
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "用紙の文字を読みやすくくっきりさせます。"
 
@@ -3678,6 +3681,9 @@ msgstr "「{text}」に一致するプラグインはありません。"
 
 msgid "No shortcuts yet"
 msgstr "ショートカットはまだありません"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "ソースがまだありません"
@@ -6250,6 +6256,9 @@ msgstr "ストリーム出力"
 msgid "Stream reconnected"
 msgstr "ストリームが再接続されました"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "ストリーミング"
 
@@ -7160,6 +7169,9 @@ msgstr "水準器は外部カメラではなく、スマートフォン自体の
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "照明が混ざっているか色が付いています。ホワイト バランスは変更されませんでした。"
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "スマートフォンにはすでに新しいバージョンのTelescopeアプリがあります。"
 
@@ -7321,9 +7333,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "スマートフォンのマイクは使用中です"
-
-msgid "The phone's microphone stopped."
-msgstr "スマートフォンのマイクが停止しました。"
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8261,6 +8270,10 @@ msgstr "スマートフォンのマイクをこのコンピューターで使用
 
 msgid "Use the size I picked"
 msgstr "選んだサイズを使う"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "ズームを使う"
@@ -12005,6 +12018,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "WindowsではスマートフォンのマイクにVB-Audio Virtual Cableが必要です。"
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "スマートフォンのマイクが停止しました。"
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "カメラ設定の変更により写真撮影が中断されました。"

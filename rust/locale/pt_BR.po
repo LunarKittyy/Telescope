@@ -3312,6 +3312,9 @@ msgstr "Deixa a imagem mais ou menos colorida."
 msgid "Make the picture warmer or cooler."
 msgstr "Deixa a imagem mais quente ou mais fria."
 
+msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
+msgstr ""
+
 msgid "Make the writing on the sheet stand out."
 msgstr "Destaca a escrita na folha."
 
@@ -3687,6 +3690,9 @@ msgstr "Nenhum plugin corresponde a “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Nenhum atalho ainda"
+
+msgid "No sound is coming from the stream"
+msgstr ""
 
 msgid "No source yet"
 msgstr "Nenhuma fonte ainda"
@@ -6265,6 +6271,9 @@ msgstr "Saída da transmissão"
 msgid "Stream reconnected"
 msgstr "Transmissão reconectada"
 
+msgid "Stream sound"
+msgstr ""
+
 msgid "Streaming"
 msgstr "Transmissão"
 
@@ -7177,6 +7186,9 @@ msgstr "O nível funciona com as câmeras do próprio celular, não com uma exte
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "A iluminação está mista ou colorida. O balanço de branco não foi alterado."
 
+msgid "The microphone stopped."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "O celular já tem um app do Telescope mais recente."
 
@@ -7338,9 +7350,6 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "O microfone do celular está em uso"
-
-msgid "The phone's microphone stopped."
-msgstr "O microfone do celular parou."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8279,6 +8288,10 @@ msgstr "Usa o microfone do celular neste computador."
 
 msgid "Use the size I picked"
 msgstr "Usar o tamanho que escolhi"
+
+#, python-brace-format
+msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
 
 msgid "Use zoom"
 msgstr "Usar zoom"
@@ -12033,6 +12046,9 @@ msgstr "∞"
 
 #~ msgid "The phone's mic needs VB-Audio Virtual Cable on Windows."
 #~ msgstr "O microfone do celular precisa do VB-Audio Virtual Cable no Windows."
+
+#~ msgid "The phone's microphone stopped."
+#~ msgstr "O microfone do celular parou."
 
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "A foto foi interrompida por uma alteração na câmera."
