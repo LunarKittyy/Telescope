@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Bookmarks won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -668,6 +668,9 @@ msgstr "Seluruh tubuh"
 
 msgid "Bokeh"
 msgstr "Bokeh"
+
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Kuatkan warna kusam lebih banyak daripada warna pekat dan warna kulit."
@@ -7249,9 +7252,6 @@ msgstr "Level berfungsi dengan kamera ponsel itu sendiri, bukan kamera eksternal
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
-
-msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
-msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""

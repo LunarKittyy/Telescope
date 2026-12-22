@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
 
 #, python-brace-format
-msgid "Another program uses port {port}. Bookmarks won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -668,6 +668,9 @@ msgstr "全身"
 
 msgid "Bokeh"
 msgstr "虚化"
+
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "重点提升暗淡色彩，同时避免鲜艳色彩和肤色过度饱和。"
@@ -7249,9 +7252,6 @@ msgstr "水平仪仅支持手机自带相机，不支持外接相机。"
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
-
-msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
-msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""

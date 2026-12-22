@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "Outro programa está deixando a placa de vídeo ocupada."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Bookmarks won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -669,6 +669,9 @@ msgstr "Corpo inteiro"
 
 msgid "Bokeh"
 msgstr "Bokeh"
+
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Realça cores apagadas mais do que cores fortes e tons de pele."
@@ -7266,9 +7269,6 @@ msgstr "O nível funciona com as câmeras do próprio celular, não com uma exte
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "A iluminação está mista ou colorida. O balanço de branco não foi alterado."
-
-msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
-msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""

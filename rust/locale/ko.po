@@ -421,7 +421,7 @@ msgid "Another program is keeping the graphics card busy."
 msgstr "다른 프로그램이 그래픽 카드를 계속 점유하고 있어요."
 
 #, python-brace-format
-msgid "Another program uses port {port}. Bookmarks won't work until it's free."
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
 msgstr ""
 
 msgid "Anti-flicker"
@@ -668,6 +668,9 @@ msgstr "전신"
 
 msgid "Bokeh"
 msgstr "보케"
+
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "강한 색상이나 피부 톤보다 칙칙한 색상을 더 살려줘요."
@@ -7249,9 +7252,6 @@ msgstr "수평계는 외장 카메라가 아닌 휴대폰 자체 카메라에서
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
-
-msgid "The link stays the same and you can bookmark it to connect again without scanning. Anyone who has it can send video to this computer."
-msgstr ""
 
 msgid "The microphone stopped."
 msgstr ""

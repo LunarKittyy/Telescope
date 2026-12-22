@@ -782,8 +782,8 @@ fn a_taken_port_is_said_and_taken_back_later() {
     r.select(SOURCE_ID);
     let card = r.card();
     assert!(card["link-problem"].as_str().unwrap().contains("port 7481"), "{}", card["link-problem"]);
-    assert_eq!(card["ip-short"], "192.168.1.20:41234", "the code works now");
-    assert_eq!(card["link-short"], "studio.local:7481", "a bookmark names the port that stays");
+    assert_eq!(card["ip-short"], "192.168.1.20:41234");
+    assert_eq!(card["link-short"], "studio.local:41234", "every link on the card opens now");
     assert!(r.host.timers.iter().any(|t| t == TIMER_WATCH));
     r.plugin.hear(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() });
     assert_eq!(r.server().reclaimed.load(Ordering::SeqCst), 1);

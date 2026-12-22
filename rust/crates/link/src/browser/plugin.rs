@@ -677,15 +677,13 @@ impl BrowserCameraPlugin {
 
     /// The link the code and the IP address row's copy use.
     fn address_link(&mut self) -> String {
-        let port = self.server.as_ref().map_or(0, |s| s.port());
-        let address = self.address.clone();
+        let (address, port) = (self.address.clone(), self.port());
         self.link(&address, port)
     }
 
-    /// The port bookmarked links name: the one asked for, even while another program holds it.
-    fn bookmark_port(&self) -> u16 {
-        let wanted = self.server.as_ref().and_then(|s| s.stats()).map_or(0, |s| s.wanted_port);
-        if wanted == 0 { self.server.as_ref().map_or(0, |s| s.port()) } else { wanted }
+    /// The one it listens on now: a link copied from the card opens, also while another program holds the usual port.
+    fn port(&self) -> u16 {
+        self.server.as_ref().map_or(0, |s| s.port())
     }
 
     /// The link to bookmark, with the computer's name in it; "" without a name or while another machine holds it.
@@ -693,7 +691,7 @@ impl BrowserCameraPlugin {
         if self.names.taken() {
             return String::new();
         }
-        let (name, port) = (self.names.local().unwrap_or_default(), self.bookmark_port());
+        let (name, port) = (self.names.local().unwrap_or_default(), self.port());
         self.link(&name, port)
     }
 
@@ -704,7 +702,7 @@ impl BrowserCameraPlugin {
 
     /// The one with the Tailscale name, which works away from home.
     fn away_link(&mut self) -> String {
-        let (name, port) = (self.names.tailscale().unwrap_or_default(), self.bookmark_port());
+        let (name, port) = (self.names.tailscale().unwrap_or_default(), self.port());
         self.link(&name, port)
     }
 
@@ -753,7 +751,7 @@ impl BrowserCameraPlugin {
         let stats = server.and_then(|s| s.stats());
         let hint = waiting_hint(stats.as_deref(), !connected.is_empty(), self.candidates.len() > 1, Instant::now());
         let link_problem = match stats.as_deref().filter(|s| s.fell_back) {
-            Some(stats) => tr("Another program uses port {port}. Bookmarks won't work until it's free.").field("port", stats.wanted_port.to_string()),
+            Some(stats) => tr("Another program uses port {port}. Bookmarks from before won't work until it's free.").field("port", stats.wanted_port.to_string()),
             None if self.names.taken() => tr("Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."),
             None => String::new(),
         };
