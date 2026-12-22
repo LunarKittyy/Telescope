@@ -9,6 +9,7 @@ README.md says what it needs and what it checks."""
 
 import argparse
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -53,8 +54,8 @@ def main() -> int:
             code.interact(banner="", local={"rig": session, "phone": session.phone, "desktop": session.desktop, "lab": session.lab, "camera": session.camera})
             return 0
         return session.run(args.scenarios or list(scenarios()), args.times)
-    except lab.Trouble as e:
-        print(f"The lab couldn't start: {e}\nLogs are in {out}")
+    except (lab.Trouble, OSError, subprocess.SubprocessError) as e:
+        print(f"The run stopped: {e}\nLogs are in {out}")
         return 2
     finally:
         session.close()

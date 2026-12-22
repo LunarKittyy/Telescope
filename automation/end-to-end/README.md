@@ -26,7 +26,7 @@ Linux with `/dev/kvm` and unprivileged user namespaces, 5 GB of free memory, and
 - `phone.py` starts the emulator. Its Wi-Fi is that network and both apps find each other on it like on a home network. Its back camera plays a video that `picture.py` draws. It reads and taps the screen through `uiautomator`.
 - `desktop.py` presses buttons and reads texts through accessibility, like a screen reader, and uses `--action` for the rest.
 - `picture.py` finds the code in the pictures at the other end. It gives the frame's number, how the picture is turned, how far it's zoomed and its colours.
-- `camera_file.c` replaces v4l2loopback and needs no driver. To go through a real one, give a spare device with `--camera /dev/video20`. That has to be added once as root (`v4l2loopback-ctl add -n "End to end" -x 1 /dev/video20`). The rig won't start while something uses the device and stops if a Telescope outside it starts.
+- `camera_file.c` replaces v4l2loopback and needs no driver. To go through a real one, give a spare device with `--camera /dev/video20`. That has to be added once as root (`v4l2loopback-ctl add -n "End to end" -x 1 /dev/video20`). The rig won't start while something uses the device and stops if another program opens it.
 
 ## Adding a scenario
 

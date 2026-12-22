@@ -79,16 +79,15 @@ def end_with_parent() -> None:
 
 
 def others_using(device: str, own: int = 0) -> str:
-    """Programs outside this run that have device open, or a real Telescope that started."""
+    """Programs outside this run that have device open, which a running Telescope always does with its own."""
     names = []
     rdev = os.stat(device).st_rdev
     for folder in Path("/proc").iterdir():
         if not folder.name.isdigit() or own and _descends(int(folder.name), own):
             continue
         try:
-            name = (folder / "comm").read_text().strip()
-            if name.startswith("telescope") or any(os.stat(fd).st_rdev == rdev for fd in (folder / "fd").iterdir()):
-                names.append(name)
+            if any(os.stat(fd).st_rdev == rdev for fd in (folder / "fd").iterdir()):
+                names.append((folder / "comm").read_text().strip())
         except OSError:
             continue
     return ", ".join(sorted(set(names)))
