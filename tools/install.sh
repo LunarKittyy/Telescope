@@ -85,12 +85,16 @@ stop_running() {
 # Remove the files the app's setup wrote under /etc, with the same route it uses: pkexec, then sudo, else say what to run
 remove_system_files() {
     local files=() f
-    for f in /etc/modprobe.d/99-telescope-v4l2loopback.conf /etc/modules-load.d/99-telescope-v4l2loopback.conf /etc/udev/rules.d/70-telescope-aoa.rules; do
+    for f in /etc/modprobe.d/99-telescope-v4l2loopback.conf /etc/modules-load.d/99-telescope-v4l2loopback.conf /etc/dracut.conf.d/99-telescope-v4l2loopback.conf /etc/udev/rules.d/70-telescope-aoa.rules; do
         [ -e "$f" ] && files+=("$f")
     done
     [ ${#files[@]} -eq 0 ] && return
 
     local script="rm -f ${files[*]}; if command -v udevadm >/dev/null 2>&1; then udevadm control --reload-rules; fi"
+    # An initramfs built with the camera's files (Telescope up to 5.4.0) would go on loading it, so build it again like the app does
+    if [ -d /etc/dracut.conf.d ] && [[ ${files[*]} == *v4l2loopback* ]]; then
+        script="$script; systemd-run --collect --no-block sh -c \"lsinitrd | grep -q v4l2loopback.ko && flock /run/telescope-initramfs dracut --force\" >/dev/null 2>&1 || true"
+    fi
     if command -v pkexec >/dev/null 2>&1 && pkexec sh -c "$script"; then
         return
     elif command -v sudo >/dev/null 2>&1 && { [ -t 0 ] && sudo sh -c "$script" || sudo -n sh -c "$script" 2>/dev/null; }; then
