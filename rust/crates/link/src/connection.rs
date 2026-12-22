@@ -2404,7 +2404,7 @@ mod tests {
         add(&mut c, "id-a");
         c.set_config(&c.get_config(), |_| false); // "udp": false, as every file has it
         streaming_over(&mut c, usb(), h264());
-        let mut opens = |c: &mut Connection, format| c.adopt_stream_route(&wifi(), Some("id-a"), format).unwrap().ends_with("/v1/video.udp");
+        let opens = |c: &mut Connection, format| c.adopt_stream_route(&wifi(), Some("id-a"), format).unwrap().ends_with("/v1/video.udp");
         let fixed = StreamFormat { fixed: true, ..h264() };
         assert!(!opens(&mut c, h264()), "a phone whose Auto stays put");
         c.apply_resolution(Resolution { udp_dynamic: true, udp_auto: true, ..ready(wifi()) });

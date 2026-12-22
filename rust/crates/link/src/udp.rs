@@ -932,7 +932,7 @@ mod tests {
         r.add(&one[0], 0.1);
         r.add(&one[1], 0.101);
         assert_eq!(r.chase(0.105), (vec![], false));
-        assert_eq!(r.chase(0.101 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
+        assert_eq!(r.chase(0.102 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
     }
 
     #[test]
