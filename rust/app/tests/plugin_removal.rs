@@ -43,7 +43,7 @@ impl Link for NoLink {
     }
 }
 
-struct OneCamera;
+pub struct OneCamera;
 
 impl Outputs for OneCamera {
     fn slots(&self) -> Vec<Slot> {
@@ -143,6 +143,14 @@ impl telescope_link::connection::Tunnels for NoTunnels {
     fn release(&self, _serial: &str, _remote_port: u16) {}
 }
 
+struct NoSenders;
+
+impl telescope_outputs::spout_send::Backend for NoSenders {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("no picture sharing in tests".into())
+    }
+}
+
 struct NoAutostart;
 
 impl telescope_core::system::Autostart for NoAutostart {
@@ -207,11 +215,11 @@ thread_local! {
 
 /// Every built-in plugin there is.
 fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
-    every_plugin_on(bus, Arc::new(OneCamera))
+    every_plugin_on(bus, Arc::new(OneCamera), Arc::new(NoLink))
 }
 
-fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -> Vec<Box<dyn Plugin>> {
-    let link: Arc<dyn Link> = Arc::new(NoLink);
+/// Every built-in plugin as main.rs lists them, with these virtual cameras and this link to phones.
+pub fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>, link: Arc<dyn Link>) -> Vec<Box<dyn Plugin>> {
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
@@ -229,7 +237,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
         Box::new(scrcpy),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
-        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
+        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(Some(Arc::new(NoSenders)))),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
         Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
         Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -372,7 +380,7 @@ fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) ->
         cfg["plugins"] = serde_json::json!({"on": ORDER}); // the optional ones start out off
     }));
     let w = window::build(file, move |bus| {
-        let mut plugins = every_plugin_on(bus, outputs);
+        let mut plugins = every_plugin_on(bus, outputs, Arc::new(NoLink));
         plugins.retain(|p| Some(p.info().name) != left_out);
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)

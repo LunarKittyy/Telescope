@@ -59,21 +59,42 @@ fn share(r: &Rig) -> Vec<String> {
     r.w.state.borrow().plugin_config("spout_send").unwrap()["streams"].as_object().unwrap().keys().cloned().collect()
 }
 
-/// Connection names only a plugin's source in SourceSelected, so a phone has to be found another way.
-#[test]
-fn the_card_is_there_for_the_picked_phone() {
+/// The real Connection with two saved phones, the first picked, and Spout send (under the ids the rig's link has).
+fn two_phones(name: &str) -> Rig {
     let phone = |id: &str| json!({"id": id, "name": id, "token": "t", "ips": ["10.0.0.5"], "cert_sha256": "ab".repeat(32)});
     let seed = json!({"plugins": {"on": ["spout_send"]},
-                      "plugin_configs": {"connection": {"phones": [phone("id-a"), phone("id-b")], "selected_phone": "id-a"}}});
-    let r = Rig::seeded("spout-send-card-phone", seed, |link, _| {
+                      "plugin_configs": {"connection": {"phones": [phone("pixel"), phone("oneplus")], "selected_phone": "pixel"}}});
+    let r = Rig::seeded(name, seed, |link, _| {
         vec![Box::new(ConnectionPlugin::new(link.clone(), Shared::new(Arc::new(NoForwards)))) as Box<dyn Plugin>, Box::new(SpoutSendPlugin::new(None))]
     });
     r.pump();
+    r
+}
+
+/// Connection names only a plugin's source in SourceSelected, so a phone has to be found another way.
+#[test]
+fn the_card_is_there_for_the_picked_phone() {
+    let r = two_phones("spout-send-card-phone");
     assert!(r.w.card_shown("spout_send"), "the saved phone is picked at start");
-    assert_eq!(share(&r), ["id-a"]);
+    assert_eq!(share(&r), ["pixel"]);
     ui(&r, "connection", "header", "picked", vec![json!(1)]);
-    assert_eq!(share(&r), ["id-a", "id-b"], "the card is for the phone picked now");
+    assert_eq!(share(&r), ["oneplus", "pixel"], "the card is for the phone picked now");
     r.start();
     r.pump();
     assert!(r.w.card_shown("spout_send"));
+}
+
+/// Picking another phone mid-stream stops the old stream first, so the window still says the old phone when Connection announces the new one.
+#[test]
+fn the_card_follows_a_phone_picked_while_the_other_streams() {
+    let r = two_phones("spout-send-card-mid-stream");
+    r.start();
+    r.pump();
+    let made = r.workers_made();
+    r.pick("oneplus"); // the real link reads Connection's pick
+    ui(&r, "connection", "header", "picked", vec![json!(1)]);
+    r.until("the new phone's stream", |r| r.workers_made() > made);
+    r.pump();
+    assert_eq!(r.w.state.borrow().selected.as_deref(), Some("oneplus"));
+    assert_eq!(share(&r), ["oneplus"]);
 }

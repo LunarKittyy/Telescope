@@ -393,6 +393,8 @@ impl Plugin for SpoutSendPlugin {
                 let source = if source_id.is_empty() { host.focused_source_id().unwrap_or_default() } else { source_id.clone() };
                 self.follow(host, &source);
             }
+            // A phone picked while another streams is announced before the old stream has stopped, so the window names the old one until this
+            Event::DeviceChanged { source_id } => self.follow(host, source_id),
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             _ => {}
         }
