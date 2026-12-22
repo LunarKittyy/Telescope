@@ -132,10 +132,12 @@ pub fn status_text(active: bool, problem: &str, optional: bool, state: &str, pac
             tr("Downloading…")
         };
         (text, false)
+    } else if state == MISSING && !pack.available {
+        (if optional { String::new() } else { tr("This doesn't work on this computer's processor.") }, false)
     } else if state == MISSING && optional {
-        (tr("Cleaner edges with a one-time download (about {mb} MB).").field("mb", &mb), pack.available)
+        (tr("Cleaner edges with a one-time download (about {mb} MB).").field("mb", &mb), true)
     } else if state == MISSING {
-        (tr("One-time download required (about {mb} MB).").field("mb", &mb), pack.available)
+        (tr("One-time download required (about {mb} MB).").field("mb", &mb), true)
     } else if optional {
         (String::new(), false)
     } else if state == FAILED {
@@ -301,6 +303,9 @@ mod tests {
         assert_eq!(status_text(true, "", true, FAILED, &pack).0, "");
         assert_eq!(status_text(true, "", false, LOADING, &pack).0, "Getting ready…");
         assert_eq!(status_text(true, "", false, READY, &pack).0, "");
+        let none = VisionPack { available: false, ..pack.clone() };
+        assert_eq!(status_text(true, "", false, MISSING, &none), ("This doesn't work on this computer's processor.".into(), false));
+        assert_eq!(status_text(true, "", true, MISSING, &none), (String::new(), false));
         let going = VisionPack { downloading: true, done: 50, size: 100, ..pack };
         assert_eq!(status_text(true, "", false, MISSING, &going).0, "Downloading… 50%");
     }

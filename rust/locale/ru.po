@@ -3958,6 +3958,9 @@ msgstr "Требуется однократная загрузка (около {
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Требуется однократная загрузка (около {mb} МБ). До ее завершения используется обычное вырезание."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Только телефон может выключить камеру и продолжать транслировать звук с микрофона."
 
@@ -7668,6 +7671,9 @@ msgstr "Это графическое окружение не поддержив
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Это графическое окружение не поддерживает глобальные горячие клавиши для приложений."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "В этом файле нет adb.exe."

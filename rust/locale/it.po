@@ -3949,6 +3949,9 @@ msgstr "Download una tantum richiesto (circa {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "È necessario un download una tantum (circa {mb} MB). Fino ad allora verrà usato il ritaglio normale."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Solo un telefono può disattivare la fotocamera e continuare a trasmettere il microfono."
 
@@ -7650,6 +7653,9 @@ msgstr "Questo ambiente desktop non supporta le scorciatoie globali per le app (
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Questo ambiente desktop non supporta le scorciatoie globali per le app."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Questo file non contiene adb.exe."

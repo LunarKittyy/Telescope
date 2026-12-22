@@ -3940,6 +3940,9 @@ msgstr "初回のみダウンロードが必要です（約{mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
 
@@ -7632,6 +7635,9 @@ msgstr "このデスクトップ環境はアプリへのグローバル ショ�
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "このデスクトップ環境はアプリへのグローバル ショートカットを提供していません。"
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"

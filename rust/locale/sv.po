@@ -3948,6 +3948,9 @@ msgstr "Engångsnedladdning krävs (cirka {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Engångsnedladdning krävs (cirka {mb} MB). Tills dess används den vanliga utklippningen."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrofonen."
 
@@ -7649,6 +7652,9 @@ msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appa
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appar."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Den här filen innehåller inte adb.exe."

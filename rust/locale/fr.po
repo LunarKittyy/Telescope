@@ -3949,6 +3949,9 @@ msgstr "Téléchargement unique requis (environ {mb} Mo)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Téléchargement unique requis (environ {mb} Mo). En attendant, le détourage standard est utilisé."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Seul un téléphone peut désactiver sa caméra tout en continuant de diffuser son micro."
 
@@ -7650,6 +7653,9 @@ msgstr "Cet environnement de bureau ne propose pas de raccourcis globaux pour le
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Cet environnement de bureau ne propose pas de raccourcis globaux pour les applications."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Ce fichier ne contient pas adb.exe."

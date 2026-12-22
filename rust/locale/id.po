@@ -3940,6 +3940,9 @@ msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB). Sampai saat itu, potongan normal tetap digunakan."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikrofonnya."
 
@@ -7632,6 +7635,9 @@ msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi 
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "File ini tidak berisi adb.exe."

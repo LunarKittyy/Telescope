@@ -3949,6 +3949,9 @@ msgstr "Einmaliger Download erforderlich (ca. {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Einmaliger Download erforderlich (ca. {mb} MB). Bis dahin wird die normale Freistellung verwendet."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Nur ein Smartphone kann seine Kamera ausschalten und das Mikrofon weiter streamen."
 
@@ -7650,6 +7653,9 @@ msgstr "Diese Desktop-Umgebung bietet Apps keine globalen Tastenkombinationen ({
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Diese Desktop-Umgebung bietet Apps keine globalen Tastenkombinationen."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Diese Datei enthält keine adb.exe."

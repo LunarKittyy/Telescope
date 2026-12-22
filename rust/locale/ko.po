@@ -3940,6 +3940,9 @@ msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB). 완료될 때까지는 일반 인물 분리를 사용해요."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수 있어요."
 
@@ -7632,6 +7635,9 @@ msgstr "이 데스크톱 환경에서는 앱에 전역 단축키를 제공하지
 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "이 데스크톱 환경에서는 앱에 전역 단축키를 제공하지 않아요."
+
+msgid "This doesn't work on this computer's processor."
+msgstr ""
 
 msgid "This file doesn't contain adb.exe."
 msgstr "이 파일에 adb.exe가 포함되어 있지 않아요."
