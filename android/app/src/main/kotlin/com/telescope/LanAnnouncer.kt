@@ -20,7 +20,7 @@ class LanAnnouncer(private val context: Context) {
             serviceName = LanAnnouncer.serviceName(PairedComputers.phoneName(context))
             serviceType = SERVICE_TYPE
             setPort(port)
-            setAttribute("id", PairedComputers.phoneId(context))
+            setAttribute(TXT_ID, PairedComputers.phoneId(context))
         }
         val l = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {}
@@ -54,6 +54,7 @@ class LanAnnouncer(private val context: Context) {
 
     companion object {
         const val SERVICE_TYPE = "_telescope._tcp"
+        const val TXT_ID = "id"
         private const val TAG = "LanAnnouncer"
         private const val MAX_NAME_BYTES = 63  // one DNS label; Android 13 and older refuse a longer name outright
 

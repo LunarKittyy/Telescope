@@ -5,7 +5,11 @@ Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/vide
 
 ## `GET /v1/state`
 
-A short example is below. [`state.json`](../state.json) has every field and both apps' tests check it (`StateExampleTest.kt` that the phone still sends it, `state_example.rs` that the desktop still reads it). A field renamed on one side fails a test instead of quietly breaking a control. After changing `V1State`, run the phone's tests with `UPDATE_STATE_EXAMPLE=1` to rewrite it.
+[`state.json`](../state.json) has every field and both apps' tests check it (`StateExampleTest.kt` that the phone still sends it, `state_example.rs` that the desktop still reads it). A field renamed on one side fails a test instead of quietly breaking a control. After changing `V1State`, run the phone's tests with `UPDATE_STATE_EXAMPLE=1` to rewrite it.
+
+The same goes for [`pairing.json`](../pairing.json) (offer, hello, ports and versions), [`accessory.json`](../accessory.json) (the USB cable link's names and frames) and [`udp.json`](../udp.json) (the UDP video's reports and fragments). Change one side of those and a test fails on that side until the file and the other side follow.
+
+A short example of the state:
 
 ```json
 {

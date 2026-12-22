@@ -1,0 +1,16 @@
+{
+  "about": "Pairing and discovery as both apps speak them. PairingFixtureTest.kt and the desktop's pairing.rs and session_client.rs check it.",
+  "pairing_protocol": 4,
+  "session_protocol": 3,
+  "pairing_port": 7479,
+  "session_port": 7480,
+  "old_pairing_port": 8765,
+  "old_session_port": 8766,
+  "mdns": {"service": "_telescope._tcp", "id_key": "id"},
+  "offer": {
+    "version": 4, "port": 8765, "pairing_port": 7479,
+    "candidates": [{"ip": "192.168.1.5", "interface": "eth0", "kind": "lan"}, {"ip": "100.64.0.2", "interface": "tailscale0", "kind": "tailscale"}],
+    "nonce": "nonce-1", "token": "token-1", "computer_id": "pc-1", "computer_name": "Desk"
+  },
+  "hello": {"protocol": 3, "phoneId": "phone-1", "phoneName": "Phone", "appVersion": "5.4.1", "build": 60, "presence": 1, "accessory": 1, "accessoryPairing": true}
+}

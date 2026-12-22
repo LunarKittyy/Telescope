@@ -1,0 +1,19 @@
+{
+  "about": "The USB cable link as both apps speak it (docs/development/protocol.md). AccessoryFixtureTest.kt and the desktop's aoa module check it.",
+  "manufacturer": "Telescope",
+  "model": "Telescope",
+  "dev_model": "TelescopeDev",
+  "version": "1",
+  "pair_description": "pairing with a computer",
+  "batch": 16384,
+  "header": 8,
+  "frames": [
+    {"name": "ping", "kind": 1, "stream": 0, "payload": "0102030405060708", "bytes": "a5010000080000000102030405060708"},
+    {"name": "pong", "kind": 2, "stream": 0, "payload": "0102030405060708", "bytes": "a5020000080000000102030405060708"},
+    {"name": "open", "kind": 9, "stream": 258, "payload": "901f", "bytes": "a509020102000000901f"},
+    {"name": "data", "kind": 10, "stream": 258, "payload": "68656c6c6f", "bytes": "a50a02010500000068656c6c6f"},
+    {"name": "close", "kind": 11, "stream": 258, "payload": "", "bytes": "a50b020100000000"},
+    {"name": "reset", "kind": 14, "stream": 0, "payload": "", "bytes": "a50e000000000000"},
+    {"name": "release", "kind": 15, "stream": 0, "payload": "", "bytes": "a50f000000000000"}
+  ]
+}

@@ -898,4 +898,29 @@ mod tests {
         let usb = PairingResult { source_ip: "127.0.0.1".into(), ..result };
         assert_eq!(usb.phone().active_ip, None);
     }
+
+    // docs/pairing.json is also read by the phone's PairingFixtureTest.kt
+    #[test]
+    fn the_offer_ports_and_names_are_the_shared_ones() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../docs/pairing.json")).unwrap();
+        for (name, ours) in [("pairing_protocol", u64::from(PAIRING_PROTOCOL_VERSION)), ("pairing_port", PAIRING_PORT.into()),
+                             ("old_pairing_port", OLD_PAIRING_PORT.into()), ("session_port", crate::session_client::PING_PORT.into()),
+                             ("old_session_port", crate::session_client::OLD_PING_PORT.into()),
+                             ("session_protocol", crate::session_client::SESSION_PROTOCOL as u64)] {
+            assert_eq!(fixture[name].as_u64(), Some(ours), "{name}");
+        }
+        assert_eq!(format!("{}.local.", fixture["mdns"]["service"].as_str().unwrap()), crate::discovery::SERVICE_TYPE);
+        assert_eq!(fixture["mdns"]["id_key"], crate::discovery::TXT_ID);
+
+        let candidates = vec![PairingAddress { ip: "192.168.1.5".into(), interface: "eth0".into(), kind: "lan" },
+                              PairingAddress { ip: "100.64.0.2".into(), interface: "tailscale0".into(), kind: "tailscale" }];
+        let server = PairingServer::start_on(0, "pc-1", "Desk", Some(candidates), Limits::default(), |_| {}).unwrap();
+        let mut sent: Value = serde_json::from_str(&server.offer.payload).unwrap();
+        // What changes per offer, and the ports a test server doesn't listen on
+        for key in ["nonce", "token", "port", "pairing_port"] {
+            assert!(!sent[key].is_null(), "{key}");
+            sent[key] = fixture["offer"][key].clone();
+        }
+        assert_eq!(sent, fixture["offer"]);
+    }
 }
