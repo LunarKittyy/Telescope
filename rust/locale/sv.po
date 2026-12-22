@@ -7657,6 +7657,9 @@ msgstr "Den här kameran kan inte ställa in {what} för ett foto."
 msgid "This camera can't take that kind of photo."
 msgstr "Den här kameran kan inte ta den typen av foto."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Den här kamerans mikrofon går inte genom Telescope. Välj den i stället som mikrofon i appen som använder kameran."
 
@@ -8896,6 +8899,9 @@ msgstr "Zoom utöver telefonens eget intervall beskärs på den här datorn."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Zooma in på telefonen som ser den bredare vyn (den högra över 100 %, den vänstra under den) så att båda visar samma sak."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Zooma, panorera, vänd, rotera och sträck ut bilden."

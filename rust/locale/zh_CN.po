@@ -7640,6 +7640,9 @@ msgstr "此相机无法为单张照片设置 {what}。"
 msgid "This camera can't take that kind of photo."
 msgstr "此相机无法拍摄此类照片。"
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "此相机的麦克风不经过 Telescope。请直接在使用此相机的应用中选择此麦克风。"
 
@@ -8878,6 +8881,9 @@ msgstr "超出手机自身范围的缩放将在这台电脑上裁剪实现。"
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "对视野更广的手机放大画面（右侧大于 100%，左侧小于 100%），使两者显示相同的画面内容。"
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "缩放、平移、翻转、旋转和拉伸画面。"

@@ -130,16 +130,16 @@ impl Adb {
     pub fn start(&self, serial: &str, local: &Path, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let mut all = vec!["audio=false".to_string(), "video_source=camera".into()];
         all.extend_from_slice(options);
-        self.launch(serial, local, CAMERA_FILE, &all, open)
+        self.launch(serial, local, CAMERA_FILE, true, &all, open)
     }
 
     /// Starts a server that sends the phone's microphone, uncompressed, and nothing else.
     pub fn start_mic(&self, serial: &str, local: &Path, open: &OpenStop) -> Result<Server, String> {
         let options = ["video=false", "audio=true", "audio_source=mic", "audio_codec=raw"].map(String::from);
-        self.launch(serial, local, MIC_FILE, &options, open)
+        self.launch(serial, local, MIC_FILE, false, &options, open)
     }
 
-    fn launch(&self, serial: &str, local: &Path, remote: &str, options: &[String], open: &OpenStop) -> Result<Server, String> {
+    fn launch(&self, serial: &str, local: &Path, remote: &str, control: bool, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let scid = session_id();
         self.push(serial, local, remote, open)?;
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
@@ -149,7 +149,7 @@ impl Adb {
         forwards::made(serial, false, &listen, &target);
         self.run(Some(serial), &["forward", &listen, &target], SHORT_TIME, open)?;
         let mut args = server_args(remote);
-        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "control=false".into()]);
+        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), format!("control={control}")]);
         args.extend_from_slice(options);
         let mut words = vec!["shell"];
         words.extend(args.iter().map(String::as_str));

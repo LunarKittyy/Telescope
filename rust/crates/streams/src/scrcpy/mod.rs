@@ -2,13 +2,15 @@
 //!
 //! One source in the source picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
 //! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
-//! There are no live camera controls: what's picked applies by starting the camera again.
+//! The camera's torch and zoom work while it streams, through the server's control messages (control.rs). Everything else that's picked
+//! applies by starting the camera again.
 //!
 //! The phone's microphone goes to the Microphone plugin through [`ScrcpyPlugin::mics`], from a second server that sends only
 //! sound and runs only while the mic is on. The phone isn't recorded the rest of the time and the mic switches on and off
 //! without restarting the camera.
 
 mod adb;
+mod control;
 mod feed;
 pub mod protocol;
 
@@ -28,7 +30,7 @@ use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
+use telescope_core::source::{CameraControls, ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
 use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
@@ -350,6 +352,8 @@ struct Shared {
     pairing: AtomicBool,
     /// Held while a microphone's server starts, with why the last one didn't ("" after one that did).
     mic: Mutex<String>,
+    /// Where the camera's torch and zoom are.
+    live: control::Live,
 }
 
 impl Shared {
@@ -501,13 +505,18 @@ impl Shared {
                     let name = state.name_of(&serial);
                     state.phones.entry(serial.clone()).or_default().name = name;
                 }
-                (server_options(&state.plan(), held), chosen)
+                let plan = state.plan();
+                // Another camera than the last starts with its torch off and no zoom. The same one keeps both
+                self.live.for_camera(plan.camera.as_deref());
+                let mut options = server_options(&plan, held);
+                options.extend(self.live.start_options());
+                (options, chosen)
             };
             if chosen {
                 self.post(P_CHOSEN);
             }
             let server = self.adb.start(&serial, &adb::server_file(&self.folder)?, &options, open)?;
-            feed::ScrcpyFeed::open(server, open)
+            feed::ScrcpyFeed::open(server, open, &self.live)
         });
         started.map_err(|error| {
             // A wireless link can die without adb noticing and still list as connected. The next try connects afresh
@@ -516,6 +525,15 @@ impl Shared {
             }
             Trouble::from_server(error)
         })
+    }
+
+    /// What the Camera card can change on the camera that streams or will.
+    fn controls(&self) -> CameraControls {
+        let state = self.state();
+        let plan = state.plan();
+        let camera = camera_for(state.picked().camera.as_deref().unwrap_or("back"), state.known_cameras());
+        let (torch, zoom) = self.live.state();
+        control::offered(camera, plan.facing, torch, zoom)
     }
 
     /// The picked phone's microphone, or what to say on the Microphone card.
@@ -579,6 +597,39 @@ impl SourceAudio for Mics {
     }
 }
 
+/// The Camera card's orders to the camera: the torch and the zoom. Anything else it has no use for.
+struct ScrcpyControl(Arc<Shared>);
+
+impl ControlClient for ScrcpyControl {
+    fn send(&self, body: &Value) -> Result<(), String> {
+        let live = &self.0.live;
+        match body.get("action").and_then(Value::as_str) {
+            Some("torch") => {
+                let on = match body.get("value") {
+                    Some(Value::String(text)) => text == "1",
+                    Some(value) => value.as_bool().unwrap_or(false) || value.as_i64() == Some(1),
+                    None => return Ok(()),
+                };
+                live.set_torch(on)
+            }
+            Some("camera_zoom") => {
+                let Some(step) = body.get("step").and_then(Value::as_i64).and_then(|s| i32::try_from(s).ok()) else { return Ok(()) };
+                let Some(zoom) = self.0.controls().zoom else { return Ok(()) };
+                live.set_zoom(step, (zoom.min, zoom.max), body.get("order").and_then(Value::as_u64))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn state(&self) -> Result<Value, String> {
+        Err("the camera has no state to ask for".into())
+    }
+
+    fn has_audio(&self) -> bool {
+        false
+    }
+}
+
 struct ScrcpySource(Arc<Shared>);
 
 impl StreamSource for ScrcpySource {
@@ -627,7 +678,7 @@ impl StreamSource for ScrcpySource {
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
+        Some(Box::new(ScrcpyControl(self.0.clone())))
     }
 
     fn fps(&self) -> u32 {
@@ -653,6 +704,8 @@ pub struct ScrcpyPlugin {
     shared: Arc<Shared>,
     picked_here: bool,
     stopped: bool,
+    /// What the Camera card was last told it can change.
+    announced: Option<CameraControls>,
     /// Ends the listing threads' adb commands at shutdown.
     background: OpenStop,
 }
@@ -660,8 +713,8 @@ pub struct ScrcpyPlugin {
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default() };
-        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default(), live: control::Live::default() };
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: None, background: OpenStop::default() }
     }
 
     /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
@@ -846,13 +899,19 @@ impl ScrcpyPlugin {
         })
     }
 
-    fn render(&self, host: &mut dyn Host) {
+    fn render(&mut self, host: &mut dyn Host) {
         let props = self.props(Self::streaming(host));
         host.set_ui_props("card", &props);
+        // The Camera card shows the torch and zoom of whatever the phone's camera can do
+        let controls = self.shared.controls();
+        if self.announced != Some(controls) {
+            self.announced = Some(controls);
+            host.emit(Event::SourceControls { source_id: SCRCPY_SOURCE.into(), controls: serde_json::to_value(controls).unwrap_or_default() });
+        }
     }
 
     /// Saves a change to what's picked for the current phone and starts its camera again if it's streaming.
-    fn change(&self, host: &mut dyn Host, change: impl FnOnce(&mut Picked)) {
+    fn change(&mut self, host: &mut dyn Host, change: impl FnOnce(&mut Picked)) {
         {
             let mut state = self.shared.state();
             let Some(serial) = state.serial() else { return };
@@ -982,6 +1041,9 @@ impl Plugin for ScrcpyPlugin {
                 if Self::streaming(host) {
                     host.clear_issue(Some(PLUGIN_NAME), None);
                     host.schedule(SCAN_MS, T_SCAN);
+                } else {
+                    // The torch and zoom are for this run only
+                    self.shared.live.for_camera(None);
                 }
                 self.render(host);
             }

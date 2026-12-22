@@ -210,6 +210,10 @@ If you've already ticked **Always allow from this computer** for USB debugging, 
 
 You choose the phone, camera, resolution and frame rate on the **Android through scrcpy** card. **Auto** takes 1920x1080 where the camera has it. The phone's mic works from the **Microphone** card while the camera is streaming. Mic only isn't available. You don't get zoom, exposure, focus, photos or the phone's warnings. Effects on the computer work. If the phone is unplugged, apps see the wait screen until it's back. If the Telescope app on that phone is already using the camera, this waits for it.
 
+{% <upcoming version="5.5.0"> %}
+The **Camera** card gets **Zoom** and a **Torch** switch for this source, with no picture restart. A camera without a flash shows **Zoom** only. Exposure and focus still aren't available.
+{% </upcoming> %}
+
 The picture is turned to match how you hold the phone when a stream starts. That needs the screen on. Otherwise turn it on the **Transforms** card, or stop and start after moving the phone.
 
 ## Spout send {#spout-send}

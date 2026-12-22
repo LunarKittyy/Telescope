@@ -7640,6 +7640,9 @@ msgstr "Camera này không đặt được {what} cho một ảnh."
 msgid "This camera can't take that kind of photo."
 msgstr "Camera này không thể chụp loại ảnh đó."
 
+msgid "This camera has no flash to use as a torch"
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Micrô của camera này không đi qua Telescope. Thay vào đó, hãy chọn micrô này trong ứng dụng đang dùng camera."
 
@@ -8878,6 +8881,9 @@ msgstr "Mức thu phóng vượt quá phạm vi của điện thoại sẽ đư�
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Phóng to trên điện thoại có góc nhìn rộng hơn (bên phải trên 100 %, bên trái dưới mức đó) để cả hai hiển thị cùng một nội dung."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Thu phóng, lia, lật, xoay và kéo giãn ảnh."
