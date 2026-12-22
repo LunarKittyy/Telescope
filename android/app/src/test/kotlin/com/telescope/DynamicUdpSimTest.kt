@@ -49,10 +49,10 @@ class DynamicUdpSimTest {
 
     private fun simulate(name: String, dynamic: Boolean, link: Link, seconds: Int, seed: Int = 1,
                          usage: (Long) -> Double = { 0.9 }, startBps: Int = auto, keyShare: Double = 5.0 / 30,
-                         linkPace: Boolean = true): Result {
+                         linkPace: Boolean = true, ceiling: Int = top, replyLateMs: (Long) -> Long = { 0 }): Result {
         val rnd = Random(seed)
         var now = 0L
-        val controller = if (dynamic) DynamicBitrate(startBps, top) else null
+        val controller = if (dynamic) DynamicBitrate(startBps, ceiling) else null
         var bitrate = controller?.bitrate ?: auto
         val udpLink = UdpLink()
         val piece = UdpWire.MAX_PAYLOAD
@@ -113,7 +113,7 @@ class DynamicUdpSimTest {
 
         fun toPhoneLater(action: () -> Unit) {
             val d = link.at(now)
-            if (rnd.nextDouble() >= d.loss) toPhone.addLast(now + d.delayMs * 2 to action)
+            if (rnd.nextDouble() >= d.loss) toPhone.addLast(now + d.delayMs * 2 + replyLateMs(now) to action)
         }
         fun resend(f: Int, idx: List<Int>) {
             val count = counts[f] ?: return
@@ -284,6 +284,14 @@ class DynamicUdpSimTest {
         assertTrue(dyn.frozenPct < 5 && fixed.frozenPct > 50, "frozen ${dyn.frozenPct} vs ${fixed.frozenPct}")
         assertTrue(dyn.gaveUpAt.count { it >= 5_000 } <= 1, "freezes while it finds the link, then at most once when a probe overshoots: ${dyn.gaveUpAt}")
         assertTrue(dyn.bitrates.drop(10).all { it in 2_800_000..5_200_000 }, "${dyn.bitrates.drop(10)}")
+    }
+
+    @Test
+    fun `late replies from the desktop aren't taken for a full link`() {
+        // Plenty of room for the video on Auto, but what the desktop sends back is 300 ms late for 2 s out of every 5
+        val r = simulate("Auto over UDP", true, { Path(40.0, 40.0) }, 60, ceiling = auto, replyLateMs = { if (it % 5_000 < 2_000) 300 else 0 })
+        println("\nReplies 300 ms late for 2 s of every 5\n  $r\n  " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
+        assertTrue(r.bitrates.all { it >= auto * 9 / 10 }, "${r.bitrates}")
     }
 
     @Test

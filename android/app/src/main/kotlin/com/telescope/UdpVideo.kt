@@ -132,6 +132,7 @@ class UdpLink {
     private var peakClockMs = 0L
     private var peakQueueMs = Long.MAX_VALUE  // the shortest a newly whole frame's trip took past the quickest, meanwhile
     private var tripFrame = -1
+    private var clockFrom: Long? = null  // the desktop's clock less this phone's, as of the first report
     private val peaks = ArrayDeque<DoubleArray>()  // (when, bps), falling: its first is the fastest lately
 
     /** Whether this desktop sends reports at all (an older one doesn't). */
@@ -184,8 +185,9 @@ class UdpLink {
 
     private fun trip(r: UdpReport, nowMs: Long) {
         val at = sentAt[r.frame] ?: return
-        val trip = nowMs - at - r.sinceMs
-        if (trip < 0) return
+        // By the desktop's clock, or a late report would look like a late frame; the clocks have no common zero, so only the difference to the quickest trip counts
+        if (clockFrom == null) clockFrom = r.clockMs - nowMs
+        val trip = (((r.clockMs - clockFrom!! - at) and U32).toInt() - r.sinceMs).toLong()
         while (trips.isNotEmpty() && trips.last()[1] >= trip) trips.removeLast()
         trips.addLast(longArrayOf(nowMs, trip))
         while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()
