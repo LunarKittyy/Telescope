@@ -87,10 +87,14 @@ impl Feed {
         let read = self.0.read.load(Ordering::SeqCst);
         let mut state = self.0.state();
         if read || state.frame.is_none() || state.kept.elapsed() >= IDLE {
-            state.frame = Some(frame.clone());
+            let old = state.frame.replace(frame.clone());
             state.fresh = true;
             state.kept = Instant::now();
             drop(state);
+            // The buffer goes back to the spares when this was its last holder
+            if let Some(old) = old {
+                old.recycle();
+            }
             if read {
                 self.0.wake.notify_one();
             }
@@ -194,7 +198,9 @@ fn run(slot: u32, label: &str, shared: &Arc<Shared>) {
         if retry_at.is_some_and(|at| Instant::now() < at) {
             continue;
         }
-        match source.turn(label, &device, &frame, fresh) {
+        let turned = source.turn(label, &device, &frame, fresh);
+        frame.recycle();
+        match turned {
             Ok(read) => {
                 shared.read.store(read, Ordering::SeqCst);
                 retry_at = None;
