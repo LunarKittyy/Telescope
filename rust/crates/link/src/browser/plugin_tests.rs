@@ -229,8 +229,13 @@ impl Rig {
 
     /// With this computer's addresses as given.
     fn on(addresses: &'static [&'static str], stats: impl Fn() -> ServerStats + Send + 'static, build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
+        Rig::of(move || addresses.iter().map(|a| a.to_string()).collect(), stats, build)
+    }
+
+    fn of(addresses: impl Fn() -> Vec<String> + Send + 'static, stats: impl Fn() -> ServerStats + Send + 'static,
+          build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
         let (maker, servers) = fake_servers(stats);
-        let mut plugin = build(BrowserCameraPlugin::new(maker, move || addresses.iter().map(|a| a.to_string()).collect()));
+        let mut plugin = build(BrowserCameraPlugin::new(maker, addresses));
         let mut host = TestHost::default();
         let poster: Arc<dyn Poster> = Arc::new(TestPoster(host.posted.clone()));
         plugin.setup_on(&mut host, Some(poster));
@@ -789,6 +794,23 @@ fn a_taken_port_is_said_and_taken_back_later() {
     assert_eq!(r.server().reclaimed.load(Ordering::SeqCst), 1);
     assert_eq!(*r.server().addresses.lock().unwrap(), ["192.168.1.20", "100.64.0.3"], "the certificate follows them");
     assert_eq!(r.host.timers.iter().filter(|t| *t == TIMER_WATCH).count(), 2, "and looks again after that");
+}
+
+#[test]
+fn a_picked_address_is_back_after_its_network_was_away() {
+    let addresses = Arc::new(Mutex::new(vec!["192.168.1.20".to_string(), "10.0.0.5".to_string()]));
+    let now = addresses.clone();
+    let mut r = Rig::of(move || now.lock().unwrap().clone(), plain_stats, |plugin| plugin);
+    r.select(SOURCE_ID);
+    r.plugin.ui(&mut r.host, "address-picked", &[json!(1)]);
+    let watch = Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() };
+    let wifi = addresses.lock().unwrap().remove(1);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://192.168.1.20:"), "the other one meanwhile");
+    assert_eq!(r.plugin.get_config()["address"], "10.0.0.5");
+    addresses.lock().unwrap().push(wifi);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://10.0.0.5:"));
 }
 
 #[test]
