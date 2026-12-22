@@ -11,8 +11,9 @@ const report = text => fetch('/', {method: 'POST', body: text});
   try {
     (await navigator.mediaDevices.getUserMedia({video: true})).getTracks().forEach(t => t.stop());
     const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    const camera = cameras.find(d => d.label.includes('Telescope'));
-    if (!camera) return report('FAIL no camera called Telescope, only: ' + cameras.map(d => d.label).join(', '));
+    const ours = cameras.filter(d => d.label.includes('Telescope'));
+    const camera = ours[0];
+    if (ours.length !== 1) return report('FAIL ' + ours.length + ' cameras called Telescope, of: ' + cameras.map(d => d.label).join(', '));
     v.srcObject = await navigator.mediaDevices.getUserMedia({video: {deviceId: {exact: camera.deviceId}}});
     await v.play();
     await new Promise(done => setTimeout(done, 3000));
