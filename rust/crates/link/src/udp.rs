@@ -869,10 +869,10 @@ mod tests {
             r.add(p, 0.0);
         }
         assert_eq!(r.take(), None);
-        assert_eq!(r.chase(100.0), (vec![], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S), (vec![(1, vec![1])], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S + 0.001), (vec![], false));
-        r.add(&one[1], 0.0);
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![1])], false));
+        assert_eq!(r.chase(NACK_AFTER_S + 0.001), (vec![], false));
+        r.add(&one[1], 0.01);
         assert_eq!(r.take(), Some((vec![b'P'; 30], 1)));
         assert_eq!(r.take(), Some((vec![b'Q'; 10], 1)));
     }
@@ -896,8 +896,7 @@ mod tests {
         }
         r.take();
         r.chase(0.0);
-        assert_eq!(r.chase(GIVE_UP_S), (vec![], true));
-        assert_eq!(r.dropped, 1);
+        assert_eq!(r.chase(GIVE_UP_S), (vec![(1, vec![])], true));
         for p in fragments(3, b"R", false, 10) {
             r.add(&p, 0.0);
         }
@@ -906,7 +905,48 @@ mod tests {
             r.add(&p, 0.0);
         }
         assert_eq!(r.take(), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.dropped, 1);
         assert_eq!(r.chase(1000.0), (vec![], false));
+    }
+
+    #[test]
+    fn pieces_that_come_after_giving_up_still_beat_the_keyframe() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
+            r.add(&p, 0.0);
+        }
+        r.take();
+        r.chase(0.0);
+        assert!(r.chase(GIVE_UP_S).1);
+        r.add(&fragments(1, b"P", false, 10)[0], 0.3);
+        assert_eq!((r.take(), r.take()), (Some((b"P".to_vec(), 1)), Some((b"Q".to_vec(), 1))));
+        assert_eq!((r.dropped, r.chase(0.31)), (0, (vec![], false)));
+    }
+
+    #[test]
+    fn the_end_of_the_newest_frame_is_asked_for_once_it_has_been_quiet() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        r.take();
+        let one = fragments(1, &[b'P'; 30], false, 10);
+        r.add(&one[0], 0.1);
+        r.add(&one[1], 0.101);
+        assert_eq!(r.chase(0.105), (vec![], false));
+        assert_eq!(r.chase(0.101 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
+    }
+
+    #[test]
+    fn asking_again_follows_how_long_answers_take() {
+        let mut trip = Trip::default();
+        assert_eq!(trip.again(), NACK_AGAIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.005, i as f64, i as f64);
+        }
+        assert_eq!(trip.again(), NACK_AGAIN_MIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.2, i as f64, i as f64);
+        }
+        assert!((0.2..NACK_AGAIN_MAX_S).contains(&trip.again()), "{}", trip.again());
     }
 
     #[test]
@@ -917,8 +957,8 @@ mod tests {
         for p in &pieces[..pieces.len() - 1] {
             r.add(p, 0.0);
         }
-        assert_eq!(r.chase(1.0), (vec![], false));
-        assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(0.02), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
         assert_eq!(r.take(), Some((data, 1)));
     }
@@ -1020,7 +1060,7 @@ mod tests {
             r.add(&piece, 0.0);
             r.chase(0.0);
             r.add(&piece, 0.0); // a duplicate isn't progress
-            assert_eq!(r.chase(GIVE_UP_S + 0.01), (vec![], true));
+            assert!(r.chase(GIVE_UP_S + 0.01).1);
         }
     }
 

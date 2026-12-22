@@ -79,8 +79,8 @@ pub use telescope_core::link::StreamFormat;
 pub fn stream_format(cfg: Option<&Value>, h264_available: bool) -> StreamFormat {
     let cfg = cfg.and_then(Value::as_object);
     let h264 = cfg.and_then(|c| c.get("format")).and_then(Value::as_str) == Some("h264") && h264_available;
-    let dynamic = cfg.and_then(|c| c.get("bitrate_mbps")).is_some_and(|b| b.as_f64() == Some(-1.0));
-    StreamFormat { h264, dynamic }
+    let bitrate = cfg.and_then(|c| c.get("bitrate_mbps")).and_then(Value::as_f64).unwrap_or(0.0);
+    StreamFormat { h264, dynamic: bitrate == -1.0, fixed: bitrate > 0.0 }
 }
 
 pub const VIDEO_MJPEG: &str = "/v1/video";
@@ -169,7 +169,10 @@ pub struct Connection {
     pub computer_name: String,
     pub route_pref: RoutePreference,
     /// Experimental H.264 over UDP on Wi-Fi.
+    /// UDP on Wi-Fi was switched on by hand: for every phone that has it, whatever its bitrate does.
     pub udp: bool,
+    /// It was switched off by hand. With neither, it's used where the phone keeps the video within what the link carries.
+    pub udp_off: bool,
     pub phones: Vec<PairedPhone>,
     /// The sources besides phones the person has added (the Browser camera to begin with, which they can remove).
     pub added_sources: Vec<String>,
@@ -193,6 +196,7 @@ pub struct Connection {
     unreachable_checks: u32,
     /// Phones that run Dynamic over UDP, from their last check.
     udp_dynamic: HashSet<String>,
+    udp_auto: HashSet<String>,
     /// The route each streaming phone's video comes over, and the USB forward it holds (None over Wi-Fi), by id.
     holds: HashMap<String, (Option<RouteSpec>, Option<String>)>,
     /// The video path each stream last opened, which says its format.
@@ -240,9 +244,9 @@ pub fn default_sources() -> Vec<String> {
 impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
-            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
+            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, udp_off: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
             source_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
-            resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
+            resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), udp_auto: HashSet::new(), holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
             switch_usb_visible: false, camera_error: None, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
@@ -317,6 +321,10 @@ impl Connection {
         });
         // Only what isn't the default, so a file that never touched Sources stays as the last release wrote it
         let map = out.as_object_mut().expect("an object");
+        if self.udp_off {
+            // "udp": false alone is what every file had while UDP was off unless asked for
+            map.insert("udp_off".into(), Value::Bool(true));
+        }
         if self.added_sources != default_sources() {
             map.insert("added_sources".into(), json!(self.added_sources));
         }
@@ -347,6 +355,7 @@ impl Connection {
         }
         self.route_pref = get("route").and_then(Value::as_str).and_then(RoutePreference::parse).unwrap_or_default();
         self.udp = get("udp") == Some(&Value::Bool(true));
+        self.udp_off = !self.udp && get("udp_off") == Some(&Value::Bool(true));
         self.phones = get("phones").and_then(Value::as_array).into_iter().flatten().filter_map(|raw| match phone_from_value(raw) {
             Ok(p) => Some(p),
             Err(_) => {
@@ -447,7 +456,9 @@ impl Connection {
         self.unreachable_checks = if res.status == PhoneStatus::Unreachable { self.unreachable_checks.saturating_add(1) } else { 0 };
         if res.status == PhoneStatus::Ready {
             if let Some(sel) = self.selected_id.clone() {
-                if res.udp_dynamic { self.udp_dynamic.insert(sel); } else { self.udp_dynamic.remove(&sel); }
+                for (has, phones) in [(res.udp_dynamic, &mut self.udp_dynamic), (res.udp_auto, &mut self.udp_auto)] {
+                    if has { phones.insert(sel.clone()); } else { phones.remove(&sel); }
+                }
             }
         }
         let mut save = false;
@@ -547,11 +558,12 @@ impl Connection {
         if format.h264 { VIDEO_H264 } else { VIDEO_MJPEG }
     }
 
-    /// The H.264 path over UDP where it applies: Wi-Fi and switched on. Dynamic only on a phone that runs it from this
-    /// desktop's reports; an older one measures its TCP queue, so Dynamic stays on TCP there.
+    /// The H.264 path over UDP where it applies: Wi-Fi, and not switched off. Left alone, only where the phone keeps the bitrate within what the
+    /// link carries, since UDP loses what doesn't fit. Dynamic only on a phone that runs it from this desktop's reports; an older one measures its TCP queue.
     pub fn path_for(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat) -> String {
-        let dynamic_ok = !format.dynamic || pid.is_some_and(|p| self.udp_dynamic.contains(p));
-        if path == VIDEO_H264 && !is_usb(route) && self.udp && dynamic_ok {
+        let phone = |has: &HashSet<String>| pid.is_some_and(|p| has.contains(p));
+        let udp = if self.udp { !format.dynamic || phone(&self.udp_dynamic) } else { !self.udp_off && !format.fixed && phone(&self.udp_auto) };
+        if path == VIDEO_H264 && !is_usb(route) && udp {
             return VIDEO_UDP.to_string();
         }
         path.to_string()
@@ -1347,7 +1359,7 @@ mod tests {
     }
 
     fn h264() -> StreamFormat {
-        StreamFormat { h264: true, dynamic: false }
+        StreamFormat { h264: true, dynamic: false, fixed: false }
     }
 
     #[test]
@@ -2377,7 +2389,7 @@ mod tests {
         c.set_hold("id-a", Some(wifi()), None);
         assert!(c.prepare_stream_route(&usb(), "id-a", h264()).unwrap().ends_with("/v1/video.h264"));
         c.drop_stream_route(Some("id-a"), false, 0.0);
-        let dynamic = StreamFormat { h264: true, dynamic: true }; // an older phone measures TCP's queue
+        let dynamic = StreamFormat { h264: true, dynamic: true, fixed: false }; // an older phone measures TCP's queue
         assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.h264"));
         c.apply_resolution(Resolution { udp_dynamic: true, ..ready(wifi()) }); // a newer one runs it from our reports
         assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.udp"));
@@ -2385,6 +2397,28 @@ mod tests {
         assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.udp"));
         c.apply_resolution(ready(wifi())); // downgraded
         assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.h264"));
+    }
+
+    #[test]
+    fn udp_left_alone_is_used_only_where_the_bitrate_follows_the_link() {
+        let (mut c, _) = model();
+        add(&mut c, "id-a");
+        c.set_config(&c.get_config(), |_| false); // "udp": false, as every file has it
+        streaming_over(&mut c, usb(), h264());
+        let mut opens = |c: &mut Connection, format| c.adopt_stream_route(&wifi(), Some("id-a"), format).unwrap().ends_with("/v1/video.udp");
+        let fixed = StreamFormat { fixed: true, ..h264() };
+        assert!(!opens(&mut c, h264()), "a phone whose Auto stays put");
+        c.apply_resolution(Resolution { udp_dynamic: true, udp_auto: true, ..ready(wifi()) });
+        assert!(opens(&mut c, h264()) && opens(&mut c, StreamFormat { dynamic: true, ..h264() }));
+        assert!(!opens(&mut c, fixed));
+        c.udp_off = true;
+        assert!(!opens(&mut c, h264()));
+        let saved = c.get_config();
+        c.udp_off = false;
+        c.set_config(&saved, |_| false);
+        assert!(c.udp_off, "off by hand survives a restart");
+        (c.udp, c.udp_off) = (true, false);
+        assert!(opens(&mut c, fixed), "on by hand means every bitrate");
     }
 
     #[test]
@@ -2404,7 +2438,7 @@ mod tests {
         c.udp = true;
         c.set_stream_route(Some(wifi()));
         c.on_stream_start("https://phone/v1/video.udp");
-        assert!(!c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true }));
+        assert!(!c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true, fixed: false }));
     }
 
     #[test]
@@ -2413,7 +2447,7 @@ mod tests {
         c.udp = true;
         c.set_stream_route(Some(wifi()));
         c.on_stream_start("https://phone/v1/video.udp");
-        assert!(c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true }));
+        assert!(c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true, fixed: false }));
         c.set_config(&json!({"udp": false}), |_| false);
         assert!(!c.udp);
     }

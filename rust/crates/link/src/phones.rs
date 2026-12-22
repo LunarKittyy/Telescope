@@ -503,7 +503,7 @@ fn old_port_phone(client: &dyn SessionApi, phone: &PairedPhone, timeout: Duratio
 
 fn ready(route: RouteSpec, hello: &Hello, ping: &crate::session_client::Ping) -> Resolution {
     Resolution { route: Some(route), streaming: ping.streaming, busy: ping.busy, streaming_for: ping.streaming_for.clone().unwrap_or_default(),
-                 phone_version: hello.app_version.clone(), udp_dynamic: ping.udp_dynamic, presence: ping.presence && !ping.local_only, ..Resolution::new(PhoneStatus::Ready) }
+                 phone_version: hello.app_version.clone(), udp_dynamic: ping.udp_dynamic, udp_auto: ping.udp_auto, presence: ping.presence && !ping.local_only, ..Resolution::new(PhoneStatus::Ready) }
 }
 
 pub type ClientFactory = Arc<dyn Fn(&str, PhoneAuth) -> Box<dyn SessionApi> + Send + Sync>;

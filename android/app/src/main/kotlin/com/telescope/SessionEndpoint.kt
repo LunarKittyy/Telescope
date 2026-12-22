@@ -21,6 +21,8 @@ data class SessionSnapshot(
     val streamingFor: String? = null,
     // Runs Dynamic over UDP from the desktop's reports (UdpLink); a desktop keeps Dynamic on TCP for a phone without it.
     val udpDynamic: Boolean = false,
+    // Auto follows the link over Wi-Fi too, so a desktop may use UDP without being asked to.
+    val udpAuto: Boolean = false,
     // The phone's two clocks sampled as the answer is made, so the desktop can turn frame capture times into its own clock.
     @SerialName("clock_boot_ns") val clockBootNs: Long? = null,
     @SerialName("clock_mono_ns") val clockMonoNs: Long? = null,
@@ -411,6 +413,7 @@ private class ServiceSessionCommands(private val context: Context) : SessionComm
             phoneName = PairedComputers.phoneName(context),
             streamingFor = service?.otherOwner(computer)?.name,
             udpDynamic = true,
+            udpAuto = true,
             clockBootNs = SystemClock.elapsedRealtimeNanos(),
             clockMonoNs = System.nanoTime(),
         )

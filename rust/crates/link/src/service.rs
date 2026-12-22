@@ -1257,7 +1257,7 @@ mod tests {
         link.shared.conn().on_phone_paired(phone.clone(), |_| false);
         let usb = RouteSpec::Usb { serial: "serial-1".into() };
         let ready = Resolution { route: Some(usb.clone()), ..Resolution::new(PhoneStatus::Ready) };
-        let format = crate::connection::StreamFormat { h264: true, dynamic: false };
+        let format = crate::connection::StreamFormat { h264: true, dynamic: false, fixed: false };
         let target = link.shared.start_route(Some("p"), format, &|_, _| ready.clone()).unwrap();
         let session = link.session(&phone, &usb, VIDEO_H264, None).unwrap();
         assert_eq!(session.video_url, target.video_url);

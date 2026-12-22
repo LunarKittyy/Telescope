@@ -424,6 +424,9 @@ pub struct StreamFormat {
     pub h264: bool,
     /// Dynamic bitrate (bitrate_mbps -1).
     pub dynamic: bool,
+    /// A bitrate of the user's own, which stays put whatever the link carries.
+    #[serde(default)]
+    pub fixed: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).
@@ -517,6 +520,8 @@ pub struct Resolution {
     pub phone_version: String,
     /// The phone runs Dynamic over UDP from this desktop's reports.
     pub udp_dynamic: bool,
+    /// Its Auto follows the link too, so the video can go over UDP without anyone asking for it.
+    pub udp_auto: bool,
     /// Optional HTTPS capability, independent of the session protocol.
     #[serde(default)]
     pub presence: bool,
@@ -536,7 +541,7 @@ pub struct Resolution {
 impl Resolution {
     pub fn new(status: PhoneStatus) -> Resolution {
         Resolution { status, route: None, usb_note: None, streaming: false, busy: false, streaming_for: String::new(),
-                     phone_version: String::new(), udp_dynamic: false, presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
+                     phone_version: String::new(), udp_dynamic: false, udp_auto: false, presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
     }
 }
 

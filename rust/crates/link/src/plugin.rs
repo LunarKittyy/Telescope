@@ -391,7 +391,7 @@ impl ConnectionPlugin {
     fn catch_up(&mut self, host: &mut dyn Host) {
         if self.stale {
             self.stale = false;
-            let udp = self.conn().udp;
+            let udp = !self.conn().udp_off;
             host.set_ui_props("udp", &json!({"udp": udp}));
             self.refresh_picker(host);
             self.render(host);
@@ -2465,10 +2465,13 @@ impl ConnectionPlugin {
     }
 
     fn on_udp(&mut self, host: &mut dyn Host, on: bool) {
-        if self.conn().udp == on {
+        if self.conn().udp_off != on {
             return;
         }
-        self.conn().udp = on;
+        {
+            let mut conn = self.conn();
+            (conn.udp, conn.udp_off) = (on, !on);
+        }
         host.schedule_save();
         self.refresh_transport(host);
     }
@@ -3013,7 +3016,7 @@ impl Plugin for ConnectionPlugin {
         vec![SettingsSection {
             id: "udp".into(),
             tab: "streaming".into(),
-            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": self.conn().udp}) },
+            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": !self.conn().udp_off}) },
             order: 0,
             tab_title: String::new(),
             keywords: String::new(),
@@ -5751,19 +5754,20 @@ mod tests {
 
     #[test]
     fn udp_is_used_on_wifi_only_when_switched_on_and_dynamic_only_where_the_phone_runs_it() {
-        let h264 = telescope_core::link::StreamFormat { h264: true, dynamic: false };
+        let h264 = telescope_core::link::StreamFormat { h264: true, dynamic: false, fixed: false };
         let mut e = env();
         e.add("id-a", "Pixel");
         e.shared.set_format(h264);
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(usb());
         let adopt = |e: &Env, route: &RouteSpec| e.shared.adopt_route(Some("id-a"), route).unwrap();
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264")); // off by default
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264")); // left alone, an older phone gets TCP
 
         let sections = e.plugin.settings_sections(); // in the Settings window, not on the card
         let udp = sections.iter().find(|s| s.id == "udp").unwrap();
-        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(false)));
+        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(true)));
         assert_eq!(sections.iter().find(|s| s.id == "sources").map(|s| s.tab.as_str()), Some("sources"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert_eq!(adopt(&e, &wifi()), "https://10.0.0.5:8080/v1/video.udp");
@@ -5792,6 +5796,7 @@ mod tests {
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.h264".into(), session: 0 });
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.count("reconnect_stream"), 1);
     }
@@ -5802,6 +5807,7 @@ mod tests {
         e.add("id-a", "Pixel");
         e.resolve(Resolution { udp_dynamic: true, ..ready(wifi()) });
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://phone/v1/video.udp".into(), session: 0 });
@@ -5814,6 +5820,7 @@ mod tests {
     fn dynamic_replaces_a_running_udp_stream_with_tcp_on_an_older_phone() {
         let mut e = env();
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.udp".into(), session: 0 });
@@ -5823,6 +5830,7 @@ mod tests {
 
         let mut cfg = e.plugin.get_config();
         cfg["udp"] = json!(false);
+        cfg["udp_off"] = json!(true);
         e.plugin.set_config(&cfg).unwrap();
         e.settle();
         e.plugin.on_event(&mut e.host, &Event::WindowShown { shown: true });
@@ -5834,6 +5842,7 @@ mod tests {
         let mut e = env();
         let sections = e.plugin.settings_sections();
         assert_eq!((sections[0].tab.as_str(), sections[0].ui.component.as_str()), ("streaming", "ConnectionSettings"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert!(e.called("schedule_save"));

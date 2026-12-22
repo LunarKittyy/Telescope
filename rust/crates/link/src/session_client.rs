@@ -41,6 +41,7 @@ pub struct Ping {
     pub streaming_for: Option<String>,
     /// Runs Dynamic over UDP from this desktop's reports; an older phone leaves it out.
     pub udp_dynamic: bool,
+    pub udp_auto: bool,
     /// Optional authenticated presence capability; absent on older phones.
     pub presence: bool,
     /// The phone's `SystemClock.elapsedRealtimeNanos()` and `System.nanoTime()` as it answered (clock_boot_ns, clock_mono_ns), and when the request went
@@ -60,7 +61,7 @@ pub struct PhoneClocks {
 impl Ping {
     pub fn status(status: PingStatus) -> Ping {
         Ping { status, streaming: false, busy: false, local_only: false, phone_id: None, phone_name: None,
-               streaming_for: None, udp_dynamic: false, presence: false, clocks: None }
+               streaming_for: None, udp_dynamic: false, udp_auto: false, presence: false, clocks: None }
     }
 
     pub fn paired(&self) -> bool {
@@ -298,6 +299,7 @@ pub fn parse_ping(raw: &[u8]) -> Ping {
         phone_name: body.get("phoneName").and_then(Value::as_str).map(clean_name),
         streaming_for: computer_name(body.get("streamingFor")),
         udp_dynamic: body.get("udpDynamic") == Some(&Value::Bool(true)),
+        udp_auto: body.get("udpAuto") == Some(&Value::Bool(true)),
         presence: body.get("presence").and_then(Value::as_u64) == Some(1),
         clocks: parse_clocks(&body),
     }
