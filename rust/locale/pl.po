@@ -735,6 +735,9 @@ msgstr "Kamera w przeglądarce"
 msgid "Browser camera isn't available"
 msgstr "Kamera w przeglądarce nie jest dostępna"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1443,6 +1446,10 @@ msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Nie udało się uruchomić wtyczki {plugins}"
 msgstr[1] "Nie udało się uruchomić wtyczek {plugins}"
 msgstr[2] "Nie udało się uruchomić wtyczek {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7177,6 +7184,14 @@ msgstr "Poziomica działa z kamerami w telefonie, a nie z zewnętrzną kamerą."
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Światło jest mieszane lub kolorowe. Balans bieli nie został zmieniony."
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Na telefonie jest już zainstalowana nowsza aplikacja Telescope."

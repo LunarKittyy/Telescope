@@ -733,6 +733,9 @@ msgstr "浏览器相机"
 msgid "Browser camera isn't available"
 msgstr "浏览器相机不可用"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1437,6 +1440,10 @@ msgstr[0] "无法启动 {n} 个插件"
 msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "无法启动 {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7143,6 +7150,14 @@ msgstr "水平仪仅支持手机自带相机，不支持外接相机。"
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"

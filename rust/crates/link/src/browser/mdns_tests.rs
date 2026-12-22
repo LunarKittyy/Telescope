@@ -24,9 +24,10 @@ fn a_question_for_the_name_is_answered_with_the_address_on_the_askers_network() 
     assert_eq!((to, out_of), (from([224, 0, 0, 251], PORT), Ipv4Addr::new(192, 168, 1, 20)));
     let answered = parse(&data).unwrap();
     assert!(answered.response && answered.id == 0 && answered.questions.is_empty());
-    assert_eq!(answered.answers, [Record { name: NAME.into(), kind: A, ptr: None }]);
+    let record = &answered.answers[0];
+    assert_eq!((record.name.as_str(), record.kind, record.ttl, record.data.as_slice()), (NAME, A, 120, &[192u8, 168, 1, 20][..]));
     assert_eq!(data[data.len() - 4..], [192, 168, 1, 20]);
-    assert!(answers_for(&data, NAME));
+    assert!(answers_for(&data, from([192, 168, 1, 33], PORT), NAME, &lan()));
 }
 
 #[test]
@@ -77,4 +78,33 @@ fn it_takes_the_name_only_when_nobody_answers_to_it() {
     assert_eq!(verdict(true, false), State::Computer);
     assert_eq!(verdict(false, true), State::Taken);
     assert_eq!(verdict(true, true), State::Taken);
+}
+
+#[test]
+fn an_answer_counts_only_from_this_network_about_an_address_and_not_as_a_goodbye() {
+    let answered = answer(0, NAME, Ipv4Addr::new(192, 168, 1, 33), false);
+    let peer = from([192, 168, 1, 33], PORT);
+    assert!(answers_for(&answered, peer, NAME, &lan()));
+    assert!(!answers_for(&answered, from([8, 8, 4, 4], PORT), NAME, &lan()), "from somewhere else");
+    assert!(!answers_for(&answered, from([192, 168, 1, 33], 49152), NAME, &lan()), "not from the mDNS port");
+    // The record ends in: class (2), life (4), length (2), address (4)
+    let end = answered.len();
+    let mut goodbye = answered.clone();
+    goodbye[end - 10..end - 6].fill(0);
+    assert!(!answers_for(&goodbye, peer, NAME, &lan()), "a goodbye");
+    let mut chaos = answered;
+    chaos[end - 11] = 3;
+    assert!(!answers_for(&chaos, peer, NAME, &lan()), "another class");
+}
+
+#[test]
+fn two_asking_at_once_are_settled_by_the_later_address() {
+    let peer = from([192, 168, 1, 33], PORT);
+    let theirs = |last| probe(NAME, Ipv4Addr::new(192, 168, 1, last));
+    assert!(outranked(&theirs(33), peer, NAME, &lan()), "theirs is later than .20");
+    assert!(!outranked(&theirs(5), peer, NAME, &lan()), "ours is later");
+    assert!(!outranked(&theirs(20), peer, NAME, &lan()), "our own, heard back");
+    assert!(!outranked(&query(0, NAME, A), peer, NAME, &lan()), "a question that claims nothing");
+    assert!(!outranked(&theirs(33), peer, "other.local", &lan()));
+    assert_eq!(parse(&theirs(33)).unwrap().questions[0].kind, ANY);
 }

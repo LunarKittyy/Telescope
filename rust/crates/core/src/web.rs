@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -46,11 +47,13 @@ pub struct Reply {
     pub status: u16,
     pub content_type: String,
     pub body: Vec<u8>,
+    /// How long the server holds it back first. The connection may be closed meanwhile to make room for another.
+    pub hold: Duration,
 }
 
 impl Reply {
     pub fn new(status: u16, body: impl Into<Vec<u8>>, content_type: &str) -> Reply {
-        Reply { status, content_type: content_type.into(), body: body.into() }
+        Reply { status, content_type: content_type.into(), body: body.into(), hold: Duration::ZERO }
     }
 
     /// A short plain-text answer (_reply's default content type).
@@ -178,14 +181,21 @@ pub trait WebServer: Send + Sync {
     fn stop(&self);
 }
 
-/// Certificates of their own for names a server is reached by (SNI), so an address change doesn't touch them.
+/// Certificates of their own for names a server is reached by (SNI), so an address change doesn't touch them. The empty name
+/// is what an address is shown, once that's been made again.
 #[derive(Debug, Default)]
-pub struct NamedCertificates(Mutex<HashMap<String, Certificate>>);
+pub struct NamedCertificates(Mutex<HashMap<String, Certificate>>, AtomicU64);
 
 impl NamedCertificates {
     /// What `name` (lower case) is served with from now on.
     pub fn insert(&self, name: &str, certificate: Certificate) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(name.into(), certificate);
+        self.1.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Moves on with each insert: whoever keeps certificates it read starts over.
+    pub fn changes(&self) -> u64 {
+        self.1.load(Ordering::SeqCst)
     }
 
     pub fn get(&self, name: &str) -> Option<Certificate> {

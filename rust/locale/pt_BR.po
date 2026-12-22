@@ -734,6 +734,9 @@ msgstr "Câmera do navegador"
 msgid "Browser camera isn't available"
 msgstr "A Câmera do navegador não está disponível"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1440,6 +1443,10 @@ msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Não foi possível iniciar {plugins}"
 msgstr[1] "Não foi possível iniciar {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7160,6 +7167,14 @@ msgstr "O nível funciona com as câmeras do próprio celular, não com uma exte
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "A iluminação está mista ou colorida. O balanço de branco não foi alterado."
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "O celular já tem um app do Telescope mais recente."

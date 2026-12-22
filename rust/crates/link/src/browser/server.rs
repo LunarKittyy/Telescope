@@ -7,7 +7,7 @@
 //! the settings and the page's stats; the camera and mic themselves go over WebRTC (rtc.rs).
 //!
 //! The token says which camera a browser is: each saved camera has its own, which the plugin hands over with
-//! set_cameras. A newer connection with a camera's token takes its feed over, so two devices with different links
+//! set_cameras. It goes in a header both times, never in the address, which browsers print in their consoles. A newer connection with a camera's token takes its feed over, so two devices with different links
 //! never touch each other's camera. Wrong tokens are answered ever more slowly.
 
 use super::feed::{BrowserFeed, BrowserHub, Sent, DEFAULT_ID};
@@ -43,6 +43,9 @@ pub const CLOSE_NEW_LINK: u16 = 4002;
 const PENALTY: Duration = Duration::from_millis(250);
 const MAX_PENALTY: Duration = Duration::from_secs(4);
 const FORGIVEN_AFTER: Duration = Duration::from_secs(60);
+
+/// The socket's subprotocol. The page offers its link's secret as a second one.
+pub const PROTOCOL: &str = "telescope";
 
 const PAGE: &[u8] = include_bytes!("../../web/index.html");
 const SCRIPT: &[u8] = include_bytes!("../../web/app.js");
@@ -102,19 +105,16 @@ impl Shared {
         self.open.lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(|c| c.kicked)
     }
 
-    /// Holds up whoever sent a wrong token, on its own connection's thread.
-    fn slow_down(&self) {
+    /// How long the answer to one more wrong token is held back.
+    fn penalty(&self) -> Duration {
         let step = *self.penalty.lock().unwrap_or_else(|e| e.into_inner());
-        let wait = {
-            let mut wrong = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-            if wrong.1.elapsed() >= FORGIVEN_AFTER {
-                wrong.0 = 0;
-            }
-            wrong.0 = wrong.0.saturating_add(1);
-            wrong.1 = Instant::now();
-            penalty_for(step, wrong.0)
-        };
-        std::thread::sleep(wait);
+        let mut wrong = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
+        if wrong.1.elapsed() >= FORGIVEN_AFTER {
+            wrong.0 = 0;
+        }
+        wrong.0 = wrong.0.saturating_add(1);
+        wrong.1 = Instant::now();
+        penalty_for(step, wrong.0)
     }
 
     /// One browser's connection, on its own thread, until it ends or a newer one takes over.
@@ -152,11 +152,13 @@ impl Shared {
         let (mut sent_seq, mut pinged) = (None, Instant::now());
         let (ping_every, idle) = *self.timings.lock().unwrap_or_else(|e| e.into_inner());
         let tick = |send: &mut dyn FnMut(&[u8]) -> Result<(), Closed>| -> Result<(), Closed> {
-            if !feed.current(gen) {
-                return Err(Closed("replaced".into()));
-            }
+            // The feed is looked at first: whoever ends a link marks the connection before it moves the feed on
+            let current = feed.current(gen);
             if self.kicked(id).is_some() {
                 return Err(Closed("ended here".into()));
+            }
+            if !current {
+                return Err(Closed("replaced".into()));
             }
             let (seq, mut cfg) = feed.page_config();
             if sent_seq != Some(seq) {
@@ -296,16 +298,21 @@ impl PageHandler for Handler {
     fn handle(&self, request: &Request, stats: &ServerStats) -> Reply {
         match request.path() {
             "/ws" => {
-                let wrong = request.param("token").is_none_or(|token| !self.0.token_ok(token));
-                if wrong {
-                    self.0.slow_down();
-                }
-                if !websocket_request(request) {
+                let token = offered_token(request);
+                let wrong = token.is_none_or(|token| !self.0.token_ok(token));
+                let mut reply = if websocket_request(request) {
+                    stats.note(Step::Refused);
+                    Reply::text(403, EXPIRED)
+                } else if wrong && token.is_some() {
                     // The page asks this way why its socket fails: an old link is told apart from one that works
-                    return if wrong && request.param("token").is_some() { Reply::text(403, EXPIRED) } else { Reply::text(400, "WebSocket only") };
+                    Reply::text(403, EXPIRED)
+                } else {
+                    Reply::text(400, "WebSocket only")
+                };
+                if wrong {
+                    reply.hold = self.0.penalty();
                 }
-                stats.note(Step::Refused);
-                Reply::text(403, EXPIRED)
+                reply
             }
             "/" => {
                 stats.note(Step::Pages);
@@ -317,17 +324,27 @@ impl PageHandler for Handler {
     }
 
     fn upgrade(&self, request: &Request, stats: &ServerStats) -> Option<Upgrade> {
-        if request.path() != "/ws" || !websocket_request(request) || !self.0.token_ok(request.param("token").unwrap_or("")) {
+        let token = offered_token(request).unwrap_or("");
+        if request.path() != "/ws" || !websocket_request(request) || !self.0.token_ok(token) {
             return None;
         }
         let key = request.header("Sec-WebSocket-Key")?;
         stats.note(Step::Browsers);
-        let (shared, token) = (self.0.clone(), request.param("token").unwrap_or("").to_string());
+        let (shared, token) = (self.0.clone(), token.to_string());
         Some(Upgrade {
             headers: vec![("Upgrade".into(), "websocket".into()), ("Connection".into(), "Upgrade".into()),
-                          ("Sec-WebSocket-Accept".into(), ws::accept_key(key))],
+                          ("Sec-WebSocket-Accept".into(), ws::accept_key(key)), ("Sec-WebSocket-Protocol".into(), PROTOCOL.into())],
             run: Box::new(move |sock| shared.serve_browser(sock, &token)),
         })
+    }
+}
+
+/// The link's secret: a socket offers it as a subprotocol, the page's plain request as a bearer token.
+fn offered_token(request: &Request) -> Option<&str> {
+    if websocket_request(request) {
+        request.header("Sec-WebSocket-Protocol")?.split(',').map(str::trim).find(|p| *p != PROTOCOL)
+    } else {
+        request.header("Authorization")?.strip_prefix("Bearer ")
     }
 }
 
@@ -347,6 +364,8 @@ pub struct BrowserServer {
     certificates: Option<PathBuf>,
     want_port: u16,
     host: String,
+    /// The addresses the certificate was last looked at for.
+    addresses: Mutex<Vec<String>>,
     server: Mutex<Option<Box<dyn WebServer>>>,
 }
 
@@ -359,7 +378,8 @@ impl BrowserServer {
             wrong: Mutex::new((0, Instant::now())), penalty: Mutex::new(PENALTY),
             next_id: AtomicU64::new(1), stopped: AtomicBool::new(false), timings: Mutex::new((PING_EVERY, ws::IDLE_TIMEOUT)),
         });
-        BrowserServer { shared, web, certificate, named: Arc::default(), certificates: None, want_port: port, host: host.into(), server: Mutex::new(None) }
+        BrowserServer { shared, web, certificate, named: Arc::default(), certificates: None, want_port: port, host: host.into(),
+                        addresses: Mutex::default(), server: Mutex::new(None) }
     }
 
     pub fn hub(&self) -> &Arc<BrowserHub> {
@@ -404,6 +424,22 @@ impl BrowserServer {
                 Ok(certificate) => self.named.insert(name, certificate),
                 Err(e) => log::warn!("Browser camera: no certificate for a name of this computer: {e}"),
             }
+        }
+    }
+
+    /// This computer's addresses now. A new one gets the certificate made again, for connections from here on.
+    pub fn set_addresses(&self, hosts: &[String]) {
+        let Some(folder) = &self.certificates else { return };
+        let mut looked = self.addresses.lock().unwrap_or_else(|e| e.into_inner());
+        if *looked == hosts {
+            return;
+        }
+        match self.web.certificate(folder, hosts) {
+            Ok(certificate) => {
+                self.named.insert("", certificate);
+                *looked = hosts.to_vec();
+            }
+            Err(e) => log::warn!("Browser camera: no certificate for this computer's new address: {e}"),
         }
     }
 

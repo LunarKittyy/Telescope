@@ -158,6 +158,19 @@ export component Card inherits Rectangle {
     in property <string> action-tip-detail;
     // Shown next to the action's icon when set (card_action with text, like Connection's Add a source)
     in property <string> action-text;
+    // A text action that drops to its icon (the text stays its tooltip's name) where it would cut the title short
+    in property <bool> action-gives-way;
+    // No room for the title beside the whole button: the chip, the gaps, the two buttons and the card's sides
+    property <bool> action-narrow: action-gives-way && fold-title.preferred-width + words.preferred-width + Theme.icon-small + Theme.u(3)
+        + 2 * Theme.u(5) + Theme.u(9) + 4 * Theme.u(5) + 2 * Theme.pad + (has-reset ? Theme.u(16) : 0px) > self.width;
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        VerticalLayout {
+            words := Text { text: action-gives-way ? action-text : ""; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+        }
+    }
     // Every text the action's label can be: the button is as wide as the widest, so a label that changes never moves the title
     in property <[string]> action-reserve;
     // The action icon's colour (the Microphone card's Mute turns red while muted)
@@ -223,7 +236,7 @@ export component Card inherits Rectangle {
         // Qt skips a layout with nothing shown in it, spacing and all; a folding card's is a widget of its own, which stays
         spacing: !has-body ? 0 : fold-key == "" && body.preferred-height == 0 ? 0 : unfold.value * (Theme.gap + Theme.u(2));
         HorizontalLayout {
-            spacing: Theme.u(5);
+            spacing: action-narrow ? Theme.u(3) : Theme.u(5);
             height: Theme.row;
             Rectangle {
                 width: Theme.u(9);
@@ -287,6 +300,7 @@ export component Card inherits Rectangle {
                 clicked => { root.extra(); }
             }
             if has-action && action-text != "": Button {
+                collapsed: root.action-narrow;
                 role: "quiet";
                 padding-x: Theme.u(5);
                 gap: Theme.u(3);

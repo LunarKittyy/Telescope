@@ -14,6 +14,8 @@ pub const A: u16 = 1;
 pub const PTR: u16 = 12;
 const ANY: u16 = 255;
 const CLASS_IN: u16 = 1;
+/// How long after losing a tie it asks again (RFC 6762 8.2).
+const DEFER: Duration = Duration::from_secs(1);
 /// The top bit of a question's class asks for a unicast answer. On a record's it says to replace what was cached.
 const TOP_BIT: u16 = 0x8000;
 /// Nothing in a message is believed past these.
@@ -75,6 +77,10 @@ pub struct Question {
 pub struct Record {
     pub name: String,
     pub kind: u16,
+    pub class: u16,
+    /// Seconds it may be kept for. 0 says goodbye.
+    pub ttl: u32,
+    pub data: Vec<u8>,
     /// The name a PTR record points to.
     pub ptr: Option<String>,
 }
@@ -85,6 +91,8 @@ pub struct Message {
     pub response: bool,
     pub questions: Vec<Question>,
     pub answers: Vec<Record>,
+    /// What an asker says it will answer with.
+    pub authority: Vec<Record>,
 }
 
 fn u16_at(data: &[u8], at: usize) -> Option<u16> {
@@ -122,12 +130,23 @@ fn name_at(data: &[u8], mut at: usize) -> Option<(String, usize)> {
     }
 }
 
+/// The record at `at`, and where the next one starts.
+fn record_at(data: &[u8], at: usize) -> Option<(Record, usize)> {
+    let (name, next) = name_at(data, at)?;
+    let (kind, class) = (u16_at(data, next)?, u16_at(data, next + 2)?);
+    let ttl = u32::from(u16_at(data, next + 4)?) << 16 | u32::from(u16_at(data, next + 6)?);
+    let len = usize::from(u16_at(data, next + 8)?);
+    let rdata = data.get(next + 10..next + 10 + len)?.to_vec();
+    let ptr = if kind == PTR { Some(name_at(data, next + 10)?.0) } else { None };
+    Some((Record { name, kind, class, ttl, data: rdata, ptr }, next + 10 + len))
+}
+
 pub fn parse(data: &[u8]) -> Option<Message> {
     if data.len() > MAX_MESSAGE {
         return None;
     }
     let (id, flags) = (u16_at(data, 0)?, u16_at(data, 2)?);
-    let (questions, answers) = (usize::from(u16_at(data, 4)?), usize::from(u16_at(data, 6)?));
+    let (questions, answers, authority) = (usize::from(u16_at(data, 4)?), usize::from(u16_at(data, 6)?), usize::from(u16_at(data, 8)?));
     let mut out = Message { id, response: flags & TOP_BIT != 0, ..Message::default() };
     let mut at = 12;
     for _ in 0..questions.min(MAX_RECORDS) {
@@ -136,14 +155,11 @@ pub fn parse(data: &[u8]) -> Option<Message> {
         out.questions.push(Question { name, kind, unicast: class & TOP_BIT != 0 });
         at = next + 4;
     }
-    for _ in 0..answers.min(MAX_RECORDS) {
-        let (name, next) = name_at(data, at)?;
-        let kind = u16_at(data, next)?;
-        let len = usize::from(u16_at(data, next + 8)?);
-        data.get(next + 10..next + 10 + len)?;
-        let ptr = if kind == PTR { Some(name_at(data, next + 10)?.0) } else { None };
-        out.answers.push(Record { name, kind, ptr });
-        at = next + 10 + len;
+    // Past the most believed the next section can't be found
+    for i in 0..(answers + authority).min(MAX_RECORDS) {
+        let (record, next) = record_at(data, at)?;
+        if i < answers { &mut out.answers } else { &mut out.authority }.push(record);
+        at = next;
     }
     Some(out)
 }
@@ -167,6 +183,23 @@ pub fn query(id: u16, name: &str, kind: u16) -> Vec<u8> {
     out
 }
 
+fn put_address(out: &mut Vec<u8>, name: &str, class: u16, ttl: u32, address: Ipv4Addr) {
+    put_name(out, name);
+    out.extend(A.to_be_bytes());
+    out.extend(class.to_be_bytes());
+    out.extend(ttl.to_be_bytes());
+    out.extend(4u16.to_be_bytes());
+    out.extend(address.octets());
+}
+
+/// A question for whoever has the name, saying what we would answer with: two asking at once settle it by that (RFC 6762 8.2).
+pub fn probe(name: &str, address: Ipv4Addr) -> Vec<u8> {
+    let mut out = query(0, name, ANY);
+    out[9] = 1; // one record of authority
+    put_address(&mut out, name, CLASS_IN, 120, address);
+    out
+}
+
 /// An answer that `name` is at `address`. An old-style resolver (one asking from another port) gets its id and question back with
 /// a short life. Everyone else gets the usual mDNS answer.
 fn answer(id: u16, name: &str, address: Ipv4Addr, legacy: bool) -> Vec<u8> {
@@ -179,12 +212,7 @@ fn answer(id: u16, name: &str, address: Ipv4Addr, legacy: bool) -> Vec<u8> {
         out.extend(A.to_be_bytes());
         out.extend(CLASS_IN.to_be_bytes());
     }
-    put_name(&mut out, name);
-    out.extend(A.to_be_bytes());
-    out.extend((if legacy { CLASS_IN } else { CLASS_IN | TOP_BIT }).to_be_bytes());
-    out.extend((if legacy { 10u32 } else { 120 }).to_be_bytes());
-    out.extend(4u16.to_be_bytes());
-    out.extend(address.octets());
+    put_address(&mut out, name, if legacy { CLASS_IN } else { CLASS_IN | TOP_BIT }, if legacy { 10 } else { 120 }, address);
     out
 }
 
@@ -203,9 +231,25 @@ pub fn reply(data: &[u8], from: SocketAddr, name: &str, interfaces: &[Interface]
     Some((answer(message.id, name, on.address, legacy), to, on.address))
 }
 
-/// Whether this is someone answering for the name.
-fn answers_for(data: &[u8], name: &str) -> bool {
-    parse(data).is_some_and(|m| m.response && m.answers.iter().any(|r| r.name.eq_ignore_ascii_case(name)))
+/// The network another mDNS speaker is on, None for anything that didn't come from one of ours on the mDNS port.
+fn peer_on(from: SocketAddr, interfaces: &[Interface]) -> Option<&Interface> {
+    let SocketAddr::V4(from) = from else { return None };
+    interfaces.iter().find(|i| from.port() == PORT && i.holds(*from.ip()))
+}
+
+/// Whether this is someone on these networks answering for the name, not saying goodbye to it (RFC 6762 6 and 10.1).
+fn answers_for(data: &[u8], from: SocketAddr, name: &str, interfaces: &[Interface]) -> bool {
+    peer_on(from, interfaces).is_some() && parse(data).is_some_and(|m| m.response
+        && m.answers.iter().any(|r| r.class & !TOP_BIT == CLASS_IN && r.ttl > 0 && r.name.eq_ignore_ascii_case(name)))
+}
+
+/// Whether this is someone else asking for the name at the same time whose records sort after ours: it's theirs.
+fn outranked(data: &[u8], from: SocketAddr, name: &str, interfaces: &[Interface]) -> bool {
+    let Some(on) = peer_on(from, interfaces) else { return false };
+    let Some(message) = parse(data).filter(|m| !m.response) else { return false };
+    let theirs = message.authority.iter().filter(|r| r.name.eq_ignore_ascii_case(name))
+        .map(|r| (r.class & !TOP_BIT, r.kind, r.data.as_slice())).min();
+    theirs.is_some_and(|theirs| theirs > (CLASS_IN, A, &on.address.octets()[..]))
 }
 
 // ── The responder ───────────────────────────────────────────────────────────
@@ -288,15 +332,31 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
     let group = SocketAddr::V4(SocketAddrV4::new(GROUP, PORT));
     let mut buf = vec![0u8; MAX_MESSAGE];
     let mut joined: Vec<Ipv4Addr> = Vec::new();
-    let mut looked: Option<Instant> = None;
+    let mut ask_at = Instant::now();
     let mut listed = Instant::now();
     let mut interfaces = Vec::new();
     let (mut second, mut sent) = (Instant::now(), 0u32);
+    // Answers it sent to the group and hasn't heard back yet: those aren't the computer's
+    let mut echoes = 0usize;
+    let mut respond = |data: &[u8], from: SocketAddr, interfaces: &[Interface]| -> bool {
+        if second.elapsed() >= Duration::from_secs(1) {
+            (second, sent) = (Instant::now(), 0);
+        }
+        if let Some((data, to, out_of)) = reply(data, from, name, interfaces).filter(|_| sent < MAX_PER_SECOND) {
+            sent += 1;
+            send(socket, &data, to, out_of);
+            return to == group;
+        }
+        false
+    };
+    let answering = || state_of(state.load(Ordering::SeqCst)) == State::Answering;
     let set = |to: State| {
-        if state_of(state.swap(to as u8, Ordering::SeqCst)) != to {
+        let moved = state_of(state.swap(to as u8, Ordering::SeqCst)) != to;
+        if moved {
             log::info!("Browser camera: this computer's .local name: {to:?}");
             changed();
         }
+        moved
     };
     while !stop.load(Ordering::SeqCst) {
         if interfaces.is_empty() || listed.elapsed() >= Duration::from_secs(2) {
@@ -311,51 +371,67 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
                 let _ = socket.join_multicast_v4(&GROUP, address);
             }
             joined = addresses;
-            looked = None; // another network, so ask again there
+            ask_at = Instant::now(); // another network, so ask again there
         }
         if joined.is_empty() {
             std::thread::sleep(POLL);
             continue;
         }
-        if looked.is_none_or(|at| at.elapsed() >= REPROBE) {
-            // Quiet while asking: any answer is someone else's
-            let (mut local, mut other) = (false, false);
+        if Instant::now() >= ask_at {
+            // Quiet about a name it hasn't got while asking: any answer is someone else's
+            let (mut local, mut other, mut lost) = (false, false, false);
             let started = Instant::now();
             let mut asked = 0;
-            while started.elapsed() < PROBE && !stop.load(Ordering::SeqCst) {
+            while started.elapsed() < PROBE && !lost && !stop.load(Ordering::SeqCst) {
                 if asked < 2 && started.elapsed() >= PROBE / 3 * asked {
                     asked += 1;
                     for address in &joined {
-                        send(socket, &query(0, name, A), group, *address);
+                        send(socket, &probe(name, *address), group, *address);
                     }
                 }
                 let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
-                if answers_for(&buf[..n], name) {
-                    let ours = is_ours(from.ip());
-                    (local, other) = (local || ours, other || !ours);
+                let ours = is_ours(from.ip());
+                if answers_for(&buf[..n], from, name, &interfaces) {
+                    if ours && echoes > 0 {
+                        echoes -= 1;
+                    } else {
+                        (local, other) = (local || ours, other || !ours);
+                    }
+                } else if !ours && answering() {
+                    echoes += usize::from(respond(&buf[..n], from, &interfaces)); // it has the name: whoever asks now is told
+                } else if !ours {
+                    lost = outranked(&buf[..n], from, name, &interfaces);
                 }
             }
-            looked = Some(Instant::now());
-            set(verdict(local, other));
+            echoes = 0; // none is that late
+            if lost {
+                // The other one has had it since then, if it's still there
+                ask_at = Instant::now() + DEFER;
+            } else {
+                ask_at = Instant::now() + REPROBE;
+                if set(verdict(local, other)) && answering() {
+                    // Told once unasked, for one that was asking at the same time and heard nothing yet
+                    for i in &interfaces {
+                        send(socket, &answer(0, name, i.address, false), group, i.address);
+                    }
+                    echoes = interfaces.len();
+                }
+            }
         }
         let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
-        if state_of(state.load(Ordering::SeqCst)) != State::Answering {
+        if !answering() {
             continue;
         }
-        if answers_for(&buf[..n], name) {
+        if answers_for(&buf[..n], from, name, &interfaces) {
             // Another machine took it up since: it's theirs now
             if !is_ours(from.ip()) {
                 set(State::Taken);
+            } else {
+                echoes = echoes.saturating_sub(1);
             }
             continue;
         }
-        if second.elapsed() >= Duration::from_secs(1) {
-            (second, sent) = (Instant::now(), 0);
-        }
-        if let Some((data, to, out_of)) = reply(&buf[..n], from, name, &interfaces).filter(|_| sent < MAX_PER_SECOND) {
-            sent += 1;
-            send(socket, &data, to, out_of);
-        }
+        echoes += usize::from(respond(&buf[..n], from, &interfaces));
     }
 }
 

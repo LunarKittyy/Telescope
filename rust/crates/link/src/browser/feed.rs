@@ -126,6 +126,7 @@ impl BrowserFeed {
             return;
         }
         s.connected = false;
+        s.gen += 1; // what that connection still delivers is dropped from here on
         s.frames.clear();
         self.changed.notify_all();
     }
@@ -688,6 +689,16 @@ mod tests {
         assert!(!feed.take_keyframe_wish());
         assert!(video.request_keyframe());
         assert!(feed.take_keyframe_wish());
+    }
+
+    #[test]
+    fn nothing_from_a_connection_that_was_cut_off_gets_in() {
+        let feed = BrowserFeed::new();
+        let gen = feed.connect();
+        feed.disconnect(gen);
+        assert!(!feed.current(gen));
+        feed.put_video_at(gen, Codec::H264, h264(true, 0), 0, 0, 0);
+        assert!(feed.lock().frames.is_empty());
     }
 
     #[test]

@@ -377,20 +377,27 @@ fn tls_config(cert: &Path, key: &Path) -> Result<Arc<rustls::ServerConfig>, Stri
 struct ByName {
     named: Arc<NamedCertificates>,
     default: Arc<CertifiedKey>,
-    loaded: Mutex<HashMap<String, Arc<CertifiedKey>>>,
+    /// What's been read, for as long as `named` stays as it was then.
+    loaded: Mutex<(u64, HashMap<String, Arc<CertifiedKey>>)>,
 }
 
 impl ResolvesServerCert for ByName {
     fn resolve(&self, hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
-        // Browsers send no name for an address, so the addresses keep the certificate they always had
-        let Some(name) = hello.server_name().map(str::to_ascii_lowercase) else { return Some(self.default.clone()) };
+        // Browsers send no name for an address: that and an unknown name get the "" entry, or the certificate it started with
+        let mut name = hello.server_name().map(str::to_ascii_lowercase).unwrap_or_default();
         let mut loaded = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(found) = loaded.get(&name) {
+        if loaded.0 != self.named.changes() {
+            *loaded = (self.named.changes(), HashMap::new());
+        }
+        if self.named.get(&name).is_none() {
+            name.clear();
+        }
+        if let Some(found) = loaded.1.get(&name) {
             return Some(found.clone());
         }
         let Some(files) = self.named.get(&name) else { return Some(self.default.clone()) };
         match certified_key(&files.cert, &files.key) {
-            Ok(key) => Some(loaded.entry(name).or_insert(key).clone()),
+            Ok(key) => Some(loaded.1.entry(name).or_insert(key).clone()),
             Err(e) => {
                 log::warn!("Couldn't read a certificate: {e}");
                 Some(self.default.clone())
@@ -446,7 +453,9 @@ impl Open {
             let address_full = open.iter().filter(|e| e.from == from).count() >= MAX_PER_ADDRESS;
             let victim = open.iter().position(|e| e.from == from && idle(e))
                 .or_else(|| if address_full { None } else { open.iter().position(idle) })?;
-            if let Some(tcp) = open.remove(victim).tcp {
+            let gone = open.remove(victim);
+            gone.idle.store(false, Ordering::SeqCst); // tells an answer being held back to stop
+            if let Some(tcp) = gone.tcp {
                 let _ = tcp.shutdown(Shutdown::Both);
             }
             if full(&open) {
@@ -738,6 +747,12 @@ trait Timed {
 
     /// Whether the connection is between requests, where it may be closed to make room for another.
     fn waiting(&mut self, _idle: bool) {}
+
+    /// Waits before an answer, open to being closed for room meanwhile; false if it was.
+    fn hold(&mut self, time: Duration) -> bool {
+        std::thread::sleep(time);
+        true
+    }
 }
 
 impl Timed for rustls::StreamOwned<rustls::ServerConnection, Limited> {
@@ -747,6 +762,15 @@ impl Timed for rustls::StreamOwned<rustls::ServerConnection, Limited> {
 
     fn waiting(&mut self, idle: bool) {
         self.sock.idle.store(idle, Ordering::SeqCst);
+    }
+
+    fn hold(&mut self, time: Duration) -> bool {
+        let until = Instant::now() + time;
+        self.waiting(true);
+        while self.sock.idle.load(Ordering::SeqCst) && Instant::now() < until {
+            std::thread::sleep(until.saturating_duration_since(Instant::now()).min(Duration::from_millis(20)));
+        }
+        self.sock.idle.swap(false, Ordering::SeqCst)
     }
 }
 
@@ -858,6 +882,9 @@ fn serve_one<S: Read + Write + Timed>(stream: &mut BufReader<S>, handler: &dyn P
         Ok(reply) => {
             // An older client that asked to keep the connection waits to be told it is kept, and one that asked to close, to be told it will be
             let said = if !keep { Some("close") } else if (major, minor) < (1, 1) { Some("keep-alive") } else { None };
+            if !reply.hold.is_zero() && !stream.get_mut().hold(reply.hold) {
+                return Ok(false);
+            }
             answer(stream.get_mut(), head, reply, said) && keep
         }
         Err(_) => {

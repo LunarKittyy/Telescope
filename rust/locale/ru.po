@@ -735,6 +735,9 @@ msgstr "Камера в браузере"
 msgid "Browser camera isn't available"
 msgstr "Камера в браузере недоступна"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1443,6 +1446,10 @@ msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Не удалось запустить {plugins}"
 msgstr[1] "Не удалось запустить {plugins}"
 msgstr[2] "Не удалось запустить {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7177,6 +7184,14 @@ msgstr "Уровень работает со встроенными камера
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Свет смешанный или цветной. Баланс белого не изменялся."
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "На телефоне уже установлена более новая версия Telescope."

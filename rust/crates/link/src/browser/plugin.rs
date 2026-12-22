@@ -13,7 +13,7 @@
 
 use telescope_core::i18n::Fields;
 use super::feed::{BrowserFeed, BrowserHub, BrowserVideo, Sent};
-use super::links::Links;
+use super::links::{Links, LINKS_FILE};
 use super::names::{Names, NoNames};
 use super::rtc::str_maker;
 use super::server::{BrowserServer, Camera, BROWSER_PORT};
@@ -41,7 +41,7 @@ pub const SOURCE_ID: &str = telescope_core::source::BROWSER_SOURCE;
 pub const BROWSER_PREFIX: &str = "browser:";
 /// A browser an earlier version remembered becomes a camera of its own if it connected this recently.
 pub const REMEMBER_DAYS: f64 = 60.0;
-/// The most cameras added after the first, so Add a source can't fill the settings file.
+/// The most cameras Add a source makes after the first, so it can't fill the settings file.
 const MAX_CAMERAS: usize = 32;
 pub const SIZES: [(&str, u32, u32); 3] = [("480p", 854, 480), ("720p", 1280, 720), ("1080p", 1920, 1080)];
 pub const FPS_CHOICES: [u32; 3] = [15, 24, 30];
@@ -62,6 +62,7 @@ const CERT_STEPS: &str = n_("The certificate is this computer's own.\niPhone: ta
 const POST_CHANGED: &str = "changed";
 const POST_PREPARE: &str = "prepare";
 const POST_CANCEL: &str = "cancel";
+const ISSUE_LINKS: &str = "browser-links";
 const TIMER_HINT: &str = "hint";
 const TIMER_WATCH: &str = "watch";
 /// How often a running server looks at this computer's addresses and names again.
@@ -244,6 +245,8 @@ pub trait Serving: Send {
     fn set_cameras(&self, cameras: Vec<Camera>);
     /// The DNS names it's reached by, for their certificates.
     fn set_names(&self, names: &[String]);
+    /// This computer's addresses now, for the certificate they get.
+    fn set_addresses(&self, addresses: &[String]);
     /// Moves back to its own port once that's free; true if it did.
     fn reclaim_port(&self) -> bool;
     fn stats(&self) -> Option<Arc<ServerStats>>;
@@ -264,6 +267,9 @@ impl Serving for BrowserServer {
     }
     fn set_names(&self, names: &[String]) {
         BrowserServer::set_names(self, names)
+    }
+    fn set_addresses(&self, addresses: &[String]) {
+        BrowserServer::set_addresses(self, addresses)
     }
     fn reclaim_port(&self) -> bool {
         BrowserServer::reclaim_port(self)
@@ -570,6 +576,7 @@ impl BrowserCameraPlugin {
         self.adopt_known(h);
         let ids: Vec<String> = self.cameras.iter().map(|c| c.id.clone()).collect();
         self.links.keep(&ids);
+        self.tell_unsaved(h);
         for camera in &self.cameras[1..] {
             h.add_stream_source(camera.clone());
         }
@@ -592,7 +599,7 @@ impl BrowserCameraPlugin {
         for (bid, seen) in known {
             let sid = format!("{BROWSER_PREFIX}{bid}");
             let entry = Entry::read(&json!({"id": sid, "name": seen.name}));
-            let keep = seen.seen >= cutoff && h.has_device_settings(&sid) && self.cameras.len() <= MAX_CAMERAS;
+            let keep = seen.seen >= cutoff && h.has_device_settings(&sid); // however many: their settings mustn't vanish
             match entry.filter(|_| keep && self.camera(&sid).is_none()) {
                 Some(entry) => self.push_camera(entry),
                 None if self.camera(&sid).is_none() => h.forget_device_settings(&sid),
@@ -934,6 +941,13 @@ impl BrowserCameraPlugin {
         self.update_room(h);
         let shared = self.shared.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || shared.post(POST_CHANGED, json!({})));
+        // Links that can't be saved could bring an ended one back at the next start, so nothing is served on them
+        let cameras = self.server_cameras();
+        if let Err(e) = self.links.save() {
+            self.problem = tr("Couldn't start: the camera links can't be saved ({error}).").field("error", &e);
+            h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), ..issue() });
+            return false;
+        }
         let server = match (self.make_server)(self.hub.clone(), on_change.clone()) {
             Ok(server) => server,
             Err(e) => {
@@ -942,13 +956,14 @@ impl BrowserCameraPlugin {
                 return false;
             }
         };
-        server.set_cameras(self.server_cameras());
+        server.set_cameras(cameras);
         server.set_names(&self.server_names());
         if let Err(e) = server.start() {
             log::warn!("Browser camera server didn't start: {e}");
             self.problem = tr("Couldn't start: {error}").field("error", &e);
             return false;
         }
+        h.clear_issue(ISSUE_LINKS);
         self.server = Some(server);
         self.shared.server_up.store(true, Ordering::SeqCst);
         self.names.start(on_change);
@@ -979,8 +994,12 @@ impl BrowserCameraPlugin {
         }
         self.fill_addresses();
         self.names.refresh(&self.candidates);
+        if self.links.behind() && self.links.save().is_ok() {
+            h.clear_issue(ISSUE_LINKS);
+        }
         let names = self.server_names();
         if let Some(server) = &self.server {
+            server.set_addresses(&self.candidates);
             server.set_names(&names);
             server.reclaim_port();
         }
@@ -993,9 +1012,22 @@ impl BrowserCameraPlugin {
         let Some(camera) = self.camera(&self.selected_id).cloned() else { return };
         self.links.renew(&camera.id);
         self.cut_off(h, &camera);
+        self.tell_unsaved(h);
         let offer = self.offer();
         h.emit(offer);
         self.render(h);
+    }
+
+    /// Says so when ending a link couldn't be saved: that one could be back after a restart.
+    fn tell_unsaved(&mut self, h: &mut dyn BrowserHost) {
+        let Some(unsaved) = self.links.take_unsaved() else { return };
+        let text = if unsaved.old_remains {
+            tr("The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}")
+                .field("file", LINKS_FILE)
+        } else {
+            tr("The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}")
+        };
+        h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera links couldn't be saved"), text: text.field("error", &unsaved.error), ..issue() });
     }
 
     /// Tells the server the links that work now and ends the stream of a camera whose link just stopped.
@@ -1024,6 +1056,7 @@ impl BrowserCameraPlugin {
         if !self.start_server(h) {
             self.shared.set_waiting(None);
             self.render(h);
+            h.clear_issue(ISSUE_LINKS); // this banner says the same
             let again = IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: None, before: None } };
             h.show_issue("start", Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), actions: vec![again],
                                           ..issue() });
@@ -1175,6 +1208,7 @@ impl BrowserCameraPlugin {
             self.hub.remove(sid);
             h.schedule_save();
         }
+        self.tell_unsaved(h);
         let offer = self.offer();
         h.emit(offer);
         if !self.needed() && !self.any_streaming(h) {
@@ -1205,7 +1239,7 @@ impl BrowserCameraPlugin {
         self.fps = fps.unwrap_or(DEFAULT_FPS);
         self.shared.fps.store(self.fps, Ordering::SeqCst);
         self.address = cfg.get("address").and_then(Value::as_str).unwrap_or("").into();
-        for value in cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().take(MAX_CAMERAS) {
+        for value in cfg.get("cameras").and_then(Value::as_array).into_iter().flatten() {
             if let Some(entry) = Entry::read(value).filter(|e| self.camera(&e.id).is_none()) {
                 self.push_camera(entry);
             }
@@ -1317,6 +1351,9 @@ impl BrowserCameraPlugin {
     }
 
     pub fn shutdown_on(&mut self, h: &mut dyn BrowserHost) {
+        if self.links.behind() {
+            let _ = self.links.save(); // one more try; save() says why in the log
+        }
         self.stop_server(h);
     }
 }

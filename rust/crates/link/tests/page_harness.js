@@ -50,7 +50,7 @@ function makePage() {
   };
 
   class FakeSocket {
-    constructor(url) { this.url = url; this.readyState = 0; this.sent = []; world.sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; this.readyState = 0; this.sent = []; world.sockets.push(this); }
     send(data) { this.sent.push(JSON.parse(data)); }
     close() { this.readyState = 3; }
     open() { this.readyState = 1; this.onopen(); }
@@ -140,8 +140,8 @@ function makePage() {
                                                                 getContext: () => ({ fillRect() {} }) }),
       body: { appendChild() {} },
     },
-    fetch: async (url) => {
-      world.fetched = url;
+    fetch: async (url, options) => {
+      world.fetched = { url, headers: options.headers };
       if (world.fetchFails) throw new TypeError("Load failed");
       return { status: world.fetchStatus || 400 };
     },
@@ -844,7 +844,11 @@ const scenarios = {
         if (i < 3) page.runTimer(page.value("retryTimer"));
       }
       await page.flush();
-      assert.ok(page.world.fetched.includes("token=token"), page.world.fetched);
+      // The secret is never in an address
+      assert.strictEqual(page.socket().url, "wss://computer:7481/ws");
+      assert.deepStrictEqual([...page.socket().protocols], ["telescope", "token"]);
+      assert.strictEqual(page.world.fetched.url, "/ws");
+      assert.strictEqual(page.world.fetched.headers.Authorization, "Bearer token");
       assert.match(page.element("status").textContent, said);
       assert.strictEqual(page.element("status").className, kind);
       assert.strictEqual(page.value("running"), goesOn, "it retries for as long as its link can come to work");

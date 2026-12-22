@@ -231,8 +231,17 @@ fn tls(port: u16) -> rustls::StreamOwned<rustls::ClientConnection, TcpStream> {
 
 /// (status, content type, body) of a GET.
 fn get(port: u16, path: &str) -> (u16, String, Vec<u8>) {
+    get_with(port, path, "")
+}
+
+/// What the page's plain request to the socket gets with this link.
+fn ask(port: u16, token: &str) -> u16 {
+    get_with(port, "/ws", &format!("Authorization: Bearer {token}\r\n")).0
+}
+
+fn get_with(port: u16, path: &str, header: &str) -> (u16, String, Vec<u8>) {
     let mut s = tls(port);
-    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n{header}Connection: close\r\n\r\n").as_bytes()).unwrap();
     let mut all = Vec::new();
     let _ = s.read_to_end(&mut all);
     let split = all.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
@@ -242,12 +251,17 @@ fn get(port: u16, path: &str) -> (u16, String, Vec<u8>) {
     (status, ctype, all[split + 4..].to_vec())
 }
 
+/// The header a socket offers its link in.
+fn offers(token: &str) -> (String, String) {
+    ("Sec-WebSocket-Protocol".into(), format!("{PROTOCOL}, {token}"))
+}
+
 impl Browser {
     fn connect(port: u16, token: &str) -> Browser {
         let mut tls = tls(port);
         let key = "dGhlIHNhbXBsZSBub25jZQ==";
-        tls.write_all(format!("GET /ws?token={token} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
-                               Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes()).unwrap();
+        tls.write_all(format!("GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+                               Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: {PROTOCOL}, {token}\r\n\r\n").as_bytes()).unwrap();
         let mut head = Vec::new();
         let mut byte = [0u8; 1];
         while !head.ends_with(b"\r\n\r\n") {
@@ -662,11 +676,40 @@ fn a_plain_request_to_the_socket_tells_an_old_code_from_a_good_one() {
     let run = server();
     let port = run.server.port();
     let old = link(CAMERA);
-    assert_eq!(get(port, &format!("/ws?token={old}")).0, 400);
+    assert_eq!(ask(port, &old), 400);
     let new = run.new_link();
-    assert_eq!(get(port, &format!("/ws?token={old}")).0, 403);
-    assert_eq!(get(port, &format!("/ws?token={new}")).0, 400);
+    assert_eq!(ask(port, &old), 403);
+    assert_eq!(ask(port, &new), 400);
     assert_eq!(get(port, "/ws").0, 400);
+}
+
+#[test]
+fn guesses_being_held_back_give_their_place_to_a_good_link() {
+    let run = server();
+    run.server.set_penalty(Duration::from_secs(4));
+    let port = run.server.port();
+    // As many as one address may hold, each waiting for its answer
+    let guesses: Vec<_> = (0..6).map(|_| std::thread::spawn(move || Browser::connect(port, &link("guess")).status)).collect();
+    std::thread::sleep(Duration::from_millis(500));
+    let started = Instant::now();
+    assert_eq!(run.browser("").status, 101);
+    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
+    let answers: Vec<u16> = guesses.into_iter().map(|g| g.join().unwrap()).collect();
+    assert_eq!(answers.iter().filter(|a| **a == 0).count(), 1, "the one that made room got no answer: {answers:?}");
+}
+
+#[test]
+fn a_new_address_is_in_the_certificate_without_a_restart() {
+    let folder = scratch_dir("browser-new-address");
+    let (maker, _) = fake_rtc(false);
+    let certificate = ensure_certificate(&folder, &["127.0.0.1".into()], now()).unwrap();
+    let server = BrowserServer::new(Arc::new(BrowserHub::single(Arc::new(BrowserFeed::new()))), Arc::new(SystemWeb), certificate, || {}, 0, "127.0.0.1", maker)
+        .certificates_in(folder);
+    server.start().unwrap();
+    let names = |cert: &[u8], ip: [u8; 4]| cert.windows(6).any(|w| w[..2] == [0x87, 4] && w[2..] == ip);
+    assert!(!names(&shown(server.port(), "127.0.0.1"), [192, 0, 2, 9]));
+    server.set_addresses(&["127.0.0.1".into(), "192.0.2.9".into()]);
+    assert!(names(&shown(server.port(), "127.0.0.1"), [192, 0, 2, 9]));
 }
 
 #[test]
@@ -778,9 +821,9 @@ fn a_new_link_that_lands_while_a_browser_is_still_joining_cuts_it_off_too() {
     };
     let request = Request {
         method: "GET".into(),
-        target: format!("/ws?token={}", link(CAMERA)),
+        target: "/ws".into(),
         headers: vec![("Upgrade".into(), "websocket".into()), ("Sec-WebSocket-Key".into(), "dGhlIHNhbXBsZSBub25jZQ==".into()),
-                      ("Sec-WebSocket-Version".into(), "13".into())],
+                      ("Sec-WebSocket-Version".into(), "13".into()), offers(&link(CAMERA))],
     };
     // The token passed, and the link is renewed before the connection is registered
     let upgrade = handler.upgrade(&request, &stats).expect("the token was good");
@@ -808,9 +851,9 @@ fn a_browser_that_finishes_connecting_after_stop_is_turned_away() {
     };
     let request = Request {
         method: "GET".into(),
-        target: format!("/ws?token={}", link(CAMERA)),
+        target: "/ws".into(),
         headers: vec![("Upgrade".into(), "websocket".into()), ("Sec-WebSocket-Key".into(), "dGhlIHNhbXBsZSBub25jZQ==".into()),
-                      ("Sec-WebSocket-Version".into(), "13".into())],
+                      ("Sec-WebSocket-Version".into(), "13".into()), offers(&link(CAMERA))],
     };
     // The handshake passed, and the server is stopped before the connection registers
     let upgrade = handler.upgrade(&request, &stats).expect("the token was good");
@@ -838,9 +881,9 @@ fn an_old_links_late_handshake_leaves_the_new_links_browser_alone() {
     };
     let request = |token: String| Request {
         method: "GET".into(),
-        target: format!("/ws?token={token}"),
+        target: "/ws".into(),
         headers: vec![("Upgrade".into(), "websocket".into()), ("Sec-WebSocket-Key".into(), "dGhlIHNhbXBsZSBub25jZQ==".into()),
-                      ("Sec-WebSocket-Version".into(), "13".into())],
+                      ("Sec-WebSocket-Version".into(), "13".into()), offers(&token)],
     };
     let start = |upgrade: telescope_core::web::Upgrade| {
         let wrote: Arc<Mutex<Vec<u8>>> = Arc::default();

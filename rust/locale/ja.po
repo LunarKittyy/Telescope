@@ -733,6 +733,9 @@ msgstr "ブラウザー カメラ"
 msgid "Browser camera isn't available"
 msgstr "ブラウザー カメラを利用できません"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1437,6 +1440,10 @@ msgstr[0] "{n}個のプラグインを開始できませんでした"
 msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "{plugins}を開始できませんでした"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7143,6 +7150,14 @@ msgstr "水準器は外部カメラではなく、スマートフォン自体の
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "照明が混ざっているか色が付いています。ホワイト バランスは変更されませんでした。"
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "スマートフォンにはすでに新しいバージョンのTelescopeアプリがあります。"

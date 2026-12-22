@@ -14,7 +14,7 @@ const ADAPT_RESET_SECONDS = 3;  // Firefox: how often its encoder's step-downs a
 // A raw mic, like a USB one: the app on the computer does its own echo cancellation, noise suppression and levels
 const MIC = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
-const token = decodeURIComponent(location.hash.slice(1));
+const token = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : "";
 const video = document.getElementById("video");
 const statusEl = document.getElementById("status");
 const noteEl = document.getElementById("note");
@@ -275,7 +275,8 @@ async function showFlip() {
 
 function connect() {
   clearTimeout(retryTimer);
-  const socket = new WebSocket(`wss://${location.host}/ws?token=${encodeURIComponent(token)}`);
+  // The secret goes as a subprotocol: a browser prints a failed socket's whole address in its console
+  const socket = new WebSocket(`wss://${location.host}/ws`, ["telescope", token]);
   ws = socket;
   clearTimeout(openTimer);
   openTimer = setTimeout(() => abandon(socket), ANSWER_SECONDS * 1000);
@@ -336,7 +337,8 @@ async function explainOffline(attempt) {
   const giveUp = new AbortController();
   const timer = setTimeout(() => giveUp.abort(), ANSWER_SECONDS * 1000);  // longer than a wrong link is held up for
   try {
-    status = (await fetch(`/ws?token=${encodeURIComponent(token)}`, { cache: "no-store", signal: giveUp.signal })).status;
+    const headers = { Authorization: `Bearer ${token}` };  // not in the address either
+    status = (await fetch("/ws", { headers, cache: "no-store", signal: giveUp.signal })).status;
   } catch (_) { /* nothing answers */ }
   clearTimeout(timer);
   if (!running) return;

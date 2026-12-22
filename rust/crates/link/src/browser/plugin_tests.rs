@@ -113,6 +113,7 @@ struct ServerLog {
     cameras: Mutex<Vec<Camera>>,
     names: Mutex<Vec<String>>,
     reclaimed: AtomicU32,
+    addresses: Mutex<Vec<String>>,
     /// What stats() says from now on, for a server that's been up a while.
     aged: Mutex<Option<Arc<ServerStats>>>,
 }
@@ -144,6 +145,9 @@ impl Serving for FakeServer {
     }
     fn set_names(&self, names: &[String]) {
         *self.log.names.lock().unwrap() = names.to_vec();
+    }
+    fn set_addresses(&self, addresses: &[String]) {
+        *self.log.addresses.lock().unwrap() = addresses.to_vec();
     }
     fn reclaim_port(&self) -> bool {
         self.log.reclaimed.fetch_add(1, Ordering::SeqCst);
@@ -490,6 +494,54 @@ fn removing_a_camera_ends_its_link_at_once() {
     assert_eq!(r.plugin.get_config()["cameras"], json!([]));
 }
 
+/// A links file in a folder of its own, and what stops it being replaced (its temporary name taken by a folder).
+fn stuck_links(test: &str) -> (PathBuf, PathBuf) {
+    let folder = scratch_dir(test);
+    (folder.join(LINKS_FILE), folder.join(format!("{LINKS_FILE}.tmp")))
+}
+
+#[test]
+fn a_new_link_that_cant_be_saved_is_said_and_the_old_one_is_gone_from_the_file() {
+    let (path, block) = stuck_links("browser-stuck-new");
+    let file = path.clone();
+    let mut r = Rig::built(plain_stats, |p| p.with_links(file));
+    r.select(SOURCE_ID);
+    let old = r.server().token(SOURCE_ID).unwrap();
+    std::fs::create_dir(&block).unwrap();
+    r.plugin.new_link(&mut r.host);
+    assert!(r.host.issues[ISSUE_LINKS].text.contains("until Telescope closes"), "{}", r.host.issues[ISSUE_LINKS].text);
+    assert_ne!(r.server().token(SOURCE_ID).unwrap(), old);
+    assert!(!std::fs::read_to_string(&path).unwrap_or_default().contains(&old));
+    std::fs::remove_dir(&block).unwrap();
+    r.plugin.hear(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() });
+    assert!(!r.host.issues.contains_key(ISSUE_LINKS), "saved since");
+}
+
+#[test]
+fn the_server_doesnt_start_on_links_that_cant_be_saved() {
+    let (path, block) = stuck_links("browser-stuck-start");
+    std::fs::create_dir(&block).unwrap();
+    let mut r = Rig::built(plain_stats, |p| p.with_links(path));
+    r.select(SOURCE_ID);
+    assert!(r.servers.lock().unwrap().is_empty() && r.host.issues.contains_key(ISSUE_LINKS));
+    assert!(r.card()["status-text"].as_str().unwrap().contains("saved"));
+    assert_eq!(r.card()["url"], "");
+}
+
+#[test]
+fn every_remembered_browser_with_settings_becomes_a_camera_and_stays_one() {
+    let mut r = Rig::new();
+    let now = unix_now();
+    let known: Map<String, Value> = (0..MAX_CAMERAS + 3).map(|i| (format!("browser-{i:08}"), json!({"name": "Chrome", "seen": now}))).collect();
+    r.host.settings = known.keys().map(|bid| format!("{BROWSER_PREFIX}{bid}")).collect();
+    r.plugin.set_config(&json!({"known": known})).unwrap();
+    r.plugin.ready(&mut r.host);
+    assert!(r.host.forgotten.is_empty(), "{:?}", r.host.forgotten);
+    let mut next = Rig::new();
+    next.plugin.set_config(&r.plugin.get_config()).unwrap();
+    assert_eq!(next.plugin.cameras.len(), 1 + MAX_CAMERAS + 3);
+}
+
 #[test]
 fn removing_the_first_camera_renews_its_link_and_keeps_it_to_add_again() {
     let mut r = Rig::new();
@@ -705,6 +757,7 @@ fn a_taken_port_is_said_and_taken_back_later() {
     assert!(r.host.timers.iter().any(|t| t == TIMER_WATCH));
     r.plugin.hear(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() });
     assert_eq!(r.server().reclaimed.load(Ordering::SeqCst), 1);
+    assert_eq!(*r.server().addresses.lock().unwrap(), ["192.168.1.20", "100.64.0.3"], "the certificate follows them");
     assert_eq!(r.host.timers.iter().filter(|t| *t == TIMER_WATCH).count(), 2, "and looks again after that");
 }
 
@@ -797,6 +850,7 @@ fn a_server_that_wont_start_says_why_and_start_fails() {
         }
         fn set_cameras(&self, _cameras: Vec<Camera>) {}
         fn set_names(&self, _names: &[String]) {}
+        fn set_addresses(&self, _addresses: &[String]) {}
         fn reclaim_port(&self) -> bool {
             false
         }

@@ -734,6 +734,9 @@ msgstr "Browser-Kamera"
 msgid "Browser camera isn't available"
 msgstr "Browser-Kamera ist nicht verfügbar"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1440,6 +1443,10 @@ msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "{plugins} konnte nicht gestartet werden"
 msgstr[1] "{plugins} konnten nicht gestartet werden"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7160,6 +7167,14 @@ msgstr "Die Wasserwaage funktioniert mit den Kameras des Smartphones selbst, nic
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Das Licht ist gemischt oder farbig. Der Weißabgleich wurde nicht geändert."
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Auf dem Smartphone ist bereits eine neuere Telescope-App vorhanden."

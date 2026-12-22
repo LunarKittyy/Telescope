@@ -733,6 +733,9 @@ msgstr "Webbläsarkamera"
 msgid "Browser camera isn't available"
 msgstr "Webbläsarkamera är inte tillgänglig"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
 #, python-brace-format
 msgid "Browser camera {n}"
 msgstr ""
@@ -1439,6 +1442,10 @@ msgid "Couldn't start {plugins}"
 msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Kunde inte starta {plugins}"
 msgstr[1] "Kunde inte starta {plugins}"
+
+#, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -7159,6 +7166,14 @@ msgstr "Vattenpasset fungerar med telefonens egna kameror, inte en extern."
 
 msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ljuset är blandat eller färgat. Vitbalansen ändrades inte."
+
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Telefonen har redan en nyare Telescope-app."

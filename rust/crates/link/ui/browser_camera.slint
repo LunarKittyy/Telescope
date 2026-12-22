@@ -86,6 +86,7 @@ export component BrowserCameraCard inherits Card {
     has-action: true;
     action-icon: Icons.link;
     action-text: @tr("New link");
+    action-gives-way: true;
     action-tip-detail: @tr("Make a new link and code for this camera. The old ones stop working.");
     action-enabled: new-link-enabled;
     action => { root.new-link(); }
