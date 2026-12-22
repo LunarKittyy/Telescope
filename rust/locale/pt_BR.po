@@ -574,6 +574,9 @@ msgstr "Imagem de fundo"
 msgid "Backlight compensation"
 msgstr "Compensação de contraluz"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Trocas do balanceador"
 
@@ -1038,6 +1041,9 @@ msgstr "Tolerância do chroma key"
 msgid "Cinema tools"
 msgstr "Ferramentas de cinema"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Claridade"
 
@@ -1083,6 +1089,12 @@ msgstr "Clique em um ponto da imagem. Esc cancela."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Clique em uma pessoa na pré-visualização e o enquadramento automático segue só ela, e não quem mais estiver na imagem."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Clique na pessoa a seguir na pré-visualização. Esc cancela."
@@ -2629,6 +2641,9 @@ msgstr "Quantos pontos cada toque move"
 msgid "How much data per second reaches this computer."
 msgstr "Quantos dados por segundo chegam a este computador."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Quanto cada toque altera"
 
@@ -3384,6 +3399,9 @@ msgstr "Combinar"
 msgid "Match failed"
 msgstr "Falha ao combinar"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Ajuste de acordo com a frequência da rede elétrica para evitar que as luzes pisquem ou causem faixas."
 
@@ -3398,6 +3416,9 @@ msgstr "Ganho máximo"
 
 msgid "Max zoom"
 msgstr "Zoom máximo"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Ganho máximo do microfone e limitador."
@@ -4327,6 +4348,9 @@ msgstr "Câmera do celular: ligada"
 msgid "Phone mic"
 msgstr "Microfone do celular"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Microfone do celular"
 
@@ -4818,6 +4842,9 @@ msgstr "Reduz o ruído sem diminuir a taxa de quadros."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Reduz tremores com a estabilização óptica na lente."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Reduzido"
@@ -5391,6 +5418,9 @@ msgstr "Defina a Exposição como Manual para usar isto"
 msgid "Set Focus to Manual to use this"
 msgstr "Defina o Foco como Manual para usar isto"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Defina o Balanço de branco como Manual para usar isto"
 
@@ -5489,6 +5519,9 @@ msgstr "Defina a velocidade do obturador da foto."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Defina a velocidade do obturador da foto. O ISO é o da câmera, a menos que você defina abaixo. O vídeo pausa enquanto o obturador está aberto."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Redefina o tamanho e a taxa de quadros para o padrão."
@@ -6105,6 +6138,9 @@ msgstr "Iniciando"
 
 msgid "Starting Telescope…"
 msgstr "Iniciando o Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Iniciando a câmera do celular..."
@@ -8950,6 +8986,9 @@ msgstr "O zoom além do alcance do próprio celular é cortado neste computador.
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Aproxime o zoom no celular com a visão mais ampla (o da direita acima de 100 %, o da esquerda abaixo) para que ambos mostrem a mesma coisa."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Zoom, panorâmica, inversão, rotação e esticamento da imagem."

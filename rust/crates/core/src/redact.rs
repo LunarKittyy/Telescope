@@ -97,7 +97,7 @@ fn short_path(_path: &str) -> Option<String> {
 }
 
 /// This computer's name, if the system gives one.
-fn host_name() -> Option<String> {
+pub fn host_name() -> Option<String> {
     #[cfg(unix)]
     {
         let mut buf = [0u8; 256];

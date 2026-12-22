@@ -574,6 +574,9 @@ msgstr "बैकग्राउंड तस्वीर"
 msgid "Backlight compensation"
 msgstr "बैकलाइट कंपेंसेशन"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "बैलेंसर के बदलाव"
 
@@ -1038,6 +1041,9 @@ msgstr "क्रोमा की टॉलरेंस"
 msgid "Cinema tools"
 msgstr "सिनेमा टूल्स"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "क्लैरिटी"
 
@@ -1083,6 +1089,12 @@ msgstr "तस्वीर पर किसी पॉइंट पर क्ल�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "प्रीव्यू में जिस व्यक्ति को फ़ॉलो करना है उस पर क्लिक करें. Esc से रद्द करें."
@@ -2629,6 +2641,9 @@ msgstr "प्रत्येक प्रेस कितने स्टॉप
 msgid "How much data per second reaches this computer."
 msgstr "हर सेकंड कितना डेटा इस कंप्यूटर तक पहुंचता है."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
 
@@ -3384,6 +3399,9 @@ msgstr "मैच करें"
 msgid "Match failed"
 msgstr "मैच विफल रहा"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "लाइट्स के टिमटिमाने या बैंडिंग को रोकने के लिए अपनी मेन्स फ़्रीक्वेंसी से मिलाएँ."
 
@@ -3398,6 +3416,9 @@ msgstr "अधिकतम गेन"
 
 msgid "Max zoom"
 msgstr "अधिकतम ज़ूम"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "अधिकतम माइक्रोफ़ोन गेन और लिमिटर."
@@ -4327,6 +4348,9 @@ msgstr "फ़ोन कैमरा: चालू"
 msgid "Phone mic"
 msgstr "फ़ोन का माइक"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "फ़ोन का माइक्रोफ़ोन"
 
@@ -4818,6 +4842,9 @@ msgstr "फ़्रेम रेट कम किए बिना नॉइज�
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "लेंस में मौजूद ऑप्टिकल इमेज स्टेबलाइज़ेशन से कंपन कम करें."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "कम"
@@ -5391,6 +5418,9 @@ msgstr "इसे इस्तेमाल करने के लिए एक�
 msgid "Set Focus to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए फ़ोकस को मैनुअल पर सेट करें"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए व्हाइट बैलेंस को मैनुअल पर सेट करें"
 
@@ -5489,6 +5519,9 @@ msgstr "फ़ोटो के लिए शटर स्पीड सेट क
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "फ़ोटो के लिए शटर स्पीड सेट करें. नीचे सेट न करें तो ISO कैमरे का रहेगा. शटर खुला होने पर वीडियो रुक जाता है."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "साइज़ और फ़्रेम रेट को वापस डिफ़ॉल्ट पर सेट करें."
@@ -6105,6 +6138,9 @@ msgstr "शुरू हो रहा है"
 
 msgid "Starting Telescope…"
 msgstr "Telescope शुरू हो रहा है…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "फ़ोन का कैमरा शुरू हो रहा है..."
@@ -8950,6 +8986,9 @@ msgstr "फ़ोन की अपनी रेंज से परे ज़ू
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "चौड़ा व्यू देखने वाले फ़ोन पर ज़ूम इन करें (दायां 100% से ऊपर, बायां इसके नीचे) ताकि दोनों एक ही चीज़ दिखाएं."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "तस्वीर को ज़ूम, पैन, पलटें, घुमाएं और स्ट्रेच करें."

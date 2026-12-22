@@ -83,6 +83,52 @@ fn camera_props() -> Json {
     })
 }
 
+/// The Camera card for a phone that runs LensLink: one with everything it can have, or an old or small one.
+fn other_app_camera(full: bool) -> CameraControl {
+    use telescope_core::event::Event;
+    let mut host = telescope_core::testing::FakeHost::new();
+    let mut card = CameraControl::new();
+    let lens = |id: &str, label: &str, current: bool| json!({
+        "id": id, "logicalId": null, "label": label, "current": current, "hwLevel": "", "isoMin": 34, "isoMax": 3264, "shutterMinNs": 100_000,
+        "shutterMaxNs": 33_000_000, "aeCompMin": -30, "aeCompMax": 30, "aeCompStep": 0.1, "supportsManualSensor": true, "supportsManualWB": true,
+        "supportsManualFocus": true, "minFocusDistance": 10.0, "supportsFlash": true, "hasOis": true,
+    });
+    let state = if full {
+        json!({
+            "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening"],
+            "cameras": [lens("uw", "0.5x Ultrawide", false), lens("main", "1x Main", true), lens("tele", "3x Telephoto", false)],
+            "auto": false, "exposure_half": "shutter", "exposure_halves": true, "shutter_ns": 8_000_000, "frame_iso": 320, "frame_shutter_ns": 8_000_000,
+            "focus_mode": "continuous", "ae_comp": 3, "ois": true, "stabilization": "standard", "anti_flicker": "50", "wb_manual": true,
+            "wb_mode": "kelvin", "wb_kelvin": 4800, "wb_tint": 7, "wb_point": true,
+        })
+    } else {
+        let mut only = lens("Camera", "Camera", true);
+        (only["hasOis"], only["supportsFlash"]) = (false.into(), false.into());
+        json!({
+            "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening", "stabilization", "anti_flicker", "torch", "focus"],
+            "cameras": [only], "auto": true, "frame_iso": 100, "frame_shutter_ns": 20_000_000, "ae_comp": 0,
+        })
+    };
+    card.on_event(&mut host, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    card.on_event(&mut host, &Event::StreamState { source_id: "lenslink:1".into(), state: state.clone() });
+    card.on_phone_state(&mut host, &state);
+    card
+}
+
+/// The Stream output card for a phone that runs LensLink.
+fn lenslink_stream() -> telescope_outputs::stream_output::StreamOutputPlugin {
+    use telescope_core::event::Event;
+    let mut host = telescope_core::testing::FakeHost::new();
+    let mut card = telescope_outputs::stream_output::StreamOutputPlugin::new(true);
+    card.on_event(&mut host, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    card.on_phone_state(&mut host, &json!({
+        "codecs": ["h264"], "codec": "h264", "own_format": true, "frame_rates": [24, 30, 60], "stream_width": 1920, "stream_height": 1080,
+        "stream_fps": 30, "phone_quality": "maximum",
+        "cameras": [{"id": "main", "current": true, "supportedSizes": [{"width": 1280, "height": 720}, {"width": 1920, "height": 1080}]}],
+    }));
+    card
+}
+
 /// The Connection card has no plugin to ask for it here, so it is taken from its file.
 fn connection_card() -> (String, String, Json) {
     let source = include_str!("../../crates/link/ui/connection.slint");
@@ -126,6 +172,13 @@ fn camera_shots() {
     // The widest stops a dial shows, in the middle
     shoot(&dir, "camera-fast", &camera, &[camera_props(), json!({"exposure-mode": 1, "iso-enabled": true, "shutter-enabled": true,
         "iso-stops": ["3200", "6400", "12800"], "iso-index": 1, "shutter-stops": ["1/2000", "1/4000", "1/8000"], "shutter-index": 2})]);
+    shoot(&dir, "camera-lenslink-full", &card_of(&mut other_app_camera(true), "camera"), &[]);
+    shoot(&dir, "camera-lenslink-small", &card_of(&mut other_app_camera(false), "camera"), &[]);
+    shoot(&dir, "stream-lenslink", &card_of(&mut lenslink_stream(), "streaming"), &[]);
+    let mut microphone = telescope_audio::plugin::MicrophonePlugin::default();
+    shoot(&dir, "microphone-lenslink", &card_of(&mut microphone, "sound"), &[json!({
+        "active": true, "here": true, "on": true, "toggle-enabled": true, "inputs": ["Automatic", "Back", "Front"], "input": 1,
+    })]);
     shoot(&dir, "camera-waiting", &camera, &[json!({
         "active": true, "lenses": [], "info": "", "lens-placeholder": "Start streaming to load lenses", "lens-columns": 3,
         "low-light": {"checked": false, "enabled": false, "tip": "Start streaming to use low light"},

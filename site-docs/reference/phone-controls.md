@@ -34,6 +34,11 @@ Zoom
 Flip camera{{ <button_icon name="flip_camera" app="phone" /> }}
 : Hold the button beside the zoom pill for a second. **Hold to flip camera** in the cog turns this into one tap.
 
+{% <upcoming version="5.5.0"> %}
+Torch{{ <button_icon name="torch" app="phone" /> }}
+: The round button on the other side of the zoom pill turns the flash on. It only shows on lenses that have one.
+{% </upcoming> %}
+
 Tap to focus
 : Tap the picture to focus and measure light there. Focus reads **Tap** until you press **A** for auto or drag the dial.
 

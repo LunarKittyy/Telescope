@@ -49,6 +49,7 @@ data class PhoneControlState(
     val orientation: Int,
     val enabled: Boolean,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -74,6 +75,7 @@ data class TargetSnapshot(
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -634,6 +636,7 @@ class PhoneControls(
             orientation = orientation ?: 0,
             enabled = enabled,
             focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
+            torch = snap.torch,
         )
     }
 

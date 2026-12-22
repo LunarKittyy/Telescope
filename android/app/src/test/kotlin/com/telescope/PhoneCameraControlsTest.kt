@@ -425,6 +425,27 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `the torch is offered on a lens with a flash and turns on and off there`() {
+        val (target, _, cc) = make()
+        assertTrue(cc.canTorch)
+        assertFalse(cc.torch())
+        cc.setTorch(true)
+        assertTrue(target.torch)
+        assertTrue(cc.torch())
+        cc.setTorch(false)
+        assertFalse(target.torch)
+        assertFalse(cc.torch())
+    }
+
+    @Test
+    fun `a lens without a flash has no torch to offer and ignores one`() {
+        val (target, _, cc) = make(TestCameras.frontFixedNoLocks)
+        assertFalse(cc.canTorch)
+        cc.setTorch(true)
+        assertFalse(target.torch)
+    }
+
+    @Test
     fun `flip camera switches between back and front through the control handler and resets zoom`() {
         val back = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
         val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 13)

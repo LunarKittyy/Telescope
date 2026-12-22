@@ -692,7 +692,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
         *worker_slot.lock().unwrap() = Some(slot.clone());
         let standby = standby.clone();
         let events = Arc::new(move |event| {
-            if matches!(&event, WorkerEvent::Status(_, text) if text == "Start the camera in LensLink") {
+            if matches!(&event, WorkerEvent::Status(_, text) if text == "Starting the camera on the iPhone") {
                 let _ = standby.send(());
             }
             events(event);
@@ -729,7 +729,9 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     assert!(!w.is_streaming());
-    assert_eq!(socket.read(&mut [0]).unwrap(), 0, "removal closes the connection");
+    let mut commands = Vec::new();
+    socket.read_to_end(&mut commands).expect("removal closes the connection");
+    assert!(String::from_utf8_lossy(&commands).contains("start_stream"));
     w.shut_down();
     window::forget();
 }

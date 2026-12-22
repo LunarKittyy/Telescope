@@ -565,6 +565,9 @@ msgstr ""
 msgid "Backlight compensation"
 msgstr ""
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr ""
 
@@ -1029,6 +1032,9 @@ msgstr ""
 msgid "Cinema tools"
 msgstr ""
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr ""
 
@@ -1073,6 +1079,12 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr ""
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+msgstr ""
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
 msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
@@ -2620,6 +2632,9 @@ msgstr ""
 msgid "How much data per second reaches this computer."
 msgstr ""
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr ""
 
@@ -3375,6 +3390,9 @@ msgstr ""
 msgid "Match failed"
 msgstr ""
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr ""
 
@@ -3388,6 +3406,9 @@ msgid "Max gain"
 msgstr ""
 
 msgid "Max zoom"
+msgstr ""
+
+msgid "Maximum"
 msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
@@ -4318,6 +4339,9 @@ msgstr ""
 msgid "Phone mic"
 msgstr ""
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr ""
 
@@ -4808,6 +4832,9 @@ msgid "Reduce noise without lowering the frame rate."
 msgstr ""
 
 msgid "Reduce shake with optical stabilisation in the lens."
+msgstr ""
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
 msgstr ""
 
 msgid "Reduced"
@@ -5382,6 +5409,9 @@ msgstr ""
 msgid "Set Focus to Manual to use this"
 msgstr ""
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr ""
 
@@ -5479,6 +5509,9 @@ msgid "Set the shutter speed for the photo."
 msgstr ""
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
+msgstr ""
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
 msgstr ""
 
 msgid "Set the size and frame rate back to default."
@@ -6095,6 +6128,9 @@ msgid "Starting"
 msgstr ""
 
 msgid "Starting Telescope…"
+msgstr ""
+
+msgid "Starting the camera on the iPhone"
 msgstr ""
 
 msgid "Starting the phone's camera..."
@@ -8908,6 +8944,9 @@ msgid "Zoom beyond the phone's own range is cropped on this computer."
 msgstr ""
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
+msgstr ""
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."

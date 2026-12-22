@@ -574,6 +574,9 @@ msgstr "Arka plan resmi"
 msgid "Backlight compensation"
 msgstr "Arka ışık telafisi"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Dengeleyici geçişleri"
 
@@ -1038,6 +1041,9 @@ msgstr "Chroma key toleransı"
 msgid "Cinema tools"
 msgstr "Sinema araçları"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Netlik"
 
@@ -1083,6 +1089,12 @@ msgstr "Resim üzerinde bir noktaya tıkla. Esc iptal eder."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Önizlemede bir kişiye tıkla, Otomatik kadrajlama sadece onu takip eder, görüntüdeki diğerlerini değil."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Önizlemede takip edilecek kişiye tıkla. Esc iptal eder."
@@ -2629,6 +2641,9 @@ msgstr "Her basışın kaç durak ilerlediği"
 msgid "How much data per second reaches this computer."
 msgstr "Saniyede bu bilgisayara ne kadar veri ulaştığı."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Her basışın bunu ne kadar değiştirdiği"
 
@@ -3384,6 +3399,9 @@ msgstr "Eşle"
 msgid "Match failed"
 msgstr "Eşleme başarısız oldu"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Işıkların titremesini veya şeritlenmesini durdurmak için şebeke frekansınla eşleştir."
 
@@ -3398,6 +3416,9 @@ msgstr "Maksimum kazanç"
 
 msgid "Max zoom"
 msgstr "Maksimum yakınlaştırma"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Maksimum mikrofon kazancı ve sınırlayıcı."
@@ -4327,6 +4348,9 @@ msgstr "Telefon kamerası: açık"
 msgid "Phone mic"
 msgstr "Telefon mikrofonu"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Telefon mikrofonu"
 
@@ -4818,6 +4842,9 @@ msgstr "Kare hızını düşürmeden gürültüyü azalt."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Lensteki optik sabitleme ile sarsıntıyı azalt."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Azaltılmış"
@@ -5391,6 +5418,9 @@ msgstr "Bunu kullanmak için Pozlama'yı Manuel yap"
 msgid "Set Focus to Manual to use this"
 msgstr "Bunu kullanmak için Odak'ı Manuel yap"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Bunu kullanmak için Beyaz dengesi'ni Manuel yap"
 
@@ -5489,6 +5519,9 @@ msgstr "Fotoğraf için enstantaneyi ayarla."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Fotoğraf için enstantaneyi ayarla. Aşağıda ayarlamazsan ISO kameranınki olur. Enstantane açıkken video duraklar."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Boyutu ve kare hızını varsayılana sıfırla."
@@ -6105,6 +6138,9 @@ msgstr "Başlatılıyor"
 
 msgid "Starting Telescope…"
 msgstr "Telescope başlatılıyor…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Telefonun kamerası başlatılıyor..."
@@ -8950,6 +8986,9 @@ msgstr "Telefonun kendi aralığının ötesindeki yakınlaştırma bu bilgisaya
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Her ikisinin de aynı şeyi göstermesini sağlamak için daha geniş açıyı gören telefona yakınlaştır (sağdaki %100'ün üzerinde, soldaki altında)."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Görüntüyü yakınlaştır, kaydır, ters çevir, döndür ve esnet."

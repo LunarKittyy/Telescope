@@ -272,7 +272,7 @@ impl Window {
             return s.clone();
         }
         let kind: Box<dyn crate::session::SourceKind> = match self.streams.plugin_sources.borrow().get(&k) {
-            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook()))),
+            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook())).reporting(self.report_post())),
             None => self.phone_kind(id),
         };
         let source = Source::new(id.map(String::from), kind);
@@ -292,14 +292,18 @@ impl Window {
         })
     }
 
+    fn report_post(&self) -> crate::sources::Post {
+        let weak = self.ui.as_weak();
+        Arc::new(move |report| {
+            let _ = weak.upgrade_in_event_loop(move |_| with_window(|w| w.phone_report(report)));
+        })
+    }
+
     fn phone_kind(self: &Rc<Self>, id: Option<&str>) -> Box<dyn crate::session::SourceKind> {
         let (Some(services), Some(opts)) = (self.services.clone(), self.opts.clone()) else {
             return Box::new(PluginKind::new(Arc::new(Mutex::new(Arc::new(NoSource))), None));
         };
-        let weak = self.ui.as_weak();
-        let post: crate::sources::Post = Arc::new(move |report| {
-            let _ = weak.upgrade_in_event_loop(move |_| with_window(|w| w.phone_report(report)));
-        });
+        let post = self.report_post();
         let on_timer = self.timer_hook();
         let me = Rc::downgrade(self);
         let plan: PlanNow = Rc::new(move || {
@@ -1684,7 +1688,7 @@ impl Window {
     /// A poll's answer goes to the poller as it is: a reading from a stream that has since stopped or restarted is dropped,
     /// and the rest of the app doesn't hear it, or the Camera card would reload from the phone every poll.
     fn state_polled(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
-        if state.get("battery").is_none() {
+        if state.get("battery").is_none() && state.get(telescope_core::source::MISSING_CONTROLS).is_none() {
             return;
         }
         let Some(session) = source.session_for_state(session_id, &state) else { return };

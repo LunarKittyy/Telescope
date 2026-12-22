@@ -813,10 +813,29 @@ fn the_card_compiles_and_has_every_property_the_plugin_sets() {
     }
     let callbacks: Vec<String> = def.callbacks().map(|c| c.replace('_', "-")).collect();
     for cb in ["lens-picked", "exposure-picked", "iso-picked", "shutter-picked", "ae-moved", "wb-picked", "kelvin-moved", "tint-moved",
-               "focus-picked", "focus-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
-               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed"] {
+               "focus-picked", "focus-moved", "zoom-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
+               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed", "anti-flicker-picked", "wb-point-clicked"] {
         assert!(callbacks.contains(&cb.to_string()), "camera.slint has no {cb}");
     }
+}
+
+#[test]
+fn another_apps_phone_has_an_anti_flicker_shortcut_and_a_spot_for_the_white_balance() {
+    let mut r = Rig::new();
+    let listed = |r: &mut Rig| r.cam.actions().iter().any(|a| a.id == "camera.anti_flicker");
+    r.streaming();
+    r.state(json!({"cameras": cams(), "wb_manual": false}));
+    assert!(!listed(&mut r) && r.props()["has-wb-point"] == false, "our own app has neither");
+    r.event(Event::SourceSelected { source_id: "lenslink:1".into() });
+    let theirs = json!({"missing_controls": [], "cameras": cams(), "anti_flicker": "auto", "wb_point": true});
+    r.event(Event::StreamState { source_id: "lenslink:1".into(), state: theirs.clone() });
+    r.state(theirs);
+    assert!(listed(&mut r) && r.props()["has-wb-point"] == true);
+    r.clear();
+    assert!(r.cam.run_action(&mut r.host, "camera.anti_flicker", &json!({"op": "set", "option": "50"})).is_some());
+    r.event(Event::WbPoint { x: 0.25, y: 0.75 });
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "anti_flicker", "value": "50"}), json!({"action": "wb_point_hold", "x": 0.25, "y": 0.75})]);
 }
 
 // ── Presets, the ones about the Camera card ──
@@ -990,6 +1009,78 @@ fn phone_only_cards_hide_while_a_source_is_picked() {
     assert_eq!(r.props()["phone-only-hidden"], true);
     r.event(Event::SourceSelected { source_id: String::new() });
     assert_eq!((r.props()["phone-only-hidden"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
+}
+
+/// scrcpy's state: every control but the torch is missing, and that too on a camera without one.
+fn controls(torch: Option<bool>, zoom: Option<(i32, i32, i32)>) -> Event {
+    let missing: Vec<&str> = CONTROLS.into_iter().filter(|c| *c != "torch" || torch.is_none()).collect();
+    let zoom = zoom.map(|(min, max, now)| ZoomSteps { min, max, now });
+    Event::StreamState { source_id: "scrcpy".into(), state: json!({"missing_controls": missing, "torch": torch == Some(true), "own_zoom": zoom}) }
+}
+
+/// A card with scrcpy's camera picked and streaming, told what it can do.
+fn scrcpy_rig(controls: Event) -> Rig {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(controls);
+    r.event(Event::SourceSelected { source_id: "scrcpy".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "scrcpy".into(), url: "scrcpy://".into(), session: 1 });
+    r.host.calls.clear();
+    r
+}
+
+#[test]
+fn a_source_with_a_torch_and_zoom_shows_only_those() {
+    let r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["active"], &props["torch"]["enabled"]), (&json!(false), &json!(true), &json!(true)));
+    let shown: Vec<&str> = CONTROLS.into_iter().filter(|c| props[format!("has-{}", c.replace('_', "-"))] == true).collect();
+    assert_eq!((shown, &props["has-zoom"]), (vec!["torch"], &json!(true)));
+    assert_eq!(props["zoom"], json!({"min": 0, "max": 34, "value": 0, "text": "1.0×", "tip": props["zoom"]["tip"]}));
+}
+
+#[test]
+fn a_source_with_neither_keeps_the_card_hidden() {
+    let r = scrcpy_rig(controls(None, None));
+    assert_eq!(r.props()["phone-only-hidden"], true);
+    // A source that never said anything is the same
+    let mut other = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    other.event(Event::SourceSelected { source_id: "webcam:1".into() });
+    assert_eq!(other.props()["phone-only-hidden"], true);
+}
+
+#[test]
+fn a_front_camera_offers_zoom_without_a_torch() {
+    let r = scrcpy_rig(controls(None, Some((0, 22, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["has-zoom"], &props["has-torch"]), (&json!(false), &json!(true), &json!(false)));
+}
+
+#[test]
+fn the_torch_and_zoom_of_a_source_go_to_its_camera() {
+    let mut r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    r.ui("torch-toggled", vec![json!(true)]);
+    r.ui("zoom-moved", vec![json!(5.0)]);
+    r.ui("zoom-moved", vec![json!(5.2)]);
+    r.ui("zoom-moved", vec![json!(99.0)]);
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "torch", "value": "1"}), json!({"action": "camera_zoom", "step": 5}),
+                          json!({"action": "camera_zoom", "step": 34})]);
+    assert_eq!(r.props()["zoom"]["text"], json!(ZoomSteps::text(34)));
+    // The torch's shortcut works like the card. The others have nothing to change
+    assert!(r.cam.run_action(&mut r.host, "camera.torch", &json!({"op": "off"})).is_some());
+    assert_eq!((r.props()["torch"]["checked"].clone(), r.cam.run_action(&mut r.host, "camera.lens", &json!({}))), (json!(false), None));
+    // The camera's own answer brings the card back to where it is once the person has stopped
+    r.cam.last_edit = None;
+    r.event(controls(Some(false), Some((0, 34, 0))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(0), json!(false)));
+}
+
+#[test]
+fn what_a_source_offers_goes_when_its_stream_ends() {
+    let mut r = scrcpy_rig(controls(Some(true), Some((0, 34, 7))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(7), json!(true)));
+    r.cam.on_stream_stop(&mut r.host);
+    assert_eq!((r.props()["torch"]["enabled"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
 }
 
 // Switched on while a webcam is in focus: the card is hidden from the start, not only after another stream is picked
@@ -1978,4 +2069,68 @@ fn a_tint_edit_on_a_phone_set_manual_saves_the_kelvin_that_went_out_with_it() {
     r.flush();
     let saved = r.cam.get_config();
     assert_eq!((saved["wb_manual"].clone(), saved["wb_kelvin"].clone(), saved["wb_tint"].clone()), (json!(true), json!(3300), json!(15)));
+}
+
+/// A LensLink phone's state, as its source tells it.
+fn other_app() -> Value {
+    json!({
+        "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening"],
+        "cameras": [{"id": "Main (Wide)", "logicalId": null, "label": "1x Main", "current": true, "hwLevel": "", "isoMin": 34, "isoMax": 3264,
+                     "shutterMinNs": 100_000, "shutterMaxNs": 33_000_000, "aeCompMin": -30, "aeCompMax": 30, "aeCompStep": 0.1,
+                     "supportsManualSensor": true, "supportsAeLock": false, "supportsManualWB": true, "supportsAwbLock": false, "supportsManualFocus": true,
+                     "supportsAfLock": false, "minFocusDistance": 10.0, "supportsFlash": true, "hasOis": true}],
+        "auto": true, "exposure_half": "", "exposure_halves": true, "iso": null, "shutter_ns": null, "frame_iso": 320, "frame_shutter_ns": 10_000_000,
+        "wb_manual": false, "wb_mode": "auto", "focus_mode": "continuous", "focus_distance": 0.0, "lens_focus": 6.0, "ae_comp": 0, "ois": true,
+        "nr_mode": 1, "edge_mode": 1, "black_level_lock": false, "torch": false, "stabilization": "standard", "anti_flicker": "auto",
+        "revs": {"exposure": 1, "wb": 1, "focus": 1, "zoom": 1, "lens": 1}, "origin": {},
+    })
+}
+
+#[test]
+fn a_phone_with_another_app_gets_the_controls_it_has() {
+    let mut h = telescope_core::testing::FakeHost::new();
+    let mut c = CameraControl::new();
+    c.on_event(&mut h, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    assert_eq!(c.props()["phone-only-hidden"], true, "nothing is known of it yet");
+    c.set_config(&json!({"ae_comp": 20, "anti_flicker": "50"})).unwrap();
+    c.stream = Some("lenslink://phone".into());
+    c.push_settings_to_phone();
+    assert!(c.out.bodies.contains(&json!({"action": "ae_comp", "value": 20})), "not held to another phone's range");
+    assert!(c.out.bodies.contains(&json!({"action": "anti_flicker", "value": "50"})));
+    let state = other_app();
+    c.on_event(&mut h, &Event::StreamState { source_id: "lenslink:1".into(), state: state.clone() });
+    c.on_phone_state(&mut h, &state);
+    let props = c.props();
+    for (prop, value) in [("phone-only-hidden", false), ("has-low-light", false), ("has-sharpening", false), ("has-exposure", true), ("has-torch", true),
+                          ("has-anti-flicker", true), ("stabilization-modes", true), ("exposure-halves", true)] {
+        assert_eq!(props[prop], value, "{prop}");
+    }
+    assert_eq!(c.run_action(&mut h, "camera.low_light", &json!({})), None);
+
+    // ISO by hand: what the phone froze is what the card shows and saves
+    c.out = Outbox::default();
+    c.pick_exposure(2);
+    assert_eq!(c.out.bodies, [json!({"action": "exposure_hold", "half": "iso"})]);
+    assert!(c.iso.enabled && !c.shutter.enabled && c.ae.enabled);
+    c.refresh(&mut h);
+    let mut frozen = state.clone();
+    for (key, value) in [("auto", json!(false)), ("exposure_half", json!("iso")), ("iso", json!(250)), ("revs", json!({"exposure": 2})), ("origin", json!({"exposure": "phone"}))] {
+        frozen[key] = value;
+    }
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen.clone() });
+    let saved = c.get_config();
+    assert_eq!((&saved["exp_manual"], &saved["exp_half"]), (&json!(true), &json!("iso")));
+    assert!((saved["iso"].as_f64().unwrap() - 250.0).abs() < 2.0);
+
+    // A change made on the phone shows, but isn't what the person set here
+    c.last_edit = None;
+    frozen["stabilization"] = json!("cinematic");
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen });
+    assert_eq!(c.props()["stabilization-mode"], 2);
+    assert_ne!(c.get_config()["stabilization"], "cinematic");
+
+    // Back on Auto the half is gone from the settings too
+    c.pick_exposure(0);
+    c.refresh(&mut h);
+    assert_eq!((c.get_config()["exp_manual"].clone(), c.get_config().get("exp_half")), (json!(false), None));
 }

@@ -573,6 +573,9 @@ msgstr "Gambar latar belakang"
 msgid "Backlight compensation"
 msgstr "Kompensasi cahaya latar"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Pindah penyeimbang"
 
@@ -1037,6 +1040,9 @@ msgstr "Toleransi chroma key"
 msgid "Cinema tools"
 msgstr "Alat sinema"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Kejernihan"
 
@@ -1082,6 +1088,12 @@ msgstr "Klik satu titik pada gambar. Esc untuk membatalkan."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Klik satu orang di pratinjau dan Pembingkaian otomatis hanya mengikuti orang itu, bukan orang lain yang terlihat."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Klik orang yang akan diikuti di pratinjau. Esc untuk membatalkan."
@@ -2626,6 +2638,9 @@ msgstr "Berapa banyak stop yang dipindahkan setiap penekanan"
 msgid "How much data per second reaches this computer."
 msgstr "Seberapa banyak data per detik yang sampai ke komputer ini."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Berapa besar perubahan setiap penekanan"
 
@@ -3378,6 +3393,9 @@ msgstr "Cocokkan"
 msgid "Match failed"
 msgstr "Pencocokan gagal"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Samakan dengan frekuensi listrik Anda untuk menghentikan lampu berkedip atau bergaris."
 
@@ -3392,6 +3410,9 @@ msgstr "Gain maks."
 
 msgid "Max zoom"
 msgstr "Zoom maks."
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Gain mikrofon maksimum dan limiter."
@@ -4318,6 +4339,9 @@ msgstr "Kamera ponsel: aktif"
 msgid "Phone mic"
 msgstr "Mikrofon ponsel"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Mikrofon ponsel"
 
@@ -4809,6 +4833,9 @@ msgstr "Kurangi noise tanpa menurunkan frame rate."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Kurangi guncangan dengan stabilisasi optik pada lensa."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Dikurangi"
@@ -5379,6 +5406,9 @@ msgstr "Atur Eksposur ke Manual untuk menggunakan ini"
 msgid "Set Focus to Manual to use this"
 msgstr "Atur Fokus ke Manual untuk menggunakan ini"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Atur White balance ke Manual untuk menggunakan ini"
 
@@ -5477,6 +5507,9 @@ msgstr "Atur kecepatan shutter untuk foto."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Atur kecepatan shutter untuk foto. ISO mengikuti kamera kecuali Anda mengaturnya di bawah. Video dijeda selama shutter terbuka."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Kembalikan ukuran dan frame rate ke default."
@@ -6091,6 +6124,9 @@ msgstr "Memulai"
 
 msgid "Starting Telescope…"
 msgstr "Memulai Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Memulai kamera ponsel..."
@@ -8931,6 +8967,9 @@ msgstr "Zoom di luar rentang bawaan ponsel akan dipotong di komputer ini."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Perbesar ponsel yang menangkap bidang pandang lebih lebar (kanan di atas 100%, kiri di bawahnya) agar keduanya menampilkan hal yang sama."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Zoom, geser, balik, putar, dan regangkan gambar."

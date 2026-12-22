@@ -200,6 +200,9 @@ events! {
     "meter_point_picked" => MeterPointPicked { x: f32, y: f32 },
     /// The same point, 0..1 in the phone's own frame (transforms undone); camera control sends it.
     "meter_point" => MeterPoint { x: f32, y: f32 },
+    /// A spot picked on the preview, as shown, to set the white balance from; the host answers with WbPoint in the phone's frame.
+    "wb_point_picked" => WbPointPicked { x: f32, y: f32 },
+    "wb_point" => WbPoint { x: f32, y: f32 },
     /// Whether the current lens can meter on a point; said right after focus_point_available.
     "meter_point_available" => MeterPointAvailable { available: bool },
     /// A focus mode was picked by hand on the Camera card: "auto", "point" or "manual".

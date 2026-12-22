@@ -15,6 +15,11 @@ class PhoneCameraControls(
 
     override val available: Boolean get() = controls.state().enabled
     override val canFlip: Boolean get() = LensZoom.canFlip(cameras())
+    override val canTorch: Boolean get() = controls.state().camera?.supportsFlash == true
+    override fun torch(): Boolean = controls.state().torch
+    override fun setTorch(on: Boolean) {
+        if (canTorch) controls.apply("torch", mapOf("value" to if (on) "1" else "0"))
+    }
 
     override fun reading(control: CameraControl): ControlReading {
         val s = controls.state()

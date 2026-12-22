@@ -7,7 +7,13 @@ class FakeCameraControls(
     private val manualFocus: Boolean = true,
     override var available: Boolean = true,
     override val canFlip: Boolean = true,
+    override val canTorch: Boolean = false,
 ) : CameraControls {
+
+    private var torchOn = false
+    override fun torch() = torchOn
+    override fun setTorch(on: Boolean) { if (canTorch) torchOn = on }
+
 
     // What auto has the camera at right now: the last frame's numbers, which tests move to stand for a changing scene
     var frameIso = 400.0

@@ -573,6 +573,9 @@ msgstr "Bakgrundsbild"
 msgid "Backlight compensation"
 msgstr "Motljuskompensation"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Omflyttningar"
 
@@ -1037,6 +1040,9 @@ msgstr "Chroma key-tolerans"
 msgid "Cinema tools"
 msgstr "Filmverktyg"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Klarhet"
 
@@ -1082,6 +1088,12 @@ msgstr "Klicka på en punkt på bilden. Esc avbryter."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Klicka på en person i förhandsvisningen så följer Automatisk inramning bara den personen, inte någon annan i bild."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Klicka på personen som ska följas i förhandsvisningen. Esc avbryter."
@@ -2628,6 +2640,9 @@ msgstr "Hur många steg varje tryck flyttar"
 msgid "How much data per second reaches this computer."
 msgstr "Hur mycket data per sekund som når den här datorn."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Hur mycket varje tryck ändrar det"
 
@@ -3383,6 +3398,9 @@ msgstr "Matcha"
 msgid "Match failed"
 msgstr "Matchning misslyckades"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Matcha elnätets frekvens för att förhindra att lampor flimrar eller ger ränder."
 
@@ -3397,6 +3415,9 @@ msgstr "Max förstärkning"
 
 msgid "Max zoom"
 msgstr "Max zoom"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Max förstärkning för mikrofonen och begränsaren."
@@ -4326,6 +4347,9 @@ msgstr "Telefonkamera: på"
 msgid "Phone mic"
 msgstr "Telefonmikrofon"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Telefonmikrofon"
 
@@ -4817,6 +4841,9 @@ msgstr "Minska bruset utan att sänka bildfrekvensen."
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Minska skakningar med optisk bildstabilisering i objektivet."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Reducerad"
@@ -5390,6 +5417,9 @@ msgstr "Ställ Exponering på Manuell för att använda det här"
 msgid "Set Focus to Manual to use this"
 msgstr "Ställ Fokus på Manuell för att använda det här"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Ställ Vitbalans på Manuell för att använda det här"
 
@@ -5488,6 +5518,9 @@ msgstr "Ställ in slutartiden för fotot."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Ställ in slutartiden för fotot. ISO är kamerans om du inte ställer in den nedan. Videon pausas medan slutaren är öppen."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Återställ storlek och bildfrekvens till standard."
@@ -6104,6 +6137,9 @@ msgstr "Startar"
 
 msgid "Starting Telescope…"
 msgstr "Startar Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Startar telefonens kamera..."
@@ -8949,6 +8985,9 @@ msgstr "Zoom utöver telefonens eget intervall beskärs på den här datorn."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Zooma in på telefonen som ser den bredare vyn (den högra över 100 %, den vänstra under den) så att båda visar samma sak."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Zooma, panorera, vänd, rotera och sträck ut bilden."

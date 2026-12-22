@@ -575,6 +575,9 @@ msgstr "Фоновая картинка"
 msgid "Backlight compensation"
 msgstr "Компенсация задней подсветки"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Переключения балансировщика"
 
@@ -1039,6 +1042,9 @@ msgstr "Допуск хромакея"
 msgid "Cinema tools"
 msgstr "Киноинструменты"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Четкость"
 
@@ -1084,6 +1090,12 @@ msgstr "Нажми на точку на картинке. Esc - отмена."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Нажми на одного человека в предпросмотре, и Автокадрирование будет следовать только за ним, а не за всеми в кадре."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Нажми на человека в предпросмотре, за которым следить. Esc отменяет."
@@ -2632,6 +2644,9 @@ msgstr "Количество ступеней при каждом нажатии
 msgid "How much data per second reaches this computer."
 msgstr "Сколько данных в секунду доходит до этого компьютера."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Шаг изменения при каждом нажатии"
 
@@ -3390,6 +3405,9 @@ msgstr "Подогнать"
 msgid "Match failed"
 msgstr "Сбой подгонки"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Выбери частоту электросети, чтобы лампы не мерцали и не появлялись полосы."
 
@@ -3404,6 +3422,9 @@ msgstr "Макс. усиление"
 
 msgid "Max zoom"
 msgstr "Макс. зум"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Максимальное усиление микрофона и лимитер."
@@ -4336,6 +4357,9 @@ msgstr "Камера телефона: вкл."
 msgid "Phone mic"
 msgstr "Микрофон телефона"
 
+msgid "Phone mic input"
+msgstr ""
+
 msgid "Phone microphone"
 msgstr "Микрофон телефона"
 
@@ -4827,6 +4851,9 @@ msgstr "Снижать шум без уменьшения частоты кад�
 
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Уменьшить дрожание с помощью оптической стабилизации в объективе."
+
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
 
 msgid "Reduced"
 msgstr "Сокращенный"
@@ -5403,6 +5430,9 @@ msgstr "Для этого переключи экспозицию в ручно�
 msgid "Set Focus to Manual to use this"
 msgstr "Для этого переключи фокус в ручной режим"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Для этого переключи баланс белого в ручной режим"
 
@@ -5501,6 +5531,9 @@ msgstr "Задать выдержку для снимка."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Задать выдержку для снимка. ISO остается от камеры, пока ты не задашь его ниже. Видео ставится на паузу, пока затвор открыт."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Сбросить размер и частоту кадров до значений по умолчанию."
@@ -6119,6 +6152,9 @@ msgstr "Запуск"
 
 msgid "Starting Telescope…"
 msgstr "Запуск Telescope…"
+
+msgid "Starting the camera on the iPhone"
+msgstr ""
 
 msgid "Starting the phone's camera..."
 msgstr "Запуск камеры телефона..."
@@ -8969,6 +9005,9 @@ msgstr "Зум сверх возможностей телефона кадрир
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Увеличь масштаб на телефоне с более широким углом обзора (правый больше 100 %, левый меньше), чтобы они показывали одно и то же."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Масштабируй, панорамируй, отражай, поворачивай и растягивай картинку."
