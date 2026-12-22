@@ -4953,7 +4953,7 @@ mod tests {
         look(&mut e);
         assert_eq!(e.props("sources")["found"][0]["add-label"], "Add Pixel 8");
         assert_eq!(e.plugin.conn().phone(Some("px")).unwrap().token, "tok", "nothing pairs without a click");
-        assert!(pairing.confirmed.load(std::sync::atomic::Ordering::SeqCst) == false);
+        assert!(!pairing.confirmed.load(std::sync::atomic::Ordering::SeqCst));
 
         e.ui("sources", "add-found", vec![json!("phone-found:px")]);
         e.settle();

@@ -575,9 +575,12 @@ fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
     }
 }
 
+#[cfg(unix)]
 type LastAct = Box<dyn FnOnce() + Send>;
+#[cfg(unix)]
 static BEFORE_TERMINATE: std::sync::Mutex<Option<LastAct>> = std::sync::Mutex::new(None);
 /// How long that last act may take before the signal is let through.
+#[cfg(unix)]
 const LAST_ACT_WAIT: Duration = Duration::from_secs(5);
 
 /// What to tidy up when a signal ends the app, which skips everything a normal quit does.
