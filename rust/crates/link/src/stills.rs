@@ -22,6 +22,8 @@ const CHUNK: usize = 1 << 20;
 /// The most one photo file may be, whatever the phone says it is.
 const MAX_FILE_BYTES: u64 = 1 << 30;
 const MAX_REPLY: usize = 1 << 20;
+/// The most exposing a phone's own figure may add to the time limits, above what the longest focus stack takes.
+const MAX_PHONE_EXPOSURE_S: f64 = 2.0 * 60.0 * 60.0;
 /// The most pictures one request may be said to take: the card lists every count up to it, so a nonsense number from a phone can't be taken at its word.
 const MAX_BURST: i64 = 1000;
 /// How often a download's watcher looks at the clock, the stop flag and whether the stream is still the same.
@@ -542,7 +544,7 @@ impl Runner<'_> {
             return StillResult::failed("save", "", &[]);
         }
         let t = self.timings();
-        let exposure = exposure_duration(exposure_seconds(&Value::Object(options.clone())));
+        let asked = exposure_seconds(&Value::Object(options.clone()));
         let mut body = options;
         let transform = body.remove("_photo_transform").and_then(|v| serde_json::from_value::<telescope_core::photo::PhotoTransform>(v).ok());
         let lens_ratio = body.remove("_photo_lens_ratio").and_then(|v| v.as_f64()).unwrap_or(1.0);
@@ -569,6 +571,9 @@ impl Runner<'_> {
         let mut fetched = 0usize;
         let (begun, mut heard, mut moved) = (Instant::now(), Instant::now(), Instant::now());
         let mut last: Option<Value> = None;
+        // The phone knows what it accepted, the video's own shutter included; an older one says nothing and the request is all there is
+        let seconds = started.get("exposure_ms").and_then(Value::as_f64).map_or(asked, |ms| (ms / 1000.0).min(MAX_PHONE_EXPOSURE_S));
+        let exposure = exposure_duration(seconds);
         let (stall_after, longest) = (t.stall + exposure, t.longest + exposure);
         // Behind a lock so a download's watcher thread can ask it too
         let alive = Mutex::new(alive);
@@ -1579,6 +1584,15 @@ mod tests {
         let (server, _) = phone(Phone { polls: 2, early: true, ..Phone::default() });
         let (r, _) = take_with(&stills, &server, &telescope_core::testing::scratch_dir("stills-slow"), json!({"format": "jpeg"}), None);
         assert!(r.ok && r.files.len() == 2, "{r:?}");
+    }
+
+    // The request names no exposure: the shots take the video's manual shutter, which only the phone knows.
+    #[test]
+    fn a_shutter_the_shots_inherit_gets_the_time_the_phone_says_it_needs() {
+        let start = Some(json!({"ok": true, "id": "abc", "exposure_ms": 30_000}));
+        let (r, _, _) = timed(Phone { polls: 40, start, ..Phone::default() }, Timings { stall: Duration::from_millis(300), ..quick() },
+                              json!({"format": "jpeg"}), None);
+        assert!(r.ok, "{r:?}");
     }
 
     #[test]

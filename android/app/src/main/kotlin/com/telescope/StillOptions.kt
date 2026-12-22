@@ -96,8 +96,14 @@ object StillTiming {
     fun stalled(nowMs: Long, lastProgressMs: Long, r: StillRequest): Boolean =
         nowMs - lastProgressMs > STALL_MS + r.longestExposureMs
 
-    // StillJobs' limit, for a camera thread that never gets to fail it: room for a second go without the best quality modes
-    fun backstopMs(r: StillRequest): Long = (if (r.hq) 2 else 1) * limitMs(r) + BACKSTOP_MS
+    // A photo with the best quality modes may get a second go without them
+    private fun goes(r: StillRequest): Int = if (r.hq) 2 else 1
+
+    // All the exposing the photo may take, for the desktop's time limits
+    fun exposureBudgetMs(r: StillRequest): Long = goes(r) * r.exposureMs
+
+    // StillJobs' limit, for a camera thread that never gets to fail it
+    fun backstopMs(r: StillRequest): Long = goes(r) * limitMs(r) + BACKSTOP_MS
 }
 
 // Base exposure for bracketing and long exposures: what the stream runs at (set by hand, or what auto exposure picked).

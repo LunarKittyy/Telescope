@@ -112,6 +112,7 @@ data class StillStarted(
     val id: String? = null,
     val error: String? = null,
     val code: String? = null,  // "unsupported", "bad_option", "not_ready", "busy", "camera_off"
+    val exposure_ms: Long? = null,  // with id: how long the sensor may be busy, which the desktop adds to its own time limits
 )
 
 @Serializable
