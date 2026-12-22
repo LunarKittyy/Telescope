@@ -12,22 +12,24 @@ use std::rc::Rc;
 /// Where the files the shell makes up live. Nothing is read from here; the loader answers for it.
 pub const ROOT: &str = "/telescope-ui";
 
+const SHELL_FILES: &[(&str, &str)] = &[
+    ("shell/frame.slint", include_str!("../ui/frame.slint")),
+    ("shell/settings.slint", include_str!("../ui/settings.slint")),
+    ("shell/preview.slint", include_str!("../ui/preview.slint")),
+    ("shell/restart-bar.slint", include_str!("../ui/restart-bar.slint")),
+    ("shell/card-order.slint", include_str!("../ui/card-order.slint")),
+];
+
 /// The shell's own .slint files, by their path under ROOT.
 pub fn shell_files() -> Vec<(String, String)> {
-    vec![
-        ("shell/frame.slint".into(), include_str!("../ui/frame.slint").into()),
-        ("shell/settings.slint".into(), include_str!("../ui/settings.slint").into()),
-        ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
-        ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),
-        ("shell/card-order.slint".into(), include_str!("../ui/card-order.slint").into()),
-    ]
+    SHELL_FILES.iter().map(|(p, t)| ((*p).into(), (*t).into())).collect()
 }
 
 /// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
-    let mut known: HashMap<PathBuf, String> = HashMap::new();
-    for (path, text) in shell_files().into_iter().chain(files) {
-        known.insert(Path::new(ROOT).join(path), translate(&text));
+    let mut known: HashMap<PathBuf, String> = HashMap::with_capacity(files.len());
+    for (path, text) in files {
+        known.insert(Path::new(ROOT).join(path), text);
     }
     let known = Rc::new(known);
     // The made-up document has texts of its own (the Settings rail, the top bar)
@@ -73,14 +75,17 @@ fn build(name: &str, doc: &str, known: Rc<HashMap<PathBuf, String>>, component: 
     }
 }
 
-/// A file for the compiler: the shell's own, the kit's, or an added plugin's (only its own folder and what its files import from it).
-/// `known` is already translated.
+/// A file for the compiler (the shell's own, the kit's, or an added plugin's), translated on demand.
 fn load(known: &HashMap<PathBuf, String>, reach: &Reach, path: &Path) -> Option<io::Result<String>> {
     let missing = || io::Error::new(io::ErrorKind::NotFound, "no such file");
     let slint_file = |path: &Path| path.extension().is_some_and(|e| e == "slint").then(|| std::fs::read_to_string(path).ok()).flatten();
     let path = &normalise(path);
-    if path.starts_with(ROOT) {
-        return Some(known.get(path).cloned().ok_or_else(missing));
+    if let Ok(rel) = path.strip_prefix(ROOT) {
+        if let Some(text) = known.get(path) {
+            return Some(Ok(translate(text)));
+        }
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        return Some(SHELL_FILES.iter().find(|(p, _)| *p == rel).map(|(_, t)| translate(t)).ok_or_else(missing));
     }
     if reach.in_kit(path) {
         // A real file of the kit: read it here so its texts get translated too
@@ -89,7 +94,7 @@ fn load(known: &HashMap<PathBuf, String>, reach: &Reach, path: &Path) -> Option<
     let Some(root) = reach.plugin_folder(path) else {
         return Some(Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{} isn't a file a plugin may use", path.display()))));
     };
-    let Some(text) = known.get(path).cloned().or_else(|| slint_file(path).map(|text| translate(&text))) else { return Some(Err(missing())) };
+    let Some(text) = known.get(path).map(|t| translate(t)).or_else(|| slint_file(path).map(|text| translate(&text))) else { return Some(Err(missing())) };
     Some(reach.vet(path, &root, &text).map(|()| text).map_err(|why| io::Error::new(io::ErrorKind::PermissionDenied, why)))
 }
 

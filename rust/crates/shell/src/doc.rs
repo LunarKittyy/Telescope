@@ -93,13 +93,22 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
                 .map(|&i| format!("({}.visible ? 1 : 0)", cards[i].piece.id)).collect();
             if n.is_empty() { "0".into() } else { n.join(" + ") }
         });
-        let hint = mode_expr(|m| sum_hints(cards, &cols[m][c].0));
         out.push_str(&format!("    property <length> col{c}-pref: {pref};\n"));
-        out.push_str(&format!("    property <int> col{c}-centers: {centers};\n"));
-        out.push_str(&format!(
-            "    property <length> col{c}-full: col{c}-centers > 0 ? max(col{c}-pref, {hint}) : col{c}-pref;\n"));
-        out.push_str(&format!(
-            "    property <length> extra{c}: col{c}-centers > 0 ? max(0px, max(view-h, col{c}-full) - col{c}-pref) / col{c}-centers : 0px;\n"));
+        if centers == "0" {
+            out.push_str(&format!("    property <length> col{c}-full: col{c}-pref;\n"));
+            out.push_str(&format!("    property <length> extra{c}: 0px;\n"));
+        } else {
+            let hint_extra = mode_expr(|m| sum_hint_extras(cards, &cols[m][c].0));
+            out.push_str(&format!("    property <int> col{c}-centers: {centers};\n"));
+            if hint_extra == "0px" {
+                out.push_str(&format!("    property <length> col{c}-full: col{c}-pref;\n"));
+            } else {
+                out.push_str(&format!(
+                    "    property <length> col{c}-full: col{c}-centers > 0 ? col{c}-pref + max(0px, {hint_extra}) : col{c}-pref;\n"));
+            }
+            out.push_str(&format!(
+                "    property <length> extra{c}: col{c}-centers > 0 ? max(0px, max(view-h, col{c}-full) - col{c}-pref) / col{c}-centers : 0px;\n"));
+        }
         out.push_str(&format!("    property <length> s{c}: clamp(scroll{c}, 0px, max(0px, col{c}-full - view-h));\n"));
         out.push_str(&format!("    changed col{c}-full => {{ check-bars(); }}\n"));
     }
@@ -247,18 +256,13 @@ fn sum_heights(cards: &[CardPlace], list: &[usize]) -> String {
     format!("max(0px, {} - {GAP}px)", parts.join(" + "))
 }
 
-/// A column's height from its cards' size hints: a QVBoxLayout column adds them up, then the stage card (the only one that
-/// stretches) takes what that leaves over. A card's hint is its height plus its out property hint-extra, if it has one.
-fn sum_hints(cards: &[CardPlace], list: &[usize]) -> String {
-    if list.is_empty() {
-        return "0px".into();
-    }
-    let parts: Vec<String> = list.iter().map(|&i| {
+/// What the cards in `list` add above their preferred height through `hint-extra`, without re-summing the whole column.
+fn sum_hint_extras(cards: &[CardPlace], list: &[usize]) -> String {
+    let parts: Vec<String> = list.iter().filter_map(|&i| {
         let p = &cards[i].piece;
-        let more = if p.iface.outs.iter().any(|o| o == "hint-extra") { format!(" + {}.hint-extra", p.id) } else { String::new() };
-        format!("({id}.visible ? {id}.preferred-height{more} + {GAP}px : 0px)", id = p.id)
+        p.iface.outs.iter().any(|o| o == "hint-extra").then(|| format!("({id}.visible ? {id}.hint-extra : 0px)", id = p.id))
     }).collect();
-    format!("max(0px, {} - {GAP}px)", parts.join(" + "))
+    if parts.is_empty() { "0px".into() } else { parts.join(" + ") }
 }
 
 /// What a card inherits from Card that a plugin may set through its props.
@@ -306,12 +310,16 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
         }
     });
-    let extra = if card.region == Region::Center { mode_expr(|m| format!("root.extra{}", place(m).0)) } else { "0px".into() };
+    let height = if card.region == Region::Center {
+        format!("self.preferred-height + {}", mode_expr(|m| format!("root.extra{}", place(m).0)))
+    } else {
+        "self.preferred-height".into()
+    };
     let cache = if caches(card) { "                cache-rendering-hint: true;\n" } else { "" };
     // The stage's card isn't one of the cards the Card order dialog lists
     let reorderable = if card.region == Region::Center || !card.piece.iface.card { "" } else { "                reorderable: true;\n" };
     format!(
-        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: self.preferred-height + {extra};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{cache}            }}\n",
+        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: {height};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{cache}            }}\n",
         key = quote(&card.fold_key),
         cat = quote(&card.category),
     )
