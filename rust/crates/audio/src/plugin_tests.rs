@@ -18,6 +18,7 @@ struct TestHost {
     streams: u32,
     refuse_main: bool,
     scheduled: Vec<String>,
+    sent: Vec<Value>,
 }
 
 impl TestHost {
@@ -76,6 +77,10 @@ impl MicHost for TestHost {
     fn cancel_schedule(&mut self, token: &str) {
         self.scheduled.retain(|t| t != token);
     }
+    fn phone_control(&mut self, _source_id: Option<&str>, body: &Value) {
+        self.sent.push(body.clone());
+    }
+    fn refresh_actions(&mut self) {}
 }
 
 #[derive(Default, Debug)]
@@ -1014,4 +1019,34 @@ fn a_preset_of_another_source_leaves_the_microphone_alone() {
     host.focused = Some("phone".into());
     r.p.apply_preset(&mut host, &json!({"gain_db": -9})).unwrap();
     assert_eq!(r.p.get_config()["gain_db"], -9);
+}
+
+#[test]
+fn a_phone_that_lists_its_mics_gets_the_picked_one_and_one_already_there_nothing() {
+    let listed = |current: &str| json!({"cameras": [], "mic": current, "mics": [{"id": "auto", "name": "Automatic"}, {"id": "builtin:2", "name": "Front"}]});
+    let mut r = Rig::new(backend());
+    r.start("phone");
+    r.p.phone_state(&mut r.h, &listed("auto"));
+    assert_eq!((r.h.prop("inputs"), r.h.prop("input"), r.h.sent.len()), (json!(["Automatic", "Front"]), json!(0), 0));
+    r.ui("input-picked", vec![json!(1)]);
+    assert_eq!(r.h.sent, [json!({"action": "mic", "value": "builtin:2"})]);
+    assert_eq!(r.p.get_config()["phone_mic"], "builtin:2");
+    // A new stream: asked once when the phone lists it, not when it's already on it
+    for (current, sent) in [("auto", 1), ("builtin:2", 0)] {
+        r.stop();
+        assert_eq!(r.h.prop("inputs"), json!([]));
+        r.start("phone");
+        r.h.sent.clear();
+        r.p.phone_state(&mut r.h, &listed(current));
+        r.p.phone_state(&mut r.h, &listed(current));
+        assert_eq!(r.h.sent.len(), sent, "{current}");
+    }
+    // A pick the phone doesn't list, and a phone that lists none
+    r.stop();
+    r.set_config(json!({"phone_mic": "port:gone"}));
+    r.start("phone");
+    r.h.sent.clear();
+    r.p.phone_state(&mut r.h, &listed("auto"));
+    r.p.phone_state(&mut r.h, &json!({"cameras": []}));
+    assert_eq!((r.h.sent.len(), r.h.prop("inputs")), (0, json!([])));
 }
