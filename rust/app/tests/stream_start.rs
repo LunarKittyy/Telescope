@@ -619,7 +619,7 @@ fn worker_status_updates_status_label() {
 #[test]
 fn worker_fps_and_idle_status() {
     let r = on_air("status-fps");
-    r.worker(0).says("fps", "29.9 fps");
+    r.worker(0).rate(29.9, (1920, 1080));
     r.pump();
     assert_eq!(r.text("fps"), "29.9");
     r.worker(0).says("idle", "Not streaming"); // the worker ended by itself: tidied up like a Stop
