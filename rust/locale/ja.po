@@ -4105,6 +4105,9 @@ msgstr "ペアリング"
 msgid "Pair a phone for Wireless debugging"
 msgstr "ワイヤレス デバッグでスマートフォンをペアリング"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
 

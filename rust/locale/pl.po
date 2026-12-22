@@ -4123,6 +4123,9 @@ msgstr "Sparuj"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sparuj telefon z debugowaniem bezprzewodowym"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Sparuj przez Wi-Fi"
 

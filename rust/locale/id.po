@@ -4105,6 +4105,9 @@ msgstr "Sambungkan"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sambungkan ponsel untuk Proses debug nirkabel"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Sambungkan via Wi-Fi"
 

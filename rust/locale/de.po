@@ -4114,6 +4114,9 @@ msgstr "Koppeln"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Smartphone für Debugging über WLAN koppeln"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Über Wi-Fi koppeln"
 

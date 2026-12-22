@@ -102,6 +102,8 @@ enum UsbRow {
     Pairing,
     /// It was paired while plugged in and then removed: it waits for the cable to come out.
     Removed,
+    /// This computer was removed on the phone: only pairing it on purpose adds it back.
+    Ask,
 }
 
 /// Saved phones announcing themselves on the network that no longer know this computer.
@@ -122,11 +124,13 @@ struct UsbAuto {
     ids: HashMap<String, String>,
     /// Serials seen paired while plugged in: never offered again until they are unplugged, so removing one doesn't add it back.
     settled: HashSet<String>,
-    /// Serials whose saved phone answered that it no longer knows this computer: they pair again like new ones.
+    /// Serials whose saved phone answered that it no longer knows this computer: they wait for somebody to pair them.
     stale: HashSet<String>,
     /// When each saved phone on a cable was last asked whether it still knows this computer.
     checked: HashMap<String, Instant>,
     last_offer: HashMap<String, Instant>,
+    /// Serials that let a whole offer pass with their app in front, as a phone does where this computer was removed.
+    ignored: HashSet<String>,
     /// Who each serial's app said it is, with the certificate it answered with.
     hellos: HashMap<String, UsbHello>,
     /// Each waiting phone's own offer, which only that phone (that id and certificate) can take, through adb reverse.
@@ -568,6 +572,7 @@ impl ConnectionPlugin {
                     UsbRow::Outdated => tr("Update Telescope on the phone to add it"),
                     UsbRow::Pairing => tr("Adding…"),
                     UsbRow::Removed => tr("Plug it in again to add it"),
+                    UsbRow::Ask => tr("Pair it again with Add a source"),
                 };
                 let mut row = source_row(&format!("usb:{serial}"), name, &sub, "phone", ("", ""), false, false, false, String::new(), String::new());
                 row["hideable"] = json!(false);
@@ -978,6 +983,7 @@ impl ConnectionPlugin {
         auto.settled.retain(|serial| present.contains(serial.as_str()));
         auto.stale.retain(|serial| present.contains(serial.as_str()));
         auto.checked.retain(|serial, _| present.contains(serial.as_str()));
+        auto.ignored.retain(|serial| present.contains(serial.as_str()));
         auto.last_offer.retain(|serial, _| present.contains(serial.as_str()));
         auto.hellos.retain(|serial, _| present.contains(serial.as_str()));
         let mut rows = Vec::new();
@@ -992,10 +998,9 @@ impl ConnectionPlugin {
             }
             if let Some(forgotten) = row["forgotten"].as_bool() {
                 auto.checked.insert(serial.clone(), Instant::now());
-                // Saved here and not valid on the phone: no longer settled, the offer replaces the saved phone
+                // Saved here and removed on the phone: it stays removed until somebody pairs it
                 if forgotten {
                     auto.stale.insert(serial.clone());
-                    auto.settled.remove(&serial);
                 } else {
                     auto.stale.remove(&serial);
                 }
@@ -1010,13 +1015,14 @@ impl ConnectionPlugin {
                 .unwrap_or_else(|| if model.is_empty() { serial.clone() } else { model.replace('_', " ") });
             let shows = match row["state"].as_str().unwrap_or_default() {
                 "unauthorized" => UsbRow::Unauthorized,
+                "device" if auto.stale.contains(&serial) => UsbRow::Ask,
                 "device" if auto.settled.contains(&serial) => UsbRow::Removed,
                 "device" if hello.as_ref().is_some_and(|h| h.outdated) => UsbRow::Outdated,
                 // The cable step has this one
                 "device" if self.cable.as_ref().and_then(|c| c.busy_with()) == Some(serial.as_str()) => continue,
                 "device" if hello.as_ref().is_some_and(|h| h.pairable) => {
                     wanted.push(serial.clone());
-                    UsbRow::Pairing
+                    if auto.ignored.contains(&serial) { UsbRow::Ask } else { UsbRow::Pairing }
                 }
                 "device" => UsbRow::Closed,
                 _ => continue,
@@ -1071,6 +1077,9 @@ impl ConnectionPlugin {
                 .is_some_and(|o| o.hello == hello && o.made.elapsed().as_secs_f64() < USB_OFFER_LIFE_S);
             if !current {
                 if let Some(old) = self.usb_auto.offers.remove(serial) {
+                    if old.hello == hello {
+                        self.usb_auto.ignored.insert(serial.clone());
+                    }
                     self.retire_usb_offer(host, old);
                 }
                 match self.link.pair_over_usb(&cid, &cname, &hello) {
@@ -5158,29 +5167,47 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_phone_that_forgot_this_computer_pairs_again_over_the_cable() {
+    fn a_computer_removed_on_the_phone_stays_removed_with_the_cable_in() {
+        let ask = [("Galaxy S10+".to_string(), "Pair it again with Add a source".to_string())];
         let mut e = env();
         e.add("galaxy", "Galaxy S10+");
         on_cable(&mut e, "galaxy");
+        look(&mut e);
+        assert!(plugged(&e).is_empty());
+        // Removed while plugged in, then the same after a replug
         e.link.forgotten.lock().unwrap().push("galaxy".into());
+        e.plugin.usb_auto.checked.clear();
+        look(&mut e);
+        look(&mut e);
+        assert_eq!(plugged(&e), ask);
+        e.link.usb.lock().unwrap().clear();
+        look(&mut e);
+        on_cable(&mut e, "galaxy");
         look(&mut e);
         std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(plugged(&e), [("Galaxy S10+".to_string(), "Adding…".to_string())]);
-        let offer = e.link.usb_offers.lock().unwrap()[0].1.clone();
-        assert_eq!(*offer.offered.lock().unwrap(), ["s1"]);
+        assert_eq!(plugged(&e), ask);
+        assert!(e.link.usb_offers.lock().unwrap().is_empty(), "nothing is offered without a click");
+        assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "tok");
 
-        // Still forgotten on the next look: the same offer stays, no second one
-        look(&mut e);
-        assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
-
-        // It paired: the saved phone is replaced and the phone is settled again
-        *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), ..phone("galaxy", "Galaxy S10+") });
+        // Paired on purpose: the entry is replaced and the row goes
+        e.plugin.phone_paired(&mut e.host, PairedPhone { token: "new".into(), ..phone("galaxy", "Galaxy S10+") });
         e.link.forgotten.lock().unwrap().clear();
         look(&mut e);
         look(&mut e);
         assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "new");
         assert!(plugged(&e).is_empty());
-        assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_phone_that_ignores_the_offer_is_left_to_add_a_source() {
+        let mut e = env();
+        on_cable(&mut e, "galaxy");
+        look(&mut e);
+        assert_eq!(plugged(&e)[0].1, "Adding…");
+        e.plugin.usb_auto.offers.get_mut("s1").unwrap().made = Instant::now().checked_sub(Duration::from_secs_f64(USB_OFFER_LIFE_S)).unwrap();
+        look(&mut e);
+        look(&mut e);
+        assert_eq!(plugged(&e)[0].1, "Pair it again with Add a source");
     }
 
     #[test]
