@@ -250,6 +250,9 @@ pub struct Codec {
     unit_buf: Vec<u8>,
     #[cfg(surfaces)]
     defer_surfaces: bool,
+    /// Whether the frame steps want pictures on the card, room or not.
+    #[cfg(surfaces)]
+    wished: bool,
     /// Whether the decoder's pool has room for pictures kept on the card (set before its first picture, see surfaces).
     #[cfg(surfaces)]
     surface_room: bool,
@@ -322,6 +325,7 @@ impl Codec {
                 }
             }
         }
+        self.wished = wish;
         self.defer_surfaces = wish && (self.surface_room || self.fit_room);
     }
 
@@ -380,6 +384,8 @@ impl Codec {
                 unit_buf: Vec::new(),
                 #[cfg(surfaces)]
                 defer_surfaces: false,
+                #[cfg(surfaces)]
+                wished: false,
                 #[cfg(surfaces)]
                 surface_room: false,
                 #[cfg(surfaces)]
@@ -787,6 +793,22 @@ impl Codec {
         false
     }
 
+    /// Says why a stream's picture is about to be copied off the card, unless a failed import already did or it's one that was offered and is now read back.
+    #[cfg(surfaces)]
+    fn note_copied(&self, from: Hw) {
+        if self.hw.is_none() || self.defer_surfaces || !self.import.enabled() {
+            return;
+        }
+        let why = if from != import_mod::HW {
+            "this decoder can't share them"
+        } else if self.wished {
+            "the decoder was opened before anything on the card wanted them"
+        } else {
+            "what comes next runs on the processor"
+        };
+        self.import.path.say(&format!("are copied through memory ({why})"));
+    }
+
     /// Logs the stream's colour tags the first time and whenever they change; two ints compared per picture otherwise.
     fn note_tags(&mut self, enc: yuv::Encoding) {
         if self.tags != Some(enc) {
@@ -820,7 +842,11 @@ impl Codec {
             }
         }
         let mut src = self.frame;
-        if Hw::from_pixel_format((*src).format).is_some() {
+        if let Some(from) = Hw::from_pixel_format((*src).format) {
+            #[cfg(surfaces)]
+            self.note_copied(from);
+            #[cfg(not(surfaces))]
+            let _ = from;
             self.copy_off_the_card()?;
             src = self.sw_frame;
             match self.forced_now() {

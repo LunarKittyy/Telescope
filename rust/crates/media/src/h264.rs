@@ -72,9 +72,11 @@ pub fn hardware_slow() -> bool {
 }
 
 pub fn status() -> DecodingStatus {
+    let backends: Vec<String> = LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect();
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
-        backends: LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect(),
+        decoded_pictures: crate::transfers::last_path().filter(|_| backends.iter().any(|b| b != backend(None))),
+        backends,
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
         stream_colours: crate::yuv::last_tags(),
