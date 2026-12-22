@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
-use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
+use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT, WWW_AUTHENTICATE};
 use ureq::http::Uri;
 use ureq::ResponseExt;
 
@@ -30,6 +30,8 @@ pub enum HttpError {
     Stopped,
     /// 401 or 403: the user name or password is wrong or missing.
     Unauthorized,
+    /// 401 from a camera that only takes Digest logins, which aren't sent.
+    DigestOnly,
     /// 404 or 410: nothing at that path.
     NotFound,
     /// Another status.
@@ -47,6 +49,7 @@ impl std::fmt::Display for HttpError {
         match self {
             HttpError::Stopped => write!(f, "stopped"),
             HttpError::Unauthorized => write!(f, "HTTP 401, the user name or password is wrong"),
+            HttpError::DigestOnly => write!(f, "HTTP 401, the camera only takes a Digest login"),
             HttpError::NotFound => write!(f, "HTTP 404, nothing at that path"),
             HttpError::Status(code) => write!(f, "HTTP {code}"),
             HttpError::NotMjpeg(kind) => write!(f, "the answer is {kind}, not MJPEG"),
@@ -136,6 +139,15 @@ fn request(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::h
     })
 }
 
+/// Whether the camera asks for a Digest login and offers no Basic one.
+fn only_digest(answer: &ureq::http::Response<ureq::Body>) -> bool {
+    let offers = |scheme: &str| {
+        let asked = answer.headers().get_all(WWW_AUTHENTICATE).iter().filter_map(|v| v.to_str().ok());
+        asked.flat_map(|v| v.split(',')).any(|part| part.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case(scheme)))
+    };
+    offers("Digest") && !offers("Basic")
+}
+
 fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
     let mut answer = request(agent, url, auth)?;
     // ureq leaves the login behind at a redirect. It's sent again here, and only to the same server
@@ -151,6 +163,7 @@ fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http:
     }
     match answer.status().as_u16() {
         200..=299 => Ok(answer),
+        401 if only_digest(&answer) => Err(HttpError::DigestOnly),
         401 | 403 => Err(HttpError::Unauthorized),
         404 | 410 => Err(HttpError::NotFound),
         code => Err(HttpError::Status(code)),

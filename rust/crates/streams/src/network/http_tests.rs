@@ -149,6 +149,13 @@ fn each_failure_says_what_to_change() {
         assert!(error.starts_with("Network stream: "), "{error}");
         assert!(source.waiting_text().contains(want), "{status} {kind}: {}", source.waiting_text());
     }
+    // A Digest login isn't one Telescope can send, so the advice isn't to check the password
+    for (offered, want) in [("Digest realm=\"cam\", qop=\"auth,auth-int\"", "only takes a Digest login"), ("Digest realm=\"cam\", Basic realm=\"cam\"", "user name or password")] {
+        let (port, _) = serve(move |_| format!("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {offered}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes());
+        let source = http_source(format!("http://admin:pw@127.0.0.1:{port}/video"));
+        assert!(source.open_feed().is_err());
+        assert!(source.waiting_text().contains(want), "{offered}: {}", source.waiting_text());
+    }
 }
 
 #[test]
