@@ -388,7 +388,11 @@ impl Plugin for SpoutSendPlugin {
                     host.schedule(STATUS_MS, T_STATUS);
                 }
             }
-            Event::SourceSelected { source_id } => self.follow(host, &source_id.clone()),
+            // Connection names only a plugin's source here and sends "" for a phone
+            Event::SourceSelected { source_id } => {
+                let source = if source_id.is_empty() { host.focused_source_id().unwrap_or_default() } else { source_id.clone() };
+                self.follow(host, &source);
+            }
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             _ => {}
         }
