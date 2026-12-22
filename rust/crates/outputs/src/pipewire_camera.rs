@@ -16,6 +16,8 @@ const LINGER: Duration = Duration::from_secs(3);
 const IDLE: Duration = Duration::from_millis(500);
 /// How often a read source sends the last picture again while no new one comes.
 const RESEND: Duration = Duration::from_millis(100);
+/// How long a source that lost its reader stays beside WirePlumber's own: restarting WirePlumber unlinks a reader for a moment.
+const RELINK: Duration = Duration::from_secs(10);
 /// How long after a failure (no PipeWire, a restart) before trying again.
 const RETRY: Duration = Duration::from_secs(5);
 
@@ -116,6 +118,11 @@ fn listed_already(nodes: &[Node], device: &str) -> bool {
     nodes.iter().any(|n| n.media_class() == "Video/Source" && (n.prop("object.path") == Some(object_path.as_str()) || n.prop("api.v4l2.path") == Some(device)))
 }
 
+/// Whether to keep our source out of PipeWire: it lists the camera already and nobody has read ours lately.
+fn leaves_it_to_wireplumber(listed_elsewhere: bool, since_read: Option<Duration>) -> bool {
+    listed_elsewhere && since_read.is_none_or(|since| since >= RELINK)
+}
+
 /// The source in PipeWire, from the camera's thread alone.
 #[derive(Default)]
 struct Source {
@@ -125,6 +132,8 @@ struct Source {
     sent: Option<Instant>,
     checked: Option<Instant>,
     elsewhere: bool,
+    /// When a reader last took pictures from our source.
+    read: Option<Instant>,
 }
 
 impl Source {
@@ -144,7 +153,10 @@ impl Source {
             self.elsewhere = listed_already(&connection.nodes(), device);
             self.checked = Some(Instant::now());
         }
-        if self.elsewhere {
+        if self.sender.as_ref().is_some_and(|(sender, _)| sender.is_streaming()) {
+            self.read = Some(Instant::now());
+        }
+        if leaves_it_to_wireplumber(self.elsewhere, self.read.map(|at| at.elapsed())) {
             self.sender = None;
             return Ok(false);
         }
@@ -239,6 +251,15 @@ mod tests {
         let ours = node(&[("media.class", "Video/Source"), ("node.name", "telescope-telescope-0")]);
         let output = node(&[("media.class", "Video/Sink"), ("object.path", "v4l2:/dev/video11")]);
         assert!(!listed_already(&[ours, output], "/dev/video11"));
+    }
+
+    #[test]
+    fn a_source_being_read_stays_beside_wireplumbers() {
+        assert!(leaves_it_to_wireplumber(true, None), "never read");
+        assert!(!leaves_it_to_wireplumber(true, Some(Duration::ZERO)), "read now");
+        assert!(!leaves_it_to_wireplumber(true, Some(RELINK / 2)), "being linked again");
+        assert!(leaves_it_to_wireplumber(true, Some(RELINK)), "the reader has gone");
+        assert!(!leaves_it_to_wireplumber(false, None), "nobody else lists the camera");
     }
 
     #[test]
