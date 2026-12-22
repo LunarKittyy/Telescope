@@ -5236,8 +5236,8 @@ msgstr "Secure Boot litar ännu inte på nyckeln som v4l2loopback är signerad m
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Kör det här, välj ett lösenord, starta om och välj Enroll MOK på den blå skärmen."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot laddar bara signerade moduler, och v4l2loopback är inte signerad. Slå på modulsignering för DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Se siffror om strömmen medan den körs: bildrutor in och ut, tappade bildrutor och varför, anslutningen och bithastigheten, hur lång tid varje steg tar och vad appen använder."
@@ -11397,6 +11397,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot laddar bara signerade moduler, och v4l2loopback är inte signerad. Slå på modulsignering för DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Skicka anteckningar"

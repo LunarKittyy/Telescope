@@ -5225,8 +5225,8 @@ msgstr "Secure Boot가 v4l2loopback에 서명할 때 쓴 키를 아직 신뢰하
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot가 v4l2loopback의 서명 키를 아직 신뢰하지 않아요. 이 명령을 실행하고 비밀번호를 정한 뒤 다시 시작하고, 파란 부팅 화면에서 'Enroll MOK'를 고르세요."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot는 서명된 모듈만 불러오는데 v4l2loopback은 서명되어 있지 않아요. DKMS의 모듈 서명을 켜 보세요."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "스트림 실행 중 수치 확인: 입출력 프레임, 드롭된 프레임 및 원인, 연결 상태와 비트레이트, 각 단계 소요 시간 및 앱 사용량."
@@ -11374,6 +11374,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot는 서명된 모듈만 불러오는데 이 v4l2loopback에는 서명이 없어요. DKMS의 모듈 서명을 켜세요. 문서의 Secure Boot 항목을 참고하세요."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot는 서명된 모듈만 불러오는데 v4l2loopback은 서명되어 있지 않아요. DKMS의 모듈 서명을 켜 보세요."
 
 #~ msgid "Send notes"
 #~ msgstr "노트 보내기"

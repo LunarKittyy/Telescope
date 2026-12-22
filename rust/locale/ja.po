@@ -5225,8 +5225,8 @@ msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -11374,6 +11374,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Bootは署名済みのモジュールだけを読み込みますが、このv4l2loopbackには署名がありません。DKMSでモジュール署名をオンにしてください。ドキュメントのSecure Bootの項目も参照してください。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
 
 #~ msgid "Send notes"
 #~ msgstr "ノートを送信"

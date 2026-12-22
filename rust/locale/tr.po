@@ -5237,8 +5237,8 @@ msgstr "Secure Boot, v4l2loopback'in imzalandığı anahtara henüz güvenmiyor.
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot, v4l2loopback'in imzalandığı anahtara henüz güvenmiyor. Bunu çalıştır, bir parola seç, yeniden başlat ve mavi ekranda Enroll MOK'u seç."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot sadece imzalı modülleri yükler, v4l2loopback ise imzalı değil. DKMS için modül imzalamayı aç."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Yayın çalışırken sayılara göz at: gelen ve giden kareler, atlanan kareler ve nedeni, bağlantı ve bit hızı, her adımın ne kadar sürdüğü ve uygulamanın ne kullandığı."
@@ -11401,6 +11401,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot sadece imzalı modülleri yükler, bu v4l2loopback ise imzalı değil. DKMS için modül imzalamayı aç, belgelerdeki Secure Boot bölümüne bak."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot sadece imzalı modülleri yükler, v4l2loopback ise imzalı değil. DKMS için modül imzalamayı aç."
 
 #~ msgid "Send notes"
 #~ msgstr "Notları gönder"
