@@ -350,7 +350,7 @@ class Phone:
         ctx.bit_rate = a.bitrate
         kbps = a.bitrate // 1000
         ctx.options = {"preset": "veryfast", "tune": "zerolatency", "forced-idr": "1",
-                       "x264-params": f"keyint={int(a.fps)}:min-keyint={int(a.fps)}:scenecut=0:repeat-headers=1:bframes=0:"
+                       "x264-params": f"keyint={int(a.fps * a.key_s)}:min-keyint=1:scenecut=0:repeat-headers=1:bframes=0:"
                                       f"vbv-maxrate={kbps}:vbv-bufsize={kbps}:nal-hrd=none"}
         hot = self.profile.get("hot") or {}
         number, at, last_spike = 0, now_ns(), None
@@ -488,6 +488,7 @@ def main():
     p.add_argument("--size", default="1280x720")
     p.add_argument("--bitrate", type=int, default=3_000_000)
     p.add_argument("--keep-ms", type=int, default=1000, help="how long frames are kept for resending (UdpVideo.kt KEEP_MS)")
+    p.add_argument("--key-s", type=float, default=1, help="seconds between keyframes nobody asked for (H264Encoder.kt KEYFRAME_S)")
     p.add_argument("--pace-bps", type=int, default=0, help="spread UDP datagrams out at this rate, as Dynamic does (0: as fast as they go)")
     p.add_argument("--pace-spread-ms", type=int, default=0, help="with --pace-bps: the longest a frame's datagrams are spread over")
     p.add_argument("--phone", default="", help="effects on the phone itself, as JSON (profiles.py)")
@@ -508,7 +509,9 @@ def main():
         phone.log.flush()
         os._exit(0)
     signal.signal(signal.SIGTERM, done)
-    (args.folder / "pin").write_text(pin)
+    # Renamed into place, so the probe never reads it half written
+    (args.folder / "pin.new").write_text(pin)
+    (args.folder / "pin.new").rename(args.folder / "pin")
     time.sleep(args.seconds + 30)
     done()
 
