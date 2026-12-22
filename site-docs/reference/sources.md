@@ -181,6 +181,8 @@ Moblin has to be open on the screen, since iOS stops an app that goes to the bac
 
 For video that an app or IP camera sends over the network by RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
 
+{{ <howto name="add-a-network-stream" alt="Adding an RTSP camera. The plus in Connection is clicked and Network stream is picked. The camera's address is typed and Add is clicked. The camera shows up in the list." /> }}
+
 RTSP
 : Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address, as `user:password@` right after `rtsp://`. They're saved in Telescope's settings and left out of the log.
 
