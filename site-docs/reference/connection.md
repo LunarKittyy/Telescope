@@ -67,17 +67,20 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 | 7479 TCP | Computer | Pairing with the QR code | While the pairing window is open |
 | 7480 TCP | Phone | Control connection | Always |
 | 8080 TCP | Phone | Video | While streaming |
-| 7481 TCP | Computer | Browser camera | While it's picked or streaming, or once a link is in use |
+| 7481 TCP | Computer | Browser camera | While it's picked or streaming |
 | 7482 TCP | Computer | On Air sign page | While the sign is on |
 | 7483 UDP | Both | Finding each other again | Always |
 | 7484 TCP | Computer | 3D headset viewer | While **Headset** and 3D are on |
-| 5353 UDP | Computer | The computer's `.local` name | With Browser camera, if the computer doesn't answer for it |
 
 {% <pictures> %}
 {{ <picture src="steps/ports.webp" alt="The phone with ports 7480, 8080 and 7483, and the computer with ports 7479, 7481, 7482, 7483 and 7484" caption="Both listen on 7483" /> }}
 {% </pictures> %}
 
-Browser camera uses another free port for the code if 7481 is taken. Saved links still point to 7481 and work again when it's free. Its video also uses random UDP ports.
+If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
+
+{% <upcoming version="5.5.0"> %}
+A Browser camera link no longer changes, and 7481 is also open once one is in use. If the port is taken, only the code moves to another one. Saved links still point to 7481 and work again when it's free. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
+{% </upcoming> %}
 
 If 7479 is taken, pairing uses another port that's only in the QR code. Allow Telescope itself in the firewall then instead of a port.
 

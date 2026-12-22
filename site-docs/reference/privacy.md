@@ -59,9 +59,13 @@ Phone and computer send each other small "I'm here" packets to find new addresse
 
 ## Pages Telescope serves {#pages}
 
-- **Browser camera** (port 7481) is there while it's picked or streaming. After one of its links has been copied or used it's there for as long as Telescope runs. Devices on your network can open the page. Sending video needs the secret in a camera's link, which works until you press **New link** or remove the camera. Treat a saved link like a password. Wrong guesses get slower answers. The phone can't check the computer's certificate here the way the Telescope app does. Use the app on a network you don't trust. If the computer doesn't answer for its `.local` name, Telescope does that on your private network while the page is there.
+- **Browser camera** (port 7481) is only there while it's picked or a browser is streaming. Anyone on your network can open the page. Sending video needs the secret in the code, which changes on every start and with **New link**. The phone can't check the computer's certificate here the way the Telescope app does. Use the app on a network you don't trust.
 - **On Air sign** (7482) is only there while it's switched on. Anyone on your network can open the page. Whether you're on air is only shown with the secret in the link.
 - **3D headset viewer** (7484, or another port shown in the link) lets anyone open the page. The picture needs the secret in the link. **New link** replaces it.
+
+{% <upcoming version="5.5.0"> %}
+Browser camera links now work until you press **New link** or remove the camera, also after a restart. Treat a saved link like a password. After one of its links has been copied or used, the page is there for as long as Telescope runs. Wrong guesses get slower answers. If the computer doesn't answer for its `.local` name, Telescope does that on your private network while the page is there.
+{% </upcoming> %}
 
 ## On the computer {#computer}
 

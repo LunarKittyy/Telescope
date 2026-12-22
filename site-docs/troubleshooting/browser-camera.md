@@ -44,19 +44,19 @@ On Chrome tap **Advanced** and then **Proceed**:
 {{ <picture src="steps/chrome-proceed.webp" alt="The text below the warning with the Proceed link outlined" caption="Then, under the text" /> }}
 {% </pictures> %}
 
-## "This link doesn't work any more." {#replaced}
+## "This code was replaced on the computer." {#replaced}
 
-Someone pressed **New link** for this camera or removed it. Scan the code on the card again, or copy the new link and bookmark that one.
+Scan the code on the card again. It changes when Telescope restarts or you click **New link**. "Can't reach the computer" can have the same cause.
 
-## "Waiting for Telescope on the computer." {#waiting}
+It also happens after the computer joins another network, such as a hotspot. The security certificate is made again for the new address. Reload the page on the phone and accept the warning once more, or scan the code again. The page shows "This code is old" when the code changed and names the security certificate when the network did.
 
-The page connects when Telescope starts. Reload the page if it's running already. A link with an IP address in it stops working when the computer gets another address (on another network or a hotspot, for example). The browser can ask you to accept the certificate again after a reload.
+{% <upcoming version="5.5.0"> %}
+A restart of Telescope no longer changes the link. The page shows "This link doesn't work any more." when someone pressed **New link** for that camera or removed it. Scan the code on the card again, or copy the new link and bookmark that one.
 
-## The link to bookmark doesn't open {#local-name}
+**"Waiting for Telescope on the computer."** The page connects when Telescope starts. Reload it if Telescope is running already. A link with an IP address in it stops working when the computer gets another address.
 
-Some networks and devices can't find a `.local` name. A Windows computer on a network set to **Public** is one case. Set yours to **Private**.
-
-You can also reserve an address for the computer in your router (often called an address reservation or a static lease) and bookmark **Link with the address**. Guest Wi-Fi and other networks that separate devices can't work with either link.
+**The link to bookmark doesn't open.** Some networks and devices can't find a `.local` name. A Windows computer on a network set to **Public** is one case. Set yours to **Private**. You can also reserve an address for the computer in your router and bookmark **Link with the address**.
+{% </upcoming> %}
 
 ## Stuck on "Connecting the video…" or keeps reconnecting {#connecting}
 

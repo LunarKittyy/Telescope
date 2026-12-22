@@ -37,16 +37,7 @@ The camera of any phone, tablet or laptop with an up-to-date browser. The steps 
 {% </pictures> %}
 
 Code and link
-: The **Browser camera** card shows both. Each camera has a separate link that works after Telescope restarts. **New link** makes a fresh one, stops the old one and drops the device connected with it. Removing the camera from Sources ends its link too. Look after a link like a password, since it lets a device send video to your computer.
-
-Link to bookmark
-: This one has the computer's name (ending in `.local`) where the other has its IP address. It works when the address changes. Open it on the device once and bookmark it. The browser shows its certificate and camera prompts the first time. The code has the IP address.
-
-Tailscale link
-: Shown when Tailscale runs on the computer and has a name for it. It works away from home on a device that's signed in to your Tailscale.
-
-A page that's left open
-: Telescope can be closed. The page connects when it starts again.
+: The **Browser camera** card shows both. **New link** makes a fresh code, stops the old one and drops the browsers connected with it. Apps then see the wait screen.
 
 Resolution and frame rate
 : 480p to 1080p and 15 to 30 fps, on the card. The card also shows what the browser really sends, which can be less when the device or Wi-Fi can't keep up. It warns you if the device itself is too slow.
@@ -55,7 +46,16 @@ Microphone
 : Works with the **Microphone** card. It arrives without echo cancellation or noise suppression, since Discord, Zoom and the like have their own.
 
 Several devices
-: Choose **Browser camera** under **Add a source** again to get another camera with a separate link, settings and virtual camera. If two devices open the same link, the camera goes to the one that opened it last.
+: Each device that scans the code gets its own virtual camera.
+
+Saved browsers
+: They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. The bin button{{ <button_icon name="trash" /> }} removes it.
+
+{% <upcoming version="5.5.0"> %}
+Each camera has a separate link that works after Telescope restarts, until you press **New link** or remove the camera. Look after it like a password. **Link to bookmark** on the card has the computer's name (ending in `.local`) and keeps working when the address changes. With Tailscale running on the computer there's also a **Tailscale link** for when you're away from home. A page that's left open connects when Telescope starts again.
+
+For another camera, pick **Browser camera** under **Add a source** again. If two devices open the same link, the camera goes to the one that opened it last. This replaces the list of saved browsers.
+{% </upcoming> %}
 
 Settings that don't apply
 : Camera, output and alert settings. On Linux the virtual camera is 1920x1080 unless you change the canvas size under **Video**{{ <button_icon name="video" /> }} in settings.
