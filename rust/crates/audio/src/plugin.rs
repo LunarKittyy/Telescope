@@ -1015,6 +1015,8 @@ impl MicrophonePlugin {
                 h.set_card(&json!({"active": self.card_on()}));
             }
             Event::StreamConnected { source_id } if Some(source_id) == self.stream.as_ref() => self.follow_route(),
+            // Its mics can turn up, or change, after the first state
+            Event::PhonePolled { source_id, state, .. } if Some(source_id) == self.stream.as_ref() => self.phone_state(h, state),
             _ => {}
         }
     }

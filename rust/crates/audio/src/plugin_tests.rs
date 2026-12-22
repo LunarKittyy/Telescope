@@ -1026,7 +1026,9 @@ fn a_phone_that_lists_its_mics_gets_the_picked_one_and_one_already_there_nothing
     let listed = |current: &str| json!({"cameras": [], "mic": current, "mics": [{"id": "auto", "name": "Automatic"}, {"id": "builtin:2", "name": "Front"}]});
     let mut r = Rig::new(backend());
     r.start("phone");
-    r.p.phone_state(&mut r.h, &listed("auto"));
+    r.p.phone_state(&mut r.h, &json!({"cameras": []}));
+    // Its sound was turned on after the first state
+    r.event(Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: listed("auto") });
     assert_eq!((r.h.prop("inputs"), r.h.prop("input"), r.h.sent.len()), (json!(["Automatic", "Front"]), json!(0), 0));
     r.ui("input-picked", vec![json!(1)]);
     assert_eq!(r.h.sent, [json!({"action": "mic", "value": "builtin:2"})]);

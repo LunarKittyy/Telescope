@@ -1439,6 +1439,12 @@ impl StreamOutputPlugin {
 
     fn on_event_inner(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
+            // Changes after a source's first state only come this way, and the card follows what it did with a pick
+            Event::PhonePolled { shown: true, state, .. } if self.own.is_some() && state.get("own_format") == Some(&Value::Bool(true)) => {
+                let Some(cam) = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| truthy(c.get("current")))) else { return };
+                self.apply_own(host, state, cam);
+                self.render(host);
+            }
             // Its sizes are the phone's to say in its next state, and nothing is sent for a lens switch
             Event::CameraSwitched { .. } if self.own.is_some() => {}
             Event::CameraSwitched { camera } => {

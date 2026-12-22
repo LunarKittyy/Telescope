@@ -1243,9 +1243,9 @@ fn what_is_picked_for_it_is_sent_saved_and_sent_again_only_where_it_differs() {
     let sent = controls(&host);
     assert_eq!(sent.len(), 2, "{sent:?}");
     assert!(!sent.iter().any(|c| c.contains("resolution")), "{sent:?}");
-    // A format changed on the phone is shown and left there
+    // A format changed on the phone is shown and left there. It comes as a poll, as every change after the first state does
     host.calls.clear();
-    p.on_phone_state(&mut host, &own_state(3840, 2160, 30));
+    p.on_event(&mut host, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: own_state(3840, 2160, 30) });
     assert!(controls(&host).is_empty() && p.sizes.current() == Some((3840, 2160)));
     // Another source forgets all of it
     p.on_event(&mut host, &Event::DeviceChanged { source_id: "phone-a".into() });
