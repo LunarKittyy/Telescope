@@ -1,0 +1,311 @@
+"""The closed room both apps run in: a network, a screen, sound and a virtual camera of their own, in Linux namespaces that need no root.
+
+Nothing in here can reach this computer's desktop, sound, cameras or adb, and all of it ends with the process that opened it."""
+
+import fcntl
+import os
+import shutil
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+COMPUTER, PHONE_FIRST, PHONE_LAST = "10.99.0.1", "10.99.0.50", "10.99.0.60"
+LINK = "phone0"
+SCREEN = (1500, 1000)
+INSIDE = "TELESCOPE_LAB_INSIDE"
+
+DBUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>session</type><listen>unix:path={bus}</listen><auth>EXTERNAL</auth><servicedir>{services}</servicedir>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
+
+
+class Trouble(Exception):
+    """Something the lab itself needs is missing or broke, so no verdict on Telescope."""
+
+
+def wait(what: str, check, seconds: float = 30, pause: float = 0.2):
+    """check()'s first true answer; Trouble names what never came."""
+    until = time.monotonic() + seconds
+    while True:
+        answer = check()
+        if answer:
+            return answer
+        if time.monotonic() > until:
+            raise Trouble(f"{what} didn't happen in {seconds:g} s")
+        time.sleep(pause)
+
+
+def run(*words, seconds: float = 30, **more) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run([str(w) for w in words], capture_output=True, text=more.pop("text", True), timeout=seconds, **more)
+    except subprocess.TimeoutExpired:
+        raise Trouble(f"'{' '.join(map(str, words))}' took over {seconds:g} s") from None
+
+
+def enter(command: list, camera: str | None) -> int:
+    """Runs command in the closed room and gives its exit code. camera: the one real /dev/video node left visible."""
+    hide = [str(p) for p in Path("/dev").glob("video*") if str(p) != camera]
+    # Emptied for the lab, so no phone on a cable, sound card or window of this computer can be reached
+    empty = [f for f in (f"/run/user/{os.getuid()}", "/dev/snd", "/dev/bus/usb", "/sys/bus/usb/devices", "/tmp/.X11-unix") if Path(f).is_dir()]
+    script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), *(f"mount --bind /dev/null {p}" for p in hide), "hostname lab-computer", "ip link set lo up", 'exec "$@"'])
+    # A clean environment, or what this terminal was started from reaches the apps
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "USER", "TERM", "TMPDIR", "PYTHONPATH", "ANDROID_HOME", "ANDROID_SDK_ROOT")}
+    # The room ends when this pipe does, so also when this process is killed
+    alive, held = os.pipe()
+    env[INSIDE] = str(alive)
+    room = subprocess.Popen(["unshare", "--user", "--map-current-user", "--keep-caps", "--net", "--mount", "--uts", "--pid", "--fork", "--kill-child", "--mount-proc",
+                             "bash", "-c", script, "lab", *command], env=env, pass_fds=[alive])
+    os.close(alive)
+    try:
+        while room.poll() is None:
+            if camera and (who := others_using(camera, room.pid)):
+                print(f"{who} opened {camera}, so the run stops here", flush=True)
+                break
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    os.close(held)
+    return room.wait()
+
+
+def end_with_parent() -> None:
+    """Inside: ends this process, and with it everything in the room, once the one outside is gone."""
+    def watch():
+        os.read(int(os.environ[INSIDE]), 1)
+        os._exit(130)
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def others_using(device: str, own: int = 0) -> str:
+    """Programs outside this run that have device open, or a real Telescope that started."""
+    names = []
+    rdev = os.stat(device).st_rdev
+    for folder in Path("/proc").iterdir():
+        if not folder.name.isdigit() or own and _descends(int(folder.name), own):
+            continue
+        try:
+            name = (folder / "comm").read_text().strip()
+            if name.startswith("telescope") or any(os.stat(fd).st_rdev == rdev for fd in (folder / "fd").iterdir()):
+                names.append(name)
+        except OSError:
+            continue
+    return ", ".join(sorted(set(names)))
+
+
+def _descends(pid: int, parent: int) -> bool:
+    while pid > 1:
+        if pid == parent:
+            return True
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError):
+            return False
+    return False
+
+
+class Lab:
+    def __init__(self, folder: Path, sdk: Path):
+        self.folder, self.sdk = folder, sdk
+        self.home = folder / "home"
+        self.runtime = Path(f"/run/user/{os.getuid()}")
+        self.logs = folder / "lab-logs"
+        for f in (self.home, self.logs):
+            f.mkdir(parents=True, exist_ok=True)
+        self.env = {**os.environ, "HOME": str(self.home), "XDG_RUNTIME_DIR": str(self.runtime), "XDG_CONFIG_HOME": str(self.home / "config"),
+                    "XDG_DATA_HOME": str(self.home / "data"), "XDG_CACHE_HOME": str(self.home / "cache"), "XDG_STATE_HOME": str(self.home / "state"),
+                    "DBUS_SESSION_BUS_ADDRESS": f"unix:path={self.runtime}/bus", "WAYLAND_DISPLAY": "lab-screen", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+                    "TELESCOPE_LANG": "en", "ANDROID_SDK_ROOT": str(sdk), "ANDROID_HOME": str(sdk), "ANDROID_USER_HOME": str(self.home / "android"),
+                    "PATH": f"{sdk}/platform-tools:{os.environ['PATH']}"}
+        # This process talks to the same bus and sound server
+        os.environ.update(self.env)
+        self.running = {}
+
+    def start(self, name: str, *words, **more) -> subprocess.Popen:
+        log = open(self.logs / f"{name}.log", "ab")
+        process = subprocess.Popen([str(w) for w in words], stdin=more.pop("stdin", subprocess.DEVNULL), stdout=log, stderr=log, env={**self.env, **more.pop("env", {})}, **more)
+        log.close()
+        self.running[name] = process
+        return process
+
+    def stop(self, name: str, seconds: float = 10) -> int | None:
+        process = self.running.pop(name, None)
+        if process is None:
+            return None
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(seconds)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        return process.returncode
+
+    def open(self) -> None:
+        self._network()
+        self._bus()
+        self._sound()
+        self._screen()
+
+    def close(self) -> None:
+        for name in reversed(list(self.running)):
+            self.stop(name)
+
+    # The phone's Wi-Fi ends in a network device here, so both apps see each other as on a home network
+    def _network(self) -> None:
+        for words in (("ip", "tuntap", "add", "dev", LINK, "mode", "tap"), ("ip", "addr", "add", f"{COMPUTER}/24", "dev", LINK), ("ip", "link", "set", LINK, "up")):
+            done = run(*words)
+            if done.returncode:
+                raise Trouble(f"{' '.join(words)}: {done.stderr.strip()}")
+        self.start("dnsmasq", "dnsmasq", "--no-daemon", "--conf-file=/dev/null", f"--interface={LINK}", "--bind-interfaces", "--leasefile-ro", "--log-dhcp",
+                   f"--dhcp-range={PHONE_FIRST},{PHONE_LAST},1h", f"--dhcp-option=3,{COMPUTER}", f"--dhcp-option=6,{COMPUTER}", "--no-resolv", "--no-hosts",
+                   f"--address=/#/{COMPUTER}", f"--user={os.environ.get('USER', 'nobody')}", "--pid-file=")
+
+    def link(self, up: bool) -> None:
+        """Pulls the network's plug or puts it back: packets stop, and neither side is told."""
+        run("ip", "link", "set", LINK, "up" if up else "down", check=True)
+
+    def _bus(self) -> None:
+        services = self.folder / "services"
+        services.mkdir(exist_ok=True)
+        # Only accessibility: no portal and no notifications service may start in here
+        shutil.copy("/usr/share/dbus-1/services/org.a11y.Bus.service", services)
+        config = self.folder / "bus.conf"
+        config.write_text(DBUS_CONFIG.format(bus=self.runtime / "bus", services=services))
+        self.start("dbus", "dbus-daemon", f"--config-file={config}", "--nofork", "--nopidfile", env={"ATSPI_DBUS_IMPLEMENTATION": "dbus-daemon", "GSETTINGS_BACKEND": "memory"})
+        wait("The message bus", (self.runtime / "bus").exists)
+        status = ("gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus", "--method")
+        run(*status, "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>", check=True)
+        if "true" not in run(*status, "org.freedesktop.DBus.Properties.Get", "org.a11y.Status", "IsEnabled").stdout:
+            raise Trouble("Accessibility didn't switch on, so the desktop's window can't be read")
+
+    def _sound(self) -> None:
+        settings = self.home / "config" / "wireplumber" / "wireplumber.conf.d"
+        settings.mkdir(parents=True, exist_ok=True)
+        (settings / "lab.conf").write_text("wireplumber.profiles = { main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled } }\n")
+        self.start("pipewire", "pipewire")
+        wait("The sound server", (self.runtime / "pipewire-0").exists)
+        self.start("wireplumber", "wireplumber")
+        self.start("pipewire-pulse", "pipewire-pulse")
+        wait("The sound server", lambda: run("pactl", "info").returncode == 0)
+
+    def _screen(self) -> None:
+        self.start("kwin", "kwin_wayland", "--virtual", "--no-lockscreen", "--no-global-shortcuts", "--socket", "lab-screen", "--width", SCREEN[0], "--height", SCREEN[1],
+                   env={"KWIN_SCREENSHOT_NO_PERMISSION_CHECKS": "1", "WAYLAND_DISPLAY": ""})
+        wait("The virtual screen", (self.runtime / "lab-screen").exists)
+
+    def close_windows(self) -> None:
+        """Clicks every window's close button, as far as the apps can tell."""
+        script = self.folder / "close.js"
+        script.write_text("workspace.windowList().forEach(w => { if (w.normalWindow) w.closeWindow(); });")
+        kwin = ("gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method")
+        name = f"close-{time.monotonic_ns()}"
+        run(*kwin, "org.kde.kwin.Scripting.loadScript", script, name)
+        run(*kwin, "org.kde.kwin.Scripting.start")
+        run(*kwin, "org.kde.kwin.Scripting.unloadScript", name)
+
+    def screenshot(self, path: Path) -> None:
+        """The whole virtual screen, through KWin's own interface."""
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+        import numpy as np
+        from PIL import Image
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        read, write = os.pipe()
+        fds = Gio.UnixFDList.new_from_array([write])
+        chunks = []
+        reader = threading.Thread(target=lambda: chunks.extend(iter(lambda: os.read(read, 1 << 20), b"")))
+        reader.start()
+        try:
+            answer, _ = bus.call_with_unix_fd_list_sync("org.kde.KWin", "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2", "CaptureWorkspace",
+                                                        GLib.Variant("(a{sv}h)", ({}, 0)), None, Gio.DBusCallFlags.NONE, 10000, fds, None)
+        finally:
+            del fds
+            reader.join(10)
+            os.close(read)
+        about = answer.unpack()[0]
+        pixels = np.frombuffer(b"".join(chunks), np.uint8)[:about["stride"] * about["height"]].reshape(about["height"], about["stride"])
+        pixels = pixels[:, :about["width"] * 4].reshape(about["height"], about["width"], 4)[..., :3]
+        # QImage's 16 to 18 are red first, 4 to 6 blue first
+        Image.fromarray(pixels if about["format"] >= 16 else pixels[..., ::-1]).save(path)
+
+
+class CameraFile:
+    """The virtual camera without a driver: the app writes into a fifo (camera_file.c makes that work) and this keeps the last pictures."""
+
+    KEEP = 90
+
+    def __init__(self, folder: Path):
+        self.device, self.library = folder / "camera", folder / "camera_file.so"
+        done = run("cc", "-shared", "-fPIC", "-O1", HERE / "camera_file.c", "-o", self.library, "-ldl")
+        if done.returncode:
+            raise Trouble(f"camera_file.c didn't compile: {done.stderr}")
+        os.mkfifo(self.device)
+        self.env = {"LD_PRELOAD": str(self.library), "CAMERA_FILE": str(self.device)}
+        self.frames, self.count, self.sizes, self.broken = [], 0, [], False
+        self.lock = threading.Lock()
+        # Open for writing too, so the pipe never ends when the app closes it
+        self.pipe = os.open(self.device, os.O_RDWR)
+        fcntl.fcntl(self.pipe, fcntl.F_SETPIPE_SZ, 1 << 20)
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        size, buffer = None, b""
+        with os.fdopen(self.pipe, "rb", buffering=0, closefd=False) as pipe:
+            while True:
+                fresh = pipe.read(1 << 20)
+                if self.broken:
+                    size, buffer, self.broken = None, b"", False
+                buffer += fresh
+                while True:
+                    if buffer.startswith(b"TELESCOPE-CAMERA ") and len(buffer) >= 64:
+                        width, height, pixels, length = buffer[:64].rstrip(b"\0").split()[1:]
+                        size, buffer = (int(width), int(height), pixels.decode(), int(length)), buffer[64:]
+                        with self.lock:
+                            self.sizes.append(size[:2])
+                    elif size and len(buffer) >= size[3] and not b"TELESCOPE-CAMERA ".startswith(buffer[:17]):
+                        with self.lock:
+                            self.count += 1
+                            self.frames = [*self.frames[-self.KEEP:], (time.monotonic(), size, buffer[:size[3]])]
+                        buffer = buffer[size[3]:]
+                    else:
+                        break
+
+    def restart(self) -> None:
+        """The app is gone: half a picture it left mustn't be counted with the next one's."""
+        self.broken = True
+
+    def since(self, moment: float) -> list:
+        with self.lock:
+            return [f for f in self.frames if f[0] >= moment]
+
+
+class CameraDevice(CameraFile):
+    """A real v4l2loopback device, read through ffmpeg the way a video call reads it."""
+
+    def __init__(self, device: str):
+        self.device, self.env = device, {}
+        self.frames, self.count, self.sizes, self.broken = [], 0, [], False
+        self.lock = threading.Lock()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        node = Path("/sys/devices/virtual/video4linux") / Path(self.device).name / "format"
+        while True:
+            try:
+                width, height = (int(v) for v in node.read_text().split(":")[1].split("@")[0].split("x"))
+            except (OSError, ValueError, IndexError):
+                time.sleep(0.3)
+                continue
+            size = (width, height, "YU12", width * height * 3 // 2)
+            reader = subprocess.Popen(["ffmpeg", "-v", "error", "-f", "v4l2", "-i", self.device, "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            while len(data := reader.stdout.read(size[3])) == size[3]:
+                with self.lock:
+                    self.count += 1
+                    self.frames = [*self.frames[-self.KEEP:], (time.monotonic(), size, data)]
+            reader.kill()
+            reader.wait()
+            time.sleep(0.3)
