@@ -4105,6 +4105,9 @@ msgstr "Ghép nối"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Ghép nối điện thoại để dùng Gỡ lỗi qua Wi-Fi"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Ghép nối qua Wi-Fi"
 

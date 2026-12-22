@@ -4114,6 +4114,9 @@ msgstr "पेयर करें"
 msgid "Pair a phone for Wireless debugging"
 msgstr "वॉयरलेस डीबगिंग के लिए फ़ोन पेयर करें"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
 

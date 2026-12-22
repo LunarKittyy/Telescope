@@ -88,6 +88,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] A phone with Telescope open shows under Found on your network. Add brings up the same code on both screens. Codes match on the computer plus Accept on the phone pairs it (either order). Decline or a closed app is named on the computer with Try again.
 - [ ] Remove the computer on the phone only, with Telescope open on the same Wi-Fi: the phone is listed under Found on your network again and Add replaces the old entry with its name and settings.
 - [ ] During a USB stream, end the desktop with `kill`: `adb forward --list` is empty. Do it again with `kill -9` and start the desktop: the old forwards go and another program's stay.
+- [ ] With the cable in and USB debugging allowed, remove the computer on the phone and open the phone's main screen. It stays unpaired, also after a replug, until Add a source pairs it.
 - [ ] A plugged-in phone with Telescope open and USB debugging allowed pairs without a click. With the app closed it shows under Plugged in with a note to open it.
 - [ ] With one phone paired with two computers, both stream (one at a time) and removing one computer on the phone leaves the other working.
 - [ ] With an offline router (no WAN uplink at all), pairing still works and the QR code lists the LAN address.

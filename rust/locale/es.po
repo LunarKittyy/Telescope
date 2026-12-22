@@ -4114,6 +4114,9 @@ msgstr "Vincular"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Vincular un teléfono para la depuración inalámbrica"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Vincular por Wi-Fi"
 

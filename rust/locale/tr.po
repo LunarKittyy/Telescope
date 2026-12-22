@@ -4114,6 +4114,9 @@ msgstr "Eşleştir"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Kablosuz hata ayıklama için telefonu eşleştir"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
 

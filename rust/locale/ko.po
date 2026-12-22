@@ -4105,6 +4105,9 @@ msgstr "페어링"
 msgid "Pair a phone for Wireless debugging"
 msgstr "무선 디버깅으로 휴대폰 페어링"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi로 페어링"
 

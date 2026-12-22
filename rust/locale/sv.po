@@ -4113,6 +4113,9 @@ msgstr "Parkoppla"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Parkoppla en telefon för Trådlös felsökning"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Parkoppla via Wi-Fi"
 
