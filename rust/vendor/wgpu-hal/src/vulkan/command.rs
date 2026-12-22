@@ -4,9 +4,12 @@ use ash::vk;
 use core::{mem, ops::Range};
 use hashbrown::hash_map::Entry;
 
-const ALLOCATION_GRANULARITY: u32 = 16;
+// Telescope patch: one at a time, where upstream takes 16 that each hold 20 KB of memory and about 80 KB of the card's whether they're used or not
+const ALLOCATION_GRANULARITY: u32 = 1;
 // Telescope patch: above the 66 an animating frame takes, well below the hundreds of the first frame after a window comes back
 const KEPT_COMMAND_BUFFERS: usize = 80;
+// Telescope patch: how many resets make a round of looking for buffers nobody needs, about ten seconds of a window at 30 fps
+const ROUNDS: u32 = 64;
 const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
 
 impl super::Texture {
@@ -180,6 +183,7 @@ impl crate::CommandEncoder for super::CommandEncoder {
         I: Iterator<Item = super::CommandBuffer>,
     {
         self.temp.clear();
+        let spare = self.free.len();
         self.free
             .extend(cmd_bufs.into_iter().map(|cmd_buf| cmd_buf.raw));
         self.free.append(&mut self.discarded);
@@ -193,8 +197,16 @@ impl crate::CommandEncoder for super::CommandEncoder {
                 .reset_command_pool(self.raw, vk::CommandPoolResetFlags::default())
         };
         // Telescope patch: give back what a frame with many passes grew the pool to, see PATCH.txt
-        if self.free.len() > KEPT_COMMAND_BUFFERS {
-            let extra = self.free.split_off(KEPT_COMMAND_BUFFERS);
+        // and what no round of the last ROUNDS needed, so nothing is freed only to be allocated again
+        self.spare = self.spare.min(spare);
+        self.rounds += 1;
+        let mut keep = KEPT_COMMAND_BUFFERS;
+        if self.rounds == ROUNDS {
+            keep = keep.min(self.free.len() - self.spare);
+            (self.rounds, self.spare) = (0, usize::MAX);
+        }
+        if self.free.len() > keep {
+            let extra = self.free.split_off(keep);
             unsafe { self.device.raw.free_command_buffers(self.raw, &extra) };
             if self.device.can_trim_command_pool() {
                 unsafe {
