@@ -14,6 +14,7 @@ use i_slint_compiler::object_tree::PropertyVisibility;
 use itertools::Either;
 use smol_str::SmolStr;
 use std::any::{Any, TypeId};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use typed_index_collections::TiVec;
@@ -29,11 +30,67 @@ struct Writer<'a> {
 }
 
 struct Reader<'a> {
+    whole: &'a [u8],
+    /// What is left of it.
     data: &'a [u8],
     library: &'a str,
-    translate: &'a dyn Fn(&str, &str) -> String,
+    translate: Translate,
+    known: &'a mut Known,
+}
+
+/// What stands for an `@tr`, by its context and its English.
+pub type Translate = fn(&str, &str) -> String;
+
+/// The texts and shared types read so far, which later ones name by number.
+#[derive(Default)]
+struct Known {
     texts: Vec<SmolStr>,
     shared: Vec<Box<dyn Any>>,
+    /// Where each shared type is written, with its number and where it ends.
+    places: HashMap<usize, (usize, usize)>,
+    /// The document was read once, so nothing in it is new.
+    complete: bool,
+}
+
+/// A document that keeps its expressions as the bytes they were saved as: they take about a fortieth of the room, and most run once, or never.
+pub struct Packed {
+    data: Box<[u8]>,
+    library: String,
+    translate: Translate,
+    known: RefCell<Known>,
+}
+
+/// Set in the argument number that stands in for a packed expression; the rest of the number is where it is.
+const PACKED: usize = 1 << (usize::BITS - 1);
+
+impl Packed {
+    /// Where the expression `e` stands in for is, if it's one of those.
+    pub fn place(e: &Expression) -> Option<usize> {
+        match e {
+            Expression::FunctionParameterReference { index } if index & PACKED != 0 => Some(index & !PACKED),
+            _ => None,
+        }
+    }
+
+    pub fn read(&self, place: usize) -> Expression {
+        let known = &mut *self.known.borrow_mut();
+        let mut r = Reader { whole: &self.data, data: &self.data[place..], library: &self.library, translate: self.translate, known };
+        Expression::get(&mut r).expect("it was read from the same bytes before")
+    }
+
+    pub fn document(&self) -> &[u8] {
+        &self.data
+    }
+}
+
+/// Reads an expression and leaves only its place, unless it's as small as that itself.
+fn pack(r: &mut Reader) -> Option<Expression> {
+    let place = r.place();
+    let e = Expression::get(r)?;
+    Some(match e {
+        Expression::StringLiteral(_) | Expression::NumberLiteral(_) | Expression::BoolLiteral(_) | Expression::EnumerationValue(_) => e,
+        _ => Expression::FunctionParameterReference { index: place | PACKED },
+    })
 }
 
 impl Writer<'_> {
@@ -48,6 +105,10 @@ impl Writer<'_> {
 }
 
 impl<'a> Reader<'a> {
+    fn place(&self) -> usize {
+        self.whole.len() - self.data.len()
+    }
+
     fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
         let (front, rest) = self.data.split_at_checked(n)?;
         self.data = rest;
@@ -153,12 +214,14 @@ impl Saved for SmolStr {
     }
     fn get(r: &mut Reader) -> Option<Self> {
         if let Some(known) = r.number()?.checked_sub(1) {
-            return r.texts.get(known as usize).cloned();
+            return r.known.texts.get(known as usize).cloned();
         }
         let folder = if bool::get(r)? { r.library } else { "" };
         let length = usize::get(r)?;
         let text: SmolStr = [folder, std::str::from_utf8(r.bytes(length)?).ok()?].concat().into();
-        r.texts.push(text.clone());
+        if !r.known.complete {
+            r.known.texts.push(text.clone());
+        }
         Some(text)
     }
 }
@@ -182,11 +245,18 @@ impl<T: Saved + 'static> Saved for Arc<T> {
         w.places.insert(place, id);
     }
     fn get(r: &mut Reader) -> Option<Self> {
+        let place = r.place();
         if let Some(known) = r.number()?.checked_sub(1) {
-            return r.shared.get(known as usize)?.downcast_ref::<Self>().cloned();
+            return r.known.shared.get(known as usize)?.downcast_ref::<Self>().cloned();
+        }
+        if r.known.complete {
+            let (known, end) = *r.known.places.get(&place)?;
+            r.data = &r.whole[end..];
+            return r.known.shared.get(known)?.downcast_ref::<Self>().cloned();
         }
         let new = Arc::new(T::get(r)?);
-        r.shared.push(Box::new(new.clone()));
+        r.known.places.insert(place, (r.known.shared.len(), r.place()));
+        r.known.shared.push(Box::new(new.clone()));
         Some(new)
     }
 }
@@ -214,7 +284,7 @@ impl Saved for MutExpression {
         self.borrow().put(w);
     }
     fn get(r: &mut Reader) -> Option<Self> {
-        Some(Expression::get(r)?.into())
+        Some(pack(r)?.into())
     }
 }
 
@@ -413,7 +483,16 @@ saved_enum!(NativeMemberKind { Property, Callback, Function });
 saved_enum!(LocalMemberIndex { Property(i), Function(i), Callback(i), Timer(i), Native { item_index, prop_name, kind } });
 saved_enum!(MemberReference { Global { global_index, member }, Relative { parent_level, local_reference } });
 saved_struct!(LocalMemberReference { sub_component_path, reference });
-saved_enum!(Animation { Static(e), Transition(e) });
+impl Saved for Animation {
+    fn put(&self, w: &mut Writer) {
+        let (Animation::Static(e) | Animation::Transition(e)) = self;
+        matches!(self, Animation::Transition(_)).put(w);
+        e.put(w);
+    }
+    fn get(r: &mut Reader) -> Option<Self> {
+        Some(if bool::get(r)? { Animation::Transition(pack(r)?) } else { Animation::Static(pack(r)?) })
+    }
+}
 saved_enum!(BindingKind { Constant, Normal, State });
 saved_struct!(BindingExpression { expression, animation, kind | use_count: Default::default() });
 saved_struct!(GridLayoutChildLayoutInfo { layout_info_h, layout_info_v });
@@ -460,6 +539,11 @@ pub fn save(unit: &CompilationUnit, library: &str) -> Vec<u8> {
 }
 
 /// The document `save` wrote. The caller makes sure the bytes are whole: a damaged count could ask for any amount of memory.
-pub fn load(data: &[u8], library: &str, translate: &dyn Fn(&str, &str) -> String) -> Option<CompilationUnit> {
-    CompilationUnit::get(&mut Reader { data, library, translate, texts: Vec::new(), shared: Vec::new() })
+pub fn load(data: Vec<u8>, library: &str, translate: Translate) -> Option<(CompilationUnit, Packed)> {
+    let mut known = Known::default();
+    let unit = CompilationUnit::get(&mut Reader { whole: &data, data: &data, library, translate, known: &mut known })?;
+    known.complete = true;
+    known.texts.shrink_to_fit();
+    known.shared.shrink_to_fit();
+    Some((unit, Packed { data: data.into(), library: library.into(), translate, known: known.into() }))
 }

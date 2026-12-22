@@ -89,9 +89,9 @@ pub(crate) fn id(name: &str, doc: &str, files: &[(String, String)], component: &
     hash(made_by.into_iter().chain(texts).map(str::as_bytes)).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn load(document: &[u8], component: &str) -> Option<ComponentDefinition> {
+fn load(document: Vec<u8>, component: &str) -> Option<ComponentDefinition> {
     let translate = |context: &str, english: &str| if context.is_empty() { tr(english) } else { tr_ctx(context, english) };
-    ComponentDefinition::load(document, component, &telescope_ui_kit::library_path().to_string_lossy(), &translate)
+    ComponentDefinition::load(document, component, &telescope_ui_kit::library_path().to_string_lossy(), translate)
 }
 
 /// Where one window is saved.
@@ -118,12 +118,12 @@ impl Place {
     }
 
     pub(crate) fn read(&self, component: &str) -> Option<ComponentDefinition> {
-        if let Some(def) = self.document(&self.own).and_then(|document| load(&document, component)) {
+        if let Some(def) = self.document(&self.own).and_then(|document| load(document, component)) {
             // The ones in use are the last to go
             let _ = std::fs::File::options().append(true).open(&self.own).and_then(|f| f.set_modified(std::time::SystemTime::now()));
             return Some(def);
         }
-        load(&self.document(&self.shipped)?, component)
+        load(self.document(&self.shipped)?, component)
     }
 
     pub(crate) fn is_saved(&self) -> bool {
@@ -133,8 +133,9 @@ impl Place {
     /// Writes a window that was just compiled in English, and gives it back the way the next start will read it.
     pub(crate) fn write(&self, component: &str, def: &ComponentDefinition) -> Result<ComponentDefinition, String> {
         let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
-        let back = load(&document, component).ok_or("it can't be read back")?;
-        if let Err(e) = put_in_place(&self.own, &[hash([self.id.as_bytes(), &document]).as_ref(), &document].concat(), KEPT) {
+        let file = [hash([self.id.as_bytes(), &document]).as_ref(), &document].concat();
+        let back = load(document, component).ok_or("it can't be read back")?;
+        if let Err(e) = put_in_place(&self.own, &file, KEPT) {
             log::warn!("A compiled window couldn't be saved in {}: {e}", self.own.display());
         }
         Ok(back)
@@ -237,7 +238,7 @@ export component Probe inherits Window {
         assert!(first[32..] == back.save(&kit).unwrap(), "what is read back isn't what was written");
         assert!(!first.windows(kit.len()).any(|w| w == kit.as_bytes()), "it names the kit's folder on this computer");
         let _used = back.create().unwrap();
-        assert!(back.save(&kit).is_none(), "an instance takes the expressions out, so there is nothing whole left to save");
+        assert!(first[32..] == back.save(&kit).unwrap(), "using it changes what it's made of");
     }
 
     #[test]
@@ -262,7 +263,10 @@ export component Probe inherits Window {
             ui.set_property("shown", Value::Bool(shown)).unwrap();
             ui.get_property("tall").unwrap()
         });
-        let (on, off, again) = (tall(true), tall(false), tall(true));
+        let (on, off) = (tall(true), tall(false));
+        // What ran since the last time stays unpacked, the rest is unpacked again when it's needed
+        assert!(slint_interpreter::let_go_of_idle_code() == 0 && slint_interpreter::let_go_of_idle_code() > 0);
+        let again = tall(true);
         assert_eq!(on[0], on[1]);
         assert_eq!(off[0], off[1]);
         assert_eq!(on, again);

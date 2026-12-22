@@ -36,6 +36,63 @@ pub struct Unit {
         std::collections::HashMap<usize, Rc<Expression>, std::hash::BuildHasherDefault<PtrHasher>>,
     >,
     unshared: std::cell::Cell<bool>,
+    /// The bytes the unit was read from, which its expressions stay in (saved.rs), and the unpacked ones in use, by their place.
+    packed: Option<crate::saved::Packed>,
+    unpacked: std::cell::RefCell<
+        std::collections::HashMap<usize, Unpacked, std::hash::BuildHasherDefault<PtrHasher>>,
+    >,
+}
+
+/// What `Unit::unpack` remembers of a packed expression.
+struct Unpacked {
+    /// None after it ran once, which is all most ever do.
+    e: Option<Rc<Expression>>,
+    used: bool,
+}
+
+/// An expression for a closure to run later.
+#[derive(Clone)]
+pub enum Code {
+    Here(Rc<Expression>),
+    Packed(Rc<Unit>, usize),
+}
+
+impl Code {
+    pub fn get(&self) -> Rc<Expression> {
+        match self {
+            Code::Here(e) => e.clone(),
+            Code::Packed(unit, place) => unit.unpack(*place),
+        }
+    }
+}
+
+/// An expression to run now.
+pub enum Read<'a> {
+    Slot(std::cell::Ref<'a, Expression>),
+    Unpacked(Rc<Expression>),
+}
+
+impl std::ops::Deref for Read<'_> {
+    type Target = Expression;
+    fn deref(&self) -> &Expression {
+        match self {
+            Read::Slot(e) => e,
+            Read::Unpacked(e) => e,
+        }
+    }
+}
+
+thread_local! {
+    /// The units with packed expressions, for `let_go_of_idle_code`.
+    static PACKED: std::cell::RefCell<Vec<std::rc::Weak<Unit>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Drops the unpacked expressions that didn't run since the last call, in every window of this thread, and says how many.
+pub fn let_go_of_idle_code() -> usize {
+    PACKED.with_borrow_mut(|units| {
+        units.retain(|unit| unit.strong_count() > 0);
+        units.iter().filter_map(std::rc::Weak::upgrade).map(|unit| unit.let_go()).sum()
+    })
 }
 
 /// What a slot holds once its expression lives in `Unit::moved`; nothing evaluates it, since every reader of such a slot goes through `Unit::shared_slot`.
@@ -63,7 +120,74 @@ impl std::hash::Hasher for PtrHasher {
 
 impl Unit {
     pub fn new(unit: CompilationUnit) -> Self {
-        Self { unit, shared: Default::default(), moved: Default::default(), unshared: Default::default() }
+        Self {
+            unit,
+            shared: Default::default(),
+            moved: Default::default(),
+            unshared: Default::default(),
+            packed: None,
+            unpacked: Default::default(),
+        }
+    }
+
+    /// A unit whose expressions are still in the bytes it was read from.
+    pub fn with_packed(unit: CompilationUnit, packed: crate::saved::Packed) -> Rc<Self> {
+        let unit = Rc::new(Self { packed: Some(packed), ..Self::new(unit) });
+        PACKED.with_borrow_mut(|units| units.push(Rc::downgrade(&unit)));
+        unit
+    }
+
+    #[cfg_attr(not(feature = "internal"), allow(dead_code))]
+    pub fn packed(&self) -> Option<&crate::saved::Packed> {
+        self.packed.as_ref()
+    }
+
+    /// Where `e` is packed, when it only stands in for an expression that is.
+    fn place(&self, e: &Expression) -> Option<usize> {
+        self.packed.as_ref().and_then(|_| crate::saved::Packed::place(e))
+    }
+
+    /// The expression at `place`, kept from the second time it's asked for until it goes unused.
+    fn unpack(&self, place: usize) -> Rc<Expression> {
+        use std::collections::hash_map::Entry;
+        if let Some(Unpacked { e: Some(e), used }) = self.unpacked.borrow_mut().get_mut(&place) {
+            *used = true;
+            return e.clone();
+        }
+        let e = Rc::new(self.packed.as_ref().expect("only a packed unit has places").read(place));
+        match self.unpacked.borrow_mut().entry(place) {
+            Entry::Occupied(mut entry) => *entry.get_mut() = Unpacked { e: Some(e.clone()), used: true },
+            Entry::Vacant(entry) => drop(entry.insert(Unpacked { e: None, used: true })),
+        }
+        e
+    }
+
+    fn let_go(&self) -> usize {
+        let mut unpacked = self.unpacked.borrow_mut();
+        let before = unpacked.len();
+        unpacked.retain(|_, entry| std::mem::take(&mut entry.used));
+        unpacked.shrink_to_fit();
+        before - unpacked.len()
+    }
+
+    /// The expression in `slot`, to run now.
+    pub fn read<'a>(&self, slot: &'a i_slint_compiler::llr::MutExpression) -> Read<'a> {
+        let e = slot.borrow();
+        match self.place(&e) {
+            Some(place) => Read::Unpacked(self.unpack(place)),
+            None => Read::Slot(e),
+        }
+    }
+
+    /// The expression in `slot` for a closure; a slot is read through here and `shared_slot` only, or through `read` only.
+    pub fn code(self: &Rc<Self>, slot: &i_slint_compiler::llr::MutExpression) -> Code {
+        let place = self.place(&slot.borrow());
+        place.map_or_else(|| Code::Here(self.shared_slot(slot)), |place| Code::Packed(self.clone(), place))
+    }
+
+    /// As `code`, for an expression of this unit that is in no slot.
+    pub fn code_of(self: &Rc<Self>, e: &Expression) -> Code {
+        self.place(e).map_or_else(|| Code::Here(self.shared(e)), |place| Code::Packed(self.clone(), place))
     }
 
     /// The shared copy of the expression in `slot`, which must be a slot of this unit read only through here. The first
@@ -71,6 +195,10 @@ impl Unit {
     pub fn shared_slot(&self, slot: &i_slint_compiler::llr::MutExpression) -> Rc<Expression> {
         if self.unshared.get() {
             return Rc::new(slot.borrow().clone());
+        }
+        let place = self.place(&slot.borrow());
+        if let Some(place) = place {
+            return self.unpack(place);
         }
         let key = slot as *const i_slint_compiler::llr::MutExpression as usize;
         let mut moved = self.moved.borrow_mut();
@@ -89,6 +217,9 @@ impl Unit {
     pub fn shared(&self, e: &Expression) -> Rc<Expression> {
         if self.unshared.get() {
             return Rc::new(e.clone());
+        }
+        if let Some(place) = self.place(e) {
+            return self.unpack(place);
         }
         self.shared
             .borrow_mut()

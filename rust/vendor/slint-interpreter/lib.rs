@@ -105,6 +105,7 @@ mod value_model;
 
 #[doc(inline)]
 pub use api::*;
+pub use component::let_go_of_idle_code;
 
 #[cfg(feature = "internal")]
 #[doc(hidden)]

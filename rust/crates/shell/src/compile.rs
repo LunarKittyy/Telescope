@@ -76,7 +76,14 @@ pub(crate) fn save_ahead(name: &'static str, doc: &str, files: Vec<(String, Stri
     let Some(place) = saved::place(name, doc, &files, component) else { return };
     let doc = doc.to_string();
     // The compiler recurses deeply, and a thread gets less stack than the main one
-    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || save_in(&place, name, &doc, &files, component));
+    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || {
+        let compiled = !place.is_saved();
+        let _ = save_in(&place, name, &doc, &files, component);
+        // The compiler leaves hundreds of MB of freed memory behind
+        if compiled {
+            (crate::window::app_hooks().release_memory)();
+        }
+    });
 }
 
 /// Compiles a window. With a place it's saved there, and what comes back is what the next start will read.
