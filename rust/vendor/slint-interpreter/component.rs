@@ -576,11 +576,11 @@ pub async fn build_from_source(
     if std::env::var_os("SLINT_INLINING").is_none() {
         config.inline_all_elements = false;
     }
-    // Populate the LLR debug-info side table so highlight/live-preview can
-    // map source-level elements back to runtime items.
+    // Telescope patch: keep element_infos for ElementHandle, skip raw TypeLoader snapshot and highlight debug_info table without internal-highlight.
     config.debug_info = true;
+    config.populate_debug_info_table = cfg!(feature = "internal-highlight");
     let diag = i_slint_compiler::diagnostics::BuildDiagnostics::default();
-    let (path, mut diag, loader, raw_loader) =
+    let (path, mut diag, loader, raw_loader) = if cfg!(feature = "internal-highlight") {
         i_slint_compiler::load_root_file_with_raw_type_loader(
             &path,
             &path,
@@ -588,7 +588,12 @@ pub async fn build_from_source(
             diag,
             config.clone(),
         )
-        .await;
+        .await
+    } else {
+        let (path, diag, loader) =
+            i_slint_compiler::load_root_file(&path, &path, source_code, diag, config.clone()).await;
+        (path, diag, loader, None)
+    };
     #[cfg(feature = "internal")]
     let watch_paths = loader.all_files_to_watch().into_iter().collect();
     let error_result = |diagnostics| BuildResult {

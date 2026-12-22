@@ -106,6 +106,8 @@ wgpu-hal = { path = "vendor/wgpu-hal" }
 slint-interpreter = { path = "vendor/slint-interpreter" }
 # The tracker behind the interpreter's geometry cache has to keep an invalidation raised while it evaluates: see vendor/i-slint-core/PATCH.txt
 i-slint-core = { path = "vendor/i-slint-core" }
+# Startup compile speed patches: see vendor/i-slint-compiler/PATCH.txt
+i-slint-compiler = { path = "vendor/i-slint-compiler" }
 
 [profile.release]
 opt-level = 3

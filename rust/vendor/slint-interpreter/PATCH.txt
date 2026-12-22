@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with nine changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with ten changes (the second and fourth need vendor/i-slint-core, the tenth needs vendor/i-slint-compiler), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -123,3 +123,9 @@ Ninth change, in component.rs (search for shrink_lists): build_from_document shr
 Why: the compiler fills them by pushing, and the unit is kept for as long as the window lives, spare room included.
 
 Measured (nightly profile, idle main window with every built-in plugin, headless KWin, malloc_stats, two runs each, Linux): heap in use 107.4 and 107.9 -> 94.5 and 95.0 MB. The shrink takes under 1 ms. crates/shell/src/compile.rs has the test.
+
+Tenth change, in component.rs and tests.rs (search for "Telescope patch"): build_from_source skips load_root_file_with_raw_type_loader and sets CompilerConfiguration::populate_debug_info_table to false unless the internal-highlight feature is on.
+
+Why: without internal-highlight, neither the raw pre-pass TypeLoader snapshot nor SubComponent::debug_info (the highlight/live-preview side table) is ever read, while debug_info itself stays true so element_infos (ElementHandle) and optimize_useless_rectangles behave identically.
+
+Measured on top of the vendor/i-slint-compiler patches (nightly profile, all extra plugins on, 12 paired starts, Linux): wall -9.2 ms (-0.6%, 7/12), CPU -32.2 ms (-1.9%, 8/12), instructions -103.9M (-0.9%, 12/12). Drop it together with vendor/i-slint-compiler or if upstream gates both behind internal-highlight.
