@@ -2168,7 +2168,7 @@ fn a_cameras_aperture_is_a_setting_like_the_others_and_its_own_controls_are_only
     }
     assert_eq!((props["f-stops"].clone(), props["f-stop"].clone()), (json!(["f/1.8", "f/2.8", "f/4"]), json!(1)));
     assert_eq!(props["f-label-from"], 1, "f/2.8 is the first full stop");
-    assert_eq!((props["own-places"].clone(), props["own-texts"].clone()), (json!([8, 1]), json!(["40%", "day"])));
+    assert_eq!((props["own-places"].clone(), props["own-texts"].clone()), (json!([8.0, 1]), json!(["40%", "day"])));
     assert_eq!((props["own-rows"][0]["steps"].clone(), props["own-rows"][1]["enabled"].clone()), (json!(20.0), json!(false)));
     assert!(r.cam.get_config().get("aperture").is_none(), "what the camera is at isn't what the person set");
 

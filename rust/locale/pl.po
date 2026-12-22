@@ -1957,6 +1957,9 @@ msgstr ""
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Wpisz adres IP iPhone’a, np. 192.168.1.20."
 
+msgid "Enter the key from the camera's own settings."
+msgstr ""
+
 msgid "Enter the stream's new address."
 msgstr ""
 
@@ -6714,11 +6717,11 @@ msgstr "Telescope nie może dopasować klatek według czasu ich zarejestrowania 
 msgid "Telescope can't open that file."
 msgstr "Telescope nie może otworzyć tego pliku."
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope nie może odczytać obrazu z tego źródła. Wybierz inne źródło lub sprawdź jego ustawienia wyjściowe."
-
-msgid "Telescope can't read what the camera says about itself."
-msgstr ""
 
 msgid "Telescope can't start"
 msgstr "Telescope nie może się uruchomić"
@@ -7140,10 +7143,6 @@ msgstr "Kamera generuje mniej klatek niż żądano. Słabe oświetlenie obniża 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nadeszła."
 
-#, python-brace-format
-msgid "The camera says: {text}"
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Aparat zbyt długo robił zdjęcie. Zdjęcie zostanie zapisane i otrzymasz powiadomienie, jeśli mimo to nadejdzie."
 
@@ -7154,6 +7153,10 @@ msgid "The camera's certificate isn't trusted. Use an http:// address if it has 
 msgstr ""
 
 msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7788,9 +7791,6 @@ msgstr "To też konfiguruje łącze USB, jeśli go brakuje."
 
 msgid "This app needs an update"
 msgstr "Ta aplikacja wymaga aktualizacji"
-
-msgid "This camera asks for a key. You'll find it in the camera's own settings."
-msgstr ""
 
 msgid "This camera can't set the ISO."
 msgstr "Ta kamera nie potrafi ustawić ISO."

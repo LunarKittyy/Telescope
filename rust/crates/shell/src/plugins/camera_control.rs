@@ -2071,7 +2071,7 @@ impl CameraControl {
         });
         // Apart from the rest: json! gives up on one this long
         props["ae-enabled"] = json!(self.ae.enabled);
-        for control in CONTROLS {
+        for control in CONTROLS.iter().filter(|c| **c != "lens_choice") {
             props[format!("has-{}", control.replace('_', "-"))] = json!(!self.lacks(control));
         }
         props["has-lens"] = json!(!self.lacks("lens") && !self.lacks("lens_choice"));

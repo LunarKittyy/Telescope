@@ -1945,6 +1945,9 @@ msgstr ""
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
 
+msgid "Enter the key from the camera's own settings."
+msgstr ""
+
 msgid "Enter the stream's new address."
 msgstr ""
 
@@ -6689,10 +6692,10 @@ msgstr ""
 msgid "Telescope can't open that file."
 msgstr ""
 
-msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
+msgid "Telescope can't read the camera's answer."
 msgstr ""
 
-msgid "Telescope can't read what the camera says about itself."
+msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr ""
 
 msgid "Telescope can't start"
@@ -7101,10 +7104,6 @@ msgstr ""
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr ""
 
-#, python-brace-format
-msgid "The camera says: {text}"
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr ""
 
@@ -7115,6 +7114,10 @@ msgid "The camera's certificate isn't trusted. Use an http:// address if it has 
 msgstr ""
 
 msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7728,9 +7731,6 @@ msgid "This also sets up the USB link if it is missing."
 msgstr ""
 
 msgid "This app needs an update"
-msgstr ""
-
-msgid "This camera asks for a key. You'll find it in the camera's own settings."
 msgstr ""
 
 msgid "This camera can't set the ISO."

@@ -1954,6 +1954,9 @@ msgstr ""
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Saisissez l'adresse IP de l'iPhone, par exemple 192.168.1.20."
 
+msgid "Enter the key from the camera's own settings."
+msgstr ""
+
 msgid "Enter the stream's new address."
 msgstr ""
 
@@ -6698,11 +6701,11 @@ msgstr "Telescope ne peut pas synchroniser les images selon leur heure de captur
 msgid "Telescope can't open that file."
 msgstr "Telescope ne peut pas ouvrir ce fichier."
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope ne peut pas lire l'image de cet émetteur. Essayez un autre émetteur ou vérifiez ses paramètres de sortie."
-
-msgid "Telescope can't read what the camera says about itself."
-msgstr ""
 
 msgid "Telescope can't start"
 msgstr "Impossible de démarrer Telescope"
@@ -7123,10 +7126,6 @@ msgstr "La caméra génère moins d'images que demandé. Une faible luminosité 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
 
-#, python-brace-format
-msgid "The camera says: {text}"
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La caméra a mis trop de temps pour prendre la photo. La photo est enregistrée et vous recevez une notification si elle finit par arriver."
 
@@ -7137,6 +7136,10 @@ msgid "The camera's certificate isn't trusted. Use an http:// address if it has 
 msgstr ""
 
 msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7770,9 +7773,6 @@ msgstr "Cela configure aussi la liaison USB si elle est absente."
 
 msgid "This app needs an update"
 msgstr "Cette application doit être mise à jour"
-
-msgid "This camera asks for a key. You'll find it in the camera's own settings."
-msgstr ""
 
 msgid "This camera can't set the ISO."
 msgstr "Cette caméra ne peut pas régler l'ISO."

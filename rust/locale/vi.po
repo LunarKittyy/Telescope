@@ -1951,6 +1951,9 @@ msgstr ""
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Nhập địa chỉ IP của iPhone, ví dụ 192.168.1.20."
 
+msgid "Enter the key from the camera's own settings."
+msgstr ""
+
 msgid "Enter the stream's new address."
 msgstr ""
 
@@ -6682,11 +6685,11 @@ msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụ
 msgid "Telescope can't open that file."
 msgstr "Telescope không thể mở tệp đó."
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope không thể đọc hình ảnh từ nguồn gửi này. Hãy thử một nguồn gửi khác hoặc kiểm tra cài đặt đầu ra của nguồn gửi."
-
-msgid "Telescope can't read what the camera says about itself."
-msgstr ""
 
 msgid "Telescope can't start"
 msgstr "Telescope không thể khởi động"
@@ -7106,10 +7109,6 @@ msgstr "Camera đang tạo ra ít khung hình hơn yêu cầu. Ánh sáng yếu 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Camera chỉ gửi được một phần bức ảnh. Phần ảnh nhận được đã được lưu."
 
-#, python-brace-format
-msgid "The camera says: {text}"
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Camera mất quá nhiều thời gian để chụp ảnh. Ảnh sẽ được lưu và bạn sẽ nhận được thông báo nếu ảnh vẫn được gửi đến."
 
@@ -7120,6 +7119,10 @@ msgid "The camera's certificate isn't trusted. Use an http:// address if it has 
 msgstr ""
 
 msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -7752,9 +7755,6 @@ msgstr "Việc này cũng thiết lập liên kết USB nếu chưa có."
 
 msgid "This app needs an update"
 msgstr "Ứng dụng này cần cập nhật"
-
-msgid "This camera asks for a key. You'll find it in the camera's own settings."
-msgstr ""
 
 msgid "This camera can't set the ISO."
 msgstr "Camera này không đặt được ISO."

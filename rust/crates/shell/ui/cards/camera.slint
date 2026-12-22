@@ -89,7 +89,7 @@ export component CameraCard inherits Card {
     property <bool> above-brightness: above-aperture || f-stops.length > 0;
     property <bool> above-wb: above-brightness || has-brightness;
     property <bool> above-focus: above-wb || has-white-balance;
-    property <bool> above-switches: above-focus || has-focus || stabilization-modes && has-stabilization || has-anti-flicker;
+    property <bool> above-switches: above-focus || has-focus || (stabilization-modes && has-stabilization) || has-anti-flicker;
     property <bool> above-own: above-switches || has-torch || !stabilization-modes || has-noise-reduction || has-sharpening;
     // The white balance can be set from a spot in the picture
     in property <bool> has-wb-point;
@@ -202,7 +202,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.lock;
                 label: @tr("Key");
-                tip-detail: @tr("This camera asks for a key. You'll find it in the camera's own settings.");
+                tip-detail: @tr("Enter the key from the camera's own settings.");
                 hue: root.hue;
                 enabled: active;
                 VerticalLayout {
@@ -214,7 +214,7 @@ export component CameraCard inherits Card {
                             label: @tr("Key");
                             placeholder: @tr("The camera's key");
                             tip: @tr("Key");
-                            tip-detail: @tr("This camera asks for a key. You'll find it in the camera's own settings.");
+                            tip-detail: @tr("Enter the key from the camera's own settings.");
                             enabled: active;
                             accepted => { root.key-entered(self.text); }
                         }
