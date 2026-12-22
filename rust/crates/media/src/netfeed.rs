@@ -51,6 +51,8 @@ const MAX_EXTRADATA: usize = 256 * 1024;
 const SOUND_LEAD_NS: i64 = 40_000_000;
 /// Sound this far ahead isn't timed by the same clock (a camera with a wrong one), so it isn't held for its picture.
 const MAX_HOLD_NS: i64 = 1_000_000_000;
+/// The longest sound waits for its picture after it arrived, so a sender whose two clocks drift apart doesn't make it later and later.
+const MAX_SOUND_WAIT_NS: u64 = 300_000_000;
 /// The most sound held for its picture, two seconds of it: a sender whose picture times stand still would fill the memory.
 const MAX_HELD: usize = 2 * 96_000;
 
@@ -305,8 +307,8 @@ struct Track {
 /// Decoded sound waiting for the picture it was recorded with, since many senders send sound sooner than the encoder gives its picture.
 #[derive(Default)]
 struct Waiting {
-    /// By when it was recorded on the stream's clock, in nanoseconds.
-    pcm: VecDeque<(Option<i64>, Vec<u8>)>,
+    /// By when it was recorded on the stream's clock and when it arrived on ours, in nanoseconds.
+    pcm: VecDeque<(Option<i64>, u64, Vec<u8>)>,
     /// Bytes in pcm.
     held: usize,
     /// The newest picture's time on the same clock.
@@ -320,8 +322,8 @@ struct Waiting {
 }
 
 impl Waiting {
-    /// Sound recorded at `time` arrived.
-    fn arrived(&mut self, time: Option<i64>, pcm: Vec<u8>) {
+    /// Sound recorded at `time` arrived `now`.
+    fn arrived(&mut self, time: Option<i64>, now: u64, pcm: Vec<u8>) {
         if let (Some(sound), Some(picture)) = (time, self.picture) {
             let late = picture.saturating_sub(sound);
             if late <= MAX_HOLD_NS {
@@ -329,7 +331,7 @@ impl Waiting {
             }
         }
         self.held += pcm.len();
-        self.pcm.push_back((time, pcm));
+        self.pcm.push_back((time, now, pcm));
     }
 
     /// A picture arrived: how long it should wait for its sound.
@@ -345,15 +347,16 @@ impl Waiting {
     }
 
     /// The next sound that needn't wait anymore.
-    fn next(&mut self) -> Option<Vec<u8>> {
-        let ahead = match (self.pcm.front()?.0, self.picture) {
+    fn next(&mut self, now: u64) -> Option<Vec<u8>> {
+        let &(time, arrived, _) = self.pcm.front()?;
+        let ahead = match (time, self.picture) {
             (Some(sound), Some(picture)) => sound.saturating_sub(picture),
             _ => 0,
         };
-        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS && self.held <= MAX_HELD {
+        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS && self.held <= MAX_HELD && now.saturating_sub(arrived) < MAX_SOUND_WAIT_NS {
             return None;
         }
-        let (_, pcm) = self.pcm.pop_front()?;
+        let (_, _, pcm) = self.pcm.pop_front()?;
         self.held -= pcm.len();
         Some(pcm)
     }
@@ -400,7 +403,7 @@ impl Track {
         let Some(Some(decoder)) = &mut self.decoder else { return };
         let pcm = decoder.decode_packet(packet);
         if !pcm.is_empty() {
-            self.waiting.arrived(nanoseconds((*packet).pts, (*st).time_base), pcm);
+            self.waiting.arrived(nanoseconds((*packet).pts, (*st).time_base), monotonic_ns(), pcm);
         }
     }
 
@@ -411,7 +414,8 @@ impl Track {
     }
 
     fn hand_on(&mut self) {
-        while let Some(pcm) = self.waiting.next() {
+        let now = monotonic_ns();
+        while let Some(pcm) = self.waiting.next(now) {
             self.sink.push(&pcm);
         }
     }
@@ -896,9 +900,9 @@ mod tests {
         let ns = |ms: &i64| ms * 1_000_000;
         let mut waiting = Waiting { picture: picture.as_ref().map(ns), ..Waiting::default() };
         for at in sound {
-            waiting.arrived(at.as_ref().map(ns), vec![0; 2]);
+            waiting.arrived(at.as_ref().map(ns), 0, vec![0; 2]);
         }
-        std::iter::from_fn(|| waiting.next()).count()
+        std::iter::from_fn(|| waiting.next(0)).count()
     }
 
     #[test]
@@ -914,10 +918,27 @@ mod tests {
     fn sound_held_for_a_picture_that_never_comes_stays_limited() {
         let mut waiting = Waiting { picture: Some(0), ..Waiting::default() };
         for _ in 0..1000 {
-            waiting.arrived(Some(500_000_000), vec![0; 1920]);
-            while waiting.next().is_some() {}
+            waiting.arrived(Some(500_000_000), 0, vec![0; 1920]);
+            while waiting.next(0).is_some() {}
         }
-        assert_eq!(waiting.pcm.iter().map(|(_, pcm)| pcm.len()).sum::<usize>(), MAX_HELD);
+        assert_eq!(waiting.pcm.iter().map(|(_, _, pcm)| pcm.len()).sum::<usize>(), MAX_HELD);
+    }
+
+    #[test]
+    fn sound_never_gets_later_and_later_when_the_senders_clocks_drift_apart() {
+        for parts_per_million in [100, 1000] {
+            let (mut waiting, mut sent, mut latest) = (Waiting::default(), VecDeque::new(), 0);
+            for n in 0..6 * 3600 * 30 {
+                let now = n * 33_333_333;
+                waiting.picture(Some(now));
+                waiting.arrived(Some(now + now / 1_000_000 * parts_per_million), now as u64, vec![0; 3200]);
+                sent.push_back(now);
+                while waiting.next(now as u64).is_some() {
+                    latest = latest.max(now - sent.pop_front().unwrap());
+                }
+            }
+            assert!((200_000_000..340_000_000).contains(&latest), "{} ms late at {parts_per_million} ppm", latest / 1_000_000);
+        }
     }
 
     /// The hold in ms after 10 s of pictures, with sound that comes `late` ms after its picture every fifth one.
@@ -926,7 +947,7 @@ mod tests {
         for n in 0..300 {
             waiting.picture(Some(n * 33_000_000));
             if n % 5 == 0 {
-                waiting.arrived(Some((n * 33 - late) * 1_000_000), Vec::new());
+                waiting.arrived(Some((n * 33 - late) * 1_000_000), 0, Vec::new());
             }
         }
         waiting.hold / 1_000_000
