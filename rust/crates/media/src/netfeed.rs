@@ -19,6 +19,8 @@ use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
 const CONNECT_TIME: Duration = Duration::from_secs(10);
+/// How long an RTSP camera may take over one answer.
+const RTSP_QUIET: Duration = Duration::from_secs(5);
 /// From a sender being connected to knowing the stream's parameters.
 const PROBE_TIME: Duration = Duration::from_secs(10);
 /// A running stream with no picture for this long counts as lost.
@@ -49,6 +51,8 @@ const MAX_EXTRADATA: usize = 256 * 1024;
 const SOUND_LEAD_NS: i64 = 40_000_000;
 /// Sound this far ahead isn't timed by the same clock (a camera with a wrong one), so it isn't held for its picture.
 const MAX_HOLD_NS: i64 = 1_000_000_000;
+/// The most sound held for its picture, two seconds of it: a sender whose picture times stand still would fill the memory.
+const MAX_HELD: usize = 2 * 96_000;
 
 /// Sound that comes up to this long after its picture is left alone, since holding pictures adds delay for everyone.
 const LATE_ALLOWED_NS: i64 = 30_000_000;
@@ -239,7 +243,7 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
             options.extend([
                 ("rtsp_transport", transport.option().into()),
                 ("allowed_media_types", if sound { "video+audio" } else { "video" }.into()),
-                ("timeout", (CONNECT_TIME.as_micros() / 2).to_string()),
+                ("timeout", RTSP_QUIET.as_micros().to_string()),
                 ("protocol_whitelist", "rtsp,tcp,rtp,udp".into()),
                 ("format_whitelist", "rtsp".into()),
             ]);
@@ -302,6 +306,8 @@ struct Track {
 struct Waiting {
     /// By when it was recorded on the stream's clock, in nanoseconds.
     pcm: VecDeque<(Option<i64>, Vec<u8>)>,
+    /// Bytes in pcm.
+    held: usize,
     /// The newest picture's time on the same clock.
     picture: Option<i64>,
     /// How far behind the newest picture sound came lately, the latest one before each picture.
@@ -321,6 +327,7 @@ impl Waiting {
                 self.latest = self.latest.max(late);
             }
         }
+        self.held += pcm.len();
         self.pcm.push_back((time, pcm));
     }
 
@@ -342,10 +349,17 @@ impl Waiting {
             (Some(sound), Some(picture)) => sound.saturating_sub(picture),
             _ => 0,
         };
-        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS {
+        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS && self.held <= MAX_HELD {
             return None;
         }
-        self.pcm.pop_front().map(|(_, pcm)| pcm)
+        let (_, pcm) = self.pcm.pop_front()?;
+        self.held -= pcm.len();
+        Some(pcm)
+    }
+
+    fn clear(&mut self) {
+        self.pcm.clear();
+        self.held = 0;
     }
 }
 
@@ -371,7 +385,7 @@ impl Track {
         self.index = Some(index);
         if !self.sink.wanted() {
             self.decoder = None;
-            self.waiting.pcm.clear();
+            self.waiting.clear();
             return;
         }
         if self.decoder.is_none() {
@@ -531,8 +545,9 @@ const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
 /// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
 /// so one silent connection can't keep the real sender out.
 unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
-    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
-    if let Some(taken) = port_taken(connection) {
+    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever.
+    // Not for TCP on Linux: FFmpeg finds a taken port itself there, and a program started meanwhile holds a copy of the check's own listener for a moment
+    if let Some(taken) = (!cfg!(target_os = "linux") || !connection.tcp).then(|| port_taken(connection)).flatten() {
         return Err(taken);
     }
     let mut told = false;
@@ -574,11 +589,13 @@ unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, ca
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
+    let asked = std::time::Instant::now();
     let first_error = match open_over(stream, first, true, control, notes, &mut setup_code) {
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
     };
-    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire));
+    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
+    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
@@ -718,6 +735,10 @@ fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
 }
 
 impl NetFeed {
+    pub fn codec(&self) -> Codec {
+        self.converter.config().standard().codec()
+    }
+
     /// The picture is broken or the configuration changed: nothing is shown until a keyframe comes, and for a limited time.
     fn lose_sync(&mut self) {
         self.converter.lose_sync();
@@ -856,10 +877,6 @@ impl VideoFeed for NetFeed {
         self.converter.can_start_at(data)
     }
 
-    fn codec(&self) -> Codec {
-        self.converter.config().standard().codec()
-    }
-
     fn show_at_ns(&mut self) -> Option<u64> {
         let hold = self.sound.as_ref().map_or(0, |sound| sound.waiting.hold);
         (hold > 0).then(|| self.last_picture + hold as u64)
@@ -892,7 +909,10 @@ mod tests {
     /// What is handed on of sound recorded at these ms, with the newest picture at `picture`.
     fn handed_on(sound: &[Option<i64>], picture: Option<i64>) -> usize {
         let ns = |ms: &i64| ms * 1_000_000;
-        let mut waiting = Waiting { pcm: sound.iter().map(|at| (at.as_ref().map(ns), vec![0; 2])).collect(), picture: picture.as_ref().map(ns), ..Waiting::default() };
+        let mut waiting = Waiting { picture: picture.as_ref().map(ns), ..Waiting::default() };
+        for at in sound {
+            waiting.arrived(at.as_ref().map(ns), vec![0; 2]);
+        }
         std::iter::from_fn(|| waiting.next()).count()
     }
 
@@ -903,6 +923,16 @@ mod tests {
         assert_eq!(handed_on(&[Some(5_000), Some(i64::MAX / 1_000_000)], Some(-5_000)), 2, "the two clocks have nothing to do with each other");
         assert_eq!(handed_on(&[Some(0), Some(500)], None), 2, "no picture yet");
         assert_eq!(handed_on(&[None, None], Some(0)), 2, "no times at all");
+    }
+
+    #[test]
+    fn sound_held_for_a_picture_that_never_comes_stays_limited() {
+        let mut waiting = Waiting { picture: Some(0), ..Waiting::default() };
+        for _ in 0..1000 {
+            waiting.arrived(Some(500_000_000), vec![0; 1920]);
+            while waiting.next().is_some() {}
+        }
+        assert_eq!(waiting.pcm.iter().map(|(_, pcm)| pcm.len()).sum::<usize>(), MAX_HELD);
     }
 
     /// The hold in ms after 10 s of pictures, with sound that comes `late` ms after its picture every fifth one.

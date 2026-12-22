@@ -116,6 +116,8 @@ fn zoom_slider_marks_sit_where_the_handle_would() {
     let set = |v: f64| ui.set_property("value", Value::Number(v)).unwrap();
     // Given out of order, and out from under the handle while they're read
     set(500.0);
+    draw(&ui);
+    offscreen::skip(std::time::Duration::from_millis(600));
     let faint = colour(&ui, "faint");
     let marks = runs(&draw(&ui), 16, faint);
     assert_eq!(marks.len(), 4, "{marks:?}");

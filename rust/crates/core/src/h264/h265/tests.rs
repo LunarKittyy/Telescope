@@ -108,6 +108,9 @@ fn pictures_that_need_ones_from_before_the_start_are_dropped() {
     converter.lose_sync();
     assert!(converter.unit(&prefixed(&[CRA])).unwrap().is_some());
     assert_eq!(converter.unit(&prefixed(&[RASL])), Ok(None), "after a loss too");
+    // A sender with only such pictures between its key pictures loses the first group and no more
+    assert!(converter.unit(&prefixed(&[CRA])).unwrap().is_some());
+    assert_eq!(converter.unit(&prefixed(&[RASL])), picture(&[RASL]));
 }
 
 #[test]

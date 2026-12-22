@@ -38,6 +38,15 @@ interface CameraControls {
     // True when the phone has both a back and a front camera to flip between.
     val canFlip: Boolean
 
+    /** True when the lens on has a flash to use as a torch. */
+    val canTorch: Boolean get() = false
+
+    /** Whether the torch is on. */
+    fun torch(): Boolean = false
+
+    /** Turns the torch on or off. Nothing happens on a lens without a flash. */
+    fun setTorch(on: Boolean) {}
+
     fun reading(control: CameraControl): ControlReading
     // White balance green/magenta tint (-150..150), neutral 0 while auto or held.
     fun wbTint(): ControlReading

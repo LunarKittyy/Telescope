@@ -348,6 +348,11 @@ impl VisionService for Pack {
 /// What Telescope started again with.
 static RELAUNCHED: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
 
+thread_local! {
+    /// The runs that were to save the next start's windows: the folder and the cards.
+    static SAVED_AHEAD: RefCell<Vec<(PathBuf, String)>> = const { RefCell::new(Vec::new()) };
+}
+
 /// The real window and its Settings, on the Plugins tab, with these plugins and a plugins folder `setup` fills.
 fn settings_with(label: &str, list: Vec<PluginInfo>, setup: impl FnOnce(&Path, &dyn PluginAdmin)) -> (Rc<window::Window>, Rc<settings::Settings>, Arc<Tested>) {
     i_slint_backend_testing::init_no_event_loop();
@@ -359,6 +364,10 @@ fn settings_with(label: &str, list: Vec<PluginInfo>, setup: impl FnOnce(&Path, &
         relaunch: |argv| {
             RELAUNCHED.lock().unwrap().push(argv.to_vec());
             Ok(())
+        },
+        save_windows: |folder, cards| {
+            SAVED_AHEAD.with_borrow_mut(|all| all.push((folder.to_path_buf(), cards.to_string())));
+            Err(std::io::ErrorKind::Unsupported.into())
         },
     });
     let root = scratch_dir(label);
@@ -413,6 +422,32 @@ fn the_restart_button_restarts_telescope() {
     assert_eq!(s.ui.get_property("footer-note").unwrap(), SValue::String("Restart to apply 1 change".into()));
     buttons[0].invoke_accessible_default_action();
     assert_eq!(RELAUNCHED.lock().unwrap().last().map(|argv| argv[1].as_str()), Some("--restarted"));
+    settings::forget();
+}
+
+#[test]
+fn switching_a_card_has_the_next_starts_windows_saved() {
+    let (_w, s, _) = settings_with("plugins-ahead", builtins(), |_, _| {});
+    let folder = scratch_dir("plugins-ahead-windows");
+    telescope_shell::saved::use_folder(Some(folder.clone()));
+    let runs = || {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(600));
+        SAVED_AHEAD.take()
+    };
+    s.show_panel();
+    assert_eq!(runs(), [], "nothing was switched");
+    let switch = || {
+        switch_named(&s.ui, "Presets").invoke_accessible_default_action();
+        s.ui.invoke("answered", &[SValue::Bool(true)]).unwrap();
+    };
+    switch();
+    let cards = json!({"plugins": {"on": [], "off": ["presets"]}, "card_layout": null});
+    assert_eq!(runs(), [(folder, cards.to_string())]);
+    s.show_panel();
+    assert_eq!(runs(), [], "once is enough");
+    switch();
+    assert_eq!(runs(), [], "it's on again, as in this start");
+    telescope_shell::saved::use_folder(None);
     settings::forget();
 }
 

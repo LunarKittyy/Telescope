@@ -3,7 +3,7 @@
 use crate::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::Standard;
-use telescope_core::media::{Codec, FeedEnd, FeedStopper, Packet, VideoFeed};
+use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
 
 /// What a source remembers of its sender's rate between opens, so a stream that reconnects starts at the rate it had.
 #[derive(Default)]
@@ -45,11 +45,6 @@ pub(crate) trait Protocol: Send {
         None
     }
 
-    /// See [`VideoFeed::codec`].
-    fn codec(&self) -> Codec {
-        Codec::H264
-    }
-
     /// See [`VideoFeed::is_keyframe`].
     fn is_keyframe(&self, data: &[u8]) -> bool {
         Standard::H264.starts_decoding(data)
@@ -67,21 +62,21 @@ pub(crate) struct SocketFeed<P> {
     first: Option<Packet>,
     end: Option<FeedEnd>,
     rate: FrameRate,
-    said: bool,
+    said: Option<f64>,
 }
 
 impl<P: Protocol> SocketFeed<P> {
     pub(crate) fn new(protocol: P, first: Packet) -> Self {
-        let mut feed = Self { protocol, first: None, end: None, rate: FrameRate::default(), said: false };
+        let mut feed = Self { protocol, first: None, end: None, rate: FrameRate::default(), said: None };
         feed.note(&first);
         feed.first = Some(first);
         feed
     }
 
-    /// Learns the rate from a packet and from what the connection says.
+    /// Learns the rate from a packet and from what the connection says, each time it says another.
     fn note(&mut self, packet: &Packet) {
-        if let Some(fps) = self.protocol.stated_fps().filter(|_| !self.said) {
-            self.said = true;
+        if let Some(fps) = self.protocol.stated_fps().filter(|fps| self.said != Some(*fps)) {
+            self.said = Some(fps);
             self.rate.stated(fps);
         }
         self.rate.frame(packet.time_ns);
@@ -125,10 +120,6 @@ impl<P: Protocol> VideoFeed for SocketFeed<P> {
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
         self.protocol.is_keyframe(data)
-    }
-
-    fn codec(&self) -> Codec {
-        self.protocol.codec()
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {

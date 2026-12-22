@@ -97,10 +97,6 @@ impl OpenStop {
 pub trait VideoFeed: Send {
     fn read(&mut self) -> Result<Packet, FeedEnd>;
     fn stopper(&self) -> Box<dyn FeedStopper>;
-    /// What its packets hold.
-    fn codec(&self) -> Codec {
-        Codec::H264
-    }
     /// What the last read gave decoded to a picture; a feed that falls back while none has (UDP) waits for this.
     fn decoded(&mut self) {}
     /// A flag the reader sets when a picture came out of the decoder, for a feed that is blocked in read() when that happens and so can't be told
@@ -322,8 +318,8 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
-    /// The H.264 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
@@ -512,15 +508,6 @@ impl PipelineFrame {
         Some(frame)
     }
 
-    /// The RAM picture if it is there, else a dark one with the same size and stamps standing in for it, for a thread that can't wait for the card.
-    pub fn landed_or_dark(&self) -> Frame {
-        self.landed().unwrap_or_else(|| {
-            let mut dark = Frame::dark(self.frame.width, self.frame.height, self.frame.format);
-            (dark.number, dark.time_ns, dark.capture_ns) = (self.frame.number, self.frame.time_ns, self.frame.capture_ns);
-            dark
-        })
-    }
-
     pub fn stamp(&mut self, number: u64, time_ns: u64) {
         self.frame.number = number;
         self.frame.time_ns = time_ns;
@@ -667,6 +654,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
+    #[serde(default)]
+    pub decoded_pictures: Option<String>,
     /// The colour tags of the last stream picture, like "BT.709, limited range (converted)", or None before one arrived.
     #[serde(default)]
     pub stream_colours: Option<String>,
@@ -857,8 +847,6 @@ mod tests {
         assert!(picture.metadata().data.is_empty(), "the input's pixels aren't kept beside a picture made from them");
         assert_eq!((picture.metadata().number, picture.metadata().capture_ns), (7, Some(3)));
         assert!(picture.landed().is_none());
-        let dark = picture.landed_or_dark();
-        assert_eq!((dark.width, dark.number, dark.data[3]), (2, 7, 255), "a dark stand-in of the same size and number");
         picture.stamp(8, 100);
         let landed = picture.land();
         assert_eq!((landed.data[0], landed.number, landed.time_ns), (9, 8, 100), "landed with the publication's stamps");

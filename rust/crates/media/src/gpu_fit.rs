@@ -35,7 +35,7 @@ struct PlaneFit {
     ys: Vec<Tap>,
 }
 
-/// The three planes of an I420 picture of `from` fitted into `to`, as the camera's fit_frame lays them out.
+/// The three planes of an I420 picture of `from` fitted into `to`, as telescope_core::image::fit_frame lays them out.
 fn plane_fits(from: (u32, u32), to: (u32, u32)) -> [PlaneFit; 3] {
     let (x, y, nw, nh) = fit_box(from.0, from.1, to.0, to.1);
     let luma = PlaneFit { size: to, area: (x, y, nw, nh), xs: linear_taps(from.0 as usize, nw as usize, false), ys: linear_taps(from.1 as usize, nh as usize, true) };
@@ -167,30 +167,10 @@ impl Gpu {
     }
 }
 
-/// The camera's fit on the CPU, as shell's fit_frame does it (which the media crate can't reach): the same box, bars and taps.
-#[cfg(test)]
-pub(crate) fn cpu_fit(frame: &Frame, width: u32, height: u32) -> Vec<u8> {
-    let (x, y, nw, nh) = fit_box(frame.width, frame.height, width, height);
-    let mut out = vec![0u8; PixelFormat::I420.size(width, height)];
-    let (sy, su, sv) = frame.i420_planes().unwrap();
-    let (cw, ch) = (chroma(width) as usize, chroma(height) as usize);
-    let (oy, rest) = out.split_at_mut((width * height) as usize);
-    let (ou, ov) = rest.split_at_mut(cw * ch);
-    oy.fill(16);
-    ou.fill(128);
-    ov.fill(128);
-    let (fw, fh) = (frame.width as usize, frame.height as usize);
-    telescope_core::image::resize_linear_into(sy, fw, fh, 1, oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
-    let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
-    let in_chroma = ((x / 2) as usize, (y / 2) as usize, chroma(nw) as usize, chroma(nh) as usize);
-    telescope_core::image::resize_linear_into(su, fcw, fch, 1, ou, cw, in_chroma);
-    telescope_core::image::resize_linear_into(sv, fcw, fch, 1, ov, cw, in_chroma);
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::image::fit_frame;
 
     fn noisy(w: u32, h: u32, seed: u32) -> Frame {
         let size = PixelFormat::I420.size(w, h);
@@ -218,7 +198,7 @@ mod tests {
             let frame = noisy(from.0, from.1, from.0 ^ to.1);
             let mut held = gpu.lift(&frame).unwrap();
             let fitted = gpu.land_fitted(&mut held, to.0, to.1, &|| false).unwrap();
-            let expected = cpu_fit(&frame, to.0, to.1);
+            let expected = fit_frame(&frame, to.0, to.1).data;
             assert_eq!((fitted.width, fitted.height, fitted.data.len()), (to.0, to.1, expected.len()), "{from:?} into {to:?}");
             assert_eq!(worst(&fitted.data, &expected), 0, "{from:?} into {to:?}");
             gpu.put_down(held);
@@ -238,7 +218,7 @@ mod tests {
         // Landing after the fit still gives the whole picture, which the CPU's fit agrees with
         let landed = gpu.land(&mut held).unwrap();
         assert_eq!((landed.width, landed.height), (1920, 1080));
-        assert_eq!(worst(&fitted.data, &cpu_fit(&landed, 1280, 720)), 0);
+        assert_eq!(worst(&fitted.data, &fit_frame(&landed, 1280, 720).data), 0);
         gpu.put_down(held);
     }
 
@@ -258,7 +238,7 @@ mod tests {
         assert!(gpu.land_fitted(&mut held, to.0, to.1, &|| false).is_err());
         assert!(kit.taps.lock().unwrap().is_none(), "a refused upload was shared");
         let fitted = gpu.land_fitted(&mut held, to.0, to.1, &|| false).unwrap();
-        assert_eq!(worst(&fitted.data, &cpu_fit(&frame, to.0, to.1)), 0);
+        assert_eq!(worst(&fitted.data, &fit_frame(&frame, to.0, to.1).data), 0);
         assert!(kit.taps.lock().unwrap().is_some(), "taps that went through are kept for the next picture");
         gpu.put_down(held);
     }

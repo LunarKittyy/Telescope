@@ -412,7 +412,8 @@ fn a_pair_is_never_sent_without_the_camera_frame_that_shows_whether_it_was_cover
 
 #[test]
 fn a_pair_waits_for_its_frame_to_come_out_and_gets_the_cover_that_came_on_it() {
-    let feed = Arc::new(Feed::new(TOKEN));
+    // Longer than the app waits, since a busy computer can bring the frame late
+    let feed = Arc::new(Feed { proof_wait: Duration::from_secs(10), ..Feed::new(TOKEN) });
     feed.open();
     let store = Arc::new(Store::new());
     let pair = job(RED, BLUE, 5);

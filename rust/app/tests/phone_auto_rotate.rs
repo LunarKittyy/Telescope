@@ -1,5 +1,5 @@
 // The phone's own turn, from a /v1/changes poll to the picture's rotation, with the real Transforms plugin and window.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Listener, Rig};
 use serde_json::json;

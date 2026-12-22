@@ -48,10 +48,10 @@ impl Media for Scripted {
     fn scaler(&self) -> Box<dyn Scaler> {
         Box::new(NoScaler)
     }
-    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         self.opens.fetch_add(1, Ordering::SeqCst);
         *self.last.lock().unwrap() = Some(stream.clone());
-        self.answers.lock().unwrap().remove(0).map(|()| Box::new(EmptyFeed) as Box<dyn VideoFeed>)
+        self.answers.lock().unwrap().remove(0).map(|()| (Codec::H265, Box::new(EmptyFeed) as Box<dyn VideoFeed>))
     }
 }
 
@@ -79,7 +79,7 @@ fn a_listening_source_says_what_port_it_waits_on() {
         let log = said.clone();
         let open = OpenStop::with_waiting(move |text| log.lock().unwrap().push(text.to_string()));
         let (codec, _) = source(&media, stream.clone()).open_feed_stoppable(&open).ok().unwrap();
-        assert_eq!(codec, Codec::H264);
+        assert_eq!(codec, Codec::H265);
         assert_eq!(*said.lock().unwrap(), [text]);
         assert_eq!(media.last.lock().unwrap().as_ref(), Some(&stream));
     }
@@ -92,7 +92,7 @@ fn a_codec_telescope_cant_read_is_said_so_on_the_card_until_one_opens() {
     assert_eq!(source.waiting_text(), "");
     assert!(source.open_feed().err().unwrap().contains("av1"));
     assert!(source.waiting_text().contains("av1") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
-    assert!(source.open_feed().is_ok());
+    assert!(matches!(source.open_feed(), Ok((Codec::H265, _))));
     assert_eq!(source.waiting_text(), "");
 }
 

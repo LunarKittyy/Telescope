@@ -87,7 +87,7 @@ fn keep_sending(encoder: &'static str, seconds: u32, codec_args: &'static [&'sta
     })
 }
 
-fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &NetworkNotes::default()));
@@ -129,16 +129,19 @@ fn read_pictures_then_stop(feed: Box<dyn VideoFeed>) {
     assert!(dropped.elapsed() < Duration::from_secs(3), "closing took {:?}", dropped.elapsed());
 }
 
-fn opened(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     let begin = Instant::now();
     let feed = opened_in_time(rx, seconds);
     eprintln!("opened {:?} after the wait began", begin.elapsed());
     feed
 }
 
-fn opened_in_time(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened_in_time(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     match rx.recv_timeout(Duration::from_secs(seconds)).expect("the stream opened in time") {
-        Ok(feed) => feed,
+        Ok((codec, feed)) => {
+            assert_eq!(codec, Codec::H264);
+            feed
+        }
         Err(error) => panic!("the stream didn't open: {error:?}"),
     }
 }
@@ -415,6 +418,18 @@ fn a_camera_that_takes_tcp_stays_on_tcp() {
     server.join().unwrap();
 }
 
+/// A camera that takes the connection and never answers is asked once a try, not once for every way it could have refused.
+#[test]
+fn a_camera_that_never_answers_is_asked_once() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
+    assert!(rx.recv_timeout(Duration::from_secs(20)).expect("an answer in time").is_err());
+    listener.set_nonblocking(true).unwrap();
+    let asked = std::iter::from_fn(|| listener.accept().ok()).count();
+    assert_eq!(asked, 1);
+}
+
 /// The last coded slice, which tells one picture's packet from another's.
 fn last_slice(unit: &[u8]) -> &[u8] {
     nals(unit).into_iter().rfind(|n| matches!(n[0] & 0x1f, 1 | 5)).expect("a slice")
@@ -503,6 +518,31 @@ fn rtmp_takes_one_publish_and_stops_cleanly() {
     publisher.join().unwrap();
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
+    let done = AtomicBool::new(false);
+    thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| while !done.load(Ordering::Acquire) {
+                let _ = Command::new("true").status();
+            });
+        }
+        let ends: Vec<_> = (0..40).map(|_| {
+            let port = free_tcp_port();
+            // Any copy of the listener that found the port is gone by then
+            thread::sleep(Duration::from_millis(10));
+            let open = OpenStop::default();
+            let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
+            thread::sleep(Duration::from_millis(20));
+            open.stop();
+            rx.recv_timeout(Duration::from_secs(5)).expect("the stop ended the wait").map(|_| ())
+        }).collect();
+        done.store(true, Ordering::Release);
+        assert!(ends.iter().all(|end| *end == Err(NetworkError::Stopped)), "{ends:?}");
+    });
+}
+
 #[test]
 fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     let Some(encoder) = sender_ready("rtmp") else { return };
@@ -541,7 +581,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 }
 
 #[test]
-fn video_that_is_not_h264_is_refused_by_name() {
+fn video_telescope_cant_read_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
     let port = free_udp_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
@@ -611,7 +651,7 @@ fn encoded_clip(encoder: &str, size: &str, seconds: u32, format: &str, extra: &[
     output.stdout
 }
 
-fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &notes));

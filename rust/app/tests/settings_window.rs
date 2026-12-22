@@ -1,5 +1,5 @@
 // The settings window, with sections of the test's own in a real one.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use serde_json::json;

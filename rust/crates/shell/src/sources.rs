@@ -399,6 +399,10 @@ impl Client for PluginClient {
     fn close(&self) {}
     fn send(&self, body: &Value) {
         if let Some(c) = self.0.clone() {
+            if c.queues() {
+                let _ = c.send(body);
+                return;
+            }
             let body = body.clone();
             std::thread::spawn(move || {
                 let _ = c.send(&body);
@@ -880,13 +884,6 @@ impl PhoneKind {
         });
     }
 
-    /// Whether the phone answered; true once it missed enough checks in a row to go looking for it.
-    pub fn note_alive(&self, ok: bool) -> bool {
-        let mut inner = self.inner.borrow_mut();
-        inner.alive_misses = if ok { 0 } else { inner.alive_misses + 1 };
-        inner.alive_misses >= ALIVE_MISSES
-    }
-
     /// Asks the phone whether the camera came on, once it's had a moment.
     pub fn check_camera_on(&self, session_id: u64) {
         let asked = self.inner.borrow().camera_on_session == session_id;
@@ -1186,6 +1183,8 @@ pub struct PluginKind {
     pub source: SharedSource,
     /// The window's hook for its lost clock's timers: park(source id), unreachable(source id).
     pub on_timer: Option<TimerHook>,
+    /// Where the states of a source with camera controls go.
+    pub post: Option<Post>,
     pub park_timer: slint::Timer,
     pub gone_timer: slint::Timer,
     pub unreachable_shown: Cell<bool>,
@@ -1193,11 +1192,23 @@ pub struct PluginKind {
 
 impl PluginKind {
     pub fn new(source: SharedSource, on_timer: Option<TimerHook>) -> PluginKind {
-        PluginKind { source, on_timer, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+        PluginKind { source, on_timer, post: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+    }
+
+    pub fn reporting(self, post: Post) -> PluginKind {
+        PluginKind { post: Some(post), ..self }
     }
 
     fn source(&self) -> Arc<dyn StreamSource> {
         self.source.lock().unwrap().clone()
+    }
+
+    /// The state as it is now, from a source that has one.
+    fn tell_state(&self, source: &Source, report: impl FnOnce(String, Value) -> Report) {
+        let Some(client) = self.source().control_client().filter(|c| c.queues()) else { return };
+        if let (Some(post), Ok(state)) = (&self.post, client.state()) {
+            post(report(source.id_str().into(), state));
+        }
     }
 }
 
@@ -1262,6 +1273,25 @@ impl SourceKind for PluginKind {
     fn stream_params(&self) -> (Option<u32>, Option<u32>, u32) {
         (None, None, self.source().fps())
     }
+    fn stopped(&self, _source: &Source, remote_stop: bool, active: bool) {
+        if remote_stop && active {
+            self.source().stopped();
+        }
+    }
+    fn started(&self, source: &Source, session_id: u64) {
+        let (Some(client), Some(post)) = (self.source().control_client(), self.post.clone()) else { return };
+        let source_id = source.id_str().to_string();
+        client.watch(Box::new(move |state, whole| {
+            let source_id = source_id.clone();
+            post(if whole { Report::State { source_id, session_id, state } } else { Report::Polled { source_id, session_id, state } });
+        }));
+    }
+    fn refresh_state(&self, source: &Source, session_id: u64) {
+        self.tell_state(source, |source_id, state| Report::State { source_id, session_id, state });
+    }
+    fn fetch_state(&self, source: &Source, session_id: u64) {
+        self.tell_state(source, |source_id, state| Report::Polled { source_id, session_id, state });
+    }
     fn opener(&self) -> Option<Opener> {
         // The source as it is at each open: one offered again under the same id takes over a stream that reconnects
         let shared = self.source.clone();
@@ -1294,6 +1324,61 @@ mod tests {
         closed: AtomicBool,
     }
 
+    /// A source whose phone is asked and told things in order.
+    #[derive(Default)]
+    struct Asked {
+        bodies: Mutex<Vec<Value>>,
+        watcher: Mutex<Option<Box<dyn Fn(Value, bool) + Send + Sync>>>,
+    }
+
+    struct AskedClient(Arc<Asked>);
+
+    impl ControlClient for AskedClient {
+        fn send(&self, body: &Value) -> Result<(), String> {
+            self.0.bodies.lock().unwrap().push(body.clone());
+            Ok(())
+        }
+        fn state(&self) -> Result<Value, String> {
+            Ok(json!({"now": true}))
+        }
+        fn has_audio(&self) -> bool {
+            false
+        }
+        fn queues(&self) -> bool {
+            true
+        }
+        fn watch(&self, on_state: Box<dyn Fn(Value, bool) + Send + Sync>) {
+            *self.0.watcher.lock().unwrap() = Some(on_state);
+        }
+    }
+
+    /// Hands out clients of the one Asked.
+    struct Sharing(Arc<Asked>);
+
+    impl StreamSource for Sharing {
+        fn id(&self) -> String {
+            "asked:1".into()
+        }
+        fn name(&self) -> String {
+            "Asked".into()
+        }
+        fn url(&self) -> String {
+            "asked://".into()
+        }
+        fn prepare(&self, interactive: bool) -> bool {
+            interactive
+        }
+        fn open_feed(&self) -> Result<(telescope_core::media::Codec, Box<dyn telescope_core::media::VideoFeed>), String> {
+            Err("no feed".into())
+        }
+        fn control_client(&self) -> Option<Box<dyn ControlClient>> {
+            Some(Box::new(AskedClient(self.0.clone())))
+        }
+        fn fps(&self) -> u32 {
+            30
+        }
+    }
+
     impl PhoneControl for Answers {
         fn send(&self, _body: &Value) {}
         fn get_state(&self) -> Option<Value> {
@@ -1306,6 +1391,36 @@ mod tests {
         fn closed(&self) -> bool {
             self.closed.load(Ordering::SeqCst) || self.closes_after.is_some_and(|n| self.asked.load(Ordering::SeqCst) >= n)
         }
+    }
+
+    #[test]
+    fn a_source_with_controls_is_sent_bodies_in_order_and_its_states_reach_the_window() {
+        let asked = Arc::new(Asked::default());
+        let shared: Arc<dyn StreamSource> = Arc::new(Sharing(asked.clone()));
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let seen = got.clone();
+        let kind = PluginKind::new(Arc::new(Mutex::new(shared)), None).reporting(Arc::new(move |report| {
+            seen.lock().unwrap().push(match report {
+                Report::State { source_id, session_id, state } => (true, source_id, session_id, state),
+                Report::Polled { source_id, session_id, state } => (false, source_id, session_id, state),
+                _ => panic!("another report"),
+            });
+        }));
+        let source = Source::new(Some("asked:1".into()), Box::new(kind));
+        let client = source.kind.control_client(&source);
+        let bodies: Vec<Value> = (0..50).map(|n| json!({"action": "zoom", "ratio": n})).collect();
+        bodies.iter().for_each(|body| client.send(body));
+        assert_eq!(*asked.bodies.lock().unwrap(), bodies);
+        source.kind.started(&source, 7);
+        let watcher = asked.watcher.lock().unwrap().take().unwrap();
+        watcher(json!({"n": 1}), true);
+        watcher(json!({"n": 2}), false);
+        source.kind.fetch_state(&source, 7);
+        source.kind.refresh_state(&source, 7);
+        let id = || "asked:1".to_string();
+        assert_eq!(*got.lock().unwrap(), [
+            (true, id(), 7, json!({"n": 1})), (false, id(), 7, json!({"n": 2})), (false, id(), 7, json!({"now": true})), (true, id(), 7, json!({"now": true})),
+        ]);
     }
 
     fn fetched(controls: &Answers, report_failure: bool) -> Vec<Value> {

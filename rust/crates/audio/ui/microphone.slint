@@ -1,7 +1,7 @@
 // The Microphone card. Texts with blanks come
 // filled from Rust; the Install VB-Cable question is a popup inside the card.
 
-import { Theme, Icons, Icon, Well, Button, Card, RailRow, SwitchRow, Slider, Switch, Tip, TipBody, DialogFrame, DialogButtons, WindowBox, Status, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Well, Button, Card, RailRow, SwitchRow, Slider, Switch, Tip, TipBody, DialogFrame, DialogButtons, WindowBox, Status, UnfoldGroup, Unfolding, ChoiceField } from "@ui-kit/ui-kit.slint";
 
 // The meter's numbers from the plugin: bar ends and the held marker as 0..1 along it, and which light is on.
 export struct MeterState {
@@ -110,6 +110,10 @@ export component MicrophoneCard inherits Card {
     in property <string> mute-text: @tr("Mute");
     in property <string> mute-tip;
     in property <MeterState> meter;
+    // The phone's own microphones by name, when it lists them, and the one in use
+    in property <[string]> inputs;
+    in property <int> input: -1;
+    callback input-picked(int);
     in property <int> gain;
     in property <int> gain-min: -24;
     in property <int> gain-max: 12;
@@ -221,6 +225,18 @@ export component MicrophoneCard inherits Card {
                         horizontal-alignment: right;
                         vertical-alignment: center;
                     }
+                }
+            }
+        // Under the mic's own row, so it needs no icon of its own but a name in front
+        if inputs.length > 0: RailRow {
+                has-icon: false;
+                ChoiceField {
+                    caption: @tr("Phone mic input");
+                    tip: @tr("Phone mic input");
+                    shortcut: "microphone.input";
+                    items: root.inputs;
+                    current: root.input;
+                    picked(i) => { root.input-picked(i); }
                 }
             }
         RailRow {

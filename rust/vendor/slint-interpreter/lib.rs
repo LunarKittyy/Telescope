@@ -99,6 +99,8 @@ mod item_tree_vtable;
 pub mod json;
 mod popup;
 mod public_api;
+#[cfg(feature = "internal")]
+mod saved;
 mod value_model;
 
 #[doc(inline)]

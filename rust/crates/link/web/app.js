@@ -9,12 +9,12 @@ const LOCK_RETRY_SECONDS = 5;  // a wake lock dropped sooner than this isn't ask
 const ICE_WAIT_MS = 2500;  // the offer goes with every address found by then; on a home network that's well under a second
 const STATS_SECONDS = 2;
 const DISCONNECTED_SECONDS = 5;  // a connection that says disconnected this long is set up again
+const ANSWER_SECONDS = 8;  // a connect or an offer with no answer this long is given up: the computer's address may have changed
 const ADAPT_RESET_SECONDS = 3;  // Firefox: how often its encoder's step-downs are cleared again (see resetAdaptation)
 // A raw mic, like a USB one: the app on the computer does its own echo cancellation, noise suppression and levels
 const MIC = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
-const token = decodeURIComponent(location.hash.slice(1));
-const browserId = keptId();  // tells the computer it's this browser again (a reload), not another camera
+const token = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : "";
 const video = document.getElementById("video");
 const statusEl = document.getElementById("status");
 const noteEl = document.getElementById("note");
@@ -34,6 +34,7 @@ const blackStatus = document.getElementById("black-status");
 let config = { width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "" };
 let facing = "user";
 let camera = null;  // the video track
+let cameraProblem = "";  // why the camera didn't open again, until one does
 let mic = null;  // the audio track, kept apart from the camera's so a Flip or a restart never cuts it
 let wantMic = false;  // the mic was allowed, so it's opened again after the browser takes it away
 let torchOn = false;
@@ -43,6 +44,8 @@ let ws = null;
 let running = false;
 let retries = 0;
 let retryTimer = null;
+let openTimer = null;  // gives up a connect that hangs
+let answerTimer = null;  // and an offer the computer never answers
 let pc = null;
 let answeredKbps = 0;  // the bitrate cap the computer's answer used, 0 until it comes
 let videoSender = null;
@@ -60,29 +63,13 @@ let playerOff = false;  // the player stalled the camera here once, so this page
 let leavingPlayer = false;  // the page closed the player itself and stays black
 let playerTimer = null;
 
-function keptId() {
-  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
-  for (const store of [() => localStorage, () => sessionStorage]) {
-    try {
-      const s = store();
-      let id = s.getItem("telescope-browser-id");
-      if (!id || !/^[A-Za-z0-9_-]{8,40}$/.test(id)) {
-        id = make();
-        s.setItem("telescope-browser-id", id);
-      }
-      return id;
-    } catch (_) { /* storage blocked: try the next, else this page load only */ }
-  }
-  return make();
-}
-
 // The browser paused the camera (iPhone Safari does when the page isn't in front or the phone locks): nothing goes out until it resumes
 function capturePaused() {
   return !!camera && camera.readyState === "live" && camera.muted === true;
 }
 
 function syncCapture() {
-  resumeBtn.hidden = !running || !capturePaused();
+  resumeBtn.hidden = !running || !(capturePaused() || cameraProblem);
   if (!running) return;
   if (capturePaused()) show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
   else if (pc && pc.connectionState === "connected") showConnected();
@@ -91,6 +78,10 @@ function syncCapture() {
 function showConnected() {
   if (capturePaused()) {
     show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
+    return;
+  }
+  if (cameraProblem) {
+    show(cameraProblem, "err");
     return;
   }
   show(config.camera ? `Streaming as ${config.camera}` : "Connected to your computer", "ok");
@@ -181,6 +172,7 @@ async function openMic() {
 
 function useCamera(track) {
   camera = track;
+  cameraProblem = "";
   try { track.contentHint = "motion"; } catch (_) { /* older browsers */ }
   const s = track.getSettings ? track.getSettings() : {};
   if (s.facingMode === "user" || s.facingMode === "environment") facing = s.facingMode;
@@ -265,7 +257,10 @@ async function restartCamera() {
   try {
     await openCamera();
   } catch (err) {
-    if (running) show(cameraError(err), "err");
+    if (!running || camera) return;  // stopped, or a newer open worked
+    cameraProblem = cameraError(err);
+    show(cameraProblem, "err");
+    syncCapture();
   }
 }
 
@@ -289,10 +284,13 @@ async function showFlip() {
 
 function connect() {
   clearTimeout(retryTimer);
-  const socket = new WebSocket(
-    `wss://${location.host}/ws?token=${encodeURIComponent(token)}&id=${encodeURIComponent(browserId)}`);
+  // The secret goes as a subprotocol: a browser prints a failed socket's whole address in its console
+  const socket = new WebSocket(`wss://${location.host}/ws`, ["telescope", token]);
   ws = socket;
+  clearTimeout(openTimer);
+  openTimer = setTimeout(() => abandon(socket), ANSWER_SECONDS * 1000);
   socket.onopen = () => {
+    clearTimeout(openTimer);
     retries = 0;
     sendHello();
     show("Connecting the video…");
@@ -304,42 +302,65 @@ function connect() {
     try { msg = JSON.parse(e.data); } catch (_) { return; }
     if (msg.type === "config") applyConfig(msg);
     else if (msg.type === "answer") onAnswer(msg);
-    else if (msg.type === "rtc_error") show(msg.message || "The computer couldn't set up the video connection.", "err");
-  };
-  socket.onclose = (e) => {
-    if (ws !== socket) return;
-    ws = null;
-    closePeer();
-    if (!running) return;
-    const why = { 4000: "This camera was opened in another tab.",
-                  4001: "All of your computer's virtual cameras are in use. Stop one there, then tap Start.",
-                  4002: "This code was replaced on the computer. Scan the new one to stream again." }[e.code];
-    if (why) {
-      stop();
-      show(why, "warn");
-      startBtn.hidden = e.code === 4002;  // this code can't start anything again
-      return;
+    else if (msg.type === "rtc_error") {
+      clearTimeout(answerTimer);
+      show(msg.message || "The computer couldn't set up the video connection.", "err");
     }
-    retries += 1;
-    show(retries > 3 ? "Can't reach the computer." : "Reconnecting…", retries > 3 ? "err" : "warn");
-    if (retries > 3) explainOffline(retries);
-    retryTimer = setTimeout(connect, Math.min(5000, 500 * retries));
   };
+  socket.onclose = (e) => closed(socket, e.code);
 }
 
-// A plain request tells three failures apart: one that doesn't get through at all (the computer is away, or its security
-// certificate changed with its network), a code that was replaced, and a link that works.
-async function explainOffline(attempt) {
-  let text;
-  try {
-    const answer = await fetch(`/ws?token=${encodeURIComponent(token)}`, { cache: "no-store" });
-    text = answer.status === 403
-      ? "This code is old. Scan the new one on the computer."
-      : "The computer answers but the video link keeps failing. Stop and start the camera on the computer, then reload this page.";
-  } catch (_) {
-    text = "Can't reach the computer. If it joined another network, its security certificate changed. Reload this page and accept the warning again, or scan its code.";
+// A socket whose other end may be gone for good: closing it would wait for an answer too
+function abandon(socket) {
+  if (!socket) return;
+  socket.onclose = null;
+  socket.close();
+  closed(socket, 1006);
+}
+
+function closed(socket, code) {
+  if (ws !== socket) return;
+  ws = null;
+  clearTimeout(openTimer);
+  closePeer();
+  if (!running) return;
+  const why = { 4000: "This camera was opened in another tab or on another device.",
+                4001: "All of your computer's virtual cameras are in use. Stop one there, then tap Start.",
+                4002: "This link was replaced on the computer. Copy or scan the new one to stream again." }[code];
+  if (why) {
+    stop();
+    show(why, "warn");
+    startBtn.hidden = code === 4002;  // this code can't start anything again
+    return;
   }
-  if (running && !ws && retries === attempt) show(text, "err");
+  retries += 1;
+  if (retries <= 3) show("Reconnecting…", "warn");
+  if (retries > 3) explainOffline(retries);
+  retryTimer = setTimeout(connect, Math.min(5000, 500 * retries));
+}
+
+// A plain request tells three failures apart: one that doesn't get through at all (Telescope isn't running, or the computer's
+// address or certificate changed with its network), a link that stopped working, and one that works.
+async function explainOffline(attempt) {
+  let status = 0;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), ANSWER_SECONDS * 1000);  // longer than a wrong link is held up for
+  try {
+    const headers = { Authorization: `Bearer ${token}` };  // not in the address either
+    status = (await fetch("/ws", { headers, cache: "no-store", signal: giveUp.signal })).status;
+  } catch (_) { /* nothing answers */ }
+  clearTimeout(timer);
+  if (!running) return;
+  if (status !== 403 && (ws || retries !== attempt)) return;
+  if (status === 403) {
+    stop();  // it won't come back: New link or the camera's removal ended it
+    startBtn.hidden = true;
+    show("This link doesn't work any more. Copy or scan the new one from Telescope on the computer.", "err");
+  } else if (status) {
+    show("The computer answers but the video link keeps failing. Stop and start the camera on the computer, then reload this page.", "err");
+  } else {
+    show("Waiting for Telescope on the computer. This page connects by itself once it runs. If it's running already, reload this page: its address or security certificate may have changed.", "warn");
+  }
 }
 
 function sendHello() {
@@ -398,6 +419,8 @@ async function negotiate() {
   }
   if (pc !== peer || ws !== socket) return;  // superseded while the addresses were gathered
   send({ type: "offer", sdp: peer.localDescription.sdp });
+  clearTimeout(answerTimer);
+  answerTimer = setTimeout(() => abandon(socket), ANSWER_SECONDS * 1000);
 }
 
 function iceGathered(peer) {
@@ -431,6 +454,7 @@ function preferCodecs(transceiver) {
 }
 
 async function onAnswer(msg) {
+  clearTimeout(answerTimer);
   const peer = pc;
   if (!peer || typeof msg.sdp !== "string") return;
   try {
@@ -463,6 +487,7 @@ function onPeerState(peer) {
 
 function closePeer() {
   clearTimeout(downTimer);
+  clearTimeout(answerTimer);
   clearInterval(statsTimer);
   clearInterval(adaptTimer);
   adaptTimer = null;
@@ -727,6 +752,7 @@ async function start() {
 
 function stop() {
   running = false;
+  cameraProblem = "";
   mediaGen++;
   clearTimeout(retryTimer);
   const socket = ws;

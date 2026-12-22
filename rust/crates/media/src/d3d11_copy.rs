@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn the_fenced_copy_gives_the_same_bytes_as_ffmpegs() {
         for (standard, w, h) in [Standard::H264, Standard::H265].into_iter().flat_map(|standard| [(standard, 256, 144), (standard, 1280, 720), (standard, 1920, 1080)]) {
-            let Some(packets) = testenc::hd(standard, 6, w, h) else { return eprintln!("no {standard:?} encoder; skipped") };
+            let Some(packets) = testenc::hd(standard, 6, w, h, "bt709") else { return eprintln!("no {standard:?} encoder; skipped") };
             let Ok(mut fenced) = Codec::video(standard, Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
             let Ok(mut plain) = Codec::video(standard, Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
             plain.fenced_copy_off();

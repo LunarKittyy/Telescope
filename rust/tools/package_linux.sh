@@ -71,4 +71,6 @@ tools/bundle_gphoto2.sh "$out" "$target/libxml2/lib"
 "$out/telescope-rs" app-icon "$out/telescope.png"
 python3 tools/fetch_rnnoise.py linux "$out"
 python3 tools/write_notices.py linux "$ffmpeg" "$out/THIRD_PARTY_NOTICES.txt"
+# A fresh start's windows, compiled by the program itself (crates/shell/README.md, "Saved windows")
+"$out/telescope-rs" save-windows || { echo "The first start's windows couldn't be made: telescope-rs save-windows failed, its reason is above" >&2; exit 1; }
 echo "Telescope $version $channel $build is in $out"

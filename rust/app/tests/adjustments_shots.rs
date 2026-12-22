@@ -1,6 +1,6 @@
 // The Adjustments chip, its list, the falling behind banner and the Automatic adjustments card in the real window, with the checks that the
-// chip never pushes Start out or widens the window: ADJUST_SHOTS=dir cargo nextest run -p telescope-app --test adjustments_shots saves each as NAME.png.
-mod rig;
+// chip never pushes Start out or widens the window: ADJUST_SHOTS=dir cargo nextest run -p telescope-app adjustments_shots:: saves each as NAME.png.
+use crate::rig;
 
 use i_slint_backend_testing::ElementHandle;
 use rig::{Listener, Rig};
@@ -32,7 +32,7 @@ fn rig() -> Rig {
     r.w.ui.show().unwrap();
     r.w.process();
     r.start();
-    r.worker(0).says("ok", "Streaming 1920 \u{d7} 1080 at 30 fps to Telescope");
+    r.worker(0).running("Telescope", (1920, 1080), 30);
     r.pump();
     r
 }

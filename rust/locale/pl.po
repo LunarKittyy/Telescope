@@ -386,6 +386,9 @@ msgstr "Android przez scrcpy znika z okna Dodaj źródło, a jego telefony z lis
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Narzędzie Androida do komunikacji z telefonem przez USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Inna aplikacja już używa tego klawisza"
 
@@ -408,11 +411,18 @@ msgstr "Inna aplikacja może używać kamery. Wyłącz kamerę w tej aplikacji, 
 msgid "Another app on the phone is using the camera"
 msgstr "Inna aplikacja w telefonie używa kamery"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "Inny program obciąża kartę graficzną."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "Redukcja migotania"
@@ -565,6 +575,9 @@ msgstr "Obraz tła"
 msgid "Backlight compensation"
 msgstr "Kompensacja tylnego oświetlenia"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Zmiany układu"
 
@@ -658,6 +671,9 @@ msgstr "Cała sylwetka"
 msgid "Bokeh"
 msgstr "Bokeh"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Wzmocnij przygaszone kolory bardziej niż żywe kolory i odcienie skóry."
 
@@ -728,6 +744,13 @@ msgstr "Kamera w przeglądarce"
 msgid "Browser camera isn't available"
 msgstr "Kamera w przeglądarce nie jest dostępna"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "Mikrofon w przeglądarce"
 
@@ -736,10 +759,6 @@ msgstr "Mikrofon w przeglądarce"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "Przeglądarka, ostatnio połączono: {date}"
 
 msgid "Bug reports"
 msgstr "Zgłoszenia błędów"
@@ -1026,6 +1045,9 @@ msgstr "Tolerancja chroma key"
 msgid "Cinema tools"
 msgstr "Narzędzia kinowe"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Przejrzystość"
 
@@ -1071,6 +1093,12 @@ msgstr "Kliknij punkt na obrazie. Esc anuluje."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Kliknij osobę na podglądzie, a automatyczne kadrowanie będzie śledzić tylko ją, a nie kogoś innego w kadrze."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Kliknij osobę do śledzenia na podglądzie. Esc anuluje."
@@ -1246,6 +1274,12 @@ msgstr "Opcja Skopiuj dane diagnostyczne zawiera szczegóły."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Skopiuj informacje do zgłoszenia błędu bez tokenów parowania, adresów ani ścieżek plików."
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "Skopiuj adres, żeby wkleić go do aplikacji."
 
@@ -1260,6 +1294,9 @@ msgstr "Skopiuj wpis do ustawień MCP aplikacji AI."
 
 msgid "Copy the last code to the clipboard again."
 msgstr "Skopiuj ponownie ostatni kod do schowka."
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "Skopiuj link, aby otworzyć go w przeglądarce, która nie potrafi zeskanować kodu."
@@ -1439,6 +1476,10 @@ msgstr[1] "Nie udało się uruchomić wtyczek {plugins}"
 msgstr[2] "Nie udało się uruchomić wtyczek {plugins}"
 
 #, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start: {error}"
 msgstr "Nie udało się uruchomić: {error}"
 
@@ -1579,6 +1620,9 @@ msgstr "Dekodowanie"
 
 msgid "Decoding on the processor"
 msgstr "Dekodowanie w procesorze"
+
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
 
 msgid "Decrease by"
 msgstr "Zmniejsz o"
@@ -2606,6 +2650,9 @@ msgstr "O ile działek EV przesuwa każde naciśnięcie"
 msgid "How much data per second reaches this computer."
 msgstr "Ilość danych docierających na sekundę do tego komputera."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Jak bardzo każde naciśnięcie go zmienia"
 
@@ -2680,6 +2727,9 @@ msgstr "Odcień a odcień"
 
 msgid "Hue vs sat"
 msgstr "Odcień a nasycenie"
+
+msgid "IP address"
+msgstr ""
 
 msgid "ISO"
 msgstr "ISO"
@@ -3111,6 +3161,9 @@ msgstr "Linie pomocnicze ułatwiające kadrowanie ujęcia."
 msgid "Link"
 msgstr "Link"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux musi pozwolić Telescope używać telefonu przez USB. Zapyta o hasło raz."
 
@@ -3267,8 +3320,8 @@ msgstr "Ustawienia serwera MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Autor: <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "Utwórz nowy kod. Stary kod przestanie działać."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "Utwórz nowy link. Stary link przestanie działać, a połączone z nim gogle VR zostaną rozłączone."
@@ -3358,6 +3411,9 @@ msgstr "Dopasuj"
 msgid "Match failed"
 msgstr "Dopasowanie nie powiodło się"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Dopasuj do częstotliwości sieci energetycznej, aby uniknąć migotania światła i pasów."
 
@@ -3372,6 +3428,9 @@ msgstr "Maksymalne wzmocnienie"
 
 msgid "Max zoom"
 msgstr "Maksymalne powiększenie"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Maksymalne wzmocnienie mikrofonu i ogranicznik."
@@ -3986,6 +4045,9 @@ msgstr "Wymagane jednorazowe pobranie (około {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Wymagane jednorazowe pobranie (około {mb} MB). Do tego czasu używane jest wycinanie standardowe."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Na procesorze tego komputera działa tylko „Wycinanie wysokiej jakości”."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Tylko telefon może wyłączyć kamerę i nadal strumieniować dźwięk z mikrofonu."
 
@@ -4060,6 +4122,9 @@ msgstr "Otwórz stronę pobierania"
 msgid "Open folder"
 msgstr "Otwórz folder"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "Otwórz dziennik"
 
@@ -4080,6 +4145,9 @@ msgstr "Otwórz ponownie stronę Telescope w przeglądarce."
 
 msgid "Open the app on the phone first."
 msgstr "Najpierw otwórz aplikację na telefonie."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "Otwórz edytor układu."
@@ -4117,6 +4185,9 @@ msgstr "Albo podłącz telefon przez USB. Wymaga to debugowania USB."
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Dzięki temu sterownikowi inne aplikacje widzą program Telescope jako kamerę internetową. Jego instalacja wymaga uprawnień administratora."
 
+msgid "Other links"
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Obrysuj ostre części obrazu."
 
@@ -4150,6 +4221,9 @@ msgstr "Sparuj"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sparuj telefon z debugowaniem bezprzewodowym"
+
+msgid "Pair it again with Add a source"
+msgstr "Sparuj go ponownie przyciskiem „Dodaj źródło”"
 
 msgid "Pair over Wi-Fi"
 msgstr "Sparuj przez Wi-Fi"
@@ -4291,6 +4365,9 @@ msgstr "Kamera telefonu: włączona"
 
 msgid "Phone mic"
 msgstr "Mikrofon telefonu"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Mikrofon telefonu"
@@ -4784,6 +4861,9 @@ msgstr "Zmniejsz szum bez obniżania liczby klatek na sekundę."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Zmniejsz drgania dzięki optycznej stabilizacji obrazu w obiektywie."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Ograniczone"
 
@@ -4823,6 +4903,10 @@ msgstr "Usuń"
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
 msgstr "Usunąć „{name}” z Twoich źródeł? Możesz je dodać ponownie w oknie Dodaj źródło."
+
+#, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5207,9 +5291,6 @@ msgstr "Zeskanuj"
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Zeskanuj go w aplikacji Telescope. Zwykła aplikacja aparatu nie może sparować."
 
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "Zeskanuj kod z karty Kamera w przeglądarce urządzeniem, którego chcesz użyć."
-
 msgid "Scan the code to open the sign on another device"
 msgstr "Zeskanuj kod, aby otworzyć wskaźnik na innym urządzeniu"
 
@@ -5277,8 +5358,8 @@ msgstr "Secure Boot jeszcze nie ufa kluczowi, którym podpisany jest v4l2loopbac
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot jeszcze nie ufa kluczowi, którym podpisano v4l2loopback. Uruchom to, wybierz hasło, uruchom ponownie i na niebieskim ekranie wybierz „Enroll MOK”."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot ładuje tylko podpisane moduły, a v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot ładuje tylko moduły z podpisem cyfrowym, a ten v4l2loopback nie jest podpisany. W poradniku na stronie są kroki, jak go podpisać."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Sprawdzaj statystyki działającego strumienia: klatki odebrane i wysłane, pominięte klatki i przyczyny, połączenie i przepływność, czas trwania każdego kroku oraz zużycie zasobów przez aplikację."
@@ -5354,6 +5435,9 @@ msgstr "Ustaw Ekspozycję na Ręcznie, aby tego użyć"
 
 msgid "Set Focus to Manual to use this"
 msgstr "Ustaw Ostrość na Ręcznie, aby tego użyć"
+
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
 
 msgid "Set White balance to Manual to use this"
 msgstr "Ustaw Balans bieli na Ręcznie, aby tego użyć"
@@ -5453,6 +5537,9 @@ msgstr "Ustaw czas naświetlania dla zdjęcia."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Ustaw czas naświetlania dla zdjęcia. ISO jest z kamery, chyba że ustawisz je poniżej. Wideo pauzuje, gdy migawka jest otwarta."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Przywróć domyślny rozmiar i liczbę klatek na sekundę."
@@ -6072,6 +6159,9 @@ msgstr "Uruchamianie"
 msgid "Starting Telescope…"
 msgstr "Uruchamianie Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "Uruchamianie kamery w telefonie..."
 
@@ -6464,6 +6554,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "Karta"
+
+msgid "Tailscale"
+msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Zrób serię zdjęć, gdy coś się poruszy w strefach, które narysujesz, dla dzikich zwierząt i wszystkiego, co pojawia się, gdy nikt nie patrzy."
@@ -7197,6 +7290,14 @@ msgstr "Światło jest mieszane lub kolorowe. Balans bieli nie został zmieniony
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Na telefonie jest już zainstalowana nowsza aplikacja Telescope."
 
@@ -7440,6 +7541,9 @@ msgstr "Procesor"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Procesor dekoduje przez chwilę, bo karta graficzna była za wolna. Potem karta dostaje kolejną szansę."
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Rozdzielczość i fps są już na minimum."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Wynik może ulegać zmianom, gdy kamera jest ustawiona w tryb automatyczny."
@@ -7714,6 +7818,9 @@ msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "To nie działa na procesorze tego komputera."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Ten plik nie zawiera adb.exe."
 
@@ -7952,17 +8059,29 @@ msgstr "Wypróbuj format Dynamiczny lub niższą jakość."
 msgid "Try Light or lower quality."
 msgstr "Wypróbuj format Lekki lub niższą jakość."
 
+msgid "Try a lower FPS."
+msgstr "Wypróbuj niższy fps."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Wypróbuj niższą rozdzielczość lub fps."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Wypróbuj niższą rozdzielczość lub klatkaż na karcie Kamera w przeglądarce."
 
+msgid "Try a lower resolution."
+msgstr "Wypróbuj niższą rozdzielczość."
+
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Wypróbuj inne proporcje obrazu z niższymi rozdzielczościami."
+
 msgid "Try lower quality."
 msgstr "Wypróbuj niższą jakość."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Żarówka"
@@ -8430,8 +8549,8 @@ msgstr "Oczekiwanie, aż aplikacja wyśle RTMP na port {port}"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "Oczekiwanie, aż aplikacja wyśle SRT na port {port}"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "Oczekiwanie na przeglądarkę. Zeskanuj kod na karcie Kamera w przeglądarce i dotknij Start."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "Oczekiwanie na pierwszą klatkę…"
@@ -8775,6 +8894,9 @@ msgstr "Oblicz kształt na podstawie rogów."
 msgid "Working..."
 msgstr "Przetwarzanie..."
 
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Zapisz ustawienie w /etc/modprobe.d/ i /etc/modules-load.d/, aby moduł ładował się po ponownym uruchomieniu."
 
@@ -8892,6 +9014,9 @@ msgstr "Powiększenie wykraczające poza zakres telefonu jest przycinane na tym 
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Powiększ obraz w telefonie o szerszym polu widzenia (w prawym powyżej 100 %, w lewym poniżej), aby oba pokazywały to samo."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Powiększaj, przesuwaj, odwracaj, obracaj i rozciągaj obraz."
@@ -9815,10 +9940,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mb/s"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "Połączone: {n}"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -9968,6 +10089,10 @@ msgstr "{phone} znowu przyjmuje próśby za {seconds} s."
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "Odłączono {phone}. Podłącz go ponownie i spróbuj jeszcze raz."
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "Nie znaleziono w sieci: {phone}. Otwórz LensLink na iPhonie. Jeśli nazwa iPhone’a się zmieniła, dodaj go ponownie."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -10234,6 +10359,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "Przeglądarka, ostatnio połączono: {date}"
 
 #~ msgid "Build"
 #~ msgstr "Skompiluj"
@@ -10919,6 +11048,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: każda klatka to pełny JPEG. Kilkukrotnie więcej danych niż Lekki, ostrzejszy przy szybkim ruchu."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "Utwórz nowy kod. Stary kod przestanie działać."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "Wygeneruj nowy kod; stary przestanie działać"
 
@@ -11447,6 +11579,9 @@ msgstr "∞"
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "Zapisywanie i wczytywanie grup ustawień jednym kliknięciem."
 
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "Zeskanuj kod z karty Kamera w przeglądarce urządzeniem, którego chcesz użyć."
+
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Zeskanuj kod na karcie Kamera w przeglądarce za pomocą urządzenia, którego chcesz użyć. Strumieniowanie rozpocznie się natychmiast po połączeniu."
 
@@ -11473,6 +11608,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot ładuje tylko podpisane moduły, a ten v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS, zobacz Secure Boot w dokumentacji."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot ładuje tylko podpisane moduły, a v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS."
 
 #~ msgid "Send H.264 as the caller, with no passphrase."
 #~ msgstr "Wyślij H.264 jako caller, bez hasła."
@@ -12266,6 +12404,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Wydano wersję {version}. <a href=\"{url}\">Pobierz ją ze strony wydania</a> i zainstaluj tutaj, aby zastąpić bieżącą."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "Oczekiwanie na przeglądarkę. Zeskanuj kod na karcie Kamera w przeglądarce i dotknij Start."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "Oczekiwanie na twoje potwierdzenie"
 
@@ -12642,6 +12783,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "Klasa {name} nie jest klasą typu TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "Połączone: {n}"
 
 #, python-brace-format
 #~ msgid "{n} frames"

@@ -525,7 +525,8 @@ impl Panel {
             note = fill(&tr("The plugin's download (about {mb} MB) is missing. Switch the plugin off and on again to download it."), &[("mb", &dl.size_mb().to_string())]);
             kind = "status_warn";
         }
-        tile.enabled = !(needs && !dl.available()) && !(dl.running() && dl.is_waiting(&p.name));
+        // One that is on already can still be switched off
+        tile.enabled = (on || !needs || dl.available()) && !(dl.running() && dl.is_waiting(&p.name));
         tile.note = note;
         tile.note_kind = kind.into();
         if p.needs_vision {

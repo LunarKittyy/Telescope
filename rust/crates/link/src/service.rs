@@ -81,9 +81,26 @@ impl LinkService {
         LinkService::with_discovery(LanDiscovery::start())
     }
 
+    /// One that never listens for phones on the network, for runs that only write something down.
+    pub fn quiet() -> LinkService {
+        LinkService::with_discovery(LanDiscovery::default())
+    }
+
     /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
     pub fn finish_quitting(&self) {
         self.tunnels.finish_quitting();
+    }
+
+    /// Removes the adb forwards a killed Telescope left behind, on a thread.
+    pub fn remove_left_forwards(folder: std::path::PathBuf) {
+        telescope_core::forwards::keep_in(folder.clone());
+        std::thread::spawn(move || telescope_core::forwards::remove_left(&folder, &Adb::ask));
+    }
+
+    /// The app is being ended by the system: removes every adb forward it has open, without the rest of a shutdown.
+    pub fn remove_forwards_now(&self) {
+        self.tunnels.shutdown();
+        telescope_core::forwards::remove_mine(Arc::new(Adb::ask));
     }
 
     pub fn with_desktop_version(self, version: &str) -> Self {
@@ -158,6 +175,16 @@ impl LinkService {
     /// would let a cable that fails or answers differently change what Wi-Fi had said about the phone.
     fn forgotten_over_cable(resolver: &RouteResolver, phone: &PairedPhone) -> bool {
         resolver.resolve(phone, RoutePreference::Usb).status == PhoneStatus::NotPaired
+    }
+
+    /// forgotten_over_cable over Wi-Fi. A phone paired before TLS can't be asked, since there's nothing to know it by.
+    fn forgotten_over_network(resolver: &RouteResolver, phone: &PairedPhone) -> Option<bool> {
+        let found = resolver.resolve(phone, RoutePreference::Wifi);
+        match found.status {
+            PhoneStatus::NotPaired => (!found.before_tls).then_some(true),
+            PhoneStatus::Unreachable => None,
+            _ => Some(false),
+        }
     }
 
     /// The model the Connection plugin and the stream flow's route calls share.
@@ -413,6 +440,10 @@ impl Link for LinkService {
 
     fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
         Self::forgotten_over_cable(&self.resolver(), phone)
+    }
+
+    fn network_unpaired(&self, phone: &PairedPhone) -> Option<bool> {
+        Self::forgotten_over_network(&self.resolver(), phone)
     }
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
@@ -1006,6 +1037,23 @@ mod tests {
             assert_eq!(LinkService::forgotten_over_cable(&resolver, &phone), forgot);
             assert!(link.searches.lock().unwrap()[&phone.id].capable, "the cable's answer changed the phone's presence capability");
         }
+    }
+
+    #[test]
+    fn only_a_phone_that_turns_the_token_down_has_forgotten_this_computer() {
+        use crate::phones::tests::{answers, phone, resolver, FakeNet};
+        use crate::session_client::PingStatus;
+        let wifi = "https://192.168.1.40:7480";
+        let paired = PairedPhone { token: "tok".into(), ..phone() };
+        let cases = [(vec![(wifi, answers("ph-1", PingStatus::NotPaired, false))], Some(true)),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false))], Some(false)),
+                     (vec![], None)];
+        for (list, forgot) in cases {
+            let (resolver, _) = resolver(&FakeNet::new(&list), &[], false, &["192.168.1.40"]);
+            assert_eq!(LinkService::forgotten_over_network(&resolver, &paired), forgot);
+        }
+        let (resolver, _) = resolver(&FakeNet::new(&[]), &[], false, &[]);
+        assert_eq!(LinkService::forgotten_over_network(&resolver, &PairedPhone { cert_sha256: String::new(), ..paired }), None);
     }
 
     #[test]

@@ -27,11 +27,11 @@ pub(super) struct MobcamFeed {
 
 impl MobcamFeed {
     /// Takes a fresh connection to the phone's Mobcam port, however it was made, up to the first picture.
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop) -> Result<SocketFeed<Self>, String> {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop) -> Result<(Codec, SocketFeed<Self>), String> {
         let result = Self::handshake(socket).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
-            Ok(SocketFeed::new(feed, first))
+            Ok((feed.video.config().standard().codec(), SocketFeed::new(feed, first)))
         });
         result.map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: {error}") })
     }
@@ -113,10 +113,6 @@ impl Protocol for MobcamFeed {
 
     fn next_packet(&mut self) -> Result<Packet, String> {
         self.next_video()
-    }
-
-    fn codec(&self) -> Codec {
-        self.video.config().standard().codec()
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {

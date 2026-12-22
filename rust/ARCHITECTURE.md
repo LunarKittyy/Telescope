@@ -121,6 +121,8 @@ Every `.slint` file imports the kit as `@ui-kit/ui-kit.slint`. Icons are in the 
 
 The shell interprets every card with `slint-interpreter` at startup, built-in ones included. Measured on an 8-core Ryzen with 30 copies of the Camera card (each renamed, with no shared parts): 56 ms to the first painted window compiled, 212 ms interpreted (120 ms compiling, 45 ms creating, 47 ms to paint). The old Python app took about 1070 ms. 150 ms more buys one path for built-in cards and the ones Lua and WASM plugins hand over. The built-in ones then prove the API added plugins get. It also leaves the window as one Slint tree, which is what makes Tab order and the screen reader tree run across cards (compiled built-ins plus interpreted added cards would need Slint's experimental `ComponentContainer`).
 
+Compiling the window takes most of a start and gives the same result until a card, the kit or Telescope changes. A start that compiled it saves the result in a file, which later starts read back in about 20 ms. Packages come with a fresh start's windows, and switching a card has the next start's saved before the restart. How that works is in `crates/shell/README.md`, "Saved windows".
+
 ## Texts
 
 The English is written in the code. `python tools/i18n.py extract` in `rust/` finds every text and writes `locale/telescope.pot` and brings each `locale/<lang>.po` up to date. `crates/core/src/i18n` loads them (`app/build.rs` puts them in the program). `app/tests/texts_in_code.rs` scans the code itself and fails when the template is out of date.
@@ -129,6 +131,7 @@ The English is written in the code. `python tools/i18n.py extract` in `rust/` fi
 
 - `app/tests/architecture.rs` checks that crates only meet through `core`, that no plugin uses another plugin or the window and that the pieces the window drives don't use it
 - `app/tests/plugin_removal.rs` checks that every optional plugin can be left out
+- `app/tests/cards_with_a_phone.rs` checks that every optional plugin's card shows and its first switch works with the real Connection and saved phones (a plugin with no card for a phone goes in its `NO_CARD` list)
 - `plugin-host/tests/lua.rs` checks that the plugin API only changes on purpose
 - `app/tests/stream_*.rs` check who hears which hook as streams start, stop and change focus
 - `app/tests/texts_in_code.rs` and `core/tests/i18n.rs` check that every text in the code is in the template and in each language's catalogue and that a translation can't break a `{field}`

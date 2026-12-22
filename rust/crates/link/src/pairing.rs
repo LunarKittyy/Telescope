@@ -172,6 +172,8 @@ impl PairingServer {
     pub(crate) fn start_scanning(port: u16, old_port: Option<u16>, computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>,
                       scan: impl FnOnce() -> Vec<PairingAddress>, limits: Limits,
                       on_paired: impl Fn(PairingResult) + Send + Sync + 'static) -> std::io::Result<PairingServer> {
+        // Offered to a phone on a cable without a click: the phone ignores it when this computer was removed there
+        let automatic = advertise.as_ref().is_some_and(Vec::is_empty);
         let candidates = advertise.unwrap_or_else(scan);
         // A fresh nonce per offer, so a LAN peer that hasn't scanned the current code can't add itself
         let nonce = util::token_urlsafe(16);
@@ -184,14 +186,16 @@ impl PairingServer {
         let old_listener = old_port.filter(|old| *old != port).and_then(|old| bind(old).ok()).and_then(|l| l.set_nonblocking(true).ok().map(|_| l));
         let old_port = old_listener.as_ref().and_then(|l| l.local_addr().ok()).map(|a| a.port());
         let payload_for = |addrs: &[PairingAddress]| {
-            util::python_json(&json!({
+            json!({
                 "version": PAIRING_PROTOCOL_VERSION, "port": old_port.unwrap_or(port), "pairing_port": port, "candidates": addrs,
                 "nonce": nonce, "token": token, "computer_id": computer_id, "computer_name": computer_name,
-            }))
+            })
         };
         let mut usb = vec![PairingAddress { ip: "127.0.0.1".into(), interface: "USB (adb)".into(), kind: "other" }];
         usb.extend(candidates.iter().cloned());
-        let offer = PairingOffer { payload: payload_for(&candidates), usb_payload: payload_for(&usb), port, old_port, nonce: nonce.clone(),
+        let mut usb_payload = payload_for(&usb);
+        usb_payload["automatic"] = json!(automatic);
+        let offer = PairingOffer { payload: util::python_json(&payload_for(&candidates)), usb_payload: util::python_json(&usb_payload), port, old_port, nonce: nonce.clone(),
                                    token: token.clone(), candidates };
         let shared = Arc::new(Shared { nonce, token, limits, open: Mutex::default(), claimed: Mutex::default(), on_paired: Box::new(on_paired),
                                           old_phones: Mutex::default(), stop: AtomicBool::new(false), only: Mutex::default() });
@@ -482,6 +486,10 @@ mod tests {
         assert!(server.offer.candidates.is_empty());
         let usb: Value = serde_json::from_str(&server.offer.usb_payload).unwrap();
         assert_eq!(usb["candidates"], json!([{"ip": "127.0.0.1", "interface": "USB (adb)", "kind": "other"}]));
+        assert_eq!(usb["automatic"], false, "somebody opened Add a source for it");
+        let server = PairingServer::start_scanning(0, None, "", "", Some(Vec::new()), Vec::new, Limits::default(), |_| {}).unwrap();
+        let usb: Value = serde_json::from_str(&server.offer.usb_payload).unwrap();
+        assert_eq!((usb["automatic"].as_bool(), usb["candidates"].as_array().unwrap().len()), (Some(true), 1));
     }
 
     #[test]

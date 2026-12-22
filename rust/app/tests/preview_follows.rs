@@ -1,5 +1,5 @@
 // Host::preview_follows through the real window: while a plugin asks for it, the preview draws another stream's picture and the panels stay put.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use telescope_core::frame::{Frame, PixelFormat};

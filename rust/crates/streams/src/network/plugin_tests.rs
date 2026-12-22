@@ -252,8 +252,8 @@ impl telescope_core::media::Media for Sounding {
     fn scaler(&self) -> Box<dyn telescope_core::media::Scaler> {
         unreachable!()
     }
-    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
-        Ok(Box::new(SoundingFeed(None)))
+    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+        Ok((Codec::H264, Box::new(SoundingFeed(None))))
     }
 }
 

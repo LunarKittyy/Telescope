@@ -50,7 +50,7 @@ function makePage() {
   };
 
   class FakeSocket {
-    constructor(url) { this.url = url; this.readyState = 0; this.sent = []; world.sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; this.readyState = 0; this.sent = []; world.sockets.push(this); }
     send(data) { this.sent.push(JSON.parse(data)); }
     close() { this.readyState = 3; }
     open() { this.readyState = 1; this.onopen(); }
@@ -140,13 +140,13 @@ function makePage() {
                                                                 getContext: () => ({ fillRect() {} }) }),
       body: { appendChild() {} },
     },
-    fetch: async (url) => {
-      world.fetched = url;
+    fetch: async (url, options) => {
+      world.fetched = { url, headers: options.headers };
       if (world.fetchFails) throw new TypeError("Load failed");
       return { status: world.fetchStatus || 400 };
     },
     WebSocket: FakeSocket, RTCPeerConnection: FakePeer, RTCRtpSender: FakeRtpSender,
-    MediaStream: class { constructor(tracks) { this.tracks = tracks; } },
+    MediaStream: class { constructor(tracks) { this.tracks = tracks; } }, AbortController,
     setTimeout: timer, clearTimeout: clear, setInterval: timer, clearInterval: clear,
   };
   sandbox.window = sandbox;
@@ -422,6 +422,44 @@ const scenarios = {
   },
 
   // Any other drop reconnects and offers again
+  async a_connect_or_offer_that_hangs_is_given_up() {
+    const page = makePage();
+    await page.click("start");
+    const hung = page.socket();  // the computer's address changed: this one never opens
+    page.runTimers();
+    assert.strictEqual(hung.readyState, 3);
+    page.runTimers();
+    assert.notStrictEqual(page.socket(), hung, "it connects again");
+
+    const socket = page.socket();
+    socket.open();
+    await page.flush();
+    assert.strictEqual(socket.of("offer").length, 1);
+    page.runTimers();  // no answer comes
+    assert.strictEqual(socket.readyState, 3);
+    page.runTimers();
+    assert.notStrictEqual(page.socket(), socket);
+
+    const good = await connectedPage();
+    good.runTimers();
+    assert.strictEqual(good.socket().readyState, 1, "an answered one is left alone");
+  },
+
+  async a_slow_answer_that_the_link_is_gone_still_stops_the_page() {
+    const page = await connectedPage();
+    const answer = deferred();
+    page.value("globalThis").fetch = () => answer.promise;
+    for (let n = 0; n < 4; n++) {
+      page.socket().closed(1006);
+      page.runTimers();
+    }
+    page.socket().closed(1006);  // the next try has been and gone before the answer comes
+    answer.resolve({ status: 403 });
+    await page.flush();
+    assert.match(page.element("status").textContent, /link doesn't work any more/);
+    assert.strictEqual(page.element("start").hidden, true);
+  },
+
   async a_dropped_socket_reconnects() {
     const page = await connectedPage();
     page.socket().closed(1006);
@@ -791,14 +829,43 @@ const scenarios = {
     assert.strictEqual(page.element("resume").hidden, true);
   },
 
-  // A page that can't reach the computer says why: a lost certificate, an old code, or a link that works
+  // A camera that didn't open again is named, also after a reconnect, until Resume or a new page view gets it back
+  async a_camera_that_did_not_reopen_is_not_called_streaming() {
+    const page = await connectedPage();
+    page.world.gumFails = "NotReadableError";
+    page.value("camera").end();
+    await page.flush();
+    const failed = () => {
+      assert.match(page.element("status").textContent, /Couldn't open the camera \(NotReadableError\)/);
+      assert.strictEqual(page.element("status").className, "err");
+      assert.strictEqual(page.element("resume").hidden, false);
+    };
+    failed();
+    page.socket().closed(1006);
+    page.runTimer(page.value("retryTimer"));
+    page.socket().open();
+    await page.flush();
+    page.socket().message({ type: "config", width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "Desk" });
+    page.socket().message({ type: "answer", sdp: "answer" });
+    await page.flush();
+    page.peer().state("connected");
+    failed();
+    page.world.gumFails = null;
+    await page.click("resume");
+    await page.flush();
+    assert.strictEqual(page.element("status").textContent, "Streaming as Desk");
+    assert.strictEqual(page.element("resume").hidden, true);
+    assert.strictEqual(videoSender(page.peer()).track, page.value("camera"));
+  },
+
+  // A page that can't reach the computer says why: it waits for Telescope, its link ended, or the link works
   async the_page_tells_a_lost_certificate_from_an_old_code() {
     const cases = [
-      [{ fetchFails: true }, /security certificate/],
-      [{ fetchStatus: 403 }, /code is old/],
-      [{ fetchStatus: 400 }, /video link keeps failing/],
+      [{ fetchFails: true }, /connects by itself.*security certificate/, "warn", true],
+      [{ fetchStatus: 403 }, /link doesn't work any more/, "err", false],
+      [{ fetchStatus: 400 }, /video link keeps failing/, "err", true],
     ];
-    for (const [world, said] of cases) {
+    for (const [world, said, kind, goesOn] of cases) {
       const page = await connectedPage();
       Object.assign(page.world, world);
       for (let i = 0; i < 4; i++) {
@@ -806,9 +873,14 @@ const scenarios = {
         if (i < 3) page.runTimer(page.value("retryTimer"));
       }
       await page.flush();
-      assert.ok(page.world.fetched.includes("token=token"), page.world.fetched);
+      // The secret is never in an address
+      assert.strictEqual(page.socket().url, "wss://computer:7481/ws");
+      assert.deepStrictEqual([...page.socket().protocols], ["telescope", "token"]);
+      assert.strictEqual(page.world.fetched.url, "/ws");
+      assert.strictEqual(page.world.fetched.headers.Authorization, "Bearer token");
       assert.match(page.element("status").textContent, said);
-      assert.strictEqual(page.element("status").className, "err");
+      assert.strictEqual(page.element("status").className, kind);
+      assert.strictEqual(page.value("running"), goesOn, "it retries for as long as its link can come to work");
     }
   },
 };

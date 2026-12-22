@@ -469,10 +469,10 @@ impl StreamSource for NetworkSource {
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
-            Ok(mut feed) => {
+            Ok((codec, mut feed)) => {
                 self.rate.remember(feed.as_ref());
                 feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
-                Ok((feed.codec(), feed))
+                Ok((codec, feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),

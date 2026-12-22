@@ -386,6 +386,9 @@ msgstr "通过 scrcpy 的安卓手机将从“添加来源”中移除，它的�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "其他应用已在使用此按键"
 
@@ -408,11 +411,18 @@ msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄
 msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "防闪烁"
@@ -563,6 +573,9 @@ msgstr "背景图片"
 msgid "Backlight compensation"
 msgstr "逆光补偿"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "均衡器切换次数"
 
@@ -656,6 +669,9 @@ msgstr "全身"
 msgid "Bokeh"
 msgstr "虚化"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "重点提升暗淡色彩，同时避免鲜艳色彩和肤色过度饱和。"
 
@@ -726,6 +742,13 @@ msgstr "浏览器相机"
 msgid "Browser camera isn't available"
 msgstr "浏览器相机不可用"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "浏览器麦克风"
 
@@ -734,10 +757,6 @@ msgstr "浏览器麦克风"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "浏览器警告连接不是私密连接？"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "浏览器，上次连接于 {date}"
 
 msgid "Bug reports"
 msgstr "问题报告"
@@ -1024,6 +1043,9 @@ msgstr "色度键容差"
 msgid "Cinema tools"
 msgstr "影视工具"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "清晰度"
 
@@ -1069,6 +1091,12 @@ msgstr "点击画面中的一个点。按 Esc 取消。"
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "在预览中点击某个人，自动构图就只跟随此人，而不会跟随画面中的其他人。"
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "在预览中点击要跟随的人。按 Esc 取消。"
@@ -1244,6 +1272,12 @@ msgstr "复制诊断信息可查看详情。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "复制用于问题报告的信息，不含配对令牌、地址或文件路径。"
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "复制地址，粘贴到应用里。"
 
@@ -1258,6 +1292,9 @@ msgstr "复制用于 AI 应用 MCP 设置的配置项。"
 
 msgid "Copy the last code to the clipboard again."
 msgstr "再次将上一个二维码内容复制到剪贴板。"
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "复制链接，在无法扫码的浏览器中打开。"
@@ -1433,6 +1470,10 @@ msgid_plural "Couldn't start {plugins}"
 msgstr[0] "无法启动 {plugins}"
 
 #, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start: {error}"
 msgstr "无法启动：{error}"
 
@@ -1573,6 +1614,9 @@ msgstr "解码"
 
 msgid "Decoding on the processor"
 msgstr "在处理器上解码"
+
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
 
 msgid "Decrease by"
 msgstr "减少"
@@ -2600,6 +2644,9 @@ msgstr "每次按键移动的档数"
 msgid "How much data per second reaches this computer."
 msgstr "每秒到达这台电脑的数据量。"
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "每次按键的更改幅度"
 
@@ -2674,6 +2721,9 @@ msgstr "色相 vs 色相"
 
 msgid "Hue vs sat"
 msgstr "色相 vs 饱和度"
+
+msgid "IP address"
+msgstr ""
 
 msgid "ISO"
 msgstr "ISO"
@@ -3099,6 +3149,9 @@ msgstr "辅助构图的参考线。"
 msgid "Link"
 msgstr "链接"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux 需要允许 Telescope 通过 USB 使用手机。只需输入一次密码。"
 
@@ -3255,8 +3308,8 @@ msgstr "MCP 服务器设置"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "开发者：<a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "生成新二维码。旧二维码将失效。"
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "生成新链接。旧链接将停止工作，使用旧链接的耳机会断开连接。"
@@ -3346,6 +3399,9 @@ msgstr "匹配"
 msgid "Match failed"
 msgstr "匹配失败"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "匹配电网频率以防止灯光闪烁或出现条纹。"
 
@@ -3360,6 +3416,9 @@ msgstr "最大增益"
 
 msgid "Max zoom"
 msgstr "最大缩放"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "麦克风最大增益与限制器。"
@@ -3968,6 +4027,9 @@ msgstr "需要一次性下载（约 {mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "需要一次性下载（约 {mb} MB）。在此之前将使用标准抠图。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "这台电脑的处理器只支持“高质量抠图”。"
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
@@ -4042,6 +4104,9 @@ msgstr "打开下载页面"
 msgid "Open folder"
 msgstr "打开文件夹"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "打开日志"
 
@@ -4062,6 +4127,9 @@ msgstr "在浏览器中重新打开 Telescope 页面。"
 
 msgid "Open the app on the phone first."
 msgstr "请先在手机上打开应用。"
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "打开布局编辑器。"
@@ -4099,6 +4167,9 @@ msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
 
+msgid "Other links"
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "勾勒画面中合焦部分的边缘。"
 
@@ -4132,6 +4203,9 @@ msgstr "配对"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "为无线调试配对手机"
+
+msgid "Pair it again with Add a source"
+msgstr "点击“添加来源”重新配对"
 
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
@@ -4273,6 +4347,9 @@ msgstr "手机相机：开"
 
 msgid "Phone mic"
 msgstr "手机麦克风"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "手机麦克风"
@@ -4766,6 +4843,9 @@ msgstr "在不降低帧率的情况下降噪。"
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "使用镜头内的光学防抖减少画面抖动。"
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "降低"
 
@@ -4805,6 +4885,10 @@ msgstr "移除"
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
 msgstr "要将“{name}”从你的来源中移除吗？之后可以在“添加来源”中重新添加。"
+
+#, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5183,9 +5267,6 @@ msgstr "扫描"
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "请用 Telescope 应用扫描它。手机自带的相机应用无法配对。"
 
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "使用要连接的设备扫描“浏览器相机”卡片上的二维码。"
-
 msgid "Scan the code to open the sign on another device"
 msgstr "扫描二维码在另一台设备上打开提示牌"
 
@@ -5253,8 +5334,8 @@ msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot 只加载带数字签名的内核模块，而 v4l2loopback 没有数字签名。网站上的指南里有给它签名的步骤。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -5330,6 +5411,9 @@ msgstr "将“曝光”设为“手动”后方可使用"
 
 msgid "Set Focus to Manual to use this"
 msgstr "将“对焦”设为“手动”后方可使用"
+
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
 
 msgid "Set White balance to Manual to use this"
 msgstr "将“白平衡”设为“手动”后方可使用"
@@ -5429,6 +5513,9 @@ msgstr "设置照片的快门速度。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "设置照片的快门速度。除非你在下方设置了 ISO，否则 ISO 由相机决定。快门打开时，视频会暂停。"
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "将尺寸和帧率恢复为默认值。"
@@ -6044,6 +6131,9 @@ msgstr "正在启动"
 msgid "Starting Telescope…"
 msgstr "正在启动 Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "正在启动手机相机..."
 
@@ -6432,6 +6522,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "标签页"
+
+msgid "Tailscale"
+msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。适用于野生动物，以及无人看管时出现的任何东西。"
@@ -7163,6 +7256,14 @@ msgstr "光线混合或带有色光。未更改白平衡。"
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"
 
@@ -7404,6 +7505,9 @@ msgstr "处理器"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "分辨率和 FPS 已经是最低了。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "如果相机设为自动，调整结果可能会发生漂移。"
@@ -7678,6 +7782,9 @@ msgstr "此桌面环境不支持向应用提供全局快捷键（{why}）。"
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "此桌面环境不支持向应用提供全局快捷键。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr "这台电脑的处理器不支持这项功能。"
+
 msgid "This file doesn't contain adb.exe."
 msgstr "此文件不包含 adb.exe。"
 
@@ -7916,17 +8023,29 @@ msgstr "请尝试“动态”或降低质量。"
 msgid "Try Light or lower quality."
 msgstr "请尝试“轻量”或降低质量。"
 
+msgid "Try a lower FPS."
+msgstr "请尝试降低 FPS。"
+
 msgid "Try a lower resolution or FPS."
 msgstr "请尝试降低分辨率或 FPS。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "请在“浏览器相机”卡片中降低分辨率或帧率。"
 
+msgid "Try a lower resolution."
+msgstr "请尝试降低分辨率。"
+
 msgid "Try again"
 msgstr "重试"
 
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "请尝试换用可选分辨率更低的宽高比。"
+
 msgid "Try lower quality."
 msgstr "请尝试降低质量。"
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "钨丝灯"
@@ -8394,8 +8513,8 @@ msgstr "等待应用向端口 {port} 发送 RTMP"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "等待应用向端口 {port} 发送 SRT"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "正在等待浏览器。扫描“浏览器相机”卡片上的二维码并点击“开始”。"
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "正在等待首帧…"
@@ -8739,6 +8858,9 @@ msgstr "根据四个角点推算纸张比例。"
 msgid "Working..."
 msgstr "正在处理..."
 
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "将设置写入 /etc/modprobe.d/ 和 /etc/modules-load.d/，以便重启后自动加载内核模块。"
 
@@ -8854,6 +8976,9 @@ msgstr "超出手机自身范围的缩放将在这台电脑上裁剪实现。"
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "对视野更广的手机放大画面（右侧大于 100%，左侧小于 100%），使两者显示相同的画面内容。"
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "缩放、平移、翻转、旋转和拉伸画面。"
@@ -9773,10 +9898,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "已连接 {n} 个"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -9920,6 +10041,10 @@ msgstr "{phone} 将在 {seconds} 秒后再次接受配对请求。"
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} 已拔出。请重新插上，然后再试一次。"
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "在网络上找不到 {phone}。请在 iPhone 上打开 LensLink。如果你重命名过 iPhone，请在此应用中重新添加它。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -10180,6 +10305,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "浏览器提示连接不是私密连接？"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "浏览器，上次连接于 {date}"
 
 #~ msgid "Build"
 #~ msgstr "构建"
@@ -10865,6 +10994,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG：每帧均为完整 JPEG。数据量是“轻量”的数倍，在快速运动画面中更清晰。"
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "生成新二维码。旧二维码将失效。"
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "生成新二维码；旧二维码将失效"
 
@@ -11393,6 +11525,9 @@ msgstr "∞"
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "一键保存和加载一组设置。"
 
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "使用要连接的设备扫描“浏览器相机”卡片上的二维码。"
+
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "用要连接的设备扫描“浏览器相机”卡片上的二维码。连接后会立即开始串流。"
 
@@ -11419,6 +11554,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 #~ msgid "Send H.264 as the caller, with no passphrase."
 #~ msgstr "以 caller 模式发送 H.264，不设置密码。"
@@ -12210,6 +12348,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "版本 {version} 已发布。<a href=\"{url}\">从其发布页面下载</a>并在此安装以替换此版本。"
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "正在等待浏览器。扫描“浏览器相机”卡片上的二维码并点击“开始”。"
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "等待你确认"
 
@@ -12586,6 +12727,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} 不是 TelescopePlugin 类。"
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "已连接 {n} 个"
 
 #, python-brace-format
 #~ msgid "{n} frames"

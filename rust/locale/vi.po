@@ -386,6 +386,9 @@ msgstr "Android qua scrcpy bị bỏ khỏi Thêm nguồn, và các điện tho�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Công cụ của Android để giao tiếp với điện thoại qua USB"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "Một ứng dụng khác đã sử dụng phím này"
 
@@ -408,11 +411,18 @@ msgstr "Một ứng dụng khác có thể đang dùng webcam. Hãy tắt webcam
 msgid "Another app on the phone is using the camera"
 msgstr "Một ứng dụng khác trên điện thoại đang sử dụng camera"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "Một chương trình khác đang chiếm card đồ họa."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "Chống nhấp nháy"
@@ -563,6 +573,9 @@ msgstr "Ảnh nền"
 msgid "Backlight compensation"
 msgstr "Bù ngược sáng"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "Lần bộ cân bằng chuyển"
 
@@ -656,6 +669,9 @@ msgstr "Toàn thân"
 msgid "Bokeh"
 msgstr "Xóa phông"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Tăng các màu nhạt nhiều hơn so với màu đậm và tông màu da."
 
@@ -726,6 +742,13 @@ msgstr "Camera trình duyệt"
 msgid "Browser camera isn't available"
 msgstr "Camera trình duyệt không khả dụng"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "Mic trình duyệt"
 
@@ -734,10 +757,6 @@ msgstr "Micrô trình duyệt"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "Trình duyệt cảnh báo kết nối không riêng tư?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "Trình duyệt, kết nối lần cuối {date}"
 
 msgid "Bug reports"
 msgstr "Báo cáo lỗi"
@@ -1024,6 +1043,9 @@ msgstr "Dung sai Chroma key"
 msgid "Cinema tools"
 msgstr "Công cụ điện ảnh"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Độ rõ"
 
@@ -1069,6 +1091,12 @@ msgstr "Nhấp vào một điểm trên ảnh. Nhấn Esc để hủy."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "Nhấp vào một người trên bản xem trước, khi đó Căn khung tự động chỉ theo dõi người đó, không theo dõi những người khác trong khung hình."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Nhấp vào người cần theo dõi trên bản xem trước. Nhấn Esc để hủy."
@@ -1244,6 +1272,12 @@ msgstr "Sao chép chẩn đoán có thông tin chi tiết."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Sao chép thông tin cho báo cáo lỗi mà không kèm mã ghép nối, địa chỉ hay đường dẫn tệp."
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "Sao chép địa chỉ để dán vào ứng dụng."
 
@@ -1258,6 +1292,9 @@ msgstr "Sao chép mục cấu hình cho cài đặt MCP của ứng dụng AI."
 
 msgid "Copy the last code to the clipboard again."
 msgstr "Sao chép lại mã gần nhất vào bộ nhớ tạm."
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "Sao chép liên kết để mở trong trình duyệt không thể quét mã."
@@ -1433,6 +1470,10 @@ msgid_plural "Couldn't start {plugins}"
 msgstr[0] "Không thể khởi động {plugins}"
 
 #, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start: {error}"
 msgstr "Không thể bắt đầu: {error}"
 
@@ -1573,6 +1614,9 @@ msgstr "Giải mã"
 
 msgid "Decoding on the processor"
 msgstr "Giải mã bằng bộ xử lý"
+
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
 
 msgid "Decrease by"
 msgstr "Giảm bớt"
@@ -2600,6 +2644,9 @@ msgstr "Số bước sáng cho mỗi lần nhấn"
 msgid "How much data per second reaches this computer."
 msgstr "Lượng dữ liệu mỗi giây truyền tới máy tính này."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "Mức thay đổi cho mỗi lần nhấn"
 
@@ -2674,6 +2721,9 @@ msgstr "Hue theo hue"
 
 msgid "Hue vs sat"
 msgstr "Hue theo sat"
+
+msgid "IP address"
+msgstr ""
 
 msgid "ISO"
 msgstr "ISO"
@@ -3099,6 +3149,9 @@ msgstr "Các đường kẻ giúp căn khung hình."
 msgid "Link"
 msgstr "Liên kết"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux phải cho phép Telescope dùng điện thoại qua USB. Sẽ hỏi mật khẩu một lần."
 
@@ -3255,8 +3308,8 @@ msgstr "Cài đặt máy chủ MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Được phát triển bởi <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "Tạo mã mới. Mã cũ sẽ ngừng hoạt động."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "Tạo liên kết mới. Liên kết cũ sẽ ngừng hoạt động và các tai nghe đang dùng liên kết đó sẽ bị ngắt kết nối."
@@ -3346,6 +3399,9 @@ msgstr "Khớp"
 msgid "Match failed"
 msgstr "Khớp thất bại"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Khớp với tần số điện lưới của bạn để ngăn đèn nhấp nháy hoặc bị sọc."
 
@@ -3360,6 +3416,9 @@ msgstr "Độ khuếch đại tối đa"
 
 msgid "Max zoom"
 msgstr "Thu phóng tối đa"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Độ khuếch đại tối đa của micrô và bộ giới hạn."
@@ -3968,6 +4027,9 @@ msgstr "Cần tải về một lần (khoảng {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Cần tải về một lần (khoảng {mb} MB). Cho đến lúc đó, bản tách nền thông thường sẽ được dùng."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Trên bộ xử lý của máy tính này, chỉ Tách nền chất lượng cao là dùng được."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Chỉ điện thoại mới có thể tắt camera và tiếp tục truyền phát mic."
 
@@ -4042,6 +4104,9 @@ msgstr "Mở trang tải về"
 msgid "Open folder"
 msgstr "Mở thư mục"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "Mở nhật ký"
 
@@ -4062,6 +4127,9 @@ msgstr "Mở lại trang Telescope trong trình duyệt."
 
 msgid "Open the app on the phone first."
 msgstr "Trước tiên hãy mở ứng dụng trên điện thoại."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "Mở trình chỉnh sửa bố cục."
@@ -4099,6 +4167,9 @@ msgstr "Hoặc cắm điện thoại qua USB. Cần bật gỡ lỗi USB."
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
 
+msgid "Other links"
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Viền nổi các vùng đang nét trong ảnh."
 
@@ -4132,6 +4203,9 @@ msgstr "Ghép nối"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Ghép nối điện thoại để dùng Gỡ lỗi qua Wi-Fi"
+
+msgid "Pair it again with Add a source"
+msgstr "Ghép nối lại bằng Thêm nguồn"
 
 msgid "Pair over Wi-Fi"
 msgstr "Ghép nối qua Wi-Fi"
@@ -4273,6 +4347,9 @@ msgstr "Camera điện thoại: bật"
 
 msgid "Phone mic"
 msgstr "Mic điện thoại"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "Micrô điện thoại"
@@ -4766,6 +4843,9 @@ msgstr "Giảm nhiễu mà không làm giảm tốc độ khung hình."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Giảm rung lắc bằng tính năng chống rung quang học trong ống kính."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Giảm"
 
@@ -4805,6 +4885,10 @@ msgstr "Gỡ bỏ"
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
 msgstr "Gỡ bỏ \"{name}\" khỏi nguồn của bạn? Bạn có thể thêm lại từ Thêm nguồn."
+
+#, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5183,9 +5267,6 @@ msgstr "Quét"
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Quét mã bằng ứng dụng Telescope. Ứng dụng camera của điện thoại không thể ghép nối."
 
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "Quét mã trên thẻ Camera trình duyệt bằng thiết bị cần dùng."
-
 msgid "Scan the code to open the sign on another device"
 msgstr "Quét mã để mở biển báo trên một thiết bị khác"
 
@@ -5253,8 +5334,8 @@ msgstr "Secure Boot chưa tin khóa dùng để ký v4l2loopback. Hãy đăng k�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot chưa tin khóa mà v4l2loopback được ký bằng. Chạy lệnh này, chọn mật khẩu, khởi động lại rồi chọn Enroll MOK trên màn hình xanh."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot chỉ tải mô-đun đã ký, còn v4l2loopback chưa được ký. Bật ký mô-đun cho DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot chỉ nạp mô-đun nhân đã ký số, còn v4l2loopback này thì không. Trang hướng dẫn có các bước để ký số cho mô-đun này."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -5330,6 +5411,9 @@ msgstr "Đặt Độ phơi sáng thành Thủ công để dùng mục này"
 
 msgid "Set Focus to Manual to use this"
 msgstr "Đặt Lấy nét thành Thủ công để dùng mục này"
+
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
 
 msgid "Set White balance to Manual to use this"
 msgstr "Đặt Cân bằng trắng thành Thủ công để dùng mục này"
@@ -5429,6 +5513,9 @@ msgstr "Đặt tốc độ màn trập cho ảnh."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Đặt tốc độ màn trập cho ảnh. ISO do camera quyết định trừ khi bạn đặt bên dưới. Video tạm dừng trong khi màn trập đang mở."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Đặt lại kích thước và tốc độ khung hình về mặc định."
@@ -6044,6 +6131,9 @@ msgstr "Đang bắt đầu"
 msgid "Starting Telescope…"
 msgstr "Đang khởi động Telescope…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "Đang khởi động camera điện thoại..."
 
@@ -6432,6 +6522,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "Thẻ"
+
+msgid "Tailscale"
+msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Chụp một loạt ảnh khi có gì đó di chuyển trong các vùng bạn vẽ, dành cho động vật hoang dã và bất cứ thứ gì xuất hiện khi không ai để ý."
@@ -7163,6 +7256,14 @@ msgstr "Ánh sáng bị pha trộn hoặc có màu. Cân bằng trắng đã kh�
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Điện thoại đã có ứng dụng Telescope mới hơn."
 
@@ -7404,6 +7505,9 @@ msgstr "Bộ xử lý"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Bộ xử lý đang giải mã trong một lúc vì card đồ họa quá chậm. Sau đó card sẽ được xử lý tiếp."
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Độ phân giải và FPS đã ở mức thấp nhất."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Kết quả có thể bị sai lệch khi camera được đặt ở chế độ tự động."
@@ -7678,6 +7782,9 @@ msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt toàn cục cho ứng dụng."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Tính năng này không hoạt động trên bộ xử lý của máy tính này."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Tệp này không chứa adb.exe."
 
@@ -7916,17 +8023,29 @@ msgstr "Thử định dạng Linh hoạt hoặc chất lượng thấp hơn."
 msgid "Try Light or lower quality."
 msgstr "Thử định dạng Nhẹ hoặc chất lượng thấp hơn."
 
+msgid "Try a lower FPS."
+msgstr "Thử giảm FPS."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Thử giảm độ phân giải hoặc FPS."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Hãy thử độ phân giải hoặc tốc độ khung hình thấp hơn trên thẻ Camera trình duyệt."
 
+msgid "Try a lower resolution."
+msgstr "Thử giảm độ phân giải."
+
 msgid "Try again"
 msgstr "Thử lại"
 
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Thử chọn tỷ lệ khung hình khác có độ phân giải thấp hơn."
+
 msgid "Try lower quality."
 msgstr "Thử chất lượng thấp hơn."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "Đèn sợi đốt"
@@ -8394,8 +8513,8 @@ msgstr "Đang chờ ứng dụng gửi RTMP tới cổng {port}"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "Đang chờ ứng dụng gửi SRT tới cổng {port}"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "Đang chờ trình duyệt. Quét mã trên thẻ Camera trình duyệt và nhấn Bắt đầu."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "Đang chờ khung hình đầu tiên…"
@@ -8739,6 +8858,9 @@ msgstr "Tính hình dạng từ các góc."
 msgid "Working..."
 msgstr "Đang xử lý..."
 
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Ghi cài đặt vào /etc/modprobe.d/ và /etc/modules-load.d/ để mô-đun nhân tự nạp sau khi khởi động lại."
 
@@ -8854,6 +8976,9 @@ msgstr "Mức thu phóng vượt quá phạm vi của điện thoại sẽ đư�
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Phóng to trên điện thoại có góc nhìn rộng hơn (bên phải trên 100 %, bên trái dưới mức đó) để cả hai hiển thị cùng một nội dung."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Thu phóng, lia, lật, xoay và kéo giãn ảnh."
@@ -9773,10 +9898,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n} đã kết nối"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -9920,6 +10041,10 @@ msgstr "{phone} sẽ nhận yêu cầu mới sau {seconds} giây."
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} đã được rút ra. Cắm lại rồi thử lại."
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "Không tìm thấy {phone} trên mạng. Mở LensLink trên iPhone đó. Nếu bạn đã đổi tên iPhone, hãy thêm lại iPhone đó vào Telescope."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -10180,6 +10305,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "Trình duyệt báo kết nối không riêng tư?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "Trình duyệt, kết nối lần cuối {date}"
 
 #~ msgid "Build"
 #~ msgstr "Biên dịch"
@@ -10865,6 +10994,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: mỗi khung hình là một ảnh JPEG đầy đủ. Tốn dữ liệu gấp nhiều lần định dạng Nhẹ, sắc nét hơn khi chuyển động nhanh."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "Tạo mã mới. Mã cũ sẽ ngừng hoạt động."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "Tạo mã mới; mã cũ sẽ ngừng hoạt động"
 
@@ -11393,6 +11525,9 @@ msgstr "∞"
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "Lưu và tải các nhóm cài đặt chỉ bằng một lần nhấp."
 
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "Quét mã trên thẻ Camera trình duyệt bằng thiết bị cần dùng."
+
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Dùng thiết bị cần kết nối để quét mã trên thẻ Camera trình duyệt. Thiết bị sẽ bắt đầu truyền phát ngay khi kết nối."
 
@@ -11419,6 +11554,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot chỉ nạp mô-đun đã ký, mà v4l2loopback này chưa được ký. Bật ký mô-đun cho DKMS, xem Secure Boot trong tài liệu."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot chỉ tải mô-đun đã ký, còn v4l2loopback chưa được ký. Bật ký mô-đun cho DKMS."
 
 #~ msgid "Send H.264 as the caller, with no passphrase."
 #~ msgstr "Gửi H.264 ở chế độ caller, không có cụm mật khẩu."
@@ -12210,6 +12348,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Đã có phiên bản {version}. <a href=\"{url}\">Tải về từ trang phát hành</a> và cài đặt tại đây để thay thế phiên bản này."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "Đang chờ trình duyệt. Quét mã trên thẻ Camera trình duyệt và nhấn Bắt đầu."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "Đang chờ bạn xác nhận"
 
@@ -12586,6 +12727,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} không phải là một lớp TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n} đã kết nối"
 
 #, python-brace-format
 #~ msgid "{n} frames"

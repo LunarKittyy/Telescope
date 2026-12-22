@@ -27,7 +27,7 @@ pub const KEPT: &[(&str, Keep)] = &[
     ("notes", Keep::Only(&["sets", "current"])),
     ("composite", Keep::Only(&["layouts"])),
     ("mcp", Keep::Only(&["journal"])),
-    ("browser_camera", Keep::Only(&["known", "address"])),
+    ("browser_camera", Keep::Only(&["cameras", "known", "address"])),
     ("on_air", Keep::Only(&["token", "address", "webhook_url"])),
     ("name_tag", Keep::Only(&["name", "pronouns", "second"])),
     ("colour_grading", Keep::Only(&["lut", "lut_strength"])),

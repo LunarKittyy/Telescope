@@ -522,7 +522,7 @@ pub struct Unit {
 pub struct Converter {
     config: Config,
     synced: bool,
-    /// No picture since decoding started that is shown after the one it started at.
+    /// Decoding started at the last key picture and nothing shown after it came yet, so ones that need what was before it can't be read (H.265).
     fresh: bool,
     /// The sender has pictures that are sent after a key picture and need the ones before it (H.265's open GOP).
     open_gop: bool,
@@ -572,13 +572,13 @@ impl Converter {
             // What the decoder gets is checked as a whole
             holds = check(standard, &data)?;
         }
-        if holds.starts_decoding && !self.synced {
-            (self.synced, self.fresh) = (true, true);
-        }
+        let starts = holds.starts_decoding && !self.synced;
+        self.synced |= starts;
         if !self.synced {
             return Ok(None);
         }
         if standard == Standard::H265 {
+            self.fresh |= starts;
             match holds.picture {
                 Some(h265::RASL_N | h265::RASL_R) => {
                     self.open_gop = true;
@@ -586,7 +586,7 @@ impl Converter {
                         return Ok(None);
                     }
                 }
-                Some(0..=5) => self.fresh = false,
+                Some(kind) if !starts && (kind <= 5 || standard.is_key(kind)) => self.fresh = false,
                 _ => {}
             }
         }

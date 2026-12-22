@@ -164,8 +164,7 @@ pub(crate) struct Stream {
     first: OnceLock<Instant>,
     slots: Mutex<Vec<Slot>>,
     fence: Mutex<Option<Arc<Fence>>>,
-    /// Whether the log already says this stream shares pictures on the card.
-    announced: AtomicBool,
+    pub(crate) path: crate::transfers::PathNote,
     #[cfg(test)]
     forced: Mutex<Option<&'static str>>,
     /// How often a shared texture was opened on the pipeline's device.
@@ -182,14 +181,14 @@ impl Stream {
         if !self.disabled.swap(true, Ordering::AcqRel) {
             #[cfg(test)]
             eprintln!("sharing disabled: {why}");
-            log::warn!("D3D11 surface sharing failed ({why}); copying decoded pictures through RAM for the rest of this stream");
+            self.path.say(&format!("are copied through memory ({why})"));
         }
     }
 
     /// Sharing is off for this stream for a known reason, not a failure: the pictures go through memory, said once at info level.
     fn decline(&self, why: &str) {
         if !self.disabled.swap(true, Ordering::AcqRel) {
-            log::info!("D3D11 surface sharing is off ({why}); copying decoded pictures through RAM");
+            self.path.say(&format!("are copied through memory ({why})"));
         }
     }
 
@@ -313,7 +312,7 @@ impl Surface {
         self.stream.attempt(|| {
             let backend = device.adapter_info().backend;
             // Vulkan imports of D3D11 NV12 textures stay off: opening the texture again or taking it from UNDEFINED loses the device on the NVIDIA drivers tried (a 2019 and a 2025 one),
-            // and without those the chroma plane reads wrong (docs/roadmap/next.md)
+            // and without those the chroma plane reads wrong (docs/roadmap/future.md)
             if backend == wgpu::Backend::Vulkan && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
                 self.stream.decline("sharing with Vulkan isn't switched on yet");
                 return Err("sharing with Vulkan isn't switched on yet".into());
@@ -361,9 +360,7 @@ impl Surface {
                     texture
                 }
             };
-            if !self.stream.announced.swap(true, Ordering::Relaxed) {
-                log::info!("D3D11 surface sharing is on ({backend:?}); decoded pictures stay on the card");
-            }
+            self.stream.path.say("stay on the card");
             Ok(Some(Imported { texture, backend, wait, _slot: guard }))
         })
     }

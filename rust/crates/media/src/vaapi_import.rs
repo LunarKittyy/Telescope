@@ -49,6 +49,7 @@ impl Capabilities {
 #[derive(Default)]
 pub(crate) struct Stream {
     disabled: AtomicBool,
+    pub(crate) path: crate::transfers::PathNote,
     live: AtomicUsize,
     download: Mutex<Option<crate::ffmpeg::Codec>>,
     #[cfg(test)]
@@ -62,13 +63,17 @@ impl Stream {
 
     pub(crate) fn disable(&self, why: &str) {
         if !self.disabled.swap(true, Ordering::AcqRel) {
-            log::warn!("VA-API surface import failed ({why}); copying decoded pictures through RAM for the rest of this stream");
+            self.path.say(&format!("are copied through memory ({why})"));
         }
     }
 
     fn attempt<T>(&self, work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         if !self.enabled() {
             return Err("surface import is disabled for this stream".into());
+        }
+        if std::env::var_os("TELESCOPE_NO_SURFACE_IMPORT").is_some() {
+            self.disable("turned off with an environment variable");
+            return Err("turned off with an environment variable".into());
         }
         #[cfg(test)]
         if let Some(why) = *self.forced.lock().unwrap() {
@@ -166,7 +171,7 @@ impl Surface {
                 // AV_HWFRAME_MAP_READ makes FFmpeg call vaSyncSurface before exporting separate DRM layers.
                 let result = ff::av_hwframe_map(mapped.0, source.0, ff::AV_HWFRAME_MAP_READ as i32 | ff::AV_HWFRAME_MAP_DIRECT as i32);
                 if result < 0 || (*mapped.0).data[0].is_null() {
-                    return Err(format!("couldn't map the VA-API surface to DRM_PRIME ({result})"));
+                    return Err(format!("couldn't map the VA-API surface to DRM_PRIME: {}", crate::ffmpeg::err_text(result)));
                 }
                 mapped
             };
@@ -210,6 +215,7 @@ impl Surface {
                 // SAFETY: the image belongs to this device and matches desc; external DMA-BUF contents use GENERAL, acquired before sampling.
                 unsafe { device.create_texture_from_hal::<Vulkan>(texture, &desc, wgpu::TextureUses::RESOURCE | wgpu::TextureUses::COPY_SRC) }
             }).collect();
+            self.stream.path.say("stay on the card");
             Ok(textures.try_into().unwrap_or_else(|_| unreachable!()))
         })
     }
@@ -492,6 +498,7 @@ mod tests {
                 let imported_pixels = gpu.land(&mut imported).unwrap();
                 gpu.put_down(imported);
                 assert!(surface.ram.get().is_none(), "import used the transfer path");
+                assert_eq!(surface.stream.path.said(), "stay on the card");
                 let transfer = frame.materialise();
                 assert_eq!(frame.materialise().data, transfer.data, "the RAM landing is cached");
                 let mut uploaded = gpu.lift_with(&transfer, true).unwrap();
@@ -500,6 +507,36 @@ mod tests {
                 let worst = imported_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
                 assert_eq!(worst, 0, "{standard:?} {matrix}/{range}: imported and transferred pixels differ by {worst} levels");
             }
+        }
+    }
+
+    #[test]
+    fn a_stream_that_changes_size_and_matrix_gives_the_copied_pictures_at_sizes_off_the_16_grid() {
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
+        for standard in [Standard::H264, Standard::H265] {
+            let Ok(mut codec) = Codec::video(standard, Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+            codec.surfaces(true);
+            let mut compared = 0;
+            for (w, h, matrix) in [(1920, 1080, "bt709"), (1080, 1920, "smpte170m"), (854, 480, "bt709"), (1278, 718, "smpte170m"), (642, 362, "bt709"), (1920, 1080, "smpte170m")] {
+                let Some(packets) = testenc::hd(standard, 3, w, h, matrix) else { return eprintln!("no {standard:?} encoder; skipped") };
+                for (i, packet) in packets.iter().enumerate() {
+                    let Some(frame) = decode_surface(&mut codec, std::slice::from_ref(packet)) else { continue };
+                    assert_eq!((frame.width, frame.height), (w, h));
+                    let land = |frame: &Frame| {
+                        let mut held = gpu.lift_with(frame, true).unwrap();
+                        let imported = held.was_imported();
+                        let pixels = gpu.land(&mut held).unwrap();
+                        gpu.put_down(held);
+                        (imported, pixels)
+                    };
+                    let (imported, on_card) = land(&frame);
+                    assert!(imported, "{standard:?} {w}x{h} {matrix} picture {i} went through memory");
+                    let (_, copied) = land(&frame.materialise());
+                    assert!(on_card.data == copied.data, "{standard:?} {w}x{h} {matrix} picture {i} differs from the copied one");
+                    compared += 1;
+                }
+            }
+            assert_eq!(compared, 6 * 3, "{standard:?}");
         }
     }
 
@@ -651,6 +688,7 @@ mod tests {
         // the encoder gets greys in limited range, so luma 70 is 76 and 180 is 171
         assert!(out.data[0].abs_diff(76) <= 3, "fallback lost the original pixels");
         assert!(!surface.stream.enabled());
+        assert_eq!(surface.stream.path.said(), "are copied through memory (forced modifier refusal)");
         let next = decode_surface(&mut codec, &packets[1..]).expect("another frame");
         assert!(next.surface().is_none(), "the decoder kept offering surfaces after fallback");
         assert!(next.data[0].abs_diff(171) <= 3);

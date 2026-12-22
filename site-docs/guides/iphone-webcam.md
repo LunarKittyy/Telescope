@@ -45,7 +45,11 @@ Try LensLink first. Somebody else makes the app and Telescope's support for it i
 3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if prompted, then press **Add** under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
-Pick the lens, zoom and exposure in LensLink. Telescope can't change those from the computer yet.
+LensLink has its own controls for the lens, zoom and exposure.
+
+{% <upcoming version="5.5.0"> %}
+You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink).
+{% </upcoming> %}
 
 {% <trouble> %}
 The iPhone isn't in the list
@@ -99,6 +103,10 @@ Tap **Start** on the page and let it use the camera and microphone. Telescope st
 {{ <shot src="steps/browser-page.webp" alt="The page in the phone's browser, with a short note and a Start button at the bottom" /> }}
 
 Leave the page open with the screen on. Switching apps or locking the phone pauses the camera. The page then shows that capture is paused, with a **Resume** button. Open the page again and tap it. If the picture keeps stopping, turn off Low Power Mode and set Auto-Lock to a longer time in the iPhone's Settings. [The browser camera doesn't work](@/troubleshooting/browser-camera.md#locked) has the steps.
+
+{% <upcoming version="5.5.0"> %}
+**Bookmark it.** Each camera has its own link, which works after Telescope restarts. On the card press **Copy**{{ <button_icon name="copy" /> }} next to **Link**, send it to the iPhone, open it and bookmark it. Safari may show the certificate warning once more, since this can be a different address from the one in the code. Anyone who has the link can send video to your computer.
+{% </upcoming> %}
 
 ### What you can do from the page {#page}
 

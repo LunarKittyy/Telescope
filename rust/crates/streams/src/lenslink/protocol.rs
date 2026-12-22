@@ -72,7 +72,8 @@ impl Header {
 }
 
 pub(super) enum Message {
-    Hello { standby: bool },
+    /// `name` is the phone's own, the one it announces itself by. `armed`: it takes start_stream while it's in standby.
+    Hello { standby: bool, armed: bool, name: String },
     /// `usable` is whether the picture is H.264 in standard colour, which is all this source shows.
     Config { usable: bool, fps: Option<f64> },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
@@ -127,7 +128,9 @@ fn hello(value: &Value) -> Result<Message, String> {
         None => false,
         Some(value) => value.as_bool().ok_or("invalid HELLO standby value")?,
     };
-    Ok(Message::Hello { standby })
+    // Apps from before arming always took it
+    let armed = value.get("armed") != Some(&Value::Bool(false));
+    Ok(Message::Hello { standby, armed, name: telescope_core::names::clean_name(value["name"].as_str().unwrap_or_default()) })
 }
 
 fn config(value: &Value) -> Result<Message, String> {
@@ -141,6 +144,23 @@ fn config(value: &Value) -> Result<Message, String> {
         return Err(format!("invalid VIDEO_CONFIG dimensions {width}x{height}"));
     }
     Ok(Message::Config { usable, fps: value["fps"].as_f64() })
+}
+
+/// The open error for another phone at the address of the one that was added.
+pub(super) const OTHER_PHONE: &str = "another phone answered at the last known address";
+
+/// A name without the number Bonjour adds when it's taken ("iPhone (2)").
+fn unnumbered(name: &str) -> &str {
+    name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).filter(|(_, n)| n.parse::<u32>().is_ok()).map_or(name, |(base, _)| base)
+}
+
+/// Whether the phone that calls itself `name` is another one than was added as `announced`. A device type or no name tells nothing.
+pub(super) fn other_phone(announced: &str, name: &str) -> bool {
+    if matches!(unnumbered(name), "" | "iPhone" | "iPad" | "iPod touch") {
+        return false;
+    }
+    // Bonjour cuts a name after 63 bytes
+    ![announced, unnumbered(announced)].into_iter().any(|a| a == name || a.len() > 50 && name.starts_with(a))
 }
 
 /// The open error for a codec or colour mode that isn't H.264 SDR.
@@ -176,8 +196,4 @@ pub(super) fn control_packet(command: &Value) -> Vec<u8> {
     bytes.extend_from_slice(&u32::try_from(payload.len()).unwrap_or(0).to_be_bytes());
     bytes.extend_from_slice(&payload);
     bytes
-}
-
-pub(super) fn send(socket: &mut DeadlineSocket, command: &Value) -> Result<(), String> {
-    socket.write_all(&control_packet(command), Instant::now() + PACKET_TIME).map_err(|error| format!("sending a command failed: {error}"))
 }

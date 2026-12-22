@@ -395,3 +395,16 @@ fn the_pseudo_language_can_be_picked_to_try_a_layout() {
     assert_eq!(i18n::english(&i18n::tr("Start streaming")), "Start streaming");
     assert!(!i18n::available().iter().any(|l| l == i18n::PSEUDO_LANGUAGE)); // not in the Language list
 }
+
+#[test]
+fn a_shown_text_leads_back_to_its_english() {
+    let po = "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Add\"\nmsgstr \"Hinzufügen\"\n\n\
+              msgid \"Add it\"\nmsgstr \"Hinzufügen\"\n\nmsgid \"Protocol: {name}\"\nmsgstr \"Protokoll: {name}\"\n\n\
+              msgid \"{what} from {where}\"\nmsgstr \"{what} aus {where}\"\n\nmsgid \"{a}, {b}\"\nmsgstr \"{a}, {b}\"\n";
+    let german = telescope_core::i18n::Catalog::from_po(po.as_bytes()).unwrap();
+    assert_eq!(german.english_texts("Hinzufügen"), ["Add", "Add it"]);
+    assert_eq!(german.english_texts("Protokoll: SRT"), ["Protocol: SRT"]);
+    assert_eq!(german.english_texts("Hinzufügen aus Pixel 8"), ["Add from Pixel 8"]);
+    // Nothing of its own to tell it by
+    assert!(german.english_texts("Studio, Pixel 8").is_empty());
+}

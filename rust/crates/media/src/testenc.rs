@@ -236,11 +236,11 @@ pub fn h264_noisy(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>
 
 /// H.264 saying it is BT.709 in the limited range, as an HD phone stream does, of noisy colours that change every frame, framed as h264() is.
 pub fn h264_hd(count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
-    hd(Standard::H264, count, w, h)
+    hd(Standard::H264, count, w, h, "bt709")
 }
 
-/// h264_hd() in either standard.
-pub fn hd(standard: Standard, count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+/// h264_hd() in either standard, saying it's in this matrix.
+pub fn hd(standard: Standard, count: usize, w: u32, h: u32, matrix: &str) -> Option<Vec<Vec<u8>>> {
     let plane = |i: usize, plane: usize, pw: usize, ph: usize| -> Vec<u8> {
         let i = i as u32;
         let base = [40 + i * 7 % 150, 80 + i * 5 % 90, 170 - i * 3 % 90][plane];
@@ -251,7 +251,7 @@ pub fn hd(standard: Standard, count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8
         }).collect()
     };
     let (name, opts) = low_delay(standard);
-    let packets = encode_with(name, count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", "bt709"), ("color_range", "tv")]].concat(), &plane)?;
+    let packets = encode_with(name, count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", matrix), ("color_range", "tv")]].concat(), &plane)?;
     Some(ended(standard, packets))
 }
 

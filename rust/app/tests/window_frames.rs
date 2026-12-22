@@ -1,5 +1,5 @@
 // The window's steps run on real frames.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use std::sync::Arc;

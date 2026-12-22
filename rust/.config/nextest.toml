@@ -17,11 +17,11 @@ pairing-port = { max-threads = 1 }
 spout-list = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "binary(commands)"
+filter = "package(telescope-app) & test(/^commands::/)"
 test-group = "real-starts"
 
 [[profile.default.overrides]]
-filter = "binary(integration)"
+filter = "package(telescope-app) & test(/^integration::/)"
 test-group = "pairing-port"
 
 [[profile.default.overrides]]
@@ -40,7 +40,7 @@ threads-required = "num-cpus"
 
 # The slowest tests (a minute or more each on a CI runner) start first, so a run doesn't end on one of them alone
 [[profile.default.overrides]]
-filter = "binary(appearance_render) | binary(plugin_removal) | binary(view_hand_over) | binary(specimen)"
+filter = "binary(all) & test(/^(appearance_render|plugin_removal|view_hand_over|specimen)::/)"
 priority = 50
 
 # What CI runs: the same, plus how long each test took

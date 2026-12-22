@@ -152,6 +152,10 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 
 Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera**, and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Each device that joins gets its own virtual camera.
 
+{% <upcoming version="5.5.0"> %}
+A second device that scans the same code takes over that camera. For another friend, pick **Browser camera** under the plus button again to get them a separate one. Press **New link** on the card when the evening's over, as their link works until then.
+{% </upcoming> %}
+
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 
 With the MCP server, an AI app can look at Telescope and change its settings. Describe the look you want and it sets it up.

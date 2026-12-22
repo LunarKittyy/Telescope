@@ -34,10 +34,6 @@ pub fn neutral_hue() -> Vec<(f64, f64)> {
     (0..6).map(|i| (i as f64 / 6.0, 0.5)).collect()
 }
 
-pub fn wheel_index(name: &str) -> usize {
-    WHEELS.iter().position(|w| *w == name).unwrap_or(0)
-}
-
 /// RGB change of a wheel's puck at (x, y) in the unit circle, x towards blue and y towards red as on a vectorscope (Rec. 709 Cb
 /// and Cr at half scale). It adds up to no change in brightness.
 pub fn wheel_shift(x: f64, y: f64) -> [f32; 3] {

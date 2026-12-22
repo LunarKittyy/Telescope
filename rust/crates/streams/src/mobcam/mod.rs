@@ -263,9 +263,9 @@ impl StreamSource for MobcamSource {
             problem = tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.");
         }
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
-        let opened = opened?;
-        self.rate.remember(&opened);
-        Ok((opened.codec(), Box::new(opened)))
+        let (codec, feed) = opened?;
+        self.rate.remember(&feed);
+        Ok((codec, Box::new(feed)))
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {

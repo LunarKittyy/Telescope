@@ -516,8 +516,8 @@ impl HostShell for FakeHost {
         self.window_toggles += 1;
         self.window_toggles % 2 == 1
     }
-    fn quit_app(&mut self) {
-        self.note("quit_app");
+    fn quit_app(&mut self, reason: &str) {
+        self.note(format!("quit_app {reason}"));
     }
     fn restart_app(&mut self) -> bool {
         self.note("restart_app");

@@ -56,6 +56,9 @@ pub struct SourceKindOffer {
     /// A source its plugin offers already, picked as soon as this kind is; "" for a kind with a step.
     #[serde(default)]
     pub source: String,
+    /// Picked with no source named, its plugin makes one and announces it (it hears SourceKindStepOpened): there's no step to show.
+    #[serde(default)]
+    pub instant: bool,
     /// An icon's name (Icons.named).
     pub icon: String,
     /// One short line on getting the other end ready, on the kind's step.
@@ -197,6 +200,9 @@ events! {
     "meter_point_picked" => MeterPointPicked { x: f32, y: f32 },
     /// The same point, 0..1 in the phone's own frame (transforms undone); camera control sends it.
     "meter_point" => MeterPoint { x: f32, y: f32 },
+    /// A spot picked on the preview, as shown, to set the white balance from; the host answers with WbPoint in the phone's frame.
+    "wb_point_picked" => WbPointPicked { x: f32, y: f32 },
+    "wb_point" => WbPoint { x: f32, y: f32 },
     /// Whether the current lens can meter on a point; said right after focus_point_available.
     "meter_point_available" => MeterPointAvailable { available: bool },
     /// A focus mode was picked by hand on the Camera card: "auto", "point" or "manual".

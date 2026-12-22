@@ -351,8 +351,8 @@ impl HostShell for Ctx<'_> {
         // As Window::toggle_window decides: a window on screen and in front goes away, anything else comes up
         !(self.state.shown == Some(true) && self.state.window_active)
     }
-    fn quit_app(&mut self) {
-        self.state.effects.push(Effect::Quit);
+    fn quit_app(&mut self, reason: &str) {
+        self.state.effects.push(Effect::Quit(reason.into()));
     }
     fn restart_app(&mut self) -> bool {
         self.state.effects.push(Effect::Restart);

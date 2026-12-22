@@ -204,11 +204,6 @@ fn compare(before: &Thumb, now: &Thumb, (scale, dx, dy): (f64, f64, f64)) -> Opt
     (seen * 5 >= w * h).then(|| (stayed / seen as f32, went / seen as f32))
 }
 
-/// moved_like: `now` looks like `before` moved by shift (share_shift) clearly better than like before as it was.
-pub fn moved_like(before: &Thumb, now: &Thumb, shift: (f64, f64, f64)) -> bool {
-    compare(before, now, shift).is_some_and(|(stayed, went)| stayed > 1.5 && went < ARRIVED * stayed)
-}
-
 /// The share a fraction of the way from old to new: the same window the phone would send along the way (log-spaced size).
 fn along(old: &PhoneZoom, new: &PhoneZoom, f: f64) -> PhoneZoom {
     if f <= 0.0 {

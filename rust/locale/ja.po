@@ -386,6 +386,9 @@ msgstr "「scrcpy経由のAndroid」は「ソースを追加」から削除さ�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB経由でスマートフォンと通信するためのAndroidツール"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "別のアプリがすでにこのキーを使用しています"
 
@@ -408,11 +411,18 @@ msgstr "別のアプリがウェブカメラを使用している可能性があ
 msgid "Another app on the phone is using the camera"
 msgstr "スマートフォンの別のアプリがカメラを使用しています"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "別のプログラムがグラフィックス カードを占有しています。"
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "ちらつき防止"
@@ -563,6 +573,9 @@ msgstr "背景画像"
 msgid "Backlight compensation"
 msgstr "逆光補正"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "バランサーの切り替え"
 
@@ -656,6 +669,9 @@ msgstr "全身"
 msgid "Bokeh"
 msgstr "ボケ"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "強い色や肌色を抑えつつ、くすんだ色をより鮮やかにします。"
 
@@ -726,6 +742,13 @@ msgstr "ブラウザー カメラ"
 msgid "Browser camera isn't available"
 msgstr "ブラウザー カメラを利用できません"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "ブラウザー マイク"
 
@@ -734,10 +757,6 @@ msgstr "ブラウザー マイク"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "ブラウザーで接続がプライベートではないと警告されますか？"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "ブラウザー、前回の接続: {date}"
 
 msgid "Bug reports"
 msgstr "バグ報告"
@@ -1024,6 +1043,9 @@ msgstr "クロマキー許容度"
 msgid "Cinema tools"
 msgstr "シネマ ツール"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "明瞭度"
 
@@ -1069,6 +1091,12 @@ msgstr "画像上のポイントをクリックしてください。Escでキャ
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "プレビューで1人をクリックすると、自動フレーミングはその人だけを追い、他の人は無視します。"
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "プレビューで追跡する人をクリックしてください。Escでキャンセルします。"
@@ -1244,6 +1272,12 @@ msgstr "詳細は「診断情報をコピー」で確認できます。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "ペアリング トークン、アドレス、ファイル パスを含めずに、バグ報告用の情報をコピーします。"
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "アドレスをコピーして、アプリに貼り付けてください。"
 
@@ -1258,6 +1292,9 @@ msgstr "AIアプリのMCP設定用の項目をコピーします。"
 
 msgid "Copy the last code to the clipboard again."
 msgstr "最後のコードをもう一度クリップボードにコピーします。"
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "コードを読み取れないブラウザーでは、リンクをコピーして開いてください。"
@@ -1433,6 +1470,10 @@ msgid_plural "Couldn't start {plugins}"
 msgstr[0] "{plugins}を開始できませんでした"
 
 #, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start: {error}"
 msgstr "開始できませんでした: {error}"
 
@@ -1573,6 +1614,9 @@ msgstr "デコード"
 
 msgid "Decoding on the processor"
 msgstr "プロセッサーでデコード中"
+
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
 
 msgid "Decrease by"
 msgstr "減少量"
@@ -2600,6 +2644,9 @@ msgstr "1回押すごとに移動する段数"
 msgid "How much data per second reaches this computer."
 msgstr "1秒あたりにこのコンピューターに届くデータ量です。"
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "1回押すごとの変更量"
 
@@ -2674,6 +2721,9 @@ msgstr "色相 vs 色相"
 
 msgid "Hue vs sat"
 msgstr "色相 vs 彩度"
+
+msgid "IP address"
+msgstr ""
 
 msgid "ISO"
 msgstr "ISO"
@@ -3099,6 +3149,9 @@ msgstr "構図を決めるための補助線です。"
 msgid "Link"
 msgstr "リンク"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux で Telescope による USB 経由のスマートフォン利用を許可する必要があります。パスワードの入力は一度だけです。"
 
@@ -3255,8 +3308,8 @@ msgstr "MCPサーバー設定"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "作成者: <a href=\"{url}\">LunarKittyy</a>"
 
-msgid "Make a new code. The old code stops working."
-msgstr "新しいコードを作成します。古いコードは使えなくなります。"
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "新しいリンクを作成します。古いリンクは使えなくなり、そのリンクのヘッドセットは切断されます。"
@@ -3346,6 +3399,9 @@ msgstr "マッチ"
 msgid "Match failed"
 msgstr "マッチ失敗"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "商用電源周波数に合わせて、照明のちらつきやバンディングを防ぎます。"
 
@@ -3360,6 +3416,9 @@ msgstr "最大ゲイン"
 
 msgid "Max zoom"
 msgstr "最大ズーム"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "マイクの最大ゲインとリミッターを設定します。"
@@ -3968,6 +4027,9 @@ msgstr "初回のみダウンロードが必要です（約{mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
 
@@ -4042,6 +4104,9 @@ msgstr "ダウンロード ページを開く"
 msgid "Open folder"
 msgstr "フォルダーを開く"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "ログを開く"
 
@@ -4062,6 +4127,9 @@ msgstr "ブラウザーでTelescopeのページをもう一度開いてくださ
 
 msgid "Open the app on the phone first."
 msgstr "先にスマートフォンでアプリを開いてください。"
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "レイアウトのエディターを開きます。"
@@ -4099,6 +4167,9 @@ msgstr "または、USB でスマートフォンを接続してください。US
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "他のアプリはこのドライバーを介してTelescopeをウェブカメラとして認識します。インストールには管理者権限が必要です。"
 
+msgid "Other links"
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "画像内でピントが合っている部分の輪郭を表示します。"
 
@@ -4132,6 +4203,9 @@ msgstr "ペアリング"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "ワイヤレス デバッグでスマートフォンをペアリング"
+
+msgid "Pair it again with Add a source"
+msgstr "「ソースを追加」で、もう一度ペアリングしてください"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
@@ -4273,6 +4347,9 @@ msgstr "スマートフォン カメラ: オン"
 
 msgid "Phone mic"
 msgstr "スマートフォン マイク"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "スマートフォン マイク"
@@ -4766,6 +4843,9 @@ msgstr "フレームレートを下げずにノイズを低減します。"
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "レンズの光学式手ぶれ補正で揺れを軽減します。"
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "軽減"
 
@@ -4805,6 +4885,10 @@ msgstr "削除"
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
 msgstr "「{name}」をソースから削除しますか？「ソースを追加」からいつでも追加し直せます。"
+
+#, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5183,9 +5267,6 @@ msgstr "スキャン"
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "Telescopeアプリでスキャンしてください。スマートフォンのカメラアプリではペアリングできません。"
 
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。"
-
 msgid "Scan the code to open the sign on another device"
 msgstr "コードをスキャンして別のデバイスでサインを開きます"
 
@@ -5253,8 +5334,8 @@ msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Bootは署名済みのカーネル モジュールしか読み込みません。このv4l2loopbackは署名されていません。署名の手順は、ガイドに載っています。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -5330,6 +5411,9 @@ msgstr "使用するには露出を手動に設定してください"
 
 msgid "Set Focus to Manual to use this"
 msgstr "使用するにはフォーカスを手動に設定してください"
+
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
 
 msgid "Set White balance to Manual to use this"
 msgstr "使用するにはホワイト バランスを手動に設定してください"
@@ -5429,6 +5513,9 @@ msgstr "この写真のシャッター速度を設定します。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "この写真のシャッター速度を設定します。ISOは、下で設定しない限りカメラの値を使います。シャッターが開いている間、映像は一時停止します。"
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "サイズとフレームレートをデフォルトに戻します。"
@@ -6044,6 +6131,9 @@ msgstr "開始中"
 msgid "Starting Telescope…"
 msgstr "Telescopeを起動中…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "スマートフォンのカメラを起動中..."
 
@@ -6432,6 +6522,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "タブ"
+
+msgid "Tailscale"
+msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "ゾーン内で何かが動いたときに連続撮影します。野生動物や、誰も見ていない間に現れるものを撮るのに使えます。"
@@ -7163,6 +7256,14 @@ msgstr "照明が混ざっているか色が付いています。ホワイト �
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "スマートフォンにはすでに新しいバージョンのTelescopeアプリがあります。"
 
@@ -7404,6 +7505,9 @@ msgstr "プロセッサー"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "解像度とFPSは、すでに最も低い値です。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "カメラが自動に設定されていると、結果が変動する可能性があります。"
@@ -7678,6 +7782,9 @@ msgstr "このデスクトップ環境はアプリへのグローバル ショ�
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "このデスクトップ環境はアプリへのグローバル ショートカットを提供していません。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr "この機能は、このコンピューターのプロセッサでは使えません。"
+
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"
 
@@ -7916,17 +8023,29 @@ msgstr "「ダイナミック」にするか、画質を下げてみてくださ
 msgid "Try Light or lower quality."
 msgstr "「軽量」にするか、画質を下げてみてください。"
 
+msgid "Try a lower FPS."
+msgstr "FPSを下げてみてください。"
+
 msgid "Try a lower resolution or FPS."
 msgstr "解像度またはFPSを下げてみてください。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "「ブラウザー カメラ」カードで解像度またはフレームレートを下げてみてください。"
 
+msgid "Try a lower resolution."
+msgstr "解像度を下げてみてください。"
+
 msgid "Try again"
 msgstr "再試行"
 
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "より低い解像度が選べるアスペクト比を試してみてください。"
+
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "白熱灯"
@@ -8394,8 +8513,8 @@ msgstr "アプリがポート {port} へRTMPを送信するのを待機中"
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "アプリがポート {port} へSRTを送信するのを待機中"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "ブラウザーを待機中。「ブラウザー カメラ」カードのコードをスキャンして「開始」をタップしてください。"
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "最初のフレームを待機中…"
@@ -8739,6 +8858,9 @@ msgstr "四隅の位置から形状を自動計算します。"
 msgid "Working..."
 msgstr "処理中..."
 
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "再起動後もモジュールがロードされるよう、/etc/modprobe.d/と/etc/modules-load.d/に設定を書き込みます。"
 
@@ -8854,6 +8976,9 @@ msgstr "スマートフォンの性能を超えるズームは、このコンピ
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "両方に同じ範囲が映るよう、画角が広い方のスマートフォンをズームします（右側を100%超、左側を100%未満に設定）。"
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "画像のズーム、パン、反転、回転、引き伸ばしができます。"
@@ -9773,10 +9898,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n}台接続済み"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -9920,6 +10041,10 @@ msgstr "{phone}は{seconds}秒後に、新しいペアリング要求を受け�
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} が取り外されました。差し直して、もう一度お試しください。"
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone}がネットワーク上に見つかりません。iPhoneでLensLinkを開いてください。iPhoneの名前を変えた場合は、Telescopeで追加し直してください。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -10180,6 +10305,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "ブラウザーに「プライベート接続ではありません」と表示されますか？"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "ブラウザー、前回の接続: {date}"
 
 #~ msgid "Build"
 #~ msgstr "ビルド"
@@ -10865,6 +10994,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: 全フレームが完全なJPEGです。「軽量」の数倍のデータ量になりますが、速い動きでも鮮明です。"
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "新しいコードを作成します。古いコードは使えなくなります。"
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "新しいコードを作成します。古いコードは無効になります"
 
@@ -11393,6 +11525,9 @@ msgstr "∞"
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "ワンクリックで設定グループを保存したり読み込んだりします。"
 
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。"
+
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。接続されるとすぐにストリーミングが開始されます。"
 
@@ -11419,6 +11554,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Bootは署名済みのモジュールだけを読み込みますが、このv4l2loopbackには署名がありません。DKMSでモジュール署名をオンにしてください。ドキュメントのSecure Bootの項目も参照してください。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
 
 #~ msgid "Send H.264 as the caller, with no passphrase."
 #~ msgstr "パスフレーズは設定せず、callerとしてH.264を送信します。"
@@ -12210,6 +12348,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "バージョン{version}がリリースされています。<a href=\"{url}\">リリースページからダウンロード</a>し、ここにインストールして置き換えてください。"
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "ブラウザーを待機中。「ブラウザー カメラ」カードのコードをスキャンして「開始」をタップしてください。"
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "確認を待機中"
 
@@ -12586,6 +12727,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name}はTelescopePluginクラスではありません。"
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n}台接続済み"
 
 #, python-brace-format
 #~ msgid "{n} frames"

@@ -14,7 +14,6 @@ enum class ControlGroup(val wire: String) {
     LENS("lens");
 
     companion object {
-        fun fromWire(name: String): ControlGroup? = entries.firstOrNull { it.wire == name }
         fun zeroRevsWire(): Map<String, Int> = entries.associate { it.wire to 0 }
         fun defaultOriginWire(): Map<String, String> = entries.associate { it.wire to ControlOrigin.COMPUTER.wire }
     }
@@ -50,6 +49,7 @@ data class PhoneControlState(
     val orientation: Int,
     val enabled: Boolean,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -75,6 +75,7 @@ data class TargetSnapshot(
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -378,7 +379,7 @@ class PhoneControls(
                 val h = params["height"]?.toIntOrNull() ?: return err("bad height")
                 if (w <= 0 || h <= 0) return err("bad size")
                 val cam = snap.camera ?: return err("camera not ready")
-                val (fw, fh) = CameraRequestSelection.closestSize(w, h, cam.supportedSizes.map { it.width to it.height })
+                val (fw, fh) = cam.pickSize(w, h)
                 target.switchResolution(fw, fh)
                 ControlResult(ok = true)
             }
@@ -635,6 +636,7 @@ class PhoneControls(
             orientation = orientation ?: 0,
             enabled = enabled,
             focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
+            torch = snap.torch,
         )
     }
 

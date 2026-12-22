@@ -82,9 +82,11 @@ pub fn hardware_slow() -> bool {
 }
 
 pub fn status() -> DecodingStatus {
+    let backends: Vec<String> = LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect();
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
-        backends: LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect(),
+        decoded_pictures: crate::transfers::last_path().filter(|_| backends.iter().any(|b| b != backend(None))),
+        backends,
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
         stream_colours: crate::yuv::last_tags(),
@@ -704,7 +706,9 @@ impl H264 {
             }
             Ok(fed) => {
                 self.silent = if fed.count > 0 { 0 } else { self.silent + fed.units };
-                self.hw_proven |= fed.count > 0;
+                if fed.count > 0 && !std::mem::replace(&mut self.hw_proven, true) {
+                    log::info!("Hardware decode runs on {}", backend(self.codec.hw));
+                }
                 if self.silent >= SILENT_UNITS {
                     let why = format!("no picture from the last {} pieces of the stream", self.silent);
                     return self.fall_back(why, &data);
@@ -1736,6 +1740,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_log_says_the_card_decodes_once_it_does() {
+        let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
+        let _turn = card_test();
+        crate::packets::tests::catch_log();
+        let said = || crate::packets::tests::LOGGED.lock().unwrap().iter().filter(|l| *l == "Hardware decode runs on cuda").count();
+        let mut dec = pretend_hardware(None);
+        let before = said();
+        for p in &packets {
+            dec.feed(p);
+        }
+        assert_eq!(said() - before, 1, "nothing while it was only opened, then once");
+    }
+
+    #[test]
     fn a_graphics_card_that_fails_hands_over_to_software_and_stays_out() {
         let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
         let _turn = card_test();
@@ -1772,6 +1790,31 @@ pub(crate) mod tests {
             let mut dec = H264::with_codec(codec, None);
             assert_eq!(pictures_by_push(&mut dec, &packets, &values), (0..values.len()).map(Some).collect::<Vec<_>>(), "on {hw:?}");
             eprintln!("H.265 opened on {hw:?}, ended on {:?}", dec.hw());
+        }
+    }
+
+    #[test]
+    fn joining_mid_stream_and_a_new_size_later_work_in_both_standards_on_the_card_and_in_software() {
+        let values = [60, 100, 140, 180];
+        let _turn = card_test();
+        for standard in [Standard::H264, Standard::H265] {
+            let (Some(first), Some(second)) = (testenc::greys(standard, &values, 320, 240, 100), testenc::greys(standard, &values, 480, 270, 100)) else { return };
+            for hardware in [false, true] {
+                let mut dec = H264::new(standard, hardware, None).unwrap();
+                let began_on = dec.hw();
+                // What a stream joined between two key pictures sends first
+                assert!(first[1..].iter().all(|p| dec.feed(p).0.is_none()), "{standard:?} on {began_on:?}: a picture without what it needs");
+                for (packets, size) in [(&first, (320, 240)), (&second, (480, 270)), (&first, (320, 240))] {
+                    for (packet, &value) in packets.iter().zip(&values) {
+                        let frame = dec.feed(packet).0.unwrap_or_else(|| panic!("{standard:?} on {began_on:?}: no picture at {size:?}"));
+                        assert_eq!((frame.width, frame.height), size, "{standard:?} on {began_on:?}");
+                        assert!((mean(&frame) - luma(value)).abs() <= 8.0, "{standard:?} on {began_on:?}");
+                    }
+                }
+                eprintln!("{standard:?} began on {began_on:?}, ended on {:?}", dec.hw());
+                // Every card that opens has H.264, so neither may have cost it the stream
+                assert!(standard == Standard::H265 || dec.hw() == began_on, "H.264 left {began_on:?}");
+            }
         }
     }
 

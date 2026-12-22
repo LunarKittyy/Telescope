@@ -386,6 +386,9 @@ msgstr "“स्रोत जोड़ें” से scrcpy के ज़र�
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB पर फ़ोन से कम्यूनिकेट करने का Android का टूल"
 
+msgid "Another address can be picked under Other links."
+msgstr ""
+
 msgid "Another app already uses this key"
 msgstr "कोई दूसरा ऐप पहले से इस की का उपयोग कर रहा है"
 
@@ -408,11 +411,18 @@ msgstr "हो सकता है कि कोई अन्य ऐप वे�
 msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
+msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
+msgstr ""
+
 msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
+
+#, python-brace-format
+msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
+msgstr ""
 
 msgid "Anti-flicker"
 msgstr "एंटी-फ़्लिकर"
@@ -564,6 +574,9 @@ msgstr "बैकग्राउंड तस्वीर"
 msgid "Backlight compensation"
 msgstr "बैकलाइट कंपेंसेशन"
 
+msgid "Balanced"
+msgstr ""
+
 msgid "Balancer moves"
 msgstr "बैलेंसर के बदलाव"
 
@@ -657,6 +670,9 @@ msgstr "पूरा शरीर"
 msgid "Bokeh"
 msgstr "बोकेह"
 
+msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "गहरे रंगों और स्किन टोन की तुलना में फीके रंगों को ज़्यादा उभारें."
 
@@ -727,6 +743,13 @@ msgstr "ब्राउज़र कैमरा"
 msgid "Browser camera isn't available"
 msgstr "ब्राउज़र कैमरा उपलब्ध नहीं है"
 
+msgid "Browser camera links couldn't be saved"
+msgstr ""
+
+#, python-brace-format
+msgid "Browser camera {n}"
+msgstr ""
+
 msgid "Browser mic"
 msgstr "ब्राउज़र का माइक"
 
@@ -735,10 +758,6 @@ msgstr "ब्राउज़र का माइक्रोफ़ोन"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है?"
-
-#, python-brace-format
-msgid "Browser, last connected {date}"
-msgstr "ब्राउज़र, पिछली बार {date} को कनेक्ट हुआ"
 
 msgid "Bug reports"
 msgstr "बग रिपोर्ट"
@@ -1025,6 +1044,9 @@ msgstr "क्रोमा की टॉलरेंस"
 msgid "Cinema tools"
 msgstr "सिनेमा टूल्स"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "क्लैरिटी"
 
@@ -1070,6 +1092,12 @@ msgstr "तस्वीर पर किसी पॉइंट पर क्ल�
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
 msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
+
+msgid "Click something white or grey in the picture and the white balance is set from it."
+msgstr ""
+
+msgid "Click something white or grey on the preview. Esc cancels."
+msgstr ""
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "प्रीव्यू में जिस व्यक्ति को फ़ॉलो करना है उस पर क्लिक करें. Esc से रद्द करें."
@@ -1245,6 +1273,12 @@ msgstr "विवरण डायग्नोस्टिक्स कॉपी 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "पेयरिंग टोकन, पते या फ़ाइल पाथ के बिना बग रिपोर्ट के लिए जानकारी कॉपी करें."
 
+msgid "Copy the IP address link"
+msgstr ""
+
+msgid "Copy the Tailscale link"
+msgstr ""
+
 msgid "Copy the address to paste it into the app."
 msgstr "पता कॉपी करें और उसे ऐप में पेस्ट करें."
 
@@ -1259,6 +1293,9 @@ msgstr "किसी AI ऐप की MCP सेटिंग्स के लि
 
 msgid "Copy the last code to the clipboard again."
 msgstr "पिछले कोड को फिर से क्लिपबोर्ड पर कॉपी करें."
+
+msgid "Copy the link"
+msgstr ""
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "लिंक कॉपी करें और उसे ऐसे ब्राउज़र में खोलें जो कोड स्कैन न कर सके."
@@ -1436,6 +1473,10 @@ msgstr[0] "{plugins} शुरू नहीं किया जा सका"
 msgstr[1] "{plugins} शुरू नहीं किए जा सके"
 
 #, python-brace-format
+msgid "Couldn't start: the camera links can't be saved ({error})."
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start: {error}"
 msgstr "शुरू नहीं हो सका: {error}"
 
@@ -1576,6 +1617,9 @@ msgstr "डीकोडिंग"
 
 msgid "Decoding on the processor"
 msgstr "प्रोसेसर पर डिकोड हो रहा है"
+
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
 
 msgid "Decrease by"
 msgstr "इससे घटाएं"
@@ -2603,6 +2647,9 @@ msgstr "प्रत्येक प्रेस कितने स्टॉप
 msgid "How much data per second reaches this computer."
 msgstr "हर सेकंड कितना डेटा इस कंप्यूटर तक पहुंचता है."
 
+msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
+msgstr ""
+
 msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
 
@@ -2677,6 +2724,9 @@ msgstr "ह्यू बनाम ह्यू"
 
 msgid "Hue vs sat"
 msgstr "ह्यू बनाम सैट"
+
+msgid "IP address"
+msgstr ""
 
 msgid "ISO"
 msgstr "ISO"
@@ -3105,6 +3155,9 @@ msgstr "शॉट को फ़्रेम करने में मदद क
 msgid "Link"
 msgstr "लिंक"
 
+msgid "Link problem"
+msgstr ""
+
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux को Telescope को USB से आपका फ़ोन इस्तेमाल करने की अनुमति देनी होगी. यह एक बार पासवर्ड माँगेगा."
 
@@ -3261,8 +3314,8 @@ msgstr "MCP सर्वर सेटिंग्स"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "<a href=\"{url}\">LunarKittyy</a> द्वारा निर्मित"
 
-msgid "Make a new code. The old code stops working."
-msgstr "नया कोड बनाएं. पुराना कोड काम करना बंद कर देगा."
+msgid "Make a new link and code for this camera. The old ones stop working."
+msgstr ""
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "नया लिंक बनाएँ. पुराना लिंक काम करना बंद कर देगा और उस पर जुड़े हेडसेट डिस्कनेक्ट हो जाएँगे."
@@ -3352,6 +3405,9 @@ msgstr "मैच करें"
 msgid "Match failed"
 msgstr "मैच विफल रहा"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "लाइट्स के टिमटिमाने या बैंडिंग को रोकने के लिए अपनी मेन्स फ़्रीक्वेंसी से मिलाएँ."
 
@@ -3366,6 +3422,9 @@ msgstr "अधिकतम गेन"
 
 msgid "Max zoom"
 msgstr "अधिकतम ज़ूम"
+
+msgid "Maximum"
+msgstr ""
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "अधिकतम माइक्रोफ़ोन गेन और लिमिटर."
@@ -3977,6 +4036,9 @@ msgstr "एक बार डाउनलोड करना ज़रूरी �
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "एक बार डाउनलोड करना ज़रूरी है (लगभग {mb} MB). तब तक सामान्य कटआउट का इस्तेमाल किया जाता है."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "सिर्फ़ एक फ़ोन ही अपना कैमरा बंद कर सकता है और अपना माइक स्ट्रीम करना जारी रख सकता है."
 
@@ -4051,6 +4113,9 @@ msgstr "डाउनलोड पेज खोलें"
 msgid "Open folder"
 msgstr "फ़ोल्डर खोलें"
 
+msgid "Open it on a device to connect as this camera."
+msgstr ""
+
 msgid "Open log"
 msgstr "लॉग खोलें"
 
@@ -4071,6 +4136,9 @@ msgstr "ब्राउज़र में Telescope पेज को फिर 
 
 msgid "Open the app on the phone first."
 msgstr "पहले फ़ोन पर ऐप खोलें."
+
+msgid "Open the camera's link on the device or scan the code on the Browser camera card."
+msgstr ""
 
 msgid "Open the editor for the layout."
 msgstr "लेआउट के लिए एडिटर खोलें."
@@ -4108,6 +4176,9 @@ msgstr "या फ़ोन को USB से लगाएँ. इसके ल�
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "अन्य ऐप इस ड्राइवर के ज़रिए Telescope को वेबकैम के रूप में देखते हैं. इसे इंस्टॉल करने के लिए एडमिन ऐक्सेस चाहिए."
 
+msgid "Other links"
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "तस्वीर के उन हिस्सों की रूपरेखा दिखाएं जो फ़ोकस में हैं."
 
@@ -4141,6 +4212,9 @@ msgstr "पेयर करें"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "वॉयरलेस डीबगिंग के लिए फ़ोन पेयर करें"
+
+msgid "Pair it again with Add a source"
+msgstr "“स्रोत जोड़ें” दबाकर इसे फिर से पेयर करें"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
@@ -4282,6 +4356,9 @@ msgstr "फ़ोन कैमरा: चालू"
 
 msgid "Phone mic"
 msgstr "फ़ोन का माइक"
+
+msgid "Phone mic input"
+msgstr ""
 
 msgid "Phone microphone"
 msgstr "फ़ोन का माइक्रोफ़ोन"
@@ -4775,6 +4852,9 @@ msgstr "फ़्रेम रेट कम किए बिना नॉइज�
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "लेंस में मौजूद ऑप्टिकल इमेज स्टेबलाइज़ेशन से कंपन कम करें."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "कम"
 
@@ -4814,6 +4894,10 @@ msgstr "हटाएं"
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
 msgstr "क्या आप \"{name}\" को अपने स्रोतों से हटाना चाहते हैं? आप इसे “स्रोत जोड़ें” से फिर से जोड़ सकते हैं."
+
+#, python-brace-format
+msgid "Remove \"{name}\"? Its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5195,9 +5279,6 @@ msgstr "स्कैन करें"
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
 msgstr "इसे Telescope ऐप से स्कैन करें. फ़ोन का कैमरा ऐप पेयर नहीं कर सकता."
 
-msgid "Scan the code on the Browser camera card with the device to use."
-msgstr "जिस डिवाइस का इस्तेमाल करना है, उससे ब्राउज़र कैमरा कार्ड पर मौजूद कोड स्कैन करें."
-
 msgid "Scan the code to open the sign on another device"
 msgstr "किसी अन्य डिवाइस पर साइन खोलने के लिए कोड स्कैन करें"
 
@@ -5265,8 +5346,8 @@ msgstr "Secure Boot अभी v4l2loopback को साइन करने व�
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot अभी उस कुंजी पर भरोसा नहीं करता जिससे v4l2loopback साइन किया गया है. यह चलाएं, एक पासवर्ड चुनें, रीस्टार्ट करें और नीली स्क्रीन पर “Enroll MOK” चुनें."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot सिर्फ़ साइन किए गए कर्नेल मॉड्यूल लोड करता है, और यह v4l2loopback साइन नहीं किया गया है. इसे साइन करने के तरीके गाइड में बताए गए हैं."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "चलते समय स्ट्रीम के आंकड़े देखें: आने और जाने वाले फ़्रेम, ड्रॉप हुए फ़्रेम और उनका कारण, लिंक और बिटरेट, प्रत्येक चरण में लगने वाला समय और ऐप क्या इस्तेमाल करता है."
@@ -5342,6 +5423,9 @@ msgstr "इसे इस्तेमाल करने के लिए एक�
 
 msgid "Set Focus to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए फ़ोकस को मैनुअल पर सेट करें"
+
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
 
 msgid "Set White balance to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए व्हाइट बैलेंस को मैनुअल पर सेट करें"
@@ -5441,6 +5525,9 @@ msgstr "फ़ोटो के लिए शटर स्पीड सेट क
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "फ़ोटो के लिए शटर स्पीड सेट करें. नीचे सेट न करें तो ISO कैमरे का रहेगा. शटर खुला होने पर वीडियो रुक जाता है."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "साइज़ और फ़्रेम रेट को वापस डिफ़ॉल्ट पर सेट करें."
@@ -6058,6 +6145,9 @@ msgstr "शुरू हो रहा है"
 msgid "Starting Telescope…"
 msgstr "Telescope शुरू हो रहा है…"
 
+msgid "Starting the camera on the iPhone"
+msgstr ""
+
 msgid "Starting the phone's camera..."
 msgstr "फ़ोन का कैमरा शुरू हो रहा है..."
 
@@ -6448,6 +6538,9 @@ msgstr "TCP"
 
 msgid "Tab"
 msgstr "टैब"
+
+msgid "Tailscale"
+msgstr ""
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "आपके बनाए ज़ोन में कुछ हिलने पर फ़ोटो का बर्स्ट लें, जंगली जीवों और उन चीज़ों के लिए जो किसी के न देखने पर दिख जाती हैं."
@@ -7180,6 +7273,14 @@ msgstr "रोशनी मिली-जुली या रंगीन है.
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
+msgstr ""
+
+#, python-brace-format
+msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "फ़ोन पर पहले से नया Telescope ऐप है."
 
@@ -7422,6 +7523,9 @@ msgstr "प्रोसेसर"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
+
+msgid "The resolution and FPS are already at their lowest."
+msgstr "रेज़ोल्यूशन और FPS पहले से ही सबसे कम स्तर पर हैं."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "कैमरा ऑटो पर सेट होने पर नतीजा बदल सकता है."
@@ -7696,6 +7800,9 @@ msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल �
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "यह डेस्कटॉप ऐप्स को ग्लोबल शॉर्टकट ऑफ़र नहीं करता."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "इस कंप्यूटर के प्रोसेसर पर यह सुविधा काम नहीं करती."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "इस फ़ाइल में adb.exe नहीं है."
 
@@ -7934,17 +8041,29 @@ msgstr "डाइनैमिक या कम क्वालिटी आज�
 msgid "Try Light or lower quality."
 msgstr "हल्का या कम क्वालिटी आज़माएं."
 
+msgid "Try a lower FPS."
+msgstr "कम FPS आज़माएं."
+
 msgid "Try a lower resolution or FPS."
 msgstr "कम रेज़ोल्यूशन या FPS आज़माएं."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "ब्राउज़र कैमरा कार्ड पर कम रेज़ोल्यूशन या फ़्रेम रेट आज़माएं."
 
+msgid "Try a lower resolution."
+msgstr "कम रेज़ोल्यूशन आज़माएं."
+
 msgid "Try again"
 msgstr "फिर कोशिश करें"
 
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "कम रेज़ोल्यूशन वाला कोई आस्पेक्ट रेशियो आज़माएं."
+
 msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."
+
+msgid "Try this if the link above doesn't open on a device."
+msgstr ""
 
 msgid "Tungsten"
 msgstr "टंगस्टन"
@@ -8412,8 +8531,8 @@ msgstr "ऐप से पोर्ट {port} पर RTMP आने का इं
 msgid "Waiting for the app to send SRT to port {port}"
 msgstr "ऐप से पोर्ट {port} पर SRT आने का इंतज़ार है"
 
-msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
-msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
+msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
+msgstr ""
 
 msgid "Waiting for the first frame…"
 msgstr "पहले फ़्रेम का इंतज़ार है…"
@@ -8757,6 +8876,9 @@ msgstr "कोनों के हिसाब से आकार तय कर
 msgid "Working..."
 msgstr "काम जारी है..."
 
+msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "सेटिंग को /etc/modprobe.d/ और /etc/modules-load.d/ में लिखें ताकि रीबूट के बाद मॉड्यूल लोड हो जाए."
 
@@ -8873,6 +8995,9 @@ msgstr "फ़ोन की अपनी रेंज से परे ज़ू
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "चौड़ा व्यू देखने वाले फ़ोन पर ज़ूम इन करें (दायां 100% से ऊपर, बायां इसके नीचे) ताकि दोनों एक ही चीज़ दिखाएं."
+
+msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "तस्वीर को ज़ूम, पैन, पलटें, घुमाएं और स्ट्रेच करें."
@@ -9794,10 +9919,6 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
-msgid "{n} connected"
-msgstr "{n} कनेक्टेड"
-
-#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -9944,6 +10065,10 @@ msgstr "{phone} {seconds} सेकंड में फिर से नए प�
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} निकाल दिया गया. इसे फिर से लगाएँ और दोबारा कोशिश करें."
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "नेटवर्क पर {phone} नाम का कोई फ़ोन नहीं मिला. iPhone पर LensLink खोलें. अगर आपने iPhone का नाम बदला है, तो उसे फिर से जोड़ें."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -10207,6 +10332,10 @@ msgstr "∞"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "ब्राउज़र कहता है कि यह प्राइवेट नहीं है?"
+
+#, python-brace-format
+#~ msgid "Browser, last connected {date}"
+#~ msgstr "ब्राउज़र, पिछली बार {date} को कनेक्ट हुआ"
 
 #~ msgid "Build"
 #~ msgstr "बिल्ड करें"
@@ -10892,6 +11021,9 @@ msgstr "∞"
 #~ msgid "MJPEG: every frame a full JPEG. Several times Light's data, sharper in fast motion."
 #~ msgstr "MJPEG: हर फ़्रेम एक पूरा JPEG. हल्का फ़ॉर्मैट से कई गुना डेटा, तेज़ गति में ज़्यादा साफ़."
 
+#~ msgid "Make a new code. The old code stops working."
+#~ msgstr "नया कोड बनाएं. पुराना कोड काम करना बंद कर देगा."
+
 #~ msgid "Make a new code; the old one stops working"
 #~ msgstr "नया कोड बनाएं; पुराना कोड काम करना बंद कर देता है"
 
@@ -11420,6 +11552,9 @@ msgstr "∞"
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "एक क्लिक से सेटिंग्स के ग्रुप सेव और लोड करना."
 
+#~ msgid "Scan the code on the Browser camera card with the device to use."
+#~ msgstr "जिस डिवाइस का इस्तेमाल करना है, उससे ब्राउज़र कैमरा कार्ड पर मौजूद कोड स्कैन करें."
+
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "इस्तेमाल करने के लिए डिवाइस से ब्राउज़र कैमरा कार्ड पर दिया कोड स्कैन करें. कनेक्ट होते ही यह स्ट्रीमिंग शुरू कर देता है."
 
@@ -11446,6 +11581,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और यह v4l2loopback साइन किया हुआ नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें, दस्तावेज़ में Secure Boot वाला भाग देखें."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot सिर्फ़ साइन किए गए मॉड्यूल लोड करता है, और v4l2loopback साइन नहीं है. DKMS के लिए मॉड्यूल साइनिंग चालू करें."
 
 #~ msgid "Send H.264 as the caller, with no passphrase."
 #~ msgstr "बिना पासफ़्रेज़ के H.264 caller के रूप में भेजें."
@@ -12238,6 +12376,9 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "वर्ज़न {version} आ चुका है. <a href=\"{url}\">इसके रिलीज़ पेज से इसे डाउनलोड करें</a> और इसे बदलने के लिए यहां इंस्टॉल करें."
 
+#~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
+#~ msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
+
 #~ msgid "Waiting for you to confirm it"
 #~ msgstr "आपके द्वारा इसकी पुष्टि करने का इंतज़ार है"
 
@@ -12614,6 +12755,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} कोई TelescopePlugin क्लास नहीं है."
+
+#, python-brace-format
+#~ msgid "{n} connected"
+#~ msgstr "{n} कनेक्टेड"
 
 #, python-brace-format
 #~ msgid "{n} frames"

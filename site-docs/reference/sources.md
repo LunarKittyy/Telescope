@@ -51,6 +51,14 @@ Several devices
 Saved browsers
 : They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. The bin button{{ <button_icon name="trash" /> }} removes it.
 
+{% <upcoming version="5.5.0"> %}
+Each camera has a separate link that works after Telescope restarts, until you press **New link** or remove the camera. Bookmark the **Link** on the card to connect again without scanning. Anyone who has it can send video to your computer.
+
+Where it can, **Link** uses the computer's name (ending in `.local`) and keeps working when the address changes. Otherwise it uses the IP address. **Other links** can be opened for the **IP address**, with a list if the computer has several, and with Tailscale running for a **Tailscale** link that works away from home. A page that's left open connects when Telescope starts again.
+
+For another camera, pick **Browser camera** under **Add a source** again. If two devices open the same link, the camera goes to the one that opened it last. This replaces the list of saved browsers.
+{% </upcoming> %}
+
 Settings that don't apply
 : Camera, output and alert settings. On Linux the virtual camera is 1920x1080 unless you change the canvas size under **Video**{{ <button_icon name="video" /> }} in settings.
 
@@ -131,7 +139,7 @@ Odd names
 
 ## iPhone with LensLink {#lenslink}
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. The lens, zoom and exposure are set in LensLink, not from the computer yet.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. LensLink has its own controls for the lens, zoom and exposure.
 
 1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
@@ -145,6 +153,14 @@ The first time you open LensLink, a prompt offers it access to your local networ
 For a cable, unlock the iPhone and use a cable that carries data. Some cheap ones only charge. LensLink has to be open on the screen, since iOS stops an app that goes to the background.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
+
+{% <upcoming version="5.5.0"> %}
+The **Camera** card has the controls your phone reports. An older iPhone or LensLink version has fewer. A change made on the phone shows up in Telescope. **Pick from the preview** under White balance sets it from something white or grey in the picture.
+
+The **Stream output** card has resolution, frame rate and a **Quality** choice of Balanced or Maximum. Telescope only sends what you pick there. A phone you haven't set up keeps the format LensLink is on. While the phone sends its sound, the **Microphone** card can also choose which of its microphones to use. What you set is saved for that phone.
+
+If you tap **Arm Remote Start** in LensLink, Start in Telescope turns the camera on and Stop turns it off.
+{% </upcoming> %}
 
 LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope shows a message about the format. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
@@ -161,7 +177,7 @@ Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/mobl
 
 Moblin has to be open on the screen, since iOS stops an app that goes to the background. The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream), which needs a separate SRT or RTMP stream in Moblin. The Mobcam stream doesn't work there. To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
-{% <upcoming version="5.5.0"> %}
+{% <upcoming version="5.6.0"> %}
 H.265 works too. Leave **Codec** the way Moblin sets it. 10-bit video doesn't work.
 {% </upcoming> %}
 
@@ -192,7 +208,7 @@ The **Change address** button next to a network stream in the **Sources**{{ <but
 Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
 {% </upcoming> %}
 
-{% <upcoming version="5.5.0"> %}
+{% <upcoming version="5.6.0"> %}
 RTSP, SRT and RTMP streams can be H.264 or H.265, both 8-bit. For 10-bit or HDR video, switch the app or camera to 8-bit. The graphics card decodes H.265 if it can and the processor does it otherwise, which takes more work at 4K.
 {% </upcoming> %}
 
@@ -217,6 +233,10 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 If you've already ticked **Always allow from this computer** for USB debugging, go straight to `adb connect`. On Windows the adb that Telescope fetched is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`. The phone uses a new port each time Wireless debugging is switched on, and Telescope follows it. You only pair once.
 
 You choose the phone, camera, resolution and frame rate on the **Android through scrcpy** card. **Auto** takes 1920x1080 where the camera has it. The phone's mic works from the **Microphone** card while the camera is streaming. Mic only isn't available. You don't get zoom, exposure, focus, photos or the phone's warnings. Effects on the computer work. If the phone is unplugged, apps see the wait screen until it's back. If the Telescope app on that phone is already using the camera, this waits for it.
+
+{% <upcoming version="5.5.0"> %}
+The **Camera** card gets **Zoom** and a **Torch** switch for this source, with no picture restart. A camera without a flash shows **Zoom** only. Exposure and focus still aren't available.
+{% </upcoming> %}
 
 The picture is turned to match how you hold the phone when a stream starts. That needs the screen on. Otherwise turn it on the **Transforms** card, or stop and start after moving the phone.
 

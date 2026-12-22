@@ -110,6 +110,8 @@ event view_taken(owner: String)
 event vision_download_finished(error: String, switch_on: String)
 event vision_download_progress(done: u64, size: u64)
 event vision_state_changed(state: String)
+event wb_point(x: f32, y: f32)
+event wb_point_picked(x: f32, y: f32)
 event window_shown(shown: bool)
 global N_
 global _VERSION

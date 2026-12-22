@@ -91,7 +91,6 @@ For 5.5:
 
 - [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
 - [ ] **Sound from Moblin over USB**. Its Mobcam stream carries it and Telescope drops it
-- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
 - [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
 - [ ] **RTSP over UDP** when a camera refuses TCP
@@ -101,18 +100,22 @@ For 5.5:
 - [ ] **A torch button** in Preview on the phone
 - [ ] **Zoom on the Browser camera's page** where the browser allows it
 
+After 5.5:
+
+- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
+
 Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 
 ### Browser camera links you can bookmark
 
 Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
 
-- [ ] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card says that a saved link works like a password
-- [ ] Two devices with different links never take over each other's camera
-- [ ] The link to bookmark has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
-- [ ] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
-- [ ] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
-- [ ] A page that's already open waits for Telescope and connects when it starts
+- [x] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card warns that anyone who has the link can send video to the computer
+- [x] Two devices with different links never take over each other's camera
+- [x] The card's **Link** has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
+- [x] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
+- [x] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
+- [x] A page that's already open waits for Telescope and connects when it starts
 
 Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
 
@@ -126,7 +129,7 @@ A hardware-decoded picture reaches the effects on the card without a copy throug
 
 ### The window's weight and start time
 
-Compiling the cards of hidden tabs only when they open would save more memory. Compiling is about 80 % of the time to the first frame, 600 to 1000 ms depending on how busy the machine is. Compiling ahead of time isn't a small change because the document is written at launch from the cards that are on, in the person's language, and the shell reaches every card by name through the interpreter. A compiled window would be a second path next to the one plugins use. Reusing the Vulkan instance would save 24 ms.
+Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after an update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
 
 ## Carried over from the desktop notes
 
