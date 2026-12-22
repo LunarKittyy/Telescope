@@ -48,7 +48,8 @@ fn enum_format(width: u32, height: u32) -> Pod {
         Prop { key: pod::FORMAT_MEDIA_TYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_TYPE_VIDEO)) },
         Prop { key: pod::FORMAT_MEDIA_SUBTYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_SUBTYPE_RAW)) },
         Prop { key: pod::FORMAT_VIDEO_SIZE, flags: 0, value: Value::One(Scalar::Rect(width, height)) },
-        Prop { key: pod::FORMAT_VIDEO_FRAMERATE, flags: 0, value: Value::Choice(Choice::Range, vec![Scalar::Frac(30, 1), Scalar::Frac(1, 1), Scalar::Frac(1000, 1)]) },
+        // A list (the default, then the choices): OBS's camera source reads no formats from a range
+        Prop { key: pod::FORMAT_VIDEO_FRAMERATE, flags: 0, value: Value::Choice(Choice::Enum, vec![Scalar::Frac(30, 1), Scalar::Frac(30, 1), Scalar::Frac(60, 1)]) },
         Prop { key: pod::FORMAT_VIDEO_FORMAT, flags: 0, value: Value::One(Scalar::Id(VideoFormat::Bgra.spa_id())) },
     ];
     Pod::object(pod::OBJECT_FORMAT, pod::PARAM_ENUM_FORMAT, &props)
