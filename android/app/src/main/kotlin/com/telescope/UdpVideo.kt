@@ -683,7 +683,8 @@ class UdpVideoClient(
 
     companion object {
         const val SEND_BUFFER = 1 shl 20
-        const val PACE = 2.5             // Dynamic sends this many times as fast as the video comes...
+        const val PACE = 2.5             // Dynamic sends this many times as fast as the video comes once the link has filled up...
+        const val PACE_ROOMY = 6.0       // ...and this many before, so a frame isn't late for a wall that isn't there...
         const val PACE_MIN_BPS = 2_000_000  // ...but never slower than this
         const val PACE_BURST = 16 * 1024 // and lets this much go at once
         // Once Dynamic found the wall, only a little faster than the link went (UdpLink.peakBps): 2.5 times a big
@@ -696,9 +697,9 @@ class UdpVideoClient(
         fun framePace(paceBps: Int, bytes: Int): Int =
             if (paceBps <= 0) 0 else maxOf(paceBps.toLong(), bytes * 8L * 1000 / FRAME_SPREAD_MS).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         // Dynamic's bitrate too: a still scene that starts moving spends its whole budget at once
-        fun paceFor(encodedBps: Double, dynamicBps: Int = 0, peakBps: Double = 0.0): Int {
+        fun paceFor(encodedBps: Double, dynamicBps: Int = 0, peakBps: Double = 0.0, roomy: Boolean = false): Int {
             val video = maxOf(encodedBps, dynamicBps.toDouble())
-            val pace = maxOf(PACE_MIN_BPS.toDouble(), video * PACE)
+            val pace = maxOf(PACE_MIN_BPS.toDouble(), video * if (roomy) PACE_ROOMY else PACE)
             if (peakBps <= 0) return pace.toInt()
             return minOf(pace, maxOf(video * PACE_FLOOR, peakBps * PACE_OVER_LINK)).toInt()
         }

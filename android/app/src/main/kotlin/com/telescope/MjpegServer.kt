@@ -208,7 +208,7 @@ class MjpegServer(
         // A UDP desktop's reports say how its link did; one that sends none (an older desktop) can't be measured
         for (u in udpClients) {
             u.limitBuffer(if (dynamicH264) dynamicSendBuffer(encodedBps) else 0)
-            u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0) else 0
+            u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0, roomy = !dynamicFull()) else 0
             val link = u.takeLink() ?: continue
             queueMs = maxOf(queueMs, link.queueMs)
             sent = minOf(sent, link.sentBytes)
