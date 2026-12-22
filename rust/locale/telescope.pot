@@ -3940,6 +3940,9 @@ msgstr ""
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr ""
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr ""
 

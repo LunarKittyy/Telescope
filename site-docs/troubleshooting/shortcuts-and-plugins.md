@@ -58,7 +58,7 @@ If that fails, get the vision pack zip for your system from the [releases page](
 
 ## "This doesn't work on this computer's processor." {#processor}
 
-Plugins that find people need a 64-bit Intel or AMD processor. On Linux it also needs AVX and AES, which many Celeron, Pentium and Atom ones and most from before 2011 don't have. If `grep avx /proc/cpuinfo | grep aes` prints nothing, yours doesn't.
+Plugins that find people need a 64-bit Intel or AMD processor. On Linux it also needs AVX and AES, which many Celeron, Pentium and Atom ones and most from before 2011 don't have. If `grep avx /proc/cpuinfo | grep aes` prints nothing, yours doesn't. Background still works there with **High quality cutout** on.
 
 ## "MediaPipe didn't load on this computer." {#mediapipe}
 
