@@ -415,6 +415,18 @@ fn a_camera_that_takes_tcp_stays_on_tcp() {
     server.join().unwrap();
 }
 
+/// A camera that takes the connection and never answers is asked once a try, not once for every way it could have refused.
+#[test]
+fn a_camera_that_never_answers_is_asked_once() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
+    assert!(rx.recv_timeout(Duration::from_secs(20)).expect("an answer in time").is_err());
+    listener.set_nonblocking(true).unwrap();
+    let asked = std::iter::from_fn(|| listener.accept().ok()).count();
+    assert_eq!(asked, 1);
+}
+
 /// The last coded slice, which tells one picture's packet from another's.
 fn last_slice(unit: &[u8]) -> &[u8] {
     nals(unit).into_iter().rfind(|n| matches!(n[0] & 0x1f, 1 | 5)).expect("a slice")

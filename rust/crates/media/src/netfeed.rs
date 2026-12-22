@@ -19,6 +19,8 @@ use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
 const CONNECT_TIME: Duration = Duration::from_secs(10);
+/// How long an RTSP camera may take over one answer.
+const RTSP_QUIET: Duration = Duration::from_secs(5);
 /// From a sender being connected to knowing the stream's parameters.
 const PROBE_TIME: Duration = Duration::from_secs(10);
 /// A running stream with no picture for this long counts as lost.
@@ -241,7 +243,7 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
             options.extend([
                 ("rtsp_transport", transport.option().into()),
                 ("allowed_media_types", if sound { "video+audio" } else { "video" }.into()),
-                ("timeout", (CONNECT_TIME.as_micros() / 2).to_string()),
+                ("timeout", RTSP_QUIET.as_micros().to_string()),
                 ("protocol_whitelist", "rtsp,tcp,rtp,udp".into()),
                 ("format_whitelist", "rtsp".into()),
             ]);
@@ -587,11 +589,13 @@ unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, ca
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
+    let asked = std::time::Instant::now();
     let first_error = match open_over(stream, first, true, control, notes, &mut setup_code) {
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
     };
-    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire));
+    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
+    let (stopped, timed_out) = (control.stopped.load(Ordering::Acquire), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],

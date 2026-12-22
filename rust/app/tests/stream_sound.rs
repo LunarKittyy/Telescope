@@ -45,7 +45,7 @@ fn sender(output: &[&str]) -> Child {
     let beep = format!("aevalsrc='0.6*sin(2*PI*1000*t)*lt(mod(t,{EVERY}),0.1)+0.02*(random(0)-0.5)':s=48000");
     ffmpeg()
         .args(["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", &flash, "-re", "-f", "lavfi", "-i", &beep])
-        .args(output).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("ffmpeg starts")
+        .args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
 }
 
 const VIDEO: [&str; 12] = ["-map", "0:v", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency"];
@@ -129,8 +129,10 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap().port();
     thread::spawn(move || {
+        // Each on its own, so one that says nothing doesn't keep the others waiting
         for client in listener.incoming().flatten() {
-            serve(client, &sdp_file, &players, kind);
+            let (sdp_file, players) = (sdp_file.clone(), players.clone());
+            thread::spawn(move || serve(client, &sdp_file, &players, kind));
         }
     });
     (sending, at)
