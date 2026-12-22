@@ -168,7 +168,6 @@ pub struct Connection {
     pub computer_id: String,
     pub computer_name: String,
     pub route_pref: RoutePreference,
-    /// Experimental H.264 over UDP on Wi-Fi.
     /// UDP on Wi-Fi was switched on by hand: for every phone that has it, whatever its bitrate does.
     pub udp: bool,
     /// It was switched off by hand. With neither, it's used where the phone keeps the video within what the link carries.
