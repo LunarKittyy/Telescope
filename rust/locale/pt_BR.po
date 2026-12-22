@@ -4114,6 +4114,9 @@ msgstr "Parear"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Parear um celular para a Depuração por Wi-Fi"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Parear via Wi-Fi"
 

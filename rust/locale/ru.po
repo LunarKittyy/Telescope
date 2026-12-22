@@ -4123,6 +4123,9 @@ msgstr "Подключить"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Подключение телефона для отладки по Wi-Fi"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Подключить по Wi-Fi"
 

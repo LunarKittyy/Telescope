@@ -4114,6 +4114,9 @@ msgstr "Associer"
 msgid "Pair a phone for Wireless debugging"
 msgstr "Associer un téléphone pour le débogage sans fil"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "Associer via Wi-Fi"
 

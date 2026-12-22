@@ -42,11 +42,16 @@ data class PairingOffer(
     val token: String,
     @SerialName("computer_id") val computerId: String,
     @SerialName("computer_name") val computerName: String,
+    /** The desktop sends it to a phone on a cable by itself; one from before 5.4.1 doesn't say. */
+    val automatic: Boolean? = null,
 ) {
     val connectPort: Int get() = pairingPort ?: port
 
     /** An older desktop made it: its session port isn't the one this phone listens on, so pairing would only look like it worked. */
     val fromOlderComputer: Boolean get() = pairingPort == null
+
+    /** Whether nobody asked for this offer: only the desktop's own offers over the cable have no network address. */
+    val sentByItself: Boolean get() = automatic ?: candidates.all { isLoopback(it.ip) }
 }
 
 sealed interface PairingParse {
@@ -88,6 +93,10 @@ fun parsePairingOffer(raw: String): PairingParse {
     if (offer.candidates.any { !isValidIpv4(it.ip) }) return PairingParse.Invalid
     return PairingParse.Ok(offer)
 }
+
+// A computer removed on this phone only pairs again when somebody asks for it, however often it offers over the cable.
+fun ignoresOffer(raw: String, removed: Set<String>): Boolean =
+    (parsePairingOffer(raw) as? PairingParse.Ok)?.offer?.let { it.sentByItself && it.computerId in removed } == true
 
 // HMAC-SHA256 under the QR's token over what the phone claims: proves it read the QR without sending the token.
 fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String {

@@ -4105,6 +4105,9 @@ msgstr "配对"
 msgid "Pair a phone for Wireless debugging"
 msgstr "为无线调试配对手机"
 
+msgid "Pair it again with Add a source"
+msgstr ""
+
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
 
