@@ -133,6 +133,9 @@ impl Wrap {
         let mut first: Map<String, Json> = props;
         wrap.hand_over(&mut first);
         wrap.feed();
+        // The card settles before anything is pressed
+        wrap.draw();
+        offscreen::skip(std::time::Duration::from_millis(600));
         wrap
     }
 

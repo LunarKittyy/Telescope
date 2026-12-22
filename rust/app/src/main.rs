@@ -749,6 +749,7 @@ fn main() {
         None => match own_the_lock(|| take_lock(wait_for_lock, &remote, &splash), remove_stale_mic) {
             Some(()) => {
                 begin_window_start();
+                telescope_shell::saved::use_usual_folder();
                 watch_dev_plugins(telescope_plugin_host::package::dev_plugin_folders(), std::time::Duration::from_millis(700), telescope_shell::window::restart);
                 let confirm: Arc<dyn Fn() + Send + Sync> = Arc::new(started_fine);
                 confirm::run_confirming(STARTED_FINE, confirm, |shown| {

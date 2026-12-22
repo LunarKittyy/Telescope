@@ -79,6 +79,7 @@ mod real_profile;
 mod release_checklist;
 mod rig;
 mod row_shots;
+mod saved_windows;
 mod settings_memory;
 mod settings_search;
 mod settings_sections;

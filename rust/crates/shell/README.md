@@ -4,13 +4,13 @@ The window, the settings window and the plugins that belong to the window (`src/
 
 ## How the window is built
 
-At startup `window::build` registers the plugins into `shell::State` (settings, device profiles, banners and folds, no Slint in it), then writes the window as one `.slint` document (`doc::window`) and compiles it with `slint-interpreter` (`compile.rs`).
+At startup `window::build` registers the plugins into `shell::State` (settings, device profiles, banners and folds, no Slint in it), then writes the window as one `.slint` document (`doc::window`) and compiles it with `slint-interpreter` (`compile.rs`), or reads it back from an earlier start (see "Saved windows").
 
 - Every plugin's card is an element of that document. Cards don't move to another parent when the window crosses 1300 or 900 px. Each one works out its column, `y` and width from the window's `mode`. Each column scrolls separately like Qt's three scroll areas.
 - Every property and callback a card's component declares (read off its source by `slint_source::scan`) is aliased on the window as `p<slot>-<name>`. That's how `host.set_ui_props()` reaches a card by name and how its callbacks arrive as `UiEvent`s. Header widgets are `h<slot>-…` and settings sections `s<n>-…`.
-- `@tr("…")` texts are translated before compiling (`slint_source::translate`) and don't use Slint's gettext. Texts with named blanks (`{name}`) are filled in on the Rust side.
+- `@tr("…")` texts don't use Slint's gettext. They're translated as a saved window is read back, or before compiling when nothing is saved (`slint_source::translate`). Texts with named blanks (`{name}`) are filled in on the Rust side.
 - Folding goes through the kit's `Folds` global. A card gets its key (`<plugin>/<title in English>`) from the window and a `Section` gets its key from `scope: root.fold-key` plus its `key`.
-- `settings.rs` builds the settings window the same way, two seconds after start while the app is idle (`prepare`), to make the first click only show it. It builds on that click if it's earlier. Its search walks the window's items when a search starts. Elements with `accessible-id: "setting"` or `"card"` are what it finds. The kit's `keywords` property puts extra words on them. `ElementHandle` can't do this as it leaves out whatever is scrolled off the page.
+- `settings.rs` builds the settings window the same way on the first click. Three seconds after the start a thread saves its page if that isn't saved yet (`save_ahead`), and the click then only has to read it. Its search walks the window's items when a search starts. Elements with `accessible-id: "setting"` or `"card"` are what it finds. The kit's `keywords` property puts extra words on them. `ElementHandle` can't do this as it leaves out whatever is scrolled off the page.
 
 ## How streams run
 
@@ -30,6 +30,20 @@ Measured with `card-startup-bench` (a throwaway crate: 30 renamed copies of `ui/
 | Compiled | 56 ms |
 | Interpreted | 212 ms (compile 120, create 45, paint 47) |
 | Python app | about 1070 ms |
+
+## Saved windows
+
+Compiling is most of a start. `saved.rs` stores up to 8 compiled windows in `windows` in the cache folder (`~/.cache/telescope`, `%LOCALAPPDATA%\Telescope\cache` or `~/Library/Caches/Telescope`), or in the dev profile's own folder.
+
+- A file is named by a hash of everything the compiler could read: the window's document, the cards, the kit, an added plugin's folder and the compiler itself (`build.rs`). There is nothing to invalidate, a change is another file.
+- The texts in it are English and are translated when it's read. One file serves every language.
+- A start that has to compile saves the window and then shows what it reads back. Both kinds of start show the same thing.
+- An added plugin's card is tried in a window of its own at every start, before it goes in the real one. An empty file in `windows/checked` notes that it worked, and it isn't tried again until something changes.
+- The first picture people see is the settled window. The kit's motions are off until it's drawn (`appearance::apply_opening`).
+- The log has a line for every window with whether it was read or compiled and how long that took.
+- `TELESCOPE_SAVED_WINDOWS=off` compiles every window like before. `TELESCOPE_SAVED_WINDOWS=FOLDER` saves them there, which works for `scenes` and the tests too.
+
+Reading and writing Slint's compiled document is in `vendor/slint-interpreter/saved.rs`. The steps for a Slint update are in `vendor/slint-interpreter/PATCH.txt`.
 
 ## Drawing scenes
 
