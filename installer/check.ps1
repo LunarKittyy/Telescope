@@ -23,7 +23,7 @@ if ($Rust) {
     foreach ($want in "$app\ui-kit\ui-kit.slint", "$app\rnnoise.dll", "$app\vcruntime140.dll") {
         if (-not (Test-Path $want)) { $problems += "after install, missing $want" }
     }
-    foreach ($dll in "avcodec-*.dll", "avutil-*.dll", "swresample-*.dll", "swscale-*.dll") {
+    foreach ($dll in "avcodec-*.dll", "avformat-*.dll", "avutil-*.dll", "swresample-*.dll", "swscale-*.dll") {
         if (-not (Get-ChildItem $app -Filter $dll)) { $problems += "after install, no $dll" }
     }
 }
@@ -39,7 +39,7 @@ Set-Content "$app\.update.json" "{}"
 Set-Content "$app\TelescopeDesktop.old.exe" "x"
 if ($Rust) {
     # The next FFmpeg and a new ui-kit file, as an update would leave them
-    Set-Content "$app\avcodec-99.dll" "x"
+    foreach ($dll in "avcodec", "avformat", "avutil", "swresample", "swscale") { Set-Content "$app\$dll-99.dll" "x" }
     Set-Content "$app\ui-kit\new.slint" "x"
 }
 $adb = "$env:LOCALAPPDATA\Telescope\platform-tools"  # adb as Get adb downloads it

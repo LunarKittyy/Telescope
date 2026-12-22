@@ -906,7 +906,7 @@ impl Shared {
     }
 
     fn status(&self, kind: &str, msg: &str) {
-        // It takes the footer and clears the banners, so a camera that still won't open is said again
+        // It takes the footer, so a camera that still won't open is said there again
         if kind == "ok" {
             *self.camera_refused.lock().unwrap() = None;
         }

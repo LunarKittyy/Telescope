@@ -1012,6 +1012,7 @@ impl Window {
                 let slot = source.slot();
                 {
                     let st = &mut *self.state.borrow_mut();
+                    st.banners.clear(Some(&format!("vcam:{}", source.id_str())), None);
                     if let Some(c) = st.streams.cameras.iter_mut().find(|c| c.source_id == source.id_str()) {
                         c.size = Some((w, h));
                     }
@@ -1040,7 +1041,7 @@ impl Window {
                 let issue = Issue {
                     title: tr("Virtual camera problem"), text: why, actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
                 };
-                self.state.borrow_mut().banners.show("vcam", issue);
+                self.state.borrow_mut().banners.show(&format!("vcam:{}", source.id_str()), issue);
                 self.show_banners();
             }
         }
@@ -1104,7 +1105,8 @@ impl Window {
                 self.set_status_for(Some(source), msg, "ok");
                 self.set_status_parts(running.as_ref());
                 self.set_behind(source, false);
-                let keep_others = |k: &str| k == "h264" || (k.starts_with("stopped:") && k != format!("stopped:{}", source.id_str()));
+                // A camera's problem stays until that camera opens or its stream stops
+                let keep_others = |k: &str| k == "h264" || k.starts_with("vcam:") || (k.starts_with("stopped:") && k != format!("stopped:{}", source.id_str()));
                 {
                     let mut st = self.state.borrow_mut();
                     for k in st.banners.keys() {

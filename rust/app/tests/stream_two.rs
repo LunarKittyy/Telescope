@@ -10,6 +10,7 @@ use telescope_core::host::{ColourStage, RequestId};
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::{Issue, IssueAction, IssueDoes};
 use telescope_outputs::stream_output::StreamOutputPlugin;
+use telescope_shell::worker::WorkerEvent;
 
 /// pixel streams and has the mic, oneplus streams and has the panels.
 fn two_streams(name: &str) -> Rig {
@@ -477,6 +478,27 @@ fn another_cameras_start_working_keeps_a_stopped_ones_banner() {
     r.worker(1).says("ok", "Streaming");
     r.pump();
     assert!(r.banner("stopped:pixel").is_some());
+}
+
+#[test]
+fn a_virtual_camera_problem_stays_until_that_camera_works_or_its_stream_stops() {
+    let r = two_streams("two-camera-problem");
+    let fails = || r.worker(0).event(WorkerEvent::CameraFailed("held at another size".into()));
+    fails();
+    r.worker(1).says("ok", "Stream reconnected");
+    r.worker(1).event(WorkerEvent::VcamOpened(1280, 720));
+    r.worker(1).running("Second camera", (1280, 720), 30);
+    r.worker(0).says("ok", "Stream reconnected");
+    r.pump();
+    assert_eq!(r.banner("vcam:pixel").unwrap()["text"], "held at another size");
+    r.worker(0).event(WorkerEvent::VcamOpened(1280, 720));
+    r.pump();
+    assert!(r.banner("vcam:pixel").is_none(), "it opened");
+    fails();
+    r.pump();
+    r.stop(Some("pixel"));
+    r.pump();
+    assert!(r.banner("vcam:pixel").is_none(), "stopped");
 }
 
 #[test]
