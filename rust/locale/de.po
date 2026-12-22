@@ -9903,6 +9903,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} wurde abgezogen. Stecke es wieder ein und versuche es erneut."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Der Akku von {phone} liegt bei {level} %"
 

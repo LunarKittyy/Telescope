@@ -9879,6 +9879,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone}이(가) 뽑혔어요. 다시 꽂고 다시 시도해 주세요."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone}의 배터리가 {level}%예요"
 
