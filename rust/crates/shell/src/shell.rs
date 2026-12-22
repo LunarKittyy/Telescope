@@ -172,7 +172,8 @@ pub enum Effect {
     HandOver { source_id: String, route: telescope_core::source::RouteSpec, url: String },
     /// Host::set_shortcut_menu: the controls' right-click menu changed.
     ShortcutMenu,
-    Quit,
+    /// Why, for the log.
+    Quit(String),
     Restart,
     KeepInTray(bool),
     SaveSoon,

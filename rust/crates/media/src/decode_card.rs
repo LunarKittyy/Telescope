@@ -115,10 +115,10 @@ pub(crate) fn find(adapters: &[(u32, u32, u32, bool)], vendor: u32, device: u32)
     adapters.iter().find(|&&(_, v, d, software)| !software && v == vendor && d == device).map(|&(index, ..)| index)
 }
 
-/// FFmpeg's device string for D3D11VA (the adapter index) and the line to log about it. None keeps FFmpeg's default adapter.
+/// FFmpeg's device string for D3D11VA (the adapter index) and the line to log once it opened. None keeps FFmpeg's default adapter.
 #[cfg(all(windows, ffmpeg))]
 pub(crate) fn d3d11va_device() -> (Option<std::ffi::CString>, String) {
-    let default = |why: &str| (None, format!("Hardware decode uses Windows' default graphics card ({why})"));
+    let default = |why: &str| (None, format!("Hardware decoder found on Windows' default graphics card ({why})"));
     // Never opens the card here: the decode probe runs on the window's thread, and opening a card can take seconds
     let Some((vendor, device)) = picked() else { return default("no card picked for frame steps yet") };
     let listed = match adapters() {
@@ -129,7 +129,7 @@ pub(crate) fn d3d11va_device() -> (Option<std::ffi::CString>, String) {
     let Some(index) = find(&plain, vendor, device) else { return default("the picked card isn't among DXGI's") };
     let name = &listed[index as usize].4;
     match std::ffi::CString::new(index.to_string()) {
-        Ok(text) => (Some(text), format!("Hardware decode runs on {name} (DXGI adapter {index})")),
+        Ok(text) => (Some(text), format!("Hardware decoder found on {name} (DXGI adapter {index})")),
         Err(_) => default("no adapter number"),
     }
 }

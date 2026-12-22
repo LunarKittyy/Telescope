@@ -576,7 +576,7 @@ pub fn call_host(host: &mut dyn Host, info: &PluginInfo, method: &str, args: &Va
                                                       arg::<Option<bool>>(args, "urgent")?.unwrap_or(true)),
         "set_keep_in_tray" => host.set_keep_in_tray(arg(args, "keep")?),
         "toggle_window" => return out(host.toggle_window()),
-        "quit_app" => host.quit_app(),
+        "quit_app" => host.quit_app(&format!("The plugin {owner} quit the app")),
         "restart_app" => return out(host.restart_app()),
         "diagnostics_report" => return out(host.diagnostics_report(&[])),
         "open_settings" => host.open_settings(s("tab").as_deref().unwrap_or("")),
