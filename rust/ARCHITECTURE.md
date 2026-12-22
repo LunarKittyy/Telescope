@@ -121,6 +121,8 @@ Every `.slint` file imports the kit as `@ui-kit/ui-kit.slint`. Icons are in the 
 
 The shell interprets every card with `slint-interpreter` at startup, built-in ones included. Measured on an 8-core Ryzen with 30 copies of the Camera card (each renamed, with no shared parts): 56 ms to the first painted window compiled, 212 ms interpreted (120 ms compiling, 45 ms creating, 47 ms to paint). The old Python app took about 1070 ms. 150 ms more buys one path for built-in cards and the ones Lua and WASM plugins hand over. The built-in ones then prove the API added plugins get. It also leaves the window as one Slint tree, which is what makes Tab order and the screen reader tree run across cards (compiled built-ins plus interpreted added cards would need Slint's experimental `ComponentContainer`).
 
+Compiling the window takes most of a start and gives the same result until a card, the kit or Telescope changes. A start that compiled it saves the result in a file, which later starts read back in about 20 ms. Packages come with a fresh start's windows, and switching a card has the next start's saved before the restart. How that works is in `crates/shell/README.md`, "Saved windows".
+
 ## Texts
 
 The English is written in the code. `python tools/i18n.py extract` in `rust/` finds every text and writes `locale/telescope.pot` and brings each `locale/<lang>.po` up to date. `crates/core/src/i18n` loads them (`app/build.rs` puts them in the program). `app/tests/texts_in_code.rs` scans the code itself and fails when the template is out of date.

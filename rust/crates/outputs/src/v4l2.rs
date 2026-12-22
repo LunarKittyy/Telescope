@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(slot_device_in(&root, 2).as_deref(), Some("/dev/video20"));
         assert_eq!(slot_device_in(&root, 1), None);
         assert!(slot_ready_in(&root, 2) && !slot_ready_in(&root, 1) && slot_ready_in(&root, 0));
-        let Err(why) = crate::open_node(slot_device_in(&root, 1), 1, 4, 4, 30) else { panic!("an unset slot opened") };
+        let Err(why) = crate::open_node(slot_device_in(&root, 1), 1, 4, 4, 30, false) else { panic!("an unset slot opened") };
         assert!(why.contains("Telescope #2"), "{why}");
         assert_eq!(slot_label(0), "Telescope");
         assert_eq!(slot_label(3), "Telescope #4");
@@ -319,7 +319,7 @@ mod tests {
         let dir = sysfs(&[("video9942", "Telescope #3", "")]);
         let device = slot_device_in(&dir.to_string_lossy(), 2);
         assert_eq!(device.as_deref(), Some("/dev/video9942"));
-        let Err(why) = crate::open_node(device, 2, 4, 4, 30) else { panic!("no such device here") };
+        let Err(why) = crate::open_node(device, 2, 4, 4, 30, false) else { panic!("no such device here") };
         assert!(why.starts_with("/dev/video9942:"), "{why}");
     }
 

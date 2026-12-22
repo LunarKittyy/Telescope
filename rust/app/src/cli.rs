@@ -184,15 +184,68 @@ impl telescope_core::web::Web for NoServers {
 
 /// A throwaway profile for config-snapshot, with the environment pointed at it, before anything reads a folder.
 pub fn snapshot_profile() -> Result<std::path::PathBuf, String> {
+    let scratch = leave_the_profile();
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    Ok(scratch)
+}
+
+/// Points the environment at a profile that isn't there, so nothing here can read or change the person's own.
+fn leave_the_profile() -> std::path::PathBuf {
     let scratch = std::env::temp_dir().join(format!("telescope-rs-config-snapshot-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
-    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
     // Only this thread runs yet, so changing the environment can't race anything
     std::env::set_var(telescope_core::config::DEV_PROFILE_ENV, &scratch);
     for (name, folder) in [("XDG_CONFIG_HOME", "xdg"), ("XDG_DATA_HOME", "xdg-data"), ("APPDATA", "appdata"), ("LOCALAPPDATA", "localappdata")] {
         std::env::set_var(name, scratch.join(folder));
     }
-    Ok(scratch)
+    scratch
+}
+
+/// Compiles a start's windows into their files. `words` is nothing for a fresh start's, which a package has beside its program, or the folder
+/// and the cards a running Telescope passes on (shell's next_start.rs).
+pub fn save_windows(words: &[String], services: impl FnOnce() -> Arc<Services>) -> Result<(), String> {
+    use telescope_shell::saved;
+    leave_the_profile();
+    let cards = match words {
+        [] => {
+            let folder = saved::shipped_folder();
+            let beside = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("ui-kit");
+            if folder.parent() != Some(beside.as_path()) {
+                return Err(format!("The windows a package comes with go in its ui-kit folder, and {} isn't one", beside.display()));
+            }
+            // Whatever an earlier build left there isn't this one's
+            let _ = std::fs::remove_dir_all(&folder);
+            saved::use_folder(Some(folder));
+            serde_json::Value::Null
+        }
+        [folder, cards] => {
+            telescope_core::priority::behind_the_frames();
+            saved::use_folder(Some(folder.into()));
+            serde_json::from_str(cards).map_err(|e| format!("These aren't cards: {e}"))?
+        }
+        _ => return Err("Usage: telescope-rs save-windows [FOLDER CARDS]".into()),
+    };
+    telescope_shell::window::save_windows(&services(), &cards)
+}
+
+/// Starts `save-windows` for a running Telescope, hidden.
+pub fn start_saving_windows(folder: &Path, cards: &str) -> std::io::Result<std::process::Child> {
+    // Not start_command: this one ends before the program does, so an AppImage's own mount will do
+    let program = telescope_core::system::current_exe()?;
+    let mut command = std::process::Command::new(&program);
+    command.arg("save-windows").arg(folder).arg(cards).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+    // What start.sh and AppRun add on a system without libva or fontconfig, which this run has to load and never uses
+    #[cfg(target_os = "linux")]
+    if let Some(lib) = program.parent().map(|dir| dir.join("lib")) {
+        let own = std::env::var_os("LD_LIBRARY_PATH");
+        let folders = own.iter().flat_map(std::env::split_paths).chain([lib.join("fallback"), lib.join("fallback-fonts")]);
+        if let Ok(all) = std::env::join_paths(folders) {
+            command.env("LD_LIBRARY_PATH", all);
+        }
+    }
+    command.spawn()
 }
 
 /// Prints what the real window, with every built-in plugin, makes of a config fixture folder, in the shape of its expected.json.

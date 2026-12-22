@@ -81,6 +81,11 @@ impl LinkService {
         LinkService::with_discovery(LanDiscovery::start())
     }
 
+    /// One that never listens for phones on the network, for runs that only write something down.
+    pub fn quiet() -> LinkService {
+        LinkService::with_discovery(LanDiscovery::default())
+    }
+
     /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
     pub fn finish_quitting(&self) {
         self.tunnels.finish_quitting();

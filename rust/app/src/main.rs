@@ -13,6 +13,7 @@
 //!   telescope-rs scenes OUT --card NAME   one plugin's card alone with settings (--config JSON, --config-lines FILE), for the site's clips
 //!   telescope-rs effect NAME W H          raw RGBA frames on stdin through a plugin's picture change to stdout, for the site's clips
 //!   telescope-rs camera-wait-screen OUT   the Windows 11 camera's built-in wait screen (build_windows.ps1 builds it into the DLL)
+//!   telescope-rs save-windows             a fresh start's windows, compiled into the ui-kit folder of the package this program is in
 //!   telescope-rs build-info               version, build, channel and commit as JSON, for the package checks
 //!   telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]   the dev desktop, in a profile of its own (dev.rs)
 //!
@@ -132,7 +133,7 @@ fn browser_camera(web: Arc<dyn telescope_core::web::Web>, media: Arc<dyn telesco
     telescope_link::browser::plugin::BrowserCameraPlugin::new(server, move || web.addresses())
 }
 
-/// What the plugins reach this computer through: all of it, or none of it for config-snapshot, which only wants their settings.
+/// What the plugins reach this computer through: all of it, or none of it for config-snapshot and save-windows, which only want what they say.
 struct Machine {
     outputs: Arc<dyn telescope_core::output::Outputs>,
     web: Arc<dyn telescope_core::web::Web>,
@@ -188,7 +189,8 @@ static LINK: std::sync::Mutex<Option<Arc<telescope_link::LinkService>>> = std::s
 /// tray: the window's run, which shows the tray icon.
 fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions, tray: bool) -> Arc<Services> {
     let desktop_version = telescope_system::version::display_version();
-    let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
+    let link = if machine.quiet { telescope_link::LinkService::quiet() } else { telescope_link::LinkService::new() };
+    let link = Arc::new(link.with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     if let Some(folder) = telescope_core::config::config_path().parent() {
         telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
@@ -583,6 +585,7 @@ fn main() {
         release_memory: memory::release_freed_memory,
         release_memory_soon: memory::release_freed_memory_soon,
         relaunch: update_guard::launch,
+        save_windows: cli::start_saving_windows,
     });
     // Before the decoder and the stream start their threads, which would each get a pool of their own
     telescope_system::memory::limit_malloc_arenas(2);
@@ -717,6 +720,13 @@ fn main() {
         }
         return;
     }
+    if command == Some("save-windows") {
+        if let Err(e) = cli::save_windows(&words[1..], || services(Machine::quiet(), remote, false)) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if command != Some("config-snapshot") {
         use_own_profile();
         start_diagnostics();
@@ -751,6 +761,7 @@ fn main() {
         None => match own_the_lock(|| take_lock(wait_for_lock, &remote, &splash), remove_stale_mic) {
             Some(()) => {
                 begin_window_start();
+                telescope_shell::saved::use_usual_folder();
                 watch_dev_plugins(telescope_plugin_host::package::dev_plugin_folders(), std::time::Duration::from_millis(700), telescope_shell::window::restart);
                 let confirm: Arc<dyn Fn() + Send + Sync> = Arc::new(started_fine);
                 confirm::run_confirming(STARTED_FINE, confirm, |shown| {

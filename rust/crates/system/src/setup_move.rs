@@ -554,13 +554,13 @@ fn ours(entry: &Path) -> io::Result<bool> {
     Ok(name.strip_prefix(update_guard::LIB_PREFIX).is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit())) && entry.join("PyQt6").is_dir())
 }
 
-/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, .svg, .ttf and its licence text.
+/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, the .saved windows made from them, .svg, .ttf and its licence text.
 fn only_kit_files(dir: &Path) -> io::Result<bool> {
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         let meta = std::fs::symlink_metadata(&path)?;
         let kind = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "svg", "ttf", "txt"].contains(&kind) };
+        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "saved", "svg", "ttf", "txt"].contains(&kind) };
         if !fine {
             return Ok(false);
         }
@@ -936,6 +936,9 @@ mod tests {
         let (root, old, new) = two_copies("remove-all");
         write(&old.join("Telescope.apk"), "apk");
         write(&old.join(".update-staging/x"), "x");
+        for file in ["ui-kit.slint", "theme.slint", "icons.slint", "compiled/window.slint.saved"] {
+            write(&old.join("ui-kit").join(file), "kit");
+        }
         let desktop = root.join("Desktop");
         write(&desktop.join("Telescope.lnk"), &old.join(EXE_NAME).to_string_lossy());
         assert!(remove_unzipped_copy(&old, &new, 1, Duration::ZERO, std::slice::from_ref(&desktop)));

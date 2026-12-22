@@ -5,6 +5,7 @@
 use crate::doc::{self, Piece, SectionPlace};
 use crate::plugins_tab::{self, group_icon, Commit, Download, Filter, NoticeKind, Notice, Outcome, Panel, Question, Request, Step, VisionDownload};
 use crate::search::{search_ex, Entry};
+use crate::shell::State;
 use crate::slint_source::{scan, to_json, to_property};
 use crate::window::Window;
 use crate::texts::fill;
@@ -245,21 +246,12 @@ fn ensure(window: &Rc<Window>) -> Option<Rc<Settings>> {
     }
 }
 
-/// Compiles the settings page without making the window (a made window is a real one on Wayland, shown or not). The app
-/// doesn't call it any more: the page is compiled on the first open, so a launch that never opens Settings doesn't hold it.
-pub fn prepare(window: &Rc<Window>) {
-    if SETTINGS.with(|s| s.borrow().is_some()) || PLAN.with(|p| p.borrow().is_some()) {
-        return;
+/// Has the page in its file before anyone opens it. It's compiled on a thread, no window is made and none of it stays in memory.
+pub(crate) fn save_ahead(window: &Rc<Window>) {
+    if crate::saved::folder().is_some() && current().is_none() {
+        let Page { text, files, .. } = page(&mut window.state.borrow_mut());
+        crate::compile::save_ahead(DOCUMENT, &text, files, COMPONENT);
     }
-    match plan(window) {
-        Ok(plan) => PLAN.with(|p| *p.borrow_mut() = Some(plan)),
-        Err(e) => log::error!("The settings window couldn't be prepared: {e}"),
-    }
-}
-
-/// Whether the page is compiled and waiting for the first open, for tests.
-pub fn prepared() -> bool {
-    PLAN.with(|p| p.borrow().is_some())
 }
 
 pub fn open(window: &Rc<Window>, tab: &str) {
@@ -292,7 +284,6 @@ pub fn open(window: &Rc<Window>, tab: &str) {
 
 /// Drops the settings window, so the next open builds it again (each scene has a window of its own).
 pub fn forget() {
-    PLAN.with(|p| *p.borrow_mut() = None);
     // A window that is still shown keeps its component alive, and with it everything compiled for the page
     if let Some(settings) = SETTINGS.with(|s| s.borrow_mut().take()) {
         let _ = settings.ui.hide();
@@ -304,9 +295,11 @@ pub fn current() -> Option<Rc<Settings>> {
     SETTINGS.with(|s| s.borrow().clone())
 }
 
-/// Everything the settings window needs except the window itself. Compiling the page is most of the cost of opening it, and
-/// creating the component makes a real empty toplevel on Wayland (winit maps it when made), so only this is ready ahead of the click.
-struct Plan {
+const DOCUMENT: &str = "settings.slint";
+const COMPONENT: &str = "TelescopeSettings";
+
+/// The settings page as the plugins describe it now, before it's compiled.
+pub(crate) struct Page {
     sections: Vec<(String, SettingsSection)>,
     places: Vec<SectionPlace>,
     tabs: Vec<(String, String, Vec<usize>)>,
@@ -314,30 +307,19 @@ struct Plan {
     pieces: Vec<(String, String, String)>,
     tab_sections: Vec<Vec<(String, String)>>,
     section_words: Vec<Vec<(String, String)>>,
-    panel: Panel,
-    def: slint_interpreter::ComponentDefinition,
+    text: String,
+    files: Vec<(String, String)>,
 }
 
-thread_local! {
-    static PLAN: RefCell<Option<Plan>> = const { RefCell::new(None) };
-    // What plugins said about their sections after the plan was made, for the window that is yet to be created
-    static LATE: RefCell<Late> = RefCell::new(Late::default());
+impl Page {
+    /// Has it in its file, compiling it if it isn't there.
+    pub(crate) fn save(&self) -> Result<(), String> {
+        crate::compile::save(DOCUMENT, &self.text, &self.files, COMPONENT)
+    }
 }
 
-#[derive(Default)]
-struct Late {
-    props: Vec<(String, String, serde_json::Map<String, serde_json::Value>)>,
-    images: Vec<(String, String, String, slint::Image)>,
-}
-
-/// Plugins switched off this run after panicking: the Plugins tab says so on their tiles, in the window if it's built and in the plan if it's prepared.
+/// Plugins switched off this run after panicking: the Plugins tab says so on their tiles.
 pub fn plugins_stopped(stopped: std::collections::BTreeMap<String, String>) {
-    PLAN.with(|p| {
-        if let Some(plan) = p.borrow_mut().as_mut() {
-            plan.panel.stopped = stopped.clone();
-            plan.panel.refresh();
-        }
-    });
     if let Some(settings) = current() {
         settings.panel.borrow_mut().stopped = stopped;
         settings.panel.borrow_mut().refresh();
@@ -345,86 +327,27 @@ pub fn plugins_stopped(stopped: std::collections::BTreeMap<String, String>) {
     }
 }
 
-/// A stopped plugin's settings sections are hidden, in the window if it's built and in the plan if it's prepared.
+/// A stopped plugin's settings sections are hidden.
 pub fn hide_sections(plugin: &str) {
-    let ids: Vec<String> = PLAN.with(|p| p.borrow().as_ref().map(|plan| plan.pieces.iter().filter(|(pl, _, _)| pl == plugin).map(|(_, ui, _)| ui.clone()).collect()))
-        .or_else(|| current().map(|s| s.pieces.iter().filter(|(pl, _, _)| pl == plugin).map(|(_, ui, _)| ui.clone()).collect()))
-        .unwrap_or_default();
-    for ui in ids {
-        let hidden = serde_json::json!({"visible": false});
-        match current() {
-            Some(settings) => settings.set_props(plugin, &ui, &hidden),
-            None => hold_props(plugin, &ui, &hidden),
-        }
+    let Some(settings) = current() else { return };
+    for (_, ui, _) in settings.pieces.iter().filter(|(owner, _, _)| owner == plugin) {
+        settings.set_props(plugin, ui, &serde_json::json!({"visible": false}));
     }
 }
 
-/// Keeps a section's new properties while the page is prepared but not yet a window, so the window starts out with them (the plan only holds the ones from when it was made).
-pub fn hold_props(plugin: &str, ui: &str, props: &serde_json::Value) {
-    if !prepared() {
-        return;
-    }
-    let Some(new) = props.as_object() else { return };
-    LATE.with(|l| {
-        let mut late = l.borrow_mut();
-        match late.props.iter_mut().find(|(p, u, _)| p == plugin && u == ui) {
-            Some((_, _, held)) => held.extend(new.iter().map(|(k, v)| (k.clone(), v.clone()))),
-            None => late.props.push((plugin.into(), ui.into(), new.clone())),
-        }
-    });
-}
-
-/// The same for a section's picture.
-pub fn hold_image(plugin: &str, ui: &str, prop: &str, image: slint::Image) {
-    if !prepared() {
-        return;
-    }
-    LATE.with(|l| {
-        let mut late = l.borrow_mut();
-        late.images.retain(|(p, u, n, _)| !(p == plugin && u == ui && n == prop));
-        late.images.push((plugin.into(), ui.into(), prop.into(), image));
-    });
-}
-
-pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
-    let plan = match PLAN.with(|p| p.borrow_mut().take()) {
-        Some(plan) => plan,
-        None => plan(window)?,
-    };
-    create(window, plan)
-}
-
-fn plan(window: &Rc<Window>) -> Result<Plan, String> {
-    // What the plugins say from here on is newer than the plan; what they said before is in it
-    LATE.with(|l| *l.borrow_mut() = Late::default());
+pub(crate) fn page(state: &mut State) -> Page {
     let mut sections: Vec<(String, SettingsSection)> = Vec::new();
-    {
-        let mut state = window.state.borrow_mut();
-        for i in 0..state.slots.len() {
-            let name = state.slots[i].info.name.clone();
-            match state.call(i, |p, _| p.settings_sections()) {
-                Some(list) => sections.extend(list.into_iter().map(|s| (name.clone(), s))),
-                None => log::error!("Plugin {name} couldn't list its settings"),
-            }
+    for i in 0..state.slots.len() {
+        let name = state.slots[i].info.name.clone();
+        match state.call(i, |p, _| p.settings_sections()) {
+            Some(list) => sections.extend(list.into_iter().map(|s| (name.clone(), s))),
+            None => log::error!("Plugin {name} couldn't list its settings"),
         }
     }
     // The window's own row, which no plugin lists
     sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section()));
-    let (panel, off, categories) = {
-        let state = window.state.borrow();
-        let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
-        let running = state.slots.iter().map(|s| s.info.name.clone()).collect();
-        let download: Box<dyn Download> = match &state.vision {
-            Some(service) => Box::new(VisionDownload::new(service.clone())),
-            None => Box::new(plugins_tab::NoVision),
-        };
-        let mut panel = Panel::new(state.builtins.clone(), running, state.problems.clone(), state.admin.clone(), download);
-        panel.blocked = state.blocked.clone();
-        panel.stopped = state.stopped();
-        panel.refresh();
-        (panel, state.off.len(), categories)
-    };
-    let tabs = ordered_tabs(&sections, &Panel::tab_title(off));
+    let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
+    let tabs = ordered_tabs(&sections, &Panel::tab_title(state.off.len()));
     let plugins_tab = tabs.iter().position(|(id, _, _)| id == "plugins");
     let (mut places, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new());
     for (t, (_, _, mine)) in tabs.iter().enumerate() {
@@ -449,15 +372,30 @@ fn plan(window: &Rc<Window>) -> Result<Plan, String> {
     }
     let general_tab = tabs.iter().position(|(id, _, _)| id == "general");
     let text = doc::settings(tabs.len(), plugins_tab, general_tab, &places);
-    let def = crate::compile::compile("settings.slint", &text, files, "TelescopeSettings")?;
-    Ok(Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, def })
+    Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, text, files }
 }
 
-fn create(window: &Rc<Window>, plan: Plan) -> Result<Rc<Settings>, String> {
-    let Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, def } = plan;
+/// What the Plugins tab knows about the plugins now.
+fn panel(state: &State) -> Panel {
+    let running = state.slots.iter().map(|s| s.info.name.clone()).collect();
+    let download: Box<dyn Download> = match &state.vision {
+        Some(service) => Box::new(VisionDownload::new(service.clone())),
+        None => Box::new(plugins_tab::NoVision),
+    };
+    let mut panel = Panel::new(state.builtins.clone(), running, state.problems.clone(), state.admin.clone(), download);
+    panel.blocked = state.blocked.clone();
+    panel.stopped = state.stopped();
+    panel.refresh();
+    panel
+}
+
+pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
+    let Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, text, files } = page(&mut window.state.borrow_mut());
+    let panel = panel(&window.state.borrow());
+    let def = crate::compile::compile(DOCUMENT, &text, files, COMPONENT)?;
     // Under the main window, as Python's dialog has it as its parent
     let ui = crate::parent::make(&window.ui, || def.create()).map_err(|e| e.to_string())?;
-    crate::appearance::apply(&ui);
+    crate::appearance::apply_opening(&ui);
     // A .zip dropped anywhere on the window installs like the Install button does
     let drops = Rc::new(plugins_tab::DropBatch::default());
     let place = crate::screen::Placement::new(crate::screen::Limits::settings());
@@ -497,13 +435,6 @@ fn create(window: &Rc<Window>, plan: Plan) -> Result<Rc<Settings>, String> {
         seen: RefCell::new(String::new()),
     });
     settings.wire(&places, &sections);
-    let late = LATE.with(|l| std::mem::take(&mut *l.borrow_mut()));
-    for (plugin, ui, props) in late.props {
-        settings.set_props(&plugin, &ui, &serde_json::Value::Object(props));
-    }
-    for (plugin, ui, prop, image) in late.images {
-        settings.set_image(&plugin, &ui, &prop, image);
-    }
     settings.show_panel();
     settings.start_watching();
     settings.show_row(0);
@@ -981,13 +912,14 @@ impl Settings {
         });
     }
 
-    /// The Plugins tab's tiles as the search and filter leave them.
+    /// The Plugins tab's tiles as the search and filter leave them. Every switch ends up here.
     pub fn show_panel(&self) {
         let query = match self.ui.get_property("plugin-query") { Ok(SValue::String(q)) => q.to_string(), _ => String::new() };
         let filter = match self.ui.get_property("plugin-filter") { Ok(SValue::Number(1.0)) => Filter::On, Ok(SValue::Number(2.0)) => Filter::Off, _ => Filter::All };
         let panel = self.panel.borrow();
         // The main window's Theme knows the look and whether the cards have colours of their own
         let window = self.window.upgrade();
+        crate::next_start::changed();
         let hue_of = |group: &str| window.as_ref().map_or_else(|| hue(&self.ui, group), |w| hue(&w.ui, group));
         let link = |l: &Option<plugins_tab::Link>| l.as_ref().map(|l| (l.text.clone(), l.url.clone())).unwrap_or_default();
         let groups: Vec<SValue> = panel.shown(&query, filter).into_iter().map(|(g, count)| {
