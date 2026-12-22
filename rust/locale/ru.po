@@ -408,6 +408,9 @@ msgstr "Возможно, веб-камеру использует другое 
 msgid "Another app on the phone is using the camera"
 msgstr "Другое приложение на телефоне использует камеру"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Другая программа загружает видеокарту."
 
@@ -869,6 +872,13 @@ msgstr "Порядок карточек"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Перекрестие в центре"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Измени название этого источника."
@@ -1885,11 +1895,17 @@ msgstr "Сначала укажи адрес, начинающийся с http:/
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Введи адрес и шестизначный код, который показывает телефон."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Введи адрес камеры, например rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Введи IP-адрес iPhone, например 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Равномерно"
@@ -2407,6 +2423,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Аппаратное ускорение"
@@ -4495,6 +4517,9 @@ msgstr "Плагины…"
 msgid "Point focus"
 msgstr "Фокус по точке"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "Открыть в отдельном окне"
 
@@ -4670,8 +4695,8 @@ msgstr "Адрес RTSP"
 msgid "RTSP camera"
 msgstr "Камера RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT или RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Радиус"
@@ -6437,14 +6462,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Вкладка"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Telescope принимает видео H.264 от приложения или камеры по RTSP, SRT или RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Делать серию снимков, когда что-то движется в нарисованных зонах. Подходит для животных и всего, что появляется, пока никто не смотрит."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Сделать фото на телефон с указанными ниже настройками."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Делать фото в полном качестве на телефон или DSLR-камеру, включая RAW, если камера его поддерживает."
@@ -6481,6 +6506,9 @@ msgstr "Убери этот источник из списка."
 
 msgid "Take this stream out of the picture."
 msgstr "Убрать эту трансляцию из картинки."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Берет самое яркое значение кадра каждые несколько секунд, и звезды рисуются линиями."
@@ -6837,6 +6865,10 @@ msgstr "Тестовый запрос выполнен успешно."
 msgid "Text size"
 msgstr "Размер текста"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Это не папка внутри папки плагинов."
 
@@ -6939,6 +6971,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Браузер предупреждает, что подключение не защищено, так как сертификат создан этим компьютером. На iPhone нажми «Подробнее», затем «посетить этот сайт». В Chrome нажми «Дополнительные», затем «Перейти на сайт»."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Камера не может передавать H.264 при {size} на этом телефоне"
 
@@ -6956,6 +6992,9 @@ msgstr "Камера не включилась снова"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Камера не включилась снова. Возможно, ее использует другое приложение."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Камера уже делает снимок."
@@ -6980,6 +7019,9 @@ msgstr "Камера делала снимок слишком долго. Фот
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "Камера не приняла имя пользователя или пароль. Проверь их в адресе сетевого потока."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Режим камеры не позволяет использовать эту настройку."
@@ -11347,6 +11389,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise отсутствует в этой копии Telescope. Переустановка вернет его."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT или RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Пересобрать"
 
@@ -11706,6 +11751,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Включение любого из них сначала скачает около {mb} МБ - один раз для всех компонентов."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Telescope принимает видео H.264 от приложения или камеры по RTSP, SRT или RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Сделать фото на телефоне с настройками ниже"

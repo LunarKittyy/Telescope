@@ -408,6 +408,9 @@ msgstr "Một ứng dụng khác có thể đang dùng webcam. Hãy tắt webcam
 msgid "Another app on the phone is using the camera"
 msgstr "Một ứng dụng khác trên điện thoại đang sử dụng camera"
 
+msgid "Another network stream already uses this address."
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Một chương trình khác đang chiếm card đồ họa."
 
@@ -867,6 +870,13 @@ msgstr "Thứ tự thẻ"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "Chữ thập tâm"
+
+msgid "Change address"
+msgstr ""
+
+#, python-brace-format
+msgid "Change address of {name}"
+msgstr ""
 
 msgid "Change how this source is named."
 msgstr "Đổi cách đặt tên cho nguồn này."
@@ -1879,11 +1889,17 @@ msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// ho�
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Nhập địa chỉ và mã 6 chữ số mà điện thoại hiển thị."
 
+msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
+msgstr ""
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Nhập địa chỉ camera, ví dụ rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Nhập địa chỉ IP của iPhone, ví dụ 192.168.1.20."
+
+msgid "Enter the stream's new address."
+msgstr ""
 
 msgid "Even"
 msgstr "Đều"
@@ -2401,6 +2417,12 @@ msgstr "HDR"
 
 msgid "HEIC"
 msgstr "HEIC"
+
+msgid "HTTP address"
+msgstr ""
+
+msgid "HTTP camera"
+msgstr ""
 
 msgid "Hardware acceleration"
 msgstr "Tăng tốc phần cứng"
@@ -4477,6 +4499,9 @@ msgstr "Tiện ích bổ sung…"
 msgid "Point focus"
 msgstr "Lấy nét điểm"
 
+msgid "Point this source at another address. Its name and settings stay."
+msgstr ""
+
 msgid "Pop out"
 msgstr "Tách cửa sổ"
 
@@ -4652,8 +4677,8 @@ msgstr "Địa chỉ RTSP"
 msgid "RTSP camera"
 msgstr "Camera RTSP"
 
-msgid "RTSP, SRT or RTMP"
-msgstr "RTSP, SRT hoặc RTMP"
+msgid "RTSP, SRT, RTMP or HTTP"
+msgstr ""
 
 msgid "Radius"
 msgstr "Bán kính"
@@ -6405,14 +6430,14 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Thẻ"
 
-msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr "Nhận video H.264 từ ứng dụng hoặc camera qua RTSP, SRT hoặc RTMP."
-
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Chụp một loạt ảnh khi có gì đó di chuyển trong các vùng bạn vẽ, dành cho động vật hoang dã và bất cứ thứ gì xuất hiện khi không ai để ý."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Chụp ảnh trên điện thoại với các cài đặt bên dưới."
+
+msgid "Take an MJPEG stream and enter its address."
+msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Chụp ảnh chất lượng tối đa trên điện thoại hoặc máy DSLR, bao gồm cả ảnh RAW nếu camera hỗ trợ."
@@ -6449,6 +6474,9 @@ msgstr "Bỏ nguồn này khỏi danh sách của bạn."
 
 msgid "Take this stream out of the picture."
 msgstr "Đưa luồng này ra khỏi hình."
+
+msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Lấy giá trị sáng nhất của một khung hình mỗi vài giây, làm các ngôi sao thành các đường vạch."
@@ -6803,6 +6831,10 @@ msgstr "Yêu cầu thử nghiệm đã thành công."
 msgid "Text size"
 msgstr "Cỡ chữ"
 
+#, python-brace-format
+msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgstr ""
+
 msgid "That isn't a folder in the plugins folder."
 msgstr "Đó không phải là thư mục trong thư mục tiện ích bổ sung."
 
@@ -6905,6 +6937,10 @@ msgid "The browser warns that the connection isn't private because the certifica
 msgstr "Trình duyệt cảnh báo kết nối không riêng tư vì chứng chỉ là của chính máy tính này. Trên iPhone, hãy nhấn vào Hiển thị chi tiết, sau đó chọn truy cập trang web này. Trong Chrome, hãy nhấn vào Nâng cao, sau đó chọn Tiếp tục."
 
 #, python-brace-format
+msgid "The camera answered with an error ({code})."
+msgstr ""
+
+#, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
 msgstr "Camera không thể cung cấp H.264 ở độ phân giải {size} trên điện thoại này"
 
@@ -6922,6 +6958,9 @@ msgstr "Camera không bật lại"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Camera không bật lại. Một ứng dụng khác có thể đang sử dụng camera."
+
+msgid "The camera has nothing at that address. Check the path at the end of it."
+msgstr ""
 
 msgid "The camera is already taking a photo."
 msgstr "Camera đang chụp ảnh rồi."
@@ -6946,6 +6985,9 @@ msgstr "Camera mất quá nhiều thời gian để chụp ảnh. Ảnh sẽ đ�
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "Camera từ chối tên người dùng hoặc mật khẩu. Kiểm tra lại trong địa chỉ luồng phát."
+
+msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Chế độ của camera không cho phép cài đặt đó."
@@ -11293,6 +11335,9 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise bị thiếu trong bản sao này của Telescope. Cài đặt lại để khôi phục."
 
+#~ msgid "RTSP, SRT or RTMP"
+#~ msgstr "RTSP, SRT hoặc RTMP"
+
 #~ msgid "Rebuild"
 #~ msgstr "Biên dịch lại"
 
@@ -11652,6 +11697,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Switching one of these on downloads about {mb} MB first, once for all of them."
 #~ msgstr "Bật một trong các tiện ích này sẽ cần tải về trước khoảng {mb} MB, dùng chung một lần cho tất cả."
+
+#~ msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+#~ msgstr "Nhận video H.264 từ ứng dụng hoặc camera qua RTSP, SRT hoặc RTMP."
 
 #~ msgid "Take a photo on the phone with the settings below"
 #~ msgstr "Chụp ảnh trên điện thoại với các cài đặt bên dưới"
