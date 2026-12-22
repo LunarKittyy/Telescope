@@ -1,5 +1,5 @@
 // A start: the phone wakes first, a stop may overtake it, and the phone's state comes back afterwards.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Listener, Output, Rig};
 use serde_json::{json, Value};

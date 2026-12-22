@@ -7357,6 +7357,9 @@ msgstr "Bộ xử lý"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Bộ xử lý đang giải mã trong một lúc vì card đồ họa quá chậm. Sau đó card sẽ được xử lý tiếp."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Kết quả có thể bị sai lệch khi camera được đặt ở chế độ tự động."
 
@@ -7868,14 +7871,23 @@ msgstr "Thử định dạng Linh hoạt hoặc chất lượng thấp hơn."
 msgid "Try Light or lower quality."
 msgstr "Thử định dạng Nhẹ hoặc chất lượng thấp hơn."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Thử giảm độ phân giải hoặc FPS."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Hãy thử độ phân giải hoặc tốc độ khung hình thấp hơn trên thẻ Camera trình duyệt."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Thử lại"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Thử chất lượng thấp hơn."

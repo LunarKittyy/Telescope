@@ -7375,6 +7375,9 @@ msgstr "İşlemci"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Kamera otomatiğe ayarlandığında sonuç değişebilir."
 
@@ -7886,14 +7889,23 @@ msgstr "Dinamik formatını veya daha düşük kaliteyi dene."
 msgid "Try Light or lower quality."
 msgstr "Hafif formatını veya daha düşük kaliteyi dene."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Daha düşük bir çözünürlük veya FPS dene."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Tarayıcı kamerası kartında daha düşük bir çözünürlük veya kare hızı dene."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Tekrar dene"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Daha düşük kalite dene."

@@ -1,5 +1,5 @@
 //! Two cameras: the real Microphone plugin in the window, moved by the window's own flow.
-mod rig;
+use crate::rig;
 
 use rig::{Listener, Rig};
 use i_slint_backend_testing::ElementHandle;

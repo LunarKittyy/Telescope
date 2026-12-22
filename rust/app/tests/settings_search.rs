@@ -1,5 +1,5 @@
 // Using the search box, with a section of the test's own in a real settings window.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use serde_json::json;

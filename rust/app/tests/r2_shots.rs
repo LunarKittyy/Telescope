@@ -1,5 +1,5 @@
 // Pictures of the cards, dialogs and bars round 2 changed, new look only, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test r2_shots, each as NAME.png at 2x.
+// CARD_SHOTS=dir cargo nextest run -p telescope-app r2_shots::, each as NAME.png at 2x.
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;
 use slint_interpreter::{Compiler, Value};

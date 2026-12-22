@@ -1,6 +1,6 @@
 // Through the window's real paint: a stream's
 // frame, a pass that tints it and a pick that ends on it.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use slint::ComponentHandle;

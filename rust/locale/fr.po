@@ -7375,6 +7375,9 @@ msgstr "Le processeur"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Le processeur décode pendant un moment, car la carte graphique était trop lente. Ensuite, la carte graphique reprend la main."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Le résultat peut dériver si la caméra est réglée en automatique."
 
@@ -7886,14 +7889,23 @@ msgstr "Essayez Dynamique ou une qualité inférieure."
 msgid "Try Light or lower quality."
 msgstr "Essayez Léger ou une qualité inférieure."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "Essayez une résolution ou un FPS inférieur."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Essayez une résolution ou une fréquence d'images plus basse sur la carte Caméra du navigateur."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "Réessayer"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "Essayez une qualité inférieure."

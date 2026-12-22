@@ -7375,6 +7375,9 @@ msgstr "प्रोसेसर"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "कैमरा ऑटो पर सेट होने पर नतीजा बदल सकता है."
 
@@ -7886,14 +7889,23 @@ msgstr "डाइनैमिक या कम क्वालिटी आज�
 msgid "Try Light or lower quality."
 msgstr "हल्का या कम क्वालिटी आज़माएं."
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "कम रेज़ोल्यूशन या FPS आज़माएं."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "ब्राउज़र कैमरा कार्ड पर कम रेज़ोल्यूशन या फ़्रेम रेट आज़माएं."
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "फिर कोशिश करें"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."

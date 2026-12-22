@@ -2,7 +2,7 @@
 // paid for in full, and a window that is only sitting there should cost nothing. Counts the windows' redraw requests over ten
 // seconds of clock on the real window with real cards, folded and open, with Settings open and with a stream up.
 #![cfg(target_os = "linux")]
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use i_slint_backend_testing::ElementHandle;

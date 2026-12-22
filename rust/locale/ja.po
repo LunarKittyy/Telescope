@@ -7357,6 +7357,9 @@ msgstr "プロセッサー"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr "カメラが自動に設定されていると、結果が変動する可能性があります。"
 
@@ -7868,14 +7871,23 @@ msgstr "「ダイナミック」にするか、画質を下げてみてくださ
 msgid "Try Light or lower quality."
 msgstr "「軽量」にするか、画質を下げてみてください。"
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr "解像度またはFPSを下げてみてください。"
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "「ブラウザー カメラ」カードで解像度またはフレームレートを下げてみてください。"
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
 msgstr "再試行"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr ""
 
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"

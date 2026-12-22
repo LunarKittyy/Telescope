@@ -1,5 +1,5 @@
 // Per-phone settings through the real window with the real Connection and Camera plugins.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use serde_json::{json, Value};

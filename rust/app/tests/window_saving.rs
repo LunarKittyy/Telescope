@@ -1,5 +1,5 @@
 // What the window keeps in the settings file besides the plugins' own sections, and how it reports on itself.
-mod rig;
+use crate::rig;
 
 use rig::{FakeSource, Listener, Rig};
 use serde_json::json;

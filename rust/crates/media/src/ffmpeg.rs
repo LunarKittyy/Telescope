@@ -180,6 +180,32 @@ fn read_off_the_card(mapping: &mut bool, mut attempt: impl FnMut(bool) -> i32) -
     r
 }
 
+/// What FFmpeg's reads for uncached memory go by: whole blocks of this many bytes, each row padded to fit them.
+const UNCACHED_ALIGN: usize = 64;
+
+/// Whether every plane's rows can be read in whole blocks; FFmpeg checks the room in a row but not where the plane starts, and a misaligned one crashes.
+fn reads_in_blocks(row: usize, planes: &[(usize, i32)]) -> bool {
+    planes.iter().all(|&(at, stride)| at % UNCACHED_ALIGN == 0 && usize::try_from(stride).is_ok_and(|s| s % UNCACHED_ALIGN == 0 && s >= row.next_multiple_of(UNCACHED_ALIGN)))
+}
+
+/// av_frame_copy for an NV12 picture mapped from a card: memory the processor doesn't cache reads many times faster in blocks than byte by byte.
+///
+/// # Safety
+/// Both are NV12 frames of the same size with their own live buffers, and to is writable.
+unsafe fn copy_uncached(to: *mut ff::AVFrame, from: *const ff::AVFrame) -> i32 {
+    let plane = |f: *const ff::AVFrame, i: usize| ((*f).data[i] as usize, (*f).linesize[i]);
+    let row = usize::try_from((*from).width).unwrap_or(0).next_multiple_of(2);
+    if !reads_in_blocks(row, &[plane(to, 0), plane(to, 1), plane(from, 0), plane(from, 1)]) {
+        return ff::av_frame_copy(to, from);
+    }
+    let strides = |f: *const ff::AVFrame| [(*f).linesize[0] as isize, (*f).linesize[1] as isize, 0, 0];
+    let mut planes = [(*to).data[0], (*to).data[1], ptr::null_mut(), ptr::null_mut()];
+    let mut source = [(*from).data[0] as *const u8, (*from).data[1] as *const u8, ptr::null(), ptr::null()];
+    ff::av_image_copy_uc_from(planes.as_mut_ptr(), strides(to).as_ptr(), source.as_mut_ptr(), strides(from).as_ptr(),
+                              ff::AVPixelFormat::AV_PIX_FMT_NV12, (*from).width, (*from).height);
+    0
+}
+
 /// One libavcodec decoder with its parser (for H.264) and buffers.
 pub struct Codec {
     ctx: *mut ff::AVCodecContext,
@@ -711,14 +737,15 @@ impl Codec {
             return ff::AVERROR(libc::ENOMEM);
         }
         (*mapped).format = ff::AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+        let began = monotonic_ns();
         let mut r = ff::av_hwframe_map(mapped, self.frame, ff::AV_HWFRAME_MAP_READ as i32 | ff::AV_HWFRAME_MAP_DIRECT as i32);
         if r >= 0 {
             (*self.sw_frame).format = (*mapped).format;
             (*self.sw_frame).width = (*mapped).width;
             (*self.sw_frame).height = (*mapped).height;
-            r = ff::av_frame_get_buffer(self.sw_frame, 0);
+            r = ff::av_frame_get_buffer(self.sw_frame, UNCACHED_ALIGN as c_int);
             if r >= 0 {
-                r = ff::av_frame_copy(self.sw_frame, mapped);
+                r = copy_uncached(self.sw_frame, mapped);
             }
             if r >= 0 {
                 r = ff::av_frame_copy_props(self.sw_frame, mapped);
@@ -726,6 +753,7 @@ impl Codec {
         }
         // Freeing the mapping unmaps the surface
         ff::av_frame_free(&mut mapped);
+        span("transfer", began);
         if r < 0 {
             ff::av_frame_unref(self.sw_frame);
         }
@@ -1483,6 +1511,58 @@ mod picture_tests {
         let r = read_off_the_card(&mut mapping, |map| if map { -5 } else { 0 });
         assert!(r >= 0);
         assert!(!mapping);
+    }
+
+    /// An NV12 frame, all of it (the padding too) patterned when filled, zero otherwise.
+    unsafe fn nv12(width: i32, height: i32, align: i32, filled: bool) -> *mut ff::AVFrame {
+        let f = ff::av_frame_alloc();
+        (*f).format = ff::AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+        ((*f).width, (*f).height) = (width, height);
+        assert!(ff::av_frame_get_buffer(f, align) >= 0);
+        for (i, rows) in [(0, height), (1, height / 2)] {
+            for at in 0..((*f).linesize[i] * rows) as usize {
+                *(*f).data[i].add(at) = if filled { (at * 31 + (at >> 9) + i) as u8 | 1 } else { 0 };
+            }
+        }
+        f
+    }
+
+    /// The copy from uncached memory gives av_frame_copy's bytes at the usual widths; the filled padding shows that the block reads ran.
+    #[test]
+    fn a_mapped_picture_is_read_in_blocks_and_matches_the_plain_copy() {
+        for (w, h) in [(1080, 1920), (1920, 1080), (1440, 1920), (1280, 720), (720, 1280), (640, 480), (854, 480)] {
+            // SAFETY: the frames are made, used and freed here
+            unsafe {
+                let mut from = nv12(w, h, 256, true);
+                let (mut plain, mut blocks) = (nv12(w, h, 64, false), nv12(w, h, 64, false));
+                assert!(ff::av_frame_copy(plain, from) >= 0 && copy_uncached(blocks, from) >= 0);
+                for (i, rows) in [(0, h), (1, h / 2)] {
+                    for y in 0..rows {
+                        let row = |f: *const ff::AVFrame| std::slice::from_raw_parts((*f).data[i].offset((y * (*f).linesize[i]) as isize), w as usize);
+                        assert!(row(plain) == row(blocks), "{w}x{h} plane {i} row {y}");
+                    }
+                }
+                #[cfg(target_arch = "x86_64")]
+                if w % 64 != 0 && std::arch::is_x86_feature_detected!("sse4.1") {
+                    let past = w as usize;
+                    assert_eq!(*(*blocks).data[0].add(past), *(*from).data[0].add(past), "{w}x{h} took the plain copy");
+                }
+                ff::av_frame_free(&mut from);
+                ff::av_frame_free(&mut plain);
+                ff::av_frame_free(&mut blocks);
+            }
+        }
+    }
+
+    #[test]
+    fn rows_that_dont_fit_whole_blocks_take_the_plain_copy() {
+        for (width, stride) in [(1080, 1088), (1080, 1280), (1920, 1920), (1440, 1472), (1440, 1536), (1280, 1280)] {
+            assert!(reads_in_blocks(width, &[(4096, stride)]), "{width} in {stride}");
+        }
+        assert!(!reads_in_blocks(1440, &[(4096, 1440)]), "no room for the last block");
+        assert!(!reads_in_blocks(1080, &[(4096, 1100)]), "the second row starts off a block");
+        assert!(!reads_in_blocks(1080, &[(4096, 1280), (4104, 1280)]), "one plane starts off a block");
+        assert!(!reads_in_blocks(1080, &[(4096, -1280)]), "rows going up");
     }
 
     /// Decodes a generated clip on a real VA-API card with mapping on from the start and checks the pictures match the plain copy's.
