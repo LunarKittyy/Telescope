@@ -637,6 +637,7 @@ impl StreamFlow {
             if let Some(worker) = session.worker.take() {
                 source.kind.cancel_hand_over();
                 host.end_worker(worker);
+                host.clear_issue(&format!("vcam:{}", source.id_str()));
                 self.sessions.add(source, session);
                 self.announce_idle_outputs(host, None); // its virtual camera gets the wait screen
             }
@@ -858,6 +859,7 @@ impl StreamFlow {
             }
         }
         host.clear_pending_resolution(&source);
+        host.clear_issue(&format!("vcam:{}", source.id_str()));
         {
             let mut st = source.state.borrow_mut();
             st.settling_reports = 0;

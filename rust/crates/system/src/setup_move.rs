@@ -568,10 +568,13 @@ fn only_kit_files(dir: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's four with their major version in the name.
+/// FFmpeg's libraries as a release names them, each followed by its major version; installer/Telescope.iss removes the same ones.
+const FFMPEG_LIBRARIES: [&str; 5] = ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"];
+
+/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's with their major version in the name.
 fn is_our_library(name: &str) -> bool {
     let versioned = |prefix: &str| name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".dll")).is_some_and(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()));
-    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"].into_iter().any(versioned)
+    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || FFMPEG_LIBRARIES.into_iter().any(versioned)
 }
 
 /// Where the adb Telescope downloads goes for this user (adb_download.downloaded_dir): outside the app's folder, so moves leave it alone.

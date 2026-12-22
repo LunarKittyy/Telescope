@@ -5981,6 +5981,7 @@ dependencies = [
  "log",
  "pollster",
  "serde_json",
+ "socket2",
  "telescope-core",
  "wgpu",
  "windows",
