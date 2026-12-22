@@ -594,8 +594,8 @@ impl NetworkSource {
             Err(Trouble::Unreachable(why)) => return refused(self.not_started(), &why),
             Err(Trouble::Certificate) => return refused(tr("The camera's certificate isn't trusted. Use an http:// address if it has one."), "the certificate isn't trusted"),
             Err(Trouble::TooNew) => return refused(tr("This camera needs a newer version of Telescope."), "the camera API is a later version"),
-            Err(Trouble::Said(text)) => return refused(tr("The camera says: {text}").field("text", text), "the camera answered with an error"),
-            Err(Trouble::NotACamera | Trouble::Key) => return refused(tr("Telescope can't read what the camera says about itself."), "the answer isn't the camera API's"),
+            Err(Trouble::Said(text)) => return refused(tr("The camera's message: {text}").field("text", text), "the camera answered with an error"),
+            Err(Trouble::NotACamera | Trouble::Key) => return refused(tr("Telescope can't read the camera's answer."), "the answer isn't the camera API's"),
         };
         open.report_waiting(&self.waiting_for());
         let opened = match camera.video_at(&place.origin) {
