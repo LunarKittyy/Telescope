@@ -593,6 +593,34 @@ fn a_slow_decoder_offers_hardware_acceleration_and_the_button_switches_it_on() {
 }
 
 #[test]
+fn the_banner_over_a_decoder_that_only_just_cant_keep_up_holds_still_until_there_is_clear_room() {
+    let hub = Hub::new();
+    let stats = hub.register("phone", 0);
+    stats.set_target_fps(30);
+    let _counting = telescope_core::stats::bind(&stats);
+    let began = telescope_core::time::monotonic_ns();
+    let mut host = FakeHost::new();
+    host.focused = Some("phone".into());
+    let mut p = AdjustmentsPlugin::new(Arc::new(CardMedia(on_processor())));
+    let mut second = 0;
+    let mut shown_after = |pictures: u64, busy_ms: u64| {
+        second += 1;
+        stats.received(pictures, 100_000);
+        stats.decoded(pictures);
+        telescope_core::stats::note_decoder_busy(busy_ms * 1_000_000);
+        p.on_stats_at(&mut host, &hub.snapshot_at(began + second * SECOND, None, None), second * SECOND);
+        !host.issues.is_empty()
+    };
+    let tight: Vec<bool> = (0..20).map(|i| shown_after(25 + i % 2, 990)).collect();
+    let came = tight.iter().position(|shown| *shown).expect("it shows");
+    assert!(tight[came..].iter().all(|shown| *shown), "{tight:?}");
+    let better: Vec<bool> = (0..4).map(|_| shown_after(28, 930)).collect();
+    assert_eq!(better, [true; 4], "a little better isn't room yet");
+    let room: Vec<bool> = (0..3).map(|_| shown_after(30, 600)).collect();
+    assert_eq!(room, [true, true, false], "it goes after a few seconds of room");
+}
+
+#[test]
 fn a_slow_decoder_without_a_card_to_switch_to_suggests_a_smaller_picture() {
     let off = || json!({"hw_decode": false});
     for (status, setup, why) in [

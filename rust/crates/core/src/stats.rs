@@ -553,6 +553,9 @@ const DECODER_FULL: f32 = 0.9;
 const RATE_BEHIND: f32 = 0.85;
 /// How many seconds the decoder is judged over, so one late picture says nothing.
 const DECODER_SECONDS: usize = 3;
+/// A slow decoder has clear room again under this share of the time at work, or at this share of the rate.
+const DECODER_ROOM: f32 = 0.8;
+const RATE_KEPT: f32 = 0.95;
 
 impl SourceSnapshot {
     /// The share of the last `seconds` seconds' frames that were thinned out because the next stage hadn't taken the one before (the frame steps or the
@@ -575,9 +578,20 @@ impl SourceSnapshot {
 
     /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
     pub fn decoder_is_slow(&self) -> bool {
-        let mean = |series: &[f32]| series.len().checked_sub(DECODER_SECONDS).map(|from| series[from..].iter().sum::<f32>() / DECODER_SECONDS as f32);
-        let (Some(busy), Some(fps)) = (mean(&self.series.decoder_busy), mean(&self.series.decoded_fps)) else { return false };
-        busy > DECODER_FULL && fps < self.target_fps as f32 * RATE_BEHIND
+        let (busy, fps) = (&self.series.decoder_busy, &self.series.decoded_fps);
+        let rate = self.target_fps as f32;
+        // Newest first: slow since some seconds were behind on average, until as many each had clear room, so it can't flap
+        for end in (DECODER_SECONDS..=busy.len().min(fps.len())).rev() {
+            let last = end - DECODER_SECONDS..end;
+            if last.clone().all(|i| busy[i] < DECODER_ROOM || fps[i] >= rate * RATE_KEPT) {
+                return false;
+            }
+            let mean = |series: &[f32]| series[last.clone()].iter().sum::<f32>() / DECODER_SECONDS as f32;
+            if mean(busy) > DECODER_FULL && mean(fps) < rate * RATE_BEHIND {
+                return true;
+            }
+        }
+        false
     }
 }
 
