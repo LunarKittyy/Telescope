@@ -227,14 +227,12 @@ export component MicrophoneCard inherits Card {
                     }
                 }
             }
+        // Under the mic's own row, so it needs no icon of its own but a name in front
         if inputs.length > 0: RailRow {
-                icon: Icons.mic;
-                label: @tr("Phone mic input");
-                hue: root.hue;
+                has-icon: false;
                 ChoiceField {
                     caption: @tr("Phone mic input");
                     tip: @tr("Phone mic input");
-                    compact: true;
                     shortcut: "microphone.input";
                     items: root.inputs;
                     current: root.input;
