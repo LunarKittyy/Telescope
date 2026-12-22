@@ -17,7 +17,7 @@ use telescope_core::image::{fit_frame, resize_linear_into};
 use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, FrameSlot,
                             Media, Newest, PacketTap, PipelineFrame, StagedStep, StandIn, VideoFeed};
 use telescope_core::output::{Outputs, VideoOutput};
-use telescope_core::stats::{DropReason, Hub, SourceStats};
+use telescope_core::stats::{Counts, DropReason, Hub, SourceStats};
 
 /// Frames of a burst the camera loop keeps waiting for their turn; more than this and the oldest is skipped, which keeps a burst from adding a long delay.
 const BURST_KEPT: usize = 3;
@@ -460,10 +460,8 @@ struct Shared {
     seq: AtomicU64,
     slot: Arc<dyn FrameSlot>,
     tap: Option<Arc<dyn PacketTap>>,
-    bytes_total: AtomicU64,
     // When the newest published frame's packet came in, for the delivery log; publish overwrites the frame's own time
     newest_arrival: AtomicU64,
-    frames_arrived: AtomicU64,
     /// Frames that arrived and were dropped before the steps because they couldn't keep up, so the rate that counts is what is left.
     frames_shed: AtomicU64,
     /// Frames that made it through the steps and into the slot, which the camera loop counts the ones it skipped from. Locked around the slot's
@@ -630,7 +628,7 @@ impl StreamWorker {
             restart_vcam: Flag::default(), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
-            seq: AtomicU64::new(1), slot, tap, bytes_total: AtomicU64::new(0), newest_arrival: AtomicU64::new(0), frames_arrived: AtomicU64::new(0), frames_shed: AtomicU64::new(0), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
+            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
             preview_size: AtomicU64::new(0), handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
@@ -969,8 +967,6 @@ impl Shared {
 
     fn count_arrived(&self, frames: u32, bytes: u64) {
         self.stats.received(frames as u64, bytes);
-        self.bytes_total.fetch_add(bytes, Ordering::Relaxed);
-        self.frames_arrived.fetch_add(frames as u64, Ordering::Relaxed);
         self.settle.lock().unwrap().arrived(Instant::now());
     }
 
@@ -1818,7 +1814,8 @@ impl Shared {
         self.status("ok", &fill(&tr("Streaming {size} at {fps} fps to {camera}"),
                                 &[("size", &size), ("fps", &fps.to_string()), ("camera", &shown_as)]));
         let period = Duration::from_secs_f64(1.0 / fps as f64);
-        let (mut t0, mut bytes0, mut recv0) = (Instant::now(), self.bytes_total.load(Ordering::Relaxed), self.frames_arrived.load(Ordering::Relaxed));
+        let arrived = self.stats.totals();
+        let (mut t0, mut bytes0, mut recv0) = (Instant::now(), arrived.bytes, arrived.received);
         let mut shed0 = self.frames_shed.load(Ordering::Relaxed);
         let mut weak_streak = 0;
         let mut pacer = Pacer::new(period);
@@ -2005,21 +2002,20 @@ impl Shared {
                 let secs = elapsed.as_secs_f64();
                 let (src_w, src_h) = self.slot.latest_picture().map_or((cam_w, cam_h), |(f, _)| (f.metadata().width, f.metadata().height));
                 // Frames that came from the phone, not what the camera was sent: resends of the last frame padded that out.
-                let recv_now = self.frames_arrived.load(Ordering::Relaxed);
+                let Counts { received: recv_now, bytes: bytes_now, .. } = self.stats.totals();
                 let arrival_fps = (recv_now - recv0) as f64 / secs;
                 *self.last_arrival_fps.lock().unwrap() = arrival_fps as f32;
                 // What the steps took of them: frames dropped on the way in (a decoder or steps that can't keep up) don't count as keeping up
                 let shed_now = self.frames_shed.load(Ordering::Relaxed);
                 let delivered_fps = (recv_now - recv0).saturating_sub(shed_now - shed0) as f64 / secs;
                 self.status("fps", &format!("{delivered_fps:.1} fps  {src_w}x{src_h}"));
-                let bytes_now = self.bytes_total.load(Ordering::Relaxed);
                 let mbps = (bytes_now - bytes0) as f64 * 8.0 / secs / 1_000_000.0;
                 // Warn only if frames sustainedly arrive well under the target rate. A window that started while the
                 // phone was still settling says nothing about the link, and nothing at all is a dropped link.
                 // The sender's own rate comes before the judgement: a camera that runs at 25 isn't behind a rate of 30
                 if self.follow_sender_rate() {
                     weak_streak = 0;
-                    (t0, bytes0, recv0, shed0) = (Instant::now(), self.bytes_total.load(Ordering::Relaxed), recv_now, shed_now);
+                    (t0, bytes0, recv0, shed0) = (Instant::now(), bytes_now, recv_now, shed_now);
                     continue;
                 }
                 let judged = self.settle.lock().unwrap().judges(t0);
@@ -3018,10 +3014,10 @@ mod tests {
         w.set_parked(true);
         assert_eq!(life(), ["open", "close"], "let go before set_parked returns, so the wait screen can open it");
         assert!(w.parked());
-        let arrived = w.shared.frames_arrived.load(Ordering::SeqCst);
+        let arrived = w.shared.stats.totals().received;
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(life(), ["open", "close"], "and stays let go");
-        assert!(w.shared.frames_arrived.load(Ordering::SeqCst) > arrived, "while the reader carries on");
+        assert!(w.shared.stats.totals().received > arrived, "while the reader carries on");
         w.set_parked(false);
         wait_for(|| life() == ["open", "close", "open"]);
         w.stop();
@@ -4728,7 +4724,7 @@ mod tests {
     fn stream_reader_accumulates_bytes_from_successful_reads() {
         let (opener, opens) = scripted(vec![Some(vec![Step::Sized(1, 12_345), Step::Sized(2, 12_345)])]);
         let (w, _cams, _log) = sitting(opener, &opens);
-        wait_for(|| w.shared.bytes_total.load(Ordering::SeqCst) == 2 * 12_345);
+        wait_for(|| w.shared.stats.totals().bytes == 2 * 12_345);
         w.stop();
     }
 
@@ -5080,7 +5076,7 @@ mod tests {
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = start(setup(opener), Arc::new(PacedMedia(5, 50)), &cams, &log);
         let warned = warns(&log);
-        let arrived = w.shared.frames_arrived.load(Ordering::SeqCst);
+        let arrived = w.shared.stats.totals().received;
         w.stop();
         assert!(arrived > 300, "frames did arrive fast: {arrived}");
         assert!(warned, "slow steps are a stream that can't keep up");
@@ -5178,7 +5174,7 @@ mod tests {
         }) as Opener, ());
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = start(setup(opener), Arc::new(BurstMedia), &cams, &log);
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 9);
+        wait_for(|| w.shared.stats.totals().received == 9);
         assert!(w.shared.slot.latest().unwrap().1 <= 3);
         w.stop();
     }
@@ -6061,7 +6057,7 @@ mod tests {
         let slot = telescope_media_free_slot(Duration::from_millis(3));
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "steady-test".into(), url: "https://127.0.0.1:40002/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 60);
+        wait_for(|| w.shared.stats.totals().received == 60);
         std::thread::sleep(Duration::from_millis(500));
         let snap = Hub::shared().snapshot();
         w.stop();
@@ -6078,11 +6074,11 @@ mod tests {
         let cams = Arc::new(Cams::default());
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "park-test".into(), url: "https://127.0.0.1:40005/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) >= 20);
+        wait_for(|| w.shared.stats.totals().received >= 20);
         w.set_parked(true);
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) >= 100);
+        wait_for(|| w.shared.stats.totals().received >= 100);
         w.set_parked(false);
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 150);
+        wait_for(|| w.shared.stats.totals().received == 150);
         std::thread::sleep(Duration::from_millis(600));
         let snap = Hub::shared().snapshot();
         w.stop();
@@ -6099,7 +6095,7 @@ mod tests {
         cams.fail_next_send.store(true, Ordering::SeqCst);
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "reopen-test".into(), url: "https://127.0.0.1:40004/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 200);
+        wait_for(|| w.shared.stats.totals().received == 200);
         std::thread::sleep(Duration::from_millis(600));
         let snap = Hub::shared().snapshot();
         w.stop();
@@ -6115,10 +6111,10 @@ mod tests {
         let cams = Arc::new(Cams::default());
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "requested-reopen-test".into(), url: "https://127.0.0.1:40006/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) >= 30);
+        wait_for(|| w.shared.stats.totals().received >= 30);
         cams.open_delay_ms.store(300, Ordering::SeqCst);
         w.update_output(None, None, Some(15));
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 150);
+        wait_for(|| w.shared.stats.totals().received == 150);
         std::thread::sleep(Duration::from_millis(600));
         let snap = Hub::shared().snapshot();
         w.stop();
@@ -6157,7 +6153,7 @@ mod tests {
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: id.into(), url: "https://127.0.0.1:40003/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
         let n = gaps.len() as u64;
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == n);
+        wait_for(|| w.shared.stats.totals().received == n);
         // A busy machine can still be sending the last frame, so wait until every frame is counted one way or the other
         let counts = || {
             let snap = Hub::shared().snapshot();
@@ -6249,7 +6245,7 @@ mod tests {
         let hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let w = start(WorkerSetup { label: String::new(), source_id: "stats-test".into(), url: "https://127.0.0.1:40001/v1/video".into(), ..setup(opener) }, Arc::new(TroubledMedia), &cams, &log);
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 20);
+        wait_for(|| w.shared.stats.totals().received == 20);
         // Past the end of the packets, long enough for the camera to repeat the last frame
         std::thread::sleep(Duration::from_millis(500));
         let snap = Hub::shared().snapshot();
@@ -6376,7 +6372,7 @@ mod tests {
         });
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = start(setup(own), Arc::new(GatedMedia(Arc::default(), Some(gate.clone()))), &cams, &log);
-        wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 20);
+        wait_for(|| w.shared.stats.totals().received == 20);
         wait_for(|| w.shared.frames_shed.load(Ordering::SeqCst) >= 1);
         gate.open();
         // Every packet is now either shed on the way or comes out of the steps
@@ -6395,9 +6391,9 @@ mod tests {
         // Slow and fast pictures alternating, so the second decoder keeps finishing ahead of the first
         let steps: VecDeque<Step> = (0..60).flat_map(|i| [Step::Frame(if i % 2 == 0 { 30 } else { 1 }), Step::Pause(Duration::from_millis(4))]).chain([Step::End]).collect();
         let mut feed = Script { steps, stop: Arc::default(), gone: Arc::default() };
-        let (arrived, published, shed) = (w.shared.frames_arrived.load(Ordering::SeqCst), *w.shared.published.lock().unwrap(), w.shared.frames_shed.load(Ordering::SeqCst));
+        let (arrived, published, shed) = (w.shared.stats.totals().received, *w.shared.published.lock().unwrap(), w.shared.frames_shed.load(Ordering::SeqCst));
         w.shared.read_jpegs(&mut feed, &mut vec![Box::new(Uneven), Box::new(Uneven)]);
-        let (arrived, published, shed) = (w.shared.frames_arrived.load(Ordering::SeqCst) - arrived, *w.shared.published.lock().unwrap() - published, w.shared.frames_shed.load(Ordering::SeqCst) - shed);
+        let (arrived, published, shed) = (w.shared.stats.totals().received - arrived, *w.shared.published.lock().unwrap() - published, w.shared.frames_shed.load(Ordering::SeqCst) - shed);
         // A picture that came out behind a newer one would be dropped as late and counted as neither
         assert_eq!((arrived, published + shed), (60, 60), "published {published}, shed {shed}");
     }
@@ -6620,13 +6616,13 @@ mod tests {
         cams.send_cost_ms.store(send_ms, Ordering::Relaxed);
         let w = start(setup(opener), Arc::new(TimedMedia(decode_ms, steps_ms, busy.clone())), &cams, &log);
         std::thread::sleep(Duration::from_millis(1500));
-        let (from, d0, p0, a0, s0) = (Instant::now(), busy.decodes.load(Ordering::Relaxed), *w.shared.published.lock().unwrap(), w.shared.frames_arrived.load(Ordering::Relaxed), w.shared.frames_shed.load(Ordering::Relaxed));
+        let (from, d0, p0, a0, s0) = (Instant::now(), busy.decodes.load(Ordering::Relaxed), *w.shared.published.lock().unwrap(), w.shared.stats.totals().received, w.shared.frames_shed.load(Ordering::Relaxed));
         let busy0 = busy.busy_ns.load(Ordering::Relaxed);
         std::thread::sleep(Duration::from_secs(secs));
         let to = Instant::now();
         let wall = to.duration_since(from).as_secs_f64();
         let decoders = if own_decoder { 1 } else { mjpeg_decoders() };
-        let (decodes, published, arrived, shed) = (busy.decodes.load(Ordering::Relaxed) - d0, *w.shared.published.lock().unwrap() - p0, w.shared.frames_arrived.load(Ordering::Relaxed) - a0, w.shared.frames_shed.load(Ordering::Relaxed) - s0);
+        let (decodes, published, arrived, shed) = (busy.decodes.load(Ordering::Relaxed) - d0, *w.shared.published.lock().unwrap() - p0, w.shared.stats.totals().received - a0, w.shared.frames_shed.load(Ordering::Relaxed) - s0);
         let occupancy = (busy.busy_ns.load(Ordering::Relaxed) - busy0) as f64 / 1e9 / wall / decoders as f64 * 100.0;
         let out = measure(&cams, from, to);
         w.stop();
