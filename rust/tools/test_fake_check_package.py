@@ -25,6 +25,17 @@ class CheckPackageTest(unittest.TestCase):
             check_package.check_gphoto2("pkg", Path(folder))
         self.assertEqual(len(check_package.problems), 4, check_package.problems)
 
+    def test_an_ffmpeg_that_cant_export_surfaces_is_a_problem(self):
+        with tempfile.TemporaryDirectory() as folder:
+            avutil = Path(folder) / "lib" / "libavutil.so.60"
+            avutil.parent.mkdir()
+            avutil.write_bytes(b"vaSyncSurface\0vaExportSurfaceHandle\0")
+            check_package.check_surface_export("pkg", Path(folder))
+            self.assertEqual(check_package.problems, [])
+            avutil.write_bytes(b"vaSyncSurface\0")
+            check_package.check_surface_export("pkg", Path(folder))
+        self.assertEqual(len(check_package.problems), 1, check_package.problems)
+
     def test_a_missing_library_is_a_problem_not_a_crash(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertIsNone(check_package.first_match("pkg", Path(folder), "libavutil.so.*"))

@@ -1,0 +1,159 @@
+use super::*;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+use telescope_core::media::FeedEnd;
+
+fn jpeg(tag: u8) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8];
+    data.extend(std::iter::repeat_n(tag, 200));
+    data.extend([0xff, 0xd9]);
+    data
+}
+
+/// Serves `answer(request)` to each connection on a local port, one request per connection, and keeps the requests.
+fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let mut request = Vec::new();
+            let mut byte = [0u8; 1];
+            while !request.ends_with(b"\r\n\r\n") && conn.read(&mut byte).unwrap_or(0) == 1 {
+                request.push(byte[0]);
+            }
+            let request = String::from_utf8_lossy(&request).into_owned();
+            let reply = answer(&request);
+            log.lock().unwrap().push(request);
+            let _ = conn.write_all(&reply);
+        }
+    });
+    (port, seen)
+}
+
+fn reply(status: &str, kind: &str, body: &[u8]) -> Vec<u8> {
+    let mut out = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nConnection: close\r\n\r\n").into_bytes();
+    out.extend(body);
+    out
+}
+
+fn multipart(pictures: &[Vec<u8>]) -> Vec<u8> {
+    let mut body = Vec::new();
+    for p in pictures {
+        body.extend(format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", p.len()).as_bytes());
+        body.extend(p);
+        body.extend(b"\r\n");
+    }
+    body.extend(b"--frame--\r\n");
+    reply("200 OK", "multipart/x-mixed-replace; boundary=frame", &body)
+}
+
+fn http_source(url: String) -> NetworkSource {
+    NetworkSource::new(tests::Scripted::new(vec![]), NetworkStream::Http { url })
+}
+
+#[test]
+fn a_multipart_stream_gives_one_jpeg_per_packet_and_sends_the_login() {
+    let pictures = [jpeg(1), jpeg(2), jpeg(3)];
+    let sent = pictures.to_vec();
+    let (port, seen) = serve(move |_| multipart(&sent));
+    let source = http_source(format!("http://user:p%40ss@127.0.0.1:{port}/video"));
+    let (codec, mut feed) = source.open_feed().ok().unwrap();
+    assert_eq!(codec, Codec::Mjpeg);
+    for picture in &pictures {
+        assert_eq!(&feed.read().unwrap().data, picture);
+    }
+    assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);
+    assert_eq!(source.waiting_text(), "");
+    let request = seen.lock().unwrap()[0].clone();
+    assert!(request.starts_with("GET /video HTTP/1.1"), "{request}");
+    // "user:p@ss" in Basic
+    assert!(request.contains("uthorization: Basic dXNlcjpwQHNz"), "{request}");
+    assert!(!request.contains("p%40ss"), "the login isn't in the path or the host");
+}
+
+#[test]
+fn a_single_jpeg_answer_is_polled_for_more() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let n = count.clone();
+    let (port, _) = serve(move |_| reply("200 OK", "image/jpeg", &jpeg(n.fetch_add(1, Ordering::SeqCst) as u8)));
+    let source = http_source(format!("http://127.0.0.1:{port}/capture"));
+    let (codec, mut feed) = source.open_feed().ok().unwrap();
+    assert_eq!(codec, Codec::Mjpeg);
+    assert_eq!(source.fps(), 5, "the rate a snapshot address is asked at");
+    let started = std::time::Instant::now();
+    let tags: Vec<u8> = (0..3).map(|_| feed.read().unwrap().data[2]).collect();
+    assert_eq!(tags, [0, 1, 2]);
+    assert!(started.elapsed() >= Duration::from_millis(350), "polled at a modest rate, not as fast as it can");
+}
+
+#[test]
+fn a_snapshot_address_that_stops_answering_ends_the_feed() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let n = count.clone();
+    let (port, _) = serve(move |_| {
+        if n.fetch_add(1, Ordering::SeqCst) == 0 { reply("200 OK", "image/jpeg", &jpeg(9)) } else { reply("500 Oops", "text/plain", b"no") }
+    });
+    let (_, mut feed) = http_source(format!("http://127.0.0.1:{port}/capture")).open_feed().ok().unwrap();
+    assert!(feed.read().is_ok());
+    assert!(matches!(feed.read(), Err(FeedEnd::Error(_))));
+}
+
+#[test]
+fn each_failure_says_what_to_change() {
+    for (status, kind, want) in [
+        ("401 Unauthorized", "text/plain", "turned down the user name or password"),
+        ("403 Forbidden", "text/plain", "user name or password"),
+        ("404 Not Found", "text/html", "Check the path"),
+        ("200 OK", "text/html; charset=utf-8", "text/html, not MJPEG"),
+        ("200 OK", "video/mp4", "video/mp4, not MJPEG"),
+        ("503 Service Unavailable", "text/plain", "error (503)"),
+    ] {
+        let (port, _) = serve(move |_| reply(status, kind, b"<html>"));
+        let source = http_source(format!("http://127.0.0.1:{port}/video"));
+        let error = source.open_feed().err().unwrap();
+        assert!(error.starts_with("Network stream: "), "{error}");
+        assert!(source.waiting_text().contains(want), "{status} {kind}: {}", source.waiting_text());
+    }
+}
+
+#[test]
+fn an_address_nothing_listens_on_says_the_camera_can_not_be_reached() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let source = http_source(format!("http://127.0.0.1:{port}/video"));
+    assert!(source.open_feed().is_err());
+    assert!(source.waiting_text().contains("Can't reach the camera"), "{}", source.waiting_text());
+}
+
+#[test]
+fn a_stop_during_the_open_ends_it_with_no_card_text() {
+    let (port, _) = serve(|_| multipart(&[jpeg(1)]));
+    let open = OpenStop::default();
+    open.stop();
+    let source = http_source(format!("http://127.0.0.1:{port}/video"));
+    assert_eq!(source.open_feed_stoppable(&open).err().unwrap(), "Network stream: stopped");
+    assert_eq!(source.waiting_text(), "");
+}
+
+#[test]
+fn credentials_are_split_off_and_decoded() {
+    assert_eq!(http::split_credentials("http://10.0.0.5/video"), ("http://10.0.0.5/video".into(), None));
+    let (url, auth) = http::split_credentials("https://admin:s3%3Acret@10.0.0.5:8443/video?x=1");
+    assert_eq!(url, "https://10.0.0.5:8443/video?x=1");
+    // admin:s3:cret
+    assert_eq!(auth.as_deref(), Some("Basic YWRtaW46czM6Y3JldA=="));
+    let (url, auth) = http::split_credentials("http://admin@cam.local/");
+    assert_eq!(url, "http://cam.local/");
+    assert_eq!(auth.as_deref(), Some("Basic YWRtaW46"));
+}
+
+#[test]
+fn an_http_source_is_named_and_shown_without_its_password() {
+    let source = http_source("http://admin:hunter2@10.0.0.2:8080/video?key=abc".into());
+    assert_eq!(source.url(), "http://10.0.0.2:8080/video");
+    assert!(source.control_client().is_none());
+    assert_eq!(source.fps(), 30);
+}

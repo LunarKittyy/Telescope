@@ -762,6 +762,45 @@ fn light_lists_the_small_sizes_only_video_has_and_heavy_doesnt() {
 }
 
 #[test]
+fn a_size_only_light_has_comes_back_after_heavy() {
+    let (mut p, mut host) = phone_a();
+    let reported = |codec: &str, live: (u32, u32)| {
+        let mut state = video_only_small();
+        (state["codec"], state["stream_width"], state["stream_height"]) = (json!(codec), json!(live.0), json!(live.1));
+        state
+    };
+    p.set_config(&json!({"resolution": "960 x 540"})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &reported("h264", (960, 540)));
+
+    let switch = |p: &mut StreamOutputPlugin, host: &mut FakeHost, to| {
+        p.set_format(host, to);
+        p.on_stream_stop(host);
+        let opening = p.opening();
+        start(p, host, "url");
+        opening
+    };
+    let opening = switch(&mut p, &mut host, FORMAT_MJPEG);
+    assert_eq!((&opening["width"], &opening["height"]), (&json!(960), &json!(540)), "the phone finds the nearest itself and keeps the pick");
+    // The phone may still report the size from before the switch
+    p.on_phone_state(&mut host, &reported("h264", (960, 540)));
+    p.on_phone_state(&mut host, &reported("mjpeg", (1920, 1080)));
+    assert_eq!(p.sizes.current(), Some((1920, 1080)));
+    assert_eq!(p.get_config()["resolution"], "960 x 540", "the pick is what's saved");
+
+    let opening = switch(&mut p, &mut host, FORMAT_H264);
+    assert_eq!((&opening["width"], &opening["height"]), (&json!(960), &json!(540)));
+    p.on_phone_state(&mut host, &reported("h264", (960, 540)));
+    assert_eq!(p.sizes.current(), Some((960, 540)));
+
+    // A size picked in Heavy is the new pick, for Light too
+    switch(&mut p, &mut host, FORMAT_MJPEG);
+    p.on_phone_state(&mut host, &reported("mjpeg", (1920, 1080)));
+    p.on_resolution(&mut host);
+    assert_eq!(switch(&mut p, &mut host, FORMAT_H264)["width"], 1920);
+}
+
+#[test]
 fn the_banner_only_names_what_can_still_go_lower() {
     let advice = |sizes: &[(u32, u32)], live: (u32, u32), fps: u32| {
         let (mut p, mut host) = phone_a();

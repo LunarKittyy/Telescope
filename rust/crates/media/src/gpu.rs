@@ -59,8 +59,6 @@ mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
 #[cfg(test)]
-pub(crate) use fit::cpu_fit;
-#[cfg(test)]
 #[path = "gpu_small_tests.rs"]
 mod small_tests;
 pub use tint::{CardPreview, Scope, ScopeRead, ScopeSamples};

@@ -2,6 +2,7 @@
 //! shader does, so later work and the stress test read this, and each stream's pipeline logs what a frame costs when that changes.
 
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 static UP: AtomicU64 = AtomicU64::new(0);
@@ -10,6 +11,38 @@ static MASK_UP: AtomicU64 = AtomicU64::new(0);
 static DECODED_DOWN: AtomicU64 = AtomicU64::new(0);
 static PREVIEW_UP: AtomicU64 = AtomicU64::new(0);
 static PREVIEW_DOWN: AtomicU64 = AtomicU64::new(0);
+
+/// Where the last graphics card stream's decoded pictures went, for Copy diagnostics.
+static LAST_PATH: Mutex<Option<String>> = Mutex::new(None);
+
+/// What a stream last said about where its decoded pictures go.
+#[derive(Default)]
+#[cfg_attr(not(surfaces), allow(dead_code))]
+pub(crate) struct PathNote(Mutex<String>);
+
+#[cfg_attr(not(surfaces), allow(dead_code))]
+impl PathNote {
+    /// Logs where the decoded pictures go, once until it changes.
+    pub(crate) fn say(&self, path: &str) {
+        let mut said = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if *said != path {
+            log::info!("Decoded pictures {path}");
+            *LAST_PATH.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.into());
+            *said = path.into();
+        }
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn said(&self) -> String {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+/// What a stream last said, or None before any card decoded a picture.
+#[cfg_attr(not(ffmpeg), allow(dead_code))]
+pub(crate) fn last_path() -> Option<String> {
+    LAST_PATH.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
 
 /// Totals since the app started.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -168,6 +168,18 @@ fn the_pack_folder_is_the_python_apps() {
 }
 
 #[test]
+fn a_processor_that_cant_run_mediapipe_has_no_pack_even_when_one_is_installed() {
+    let tmp = scratch_dir("vision-old-processor");
+    let there = PackInfo::current_if(|_| true);
+    let Some(pid) = there.pack_id() else { return };
+    std::fs::create_dir_all(there.folder(&tmp)).unwrap();
+    std::fs::write(there.folder(&tmp).join(DONE), &pid).unwrap();
+    assert!(there.usable(&tmp).is_some());
+    let none = PackInfo::current_if(|_| false);
+    assert_eq!((none.asset_name(), none.usable(&tmp)), (None, None));
+}
+
+#[test]
 fn a_dev_profile_keeps_its_packs_in_its_own_folder() {
     let env = |vars: &'static [(&'static str, &'static str)]| move |name: &str| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| std::ffi::OsString::from(v));
     let dev = env(&[("TELESCOPE_DEV_PROFILE", "/tmp/dev-profile"), ("XDG_DATA_HOME", "/real/share"), ("HOME", "/real")]);

@@ -40,7 +40,9 @@ pub mod win;
 use held::Gate;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use telescope_core::frame::{Frame, PixelFormat};
+#[cfg(any(not(windows), test))]
+use telescope_core::frame::Frame;
+use telescope_core::frame::PixelFormat;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
@@ -368,16 +370,6 @@ impl Outputs for VirtualCameras {
         }
         let deps = wait_screen::Deps { loader: wait_screen::black_loader(), ..self.screen_deps(0) };
         Some(Box::new(wait_screen::WaitScreen::new(deps, gate())))
-    }
-
-    fn wait_picture(&self, path: Option<&str>, width: u32, height: u32) -> Option<Frame> {
-        let frames = match path {
-            Some(p) => wait_screen::read_image_frames(p, width, height),
-            None => wait_screen::load_frames(None, width, height),
-        };
-        let (rgb, _) = frames.into_iter().next()?;
-        let rgba = rgb.data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-        Some(Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba))
     }
 
     fn release_devices(&self) -> Released {
@@ -773,12 +765,5 @@ mod tests {
         #[cfg(target_os = "linux")]
         assert_eq!((cams.slot_label(0), cams.slot_label(1)), ("Telescope".to_string(), "Telescope #2".to_string()));
         assert!(cams.slot_ready(0));
-    }
-
-    #[test]
-    fn the_wait_picture_is_the_default_screen_without_a_path() {
-        let f = VirtualCameras::default().wait_picture(None, 64, 36).unwrap();
-        assert_eq!((f.width, f.height, f.format), (64, 36, PixelFormat::Rgba));
-        assert!(VirtualCameras::default().wait_picture(Some("/nonexistent.png"), 64, 36).is_none());
     }
 }

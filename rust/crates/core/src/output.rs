@@ -215,11 +215,6 @@ pub trait Outputs: Send + Sync {
     fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
         None
     }
-    /// The image or animation at path as the wait screen shows it, first frame, RGBA at width x height; None if it
-    /// won't load. path None: the default screen.
-    fn wait_picture(&self, _path: Option<&str>, _width: u32, _height: u32) -> Option<Frame> {
-        None
-    }
     /// Everything holding the cameras while idle lets go until the Released is dropped (vcam.device_released).
     fn release_devices(&self) -> Released {
         Released::none()

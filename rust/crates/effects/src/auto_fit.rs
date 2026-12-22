@@ -400,13 +400,6 @@ fn wb_cost(rig: &Rig, p: &[f64; 2], face: bool, grey: bool) -> f64 {
     cost + moves(p, &[0.0, 0.0], &[WB_COST_TEMPERATURE / 100.0, WB_COST_TINT / 100.0]) + clip_cost(rig, &g)
 }
 
-/// How far the whole picture's average colour is from grey (log ratios, linear light), for tuning.
-pub fn world_cast(m: &Measurement) -> Option<f32> {
-    let w = Rig::new(m).world()?;
-    let c = linear_ratios(mean_colour(&w.patches));
-    Some(c[0].hypot(c[1]))
-}
-
 fn solve_wb(rig: &Rig, face: bool, grey: bool) -> [f64; 2] {
     let neutral = wb_cost(rig, &[0.0, 0.0], face, grey);
     let (rt, rn) = (WB_MAX_TEMPERATURE / WB_STRENGTH, WB_MAX_TINT / WB_STRENGTH);

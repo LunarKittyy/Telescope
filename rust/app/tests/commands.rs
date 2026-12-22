@@ -83,22 +83,19 @@ fn commands_and_a_duplicate_launch_leave_a_running_copy_alone() {
 }
 
 // The real startup cleans up only once it owns the lock.
-// The cleanup's pactl asks the program itself whether a copy is answering on the lock, then ends it there, before a window.
+// The cleanup's pactl notes which locks are held right then, and ends the program there, before a window. It starts nothing itself, since the
+// program stops it after two seconds.
 #[test]
 fn a_new_copy_cleans_up_once_it_has_the_lock() {
     let _one = STARTS.lock().unwrap_or_else(|e| e.into_inner());
     let dir = telescope_core::testing::scratch_dir("commands-new");
-    let (profile, answer) = (dir.join("profile"), dir.join("answer"));
-    let (program, saying) = (env!("CARGO_BIN_EXE_telescope-rs"), answer.display());
-    let path = path_with_pactl(&dir, &format!("'{program}' --list-actions > '{saying}.part' 2>&1\nmv '{saying}.part' '{saying}'\nkill -9 $PPID"));
-    // A copy of the mic's source name elsewhere (another test run) makes it leave the source alone, so it gets a few tries
-    for _ in 0..5 {
-        run(&profile, &path, &[]);
-        if answer.exists() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
-    let said = std::fs::read_to_string(&answer).expect("the start cleaned up");
-    assert!(!said.contains("isn't running"), "it cleaned up before it had the lock: {said}");
+    let (profile, held) = (dir.join("profile"), dir.join("held"));
+    std::env::set_var(DEV_PROFILE_ENV, &profile);
+    std::fs::create_dir_all(&profile).unwrap();
+    let si::Address::Abstract(lock) = si::Address::current() else { panic!("Linux locks by name") };
+    let note = held.display();
+    let path = path_with_pactl(&dir, &format!("cat /proc/net/unix > '{note}.part'\nmv '{note}.part' '{note}'\nkill -9 $PPID"));
+    run(&profile, &path, &[]);
+    let names = std::fs::read_to_string(&held).expect("the start cleaned up");
+    assert!(names.lines().any(|line| line.ends_with(&format!("@{lock}"))), "it cleaned up before it had the lock {lock}: {names}");
 }

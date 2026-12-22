@@ -710,7 +710,10 @@ impl BackgroundPlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.report_hiding(host);
         let mut props = self.all_props();
-        let row = vision_row::props(&*host, self.mode != 0, "");
+        // A processor MediaPipe doesn't run on can still use the high quality cutout, which needs nothing from it
+        let only_cutout = !host.vision_pack().available && host.matting_pack().available;
+        let problem = if only_cutout { tr("Only High quality cutout works on this computer's processor.") } else { String::new() };
+        let row = vision_row::props(&*host, self.mode != 0 && !(only_cutout && self.high_quality), &problem);
         // The preview shows the blur only while it streams and the person can be told from the room; until then the bubble does
         let working = host.is_streaming() && row.get("vision-text").and_then(Value::as_str) == Some("");
         if let Value::Object(p) = &mut props {

@@ -224,6 +224,8 @@ pub enum NetworkStream {
     SrtListen { port: u16 },
     /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
     RtmpListen { port: u16 },
+    /// An `http://` or `https://` address of an MJPEG camera. The streams crate reads it itself and FFmpeg never gets it.
+    Http { url: String },
 }
 
 /// Why a network stream didn't open.
@@ -241,9 +243,10 @@ pub enum NetworkError {
     Failed(String),
 }
 
-/// What a network stream leaves for the source's card besides an error: a picture too large, even one that grows while it runs.
+/// What a network stream leaves for the source's card besides an error (a picture too large, even one that grows while it runs) and what
+/// it remembers for its next open: whether its RTSP camera has to be read over UDP.
 #[derive(Clone, Default)]
-pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>);
+pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>);
 
 impl NetworkNotes {
     pub fn too_large(&self, width: u64, height: u64) {
@@ -257,6 +260,15 @@ impl NetworkNotes {
     /// The size of the picture that was refused for being too large.
     pub fn refused_size(&self) -> Option<(u64, u64)> {
         *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The camera refused TCP and the last open that worked used UDP; the next one starts there.
+    pub fn rtsp_udp(&self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_rtsp_udp(&self, udp: bool) {
+        self.1.store(udp, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -490,15 +502,6 @@ impl PipelineFrame {
         Some(frame)
     }
 
-    /// The RAM picture if it is there, else a dark one with the same size and stamps standing in for it, for a thread that can't wait for the card.
-    pub fn landed_or_dark(&self) -> Frame {
-        self.landed().unwrap_or_else(|| {
-            let mut dark = Frame::dark(self.frame.width, self.frame.height, self.frame.format);
-            (dark.number, dark.time_ns, dark.capture_ns) = (self.frame.number, self.frame.time_ns, self.frame.capture_ns);
-            dark
-        })
-    }
-
     pub fn stamp(&mut self, number: u64, time_ns: u64) {
         self.frame.number = number;
         self.frame.time_ns = time_ns;
@@ -645,6 +648,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
+    #[serde(default)]
+    pub decoded_pictures: Option<String>,
     /// The colour tags of the last stream picture, like "BT.709, limited range (converted)", or None before one arrived.
     #[serde(default)]
     pub stream_colours: Option<String>,
@@ -835,8 +841,6 @@ mod tests {
         assert!(picture.metadata().data.is_empty(), "the input's pixels aren't kept beside a picture made from them");
         assert_eq!((picture.metadata().number, picture.metadata().capture_ns), (7, Some(3)));
         assert!(picture.landed().is_none());
-        let dark = picture.landed_or_dark();
-        assert_eq!((dark.width, dark.number, dark.data[3]), (2, 7, 255), "a dark stand-in of the same size and number");
         picture.stamp(8, 100);
         let landed = picture.land();
         assert_eq!((landed.data[0], landed.number, landed.time_ns), (9, 8, 100), "landed with the publication's stamps");

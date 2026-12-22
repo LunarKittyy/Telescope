@@ -1069,6 +1069,36 @@ pub fn fit_box(w: u32, h: u32, width: u32, height: u32) -> (u32, u32, u32, u32) 
     ((width - nw.min(width)) / 2, (height - nh.min(height)) / 2, nw, nh)
 }
 
+/// frame scaled to fit width x height, keeping its shape, with black bars as needed (the same frame if it fits).
+/// Black in the camera's video range is Y 16, as Python's bars come out.
+pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
+    if (frame.width, frame.height) == (width, height) || frame.format != PixelFormat::I420 {
+        return frame.clone();
+    }
+    let (x, y, nw, nh) = fit_box(frame.width, frame.height, width, height);
+    let mut out = vec![0u8; PixelFormat::I420.size(width, height)];
+    let (sy, su, sv) = frame.i420_planes().unwrap();
+    let (cw, ch) = (width.div_ceil(2) as usize, height.div_ceil(2) as usize);
+    let (oy, rest) = out.split_at_mut((width * height) as usize);
+    let (ou, ov) = rest.split_at_mut(cw * ch);
+    oy.fill(16);
+    ou.fill(128);
+    ov.fill(128);
+    let (fw, fh) = (frame.width as usize, frame.height as usize);
+    resize_linear_into(sy, fw, fh, 1, oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
+    let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
+    let chroma = ((x / 2) as usize, (y / 2) as usize, nw.div_ceil(2) as usize, nh.div_ceil(2) as usize);
+    resize_linear_into(su, fcw, fch, 1, ou, cw, chroma);
+    resize_linear_into(sv, fcw, fch, 1, ov, cw, chroma);
+    let mut fitted = Frame::new(width, height, PixelFormat::I420, out);
+    fitted.number = frame.number;
+    fitted.time_ns = frame.time_ns;
+    fitted.capture_ns = frame.capture_ns;
+    fitted.phone_share = frame.phone_share;
+    fitted.phone_lens = frame.phone_lens.clone();
+    fitted
+}
+
 /// resize_linear_fixed into the (x, y, w, h) box of dst, whose rows are `stride` bytes long; what falls outside dst is left off.
 pub fn resize_linear_into(src: &[u8], w: usize, h: usize, ch: usize, dst: &mut [u8], stride: usize, (x, y, w2, h2): (usize, usize, usize, usize)) {
     if w == 0 || h == 0 || w2 == 0 || h2 == 0 || stride == 0 {
