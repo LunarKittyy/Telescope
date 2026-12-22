@@ -511,8 +511,10 @@ impl Shared {
                     state.phones.entry(serial.clone()).or_default().name = name;
                 }
                 let plan = state.plan();
-                // Another camera than the last starts with its torch off and no zoom. The same one keeps both
-                self.live.for_camera(plan.camera.as_deref());
+                // Another phone or camera than the last starts with its torch off and no zoom. The same one keeps both
+                let phone = Some(state.id_of(&serial)).filter(|id| !id.is_empty()).unwrap_or(&serial);
+                let camera = plan.camera.as_ref().map(|camera| format!("{phone}/{camera}"));
+                self.live.for_camera(camera.as_deref());
                 let mut options = server_options(&plan, held);
                 options.extend(self.live.start_options());
                 (options, chosen)

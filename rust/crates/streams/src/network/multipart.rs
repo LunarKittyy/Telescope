@@ -49,6 +49,10 @@ impl<R: Read> Multipart<R> {
         Self { src, boundary, buf: Vec::new(), pos: 0, scratch: vec![0; READ] }
     }
 
+    pub fn source_mut(&mut self) -> &mut R {
+        &mut self.src
+    }
+
     fn unread(&self) -> &[u8] {
         &self.buf[self.pos..]
     }
