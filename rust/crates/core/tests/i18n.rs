@@ -96,7 +96,7 @@ fn native_name_of(code: &str) -> String {
     i18n::native_name(code)
 }
 
-#[cfg(not(windows))] // the system language comes from the environment
+#[cfg(not(any(windows, target_os = "macos")))] // the system language comes from the environment
 #[test]
 fn the_language_is_chosen_as_python_chooses_it() {
     let _q = quiet();
@@ -317,7 +317,7 @@ fn the_language_follows_the_system_unless_set() {
     assert_eq!(i18n::load(None), "sv");
 }
 
-#[cfg(not(windows))] // the system language comes from the environment
+#[cfg(not(any(windows, target_os = "macos")))] // the system language comes from the environment
 #[test]
 fn the_language_picked_in_settings_wins_over_the_system() {
     let _q = quiet();

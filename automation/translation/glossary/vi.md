@@ -22,8 +22,8 @@ Avoid: tải xuống, kích chuột, nhắp chuột, tiến hành, thực hiện
 | stream (verb) | truyền phát ("Camera đang truyền phát", "Truyền phát qua Wi-Fi", "Không truyền phát") |
 | streaming (activity, heading) / the stream | truyền phát / luồng phát |
 | Start streaming / Stop streaming | Bắt đầu truyền phát / Dừng truyền phát |
-| pair / paired / pairing / pairing code | ghép đôi / đã ghép đôi / ghép đôi / mã ghép đôi |
-| Scan pairing code | Quét mã ghép đôi |
+| pair / paired / pairing / pairing code | ghép nối / đã ghép nối / ghép nối / mã ghép nối |
+| Scan pairing code | Quét mã ghép nối |
 | connect / reconnect / reconnecting | kết nối / kết nối lại / đang kết nối lại |
 | switch on / switch off | bật / tắt |
 | on / off (states) | bật / tắt |

@@ -106,6 +106,10 @@ pub trait VideoFeed: Send {
     fn skipped_frames(&self) -> Option<std::sync::Arc<std::sync::atomic::AtomicU32>> {
         None
     }
+    /// Where the feed keeps the rate its sender really runs at, for the stream to follow (see `frame_rate`); None for a feed whose source asks the sender.
+    fn frame_rate(&self) -> Option<crate::frame_rate::SharedRate> {
+        None
+    }
     /// Whether this data (as read() gave it) lets decoding start afresh, for the reader that drops a stale backlog up to one.
     /// Annex-B H.264 by default: an IDR slice or a sequence parameter set in it (the phone sends one just ahead of an IDR, as a write of its own over TCP).
     fn is_keyframe(&self, data: &[u8]) -> bool {
@@ -220,6 +224,8 @@ pub enum NetworkStream {
     SrtListen { port: u16 },
     /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
     RtmpListen { port: u16 },
+    /// An `http://` or `https://` address of an MJPEG camera. The streams crate reads it itself and FFmpeg never gets it.
+    Http { url: String },
 }
 
 /// Why a network stream didn't open.
@@ -229,6 +235,10 @@ pub enum NetworkError {
     Stopped,
     /// The stream carries video that isn't H.264; the codec's name.
     Unsupported(String),
+    /// The camera refused the user name or password (RTSP 401 or 403).
+    WrongLogin,
+    /// Another program already uses the port to listen on.
+    PortInUse(u16),
     /// Anything else (English, for the log and bug reports).
     Failed(String),
 }

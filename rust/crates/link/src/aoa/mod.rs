@@ -1,7 +1,8 @@
 //! Linux: the phone's session and video over the USB cable without adb forward, through Android Open Accessory.
 //!
-//! A phone is asked to switch into accessory mode once it's known to be a paired one: it answered over adb, or it was on this computer's
-//! cable before and its serial number was kept (remember). Any other phone only when somebody picked it (link_now). Telescope's app
+//! A phone is asked to switch into accessory mode by itself only when it was on this computer's cable before and its serial number
+//! was kept (remember). Any other phone only when somebody picked it (link_now). Never one that adb uses or could use (adb_leaves):
+//! switching it would cut adb off under whatever runs over it, a pairing or a stream included. Telescope's app
 //! opens by itself (the first time the phone asks to), and from then on forwards to the phone's ports are loopback listeners here
 //! that carry their bytes over the accessory's bulk pipes. That link has a lower and steadier round trip than adb's. Everything
 //! about it can fail without anyone noticing: a missing udev rule, a phone that doesn't ask, an app that was closed. Then
@@ -102,6 +103,28 @@ pub trait Bus: Send + Sync {
     fn phones(&self) -> Vec<CablePhone> {
         Vec::new()
     }
+    /// Whether the phone, in its usual mode, has USB debugging on: adb's interface is there. Told without opening it.
+    fn debugging(&self, _serial: &str) -> bool {
+        false
+    }
+    /// What adb lists on the cable right now: (serial, state).
+    fn adb_states(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+}
+
+/// Whether adb leaves this phone to the accessory link. debugging: adb's interface is on it. adb_state: what adb lists for it,
+/// None when it isn't listed. One adb uses (or is connecting to) never is. One waiting for this computer to be allowed is, as
+/// before. One with debugging on that adb doesn't list isn't either: adb may be starting again, or another adb has it.
+fn adb_leaves(debugging: bool, adb_state: Option<&str>) -> bool {
+    match adb_state {
+        Some(state) => state == "unauthorized" || state.starts_with("no permissions"),
+        None => !debugging,
+    }
+}
+
+fn state_of<'a>(adb: &'a [(String, String)], serial: &str) -> Option<&'a str> {
+    adb.iter().find(|(s, _)| s == serial).map(|(_, state)| state.as_str())
 }
 
 struct RealBus {
@@ -141,6 +164,15 @@ impl Bus for RealBus {
 
     fn phones(&self) -> Vec<CablePhone> {
         find::phones_in(&usb::devices())
+    }
+
+    fn debugging(&self, serial: &str) -> bool {
+        matches!(usb::locate(serial), Found::Normal(info) if usb::debugging(&info))
+    }
+
+    fn adb_states(&self) -> Vec<(String, String)> {
+        let adb = crate::adb::Adb::system();
+        if adb.available() { adb.device_states() } else { Vec::new() }
     }
 
     fn open(&self, serial: &str) -> Result<(Box<dyn mux::Sink>, Box<dyn mux::Source>), Fail> {
@@ -314,7 +346,7 @@ impl Accessories {
         self
     }
 
-    /// A paired phone answered over adb and isn't streaming: time to get it on the cable link, if it isn't. Returns at once.
+    /// A remembered phone adb doesn't reach: time to get it on the cable link, if it isn't. Returns at once.
     pub fn offer(&self, serial: &str) {
         let shared = &self.shared;
         if shared.only.as_deref().is_some_and(|only| only != serial) || shared.quitting.load(Ordering::SeqCst) {
@@ -504,7 +536,7 @@ impl Accessories {
         }
     }
 
-    /// The phones on the cable link, given what adb lists. One linked earlier or remembered that adb doesn't list (debugging is
+    /// The phones on the cable link, given what adb lists. One linked earlier or remembered that adb leaves alone (debugging is
     /// off) is offered the link, as nothing else would. Not one that shares its internet over the cable, which that would cut.
     pub fn reachable(&self, adb: &[(String, String)]) -> Vec<String> {
         let mut linked = Vec::new();
@@ -516,7 +548,7 @@ impl Accessories {
                 lost.insert(serial.clone());
             }
         }
-        lost.retain(|serial| !linked.contains(serial) && !adb.iter().any(|(s, state)| s == serial && state == "device"));
+        lost.retain(|serial| !linked.contains(serial) && adb_leaves(self.shared.bus.debugging(serial), state_of(adb, serial)));
         for serial in lost {
             if !self.shared.bus.tethering(&serial) {
                 self.offer(&serial);
@@ -683,8 +715,8 @@ fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool, ask: &Ask) -> Result
         Err(e) => e,
     };
     match &failed {
-        // The next offer finds the cable free, or doesn't
-        Fail::Busy | Fail::GivenUp => not_a_try(shared, serial),
+        // The next offer finds the cable free, or doesn't. adb using it isn't the link failing either
+        Fail::Busy | Fail::GivenUp | Fail::Debugging => not_a_try(shared, serial),
         Fail::Denied | Fail::Closed => {
             log::info!("USB accessory link isn't used: no permission to open the phone (the udev rule isn't installed)");
             // Asking again would only meet the same wall, until what this user may open changes
@@ -767,6 +799,10 @@ fn switch_and_link(shared: &Arc<Shared>, serial: &str, generation: u64, ask: &As
     // Without permission it could be neither opened nor reset afterwards
     if !shared.bus.accessible() {
         return Err(Fail::NoRule);
+    }
+    // Asked last, right before the switch, whoever wanted it
+    if !adb_leaves(shared.bus.debugging(serial), state_of(&shared.bus.adb_states(), serial)) {
+        return Err(Fail::Debugging);
     }
     let mut claim = claim(shared, serial)?;
     let linked = link_switched(shared, serial, generation, &mut claim, ask);
@@ -941,6 +977,10 @@ mod tests {
         access: AtomicU32,
         reset_fails: AtomicBool,
         tethers: AtomicBool,
+        /// USB debugging is on: adb's interface is there.
+        debugging: AtomicBool,
+        /// What adb lists for it, if anything.
+        adb_state: Mutex<Option<&'static str>>,
         asked_for: Mutex<Option<Purpose>>,
         /// Run once, from inside the next access_stamp.
         on_stamp: Mutex<Option<Box<dyn FnOnce() + Send>>>,
@@ -953,7 +993,8 @@ mod tests {
                 attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(), speakers: Mutex::default(),
                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
                 reset_hangs: AtomicBool::new(false), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
-                access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), asked_for: Mutex::default(), on_stamp: Mutex::default(),
+                access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), debugging: AtomicBool::new(false), adb_state: Mutex::default(),
+                asked_for: Mutex::default(), on_stamp: Mutex::default(),
             })
         }
 
@@ -1005,6 +1046,12 @@ mod tests {
         }
         fn tethering(&self, _serial: &str) -> bool {
             self.0.tethers.load(Ordering::SeqCst)
+        }
+        fn debugging(&self, _serial: &str) -> bool {
+            self.0.debugging.load(Ordering::SeqCst) && self.0.at() == "normal"
+        }
+        fn adb_states(&self) -> Vec<(String, String)> {
+            self.0.adb_state.lock().unwrap().iter().map(|state| ("s".to_string(), state.to_string())).collect()
         }
         fn switch(&self, _serial: &str, purpose: Purpose, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
             *self.0.asked_for.lock().unwrap() = Some(purpose);
@@ -1131,6 +1178,49 @@ mod tests {
         aoa.reachable(&[("s".into(), "device".into())]);
         settle();
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
+        aoa.reachable(&[("s".into(), "unauthorized".into())]);
+        wait_for("linked", || aoa.linked("s"));
+    }
+
+    #[test]
+    fn adb_leaves_a_phone_only_when_it_cant_use_it() {
+        assert!(adb_leaves(false, None), "debugging off");
+        assert!(!adb_leaves(true, Some("device")));
+        assert!(!adb_leaves(false, Some("device")), "listed is enough, whatever the interfaces say");
+        assert!(!adb_leaves(true, Some("offline")), "adb is connecting to it");
+        assert!(!adb_leaves(true, Some("authorizing")));
+        assert!(adb_leaves(true, Some("unauthorized")), "nobody allowed this computer");
+        assert!(adb_leaves(true, Some("no permissions (missing udev rules?)")));
+        assert!(!adb_leaves(true, None), "debugging on and adb not listing it: adb starting again, or another adb has it");
+    }
+
+    #[test]
+    fn a_phone_adb_uses_is_never_switched() {
+        let (aoa, phone) = rig("normal", true);
+        phone.debugging.store(true, Ordering::SeqCst);
+        *phone.adb_state.lock().unwrap() = Some("device");
+        aoa.remember(["s".to_string()]);
+        // Listed as usable, then adb restarting (another adb of another version, say) and listing nothing for a moment
+        aoa.reachable(&[("s".into(), "device".into())]);
+        aoa.reachable(&[("s".into(), "offline".into())]);
+        aoa.reachable(&[]);
+        // A try that got under way before adb listed it stops right before the switch
+        aoa.offer("s");
+        settle();
+        let why = aoa.link_now("s", Purpose::Pair, wanted()).unwrap_err();
+        assert_eq!(why.refused(|| CableAccess::Allowed), CableRefused::Debugging, "picked in Telescope app over USB");
+        *phone.adb_state.lock().unwrap() = None;
+        assert!(matches!(aoa.link_now("s", Purpose::Pair, wanted()), Err(Fail::Debugging)), "adb not listing it doesn't make it free");
+        assert_eq!((phone.switches.load(Ordering::SeqCst), aoa.linked("s")), (0, false));
+        assert!(aoa.waiting(), "nothing counted against it once adb lets go");
+    }
+
+    #[test]
+    fn a_remembered_phone_with_debugging_on_that_this_computer_may_not_use_links() {
+        let (aoa, phone) = rig("normal", true);
+        phone.debugging.store(true, Ordering::SeqCst);
+        *phone.adb_state.lock().unwrap() = Some("unauthorized");
+        aoa.remember(["s".to_string()]);
         aoa.reachable(&[("s".into(), "unauthorized".into())]);
         wait_for("linked", || aoa.linked("s"));
     }

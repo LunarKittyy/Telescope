@@ -1,5 +1,5 @@
 <!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
-<p align="center"><img src="docs/assets/banner.png" alt="Telescope: usa tu teléfono como cámara web, con todas sus lentes y control manual completo. La app de escritorio muestra el video de un teléfono, con la app del teléfono al lado." width="720"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="Telescope, un estudio de cámara para Linux y Windows. La app de escritorio usa un teléfono como cámara web, con su imagen en el centro y las lentes, el ISO y la obturación a la derecha." width="720"></p>
 
 <p align="center"><a href="README.md">English</a> · Español · <a href="README.ru.md">Русский</a></p>
 
@@ -53,7 +53,7 @@ Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta cuatro a la vez, c
   <tr>
     <td width="33%" valign="top"><img src="site/media/pro.avif" alt="ISO, velocidad de obturación, enfoque y balance de blancos ajustados manualmente desde la app de escritorio"><br><b>Controles Pro</b><br>Control manual de ISO, velocidad de obturación, enfoque y balance de blancos, como en el modo Pro de la cámara de tu teléfono.</td>
     <td width="33%" valign="top"><img src="site/media/framing.avif" alt="El encuadre automático mantiene a la persona dentro del encuadre"><br><b>Encuadre automático</b><br>Ajusta el zoom y mueve la imagen para mantenerte dentro del encuadre.</td>
-    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Una pantalla verde sustituida por una imagen"><br><b>Fondo y croma</b><br>Desenfoca el fondo o cámbialo, con o sin pantalla verde.</td>
+    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Un fondo de papel sustituido por una imagen"><br><b>Fondo y croma</b><br>Desenfoca el fondo o cámbialo, con o sin pantalla verde.</td>
   </tr>
   <tr>
     <td valign="top"><img src="site/media/one-picture.avif" alt="Dos cámaras combinadas en una sola imagen"><br><b>Varias cámaras en una imagen</b><br>Una al lado de otra, en una cuadrícula o como tú las acomodes, para apps que solo aceptan una cámara.</td>

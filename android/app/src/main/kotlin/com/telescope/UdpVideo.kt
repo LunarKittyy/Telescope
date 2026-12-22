@@ -493,21 +493,24 @@ class UdpTransmitter(
 
     // Everything but the sleeps since the frame queued (pacedAtMs, from UdpJob.Live) counts as its wait: also a send that blocks
     fun frame(frame: UdpFrame, queuedMs: Long, pacedAtMs: Long) {
-        for (index in 0 until frame.count) repair(frame, index)
+        val bps = UdpVideoClient.framePace(paceBps, frame.data.size)
+        for (index in 0 until frame.count) send(frame, index, bps)
         val nowMs = clockNs() / 1_000_000
         link.sent(frame.seq, queuedMs, nowMs, startedMs = nowMs - (pacedMs - pacedAtMs))
     }
 
     // Beside the live frames, on the same schedule
-    fun repair(frame: UdpFrame, index: Int) {
-        pace(UdpWire.fragmentSize(frame, index))
+    fun repair(frame: UdpFrame, index: Int) = send(frame, index, paceBps)
+
+    private fun send(frame: UdpFrame, index: Int, bps: Int) {
+        pace(UdpWire.fragmentSize(frame, index), bps)
         val length = UdpWire.writeFragment(frame, index, plainBuf)
         emit(plainBuf, length)
     }
 
     // A keyframe going out in one burst can overflow a router's buffer on a thin link, which then loses it
-    private fun pace(bytes: Int) {
-        val waitNs = pacer.waitNs(bytes, paceBps, clockNs())
+    private fun pace(bytes: Int, bps: Int) {
+        val waitNs = pacer.waitNs(bytes, bps, clockNs())
         if (waitNs <= 0) return
         val before = clockNs()
         sleepNs(waitNs)
@@ -687,6 +690,11 @@ class UdpVideoClient(
         // keyframe overflows a router that buffers 100 ms, and the loss then cuts the bitrate to about half the link
         const val PACE_OVER_LINK = 1.1
         const val PACE_FLOOR = 1.2       // yet always this much faster than the video
+        // A frame is never spread out over longer than one at 30 fps: a keyframe held back longer shows as a hitch every second
+        const val FRAME_SPREAD_MS = 33L
+        /** The pace for one live frame of [bytes]: at least fast enough that it goes out within FRAME_SPREAD_MS, 0 for no pacing. */
+        fun framePace(paceBps: Int, bytes: Int): Int =
+            if (paceBps <= 0) 0 else maxOf(paceBps.toLong(), bytes * 8L * 1000 / FRAME_SPREAD_MS).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         // Dynamic's bitrate too: a still scene that starts moving spends its whole budget at once
         fun paceFor(encodedBps: Double, dynamicBps: Int = 0, peakBps: Double = 0.0): Int {
             val video = maxOf(encodedBps, dynamicBps.toDouble())

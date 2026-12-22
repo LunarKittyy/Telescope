@@ -72,6 +72,14 @@ pub struct SourceKindOffer {
     pub field_label: String,
     #[serde(default)]
     pub placeholder: String,
+    /// A second field under the address, for a code. The label and what it shows while empty; "" for none. Its Add button says action_label
+    /// ("" for Add) and the step sends "<address> <code>" as the address.
+    #[serde(default)]
+    pub code_label: String,
+    #[serde(default)]
+    pub code_placeholder: String,
+    #[serde(default)]
+    pub action_label: String,
     /// Its sources now, each with the dim line under its name in Sources.
     #[serde(default)]
     pub sources: Vec<KindSource>,
@@ -300,6 +308,9 @@ events! {
     "source_address_changed" => SourceAddressChanged { source_id: String, address: String },
     /// A source got the address asked for in SourceAddressChanged.
     "source_edited" => SourceEdited { source_id: String },
+    /// A kind's step is working on what was entered: text is a short line for where an error would show ("Pairing…"), and its fields and
+    /// button wait. An empty text ends it; SourceAdded and SourceRefused end it too.
+    "source_step_busy" => SourceStepBusy { kind: String, text: String },
     /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
     /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
     "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },

@@ -22,8 +22,8 @@ Avoid: kamu, kau, gawai, peranti, mengalirkan, aliran, bungkam, aplikasikan, pen
 | stream (verb) | streaming ("Kamera sedang streaming", "Streaming via Wi-Fi", "Tidak streaming") |
 | streaming (activity, heading) / the stream | streaming / stream |
 | Start streaming / Stop streaming | Mulai streaming / Hentikan streaming |
-| pair / paired / pairing / pairing code | sandingkan / tersanding / penyandingan / kode penyandingan |
-| Scan pairing code | Pindai kode penyandingan |
+| pair / paired / pairing / pairing code | sambungkan / tersambung / penyambungan / kode penyambungan |
+| Scan pairing code | Pindai kode penyambungan |
 | connect / reconnect / reconnecting | hubungkan / hubungkan ulang / menghubungkan ulang |
 | switch on / switch off | aktifkan / nonaktifkan |
 | on / off (states) | aktif / nonaktif |

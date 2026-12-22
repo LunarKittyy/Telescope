@@ -105,6 +105,7 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
         ("rtsp".into(), "".into(), "".into()),
         ("srt".into(), "9000".into(), "srt://192.0.2.10:{entered}".into()),
         ("rtmp".into(), "1935".into(), "rtmp://192.0.2.10:{entered}/live/telescope".into()),
+        ("http".into(), "".into(), "".into()),
     ]);
 
     *web.addresses.lock().unwrap() = vec!["192.0.2.11".into()];
@@ -199,4 +200,44 @@ fn a_bad_address_is_refused_with_the_words_adding_uses_and_nothing_changes() {
     let count = host.events.len();
     p.on_event(&mut host, &changed("browser:1", "9005"));
     assert_eq!(host.events.len(), count);
+}
+
+#[test]
+fn an_http_camera_is_added_named_kept_and_refused_with_a_reason() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("http", " http://admin:hunter2@192.168.1.20:8080/video?key=abc "));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { .. })));
+    p.on_event(&mut host, &entered("http", "https://camera.local/mjpeg"));
+    let names: Vec<String> = p.added.saved.iter().map(Saved::name).collect();
+    assert_eq!(names, ["HTTP camera", "HTTP camera (camera.local)"]);
+    let subs: Vec<String> = offered(&host).sources.into_iter().map(|s| s.sub).collect();
+    assert_eq!(subs, ["HTTP \u{b7} 192.168.1.20:8080/video", "HTTP \u{b7} camera.local/mjpeg"], "no password or key shown");
+    // The login stays in what is saved, like RTSP's
+    let config = p.get_config();
+    let mut again = plugin(None);
+    again.set_config(&config).unwrap();
+    assert_eq!(again.added.saved, p.added.saved);
+
+    for text in ["", "192.168.1.20", "rtsp://camera/x", "http://host:0/x"] {
+        p.on_event(&mut host, &entered("http", text));
+        match host.events.last() {
+            Some(Event::SourceRefused { text, .. }) => assert!(text.contains("http://192.168.1.20:8080/video"), "{text}"),
+            other => panic!("{text:?} gave {other:?}"),
+        }
+    }
+    assert_eq!(p.added.saved.len(), 2);
+}
+
+#[test]
+fn an_http_address_changes_with_its_password_hidden() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    p.on_event(&mut host, &entered("http", "http://admin:hunter2@192.0.2.20/video"));
+    let id = p.added.saved[0].id.clone();
+    p.on_event(&mut host, &Event::SourceAddressRequested { source_id: id.clone() });
+    let Some(Event::SourceAddressOffered { choice, address, .. }) = host.events.last().cloned() else { panic!("{:?}", host.events.last()) };
+    assert_eq!((choice.as_str(), address.as_str()), ("http", "http://admin:*****@192.0.2.20/video"));
+    p.on_event(&mut host, &changed(&id, "http://admin:*****@192.0.2.99/video"));
+    assert_eq!(p.added.saved[0].address, "http://admin:hunter2@192.0.2.99/video");
 }

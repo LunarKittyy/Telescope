@@ -14,7 +14,10 @@ on:
       - '!docs/**'
       - '!**.md'
       - '!site/**'
+      - '!site-docs/**'
+      - '!tools/site.py'
       - '!.github/workflows/pages.yml'
+      - '!.github/workflows/site.yml'
       - .github/NIGHTLY_NOTES.md
   workflow_dispatch:
 

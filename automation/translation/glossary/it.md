@@ -23,8 +23,8 @@ Avoid: cancellare (per "cancel": usa "annulla"; per "delete": usa "elimina"), se
 | stream (verb) | trasmettere in streaming ("La fotocamera sta trasmettendo", "In streaming via Wi-Fi", "Non in streaming") |
 | streaming (activity, heading) / the stream | streaming / lo streaming (o il flusso) |
 | Start streaming / Stop streaming | Avvia streaming / Interrompi streaming |
-| pair / paired / pairing / pairing code | associare / associato / associazione / codice di associazione |
-| Scan pairing code | Scansiona codice di associazione |
+| pair / paired / pairing / pairing code | accoppiare / accoppiato / accoppiamento / codice di accoppiamento |
+| Scan pairing code | Scansiona codice di accoppiamento |
 | connect / reconnect / reconnecting | connetti / riconnetti / riconnessione in corso... |
 | switch on / switch off | attiva / disattiva |
 | on / off (states) | attivo / non attivo |

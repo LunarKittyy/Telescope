@@ -60,12 +60,67 @@ launch() {
     return 1
 }
 
+# Stop Telescope's own processes: the AppImage and the app it unpacks, never anything else that carries its environment
+stop_running() {
+    local p exe pids=() waited=0
+    for p in /proc/[0-9]*; do
+        p=${p#/proc/}
+        [ "$p" = "$$" ] && continue
+        exe=$(readlink "/proc/$p/exe" 2>/dev/null) || continue
+        exe=${exe% (deleted)}
+        if [ "$exe" = "$app" ] || { [ "${exe##*/}" = telescope-rs ] && tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF "APPIMAGE=$app"; }; then
+            pids+=("$p")
+        fi
+    done
+    [ ${#pids[@]} -eq 0 ] && return
+    echo "Stopping Telescope..."
+    kill "${pids[@]}" 2>/dev/null || true
+    while [ $waited -lt 50 ] && kill -0 "${pids[@]}" 2>/dev/null; do
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    kill -9 "${pids[@]}" 2>/dev/null || true
+}
+
+# Remove the files the app's setup wrote under /etc, with the same route it uses: pkexec, then sudo, else say what to run
+remove_system_files() {
+    local files=() f
+    for f in /etc/modprobe.d/99-telescope-v4l2loopback.conf /etc/modules-load.d/99-telescope-v4l2loopback.conf /etc/udev/rules.d/70-telescope-aoa.rules; do
+        [ -e "$f" ] && files+=("$f")
+    done
+    [ ${#files[@]} -eq 0 ] && return
+
+    local script="rm -f ${files[*]}; if command -v udevadm >/dev/null 2>&1; then udevadm control --reload-rules; fi"
+    if command -v pkexec >/dev/null 2>&1 && pkexec sh -c "$script"; then
+        return
+    elif command -v sudo >/dev/null 2>&1 && { [ -t 0 ] && sudo sh -c "$script" || sudo -n sh -c "$script" 2>/dev/null; }; then
+        return
+    fi
+    echo "Telescope's system files are still there. To remove them, run:"
+    echo "  sudo sh -c '$script'"
+}
+
+# Ask before deleting settings and paired phones. Anything but a terminal to ask on keeps them
+ask_remove_config() {
+    local answer=
+    if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
+        read -rp "Also remove your settings and paired phones ($1)? [y/N] " answer </dev/tty || answer=
+    fi
+    case "$answer" in
+        [yY]*) rm -rf "$1" ;;
+        *) echo "Kept $1. Delete it to remove your settings and paired phones." ;;
+    esac
+}
+
 uninstall() {
     local data="${XDG_DATA_HOME:-$HOME/.local/share}"
     local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    local cache="${XDG_CACHE_HOME:-$HOME/.cache}"
 
     local menu="$data/applications/telescope.desktop"
     local autostart="$config/autostart/telescope.desktop"
+
+    stop_running
 
     # Shortcuts that point at another copy (a tarball install) stay
     local f
@@ -76,6 +131,10 @@ uninstall() {
         fi
     done
     rm -f "$app"
+    rm -rf "$cache/telescope"
+
+    remove_system_files
+    [ -d "$config/telescope" ] && ask_remove_config "$config/telescope"
 
     echo "Telescope uninstalled"
 }

@@ -11,7 +11,8 @@ use ring::digest::{Context, SHA256};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
+use unicode_normalization::UnicodeNormalization;
 use std::path::{Component, Path, PathBuf};
 
 pub const MAX_FILES: usize = 500;
@@ -24,7 +25,7 @@ const SHARED: &str = "Other users on this computer could change the plugin, so i
 const LINK: &str = "The plugin contains a link to somewhere else, which plugins can't have.";
 const BAD_NAME: &str = "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter).";
 const TOO_BIG: &str = "The plugin is too big (over 500 files or 20 MB).";
-const SAME_NAME: &str = "The .zip holds two files with names that differ only in capital letters, which Windows treats as one file.";
+const SAME_NAME: &str = "The .zip holds two files with names that differ only in capital letters or accents, which Windows and macOS treat as one file.";
 const NOT_ONE_FOLDER: &str = "The .zip has to hold one folder, named as the plugin.";
 const NOT_A_ZIP: &str = "The file isn't a .zip file Telescope can open.";
 const NOT_IN_FOLDER: &str = "That isn't a folder in the plugins folder.";
@@ -352,7 +353,8 @@ impl PluginFolder {
             if data.len() as u64 > entry.size() {
                 return Err(invalid(TOO_BIG));
             }
-            fs::write(&out, data)?;
+            // Never into a file that's there already, which is a second entry with the same name by another spelling
+            fs::OpenOptions::new().write(true).create_new(true).open(&out)?.write_all(&data)?;
         }
         set_plain_permissions(&staging.join(name))?;
         if must_load {
@@ -476,8 +478,9 @@ fn zip_name<R: io::Read + io::Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Stri
             return Err(invalid(NOT_ONE_FOLDER));
         }
         tops.insert(parts[0].to_string());
-        // Two names Windows reads as one (capitals, a trailing dot or space) are two files here and one there, where the later one wins
-        let key: Vec<String> = parts.iter().map(|p| p.trim_end_matches(['.', ' ']).to_lowercase()).collect();
+        // Two names Windows reads as one (capitals, a trailing dot or space) are two files here and one there, where the later one wins.
+        // A Mac's disk does the same for names that only differ in how an accent is written (one letter or a letter and a mark)
+        let key: Vec<String> = parts.iter().map(|p| p.trim_end_matches(['.', ' ']).nfc().collect::<String>().to_lowercase().nfc().collect()).collect();
         dirs.extend((1..key.len()).map(|n| key[..n].join("/")));
         if entry.is_dir() {
             dirs.insert(key.join("/"));

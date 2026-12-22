@@ -14,6 +14,11 @@ pub fn windows() -> bool {
     }
 }
 
+/// Whether Telescope can fetch adb itself: on Windows, and on a Mac, which has no package manager every person has.
+pub fn gets_adb() -> bool {
+    windows() || cfg!(target_os = "macos")
+}
+
 /// Behave as on Windows or not from now on; None goes back to the build's own platform.
 pub fn set_windows(windows: Option<bool>) {
     WINDOWS.store(match windows { None => 0, Some(false) => 1, Some(true) => 2 }, Ordering::Relaxed);

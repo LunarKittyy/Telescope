@@ -1,5 +1,5 @@
 <!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
-<p align="center"><img src="docs/assets/banner.png" alt="Telescope: используй телефон как веб-камеру с любым из его объективов и полным ручным управлением. Приложение на компьютере принимает видео с телефона, рядом показано приложение на телефоне." width="720"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="Telescope, студия для камер на Linux и Windows. Приложение на компьютере использует телефон как веб-камеру: картинка в центре, справа объективы, ISO и выдержка." width="720"></p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.es.md">Español</a> · Русский</p>
 
@@ -53,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
   <tr>
     <td width="33%" valign="top"><img src="site/media/pro.avif" alt="Ручная настройка ISO, выдержки, фокуса и баланса белого из приложения на компьютере"><br><b>Профессиональные настройки</b><br>Настраивай ISO, выдержку, фокус и баланс белого вручную, как в режиме Pro в приложении камеры на телефоне.</td>
     <td width="33%" valign="top"><img src="site/media/framing.avif" alt="Автокадрирование удерживает человека в кадре"><br><b>Автокадрирование</b><br>Меняет масштаб и сдвигает изображение, чтобы ты оставался в кадре.</td>
-    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Вместо зелёного фона подставлена картинка"><br><b>Фон и хромакей</b><br>Размой фон или замени его, с зелёным экраном или без него.</td>
+    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Вместо бумажного фона подставлена картинка"><br><b>Фон и хромакей</b><br>Размой фон или замени его, с зелёным экраном или без него.</td>
   </tr>
   <tr>
     <td valign="top"><img src="site/media/one-picture.avif" alt="Две камеры объединены в одну картинку"><br><b>Несколько камер в одной картинке</b><br>Рядом, сеткой или в собственной раскладке, для приложений, которые работают только с одной камерой.</td>
