@@ -575,6 +575,30 @@ fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
     }
 }
 
+type LastAct = Box<dyn FnOnce() + Send>;
+static BEFORE_TERMINATE: std::sync::Mutex<Option<LastAct>> = std::sync::Mutex::new(None);
+/// How long that last act may take before the signal is let through.
+const LAST_ACT_WAIT: Duration = Duration::from_secs(5);
+
+/// What to tidy up when a signal ends the app, which skips everything a normal quit does.
+#[cfg(unix)]
+pub fn before_terminate(act: impl FnOnce() + Send + 'static) {
+    *BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(act));
+}
+
+#[cfg(not(unix))]
+pub fn before_terminate(_act: impl FnOnce() + Send + 'static) {}
+
+#[cfg(unix)]
+fn last_act() {
+    let act = BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some(act) = act else { return };
+    let (done, wait) = std::sync::mpsc::channel();
+    if std::thread::Builder::new().name("last-act".into()).spawn(move || { act(); let _ = done.send(()); }).is_ok() {
+        let _ = wait.recv_timeout(LAST_ACT_WAIT);
+    }
+}
+
 /// A logout or shutdown (SIGTERM, SIGHUP) before confirm() is the system's doing, not a failed start: confirm, then die the way the signal would have.
 /// A handler rather than a blocked mask, which every program this one starts would inherit. Not on Windows, where a shutdown closes the window instead.
 #[cfg(unix)]
@@ -613,6 +637,7 @@ pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
             confirm_build(&directory, build);
             // A logout while the window waits to be confirmed is no crash of its graphics card
             telescope_core::gpu_marker::clear();
+            last_act();
             let signal = libc::c_int::from(byte[0]);
             // SAFETY: back to the default action, then that action
             unsafe {

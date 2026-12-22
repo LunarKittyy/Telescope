@@ -86,6 +86,18 @@ impl LinkService {
         self.tunnels.finish_quitting();
     }
 
+    /// Removes the adb forwards a killed Telescope left behind, on a thread.
+    pub fn remove_left_forwards(folder: std::path::PathBuf) {
+        telescope_core::forwards::keep_in(folder.clone());
+        std::thread::spawn(move || telescope_core::forwards::remove_left(&folder, &Adb::ask));
+    }
+
+    /// The app is being ended by the system: removes every adb forward it has open, without the rest of a shutdown.
+    pub fn remove_forwards_now(&self) {
+        self.tunnels.shutdown();
+        telescope_core::forwards::remove_mine(Arc::new(Adb::ask));
+    }
+
     pub fn with_desktop_version(self, version: &str) -> Self {
         crate::https::set_desktop_version(version);
         self
