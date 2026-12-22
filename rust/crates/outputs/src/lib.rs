@@ -38,7 +38,9 @@ pub mod win;
 use held::Gate;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use telescope_core::frame::{Frame, PixelFormat};
+#[cfg(any(not(windows), test))]
+use telescope_core::frame::Frame;
+use telescope_core::frame::PixelFormat;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
