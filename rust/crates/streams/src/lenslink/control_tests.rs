@@ -251,7 +251,11 @@ fn hello(extra: &str) -> Vec<u8> {
 
 #[test]
 fn start_and_stop_reach_the_phones_camera_and_its_light() {
-    let (source, peer) = peer(move |mut socket| {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
         // Not armed: nothing but the greeting comes until it is
         socket.write_all(&hello(r#","standby":true,"armed":false"#)).unwrap();
         let greeting = any_command(&mut socket);
@@ -262,12 +266,21 @@ fn start_and_stop_reach_the_phones_camera_and_its_light() {
         assert_eq!(any_command(&mut socket), json!({"cmd": "start_stream"}));
         socket.write_all(&picture(&full())).unwrap();
         assert_eq!(any_command(&mut socket)["program"], false);
-        assert_eq!(any_command(&mut socket), json!({"cmd": "stop_stream"}));
+        // A restart: a new connection to a phone that streams by now
+        let (mut again, _) = listener.accept().unwrap();
+        again.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        again.write_all(&picture(&full())).unwrap();
+        assert_eq!(command(&mut again), json!({"cmd": "stop_stream"}), "the camera we started is still ours to turn off");
     });
     source.prepare(true);
     source.control.set_on_air(true);
     let feed = source.open_feed().unwrap().1;
     source.control.set_on_air(false);
+    thread::sleep(Duration::from_millis(100));
+    drop(feed);
+    source.prepare(true);
+    let feed = source.open_feed().unwrap().1;
+    thread::sleep(Duration::from_millis(100));
     source.stopped();
     drop(feed);
     peer.join().unwrap();

@@ -381,7 +381,8 @@ impl Control {
         inner.queue.clear();
         inner.held.clear();
         inner.sent.clear();
-        (inner.start, inner.started) = (true, false);
+        // `started` stays: a restart goes through here too, and only a Stop turns the camera off
+        inner.start = true;
     }
 
     /// Turns the phone's camera off if it was turned on from here. The connection ends right after this, so the command gets a moment to go out.
