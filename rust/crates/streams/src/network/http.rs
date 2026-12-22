@@ -23,6 +23,8 @@ const SNAPSHOT_FAILS: u32 = 3;
 /// Parts in a row that aren't JPEG before the stream counts as not MJPEG at all.
 const MAX_NOT_JPEG: u32 = 20;
 const MAX_REDIRECTS: u32 = 3;
+/// The most one picture may take to arrive.
+const PICTURE_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 20 });
 
 /// Why an HTTP address didn't give video.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +117,32 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
+/// An answer's body, no longer read after a Stop or once a picture is overdue. TIMEOUT sees neither while bytes trickle in.
+struct Watched<R> {
+    body: R,
+    stop: Arc<AtomicBool>,
+    /// When the picture being read is overdue.
+    by: Instant,
+}
+
+impl<R: Read> Watched<R> {
+    fn new(body: R, stop: Arc<AtomicBool>) -> Self {
+        Watched { body, stop, by: Instant::now() + PICTURE_TIME }
+    }
+}
+
+impl<R: Read> Read for Watched<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.stop.load(Ordering::SeqCst) {
+            return Err(std::io::Error::other("stopped"));
+        }
+        if Instant::now() > self.by {
+            return Err(std::io::Error::other("a picture took too long to arrive"));
+        }
+        self.body.read(buf)
+    }
+}
+
 struct Stop(Arc<AtomicBool>);
 
 impl FeedStopper for Stop {
@@ -201,11 +229,12 @@ pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn 
     let kind = content_type(&answer);
     match boundary_of(&kind) {
         Ok(boundary) => {
-            let body = answer.into_body().into_reader();
+            let body = Watched::new(answer.into_body().into_reader(), stop.clone());
             Ok(Box::new(StreamFeed { parts: Multipart::new(body, boundary), stop, not_jpeg: 0, rate: FrameRate::default() }))
         }
         Err(()) if kind.trim_start().to_ascii_lowercase().starts_with("image/jp") => {
-            let first = read_picture(answer.into_body().into_reader())?;
+            let first = read_picture(Watched::new(answer.into_body().into_reader(), stop.clone()));
+            let first = first.map_err(|e| if stop.load(Ordering::SeqCst) { HttpError::Stopped } else { e })?;
             let mut rate = FrameRate::default();
             // Asked at this rate, so the stream needn't wait to measure it
             rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
@@ -229,7 +258,7 @@ fn read_picture(body: impl Read) -> Result<Vec<u8>, HttpError> {
 }
 
 struct StreamFeed<R> {
-    parts: Multipart<R>,
+    parts: Multipart<Watched<R>>,
     stop: Arc<AtomicBool>,
     /// Parts in a row that didn't start like a JPEG.
     not_jpeg: u32,
@@ -241,6 +270,7 @@ impl<R: Read + Send> VideoFeed for StreamFeed<R> {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
         loop {
             let ended = |stop: &AtomicBool, otherwise: FeedEnd| if stop.load(Ordering::SeqCst) { FeedEnd::Stopped } else { otherwise };
+            self.parts.source_mut().by = Instant::now() + PICTURE_TIME;
             match self.parts.next_part() {
                 Ok(Some(part)) if is_jpeg(&part) => {
                     self.not_jpeg = 0;
@@ -304,7 +334,7 @@ impl SnapshotFeed {
 
     fn fetch(&self) -> Result<Vec<u8>, HttpError> {
         let answer = get(&self.agent, &self.url, self.auth.as_deref())?;
-        read_picture(answer.into_body().into_reader())
+        read_picture(Watched::new(answer.into_body().into_reader(), self.stop.clone()))
     }
 }
 

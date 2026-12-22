@@ -179,6 +179,55 @@ fn a_stop_during_the_open_ends_it_with_no_card_text() {
 }
 
 #[test]
+fn a_camera_that_trickles_is_stopped_at_once_and_given_up_on() {
+    for head in ["multipart/x-mixed-replace; boundary=frame\r\n\r\n--frame\r\n\r\n", "image/jpeg\r\n\r\n"] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let _ = conn.read(&mut [0; 1024]);
+                    let _ = conn.write_all(&[format!("HTTP/1.1 200 OK\r\nContent-Type: {head}").as_bytes(), &[0xff, 0xd8]].concat());
+                    while conn.write_all(b"x").is_ok() {
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                });
+            }
+        });
+        let source = http_source(format!("http://127.0.0.1:{port}/video"));
+        let read = |stop_after: Option<Duration>| {
+            let open = OpenStop::default();
+            let stop = open.clone();
+            if let Some(after) = stop_after {
+                std::thread::spawn(move || {
+                    std::thread::sleep(after);
+                    stop.stop();
+                });
+            }
+            let started = std::time::Instant::now();
+            // A snapshot address's first picture is read by the open, a stream's by the first read
+            let ended = source.open_feed_stoppable(&open).map(|(_, mut feed)| {
+                let stopper = feed.stopper();
+                if let Some(after) = stop_after {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(after);
+                        stopper.stop();
+                    });
+                }
+                feed.read().map(|_| ())
+            });
+            (started.elapsed(), ended.map_err(|e| e.to_string()))
+        };
+        let (took, ended) = read(Some(Duration::from_millis(300)));
+        assert!(took < Duration::from_millis(1500), "{head}: {took:?} {ended:?}");
+        assert!(matches!(&ended, Ok(Err(FeedEnd::Stopped))) || ended == Err("Network stream: stopped".into()), "{ended:?}");
+        let (took, ended) = read(None);
+        assert!(took < Duration::from_secs(5), "{head}: {took:?}");
+        assert!(matches!(&ended, Ok(Err(FeedEnd::Error(why))) if why.contains("too long")) || matches!(&ended, Err(why) if why.contains("too long")), "{ended:?}");
+    }
+}
+
+#[test]
 fn credentials_are_split_off_and_decoded() {
     assert_eq!(http::split_credentials("http://10.0.0.5/video"), ("http://10.0.0.5/video".into(), None));
     let (url, auth) = http::split_credentials("https://admin:s3%3Acret@10.0.0.5:8443/video?x=1");
