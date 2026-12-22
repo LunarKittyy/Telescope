@@ -1883,7 +1883,12 @@ impl CameraControl {
                 self.on_lens_selected(cam);
             }
         }
-        let loaded = self.load_config(cfg);
+        let mut cfg = cfg.clone();
+        // A phone that doesn't take ISO and shutter apart gets both by hand
+        if let (Some(_), false, Value::Object(cfg)) = (&self.last_state, self.halves, &mut cfg) {
+            cfg.shift_remove("exp_half");
+        }
+        let loaded = self.load_config(&cfg);
         self.point_focus = false;
         if self.stream.is_none() {
             self.pending_lens = lens;
