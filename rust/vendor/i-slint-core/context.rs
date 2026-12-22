@@ -75,6 +75,30 @@ pub(crate) struct SlintContextInner {
     pub(crate) timers: crate::timers::TimerListRc,
 }
 
+/// Telescope patch: the system fonts being read on a thread since `prepare_fonts`, for the next context made.
+#[cfg(feature = "shared-parley")]
+static PREPARED_FONTS: std::sync::Mutex<
+    Option<std::thread::JoinHandle<i_slint_common::sharedfontique::Collection>>,
+> = std::sync::Mutex::new(None);
+
+/// Telescope patch: starts reading the system fonts on a thread, so the first context doesn't have to do it while everything waits.
+#[cfg(feature = "shared-parley")]
+pub fn prepare_fonts() {
+    let reading = std::thread::Builder::new()
+        .name("fonts".into())
+        .spawn(|| i_slint_common::sharedfontique::create_collection(true));
+    *PREPARED_FONTS.lock().unwrap_or_else(|e| e.into_inner()) = reading.ok();
+}
+
+/// Telescope patch: what `prepare_fonts` read, or the fonts read here if it wasn't called or failed.
+#[cfg(feature = "shared-parley")]
+fn prepared_fonts() -> i_slint_common::sharedfontique::Collection {
+    let reading = PREPARED_FONTS.lock().unwrap_or_else(|e| e.into_inner()).take();
+    reading
+        .and_then(|reading| reading.join().ok())
+        .unwrap_or_else(|| i_slint_common::sharedfontique::create_collection(true))
+}
+
 /// This context is meant to hold the state and the backend.
 /// Currently it is not possible to have several platform at the same time in one process, but in the future it might be.
 /// See issue #4294
@@ -91,7 +115,7 @@ impl SlintContext {
     /// context has to be explicit about it (e.g. [`Self::new_timer`]).
     pub fn new(platform: Box<dyn Platform + 'static>) -> Self {
         #[cfg(feature = "shared-parley")]
-        let collection = i_slint_common::sharedfontique::create_collection(true);
+        let collection = prepared_fonts(); // Telescope patch
 
         let this = Self(Rc::pin(SlintContextInner {
             platform,

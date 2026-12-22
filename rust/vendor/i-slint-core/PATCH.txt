@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with two additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with three additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -18,3 +18,7 @@ files are kept in LICENSES.
 Second addition, in model/repeater.rs (search for "Telescope patch"): Repeater::track_row_count_changes registers the model's row count with the current tracker. The
 interpreter's instantiation walk uses it for a ListView, whose dirty flag stays unset when rows are added or removed beyond the instantiated ones (see vendor/slint-interpreter/PATCH.txt).
 Drop it with the interpreter's fourth change.
+
+Third addition, in context.rs (search for "Telescope patch"): prepare_fonts reads the system's font list on a thread, and SlintContext::new takes what it read instead of reading it itself.
+The shell calls it first thing on Linux, where the list comes from fontconfig and took 26 ms of the start while the window's thread waited. Without the call nothing changes.
+Drop it when upstream reads the fonts off the window's thread, or if making the context stops showing up in the start: then remove the call in crates/shell/src/window.rs (run) too.

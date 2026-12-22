@@ -2337,6 +2337,9 @@ fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
 }
 
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
+    // Read on a thread meanwhile, for the backend to take
+    #[cfg(target_os = "linux")]
+    i_slint_core::context::prepare_fonts();
     // On Linux the card opens on a thread while the window's document compiles, and the backend is chosen just before the window is made.
     // Elsewhere both happen here, first, as they always did
     let early_card = crate::preview::begin_wgpu_backend();
