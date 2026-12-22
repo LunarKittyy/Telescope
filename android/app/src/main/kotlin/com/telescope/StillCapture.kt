@@ -761,7 +761,12 @@ class StillCapture(
                 val device = controller.stillDevice() ?: return end(r, "camera_off", "The camera isn't running")
                 buildShot(r, device, r.request.shots[index], index, streamTargets = false, only = only)
             }
-            session.capture(request, shotCallback(r, r.round), handler())
+            // Other shots may have moved the lens since: it gets the same frames to come back as it had the first time
+            val focus = r.request.shots[index].focus
+            val device = controller.stillDevice()
+            val settle = if (focus == null || device == null) emptyList() else List(FOCUS_SETTLE_FRAMES) { settleFrame(r, device, focus) }.filterNotNull()
+            if (settle.isEmpty()) session.capture(request, shotCallback(r, r.round), handler())
+            else session.captureBurst(settle + request, shotCallback(r, r.round), handler())
         } catch (e: Exception) {
             if (lostSession(r, session)) return
             onError("still.retry", e)
@@ -781,7 +786,7 @@ class StillCapture(
 
     // A compressed picture is copied out and freed at once; a RAW one holds its image until the writer has the DNG
     private fun save(r: Run, output: Output, image: Image, result: TotalCaptureResult?) {
-        val file = jobs.newFile(r.id, extension(output.format), image.timestamp) ?: run { close(output, image); return }
+        val file = jobs.newFile(r.id, extension(output.format), image.timestamp, result?.request?.tag as? Int) ?: run { close(output, image); return }
         writes.incrementAndGet()
         if (output.format != StillOptions.RAW) {
             val bytes = try {
