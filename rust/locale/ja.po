@@ -3941,7 +3941,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
@@ -4109,7 +4109,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "ワイヤレス デバッグでスマートフォンをペアリング"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "「ソースを追加」で、もう一度ペアリングしてください"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
@@ -5229,7 +5229,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Bootは、v4l2loopbackの署名に使われている鍵をまだ信頼していません。次のコマンドを実行してパスワードを設定し、再起動して、青い画面で「Enroll MOK」を選んでください。"
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Bootは署名済みのカーネル モジュールしか読み込みません。このv4l2loopbackは署名されていません。署名の手順は、ガイドに載っています。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -7361,7 +7361,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "解像度とFPSは、すでに最も低い値です。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "カメラが自動に設定されていると、結果が変動する可能性があります。"
@@ -7637,7 +7637,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "このデスクトップ環境はアプリへのグローバル ショートカットを提供していません。"
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "この機能は、このコンピューターのプロセッサでは使えません。"
 
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"
@@ -7878,7 +7878,7 @@ msgid "Try Light or lower quality."
 msgstr "「軽量」にするか、画質を下げてみてください。"
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "FPSを下げてみてください。"
 
 msgid "Try a lower resolution or FPS."
 msgstr "解像度またはFPSを下げてみてください。"
@@ -7887,13 +7887,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "「ブラウザー カメラ」カードで解像度またはフレームレートを下げてみてください。"
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "解像度を下げてみてください。"
 
 msgid "Try again"
 msgstr "再試行"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "より低い解像度が選べるアスペクト比を試してみてください。"
 
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
@@ -9889,7 +9889,7 @@ msgstr "{phone} が取り外されました。差し直して、もう一度お�
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "{phone}がネットワーク上に見つかりません。iPhoneでLensLinkを開いてください。iPhoneの名前を変えた場合は、Telescopeで追加し直してください。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

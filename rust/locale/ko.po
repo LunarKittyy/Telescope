@@ -3941,7 +3941,7 @@ msgid "One-time download required (about {mb} MB). Until then the normal cutout 
 msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB). 완료될 때까지는 일반 인물 분리를 사용해요."
 
 msgid "Only High quality cutout works on this computer's processor."
-msgstr ""
+msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
 
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수 있어요."
@@ -4109,7 +4109,7 @@ msgid "Pair a phone for Wireless debugging"
 msgstr "무선 디버깅으로 휴대폰 페어링"
 
 msgid "Pair it again with Add a source"
-msgstr ""
+msgstr "'소스 추가'로 다시 페어링하세요"
 
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi로 페어링"
@@ -5229,7 +5229,7 @@ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run th
 msgstr "Secure Boot가 v4l2loopback의 서명 키를 아직 신뢰하지 않아요. 이 명령을 실행하고 비밀번호를 정한 뒤 다시 시작하고, 파란 부팅 화면에서 'Enroll MOK'를 고르세요."
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
-msgstr ""
+msgstr "Secure Boot는 서명된 커널 모듈만 로드해요. 이 v4l2loopback은 서명되지 않았어요. 가이드에 서명하는 방법이 나와 있어요."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "스트림 실행 중 수치 확인: 입출력 프레임, 드롭된 프레임 및 원인, 연결 상태와 비트레이트, 각 단계 소요 시간 및 앱 사용량."
@@ -7361,7 +7361,7 @@ msgid "The processor is decoding for a while because the graphics card was too s
 msgstr "그래픽 카드가 너무 느려서 한동안 프로세서가 디코딩해요. 그 뒤에는 카드가 다시 맡아요."
 
 msgid "The resolution and FPS are already at their lowest."
-msgstr ""
+msgstr "해상도와 FPS가 이미 가장 낮아요."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "카메라가 자동으로 설정되어 있으면 결과가 달라질 수 있어요."
@@ -7637,7 +7637,7 @@ msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "이 데스크톱 환경에서는 앱에 전역 단축키를 제공하지 않아요."
 
 msgid "This doesn't work on this computer's processor."
-msgstr ""
+msgstr "이 컴퓨터의 프로세서에서는 이 기능을 쓸 수 없어요."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "이 파일에 adb.exe가 포함되어 있지 않아요."
@@ -7878,7 +7878,7 @@ msgid "Try Light or lower quality."
 msgstr "가볍게 포맷으로 전환하거나 화질을 낮춰 보세요."
 
 msgid "Try a lower FPS."
-msgstr ""
+msgstr "FPS를 낮춰 보세요."
 
 msgid "Try a lower resolution or FPS."
 msgstr "해상도나 FPS를 낮춰 보세요."
@@ -7887,13 +7887,13 @@ msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "브라우저 카메라 카드에서 해상도나 프레임 레이트를 낮춰 보세요."
 
 msgid "Try a lower resolution."
-msgstr ""
+msgstr "해상도를 낮춰 보세요."
 
 msgid "Try again"
 msgstr "다시 시도"
 
 msgid "Try an aspect ratio with lower resolutions."
-msgstr ""
+msgstr "더 낮은 해상도가 있는 화면비를 선택해 보세요."
 
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."
@@ -9889,7 +9889,7 @@ msgstr "{phone}이(가) 뽑혔어요. 다시 꽂고 다시 시도해 주세요."
 
 #, python-brace-format
 msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
-msgstr ""
+msgstr "{phone}: 네트워크에서 찾지 못했어요. iPhone에서 LensLink를 여세요. iPhone 이름을 바꿨다면 Telescope에서 다시 추가하세요."
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
