@@ -35,6 +35,7 @@ mod dev_profile;
 mod effects_parity;
 mod fake_phone_photos;
 mod fix0912_shots;
+mod footer_language;
 mod framing_shell;
 mod fun_pack_vision;
 mod host_services;

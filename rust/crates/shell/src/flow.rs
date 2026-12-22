@@ -1,10 +1,11 @@
-//! The headless CLI's one phone stream (telescope-rs stream), kept until it moves to worker.rs: video in, decoded, out to the virtual camera and scaled for the preview; a second thread polls /v1/state, which also keeps the phone counting this computer as its viewer.
+//! The headless CLI's one phone stream (telescope-rs stream), kept until it moves to worker.rs: video in, decoded, out to the virtual camera; a second thread polls /v1/state, which also keeps the phone counting this computer as its viewer.
 
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use crate::worker::{fit_frame, to_nv12, CAMERA_BACKGROUND};
+use crate::worker::{to_nv12, CAMERA_BACKGROUND};
+use telescope_core::image::fit_frame;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::link::PhoneSession;
 use telescope_core::media::{DecodeOptions, FeedEnd, FeedStopper, Media};
@@ -46,7 +47,6 @@ pub struct Streaming {
     pub session: Arc<dyn PhoneSession>,
     running: Arc<AtomicBool>,
     stopper: Arc<Mutex<Option<Box<dyn FeedStopper>>>>,
-    /// The preview's size in pixels, (width << 32) | height; 0 means nobody's watching.
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -63,8 +63,7 @@ impl Streaming {
         let stopper: Arc<Mutex<Option<Box<dyn FeedStopper>>>> = Arc::default();
         let mut threads = Vec::new();
         {
-            let (session, running, stopper, events) =
-                (session.clone(), running.clone(), stopper.clone(), events.clone());
+            let (session, running, stopper, events) = (session.clone(), running.clone(), stopper.clone(), events.clone());
             let pipeline = Pipeline { media, outputs, opts };
             threads.push(std::thread::Builder::new().name("video".into()).spawn(move || {
                 let why = pipeline.run(session.as_ref(), &running, &stopper, events.as_ref());

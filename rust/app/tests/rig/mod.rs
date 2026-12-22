@@ -402,6 +402,15 @@ impl FakeWorker {
         (self.events)(WorkerEvent::Status(kind.into(), msg.into()));
     }
 
+    /// The camera opened: the status a running stream reports.
+    pub fn running(&self, camera: &str, size: (u32, u32), fps: u32) {
+        self.event(WorkerEvent::Running(telescope_shell::worker::Running { size, fps, camera: camera.into() }));
+    }
+
+    pub fn rate(&self, fps: f64, size: (u32, u32)) {
+        self.event(WorkerEvent::Rate { fps, size });
+    }
+
     pub fn event(&self, event: WorkerEvent) {
         (self.events)(event);
     }

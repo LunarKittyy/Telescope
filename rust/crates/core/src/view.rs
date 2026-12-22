@@ -514,11 +514,6 @@ impl ZoomFamily {
         self.lenses.first().map_or(1.0, |l| l.base)
     }
 
-    /// Minimum zoom on the desktop slider: the whole family range on Auto, or this lens's own base when picked directly.
-    pub fn slider_min(&self) -> f64 {
-        if self.current_auto { self.family_min() } else { self.current_base }
-    }
-
     /// Which lens in the family covers `display_zoom`, and the local crop (`>= 1.0`) on that lens.
     pub fn plan(&self, display_zoom: f64) -> (&ZoomLens, f64) {
         let r = display_zoom.max(self.family_min());

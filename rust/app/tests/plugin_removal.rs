@@ -309,7 +309,7 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
     let worker = workers.lock().unwrap().last().expect("a worker").clone();
     assert!(!worker.is_stopped());
     let source = w.streams.flow.borrow().sessions.find(Some("test:cam")).expect("the stream");
-    w.worker_status(&source, "ok", "Streaming");
+    w.worker_status(&source, "ok", "Streaming", None);
     assert!(w.state.borrow_mut().save_now());
     assert!(!w.state.borrow().diagnostics().is_empty());
     w.stop_all_streams();

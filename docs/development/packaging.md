@@ -17,6 +17,8 @@ docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -c '
   bash rust/tools/build_ffmpeg.sh windows rust/target/ffmpeg-windows'
 ```
 
+The Linux build needs `--enable-libdrm`. Without it FFmpeg decodes on the graphics card but can't share the pictures with Vulkan, and each one is copied through memory. `check_package.py` fails the package when that's missing. A build that links the system's FFmpeg doesn't show the problem.
+
 The script also builds libsrt (a pinned version and checksum, static and without encryption) into libavformat. It is MPL-2.0: its licence and source address go into `THIRD_PARTY_NOTICES.txt` next to FFmpeg's. The script makes one change to it: the Windows destructor returns at once, because otherwise the app could stay running after it quit once a stream had come in over SRT. The only protocols turned on are tcp, udp, rtp, rtmp and srt, and `check_package.py` fails the package when a protocol or demuxer the network stream source needs is missing or others come along. An SRT sender with a passphrase can't connect, since the build has no encryption.
 
 The GPL build with libx264 is only for the tests, which need an H.264 encoder.
