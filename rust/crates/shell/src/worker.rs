@@ -490,6 +490,8 @@ struct Shared {
     newest_arrival: AtomicU64,
     /// Frames that arrived and were dropped before the steps because they couldn't keep up, so the rate that counts is what is left.
     frames_shed: AtomicU64,
+    /// Why the virtual camera last didn't open, as already said.
+    camera_refused: Mutex<Option<String>>,
     /// Frames that made it through the steps and into the slot, which the camera loop counts the ones it skipped from. Locked around the slot's
     /// publish and the camera loop's read of the slot, so a count and the frame it was read with always agree.
     published: Mutex<u64>,
@@ -652,7 +654,7 @@ impl StreamWorker {
             restart_vcam: Flag::default(), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
-            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
+            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
@@ -894,7 +896,20 @@ impl Shared {
         changes
     }
 
+    /// The virtual camera didn't open, which is tried again every few seconds: said once, until the reason changes or the stream is up again.
+    fn camera_wont_open(&self, why: String) {
+        if self.camera_refused.lock().unwrap().replace(why.clone()).as_ref() == Some(&why) {
+            return;
+        }
+        self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &why)]));
+        (self.events)(WorkerEvent::CameraFailed(why));
+    }
+
     fn status(&self, kind: &str, msg: &str) {
+        // It takes the footer and clears the banners, so a camera that still won't open is said again
+        if kind == "ok" {
+            *self.camera_refused.lock().unwrap() = None;
+        }
         (self.events)(WorkerEvent::Status(kind.into(), msg.into()));
     }
 
@@ -1818,11 +1833,11 @@ impl Shared {
             Ok(cam) => cam,
             Err(e) => {
                 self.vcam_free.set();
-                self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &e)]));
-                (self.events)(WorkerEvent::CameraFailed(e));
+                self.camera_wont_open(e);
                 return false;
             }
         };
+        *self.camera_refused.lock().unwrap() = None;
         let nv12 = !self.outputs.formats().contains(&PixelFormat::I420) && self.outputs.formats().contains(&PixelFormat::Nv12);
         // Name the camera the way other apps list it.
         let shown_as = self.outputs.slots().into_iter().find(|s| s.slot == self.slot_number).map(|s| s.name)
@@ -2875,6 +2890,33 @@ mod tests {
         assert!(log.iter().any(|e| matches!(e, WorkerEvent::CameraFailed(why) if why.contains("MJPG"))));
         let phone = |e: &&WorkerEvent| matches!(e, WorkerEvent::Status(k, _) if k == "waiting" || k == "reconnecting") || **e == WorkerEvent::Reconnected;
         assert_eq!(log.iter().filter(phone).count(), 0, "{log:?}");
+    }
+
+    #[test]
+    fn a_camera_that_still_wont_open_is_said_once_until_the_reason_changes() {
+        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        *cams.open_error.lock().unwrap() = Some("not set up".into());
+        let w = worker_from(Arc::new(Mutex::new(VecDeque::from([Some(1)]))), cams.clone(), log.clone(), false, Some(3));
+        let more_tries = || {
+            let n = cams.opened.lock().unwrap().len() + 3;
+            wait_for(|| {
+                w.shared.restart_vcam.set(); // in place of the 3 s wait between tries
+                cams.opened.lock().unwrap().len() >= n
+            });
+        };
+        let said = || log.lock().unwrap().iter().filter_map(|e| if let WorkerEvent::CameraFailed(why) = e { Some(why.clone()) } else { None }).collect::<Vec<_>>();
+        more_tries();
+        assert_eq!(said(), ["not set up"]);
+        *cams.open_error.lock().unwrap() = Some("in use".into());
+        more_tries();
+        assert_eq!(said(), ["not set up", "in use"]);
+        // The stream came back, which takes the footer and clears the banner
+        w.shared.status("ok", "Stream reconnected");
+        more_tries();
+        assert_eq!(said(), ["not set up", "in use", "in use"]);
+        let warned = log.lock().unwrap().iter().filter(|e| matches!(e, WorkerEvent::Status(kind, _) if kind == "warn")).count();
+        w.stop();
+        assert_eq!(warned, 3, "the log line goes with it");
     }
 
     #[test]

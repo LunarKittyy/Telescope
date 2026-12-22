@@ -1574,6 +1574,9 @@ msgstr "디코딩"
 msgid "Decoding on the processor"
 msgstr "프로세서에서 디코딩 중"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "다음만큼 감소"
 

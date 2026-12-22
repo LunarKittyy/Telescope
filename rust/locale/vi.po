@@ -1574,6 +1574,9 @@ msgstr "Giải mã"
 msgid "Decoding on the processor"
 msgstr "Giải mã bằng bộ xử lý"
 
+msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
+msgstr ""
+
 msgid "Decrease by"
 msgstr "Giảm bớt"
 

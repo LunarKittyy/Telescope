@@ -685,7 +685,9 @@ impl H264 {
             }
             Ok(fed) => {
                 self.silent = if fed.count > 0 { 0 } else { self.silent + fed.units };
-                self.hw_proven |= fed.count > 0;
+                if fed.count > 0 && !std::mem::replace(&mut self.hw_proven, true) {
+                    log::info!("Hardware decode runs on {}", backend(self.codec.hw));
+                }
                 if self.silent >= SILENT_UNITS {
                     let why = format!("no picture from the last {} pieces of the stream", self.silent);
                     return self.fall_back(why, &data);
@@ -1708,6 +1710,20 @@ pub(crate) mod tests {
         let mut codec = Codec::h264(None).unwrap();
         codec.hw = Some(Hw::Cuda);
         H264::with_codec(codec, tap)
+    }
+
+    #[test]
+    fn the_log_says_the_card_decodes_once_it_does() {
+        let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
+        let _turn = card_test();
+        crate::packets::tests::catch_log();
+        let said = || crate::packets::tests::LOGGED.lock().unwrap().iter().filter(|l| *l == "Hardware decode runs on cuda").count();
+        let mut dec = pretend_hardware(None);
+        let before = said();
+        for p in &packets {
+            dec.feed(p);
+        }
+        assert_eq!(said() - before, 1, "nothing while it was only opened, then once");
     }
 
     #[test]

@@ -412,12 +412,11 @@ impl Codec {
                 Some(h) => {
                     // On Windows D3D11VA opens the card the frame steps picked (by its DXGI adapter number), not Windows' default one
                     #[cfg(all(windows, ffmpeg))]
-                    let chosen = if h == Hw::D3d11va {
-                        let (device, say) = crate::decode_card::d3d11va_device();
-                        log::info!("{say}");
-                        device
+                    let (chosen, found) = if h == Hw::D3d11va {
+                        let (device, found) = crate::decode_card::d3d11va_device();
+                        (device, Some(found))
                     } else {
-                        None
+                        (None, None)
                     };
                     // On Linux VA-API opens the render node of the picked card, not the first one
                     #[cfg(all(target_os = "linux", ffmpeg))]
@@ -428,13 +427,13 @@ impl Codec {
                     let chosen: Option<std::ffi::CString> = None;
                     let name = chosen.as_ref().map_or(ptr::null(), |c| c.as_ptr());
                     let mut r = ff::av_hwdevice_ctx_create(&mut c.hw_device, h.device_type(), name, ptr::null_mut(), 0);
-                    #[cfg(all(target_os = "linux", ffmpeg))]
+                    #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
                     let mut on_picked = r >= 0;
                     // A chosen card that fails keeps decoding off the default card, except for VA-API: a card with a render node can lack a driver
                     if r < 0 && !name.is_null() && (h == Hw::Vaapi || !crate::decode_card::is_chosen()) {
                         log::warn!("{} didn't open on the picked card ({}), trying the default one", h.name(), err_text(r));
                         r = ff::av_hwdevice_ctx_create(&mut c.hw_device, h.device_type(), ptr::null(), ptr::null_mut(), 0);
-                        #[cfg(all(target_os = "linux", ffmpeg))]
+                        #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
                         {
                             on_picked = false;
                         }
@@ -444,8 +443,12 @@ impl Codec {
                     }
                     #[cfg(all(target_os = "linux", ffmpeg))]
                     if let (Some((_, path)), true) = (&node, on_picked) {
-                        log::info!("Hardware decode runs on render node {path}");
+                        log::info!("Hardware decoder found on render node {path}");
                         c.import_node = Some(path.clone());
+                    }
+                    #[cfg(all(windows, ffmpeg))]
+                    if let (Some(found), true) = (found, on_picked) {
+                        log::info!("{found}");
                     }
                     #[cfg(windows)]
                     if h == Hw::D3d11va {
@@ -976,7 +979,7 @@ unsafe fn raise_gpu_priority(buffer: *mut ff::AVBufferRef) {
     };
     // SAFETY: the device is alive as long as FFmpeg's device context is, which outlives this call
     match unknown.cast::<IDXGIDevice>().and_then(|dxgi| dxgi.SetGPUThreadPriority(7)) {
-        Ok(()) => say("The decoder's graphics device runs at a raised GPU priority".into()),
+        Ok(()) => say("The hardware decoder's graphics device has a raised GPU priority".into()),
         Err(e) => say(format!("Couldn't raise the decoder's GPU priority: {e}")),
     }
 }
