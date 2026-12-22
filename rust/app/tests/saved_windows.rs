@@ -13,7 +13,7 @@ fn start(folder: &Path, saved_in: Option<&Path>) -> (Vec<Vec<u8>>, usize) {
     saved::use_folder(saved_in.map(Path::to_path_buf));
     let before = compile::compiled();
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
-    let added = PluginFolder::new(&folder.join("plugins"), Switches::new(file.clone()), []);
+    let added = PluginFolder::new(folder.join("plugins"), Switches::new(file.clone()), []);
     let w = window::build(file, |bus| {
         let (added, failed) = added.load_enabled("en");
         assert!(failed.is_empty(), "{failed:?}");
@@ -61,7 +61,7 @@ fn the_windows_with_every_card_and_an_added_plugin() {
     crate::installed_plugin_frames::copy_dir(&example, &plugin);
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     assert!(file.update(|cfg| cfg["plugins"] = serde_json::json!({"on": telescope_shell::plugins::ORDER})));
-    let added = PluginFolder::new(&folder.join("plugins"), Switches::new(file), []);
+    let added = PluginFolder::new(folder.join("plugins"), Switches::new(file), []);
     added.set_enabled(&added.find_installed()[0], true).unwrap();
     saves_and_reads_back(&folder);
 }
