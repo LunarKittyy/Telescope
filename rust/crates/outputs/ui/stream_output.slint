@@ -109,20 +109,26 @@ export component StreamOutputCard inherits Card {
             picked(i) => { root.ar-current = i; root.ar-picked(i); }
         }
     }
-    if root.own-format && root.phone-quality >= 0: RailRow {
-        icon: Icons.gauge;
-        label: @tr("Quality");
-        tip-detail: root.phone-quality-tip;
-        hue: root.hue;
-        enabled: active;
-        Segmented {
-            hue: root.hue;
-            items: [@tr("Balanced"), @tr("Maximum")];
-            disabled: [!active, !active];
-            label: @tr("Quality");
-            shortcut: "stream.phone_quality";
-            current: root.phone-quality;
-            picked(i) => { root.phone-quality-picked(i); }
+    if root.own-format: UnfoldGroup {
+        Unfolding {
+            open: root.phone-quality >= 0;
+            lead: 0px;
+            RailRow {
+                icon: Icons.gauge;
+                label: @tr("Quality");
+                tip-detail: root.phone-quality-tip;
+                hue: root.hue;
+                enabled: active;
+                Segmented {
+                    hue: root.hue;
+                    items: [@tr("Balanced"), @tr("Maximum")];
+                    disabled: [!active, !active];
+                    label: @tr("Quality");
+                    shortcut: "stream.phone_quality";
+                    current: root.phone-quality;
+                    picked(i) => { root.phone-quality-picked(i); }
+                }
+            }
         }
     }
     if !root.own-format: UnfoldGroup {
