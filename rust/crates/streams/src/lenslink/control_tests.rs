@@ -72,7 +72,8 @@ fn sent(state: Value, bodies: Vec<Value>, count: usize) -> Vec<Value> {
     let (tx, rx) = channel();
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&picture(&state)).unwrap();
-        (0..count).for_each(|_| tx.send(command(&mut socket)).unwrap());
+        assert_eq!(any_command(&mut socket)["cmd"], "identify");
+        (0..count).for_each(|_| tx.send(any_command(&mut socket)).unwrap());
         socket.set_read_timeout(Some(Duration::from_millis(150))).unwrap();
         assert!(socket.read(&mut [0]).is_err(), "another command");
     });
@@ -97,6 +98,7 @@ fn each_control_sends_its_command() {
         (json!({"action": "wb_auto"}), json!({"cmd": "white_balance", "mode": "auto"})),
         (json!({"action": "wb_kelvin", "kelvin": 5600, "tint": 12}), json!({"cmd": "white_balance", "mode": "locked", "temperature": 5600, "tint": 12})),
         (json!({"action": "wb_hold"}), json!({"cmd": "lock", "target": "whiteBalance", "on": true})),
+        (json!({"action": "wb_point_hold", "x": 0.25, "y": 0.75}), json!({"cmd": "white_balance", "mode": "calibrate", "x": 0.25, "y": 0.75})),
         (json!({"action": "focus_mode", "value": "continuous"}), json!({"cmd": "focus", "mode": "auto"})),
         (json!({"action": "focus_hold"}), json!({"cmd": "lock", "target": "focus", "on": true})),
         (json!({"action": "zoom", "ratio": 2.5, "crop": 1.0, "x": 0.5, "y": 0.5}), json!({"cmd": "zoom", "value": 2.5})),
@@ -297,4 +299,105 @@ fn a_camera_started_on_the_phone_is_left_on_and_a_refusal_says_what_to_do() {
     assert!(source.open_feed_stoppable(&OpenStop::with_waiting(move |text| locked(&hears).push(text.to_string()))).is_err());
     assert_eq!(*locked(&said), ["Starting the camera on the iPhone", "Start the camera in LensLink"]);
     refusing.join().unwrap();
+}
+
+/// A phone that also says what its picture can be.
+fn formats(state: Value) -> Value {
+    with(state, json!({"resolution": "1080p", "fps": 30, "resolutions": ["720p", "1080p", "4K"], "frameRates": [30, 60], "quality": "maximum"}))
+}
+
+fn picked(mut body: Value) -> Value {
+    body["picked"] = true.into();
+    body
+}
+
+#[test]
+fn a_picked_size_and_rate_go_together_and_only_where_the_phone_isnt_there_yet() {
+    let size = |w, h| picked(json!({"action": "resolution", "width": w, "height": h}));
+    let rate = |fps| picked(json!({"action": "fps_target", "value": fps}));
+    assert_eq!(sent(formats(full()), vec![size(1280, 720), rate(60)], 1), [json!({"cmd": "set_format", "resolution": "720p", "fps": 60})]);
+    // What it's at, what it doesn't list and what nobody picked
+    assert!(sent(formats(full()), vec![size(1920, 1080), rate(30)], 0).is_empty());
+    assert!(sent(formats(full()), vec![size(640, 480), rate(25)], 0).is_empty());
+    assert!(sent(formats(full()), vec![json!({"action": "resolution", "width": 1280, "height": 720}), json!({"action": "fps_target", "value": 60})], 0).is_empty());
+    let quality = |value| picked(json!({"action": "phone_quality", "value": value}));
+    assert_eq!(sent(formats(full()), vec![quality("balanced")], 1), [json!({"cmd": "set_quality", "quality": "balanced"})]);
+    assert!(sent(formats(full()), vec![quality("maximum"), quality("ultra")], 0).is_empty());
+    assert!(sent(full(), vec![size(1280, 720), rate(60), quality("balanced")], 0).is_empty(), "an old phone lists none of it");
+}
+
+#[test]
+fn a_phones_picture_is_told_like_our_own_and_an_old_one_offers_none() {
+    let state = state::Snapshot::parse(&formats(full())).to_state();
+    let sizes = json!([{"width": 1280, "height": 720}, {"width": 1920, "height": 1080}, {"width": 3840, "height": 2160}]);
+    assert_eq!((&state["own_format"], &state["cameras"][0]["supportedSizes"], &state["frame_rates"]), (&json!(true), &sizes, &json!([30, 60])));
+    assert_eq!((&state["stream_width"], &state["stream_fps"], &state["phone_quality"]), (&json!(1920), &json!(30), &json!("maximum")));
+    assert!(state::Snapshot::parse(&old()).to_state().get("own_format").is_none());
+    let wild = with(full(), json!({"resolutions": ["huge", "0p", "99999x2", 4, "480p"], "frameRates": [0, -1, 1e9, "60", 24], "fps": 1e9, "quality": "best"}));
+    let state = state::Snapshot::parse(&wild).to_state();
+    assert_eq!((&state["cameras"][0]["supportedSizes"], &state["frame_rates"]), (&json!([{"width": 852, "height": 480}]), &json!([24])));
+}
+
+#[test]
+fn a_phone_that_refuses_is_asked_once_and_one_that_answers_late_still_gets_it() {
+    let (tx, rx) = channel();
+    let (source, peer) = peer(move |mut socket| {
+        // The state comes well after the picture started
+        socket.write_all(&[packet(1, false, HELLO), packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()).unwrap();
+        thread::sleep(Duration::from_millis(400));
+        say(&mut socket, &formats(full()));
+        tx.send(command(&mut socket)).unwrap();
+        // It stays at its old size, and says so again
+        say(&mut socket, &with(formats(full()), json!({"zoom": 3.0})));
+        socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        assert!(socket.read(&mut [0]).is_err(), "asked again");
+    });
+    let client = source.control_client().unwrap();
+    client.send(&picked(json!({"action": "resolution", "width": 1280, "height": 720}))).unwrap();
+    let reading = run(source.open_feed().unwrap().1);
+    assert_eq!(rx.recv_timeout(Duration::from_secs(4)).unwrap(), json!({"cmd": "set_format", "resolution": "720p"}));
+    peer.join().unwrap();
+    reading.join().unwrap();
+}
+
+#[test]
+fn a_reconnect_in_the_middle_of_a_change_asks_again_until_the_phone_is_there() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let ask = json!({"cmd": "set_format", "fps": 60});
+    let wanted = ask.clone();
+    let phone = thread::spawn(move || {
+        // Gone before it did anything with it
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(&picture(&formats(full()))).unwrap();
+        assert_eq!(command(&mut socket), wanted);
+        drop(socket);
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(&picture(&formats(full()))).unwrap();
+        assert_eq!(command(&mut socket), wanted);
+        drop(socket);
+        // By now it has made the change, so there is nothing to ask for
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(400))).unwrap();
+        socket.write_all(&picture(&with(formats(full()), json!({"fps": 60})))).unwrap();
+        assert_eq!(any_command(&mut socket)["cmd"], "identify");
+        assert!(socket.read(&mut [0]).is_err(), "sent again though it matches");
+    });
+    let client = source.control_client().unwrap();
+    client.send(&picked(json!({"action": "fps_target", "value": 60}))).unwrap();
+    for _ in 0..3 {
+        run(source.open_feed().unwrap().1).join().unwrap();
+    }
+    phone.join().unwrap();
+}
+
+#[test]
+fn the_phones_mics_are_listed_while_it_sends_them_and_a_listed_one_can_be_picked() {
+    let mics = json!({"micEnabled": true, "mic": "auto", "mics": [{"id": "auto", "name": "Automatic"}, {"id": "builtin:2", "name": "Front\u{7}"}, {"name": "no id"}]});
+    let state = state::Snapshot::parse(&with(full(), mics.clone())).to_state();
+    assert_eq!((&state["mic"], &state["mics"]), (&json!("auto"), &json!([{"id": "auto", "name": "Automatic"}, {"id": "builtin:2", "name": "Front"}])));
+    assert!(state::Snapshot::parse(&with(full(), json!({"mics": mics["mics"]}))).to_state().get("mics").is_none(), "its sound is off");
+    let pick = |id| json!({"action": "mic", "value": id});
+    assert_eq!(sent(with(full(), mics.clone()), vec![pick("builtin:2")], 1), [json!({"cmd": "mic", "id": "builtin:2"})]);
+    assert!(sent(with(full(), mics), vec![pick("auto"), pick("port:gone")], 0).is_empty());
 }

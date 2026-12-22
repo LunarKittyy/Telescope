@@ -14,6 +14,8 @@ const EV_STEPS: i64 = 30;
 /// What the Focus slider's near end is called. LensLink counts from 0 (near) to 1 (far), ours from 0 (far) up.
 pub(super) const NEAR: f64 = 10.0;
 const NS: f64 = 1e9;
+/// More sizes or rates than any phone offers.
+const MAX_CHOICES: usize = 16;
 
 pub(super) const STABILIZATION: [&str; 3] = ["off", "standard", "cinematic"];
 pub(super) const ANTI_FLICKER: [&str; 3] = ["auto", "50", "60"];
@@ -25,6 +27,92 @@ pub(super) struct Exposure {
     pub shutter_manual: bool,
     pub iso: Option<i64>,
     pub shutter_ns: Option<i64>,
+}
+
+/// A frame size the phone offers, with its own name for it, which is what goes back to it.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Size {
+    pub label: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// What the phone's picture is set to and what it offers instead.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Format {
+    pub sizes: Vec<Size>,
+    pub rates: Vec<u32>,
+    pub size: Option<(u32, u32)>,
+    pub fps: Option<u32>,
+    pub quality: Option<&'static str>,
+}
+
+pub(super) const QUALITY: [&str; 2] = ["balanced", "maximum"];
+
+impl Format {
+    fn parse(state: &Value) -> Self {
+        let list = |key: &str| state.get(key).and_then(Value::as_array).into_iter().flatten().take(MAX_CHOICES);
+        let mut sizes: Vec<Size> = list("resolutions").filter_map(|v| size(&label(v)?)).collect();
+        sizes.dedup_by_key(|s| (s.width, s.height));
+        let mut rates: Vec<u32> = list("frameRates").filter_map(rate).collect();
+        rates.sort_unstable();
+        rates.dedup();
+        Self {
+            sizes,
+            rates,
+            size: state.get("resolution").and_then(label).and_then(|l| size(&l)).map(|s| (s.width, s.height)),
+            fps: state.get("fps").and_then(rate),
+            quality: one_of(state, "quality", &QUALITY),
+        }
+    }
+
+    /// Whether there is anything here to choose.
+    pub(super) fn offers_any(&self) -> bool {
+        !self.sizes.is_empty() || !self.rates.is_empty() || self.quality.is_some()
+    }
+}
+
+/// A size named "1080p", "4K" or "1920x1080".
+fn size(label: &str) -> Option<Size> {
+    let text = label.trim().to_ascii_lowercase();
+    let number = |t: &str| t.trim().parse::<u32>().ok().filter(|n| (16..=8192).contains(n));
+    let (width, height) = if let Some((w, h)) = text.split_once(['x', '\u{d7}']) {
+        (number(w)?, number(h)?)
+    } else if text == "4k" {
+        (3840, 2160)
+    } else {
+        let height = number(text.strip_suffix('p')?)?;
+        ((height * 16 / 9) & !1, height)
+    };
+    Some(Size { label: label.into(), width, height })
+}
+
+fn rate(value: &Value) -> Option<u32> {
+    value.as_f64().filter(|v| (1.0..=240.0).contains(v)).map(|v| v.round() as u32)
+}
+
+/// The phone's microphones, which it lists while it sends their sound.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Mics {
+    /// (id as it goes back to the phone, name as shown).
+    pub list: Vec<(String, String)>,
+    pub current: Option<String>,
+}
+
+impl Mics {
+    fn parse(state: &Value) -> Self {
+        if !flag(state, "micEnabled") {
+            return Self::default();
+        }
+        let list = state.get("mics").and_then(Value::as_array).into_iter().flatten().take(MAX_CHOICES)
+            .filter_map(|mic| {
+                let id = mic.get("id").and_then(label)?;
+                let name = clean_name(mic.get("name").and_then(Value::as_str).unwrap_or(""));
+                Some((id.clone(), Some(name.chars().take(MAX_LABEL).collect::<String>()).filter(|n| !n.is_empty()).unwrap_or(id)))
+            })
+            .collect();
+        Self { list, current: state.get("mic").and_then(label) }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -55,6 +143,8 @@ pub(super) struct Snapshot {
     has_torch: bool,
     torch: bool,
     battery: Option<i64>,
+    pub format: Format,
+    pub mics: Mics,
 }
 
 fn number(state: &Value, key: &str, min: f64, max: f64) -> Option<f64> {
@@ -122,6 +212,8 @@ impl Snapshot {
             has_torch: flag(state, "hasFlashlight"),
             torch: flag(state, "flashlight"),
             battery: number(state, "battery", 0.0, 100.0).map(|b| b.round() as i64),
+            format: Format::parse(state),
+            mics: Mics::parse(state),
         }
     }
 
@@ -170,7 +262,9 @@ impl Snapshot {
         let shown = factor.map_or_else(|| clean_name(name), |f| format!("{}x {words}", (f * 10.0).round() / 10.0));
         let ((iso_min, iso_max), (shutter_min, shutter_max)) = (self.iso_range.unwrap_or((50, 6400)), self.shutter_range.unwrap_or((100_000, 1_000_000_000)));
         let steps = self.bias.map_or(EV_STEPS, |b| b.abs().max(EV_STEPS));
+        let sizes: Vec<Value> = self.format.sizes.iter().map(|s| json!({"width": s.width, "height": s.height})).collect();
         json!({
+            "supportedSizes": sizes,
             "id": name, "logicalId": null, "label": shown, "current": self.lens.as_deref() == Some(name), "hwLevel": "",
             "isoMin": iso_min, "isoMax": iso_max, "shutterMinNs": shutter_min, "shutterMaxNs": shutter_max,
             "aeCompMin": -steps, "aeCompMax": steps, "aeCompStep": EV_STEP,
@@ -208,6 +302,10 @@ impl Snapshot {
             "nr_mode": 1, "edge_mode": 1, "black_level_lock": false, "torch": self.torch,
             "zoom_ratio": self.zoom.unwrap_or(1.0),
         });
+        // Older apps have no point to click, and they are the ones without `lock`
+        if self.manual_wb && self.locks {
+            state["wb_point"] = true.into();
+        }
         if let Some(k) = self.kelvin.filter(|_| self.wb_locked == Some(true)) {
             (state["wb_kelvin"], state["wb_tint"]) = (k.into(), self.tint.into());
         }
@@ -218,6 +316,25 @@ impl Snapshot {
         }
         if let Some(battery) = self.battery {
             state["battery"] = battery.into();
+        }
+        if !self.mics.list.is_empty() {
+            state["mics"] = self.mics.list.iter().map(|(id, name)| json!({"id": id, "name": name})).collect();
+            state["mic"] = self.mics.current.clone().into();
+        }
+        let format = &self.format;
+        if format.offers_any() {
+            // The phone runs at what it runs at: nothing is sent to it until someone picks
+            state["own_format"] = true.into();
+            state["frame_rates"] = json!(format.rates);
+            if let Some((w, h)) = format.size {
+                (state["stream_width"], state["stream_height"]) = (w.into(), h.into());
+            }
+            if let Some(fps) = format.fps {
+                state["stream_fps"] = fps.into();
+            }
+            if let Some(quality) = format.quality {
+                state["phone_quality"] = quality.into();
+            }
         }
         state
     }

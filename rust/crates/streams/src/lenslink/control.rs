@@ -2,7 +2,7 @@
 //! Nothing here waits for the phone: a writer thread per connection sends what is queued, so frames and the window never do.
 
 use super::protocol;
-use super::state::{Snapshot, ANTI_FLICKER, EV_STEP, NEAR, STABILIZATION};
+use super::state::{Snapshot, ANTI_FLICKER, EV_STEP, NEAR, QUALITY, STABILIZATION};
 use crate::socket::SocketWriter;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -146,7 +146,7 @@ fn kind_of(action: &str) -> Option<&'static str> {
     Some(match action {
         "auto" | "exposure" | "exposure_hold" => "exposure",
         "ae_comp" => "ae_comp",
-        "wb_auto" | "wb_kelvin" | "wb_hold" => "wb",
+        "wb_auto" | "wb_kelvin" | "wb_hold" | "wb_point_hold" => "wb",
         "focus_distance" => "focus_distance",
         "focus_mode" | "focus_hold" => "focus_mode",
         "zoom" => "zoom",
@@ -154,16 +154,20 @@ fn kind_of(action: &str) -> Option<&'static str> {
         "torch" => "torch",
         "stabilization" => "stabilization",
         "anti_flicker" => "anti_flicker",
+        "format" | "resolution" | "fps_target" => "format",
+        "phone_quality" => "phone_quality",
+        "mic" => "mic",
         _ => return None,
     })
 }
 
 /// The order a new connection gets them in: the lens first, since the rest is set on it.
-const ORDER: [&str; 10] = ["camera", "stabilization", "anti_flicker", "exposure", "ae_comp", "wb", "focus_distance", "focus_mode", "zoom", "torch"];
+const ORDER: [&str; 13] = ["camera", "format", "phone_quality", "mic", "stabilization", "anti_flicker", "exposure", "ae_comp", "wb", "focus_distance", "focus_mode", "zoom", "torch"];
 
 impl Inner {
     fn take_in(&mut self, snapshot: Snapshot) {
         let first = self.now.is_none();
+        self.follow_format(&snapshot);
         let changed = match &self.last {
             Some(last) => snapshot.changed(last),
             None => GROUPS.to_vec(),
@@ -190,6 +194,23 @@ impl Inner {
         }
         self.last = Some(snapshot.clone());
         self.now = Some(snapshot);
+    }
+
+    /// A format the phone moved to by itself is what it keeps: ours isn't sent to it again.
+    fn follow_format(&mut self, snapshot: &Snapshot) {
+        let Some(last) = self.last.as_ref().filter(|_| self.now.is_some()) else { return };
+        let lately = |key: &str| self.sent.get(key).is_some_and(|at| at.elapsed() < OWN_CHANGE);
+        let (was, is) = (&last.format, &snapshot.format);
+        if (was.size, was.fps) != (is.size, is.fps) && !lately("format") && !lately("lens") {
+            self.wanted.remove("format");
+        }
+        if was.quality != is.quality && !lately("quality") {
+            self.wanted.remove("phone_quality");
+        }
+        // A mic that drops off the list and back isn't a pick on the phone
+        if last.mics.list == snapshot.mics.list && last.mics.current != snapshot.mics.current && !lately("mic") {
+            self.wanted.remove("mic");
+        }
     }
 
     /// A new connection gets the values a hold froze, not another hold.
@@ -265,6 +286,8 @@ impl Inner {
             },
             "ae_comp" => number("value").map(|steps| json!({"cmd": "exposure_bias", "value": (steps * EV_STEP * 10.0).round() / 10.0})).into_iter().collect(),
             "wb_auto" => one(json!({"cmd": "white_balance", "mode": "auto"})),
+            "wb_point_hold" if now.locks => number("x").zip(number("y"))
+                .map(|(x, y)| json!({"cmd": "white_balance", "mode": "calibrate", "x": x.clamp(0.0, 1.0), "y": y.clamp(0.0, 1.0)})).into_iter().collect(),
             "wb_hold" if now.locks => one(lock("whiteBalance")),
             "wb_hold" => now.kelvin.map(|k| json!({"cmd": "white_balance", "mode": "locked", "temperature": k, "tint": now.tint})).into_iter().collect(),
             "wb_kelvin" => number("kelvin")
@@ -279,11 +302,34 @@ impl Inner {
             "zoom" => number("ratio").map(|ratio| json!({"cmd": "zoom", "value": (ratio * 1000.0).round() / 1000.0})).into_iter().collect(),
             "camera" => body["id"].as_str().filter(|id| now.has_lens(id) && now.lens.as_deref() != Some(*id))
                 .map(|id| json!({"cmd": "selectLens", "label": id})).into_iter().collect(),
+            "format" => self.set_format(now, body),
+            "phone_quality" if QUALITY.contains(&value) && now.format.quality != Some(value) => one(json!({"cmd": "set_quality", "quality": value})),
+            "mic" if now.mics.current.as_deref() != Some(value) && now.mics.list.iter().any(|(id, _)| id == value) => one(json!({"cmd": "mic", "id": value})),
             "torch" => one(json!({"cmd": "flashlight", "on": body["value"] == "1" || body["value"] == 1})),
             "stabilization" if STABILIZATION.contains(&value) => one(json!({"cmd": "stabilization", "mode": value})),
             "anti_flicker" if ANTI_FLICKER.contains(&value) => one(json!({"cmd": "anti_flicker", "mode": value})),
             _ => Vec::new(),
         }
+    }
+
+    /// Only what the phone lists and isn't at already is asked for, in one command.
+    fn set_format(&self, now: &Snapshot, body: &Value) -> Vec<Value> {
+        let format = &now.format;
+        let number = |key: &str| body.get(key).and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok());
+        let size = number("width").zip(number("height")).filter(|wanted| format.size != Some(*wanted))
+            .and_then(|wanted| format.sizes.iter().find(|s| (s.width, s.height) == wanted));
+        let fps = number("fps").filter(|wanted| format.fps != Some(*wanted) && format.rates.contains(wanted));
+        if size.is_none() && fps.is_none() {
+            return Vec::new();
+        }
+        let mut command = json!({"cmd": "set_format"});
+        if let Some(size) = size {
+            command["resolution"] = size.label.as_str().into();
+        }
+        if let Some(fps) = fps {
+            command["fps"] = fps.into();
+        }
+        vec![command]
     }
 
     /// Nothing is sent for what the phone doesn't say it has.
@@ -295,16 +341,21 @@ impl Inner {
             Some("wb") => missing("white_balance"),
             Some("focus_mode" | "focus_distance") => missing("focus"),
             Some("zoom") => now.zoom.is_none(),
+            Some("phone_quality") => now.format.quality.is_none(),
             Some(kind @ ("torch" | "stabilization" | "anti_flicker")) => missing(kind),
             _ => false,
         }
     }
 }
 
-/// The group a body changes. Only LensLink has focus_hold, so core doesn't know it.
+/// The group a body changes. Only LensLink has focus_hold, wb_point_hold and the format ones, so core doesn't know them.
 fn group(body: &Value) -> Option<&'static str> {
     match action(body) {
         "focus_hold" => Some("focus"),
+        "wb_point_hold" => Some("wb"),
+        "format" => Some("format"),
+        "phone_quality" => Some("quality"),
+        "mic" => Some("mic"),
         action => group_of(action),
     }
 }
@@ -439,18 +490,36 @@ impl Control {
     }
 }
 
+/// Size and rate go to the phone together, since it checks them as a pair.
+fn merged_format(before: Option<&Value>, body: &Value) -> Value {
+    let mut merged = before.cloned().unwrap_or_else(|| json!({"action": "format"}));
+    match action(body) {
+        "resolution" => (merged["width"], merged["height"]) = (body["width"].clone(), body["height"].clone()),
+        _ => merged["fps"] = body["value"].clone(),
+    }
+    merged
+}
+
 /// What the stream's plugins talk to.
 pub(super) struct Client(pub(super) Arc<Control>);
 
 impl ControlClient for Client {
     fn send(&self, body: &Value) -> Result<(), String> {
         let Some(kind) = kind_of(action(body)) else { return Ok(()) };
+        // A phone's size and rate are only ever what someone picked, not a setting's default
+        if matches!(kind, "format" | "phone_quality") && body.get("picked") != Some(&Value::Bool(true)) {
+            return Ok(());
+        }
         let mut inner = self.0.lock();
+        let mut body = body.clone();
+        if kind == "format" {
+            body = merged_format(inner.wanted.get(kind), &body);
+        }
         // Two in the queue keep their order, so the older one goes and the newer one is last
         inner.queue.retain(|(waiting, _)| *waiting != kind);
         inner.wanted.insert(kind, body.clone());
         if inner.connected {
-            inner.queue.push_back((kind, body.clone()));
+            inner.queue.push_back((kind, body));
         }
         drop(inner);
         self.0.changed.notify_all();
