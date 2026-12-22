@@ -114,10 +114,6 @@ fn flicker_label(v: i64) -> Option<String> {
     })
 }
 
-pub fn is_webcam(source_id: &str) -> bool {
-    source_id.starts_with(SOURCE_PREFIX)
-}
-
 pub fn log_pos_to_val(pos: f64, steps: f64, v_min: f64, v_max: f64) -> f64 {
     let v_min = if v_min <= 0.0 { 1.0 } else { v_min };
     if v_max <= v_min {

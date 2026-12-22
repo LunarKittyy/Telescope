@@ -3968,6 +3968,9 @@ msgstr ""
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr ""
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr ""
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr ""
 
@@ -4131,6 +4134,9 @@ msgid "Pair"
 msgstr ""
 
 msgid "Pair a phone for Wireless debugging"
+msgstr ""
+
+msgid "Pair it again with Add a source"
 msgstr ""
 
 msgid "Pair over Wi-Fi"
@@ -5256,7 +5262,7 @@ msgstr ""
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr ""
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
 msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
@@ -7382,6 +7388,9 @@ msgstr ""
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr ""
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr ""
+
 msgid "The result may drift with the camera set to auto."
 msgstr ""
 
@@ -7655,6 +7664,9 @@ msgstr ""
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr ""
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr ""
 
@@ -7893,13 +7905,22 @@ msgstr ""
 msgid "Try Light or lower quality."
 msgstr ""
 
+msgid "Try a lower FPS."
+msgstr ""
+
 msgid "Try a lower resolution or FPS."
 msgstr ""
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr ""
 
+msgid "Try a lower resolution."
+msgstr ""
+
 msgid "Try again"
+msgstr ""
+
+msgid "Try an aspect ratio with lower resolutions."
 msgstr ""
 
 msgid "Try lower quality."
@@ -9902,6 +9923,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
 msgstr ""
 
 #, python-brace-format

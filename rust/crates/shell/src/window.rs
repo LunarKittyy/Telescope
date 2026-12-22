@@ -5,6 +5,7 @@ use crate::doc::{self, CardPlace, HeaderPlace, Piece};
 use crate::layout::Region;
 use crate::shell::{Effect, State};
 use crate::slint_source::{scan, to_json, to_property};
+use crate::worker::Running;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use slint_interpreter::{ComponentInstance, Struct, Value as SValue};
@@ -2117,13 +2118,17 @@ impl Window {
 
     pub(crate) fn set(&self, name: &str, text: impl Into<SharedString>) {
         let text = text.into();
-        // The footer shows a stream by its camera and size, not the sentence that says them
         if name == "status" {
-            let (camera, size) = streaming_parts(&text).unwrap_or_default();
-            let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
-            let _ = self.ui.set_property("status-size", SValue::String(size.into()));
+            self.set_status_parts(None);
         }
         let _ = self.ui.set_property(name, SValue::String(text));
+    }
+
+    /// The footer shows a running stream by its camera and size, not the sentence that says them.
+    pub(crate) fn set_status_parts(&self, running: Option<&Running>) {
+        let (camera, size) = running.map_or_else(Default::default, |r| (r.camera.clone(), r.size_text()));
+        let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
+        let _ = self.ui.set_property("status-size", SValue::String(size.into()));
     }
 
     /// _show_focus_stopped and the start button as it is while idle.
@@ -2485,63 +2490,5 @@ mod popout_tests {
         size(500, 300);
         super::fit_popout(&p, 0, 0, None);
         assert_eq!(now(), (500, 300), "no frame to take the shape of");
-    }
-}
-
-/// The camera and the size in the sentence "Streaming {size} at {fps} fps to {camera}" (the worker's, in the person's language), or None
-/// for any other status.
-pub(crate) fn streaming_parts(text: &str) -> Option<(String, String)> {
-    let template = tr("Streaming {size} at {fps} fps to {camera}");
-    // The template's text between its blanks (one more of these than there are blanks) and the blanks' names
-    let (mut literals, mut names) = (vec![String::new()], Vec::new());
-    let mut rest = template.as_str();
-    while let Some(open) = rest.find('{') {
-        let close = rest[open..].find('}')? + open;
-        literals.last_mut()?.push_str(&rest[..open]);
-        names.push(&rest[open + 1..close]);
-        literals.push(String::new());
-        rest = &rest[close + 1..];
-    }
-    literals.last_mut()?.push_str(rest);
-    if !text.starts_with(literals[0].as_str()) {
-        return None;
-    }
-    let mut at = literals[0].len();
-    let (mut size, mut camera) = (None, None);
-    for (i, name) in names.iter().enumerate() {
-        let next = &literals[i + 1];
-        // A blank runs to the text after it, or to the end of the sentence when nothing follows
-        let (end, resume) = if i + 1 == names.len() && next.is_empty() { (text.len(), text.len()) } else {
-            let end = text[at..].find(next.as_str())? + at;
-            (end, end + next.len())
-        };
-        let value = text[at..end].to_string();
-        match *name {
-            "size" => size = Some(value),
-            "camera" => camera = Some(value),
-            _ => {}
-        }
-        at = resume;
-    }
-    Some((camera?, size?))
-}
-
-#[cfg(test)]
-mod streaming_parts_tests {
-    use super::streaming_parts;
-
-    #[test]
-    fn the_camera_and_size_come_out_of_the_streaming_sentence() {
-        assert_eq!(streaming_parts("Streaming 1920 \u{d7} 1080 at 30 fps to Telescope"), Some(("Telescope".into(), "1920 \u{d7} 1080".into())));
-        assert_eq!(streaming_parts("Streaming 4 \u{d7} 4 at 24 fps to Telescope"), Some(("Telescope".into(), "4 \u{d7} 4".into())));
-        // a camera whose own name has the words in it
-        assert_eq!(streaming_parts("Streaming 640 \u{d7} 480 at 15 fps to Cam to go"), Some(("Cam to go".into(), "640 \u{d7} 480".into())));
-    }
-
-    #[test]
-    fn any_other_status_is_left_as_it_is() {
-        for text in ["Not streaming", "Stream reconnected", "Reconnecting.", "Streaming", "", "Virtual camera error: busy"] {
-            assert_eq!(streaming_parts(text), None, "{text:?}");
-        }
     }
 }

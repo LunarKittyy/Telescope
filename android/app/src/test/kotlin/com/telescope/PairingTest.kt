@@ -59,6 +59,21 @@ class PairingTest {
     }
 
     @Test
+    fun `a removed computer's own offer over the cable is ignored and one somebody asked for isn't`() {
+        val cable = """{"ip":"127.0.0.1","interface":"USB (adb)","kind":"other"}"""
+        val lan = """{"ip":"192.168.1.42","interface":"Wi-Fi","kind":"lan"}"""
+        fun offer(candidates: String, automatic: Boolean? = null) =
+            payload(candidates = "[$candidates]").dropLast(1) + (automatic?.let { ""","automatic":$it""" } ?: "") + "}"
+        val removed = setOf("pc-1")
+        assertTrue(ignoresOffer(offer(cable), removed))  // a desktop from before the field
+        assertTrue(ignoresOffer(offer(cable, automatic = true), removed))
+        assertFalse(ignoresOffer(offer(cable, automatic = false), removed))  // picked on a desktop with no network
+        assertFalse(ignoresOffer(offer("$cable,$lan"), removed))
+        assertFalse(ignoresOffer(offer(cable), setOf("pc-2")))
+        assertFalse(ignoresOffer(offer(cable), emptySet()))
+    }
+
+    @Test
     fun `an offer without pairing_port is from an older computer`() {
         assertTrue(ok(payload(port = "8765")).fromOlderComputer)
         assertFalse(ok(payload(port = "8765").dropLast(1) + ""","pairing_port":7479}""").fromOlderComputer)

@@ -1149,6 +1149,17 @@ fn with_the_high_quality_cutout_on_and_no_mask_at_all_the_room_stays_hidden() {
 }
 
 #[test]
+fn where_only_the_high_quality_cutout_runs_the_card_points_to_it_until_its_on() {
+    let mut rig = Rig::new(None, vision::MISSING);
+    rig.host.matting_pack = VisionPack { ready: true, available: true, size_mb: 26, ..VisionPack::default() };
+    rig.set_mode("blur");
+    assert_eq!(rig.shown("vision-text"), json!("Only High quality cutout works on this computer's processor."));
+    assert_eq!(rig.shown("vision-download"), json!(false));
+    rig.ui("high-quality-toggled", vec![json!(true)]);
+    assert_eq!(rig.shown("vision-text"), json!(""));
+}
+
+#[test]
 fn the_card_offers_the_cutouts_download_and_says_the_normal_one_is_used_meanwhile() {
     let mut rig = Rig::new(Some(half_mask(64, 36)), vision::READY);
     rig.host.matting = Some(vision::MISSING.into());

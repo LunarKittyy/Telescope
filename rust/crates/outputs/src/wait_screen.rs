@@ -506,8 +506,10 @@ impl Beat {
     }
 }
 
-/// Prepared frames for one size: the format they're in and each with how long it shows.
-type Prepared = ((u32, u32), PixelFormat, Vec<(Frame, f64)>);
+/// Frames ready to send, each with how long it shows.
+type Frames = Arc<Vec<(Frame, f64)>>;
+/// Prepared frames for one size, and the format they're in.
+type Prepared = ((u32, u32), PixelFormat, Frames);
 
 pub struct ScreenJob {
     deps: Deps,
@@ -536,60 +538,43 @@ fn is_default_loader(loader: &FrameLoader) -> bool {
     Arc::ptr_eq(loader, &default_loader())
 }
 
-type DefaultKey = (u32, u32, PixelFormat, bool, String);
+/// What makes two screens' frames the same: the kept copy (None for the default), size, format, mirror and the default's words.
+type ScreenKey = (Option<String>, u32, u32, PixelFormat, bool, String);
+type Slot = Arc<Mutex<Weak<Vec<(Frame, f64)>>>>;
 
-/// A frame over pixels another frame already holds (made empty first so no second copy is allocated).
-fn shared_frame(width: u32, height: u32, fmt: PixelFormat, data: Arc<Vec<u8>>) -> Frame {
-    let mut frame = Frame::new(0, 0, fmt, Vec::new());
-    (frame.width, frame.height, frame.data) = (width, height, data);
-    frame
-}
-
-static CACHE: Mutex<Vec<(DefaultKey, Weak<Vec<u8>>)>> = Mutex::new(Vec::new());
-
-/// The live shared frame for this key, if one is still held.
-fn cached(key: &DefaultKey) -> Option<Arc<Vec<u8>>> {
-    let mut cache = CACHE.lock().ok()?;
-    cache.retain(|(_, w)| w.strong_count() > 0);
-    cache.iter().find(|(k, _)| k == key).and_then(|(_, w)| w.upgrade())
-}
-
-fn shared_default_frame(width: u32, height: u32, i420: bool, mirror: bool) -> Frame {
-    let fmt = if i420 { PixelFormat::I420 } else { PixelFormat::Rgba };
-    let key = (width, height, fmt, mirror, tr("Waiting for camera"));
-    if let Some(data) = cached(&key) {
-        return shared_frame(width, height, fmt, data);
-    }
-    // One render at a time: a miss that waits here finds the frame the first one made
-    static RENDERING: Mutex<()> = Mutex::new(());
-    let _turn = RENDERING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(data) = cached(&key) {
-        return shared_frame(width, height, fmt, data);
-    }
-    let rgb = default_screen(width, height);
-    let frame = if i420 {
-        rgb_to_i420(&rgb.data, rgb.width, rgb.height, 3, mirror)
-    } else {
-        Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba(&rgb, mirror))
+/// The frames for key that another screen still holds, or made now; screens asking for the same ones at once wait for the first.
+fn shared(key: ScreenKey, make: impl FnOnce() -> Result<Vec<(Frame, f64)>, String>) -> Result<Frames, String> {
+    static CACHE: Mutex<Vec<(ScreenKey, Slot)>> = Mutex::new(Vec::new());
+    let slot = {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        // Kept while someone is making it or holds what was made
+        cache.retain(|(_, slot)| Arc::strong_count(slot) > 1 || slot.try_lock().is_ok_and(|held| held.strong_count() > 0));
+        match cache.iter().find(|(k, _)| *k == key) {
+            Some((_, slot)) => slot.clone(),
+            None => {
+                let slot = Slot::default();
+                cache.push((key, slot.clone()));
+                slot
+            }
+        }
     };
-    if let Ok(mut cache) = CACHE.lock() {
-        cache.retain(|(k, w)| *k != key && w.strong_count() > 0);
-        cache.push((key, Arc::downgrade(&frame.data)));
+    let mut held = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(frames) = held.upgrade() {
+        return Ok(frames);
     }
-    frame
+    let frames = Arc::new(make()?);
+    *held = Arc::downgrade(&frames);
+    Ok(frames)
 }
 
 impl ScreenJob {
-    fn prepare(&self, width: u32, height: u32) -> Result<(PixelFormat, Vec<(Frame, f64)>), String> {
+    fn prepare(&self, width: u32, height: u32) -> Result<(PixelFormat, Frames), String> {
         let (path, mirror) = {
             let s = self.shown.lock().unwrap();
             (s.1.clone(), s.2)
         };
         let i420 = self.deps.i420 && width.is_multiple_of(2) && height.is_multiple_of(2);
         let fmt = if i420 { PixelFormat::I420 } else { PixelFormat::Rgba };
-        if path.is_none() && is_default_loader(&self.deps.loader) {
-            return Ok((fmt, vec![(shared_default_frame(width, height, i420, mirror), STILL_PERIOD)]));
-        }
         let convert = |rgb: Rgb| {
             if i420 {
                 rgb_to_i420(&rgb.data, rgb.width, rgb.height, 3, mirror)
@@ -597,7 +582,13 @@ impl ScreenJob {
                 Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba(&rgb, mirror))
             }
         };
-        let frames = (self.deps.loader)(path.as_deref(), width, height, &convert)?;
+        let load = || (self.deps.loader)(path.as_deref(), width, height, &convert);
+        // Only the real loader's pictures are the same for the same key
+        let frames = if is_default_loader(&self.deps.loader) {
+            shared((path.clone(), width, height, fmt, mirror, tr("Waiting for camera")), load)?
+        } else {
+            Arc::new(load()?)
+        };
         Ok((fmt, frames))
     }
 
@@ -912,12 +903,16 @@ mod tests {
 
     #[test]
     fn cameras_that_miss_the_cache_together_share_one_render() {
+        let job = || {
+            let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: default_loader(), locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default() };
+            ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() }
+        };
         // A size no other test uses, so the cache starts empty for it
-        let frames: Vec<Frame> = std::thread::scope(|s| {
-            let jobs: Vec<_> = (0..4).map(|_| s.spawn(|| shared_default_frame(642, 362, true, false))).collect();
+        let frames: Vec<Frames> = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..4).map(|_| s.spawn(|| job().prepare(642, 362).unwrap().1)).collect();
             jobs.into_iter().map(|j| j.join().unwrap()).collect()
         });
-        assert!(frames.iter().all(|f| Arc::ptr_eq(&f.data, &frames[0].data)));
+        assert!(frames.iter().all(|f| Arc::ptr_eq(f, &frames[0])));
     }
 
     #[derive(Default)]

@@ -3986,6 +3986,9 @@ msgstr "Wymagane jednorazowe pobranie (około {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Wymagane jednorazowe pobranie (około {mb} MB). Do tego czasu używane jest wycinanie standardowe."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Na procesorze tego komputera działa tylko „Wycinanie wysokiej jakości”."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Tylko telefon może wyłączyć kamerę i nadal strumieniować dźwięk z mikrofonu."
 
@@ -4150,6 +4153,9 @@ msgstr "Sparuj"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sparuj telefon z debugowaniem bezprzewodowym"
+
+msgid "Pair it again with Add a source"
+msgstr "Sparuj go ponownie przyciskiem „Dodaj źródło”"
 
 msgid "Pair over Wi-Fi"
 msgstr "Sparuj przez Wi-Fi"
@@ -5277,8 +5283,8 @@ msgstr "Secure Boot jeszcze nie ufa kluczowi, którym podpisany jest v4l2loopbac
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot jeszcze nie ufa kluczowi, którym podpisano v4l2loopback. Uruchom to, wybierz hasło, uruchom ponownie i na niebieskim ekranie wybierz „Enroll MOK”."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot ładuje tylko podpisane moduły, a v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot ładuje tylko moduły z podpisem cyfrowym, a ten v4l2loopback nie jest podpisany. W poradniku na stronie są kroki, jak go podpisać."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Sprawdzaj statystyki działającego strumienia: klatki odebrane i wysłane, pominięte klatki i przyczyny, połączenie i przepływność, czas trwania każdego kroku oraz zużycie zasobów przez aplikację."
@@ -7441,6 +7447,9 @@ msgstr "Procesor"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Procesor dekoduje przez chwilę, bo karta graficzna była za wolna. Potem karta dostaje kolejną szansę."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Rozdzielczość i fps są już na minimum."
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Wynik może ulegać zmianom, gdy kamera jest ustawiona w tryb automatyczny."
 
@@ -7714,6 +7723,9 @@ msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "To nie działa na procesorze tego komputera."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Ten plik nie zawiera adb.exe."
 
@@ -7952,14 +7964,23 @@ msgstr "Wypróbuj format Dynamiczny lub niższą jakość."
 msgid "Try Light or lower quality."
 msgstr "Wypróbuj format Lekki lub niższą jakość."
 
+msgid "Try a lower FPS."
+msgstr "Wypróbuj niższy fps."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Wypróbuj niższą rozdzielczość lub fps."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Wypróbuj niższą rozdzielczość lub klatkaż na karcie Kamera w przeglądarce."
 
+msgid "Try a lower resolution."
+msgstr "Wypróbuj niższą rozdzielczość."
+
 msgid "Try again"
 msgstr "Spróbuj ponownie"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Wypróbuj inne proporcje obrazu z niższymi rozdzielczościami."
 
 msgid "Try lower quality."
 msgstr "Wypróbuj niższą jakość."
@@ -9970,6 +9991,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "Odłączono {phone}. Podłącz go ponownie i spróbuj jeszcze raz."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "Nie znaleziono w sieci: {phone}. Otwórz LensLink na iPhonie. Jeśli nazwa iPhone’a się zmieniła, dodaj go ponownie."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Poziom baterii telefonu {phone} wynosi {level} %"
 
@@ -11467,6 +11492,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot ładuje tylko podpisane moduły, a ten v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS, zobacz Secure Boot w dokumentacji."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot ładuje tylko podpisane moduły, a v4l2loopback nie jest podpisany. Włącz podpisywanie modułów dla DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Wyślij notatki"

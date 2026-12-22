@@ -1,6 +1,7 @@
 //! A language's catalog (telescope.i18n's _read_catalog and _pseudo_catalog) and where the catalogs come from.
 
 use super::lang::PSEUDO_LANGUAGE;
+use super::Fields;
 use super::po::{self, fields, plural_rule, read_po, Plural};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -108,6 +109,60 @@ impl Catalog {
     pub fn english(&self, shown: &str) -> Option<&str> {
         self.english.get(shown).map(String::as_str)
     }
+
+    /// Every English a shown text can come from: the texts translated to exactly it, or else the one with {fields} that says most of it.
+    pub fn english_texts(&self, shown: &str) -> Vec<String> {
+        let texts = || self.entries.iter().filter_map(|(key, forms)| {
+            let (ctx, msgid) = key.split_once('\u{4}').unwrap_or(("", key));
+            (ctx != "search").then_some((msgid, forms))
+        });
+        let mut found: Vec<String> = Vec::new();
+        for (msgid, _) in texts().filter(|(_, forms)| forms.iter().any(|f| f == shown)) {
+            if !found.iter().any(|f| f == msgid) {
+                found.push(msgid.to_string());
+            }
+        }
+        if found.is_empty() {
+            let filled = texts().flat_map(|(msgid, forms)| forms.iter().map(move |form| (msgid, form)))
+                .filter_map(|(msgid, form)| unfill(form, shown).map(|(values, said)| (said, msgid, values)));
+            // The first of the ones that say the most, as the file has them
+            if let Some((_, msgid, values)) = filled.reduce(|best, next| if next.0 > best.0 { next } else { best }) {
+                let english = values.into_iter().fold(msgid.to_string(), |text, (name, value)| text.field(&name, self.english(&value).unwrap_or(&value)));
+                found.push(english);
+            }
+        }
+        found
+    }
+}
+
+/// What the {fields} of `form` were filled with to give `shown`, and how many letters of it are the form's own. None when it can't be
+/// that text, or has no letters of its own to tell it by.
+fn unfill(form: &str, shown: &str) -> Option<(Vec<(String, String)>, usize)> {
+    let mut parts = Vec::new();
+    let mut rest = form;
+    while let Some((before, (inner, after))) = rest.split_once('{').and_then(|(b, tail)| Some((b, tail.split_once('}')?))) {
+        parts.push((before, inner.split(['!', ':']).next().unwrap_or(inner)));
+        rest = after;
+    }
+    let letters = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count();
+    let said = parts.iter().map(|(before, _)| letters(before)).sum::<usize>() + letters(rest);
+    if parts.is_empty() || said < 2 {
+        return None;
+    }
+    let mut left = shown.strip_prefix(parts[0].0)?;
+    let mut values = Vec::new();
+    for (i, (_, name)) in parts.iter().enumerate() {
+        let value = match parts.get(i + 1).map(|(next, _)| *next) {
+            Some(next) => {
+                let (value, after) = left.split_once(next)?;
+                left = after;
+                value
+            }
+            None => left.strip_suffix(rest)?,
+        };
+        values.push((name.to_string(), value.to_string()));
+    }
+    Some((values, said))
 }
 
 const ACCENTED_FROM: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";

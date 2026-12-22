@@ -38,6 +38,10 @@ Windows needs MSVC and an FFmpeg build, see [Package the app](#package-the-app).
 
 The tests want `node` on the path, as the page of the Browser camera is checked in Node (`rust/crates/link/tests/page_harness.js`). They skip when it's missing and fail on CI (where `CI` is set).
 
+Most crates build the files in their `tests/` folder into one program, listed in `tests/all.rs`. A change then links that program once instead of once per file. A new test file needs a line there. To run one file, filter by its name: `cargo nextest run -p telescope-app stream_two::`.
+
+Debug builds only have line numbers for backtraces, because full debug info filled most of the build folder. Set `CARGO_PROFILE_DEV_DEBUG=2` to see variables in a debugger. Cargo doesn't delete old build data. Run `cargo clean` in `rust/` when the folder gets too big.
+
 Tests don't touch your phones. A test build doesn't look for `adb`. To give it one anyway, name it with `TELESCOPE_ADB`.
 
 Linux still needs the [virtual camera setup](https://telescope.webcam/reference/linux/) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).

@@ -1,6 +1,6 @@
 // The kit's controls on its motions, on a clock the test moves itself: a click flicks a switch and a key snaps it, a slider glides to what something else
 // set and follows a finger or a key at once, a pad's handle bows across and down, a bubble pops in and fades out, and none of it asks for frames when still.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use i_slint_backend_testing::ElementHandle;

@@ -3976,6 +3976,9 @@ msgstr "Engångsnedladdning krävs (cirka {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Engångsnedladdning krävs (cirka {mb} MB). Tills dess används den vanliga utklippningen."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Bara Högkvalitativ utklippning fungerar på den här datorns processor."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrofonen."
 
@@ -4140,6 +4143,9 @@ msgstr "Parkoppla"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Parkoppla en telefon för Trådlös felsökning"
+
+msgid "Pair it again with Add a source"
+msgstr "Parkoppla den igen med Lägg till en källa"
 
 msgid "Pair over Wi-Fi"
 msgstr "Parkoppla via Wi-Fi"
@@ -5264,8 +5270,8 @@ msgstr "Secure Boot litar ännu inte på nyckeln som v4l2loopback är signerad m
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot litar inte på nyckeln som v4l2loopback är signerad med ännu. Kör det här, välj ett lösenord, starta om och välj Enroll MOK på den blå skärmen."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot laddar bara signerade moduler, och v4l2loopback är inte signerad. Slå på modulsignering för DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot läser bara in signerade moduler och den här v4l2loopback är inte signerad. Guiden på webbplatsen har stegen för att signera den."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Se siffror om strömmen medan den körs: bildrutor in och ut, tappade bildrutor och varför, anslutningen och bithastigheten, hur lång tid varje steg tar och vad appen använder."
@@ -7422,6 +7428,9 @@ msgstr "Processorn"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Processorn avkodar en stund eftersom grafikkortet var för långsamt. Kortet får en ny tur efteråt."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Upplösningen och FPS är redan på lägsta nivå."
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Resultatet kan förändras när kameran är inställd på auto."
 
@@ -7695,6 +7704,9 @@ msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appa
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appar."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Det här fungerar inte på den här datorns processor."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Den här filen innehåller inte adb.exe."
 
@@ -7933,14 +7945,23 @@ msgstr "Prova Dynamisk eller lägre kvalitet."
 msgid "Try Light or lower quality."
 msgstr "Prova Lätt eller lägre kvalitet."
 
+msgid "Try a lower FPS."
+msgstr "Prova en lägre FPS."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Prova en lägre upplösning eller FPS."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Prova en lägre upplösning eller bildfrekvens på kortet Webbläsarkamera."
 
+msgid "Try a lower resolution."
+msgstr "Prova en lägre upplösning."
+
 msgid "Try again"
 msgstr "Försök igen"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Prova ett annat bildförhållande med lägre upplösningar."
 
 msgid "Try lower quality."
 msgstr "Prova lägre kvalitet."
@@ -9945,6 +9966,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} kopplades ur. Koppla in den igen och försök igen."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone} hittades inte på nätverket. Öppna LensLink på iPhonen. Om du bytte namn på iPhonen, lägg till den igen."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Batteriet i {phone} är på {level} %"
 
@@ -11436,6 +11461,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot laddar bara signerade moduler och den här v4l2loopback är inte signerad. Slå på modulsignering för DKMS, se Secure Boot i dokumentationen."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot laddar bara signerade moduler, och v4l2loopback är inte signerad. Slå på modulsignering för DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Skicka anteckningar"

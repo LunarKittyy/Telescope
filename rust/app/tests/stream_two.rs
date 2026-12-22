@@ -1,5 +1,5 @@
 // Two cameras at once: each has its own virtual camera, the panels show one, and the mic stays with the first.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Listener, Rig};
 use serde_json::json;

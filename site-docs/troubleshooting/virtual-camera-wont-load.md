@@ -77,11 +77,15 @@ sudo mokutil --import /var/lib/dkms/mok.pub
 Ubuntu usually offers this while installing the package. `sudo update-secureboot-policy --enroll-key` shows that question again.
 {% </tab> %}
 {% <tab key="fedora" name="Fedora"> %}
+Fedora builds the module before there is a key to sign it with. These make the key, build the module again so it gets signed and then queue the key. The build takes a few minutes.
+
 ```sh
+sudo kmodgenca -a
+sudo akmods --force --rebuild
 sudo mokutil --import /etc/pki/akmods/certs/public_key.der
 ```
 
-If you built the module with DKMS, use `/var/lib/dkms/mok.pub`.
+The first command stops without changing anything if you have a key already. Carry on with the next one. The second may end with an error from `systemd-modules-load.service`. That goes away once the key is enrolled. If you built the module with DKMS, only run `sudo mokutil --import /var/lib/dkms/mok.pub`.
 {% </tab> %}
 {% <tab key="nobara" name="Nobara"> %}
 Nobara ships the module signed already. You don't need this.
@@ -101,12 +105,12 @@ Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module
 3. Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope.
 
 {% <fold title="Which key is the right one?"> %}
-`modinfo -F signer v4l2loopback` names it. If it prints nothing, the module isn't signed at all. Install a DKMS version that signs modules (3.0 or newer does it by default), reinstall the package and go through the steps above.
+`modinfo -F signer v4l2loopback` names it. If it prints nothing, the module isn't signed at all. On Fedora the commands in step 1 sign it. Elsewhere install a DKMS version that signs modules (3.0 or newer does it by default), reinstall the package and go through the steps above.
 
 Turning Secure Boot off in the firmware settings works too, and turns it off for everything.
 {% </fold> %}
 
-If the setup checklist shows **Blocked by Secure Boot**, that means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. **Restart to finish** means the key is queued and only the restart is left.
+If the setup checklist shows **Blocked by Secure Boot**, that means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. On a new Fedora install there is no command yet. Follow step 1 above instead. **Restart to finish** means the key is queued and only the restart is left.
 
 {% <pictures> %}
 {{ <picture src="steps/checklist-secure-boot.webp" alt="The checklist with Blocked by Secure Boot and a command with its copy button marked" /> }}

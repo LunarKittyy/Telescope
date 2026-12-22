@@ -1,4 +1,4 @@
-// One picture under load through real stream workers, one thread each: `cargo test --release -p telescope-app --test composite_cost -- --ignored --nocapture --test-threads=1` (COMPOSITE_COST_CASE=text runs only the cases with it in their name).
+// One picture under load through real stream workers, one thread each: `cargo test --release -p telescope-app --test all composite_cost:: -- --ignored --nocapture --test-threads=1` (COMPOSITE_COST_CASE=text runs only the cases with it in their name).
 use serde_json::json;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

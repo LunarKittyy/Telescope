@@ -3968,6 +3968,9 @@ msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB). Sampai saat itu, potongan normal tetap digunakan."
 
+msgid "Only High quality cutout works on this computer's processor."
+msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
+
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikrofonnya."
 
@@ -4132,6 +4135,9 @@ msgstr "Sambungkan"
 
 msgid "Pair a phone for Wireless debugging"
 msgstr "Sambungkan ponsel untuk Proses debug nirkabel"
+
+msgid "Pair it again with Add a source"
+msgstr "Sambungkan lagi lewat Tambahkan sumber"
 
 msgid "Pair over Wi-Fi"
 msgstr "Sambungkan via Wi-Fi"
@@ -5253,8 +5259,8 @@ msgstr "Secure Boot belum mempercayai kunci yang dipakai menandatangani v4l2loop
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
 msgstr "Secure Boot belum mempercayai kunci yang dipakai untuk menandatangani v4l2loopback. Jalankan perintah ini, pilih kata sandi, mulai ulang, lalu pilih Enroll MOK di layar biru."
 
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
-msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. The guide has the steps to sign it."
+msgstr "Secure Boot hanya memuat modul kernel bertanda tangan digital, dan v4l2loopback ini tidak. Panduan di situs web menjelaskan cara menandatanganinya."
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame yang terbuang dan alasannya, tautan dan bitrate, berapa lama setiap langkah berlangsung, dan apa yang digunakan aplikasi."
@@ -7405,6 +7411,9 @@ msgstr "Prosesor"
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Prosesor mendekode sebentar karena kartu grafis terlalu lambat. Kartu mendapat giliran lagi setelah itu."
 
+msgid "The resolution and FPS are already at their lowest."
+msgstr "Resolusi dan FPS sudah paling rendah."
+
 msgid "The result may drift with the camera set to auto."
 msgstr "Hasilnya dapat bergeser jika kamera disetel ke otomatis."
 
@@ -7678,6 +7687,9 @@ msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi."
 
+msgid "This doesn't work on this computer's processor."
+msgstr "Fitur ini tidak berfungsi di prosesor komputer ini."
+
 msgid "This file doesn't contain adb.exe."
 msgstr "File ini tidak berisi adb.exe."
 
@@ -7916,14 +7928,23 @@ msgstr "Coba Dinamis atau kualitas lebih rendah."
 msgid "Try Light or lower quality."
 msgstr "Coba Ringan atau kualitas lebih rendah."
 
+msgid "Try a lower FPS."
+msgstr "Coba FPS yang lebih rendah."
+
 msgid "Try a lower resolution or FPS."
 msgstr "Coba resolusi atau FPS yang lebih rendah."
 
 msgid "Try a lower resolution or frame rate on the Browser camera card."
 msgstr "Coba resolusi atau frame rate yang lebih rendah pada kartu Kamera browser."
 
+msgid "Try a lower resolution."
+msgstr "Coba resolusi yang lebih rendah."
+
 msgid "Try again"
 msgstr "Coba lagi"
+
+msgid "Try an aspect ratio with lower resolutions."
+msgstr "Coba rasio aspek dengan pilihan resolusi yang lebih rendah."
 
 msgid "Try lower quality."
 msgstr "Coba kualitas lebih rendah."
@@ -9922,6 +9943,10 @@ msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone} dicabut. Colokkan lagi, lalu coba lagi."
 
 #, python-brace-format
+msgid "{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again."
+msgstr "{phone} tidak ditemukan di jaringan. Buka LensLink di iPhone itu. Jika nama iPhone diubah, tambahkan lagi sebagai sumber."
+
+#, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Baterai {phone} berada di {level}%"
 
@@ -11413,6 +11438,9 @@ msgstr "∞"
 
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 #~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback ini belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS, lihat Secure Boot di dokumentasi."
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+#~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
 
 #~ msgid "Send notes"
 #~ msgstr "Kirim catatan"

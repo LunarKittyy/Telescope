@@ -409,7 +409,8 @@ impl SourceStats {
         self.fps.load(Ordering::Relaxed)
     }
 
-    fn totals(&self) -> Counts {
+    /// What has been counted since the stream started.
+    pub fn totals(&self) -> Counts {
         Counts {
             received: self.received.load(Ordering::Relaxed),
             bytes: self.bytes.load(Ordering::Relaxed),

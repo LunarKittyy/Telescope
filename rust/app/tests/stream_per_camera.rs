@@ -1,5 +1,5 @@
 // Settings that belong to one camera, with real plugins on two streams: effects, presets, and coming back to a stream.
-mod rig;
+use crate::rig;
 
 use rig::{state_with, Listener, Rig};
 use serde_json::{json, Value};

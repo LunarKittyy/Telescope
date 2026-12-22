@@ -196,11 +196,6 @@ fn native_keys_for(keys: &str, meta: &str) -> String {
     if meta == "Meta" { keys.to_string() } else { keys.replace("Meta+", &format!("{meta}+")) }
 }
 
-/// Whether keys holds Ctrl, Alt or Meta, so typing into a text box can't set it off by accident.
-pub fn has_command_modifier(keys: &str) -> bool {
-    parse(keys).is_some_and(|c| c.ctrl || c.alt || c.meta)
-}
-
 /// Whether a text box would use keys: a plain key that types or moves the cursor, not an F-key or media key.
 pub fn edits_text(keys: &str) -> bool {
     let Some(c) = parse(keys) else { return false };
@@ -384,9 +379,6 @@ mod tests {
     fn modifiers_and_typing_keys() {
         let c = parse("Ctrl+Shift+F5").unwrap();
         assert_eq!((c.modifiers(), c.key.as_str()), (vec!["Ctrl", "Shift"], "F5"));
-        assert!(has_command_modifier("Alt+M"));
-        assert!(!has_command_modifier("Shift+M"));
-        assert!(!has_command_modifier("F9"));
         assert!(edits_text("Z") && edits_text("Space") && edits_text("Shift+Left"));
         assert!(!edits_text("F8") && !edits_text("Volume Mute") && !edits_text("Ctrl+Z"));
         // The editing commands are the text box's too, though they hold Ctrl

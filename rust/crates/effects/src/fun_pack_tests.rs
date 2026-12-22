@@ -513,7 +513,6 @@ fn it_says_what_it_is() {
     assert!(info.optional && info.in_presets && info.device_local);
     assert_eq!(FunPackPlugin::new().card().unwrap().region, "right");
     assert_eq!(FunPackPlugin::new().diagnostics(), vec![("Fun pack".to_string(), "off".to_string())]);
-    assert_eq!(english_name("mosh"), "Datamosh");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Next release
 
-The next release follows 5.4.0. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
+The next release follows 5.4.1. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
 
 - [ ] [Stills as raw YUV](#stills-as-raw-yuv)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)

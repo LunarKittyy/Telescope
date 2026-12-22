@@ -219,7 +219,7 @@ fn the_window_shares_its_streams_says_which_goes_to_each_camera_and_when_it_open
     let store = telescope_media::frames::Frames::new();
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(Fed { real: telescope_media::FfmpegMedia, store }), outputs: Arc::new(Cameras), audio: None,
-        notifier: None, autostart: None, updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        notifier: None, autostart: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let opened = Arc::new(Mutex::new(Vec::new()));
     let heard = opened.clone();

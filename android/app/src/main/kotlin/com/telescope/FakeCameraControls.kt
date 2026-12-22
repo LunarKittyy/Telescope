@@ -125,25 +125,6 @@ class FakeCameraControls(
 
     override fun focusPoint(): Pair<Float, Float>? = if (focusMode == "point") lastFocusPoint else null
 
-    /** What the computer does: a change the phone's UI hears about with origin COMPUTER. */
-    fun computerSets(control: CameraControl, value: Double) {
-        when (control) {
-            CameraControl.EV -> ev = value
-            CameraControl.ISO -> { exposureAuto = false; iso = value }
-            CameraControl.SHUTTER -> { exposureAuto = false; shutter = value }
-            CameraControl.WB -> { wbAuto = false; kelvin = value }
-            CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = value }
-        }
-        fire(groupOf(control), ControlOrigin.COMPUTER)
-    }
-
-    // Computer-side tint change, leaving auto with the current frame kelvin.
-    fun computerSetsTint(value: Double) {
-        if (wbAuto) { wbAuto = false; kelvin = frameKelvin }
-        tint = value.coerceIn(-150.0, 150.0)
-        fire(ControlGroup.WB, ControlOrigin.COMPUTER)
-    }
-
     override fun addListener(listener: CameraControls.Listener) { listeners += listener }
     override fun removeListener(listener: CameraControls.Listener) { listeners -= listener }
 

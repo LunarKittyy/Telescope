@@ -129,6 +129,7 @@ The English is written in the code. `python tools/i18n.py extract` in `rust/` fi
 
 - `app/tests/architecture.rs` checks that crates only meet through `core`, that no plugin uses another plugin or the window and that the pieces the window drives don't use it
 - `app/tests/plugin_removal.rs` checks that every optional plugin can be left out
+- `app/tests/cards_with_a_phone.rs` checks that every optional plugin's card shows and its first switch works with the real Connection and saved phones (a plugin with no card for a phone goes in its `NO_CARD` list)
 - `plugin-host/tests/lua.rs` checks that the plugin API only changes on purpose
 - `app/tests/stream_*.rs` check who hears which hook as streams start, stop and change focus
 - `app/tests/texts_in_code.rs` and `core/tests/i18n.rs` check that every text in the code is in the template and in each language's catalogue and that a translation can't break a `{field}`

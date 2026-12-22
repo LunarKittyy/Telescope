@@ -429,41 +429,46 @@ impl LensLinkSource {
         self.name.as_ref().filter(|s| s.cabled()).map(|s| s.udid.as_str())
     }
 
-    /// Where the followed phone announces itself now. A network that says nothing (multicast dropped) gets `last`, the address it had when it was added or last seen.
-    fn wait_for_announcement(&self, last: IpAddr, open: &OpenStop) -> Result<IpAddr, String> {
+    /// Where the followed phone announces itself now. A network that says nothing (multicast dropped) gets `last`, the address it had when it was added or last seen, and true.
+    fn wait_for_announcement(&self, last: IpAddr, open: &OpenStop) -> Result<(IpAddr, bool), String> {
         let deadline = Instant::now() + FIND_TIME;
         while !open.stopped() {
             if let Some(found) = locked(&self.seen).iter().find(|f| f.name == self.announced) {
-                return Ok(found.address);
+                return Ok((found.address, false));
             }
             if Instant::now() >= deadline {
+                // iPhones often all call themselves "iPhone", and then only the announced names tell them apart
+                if locked(&self.seen).iter().any(|f| f.address == last) {
+                    return Err(format!("LensLink: {}", protocol::OTHER_PHONE));
+                }
                 telescope_core::diagnostics::events().add("INFO", "LensLink: the phone isn't announcing itself, trying its last address");
-                return Ok(last);
+                return Ok((last, true));
             }
             std::thread::sleep(SEEN_POLL);
         }
         Err("LensLink: stopped".into())
     }
 
-    /// A connection to the phone's port, over its cable or the network. A cable that doesn't get through sets `problem`.
-    fn connect(&self, open: &OpenStop, problem: &mut String) -> Result<DeadlineSocket, String> {
+    /// A connection to the phone's port and whether only its last address led there. A cable that doesn't get through sets `problem`.
+    fn connect(&self, open: &OpenStop, problem: &mut String) -> Result<(DeadlineSocket, bool), String> {
         let failed = |reason: String| if open.stopped() { "LensLink: stopped".into() } else { format!("LensLink: {reason}") };
         if self.target == Target::Usb {
-            return usbmux::connect_phone(&self.usb, self.udid(), PORT, Instant::now() + CONNECT_TIME, open).map_err(|error| {
+            return usbmux::connect_phone(&self.usb, self.udid(), PORT, Instant::now() + CONNECT_TIME, open).map(|socket| (socket, false)).map_err(|error| {
                 *problem = cable::problem(&self.usb, self.udid(), &error, "LensLink", tr("Open LensLink on the iPhone."), open);
                 failed(error.to_string())
             });
         }
-        let address = self.resolve(open)?;
-        DeadlineSocket::connect(address, Instant::now() + CONNECT_TIME, open).map_err(|error| failed(format!("TCP connect failed: {error}")))
+        let (address, guessed) = self.resolve(open)?;
+        DeadlineSocket::connect(address, Instant::now() + CONNECT_TIME, open).map(|socket| (socket, guessed)).map_err(|error| failed(format!("TCP connect failed: {error}")))
     }
 
-    /// The phone to connect to, looked for on the network when the target says so.
-    fn resolve(&self, open: &OpenStop) -> Result<SocketAddr, String> {
+    /// The phone to connect to, looked for on the network when the target says so, and whether that's only its last address.
+    fn resolve(&self, open: &OpenStop) -> Result<(SocketAddr, bool), String> {
         if let Target::Address(last) = self.target {
-            let address = SocketAddr::new(if self.announced.is_empty() { last.ip() } else { self.wait_for_announcement(last.ip(), open)? }, last.port());
+            let (ip, guessed) = if self.announced.is_empty() { (last.ip(), false) } else { self.wait_for_announcement(last.ip(), open)? };
+            let address = SocketAddr::new(ip, last.port());
             *locked(&self.address) = Some(address);
-            return Ok(address);
+            return Ok((address, guessed));
         }
         let found = discovery::find(open, FIND_TIME, FIND_MORE_TIME);
         let events = telescope_core::diagnostics::events();
@@ -475,7 +480,7 @@ impl LensLinkSource {
         };
         let address = SocketAddr::new(first.address, PORT);
         *locked(&self.address) = Some(address);
-        Ok(address)
+        Ok((address, false))
     }
 }
 
@@ -510,9 +515,14 @@ impl StreamSource for LensLinkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic));
+        let opened = self.connect(open, &mut problem).and_then(|(socket, guessed)| {
+            feed::LensLinkFeed::open(socket, open, &self.mic, guessed.then_some(self.announced.as_str()))
+        });
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
+        }
+        if matches!(&opened, Err(error) if error.ends_with(protocol::OTHER_PHONE)) {
+            problem = tr("{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again.").field("phone", self.name());
         }
         *locked(&self.problem) = problem;
         let opened = opened?;

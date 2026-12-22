@@ -19,6 +19,8 @@ Desktop  (Rust, Slint)
       +-- plugins            one per card (connection, camera control, transforms, ...)
 ```
 
+The desktop lists its open adb forwards and reverses in `adb-forwards/` in the settings folder, one locked file for each running copy (`core/src/forwards.rs`). Quitting and SIGTERM remove them. A killed copy's are removed at the next start, as far as adb still lists them unchanged.
+
 - **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
