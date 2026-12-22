@@ -7610,6 +7610,9 @@ msgstr ""
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr ""
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr ""
 

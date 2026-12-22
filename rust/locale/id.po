@@ -7633,6 +7633,9 @@ msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Lingkungan desktop ini tidak menyediakan pintasan global untuk aplikasi."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "File ini tidak berisi adb.exe."
 

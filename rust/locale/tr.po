@@ -7651,6 +7651,9 @@ msgstr "Bu masaüstü ortamı uygulamalara genel kısayollar sunmuyor ({why})."
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Bu masaüstü ortamı uygulamalara genel kısayollar sunmuyor."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Bu dosya adb.exe içermiyor."
 

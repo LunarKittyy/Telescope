@@ -7669,6 +7669,9 @@ msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "To środowisko graficzne nie udostępnia aplikacjom skrótów globalnych."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Ten plik nie zawiera adb.exe."
 

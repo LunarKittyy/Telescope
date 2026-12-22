@@ -7651,6 +7651,9 @@ msgstr "Questo ambiente desktop non supporta le scorciatoie globali per le app (
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Questo ambiente desktop non supporta le scorciatoie globali per le app."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Questo file non contiene adb.exe."
 

@@ -7633,6 +7633,9 @@ msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Môi trường máy tính để bàn này không hỗ trợ phím tắt toàn cục cho ứng dụng."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Tệp này không chứa adb.exe."
 

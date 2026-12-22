@@ -7651,6 +7651,9 @@ msgstr "Este entorno de escritorio no ofrece atajos globales a las aplicaciones 
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Este entorno de escritorio no ofrece atajos globales a las aplicaciones."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Este archivo no contiene adb.exe."
 

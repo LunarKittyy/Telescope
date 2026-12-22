@@ -7633,6 +7633,9 @@ msgstr "このデスクトップ環境はアプリへのグローバル ショ�
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "このデスクトップ環境はアプリへのグローバル ショートカットを提供していません。"
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "このファイルにはadb.exeが含まれていません。"
 

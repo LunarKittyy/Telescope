@@ -7650,6 +7650,9 @@ msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appa
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Den här skrivbordsmiljön erbjuder inte globala kortkommandon till appar."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Den här filen innehåller inte adb.exe."
 

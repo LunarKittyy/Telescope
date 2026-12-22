@@ -56,9 +56,11 @@ Plugins that find people, like Background and Auto framing, need a one-time down
 
 If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
 
-## "MediaPipe didn't load on this computer." {#mediapipe}
+## "This doesn't work on this computer's processor." {#processor}
 
-It needs a 64-bit Intel or AMD processor.
+Plugins that find people need a 64-bit Intel or AMD processor. On Linux it also needs AVX and AES, which many Celeron, Pentium and Atom ones and most from before 2011 don't have. If `grep avx /proc/cpuinfo | grep aes` prints nothing, yours doesn't.
+
+## "MediaPipe didn't load on this computer." {#mediapipe}
 
 On Linux a graphics library can be missing too. If the diagnostics (**Copy** in **Updates & About**{{ <button_icon name="download" /> }}) show `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
 

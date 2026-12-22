@@ -7669,6 +7669,9 @@ msgstr "Это графическое окружение не поддержив
 msgid "This desktop doesn't offer global shortcuts to apps."
 msgstr "Это графическое окружение не поддерживает глобальные горячие клавиши для приложений."
 
+msgid "This doesn't work on this computer's processor."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "В этом файле нет adb.exe."
 
