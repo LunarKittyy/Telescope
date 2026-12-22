@@ -313,7 +313,7 @@ impl Surface {
         self.stream.attempt(|| {
             let backend = device.adapter_info().backend;
             // Vulkan imports of D3D11 NV12 textures stay off: opening the texture again or taking it from UNDEFINED loses the device on the NVIDIA drivers tried (a 2019 and a 2025 one),
-            // and without those the chroma plane reads wrong (docs/roadmap/next.md)
+            // and without those the chroma plane reads wrong (docs/roadmap/future.md)
             if backend == wgpu::Backend::Vulkan && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
                 self.stream.decline("sharing with Vulkan isn't switched on yet");
                 return Err("sharing with Vulkan isn't switched on yet".into());

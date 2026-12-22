@@ -123,6 +123,7 @@ class MainActivity : LookActivity() {
             intent.getStringExtra(EXTRA_PAIR_PAYLOAD)?.let {
                 runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT)) }
                     .getOrNull()
+                    ?.takeUnless { ignoresOffer(it, PairedComputers.removed(this@MainActivity)) }
                     ?.let(::handleQrScan)
             }
         }

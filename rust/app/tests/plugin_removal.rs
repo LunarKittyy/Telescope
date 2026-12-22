@@ -104,6 +104,14 @@ impl Outputs for WatchedCamera {
     }
 }
 
+struct NoSenders;
+
+impl telescope_outputs::spout_send::Backend for NoSenders {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("no picture sharing in tests".into())
+    }
+}
+
 thread_local! {
     /// Which computer Setup shows its rows for.
     static LINUX: Cell<bool> = const { Cell::new(cfg!(target_os = "linux")) };
@@ -111,11 +119,11 @@ thread_local! {
 
 /// Every built-in plugin there is.
 fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
-    every_plugin_on(bus, Arc::new(OneCamera))
+    every_plugin_on(bus, Arc::new(OneCamera), Arc::new(NoLink))
 }
 
-fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -> Vec<Box<dyn Plugin>> {
-    let link: Arc<dyn Link> = Arc::new(NoLink);
+/// Every built-in plugin as main.rs lists them, with these virtual cameras and this link to phones.
+pub fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>, link: Arc<dyn Link>) -> Vec<Box<dyn Plugin>> {
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
@@ -133,7 +141,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
         Box::new(scrcpy),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
-        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
+        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(Some(Arc::new(NoSenders)))),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
         Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
         Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -238,7 +246,7 @@ fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) ->
         cfg["plugins"] = serde_json::json!({"on": ORDER}); // the optional ones start out off
     }));
     let w = window::build(file, move |bus| {
-        let mut plugins = every_plugin_on(bus, outputs);
+        let mut plugins = every_plugin_on(bus, outputs, Arc::new(NoLink));
         plugins.retain(|p| Some(p.info().name) != left_out);
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)
@@ -1001,9 +1009,10 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     w.stream_plugin_source("network:stream");
     assert!(w.is_streaming());
     waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
-    let until = Instant::now() + Duration::from_secs(3);
+    // Asking takes the port for a moment, and a source that comes just then tries again later
+    let until = Instant::now() + Duration::from_secs(20);
     while free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(50));
     }
     assert!(!free(), "the port is open while the source waits");
 
@@ -1012,9 +1021,9 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
     assert!(!w.is_streaming());
-    let until = Instant::now() + Duration::from_secs(3);
+    let until = Instant::now() + Duration::from_secs(20);
     while !free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(50));
     }
     assert!(free(), "removal frees the port");
     w.shut_down();

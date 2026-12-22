@@ -73,6 +73,9 @@ struct SceneOffer {
     pairs: std::sync::atomic::AtomicBool,
 }
 
+/// A phone scans the code Add a source shows (`scenes --play`'s phone-pairs cue).
+static PHONE_SCANS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The site clip's phone is a Pixel 9 Pro where the other scenes have a Pixel 8.
 static SITE_PHONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -97,7 +100,8 @@ impl PairingOffer for SceneOffer {
         0
     }
     fn poll(&self) -> Option<PairedPhone> {
-        self.pairs.swap(false, std::sync::atomic::Ordering::Relaxed).then(|| PairedPhone {
+        let scans = PHONE_SCANS.swap(false, std::sync::atomic::Ordering::Relaxed);
+        (self.pairs.swap(false, std::sync::atomic::Ordering::Relaxed) || scans).then(|| PairedPhone {
             id: "phone-1".into(),
             name: site_phone_name().into(),
             token: "token".into(),
@@ -1639,7 +1643,7 @@ fn list() -> Value {
     let mut plugins = telescope_shell::plugins::builtins(Some(&s), &bus.sender());
     plugins.extend((s.plugins)());
     let names: Vec<String> = telescope_shell::plugins::in_order(plugins).iter().map(|p| p.info().name).collect();
-    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>()})
+    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), "options": ["controls", "width"]})
 }
 
 /// `scenes OUT --card PLUGIN [--config JSON | --config-lines FILE] [--card-width N] [--window] [--scale S] [--name NAME]`: one plugin's card alone
@@ -1797,6 +1801,59 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     }).collect()
 }
 
+/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired").
+fn starts() -> Vec<Scene> {
+    let start = |id: &'static str, phone: bool| Scene::new(id, move || {
+        SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
+        let mut config = main_window_config(phone);
+        config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+        config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+        if phone {
+            config["plugin_configs"]["connection"]["phones"][0]["name"] = json!(site_phone_name());
+            config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+        }
+        let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, ..SceneLink::default() };
+        Setup { page: Page::WindowTop, then: Some(Box::new(|w| wait(w, 400))),
+                ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, sources: true, ..Changes::default() })), config, 1300.0, 760.0) }
+    });
+    vec![start("start-empty", false), start("start-paired", true)]
+}
+
+/// What happens outside the app in a how-to clip.
+fn cue(name: &str) -> bool {
+    match name {
+        "phone-pairs" => PHONE_SCANS.store(true, std::sync::atomic::Ordering::Relaxed),
+        _ => return false,
+    }
+    true
+}
+
+/// The scene with its window at this size, for the ones that draw a window and not a part of one.
+fn resized(scene: Scene, width: f32, height: Option<f32>) -> Scene {
+    let Scene { id, build } = scene;
+    Scene::new(id, move || {
+        let mut setup = build();
+        if matches!(setup.page, Page::Window | Page::WindowTop | Page::Settings(_) | Page::SettingsSearch { .. }) {
+            setup.width = width;
+            setup.height = height.unwrap_or(setup.height);
+        }
+        setup
+    })
+}
+
+/// `scenes --play ID [--size WxH] [--scale S]`: that scene's window, or one of starts(), driven by commands on stdin (telescope_shell::play).
+fn run_play(words: &[String]) -> Result<(), String> {
+    let value = |flag: &str| words.iter().position(|w| w == flag).and_then(|i| words.get(i + 1));
+    let id = value("--play").ok_or("--play needs a scene")?;
+    let scale = value("--scale").map_or(Ok(2.0), |s| s.parse::<f32>().map_err(|_| format!("not a scale: {s}")))?;
+    let mut scene = starts().into_iter().chain(all()).find(|s| &s.id == id).ok_or_else(|| format!("no such scene: {id}"))?;
+    if let Some(size) = value("--size") {
+        let (width, height) = size.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).ok_or_else(|| format!("not a size: {size}"))?;
+        scene = resized(scene, width, Some(height));
+    }
+    telescope_shell::play::play(&scene, scale, &cue, std::io::stdin().lock(), std::io::stdout().lock())
+}
+
 /// The 3D and Browser camera cards with the code for a link that leads nowhere, at the usual and a narrow card width.
 fn link_scenes(scenes: &mut Vec<Scene>) {
     for (end, width) in [("", CARD_WIDTH), ("-narrow", 300.0)] {
@@ -1826,15 +1883,19 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
     }
 }
 
-/// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5); or
-/// --list for what list() says; or --card (see run_card); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
+/// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
+/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
         return Ok(());
     }
+    if words.first().map(String::as_str) == Some("--play") {
+        return run_play(words);
+    }
     let Some(out) = words.first() else {
-        return Err("usage: telescope-rs scenes OUT [ids] [--scale 1 1.5]".into());
+        return Err("usage: telescope-rs scenes OUT [ids] [--scale 1 1.5] [--controls] [--width 560]".into());
     };
     if words.iter().any(|w| w == "--card") {
         return run_card(out, &words[1..]);
@@ -1852,9 +1913,14 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales) = (Vec::new(), Vec::new(), false);
-    for w in &words[1..] {
-        if w == "--scale" {
+    let (mut ids, mut scales, mut in_scales, mut controls, mut width) = (Vec::new(), Vec::new(), false, false, None);
+    let mut rest = words[1..].iter();
+    while let Some(w) = rest.next() {
+        if w == "--controls" {
+            controls = true;
+        } else if w == "--width" {
+            width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
+        } else if w == "--scale" {
             in_scales = true;
         } else if in_scales {
             scales.push(w.parse::<f32>().map_err(|_| format!("not a scale: {w}"))?);
@@ -1873,7 +1939,10 @@ pub fn run(words: &[String]) -> Result<(), String> {
         }
         scenes.retain(|s| ids.contains(&s.id));
     }
-    let (n, failed) = telescope_shell::scenes::render(&scenes, &scales, std::path::Path::new(out))?;
+    if let Some(width) = width {
+        scenes = scenes.into_iter().map(|s| resized(s, width, None)).collect();
+    }
+    let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }

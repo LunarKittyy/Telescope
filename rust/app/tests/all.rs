@@ -20,6 +20,7 @@ mod cards_a_ui;
 mod cards_b_ui;
 mod cards_design;
 mod cards_parity;
+mod cards_with_a_phone;
 mod chroma_key_ui;
 mod cinema_parity;
 mod colour_grading_ui;

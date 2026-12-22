@@ -68,6 +68,7 @@ class PairedComputerList(val computers: List<PairedComputer> = emptyList()) {
 object PairedComputers {
     private const val PREFS = "telescope_pairing"
     private const val KEY_COMPUTERS = "computers"
+    private const val KEY_REMOVED = "removed"
     private const val KEY_PHONE_ID = "phone_id"
     // LEGACY MIGRATION PATH: remove with the line in list() once the next stable release has been out a while.
     // Single-token storage from pairing protocol v2. Dropped on first read: v3 pairings carry a
@@ -92,11 +93,24 @@ object PairedComputers {
 
     fun tokens(context: Context): List<String> = list(context).computers.map { it.token }
 
-    fun add(context: Context, computer: PairedComputer) = update(context) { it.withAdded(computer) }
+    @Synchronized
+    fun add(context: Context, computer: PairedComputer) {
+        setRemoved(context, removed(context) - computer.id)
+        update(context) { it.withAdded(computer) }
+    }
 
     fun remove(context: Context, id: String) = update(context) { it.without(id) }
 
-    fun removeAll(context: Context) = update(context) { PairedComputerList() }
+    /** Removed by the person on this phone: such a computer doesn't pair by itself again. */
+    @Synchronized
+    fun removeByHand(context: Context, ids: List<String>) {
+        setRemoved(context, removed(context) + ids)
+        update(context) { list -> ids.fold(list) { left, id -> left.without(id) } }
+    }
+
+    fun removed(context: Context): Set<String> = prefs(context).getStringSet(KEY_REMOVED, null).orEmpty()
+
+    private fun setRemoved(context: Context, ids: Set<String>) = prefs(context).edit().putStringSet(KEY_REMOVED, ids).apply()
 
     fun authenticatedContact(context: Context, computer: PairedComputer, headers: Map<String, String>, address: String?) {
         val addresses = headers["x-telescope-addresses"].orEmpty().split(',') + listOfNotNull(address)

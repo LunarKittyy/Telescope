@@ -91,9 +91,9 @@ remove_system_files() {
     [ ${#files[@]} -eq 0 ] && return
 
     local script="rm -f ${files[*]}; if command -v udevadm >/dev/null 2>&1; then udevadm control --reload-rules; fi"
-    # An initramfs built with the camera's files (Telescope up to 5.4.0) would go on loading it, so build it again like the app does
+    # An initramfs built with the camera's files (Telescope up to 5.4.0) would go on loading it, so build each kernel's again like the app does
     if [ -d /etc/dracut.conf.d ] && [[ ${files[*]} == *v4l2loopback* ]]; then
-        script="$script; systemd-run --collect --no-block sh -c \"lsinitrd | grep -q v4l2loopback.ko && flock /run/telescope-initramfs dracut --force\" >/dev/null 2>&1 || true"
+        script="$script; systemd-run --collect --no-block sh -c \"exec 9>/run/telescope-initramfs; flock 9; cd /usr/lib/modules && for k in *; do lsinitrd -k \\\$k | grep -q v4l2loopback.ko && dracut --force --kver \\\$k; done\" >/dev/null 2>&1 || true"
     fi
     if command -v pkexec >/dev/null 2>&1 && pkexec sh -c "$script"; then
         return

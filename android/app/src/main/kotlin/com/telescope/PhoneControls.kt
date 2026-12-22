@@ -377,7 +377,7 @@ class PhoneControls(
                 val h = params["height"]?.toIntOrNull() ?: return err("bad height")
                 if (w <= 0 || h <= 0) return err("bad size")
                 val cam = snap.camera ?: return err("camera not ready")
-                val (fw, fh) = CameraRequestSelection.closestSize(w, h, cam.supportedSizes.map { it.width to it.height })
+                val (fw, fh) = cam.pickSize(w, h)
                 target.switchResolution(fw, fh)
                 ControlResult(ok = true)
             }

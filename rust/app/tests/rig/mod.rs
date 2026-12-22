@@ -21,6 +21,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::services::Services;
 use telescope_core::system::{Notifier, Tray, TrayItem};
 use telescope_core::ui::Issue;
+use telescope_core::BusSender;
 use telescope_core::control_groups::CommandOrder;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_shell::offscreen;
@@ -743,14 +744,20 @@ impl Rig {
 
     /// A window with no phones, cameras or anything else from outside, as with no Connection.
     pub fn bare(name: &str) -> Rig {
-        Rig::made(name, false, |_, _| Vec::new(), false)
+        Rig::made(name, false, |_, _, _| Vec::new(), false)
     }
 
     fn built(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
-        Rig::made(name, has_tray, plugins, true)
+        Rig::made(name, has_tray, |link, heard, _| plugins(link, heard), true)
     }
 
-    fn made(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>, with_services: bool) -> Rig {
+    /// As seeded, with the window's own bus for the plugins that take it.
+    pub fn seeded_on_bus(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &BusSender) -> Vec<Box<dyn Plugin>>) -> Rig {
+        SEED.with(|s| *s.borrow_mut() = Some(config));
+        Rig::made(name, false, |link, _, bus| plugins(link, bus), true)
+    }
+
+    fn made(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log, &BusSender) -> Vec<Box<dyn Plugin>>, with_services: bool) -> Rig {
         let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         offscreen::install();
         offscreen::drop_jobs();
@@ -772,8 +779,7 @@ impl Rig {
             plugin_problems: Default::default(), plugin_admin: None,
         });
         let heard: Log = Log::default();
-        let list = plugins(&link, &heard);
-        let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| list, with_services.then_some(services), Some(options())).unwrap();
+        let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |bus| plugins(&link, &heard, bus), with_services.then_some(services), Some(options())).unwrap();
         let workers: Arc<Mutex<Vec<Arc<FakeWorker>>>> = Arc::default();
         *w.streams.maker.borrow_mut() = Some(worker_maker(workers.clone()));
         Rig { w, link, cameras, workers, heard, dir, tray, notes, _turn: turn }
