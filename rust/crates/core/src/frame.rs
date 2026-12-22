@@ -239,6 +239,10 @@ pub trait DecodedSurface: std::fmt::Debug + Send + Sync {
     fn fitted(&self, _width: u32, _height: u32) -> Option<Frame> {
         None
     }
+    /// Hands `with` the picture's bytes where they lie, tightly packed and with no copy made; false when they can't be read that way (see ram).
+    fn read(&self, _with: &mut dyn FnMut(&[u8])) -> bool {
+        false
+    }
 }
 
 /// The same picture as the frame's pixels, so it never decides whether two frames are equal.

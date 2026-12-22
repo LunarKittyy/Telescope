@@ -102,6 +102,11 @@ impl VideoOutput for V4l2 {
         }
         let wrote = if v4l2::takes_bgr(frame.width, frame.height) {
             camera.send(&convert::i420_to_bgr(frame))
+        } else if let Some(there) = frame.surface() {
+            // Straight from where the card put it, or from a copy when it can't be read there
+            let mut wrote = None;
+            there.read(&mut |bytes| wrote = Some(camera.send(bytes)));
+            wrote.unwrap_or_else(|| camera.send(&there.ram().data))
         } else {
             camera.send(&frame.data)
         };
