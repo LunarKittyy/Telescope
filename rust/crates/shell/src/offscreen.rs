@@ -122,6 +122,8 @@ pub struct Picture {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    /// Where its top left is in the window it was cut out of, in its pixels.
+    pub origin: (u32, u32),
 }
 
 impl Picture {
@@ -160,7 +162,7 @@ pub fn frame(width: f32, height: f32, scale: f32) -> Option<Picture> {
         r.render(&mut buffer, pw as usize);
     });
     let rgba = opaque(&buffer);
-    Some(Picture { width: pw, height: ph, rgba })
+    Some(Picture { width: pw, height: ph, rgba, origin: (0, 0) })
 }
 
 /// Draws `window` if it asked to be drawn again since it was last drawn (a property it paints changed, an animation ran), and
@@ -172,6 +174,22 @@ pub fn redraw(window: &slint::Window) -> bool {
     adapter.draw_if_needed(|r| {
         r.render(&mut buffer, size.width as usize);
     })
+}
+
+/// One frame of `window` at the size and scale draw() gave it: None when nothing in it changed since the last one, unless `whole`.
+pub fn repaint(window: &slint::Window, whole: bool) -> Option<Picture> {
+    let adapter = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).cloned())?;
+    let size = adapter.size();
+    if whole {
+        adapter.request_redraw();
+    }
+    let mut rgba = None;
+    adapter.draw_if_needed(|r| {
+        let mut buffer = blank((size.width * size.height) as usize);
+        r.render(&mut buffer, size.width as usize);
+        rgba = Some(opaque(&buffer));
+    });
+    rgba.map(|rgba| Picture { width: size.width, height: size.height, rgba, origin: (0, 0) })
 }
 
 /// Draws `window` (the most recently created one if it isn't one of this platform's) at width x height logical pixels and scale.
@@ -195,5 +213,5 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
         r.render(&mut buffer, pw as usize);
     });
     let rgba = opaque(&buffer);
-    Some(Picture { width: pw, height: ph, rgba })
+    Some(Picture { width: pw, height: ph, rgba, origin: (0, 0) })
 }

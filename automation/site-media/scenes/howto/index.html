@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How-to</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root { --ground: #0f1216; --ink: #e6e8ee; --named: #cdc4fa; --edge: #2a303a; --shade: rgba(0,0,0,0.5); --press: rgba(205,196,250,0.4); }
+.light { --ground: #dfe1e8; --ink: #20232b; --named: #5a45c9; --edge: #c3c7d1; --shade: rgba(40,44,60,0.28); --press: rgba(90,69,201,0.32); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); }
+body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+#clip { position: relative; overflow: hidden; background: var(--ground); }
+#stage { position: absolute; overflow: hidden; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.win { position: absolute; left: 0; top: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge), 0 34px 80px var(--shade), 0 10px 26px var(--shade); }
+.win img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#shade { position: absolute; border-radius: 6px; box-shadow: 0 6px 28px rgba(0,0,0,0.63); }
+.light #shade { box-shadow: 0 6px 28px rgba(0,0,0,0.25); }
+#cursor { position: absolute; left: 0; top: 0; width: 22px; height: 32px; transform-origin: 2px 2px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45)); }
+#click { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: var(--press); }
+/* the window melts into the ground above the caption instead of being cut off */
+#fade { position: absolute; left: 0; right: 0; }
+.wide #fade { height: 72px; }
+.vertical #fade { height: 110px; }
+#fade { background: linear-gradient(to bottom, transparent, var(--ground)); }
+#foot { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ground); }
+.cap { position: absolute; left: 0; right: 0; text-align: center; color: var(--ink); font-family: "Instrument Sans", "Noto Sans CJK JP", "Noto Sans", sans-serif; font-weight: 500; text-wrap: balance; line-height: 1.28; letter-spacing: -0.005em; }
+.cap b { font-weight: 600; color: var(--named); }
+.wide .cap { font-size: 50px; padding: 0 140px; }
+.vertical .cap { font-size: 62px; padding: 0 70px; }
+/* the phone's frame, as in the setup clip */
+#phone { position: absolute; left: 0; top: 0; width: 407px; height: 858px; transform-origin: 50% 50%; }
+#phone .shadow { position: absolute; inset: 0; border-radius: 62px; background: rgba(0,0,0,0.5); filter: blur(34px); transform: translate(24px, 40px) scale(0.97); }
+#phone .body { position: absolute; inset: 0; border-radius: 62px; background: linear-gradient(105deg, #b9b5ae 0%, #dcd8d1 20%, #aaa69f 50%, #d2cec7 78%, #a19d96 100%); }
+#phone .key { position: absolute; right: -3px; width: 5px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #b9b4ab, #e4e0d9 55%, #a9a49b); }
+#phone .glass { position: absolute; inset: 6px; border-radius: 57px; background: #050607; }
+#phone .scr { position: absolute; left: 19px; top: 19px; width: 369px; height: 820px; border-radius: 44px; overflow: hidden; background: #111417; }
+#phone .scr img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#phone .hole { position: absolute; left: 50%; top: 13px; width: 19px; height: 19px; margin-left: -9.5px; border-radius: 50%; background: #020203; }
+#touch { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+</style>
+</head>
+<body>
+<div id="clip">
+  <div id="stage">
+    <div id="world">
+      <div class="win" id="main"><img id="a"><div id="shade"></div><img id="z"></div>
+      <div class="win" id="over"><img id="o"></div>
+      <div id="click"></div>
+      <svg id="cursor" viewBox="0 0 22 32"><path d="M2 2 L2 25.5 L7.6 20.4 L11.4 29.2 L15.3 27.5 L11.6 18.9 L19.2 18.9 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+  <div id="fade"></div>
+  <div id="foot"></div>
+  <div id="phone"><div class="shadow"></div><div class="body"></div><div class="key" style="top:226px;height:58px"></div><div class="key" style="top:318px;height:118px"></div><div class="glass"></div>
+    <div class="scr"><div id="screens"></div><div id="touch"></div><div class="hole"></div></div></div>
+  <div id="caps"></div>
+</div>
+<script src="howto.js"></script>
+</body>
+</html>

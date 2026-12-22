@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Every screen</title>
+<style>
+:root { color-scheme: dark; --ground: #191a1c; --raise: #2b2c2f; --on: #55488f; --ink: #ececee; --quiet: #a9abb1; --focus: #aa9cf5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--ground); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; box-shadow: 0 1px 12px rgba(0,0,0,0.4); }
+h1 { font-size: 19px; margin: 0; font-weight: 600; min-width: 130px; }
+input[type=search] { flex: 1 1 220px; height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--raise); color: var(--ink); font: inherit; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; border-radius: 6px; overflow: hidden; background: var(--raise); }
+fieldset label { position: relative; cursor: pointer; padding: 6px 13px; }
+fieldset label:hover { background: #3a3b40; }
+fieldset label:has(:checked) { background: var(--on); }
+fieldset label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+fieldset input { position: absolute; opacity: 0; }
+#list { columns: 420px; column-gap: 20px; padding: 20px 24px 80px; }
+figure { margin: 0 0 24px; break-inside: avoid; }
+figcaption { font-size: 14px; padding: 6px 0 0; color: var(--quiet); }
+a { display: block; }
+a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+figure img { display: block; max-width: 100%; max-height: 720px; width: auto; height: auto; }
+.none { color: var(--quiet); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="count"></h1>
+  <input type="search" id="q" placeholder="Find a screen by its name or any text on it" aria-label="Find a screen">
+  <fieldset id="lang" aria-label="Language"></fieldset>
+  <fieldset id="look" aria-label="Look"></fieldset>
+  <fieldset id="width" aria-label="Window size"></fieldset>
+</header>
+<main id="list"></main>
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, more);
+const named = code => { try { return new Intl.DisplayNames([code], { type: "language" }).of(code.replace("_", "-")); } catch { return code; } };
+const asked = new URLSearchParams(location.hash.slice(1));
+function choices(id, values, title) {
+  if (values.length < 2) $(id).hidden = true;
+  values.forEach((v, i) => {
+    const l = make("label"), r = make("input", undefined, { type: "radio", name: id, value: v, checked: asked.has(id) ? asked.get(id) === String(v) : i === 0 });
+    r.onchange = list;
+    l.append(r, title(v));
+    $(id).append(l);
+  });
+  if (!$(id).querySelector(":checked")) $(id).querySelector("input").checked = true;
+}
+const picked = id => document.querySelector(`input[name=${id}]:checked`).value;
+function list() {
+  const key = `${picked("lang")}-${picked("look")}-${picked("width")}`, words = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = Object.entries(D.screens).filter(([id, s]) => s[key] && words.every(w => `${id} ${s[key][3]}`.toLowerCase().includes(w)));
+  $("count").textContent = found.length === 1 ? "1 screen" : `${found.length} screens`;
+  $("list").replaceChildren(...found.map(([id, s]) => {
+    const [src, w, h] = s[key], f = make("figure"), a = make("a", undefined, { href: src, target: "_blank" });
+    a.append(make("img", undefined, { src, width: w, height: h, loading: "lazy", alt: id }));
+    f.append(a, make("figcaption", id));
+    return f;
+  }));
+  if (!found.length) $("list").append(make("p", "No screen has that name or text.", { className: "none" }));
+  history.replaceState(null, "", "#" + new URLSearchParams({ q: $("q").value, lang: picked("lang"), look: picked("look"), width: picked("width") }));
+}
+$("q").value = asked.get("q") || "";
+choices("lang", D.langs, named);
+choices("look", D.looks, v => v[0].toUpperCase() + v.slice(1));
+choices("width", D.widths, v => v ? `${v} px wide` : "Usual size");
+$("q").oninput = list;
+list();
+</script>
+</body>
+</html>
