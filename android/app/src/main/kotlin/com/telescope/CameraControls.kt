@@ -80,5 +80,8 @@ interface CameraControls {
     fun interface Listener {
         /** A group changed, from either side; the UI reads the new values. */
         fun changed(group: ControlGroup, origin: ControlOrigin)
+
+        /** The torch went on or off, from either side. */
+        fun torchChanged() {}
     }
 }
