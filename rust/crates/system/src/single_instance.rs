@@ -166,11 +166,6 @@ impl Conn {
         })
     }
 
-    /// Reads wait this long, or for ever.
-    pub fn set_read_wait(&self, t: Option<Duration>) {
-        self.set_timeout(t);
-    }
-
     /// Writes wait this long, or for ever, whatever reads do. A connection is one socket, so this holds for every handle made by try_clone.
     pub fn set_write_wait(&self, t: Option<Duration>) {
         match self {

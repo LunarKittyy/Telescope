@@ -526,15 +526,6 @@ impl ZoomFamily {
             .unwrap_or_else(|| self.lenses.first().expect("family has main lens"));
         (lens, (r / lens.base).max(1.0))
     }
-
-    /// Stops to mark on the desktop slider (in family zoom space).
-    pub fn slider_stops(&self, caps: Option<&PhoneZoomCaps>) -> Vec<f64> {
-        if self.current_auto {
-            self.stops.clone()
-        } else {
-            caps.map(|c| c.lens_zooms.iter().map(|z| z * self.current_base).collect()).unwrap_or_default()
-        }
-    }
 }
 
 /// How the shown stream's zoom is shared with the phone right now, for the Transforms card's lens dot (the payload of

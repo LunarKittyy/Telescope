@@ -910,6 +910,14 @@ mod tests {
     use std::collections::BTreeMap;
     use telescope_core::testing::FakeHost;
 
+    #[test]
+    fn default_channel_follows_the_build() {
+        assert_eq!(UpdatesPlugin::default_channel_for("nightly"), "nightly");
+        assert_eq!(UpdatesPlugin::default_channel_for("dev"), "stable");
+        assert_eq!(UpdatesPlugin::default_channel_for("stable"), "stable");
+        assert_eq!(crate::version::channel(), "dev");
+    }
+
     fn asset(name: &str) -> Asset {
         Asset { name: name.into(), url: "https://x".into(), sha256: "a".repeat(64), size: 10 }
     }

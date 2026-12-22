@@ -490,15 +490,6 @@ impl PipelineFrame {
         Some(frame)
     }
 
-    /// The RAM picture if it is there, else a dark one with the same size and stamps standing in for it, for a thread that can't wait for the card.
-    pub fn landed_or_dark(&self) -> Frame {
-        self.landed().unwrap_or_else(|| {
-            let mut dark = Frame::dark(self.frame.width, self.frame.height, self.frame.format);
-            (dark.number, dark.time_ns, dark.capture_ns) = (self.frame.number, self.frame.time_ns, self.frame.capture_ns);
-            dark
-        })
-    }
-
     pub fn stamp(&mut self, number: u64, time_ns: u64) {
         self.frame.number = number;
         self.frame.time_ns = time_ns;
@@ -835,8 +826,6 @@ mod tests {
         assert!(picture.metadata().data.is_empty(), "the input's pixels aren't kept beside a picture made from them");
         assert_eq!((picture.metadata().number, picture.metadata().capture_ns), (7, Some(3)));
         assert!(picture.landed().is_none());
-        let dark = picture.landed_or_dark();
-        assert_eq!((dark.width, dark.number, dark.data[3]), (2, 7, 255), "a dark stand-in of the same size and number");
         picture.stamp(8, 100);
         let landed = picture.land();
         assert_eq!((landed.data[0], landed.number, landed.time_ns), (9, 8, 100), "landed with the publication's stamps");
