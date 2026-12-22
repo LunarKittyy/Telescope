@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::adb::{self, Device, Limits};
+use telescope_core::forwards;
 use telescope_core::media::OpenStop;
 
 const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.1");
@@ -144,7 +145,9 @@ impl Adb {
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
         // Made before the forward: adb can have made it even when its command was stopped before saying so
         let mut server = Server { adb: *self, serial: serial.into(), port, forwarded: true, child: None, log: Arc::default() };
-        self.run(Some(serial), &["forward", &format!("tcp:{port}"), &format!("localabstract:scrcpy_{scid:08x}")], SHORT_TIME, open)?;
+        let (listen, target) = (format!("tcp:{port}"), format!("localabstract:scrcpy_{scid:08x}"));
+        forwards::made(serial, false, &listen, &target);
+        self.run(Some(serial), &["forward", &listen, &target], SHORT_TIME, open)?;
         let mut args = server_args(remote);
         args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "control=false".into()]);
         args.extend_from_slice(options);
@@ -225,7 +228,10 @@ impl Server {
     pub fn close_forward(&mut self) {
         // A phone that's gone takes its forwards along. This tidies up after one that's still there
         if std::mem::take(&mut self.forwarded) {
-            let _ = self.adb.run(Some(&self.serial), &["forward", "--remove", &format!("tcp:{}", self.port)], SHORT_TIME, &OpenStop::default());
+            let listen = format!("tcp:{}", self.port);
+            if self.adb.run(Some(&self.serial), &["forward", "--remove", &listen], SHORT_TIME, &OpenStop::default()).is_ok() {
+                forwards::gone(&self.serial, false, &listen);
+            }
         }
     }
 

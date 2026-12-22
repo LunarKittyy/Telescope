@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 use telescope_core::adb::{parse_devices, Device, Limits, Ran};
+use telescope_core::forwards;
 use telescope_core::i18n::tr;
 
 pub const PAIR_BROADCAST_ACTION: &str = "com.telescope.action.PAIR";
@@ -358,21 +359,40 @@ impl Adb {
         if rc != 0 {
             return None;
         }
-        out.trim().lines().last()?.trim().parse().ok()
+        let local = out.trim().lines().last()?.trim().parse().ok()?;
+        if let Some(serial) = serial {
+            forwards::made(serial, false, &format!("tcp:{local}"), &format!("tcp:{remote_port}"));
+        }
+        Some(local)
     }
 
     pub fn unforward(&self, port: u16, serial: Option<&str>) {
-        self.run(serial, &["forward", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        let (rc, _, _) = self.run(serial, &["forward", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::gone(serial, false, &format!("tcp:{port}"));
+        }
     }
 
     /// The phone's own localhost:port tunnelled to this machine's, so a USB-only phone reaches the pairing server.
     pub fn reverse(&self, port: u16, serial: Option<&str>) -> (bool, String) {
         let (rc, _, err) = self.run(serial, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::made(serial, true, &format!("tcp:{port}"), &format!("tcp:{port}"));
+        }
         if rc == 0 { (true, format!("Port {port} reversed")) } else { (false, err) }
     }
 
     pub fn unreverse(&self, port: u16, serial: Option<&str>) {
-        self.run(serial, &["reverse", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        let (rc, _, _) = self.run(serial, &["reverse", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::gone(serial, true, &format!("tcp:{port}"));
+        }
+    }
+
+    /// Runs adb with these words for the record of forwards. Its output, or None when it failed.
+    pub fn ask(words: &[&str]) -> Option<String> {
+        let (rc, out, _) = Adb::system().run(None, words, RUN_TIMEOUT);
+        (rc == 0).then_some(out)
     }
 
     /// Pushes the base64 pairing offer to the Telescope app only; whether adb managed, not whether the phone got it.

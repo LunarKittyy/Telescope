@@ -412,6 +412,8 @@ Also on 7480 with the body `{}`. Removes the computer whose token made the reque
 
 ## Pairing over the network: `/v1/pair/*`
 
+A saved phone that's announcing itself is pinged with its token every 10 seconds or so. One that no longer knows the token is listed there again, and only Add pairs it.
+
 Pressing Add on a phone under **Found on your network** pairs it without the QR code. The phone is found by its `_telescope._tcp` announcement, which is unchanged. It carries the phone's name and its `phoneId` in the TXT `id`. All the steps are `POST`s on port 7480 with a JSON body and no token. Like everything else there they get `403` off USB in Local only. They also get `403` through `adb forward` and from any of the phone's own addresses, to keep an app on the phone from asking to pair with it. Over the USB accessory link they work, in Local only too (see there). Each answers `200` with `{"ok": true, ...}`, or `{"ok": false, "error": ...}` when refused. A body that doesn't make sense gets `400`.
 
 1. The desktop calls `GET /v1/hello` taking any certificate and notes the certificate's SHA-256. The `phoneId` has to be the announced one. Every request after this is pinned to that certificate.

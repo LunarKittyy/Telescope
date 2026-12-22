@@ -194,6 +194,11 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let desktop_version = telescope_system::version::display_version();
     let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
+    if let Some(folder) = telescope_core::config::config_path().parent() {
+        telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
+    }
+    let ending = link.clone();
+    telescope_system::update_guard::before_terminate(move || ending.remove_forwards_now());
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
