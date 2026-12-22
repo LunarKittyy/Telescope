@@ -414,6 +414,10 @@ pub trait CardPicture: Send + Sync {
     fn keeps_fitted(&self) -> bool {
         false
     }
+    /// The whole picture's bytes where the card put them, for a reader that only passes them on (DecodedSurface::read). None when it has to be landed.
+    fn in_place(&self) -> Option<Arc<dyn crate::frame::DecodedSurface>> {
+        None
+    }
     /// What stands in for the picture, once its landing failed; None while it is the real one (or not landed yet).
     fn stood_in(&self) -> Option<StandIn> {
         None
@@ -486,6 +490,16 @@ impl PipelineFrame {
     /// Whether the picture keeps the fitted copy the card makes (CardPicture::keeps_fitted).
     pub fn keeps_fitted(&self) -> bool {
         self.picture.as_ref().is_some_and(|p| p.keeps_fitted())
+    }
+
+    /// The picture as a frame whose pixels stay where the card put them (CardPicture::in_place), with the publication's stamps.
+    pub fn in_place(&self) -> Option<Frame> {
+        let mut frame = Frame::from_surface(self.frame.width, self.frame.height, self.frame.format, self.picture.as_ref()?.in_place()?);
+        frame.number = self.frame.number;
+        frame.time_ns = self.frame.time_ns;
+        frame.capture_ns = self.frame.capture_ns;
+        frame.phone_share = self.frame.phone_share;
+        Some(frame)
     }
 
     /// What stands in for the picture when the card failed to land it (CardPicture::stood_in).

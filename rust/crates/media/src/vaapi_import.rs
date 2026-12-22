@@ -564,6 +564,46 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_at_the_cameras_size_is_read_where_the_card_put_it_and_is_the_cpus() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::media::{pack_camera_fit, FramePipeline};
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        let camera = pipeline.camera_fit().unwrap();
+        let mut painter = crate::gpu::CardPreview::new(gpu.clone(), 16);
+        // Sizes on and off the 256 wide rows a buffer takes, and a chroma plane that starts partway through a row
+        for (w, h, matrix) in [(1920, 1080, "bt709"), (1080, 1920, "smpte170m"), (854, 480, "bt709"), (642, 362, "bt709")] {
+            let Some(packets) = testenc::h264_hd_in(3, w, h, matrix) else { return eprintln!("no H.264 encoder; skipped") };
+            let mut kept = Vec::new();
+            for packet in &packets {
+                let Some(frame) = decode_surface(&mut codec, std::slice::from_ref(packet)) else { continue };
+                camera.store(pack_camera_fit((w, h)), std::sync::atomic::Ordering::Relaxed);
+                let out = pipeline.process_picture(frame.clone(), &NoContext);
+                let there = out.in_place().expect("a picture the camera can read in place");
+                assert!(frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap().ram.get().is_none(), "{w}x{h}: the CPU converted the picture as well");
+                let preview = painter.paint_picture(&out, 64, 36, None).map(|t| gpu.pixels(&t)).expect("the preview draws it");
+                camera.store(0, std::sync::atomic::Ordering::Relaxed);
+                let plain = pipeline.process_picture(frame.clone(), &NoContext);
+                assert!(plain.in_place().is_none(), "nothing reads the picture, so it stays on the card");
+                let usual = painter.paint_picture(&plain, 64, 36, None).map(|t| gpu.pixels(&t)).unwrap();
+                assert!(preview == usual, "{w}x{h}: the preview differs");
+                kept.push((there, frame.materialise()));
+            }
+            assert_eq!(kept.len(), 3);
+            // Pictures still held when later ones are made keep their own bytes
+            for (there, cpu) in &kept {
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == cpu.data.as_slice()));
+                assert!(same, "{w}x{h} {matrix}: the card laid out other bytes than the CPU");
+                assert!(there.materialise().data == cpu.data);
+            }
+        }
+    }
+
+    #[test]
     fn a_stream_moving_between_the_card_and_the_cpu_sends_every_picture_as_the_cpu_makes_it() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
