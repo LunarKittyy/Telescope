@@ -25,6 +25,15 @@ pub fn shell_files() -> Vec<(String, String)> {
 
 /// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
+    let started = std::time::Instant::now();
+    let made = compile_anew(name, doc, files, component);
+    if std::env::var_os("TELESCOPE_T0").is_some() {
+        println!("compile-ms {name} {:.1}", started.elapsed().as_secs_f64() * 1e3);
+    }
+    made
+}
+
+fn compile_anew(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let mut known: HashMap<PathBuf, String> = HashMap::new();
     for (path, text) in shell_files().into_iter().chain(files) {
         known.insert(Path::new(ROOT).join(path), translate(&text));
