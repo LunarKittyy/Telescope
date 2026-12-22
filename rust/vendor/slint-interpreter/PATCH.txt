@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with ten changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with eleven changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -139,3 +139,13 @@ On a Slint update:
 Short of time? Take telescope_shell::saved::use_usual_folder() out of app/src/main.rs and let ComponentDefinition::save return None. Every window is then compiled like before.
 
 Drop it when Slint can save a compiled document itself.
+
+Eleventh change, in saved.rs, component.rs, bindings.rs, globals.rs, popup.rs, eval.rs, instance.rs, item_tree_vtable.rs and api.rs (search for Packed and Code): a document that was read from bytes keeps its expressions in them.
+
+Why: unpacked, the main window's expressions were about 60 MB of small blocks for 1.7 MB of bytes, and most run once, when the window is made, or never.
+
+What it does now: saved::load reads every expression once, for the texts and types later ones refer to, and leaves only its place in the slot (an argument number with the top bit set, Packed::place). Unit::unpack reads
+it again when it runs and keeps it from the second time on. let_go_of_idle_code() drops the ones that didn't run since the last call; the window calls it every ten seconds. Closures hold a Code (the place) instead
+of the expression, and what runs an expression straight from its slot goes through Unit::read. A document that was only compiled works as before, which is also what Slint's own tests run on.
+
+On a Slint update: a new reader of a MutExpression has to go through Unit::code or Unit::read. One that borrows the slot itself finds the place instead, and evaluating that panics on the argument's index.

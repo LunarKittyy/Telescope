@@ -89,6 +89,8 @@ pub struct Window {
     preview_timer: slint::Timer,
     /// The number of the frame the preview shows, so a frame isn't painted twice.
     painted: Cell<u64>,
+    /// When the code the windows no longer run was last packed away.
+    tidied: Cell<std::time::Instant>,
     /// The number of the picture a thread is reading back from the card for the preview, so one isn't started twice.
     landing: Cell<u64>,
     /// The size the preview was last painted at, to notice a stage that changed under a stalled stream.
@@ -384,6 +386,9 @@ pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     }
 }
 
+/// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
+const TIDY_EVERY: Duration = Duration::from_secs(10);
+
 fn window_seen(window: &slint::Window) -> bool {
     crate::preview::window_seen(window.is_visible(), window.is_minimized()) && !covered(window)
 }
@@ -572,6 +577,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painter: RefCell::default(),
         preview_timer: slint::Timer::default(),
         painted: Cell::new(0),
+        tidied: Cell::new(std::time::Instant::now()),
         landing: Cell::new(0),
         painted_size: Cell::new((0, 0)),
         painted_stage: Cell::new((0, 0)),
@@ -1210,6 +1216,13 @@ impl Window {
         self.watch_focus();
         self.paint_preview();
         let now = std::time::Instant::now();
+        if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
+            self.tidied.set(now);
+            // A window that was just built or opened leaves thousands; the few of an ordinary while aren't worth going through the heap for
+            if slint_interpreter::let_go_of_idle_code() > 500 {
+                (app_hooks().release_memory_soon)();
+            }
+        }
         let expired = self.state.borrow_mut().expire_preview_messages(now);
         if expired {
             self.process();
