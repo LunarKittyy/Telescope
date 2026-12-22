@@ -2,8 +2,12 @@
 //! their order, the kit or Telescope itself do. So it goes to a file in English (ComponentDefinition::save in the vendored interpreter), and
 //! a later start reads it back and puts the texts in the person's language on the way in.
 //!
-//! A file is named by a hash of everything the compiler could read, and starts with a hash of what's in it. Without a right one the window
-//! is compiled. TELESCOPE_SAVED_WINDOWS=off never saves or reads any, and TELESCOPE_SAVED_WINDOWS=FOLDER keeps them there, also for scenes and tests.
+//! A file is named by a hash of everything the compiler could read, and starts with a hash of that name and what's in it. Without a right one
+//! the window is compiled. TELESCOPE_SAVED_WINDOWS=off never saves or reads any, and TELESCOPE_SAVED_WINDOWS=FOLDER keeps them there, also for
+//! scenes and tests.
+//!
+//! A package comes with a fresh start's windows, in the kit's `compiled` folder under fixed names so an update replaces them. One that was made
+//! from anything else than this start's doesn't match and isn't used.
 
 use slint_interpreter::ComponentDefinition;
 use std::cell::RefCell;
@@ -35,6 +39,11 @@ pub fn use_usual_folder() {
         env("XDG_CACHE_HOME").or_else(|| Some(env("HOME")?.join(".cache"))).map(|p| p.join("telescope"))
     };
     use_folder(telescope_core::config::dev_profile().or(cache).map(|folder| folder.join("windows")));
+}
+
+/// Where a package has the windows it comes with.
+pub fn shipped_folder() -> PathBuf {
+    telescope_ui_kit::library_path().join("compiled")
 }
 
 /// Where windows are saved, if they are.
@@ -85,24 +94,51 @@ fn load(document: &[u8], component: &str) -> Option<ComponentDefinition> {
     ComponentDefinition::load(document, component, &telescope_ui_kit::library_path().to_string_lossy(), &translate)
 }
 
-/// The window in `file`, if that's there and whole.
-pub(crate) fn read(file: &Path, component: &str) -> Option<ComponentDefinition> {
-    let data = std::fs::read(file).ok()?;
-    let (sum, document) = data.split_at_checked(32)?;
-    let def = (hash([document]).as_ref() == sum).then(|| load(document, component)).flatten()?;
-    // The ones in use are the last to go
-    let _ = std::fs::File::options().append(true).open(file).and_then(|f| f.set_modified(std::time::SystemTime::now()));
-    Some(def)
+/// Where one window is saved.
+pub(crate) struct Place {
+    id: String,
+    own: PathBuf,
+    shipped: PathBuf,
 }
 
-/// Writes a window that was just compiled in English, and gives it back the way the next start will read it.
-pub(crate) fn write(file: &Path, component: &str, def: &ComponentDefinition) -> Result<ComponentDefinition, String> {
-    let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
-    let back = load(&document, component).ok_or("it can't be read back")?;
-    if let Err(e) = put_in_place(file, &[hash([&document[..]]).as_ref(), &document].concat(), KEPT) {
-        log::warn!("A compiled window couldn't be saved: {e}");
+/// None while windows aren't saved.
+pub(crate) fn place(name: &str, doc: &str, files: &[(String, String)], component: &str) -> Option<Place> {
+    let (folder, shipped) = (folder()?, shipped_folder());
+    let id = id(name, doc, files, component);
+    let fixed = shipped.join(format!("{name}.saved"));
+    Some(Place { own: if folder == shipped { fixed.clone() } else { folder.join(&id) }, shipped: fixed, id })
+}
+
+impl Place {
+    /// What `file` holds, if it's whole and this window.
+    fn document(&self, file: &Path) -> Option<Vec<u8>> {
+        let mut data = std::fs::read(file).ok()?;
+        let (sum, document) = data.split_at_checked(32)?;
+        (hash([self.id.as_bytes(), document]).as_ref() == sum).then(|| data.split_off(32))
     }
-    Ok(back)
+
+    pub(crate) fn read(&self, component: &str) -> Option<ComponentDefinition> {
+        if let Some(def) = self.document(&self.own).and_then(|document| load(&document, component)) {
+            // The ones in use are the last to go
+            let _ = std::fs::File::options().append(true).open(&self.own).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            return Some(def);
+        }
+        load(&self.document(&self.shipped)?, component)
+    }
+
+    pub(crate) fn is_saved(&self) -> bool {
+        [&self.own, &self.shipped].into_iter().any(|file| self.document(file).is_some())
+    }
+
+    /// Writes a window that was just compiled in English, and gives it back the way the next start will read it.
+    pub(crate) fn write(&self, component: &str, def: &ComponentDefinition) -> Result<ComponentDefinition, String> {
+        let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
+        let back = load(&document, component).ok_or("it can't be read back")?;
+        if let Err(e) = put_in_place(&self.own, &[hash([self.id.as_bytes(), &document]).as_ref(), &document].concat(), KEPT) {
+            log::warn!("A compiled window couldn't be saved in {}: {e}", self.own.display());
+        }
+        Ok(back)
+    }
 }
 
 /// Notes that what `file` would hold compiled, for a check that doesn't need the window itself.
@@ -160,6 +196,27 @@ export component Probe inherits Window {
         let def = crate::compile::compile("probe.slint", CARD, Vec::new(), "Probe").unwrap();
         use_folder(None);
         (def, crate::compile::compiled() == before)
+    }
+
+    /// Has the probe where a package keeps its windows, and gives that place back.
+    fn shipped_probe(folder: &Path) -> Place {
+        use_folder(Some(folder.to_path_buf()));
+        let mut place = place("probe.slint", CARD, &[], "Probe").unwrap();
+        use_folder(None);
+        place.shipped = folder.join("probe.slint.saved");
+        probe(&folder.join("made"));
+        std::fs::rename(only_file(&folder.join("made")), &place.shipped).unwrap();
+        place
+    }
+
+    #[test]
+    fn a_window_that_came_with_the_program_is_used_until_it_is_of_another_start() {
+        let folder = scratch_dir("saved-shipped");
+        let mut place = shipped_probe(&folder);
+        assert!(place.is_saved() && place.read("Probe").is_some());
+        assert!(!place.own.exists(), "and it isn't copied");
+        place.id = id("probe.slint", &format!("{CARD} "), &[], "Probe");
+        assert!(!place.is_saved() && place.read("Probe").is_none());
     }
 
     fn only_file(folder: &Path) -> PathBuf {

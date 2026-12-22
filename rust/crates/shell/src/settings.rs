@@ -5,6 +5,7 @@
 use crate::doc::{self, Piece, SectionPlace};
 use crate::plugins_tab::{self, group_icon, Commit, Download, Filter, NoticeKind, Notice, Outcome, Panel, Question, Request, Step, VisionDownload};
 use crate::search::{search_ex, Entry};
+use crate::shell::State;
 use crate::slint_source::{scan, to_json, to_property};
 use crate::window::Window;
 use crate::texts::fill;
@@ -248,7 +249,7 @@ fn ensure(window: &Rc<Window>) -> Option<Rc<Settings>> {
 /// Has the page in its file before anyone opens it. It's compiled on a thread, no window is made and none of it stays in memory.
 pub(crate) fn save_ahead(window: &Rc<Window>) {
     if crate::saved::folder().is_some() && current().is_none() {
-        let Plan { text, files, .. } = plan(window);
+        let Page { text, files, .. } = page(&mut window.state.borrow_mut());
         crate::compile::save_ahead(DOCUMENT, &text, files, COMPONENT);
     }
 }
@@ -298,7 +299,7 @@ const DOCUMENT: &str = "settings.slint";
 const COMPONENT: &str = "TelescopeSettings";
 
 /// The settings page as the plugins describe it now, before it's compiled.
-struct Plan {
+pub(crate) struct Page {
     sections: Vec<(String, SettingsSection)>,
     places: Vec<SectionPlace>,
     tabs: Vec<(String, String, Vec<usize>)>,
@@ -306,9 +307,15 @@ struct Plan {
     pieces: Vec<(String, String, String)>,
     tab_sections: Vec<Vec<(String, String)>>,
     section_words: Vec<Vec<(String, String)>>,
-    panel: Panel,
     text: String,
     files: Vec<(String, String)>,
+}
+
+impl Page {
+    /// Has it in its file, compiling it if it isn't there.
+    pub(crate) fn save(&self) -> Result<(), String> {
+        crate::compile::save(DOCUMENT, &self.text, &self.files, COMPONENT)
+    }
 }
 
 /// Plugins switched off this run after panicking: the Plugins tab says so on their tiles.
@@ -328,35 +335,19 @@ pub fn hide_sections(plugin: &str) {
     }
 }
 
-fn plan(window: &Rc<Window>) -> Plan {
+pub(crate) fn page(state: &mut State) -> Page {
     let mut sections: Vec<(String, SettingsSection)> = Vec::new();
-    {
-        let mut state = window.state.borrow_mut();
-        for i in 0..state.slots.len() {
-            let name = state.slots[i].info.name.clone();
-            match state.call(i, |p, _| p.settings_sections()) {
-                Some(list) => sections.extend(list.into_iter().map(|s| (name.clone(), s))),
-                None => log::error!("Plugin {name} couldn't list its settings"),
-            }
+    for i in 0..state.slots.len() {
+        let name = state.slots[i].info.name.clone();
+        match state.call(i, |p, _| p.settings_sections()) {
+            Some(list) => sections.extend(list.into_iter().map(|s| (name.clone(), s))),
+            None => log::error!("Plugin {name} couldn't list its settings"),
         }
     }
     // The window's own row, which no plugin lists
     sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section()));
-    let (panel, off, categories) = {
-        let state = window.state.borrow();
-        let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
-        let running = state.slots.iter().map(|s| s.info.name.clone()).collect();
-        let download: Box<dyn Download> = match &state.vision {
-            Some(service) => Box::new(VisionDownload::new(service.clone())),
-            None => Box::new(plugins_tab::NoVision),
-        };
-        let mut panel = Panel::new(state.builtins.clone(), running, state.problems.clone(), state.admin.clone(), download);
-        panel.blocked = state.blocked.clone();
-        panel.stopped = state.stopped();
-        panel.refresh();
-        (panel, state.off.len(), categories)
-    };
-    let tabs = ordered_tabs(&sections, &Panel::tab_title(off));
+    let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
+    let tabs = ordered_tabs(&sections, &Panel::tab_title(state.off.len()));
     let plugins_tab = tabs.iter().position(|(id, _, _)| id == "plugins");
     let (mut places, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new());
     for (t, (_, _, mine)) in tabs.iter().enumerate() {
@@ -381,11 +372,26 @@ fn plan(window: &Rc<Window>) -> Plan {
     }
     let general_tab = tabs.iter().position(|(id, _, _)| id == "general");
     let text = doc::settings(tabs.len(), plugins_tab, general_tab, &places);
-    Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, text, files }
+    Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, text, files }
+}
+
+/// What the Plugins tab knows about the plugins now.
+fn panel(state: &State) -> Panel {
+    let running = state.slots.iter().map(|s| s.info.name.clone()).collect();
+    let download: Box<dyn Download> = match &state.vision {
+        Some(service) => Box::new(VisionDownload::new(service.clone())),
+        None => Box::new(plugins_tab::NoVision),
+    };
+    let mut panel = Panel::new(state.builtins.clone(), running, state.problems.clone(), state.admin.clone(), download);
+    panel.blocked = state.blocked.clone();
+    panel.stopped = state.stopped();
+    panel.refresh();
+    panel
 }
 
 pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
-    let Plan { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, panel, text, files } = plan(window);
+    let Page { sections, places, tabs, plugins_tab, pieces, tab_sections, section_words, text, files } = page(&mut window.state.borrow_mut());
+    let panel = panel(&window.state.borrow());
     let def = crate::compile::compile(DOCUMENT, &text, files, COMPONENT)?;
     // Under the main window, as Python's dialog has it as its parent
     let ui = crate::parent::make(&window.ui, || def.create()).map_err(|e| e.to_string())?;
@@ -906,13 +912,14 @@ impl Settings {
         });
     }
 
-    /// The Plugins tab's tiles as the search and filter leave them.
+    /// The Plugins tab's tiles as the search and filter leave them. Every switch ends up here.
     pub fn show_panel(&self) {
         let query = match self.ui.get_property("plugin-query") { Ok(SValue::String(q)) => q.to_string(), _ => String::new() };
         let filter = match self.ui.get_property("plugin-filter") { Ok(SValue::Number(1.0)) => Filter::On, Ok(SValue::Number(2.0)) => Filter::Off, _ => Filter::All };
         let panel = self.panel.borrow();
         // The main window's Theme knows the look and whether the cards have colours of their own
         let window = self.window.upgrade();
+        crate::next_start::changed();
         let hue_of = |group: &str| window.as_ref().map_or_else(|| hue(&self.ui, group), |w| hue(&w.ui, group));
         let link = |l: &Option<plugins_tab::Link>| l.as_ref().map(|l| (l.text.clone(), l.url.clone())).unwrap_or_default();
         let groups: Vec<SValue> = panel.shown(&query, filter).into_iter().map(|(g, count)| {
