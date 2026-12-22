@@ -209,6 +209,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
 - [ ] The Camera card appears a moment after a LensLink stream starts. Try each control on a real iPhone: lens, zoom (Transforms card), Exposure on Auto, Manual, ISO and Shutter, Brightness, White balance with tint, Focus, Stabilisation, Anti-flicker and Torch. Going to Manual doesn't make the picture jump. A control the phone lacks isn't there.
 - [ ] Change the same things in the LensLink app. The card follows within a second.
+- [ ] **Pick from the preview** under White balance, then click a white sheet. The white balance goes to Manual at a value that makes the sheet neutral, also with the picture zoomed, flipped or turned.
+- [ ] Starting a stream on a phone you never set up leaves LensLink's resolution and frame rate alone. Pick each resolution, frame rate and Quality on the **Stream output** card. The phone changes to it, the picture carries on afterwards and Stop and Start keep the choice. A change made in LensLink stays.
+- [ ] With **Send phone mic to OBS** on, the **Microphone** card lists the phone's microphones. Each one you pick is heard and is picked again after a restart.
 - [ ] Set a few controls, then turn the iPhone's Wi-Fi off and on. The stream reconnects with the same settings. Stop and Start and a preset apply them too.
 - [ ] Tap **Arm Remote Start** in LensLink. Start in Telescope turns the camera on and Stop turns it off. Stop leaves a camera that was started on the phone running. Telescope doesn't restart a camera that was stopped on the phone.
 - [ ] LensLink's home screen names the computer. Its on-air light is on only while an app uses the virtual camera.

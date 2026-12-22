@@ -131,7 +131,7 @@ Odd names
 
 ## iPhone with LensLink {#lenslink}
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. The lens, zoom and exposure are set in LensLink, not from the computer yet.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture, the mic and the camera controls your iPhone has.
 
 1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **LensLink**.
@@ -145,6 +145,14 @@ The first time you open LensLink, a prompt offers it access to your local networ
 For a cable, unlock the iPhone and use a cable that carries data. Some cheap ones only charge. LensLink has to be open on the screen, since iOS stops an app that goes to the background.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
+
+### Controls {#lenslink-controls}
+
+The **Camera** card has the controls your phone reports. An older iPhone or LensLink version has fewer. A change made on the phone shows up in Telescope. **Pick from the preview** under White balance sets it from something white or grey in the picture.
+
+The **Stream output** card has resolution, frame rate and a **Quality** choice of Balanced or Maximum. Telescope only sends what you pick there. A phone you haven't set up keeps the format LensLink is on. While the phone sends its sound, the **Microphone** card can also choose which of its microphones to use. What you set is saved for that phone.
+
+If you tap **Arm Remote Start** in LensLink, Start in Telescope turns the camera on and Stop turns it off.
 
 LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope shows a message about the format. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
