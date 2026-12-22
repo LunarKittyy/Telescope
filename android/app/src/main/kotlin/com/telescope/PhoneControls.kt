@@ -14,7 +14,6 @@ enum class ControlGroup(val wire: String) {
     LENS("lens");
 
     companion object {
-        fun fromWire(name: String): ControlGroup? = entries.firstOrNull { it.wire == name }
         fun zeroRevsWire(): Map<String, Int> = entries.associate { it.wire to 0 }
         fun defaultOriginWire(): Map<String, String> = entries.associate { it.wire to ControlOrigin.COMPUTER.wire }
     }
