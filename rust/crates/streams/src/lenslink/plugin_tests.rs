@@ -173,3 +173,51 @@ fn the_dev_launchers_source_is_listed_and_another_finder_is_not_taken() {
     assert!(plugin.added.saved.is_empty());
     assert_eq!(plugin.get_config(), json!({}), "the launcher's phone isn't saved");
 }
+
+#[test]
+fn another_phone_at_a_saved_phones_old_address_is_never_shown() {
+    use std::io::{Read, Write};
+    // A phone added as `announced` and gone from the network, whose old address now belongs to one that says `hello`
+    let opened = |announced: &str, hello: &str| {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let hello = hello.to_string();
+        let saved = Saved { id: "lenslink:1".into(), name: "Desk".into(), numbered: false, address: Some("127.0.0.1".parse().unwrap()), announced: announced.into(), udid: String::new() };
+        let mut source = LensLinkSource::saved(&saved, Seen::default(), Arc::new(mic::Mic::new(false)), usbmux::Daemon::system());
+        source.target = Target::Address(listener.local_addr().unwrap());
+        let phone = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let config = br#"{"codec":"h264","width":1280,"height":720,"fps":30}"#.to_vec();
+            let picture = [&[0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8][..], &[0, 0, 1, 0x68, 0xce, 0x06, 0xe2], &[0, 0, 1, 0x65, 0x80]].concat();
+            for (kind, flag, data) in [(1, 0, hello.into_bytes()), (2, 0, config), (3, 1, picture)] {
+                let mut packet = vec![b'O', b'B', b'S', b'C', 1, kind, 0, flag];
+                packet.extend_from_slice(&[0; 8]);
+                packet.extend_from_slice(&(data.len() as u32).to_be_bytes());
+                packet.extend_from_slice(&data);
+                let _ = socket.write_all(&packet);
+            }
+            let _ = socket.read(&mut [0]);
+        });
+        let result = source.open_feed().map(|_| ());
+        phone.join().unwrap();
+        (result, source.waiting_text())
+    };
+    let says = |name: &str| json!({"name": name, "app": "LensLink", "protocol": 1, "kind": "camera"}).to_string();
+    let (result, text) = opened("Luna's iPhone", &says("Sam's iPhone"));
+    assert_eq!(result.unwrap_err(), "LensLink: another phone answered at the last known address");
+    assert_eq!(text, "Desk wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again.");
+    assert!(opened("Luna's iPhone", r#"{"app":"LensLink","protocol":1,"kind":"camera"}"#).0.is_err(), "one that doesn't say who it is");
+    // The phone itself, also where Bonjour had to number its name, and any phone for a source added by its address
+    for (announced, name) in [("Luna's iPhone", "Luna's  iPhone"), ("iPhone (2)", "iPhone"), ("", "Sam's iPhone")] {
+        assert_eq!(opened(announced, &says(name)), (Ok(()), String::new()), "{announced}");
+    }
+}
+
+#[test]
+fn a_phone_announcing_itself_by_another_name_at_the_old_address_is_not_tried() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    announce(&mut plugin, &mut host, &[seen("iPhone", "192.168.1.30")]);
+    plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:iPhone".into() });
+    announce(&mut plugin, &mut host, &[seen("iPhone (2)", "192.168.1.30")]);
+    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap_err(), "LensLink: another phone answered at the last known address");
+}

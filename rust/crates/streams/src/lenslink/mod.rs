@@ -459,6 +459,10 @@ impl LensLinkSource {
                 return Ok(found.address);
             }
             if Instant::now() >= deadline {
+                // iPhones often all call themselves "iPhone", and then only the announced names tell them apart
+                if locked(&self.seen).iter().any(|f| f.address == last) {
+                    return Err(format!("LensLink: {}", protocol::OTHER_PHONE));
+                }
                 telescope_core::diagnostics::events().add("INFO", "LensLink: the phone isn't announcing itself, trying its last address");
                 return Ok(last);
             }
@@ -532,9 +536,12 @@ impl StreamSource for LensLinkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic));
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic, &self.announced));
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
+        }
+        if matches!(&opened, Err(error) if error.ends_with(protocol::OTHER_PHONE)) {
+            problem = tr("{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again.").field("phone", self.name());
         }
         *locked(&self.problem) = problem;
         let opened = opened?;

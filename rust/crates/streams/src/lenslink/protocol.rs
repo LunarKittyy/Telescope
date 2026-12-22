@@ -72,7 +72,8 @@ impl Header {
 }
 
 pub(super) enum Message {
-    Hello { standby: bool },
+    /// `name` is the phone's own, the one it announces itself by.
+    Hello { standby: bool, name: String },
     /// `usable` is whether the picture is H.264 in standard colour, which is all this source shows.
     Config { usable: bool, fps: Option<f64> },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
@@ -127,7 +128,7 @@ fn hello(value: &Value) -> Result<Message, String> {
         None => false,
         Some(value) => value.as_bool().ok_or("invalid HELLO standby value")?,
     };
-    Ok(Message::Hello { standby })
+    Ok(Message::Hello { standby, name: telescope_core::names::clean_name(value["name"].as_str().unwrap_or_default()) })
 }
 
 fn config(value: &Value) -> Result<Message, String> {
@@ -141,6 +142,15 @@ fn config(value: &Value) -> Result<Message, String> {
         return Err(format!("invalid VIDEO_CONFIG dimensions {width}x{height}"));
     }
     Ok(Message::Config { usable, fps: value["fps"].as_f64() })
+}
+
+/// The open error for another phone at the address of the one that was added.
+pub(super) const OTHER_PHONE: &str = "another phone answered at the last known address";
+
+/// Whether the phone called `name` can be the one added as `announced`, which Bonjour numbers when it's taken and cuts after 63 bytes.
+pub(super) fn same_phone(announced: &str, name: &str) -> bool {
+    let unnumbered = announced.strip_suffix(')').and_then(|a| a.rsplit_once(" (")).filter(|(_, n)| n.parse::<u32>().is_ok()).map(|(base, _)| base);
+    [Some(announced), unnumbered].into_iter().flatten().any(|a| a == name || a.len() > 50 && name.starts_with(a))
 }
 
 /// The open error for a codec or colour mode that isn't H.264 SDR.
