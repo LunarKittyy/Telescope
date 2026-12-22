@@ -205,7 +205,7 @@ Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time
 {% </upcoming> %}
 
 {% <upcoming version="5.6.0"> %}
-A camera with [Telescope's camera API](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/camera-api.md) can be controlled from the **Camera** card, with everything from zoom and aperture to controls only that camera has. It's made for cameras you build or program yourself, like an ESP32 board. If the camera announces itself it's listed in **Add a source**, otherwise choose **HTTP** and enter its address, like `192.168.1.50`. A camera that asks for a key gets it on the Camera card.
+A camera with [Telescope's camera API](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/camera-api.md) can be controlled from the **Camera** card, including zoom, aperture and controls only that camera has. It's made for cameras you build or program yourself, like an ESP32 board. If the camera announces itself it's listed in **Add a source**, otherwise choose **HTTP** and enter its address, like `192.168.1.50`. If the camera has a key, enter it on the Camera card.
 {% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}
