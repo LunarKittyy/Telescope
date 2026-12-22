@@ -196,10 +196,10 @@ impl Drop for AddPhone {
     }
 }
 
-/// A phone that paired with a new id but may be an earlier one again, waiting for the person to say.
+/// A phone saved under a new id that may be an earlier one again, waiting for the person to say.
 struct SamePhone {
-    phone: PairedPhone,
-    old: PairedPhone,
+    new: String,
+    old: String,
     issue: Issue,
 }
 
@@ -2197,43 +2197,34 @@ impl ConnectionPlugin {
         self.phone_paired(host, phone);
     }
 
-    /// A phone paired: a new one with an earlier one's name may be that phone again, which takes a check first.
+    /// A phone paired: it's saved at once. A new one with an earlier one's name may be that phone again, which takes a check first.
     pub fn phone_paired(&mut self, host: &mut dyn Host, phone: PairedPhone) {
-        if self.conn().phone(Some(&phone.id)).is_some() {
-            self.finish_pairing(host, phone, None);
-            return;
-        }
-        let (candidates, selected_status) = {
+        // Looked at before the new phone is picked, which drops the picked one's last check
+        let alike: Vec<(PairedPhone, Option<PhoneStatus>)> = {
             let c = self.conn();
-            let selected = c.selected_id.clone();
-            let candidates: Vec<PairedPhone> = c.phones.iter()
-                .filter(|old| old.id != phone.id && old.name == phone.name && !host.is_streaming_from(Some(&old.id)))
-                .filter(|old| Some(&old.id) != selected.as_ref() || c.resolution.is_none())
-                .cloned().collect();
-            let selected_status = c.resolution.as_ref().map(|r| r.status);
-            (candidates, selected_status)
+            let known = c.phone(Some(&phone.id)).is_some();
+            let checked = |old: &PairedPhone| c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(old.id.as_str())).map(|r| r.status);
+            c.phones.iter().filter(|old| !known && old.name == phone.name && !host.is_streaming_from(Some(&old.id)))
+                .map(|old| (old.clone(), checked(old))).collect()
         };
-        let named_like_selected = self.conn().selected_phone().is_some_and(|p| p.name == phone.name && p.id != phone.id);
-        if candidates.is_empty() && !(named_like_selected && selected_status.is_some()) {
-            self.finish_pairing(host, phone, None);
+        let new = phone.id.clone();
+        self.finish_pairing(host, phone);
+        if alike.is_empty() {
             return;
         }
         let link = self.link.clone();
         self.spawn(P_EARLIER, move || {
-            let statuses: HashMap<String, PhoneStatus> = candidates.iter()
-                .map(|old| (old.id.clone(), link.check(old, RoutePreference::Auto).status)).collect();
-            json!({"phone": phone, "statuses": statuses})
+            let statuses: HashMap<String, PhoneStatus> = alike.into_iter()
+                .map(|(old, status)| (old.id.clone(), status.unwrap_or_else(|| link.check(&old, RoutePreference::Auto).status))).collect();
+            json!({"new": new, "statuses": statuses})
         });
     }
 
     fn on_earlier(&mut self, host: &mut dyn Host, data: &Value) {
-        let Ok(phone) = serde_json::from_value::<PairedPhone>(data["phone"].clone()) else { return };
         let statuses: HashMap<String, PhoneStatus> = serde_json::from_value(data["statuses"].clone()).unwrap_or_default();
+        let Some(phone) = self.conn().phone(data["new"].as_str()).cloned() else { return };
         let old = self.conn().earlier_install(&phone, |pid| host.is_streaming_from(Some(pid)), |old| statuses.get(&old.id).copied());
-        let Some(old) = old else {
-            self.finish_pairing(host, phone, None);
-            return;
-        };
+        let Some(old) = old else { return };
         let name = old.name.clone();
         let issue = Issue {
             title: tr("Same phone?"),
@@ -2243,34 +2234,38 @@ impl ConnectionPlugin {
             kind: "info".into(), details: String::new(), tell_dismiss: true,
         };
         host.show_issue("same_phone", issue.clone());
-        self.same_phone = Some(SamePhone { phone, old, issue });
+        self.same_phone = Some(SamePhone { new: phone.id, old: old.id, issue });
     }
 
+    /// No (or no answer) leaves both phones in the list. Yes gives the new one the old one's place and settings.
     fn answer_same_phone(&mut self, host: &mut dyn Host, same: bool) {
-        let Some(pending) = self.same_phone.take() else { return };
-        host.clear_issue(Some("same_phone"), Some(&pending.issue));
-        let take_over = same.then(|| pending.old.id.clone());
-        self.finish_pairing(host, pending.phone, take_over);
+        let Some(SamePhone { new, old, issue }) = self.same_phone.take() else { return };
+        host.clear_issue(Some("same_phone"), Some(&issue));
+        if !same || !self.conn().take_over(&old, &new) {
+            return;
+        }
+        log::info!("A phone paired with a new id; moving its settings over");
+        self.clear_unreachable(host, &old);
+        host.move_device_settings(&old, &new);
+        if self.active_key.as_deref() == Some(old.as_str()) {
+            self.active_key = Some(new.clone()); // the panels hold its settings already, now the new id's
+        }
+        self.sync_presence();
+        let picked = self.conn().selected_id.clone();
+        if picked.as_deref() == Some(old.as_str()) {
+            self.select(host, Some(&new), true, false);
+        } else {
+            self.refresh_picker(host);
+        }
+        host.save_now();
     }
 
-    fn finish_pairing(&mut self, host: &mut dyn Host, phone: PairedPhone, take_over: Option<String>) {
+    fn finish_pairing(&mut self, host: &mut dyn Host, phone: PairedPhone) {
         let pid = phone.id.clone();
         self.forgot.ids.remove(&pid);
         self.forgot.checked.remove(&pid);
         self.clear_unreachable(host, &pid);
-        let paired = match take_over {
-            Some(old_id) => {
-                self.clear_unreachable(host, &old_id);
-                log::info!("{} paired with a new id; moving its settings over", phone.name);
-                host.move_device_settings(&old_id, &pid);
-                self.conn().take_over(&old_id, phone);
-                if self.active_key.as_deref() == Some(old_id.as_str()) {
-                    self.active_key = Some(pid.clone()); // the panels hold its settings already, now the new id's
-                }
-                connection::Paired { existing: false, reconnect: false }
-            }
-            None => self.conn().on_phone_paired(phone, |id| host.is_streaming_from(Some(id))),
-        };
+        let paired = self.conn().on_phone_paired(phone, |id| host.is_streaming_from(Some(id)));
         if let Some((_, serial)) = self.cable_paired.take().filter(|(id, _)| *id == pid) {
             self.cable_is_known(host, &pid, &serial);
         }
@@ -2390,6 +2385,9 @@ impl ConnectionPlugin {
         }
         host.forget_device_settings(pid);
         host.save_now();
+        if self.same_phone.as_ref().is_some_and(|s| s.new == pid || s.old == pid) {
+            self.answer_same_phone(host, false); // one of the two is gone, so there's nothing left to ask
+        }
     }
 
     /// A browser (or other source) being forgotten while picked: its settings go, so nothing is saved back under it.
@@ -5518,7 +5516,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reinstalled_phone_takes_the_old_ones_place_once_confirmed() {
+    fn a_reinstalled_phone_is_listed_at_once_and_takes_the_old_ones_place_once_confirmed() {
         let mut e = env();
         e.add("id-old", "Pixel");
         e.add("id-b", "Other");
@@ -5527,12 +5525,13 @@ mod tests {
         e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
         assert_eq!(e.count("show_issue same_phone"), 1);
         assert!(e.issue("same_phone").unwrap().text.starts_with("Is this Pixel again?"));
-        assert_eq!(e.ids(), ["id-old", "id-b"], "nothing moves until it's answered");
+        assert_eq!(e.ids(), ["id-old", "id-b", "id-new"], "saved before it's answered, with the old one still there");
+        assert!(e.called("save_now") && !e.called("move_device_settings"));
+        assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
         e.press("same_phone", 0);
         assert_eq!(e.ids(), ["id-new", "id-b"]); // in the old one's place
         assert_eq!(e.shared.phones()[0].token, "tok-new");
-        assert_eq!(e.count("move_device_settings"), 1);
-        assert!(e.called("move_device_settings id-old id-new"));
+        assert_eq!(e.count("move_device_settings id-old id-new"), 1);
         assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
         assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"]);
         std::thread::sleep(Duration::from_millis(50));
@@ -5540,39 +5539,64 @@ mod tests {
     }
 
     #[test]
-    fn saying_no_to_a_reinstalled_phone_adds_it_next_to_the_old_one() {
+    fn a_reinstalled_phone_stays_in_the_list_whatever_happens_to_the_question() {
+        let asked = || {
+            let mut e = env();
+            e.add("id-old", "Pixel");
+            e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
+            assert!(e.issue("same_phone").is_some());
+            e
+        };
+        let mut no = asked();
+        no.press("same_phone", 1);
+        assert_eq!(no.ids(), ["id-old", "id-new"]);
+        assert!(!no.called("move_device_settings"));
+
+        let mut closed = asked();
+        closed.plugin.shutdown(&mut closed.host);
+        assert_eq!(closed.ids(), ["id-old", "id-new"]);
+
+        // Removing either one ends the question, and a Yes that was on its way does nothing
+        for (removed, left) in [("id-old", "id-new"), ("id-new", "id-old")] {
+            let mut e = asked();
+            e.plugin.forget_phone(&mut e.host, removed);
+            assert!(e.issue("same_phone").is_none());
+            e.plugin.on_issue_action(&mut e.host, "same_phone", "same_phone:yes");
+            assert_eq!(e.ids(), [left]);
+            assert!(!e.called("move_device_settings"));
+        }
+
+        // Another phone with that name before the answer: the question is about that one now, and the first stays too
+        let mut e = asked();
+        e.pair(repaired("id-third", "Pixel", "tok-3", "10.0.0.8"));
+        e.press("same_phone", 0);
+        assert_eq!(e.ids(), ["id-third", "id-new"]);
+    }
+
+    #[test]
+    fn a_reinstalled_phone_keeps_the_pick_when_the_old_entry_was_picked_again() {
         let mut e = env();
         e.add("id-old", "Pixel");
         e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        assert!(e.called("show_issue same_phone Same phone?"));
-        e.press("same_phone", 1);
-        assert_eq!(e.ids(), ["id-old", "id-new"]);
-        assert!(!e.called("move_device_settings"));
+        e.ui("header", "picked", vec![json!(0)]);
+        assert_eq!(e.shared.picked_source().as_deref(), Some("id-old"));
+        e.host.calls.clear();
+        e.press("same_phone", 0);
+        assert_eq!(e.ids(), ["id-new"]);
+        assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
+        assert_eq!(e.switches(), Vec::<&str>::new()); // the panels hold its settings already
     }
 
     #[test]
     fn a_second_phone_with_the_same_name_that_still_answers_is_not_asked_about() {
         let mut e = env();
         e.add("id-old", "Pixel");
-        e.resolve(ready(wifi()));
+        e.resolve(ready(wifi())); // its last check is enough
+        e.link.checks.lock().unwrap().clear();
         e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
         assert!(!e.called("show_issue same_phone"));
         assert_eq!(e.ids(), ["id-old", "id-new"]);
-    }
-
-    #[test]
-    fn a_reinstalled_phone_that_was_picked_keeps_the_settings_on_screen() {
-        let mut e = env();
-        e.add("id-old", "Pixel");
-        e.resolve(Resolution::new(PhoneStatus::Unreachable)); // its last check
-        e.host.calls.clear();
-        e.link.checks.lock().unwrap().clear();
-        e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        e.press("same_phone", 0);
-        assert!(!e.link.checks.lock().unwrap().iter().any(|id| id == "id-old")); // the last check was enough
-        assert_eq!(e.ids(), ["id-new"]);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
-        assert_eq!(e.switches(), Vec::<&str>::new()); // the panels hold its settings already
+        assert!(!e.link.checks.lock().unwrap().iter().any(|id| id == "id-old"));
     }
 
     #[test]

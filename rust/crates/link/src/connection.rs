@@ -811,33 +811,27 @@ impl Connection {
     }
 
     /// A listed phone with phone's name that no longer answers as itself: maybe the same phone after Telescope was
-    /// reinstalled or its data cleared, which gives it a new id. check resolves one over Automatic.
+    /// reinstalled or its data cleared, which gives it a new id. status is what each one's last check over Automatic said.
     pub fn earlier_install(&self, phone: &PairedPhone, streaming_from: impl Fn(&str) -> bool,
-                           check: impl Fn(&PairedPhone) -> Option<PhoneStatus>) -> Option<PairedPhone> {
-        for old in &self.phones {
-            if old.id == phone.id || old.name != phone.name || streaming_from(&old.id) {
-                continue;
-            }
-            let status = match &self.resolution {
-                Some(res) if Some(old.id.as_str()) == self.selected_id.as_deref() => Some(res.status),
-                _ => check(old),
-            };
-            if matches!(status, Some(PhoneStatus::NotPaired | PhoneStatus::Unreachable | PhoneStatus::UsbNeedsAttention)) {
-                return Some(old.clone());
-            }
-        }
-        None
+                           status: impl Fn(&PairedPhone) -> Option<PhoneStatus>) -> Option<PairedPhone> {
+        self.phones.iter().filter(|old| old.id != phone.id && old.name == phone.name && !streaming_from(&old.id))
+            .find(|old| matches!(status(old), Some(PhoneStatus::NotPaired | PhoneStatus::Unreachable | PhoneStatus::UsbNeedsAttention)))
+            .cloned()
     }
 
-    /// phone is old again with a new id: it takes old's place (the host moves the settings).
-    pub fn take_over(&mut self, old_id: &str, phone: PairedPhone) {
+    /// The listed phone new_id is old_id again: it takes old's place (the host moves the settings). False, with nothing changed, when either is gone.
+    pub fn take_over(&mut self, old_id: &str, new_id: &str) -> bool {
+        let Some(new) = self.phone(Some(new_id)).filter(|_| old_id != new_id && self.phone(Some(old_id)).is_some()).cloned() else { return false };
+        self.phones.retain(|p| p.id != new_id);
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
-            *slot = phone;
+            *slot = new;
         }
         self.usb_serials.remove(old_id);
+        self.hidden_sources.retain(|h| h != old_id);
         self.hide_names();
         self.release_stream(Some(old_id), false);
         self.paths.remove(old_id);
+        true
     }
 
     /// This saved phone answered on a USB port with this serial number; true when that's news to save. A serial number belongs to
@@ -2340,11 +2334,13 @@ mod tests {
     fn a_reinstalled_phone_is_found_by_name_while_the_old_one_doesnt_answer() {
         let (mut c, _) = model();
         add(&mut c, "id-a");
-        c.apply_resolution(Resolution::new(PhoneStatus::NotPaired));
         let new = phone("id-new", "Pixel", &[]);
-        assert_eq!(c.earlier_install(&new, |_| false, |_| None).map(|p| p.id), Some("id-a".into()));
-        c.take_over("id-a", new.clone());
+        c.on_phone_paired(new.clone(), |_| false);
+        assert_eq!(c.earlier_install(&new, |_| false, |_| Some(PhoneStatus::NotPaired)).map(|p| p.id), Some("id-a".into()));
+        assert!(c.take_over("id-a", "id-new"));
         assert_eq!(c.phones, [new]);
+        assert!(!c.take_over("id-a", "id-new"), "the old one is gone already");
+        assert_eq!(c.phones.len(), 1);
     }
 
     #[test]
