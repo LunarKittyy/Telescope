@@ -413,8 +413,14 @@ fn covered(window: &slint::Window) -> bool {
     covered
 }
 
+/// On Linux only KDE's window manager says it (kwin.rs), about all of the windows at once.
+#[cfg(target_os = "linux")]
+fn covered(_window: &slint::Window) -> bool {
+    crate::kwin::unseen()
+}
+
 /// Other systems don't say, or say it through minimising.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn covered(_window: &slint::Window) -> bool {
     false
 }
@@ -2423,6 +2429,8 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.
     window.start_housekeeping();
+    #[cfg(target_os = "linux")]
+    crate::kwin::watch();
     if opts.autostart {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_millis(100), move || {
