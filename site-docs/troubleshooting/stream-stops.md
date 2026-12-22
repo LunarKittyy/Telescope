@@ -49,7 +49,7 @@ A reinstall (or **Clear data**) gives the phone a new identity. Click **Add a so
 
 ## "Pairing required" {#pairing-required}
 
-This computer was removed on the phone. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. Pair again. The phone's settings are still on the computer.
+This computer was removed on the phone. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. Pair again. With Telescope open on the phone and both on the same Wi-Fi it's listed at the top under **Found on your network**, where **Add** does it without the QR code. The phone's settings are still on the computer.
 
 {% <pictures> %}
 {{ <picture src="steps/pairing-required.webp" alt="The Connection card saying Pairing required, with the plus button outlined" /> }}

@@ -64,6 +64,7 @@ const P_UPDATED: &str = "updated";
 const P_USB_STATE: &str = "usb_state";
 const P_USB_FORWARD: &str = "usb_forward";
 const P_EARLIER: &str = "earlier";
+const P_NET_LOOK: &str = "net_look";
 const P_ADB: &str = "adb";
 const P_ADB_PROGRESS: &str = "adb_progress";
 const P_VCAM: &str = "vcam";
@@ -101,6 +102,15 @@ enum UsbRow {
     Pairing,
     /// It was paired while plugged in and then removed: it waits for the cable to come out.
     Removed,
+}
+
+/// Saved phones announcing themselves on the network that no longer know this computer.
+#[derive(Default)]
+struct Forgot {
+    ids: HashSet<String>,
+    /// When each saved phone was last asked.
+    checked: HashMap<String, Instant>,
+    asking: bool,
 }
 
 /// Phones on a cable that aren't paired yet, and pairing them as soon as their app is in front.
@@ -264,8 +274,9 @@ pub struct ConnectionPlugin {
     vcam_source: Option<String>,
     /// The file dialog asking for an adb the person has already.
     adb_asked: Option<RequestId>,
-    /// Phones announcing themselves on the network that aren't paired here.
+    /// Phones announcing themselves on the network that aren't paired here, or no longer know this computer.
     found_phones: Vec<FoundPhone>,
+    forgot: Forgot,
     /// Add on a found phone: where it stands, and the request the phone took (with the try it belongs to).
     net_flow: Option<net_pair::Flow>,
     /// Each try's request on the phone, so a late one can still be taken back with its own handle.
@@ -298,7 +309,7 @@ impl ConnectionPlugin {
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
-            found_phones: Vec::new(), net_flow: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
+            found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
             cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None,
             firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
         }
@@ -904,10 +915,11 @@ impl ConnectionPlugin {
 
     /// What announces itself on the network, and what is on a cable, as the Sources tab lists them.
     fn look(&mut self, host: &mut dyn Host) {
+        let announced = self.link.found_phones();
+        self.ask_saved_phones(&announced);
         let found: Vec<FoundPhone> = {
-            let announced = self.link.found_phones();
             let c = self.conn();
-            announced.into_iter().filter(|f| c.phone(Some(&f.id)).is_none()).collect()
+            announced.into_iter().filter(|f| c.phone(Some(&f.id)).is_none() || self.forgot.ids.contains(&f.id)).collect()
         };
         if found != self.found_phones {
             self.found_phones = found;
@@ -1081,6 +1093,48 @@ impl ConnectionPlugin {
             std::thread::spawn(move || {
                 offer.offer_to(&serial, crate::adb::pair_broadcast_package());
             });
+        }
+    }
+
+    /// Asks announcing saved phones now and then whether they still know this computer. One that doesn't is listed as found again.
+    fn ask_saved_phones(&mut self, announced: &[FoundPhone]) {
+        if self.forgot.asking {
+            return;
+        }
+        let due: Vec<PairedPhone> = {
+            let c = self.conn();
+            announced.iter().filter_map(|f| c.phone(Some(&f.id)))
+                .filter(|p| self.forgot.checked.get(&p.id).is_none_or(|t| t.elapsed().as_secs_f64() >= STALE_CHECK_S))
+                .cloned().collect()
+        };
+        if due.is_empty() {
+            return;
+        }
+        self.forgot.asking = true;
+        let link = self.link.clone();
+        self.spawn(P_NET_LOOK, move || {
+            json!(due.iter().map(|p| json!({"id": p.id, "token": p.token, "forgotten": link.network_unpaired(p)})).collect::<Vec<_>>())
+        });
+    }
+
+    fn on_net_look(&mut self, data: &Value) {
+        self.forgot.asking = false;
+        for row in data.as_array().into_iter().flatten() {
+            let id = row["id"].as_str().unwrap_or_default().to_string();
+            // Paired again or removed while it was being asked: the answer was about the old pairing
+            if !self.conn().phone(Some(&id)).is_some_and(|p| row["token"].as_str() == Some(p.token.as_str())) {
+                continue;
+            }
+            self.forgot.checked.insert(id.clone(), Instant::now());
+            match row["forgotten"].as_bool() {
+                Some(true) => {
+                    self.forgot.ids.insert(id);
+                }
+                Some(false) => {
+                    self.forgot.ids.remove(&id);
+                }
+                None => {}
+            }
         }
     }
 
@@ -2164,6 +2218,8 @@ impl ConnectionPlugin {
 
     fn finish_pairing(&mut self, host: &mut dyn Host, phone: PairedPhone, take_over: Option<String>) {
         let pid = phone.id.clone();
+        self.forgot.ids.remove(&pid);
+        self.forgot.checked.remove(&pid);
         self.clear_unreachable(host, &pid);
         let paired = match take_over {
             Some(old_id) => {
@@ -2396,6 +2452,7 @@ impl ConnectionPlugin {
             P_USB_FORWARD => self.on_usb_forward(host, data),
             P_USB_STATE => self.on_usb_state(host, data),
             P_EARLIER => self.on_earlier(host, data),
+            P_NET_LOOK => self.on_net_look(data),
             P_ADB => self.on_adb(host, data),
             P_ADB_PROGRESS => {
                 if let Some(add) = self.add.as_mut() {
@@ -3391,6 +3448,9 @@ mod tests {
         }
         fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
             self.forgotten.lock().unwrap().contains(&phone.id)
+        }
+        fn network_unpaired(&self, phone: &PairedPhone) -> Option<bool> {
+            Some(self.forgotten.lock().unwrap().contains(&phone.id))
         }
         fn pair_over_usb(&self, _cid: &str, _name: &str, hello: &UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
             let offer = Arc::new(FakeOffer::default());
@@ -4879,6 +4939,45 @@ mod tests {
         assert!(e.ids().contains(&"px".to_string()));
         assert_eq!(e.props("sources")["found"], json!([]));
         assert!(!pairing.cancelled.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_saved_phone_that_forgot_this_computer_is_found_again_and_paired_with_a_click() {
+        let mut e = env();
+        e.add("px", "Desk phone");
+        *e.link.found.lock().unwrap() = vec![found_pixel()];
+        e.link.forgotten.lock().unwrap().push("px".into());
+        let pairing = Arc::new(FakePairing::default());
+        *e.link.pairing.lock().unwrap() = Some(pairing.clone());
+        look(&mut e);
+        look(&mut e);
+        assert_eq!(e.props("sources")["found"][0]["add-label"], "Add Pixel 8");
+        assert_eq!(e.plugin.conn().phone(Some("px")).unwrap().token, "tok", "nothing pairs without a click");
+        assert!(!pairing.confirmed.load(std::sync::atomic::Ordering::SeqCst));
+
+        e.ui("sources", "add-found", vec![json!("phone-found:px")]);
+        e.settle();
+        e.ui("sources", "add-confirm", vec![]);
+        e.link.forgotten.lock().unwrap().clear();
+        let paired = PairedPhone { token: "new".into(), ..phone("px", "Pixel 8") };
+        pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
+        std::thread::sleep(Duration::from_millis(200));
+        e.settle();
+        let saved = e.plugin.conn().phone(Some("px")).unwrap().clone();
+        assert_eq!((saved.token.as_str(), saved.name.as_str()), ("new", "Desk phone"), "the entry is replaced and keeps its name");
+        assert_eq!(e.ids(), ["px"]);
+        look(&mut e);
+        assert_eq!(e.props("sources")["found"], json!([]));
+    }
+
+    #[test]
+    fn a_saved_phone_that_still_knows_this_computer_is_not_found() {
+        let mut e = env();
+        e.add("px", "Pixel 8");
+        *e.link.found.lock().unwrap() = vec![found_pixel()];
+        look(&mut e);
+        look(&mut e);
+        assert_eq!(e.props("sources")["found"], json!([]));
     }
 
     #[test]
