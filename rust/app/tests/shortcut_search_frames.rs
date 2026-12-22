@@ -1,5 +1,5 @@
 // Typing in the shortcut editor's search: no frame may show the dialog in a state it settles out of a moment later.
-mod rig;
+use crate::rig;
 
 use rig::Rig;
 use serde_json::json;

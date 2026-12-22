@@ -2,7 +2,7 @@
 // of springs (each retarget starting from where the last left the value, with its speed) and never jump, stall or restart. The owner's
 // words: the smoothness must hold up infinitely. The reference is the spring Slint solves (natural frequency 2 pi / period, damping
 // ratio 1 - bounce) stepped here on its own, with the same retargets at the same frames.
-mod motion_film;
+use crate::motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;

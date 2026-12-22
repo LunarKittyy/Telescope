@@ -283,6 +283,14 @@ pub fn english(shown: &str) -> String {
     guard.as_ref().and_then(|c| c.english(shown)).unwrap_or(shown).to_string()
 }
 
+/// Every English text a shown one can come from, with its {fields} put back in: "Protokoll: SRT" is "Protocol: SRT". The text itself when
+/// it isn't a translation. For finding controls by a name that doesn't change with the language.
+pub fn english_texts(shown: &str) -> Vec<String> {
+    let guard = CATALOG.read().unwrap_or_else(|e| e.into_inner());
+    let found = guard.as_ref().map(|c| c.english_texts(shown)).unwrap_or_default();
+    if found.is_empty() { vec![shown.to_string()] } else { found }
+}
+
 /// ["A", "B", "C"] as "A, B and C" in the current language.
 pub fn and_list(words: &[String]) -> String {
     match words {

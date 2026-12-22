@@ -70,6 +70,25 @@ fn every_crate_is_in_the_architecture_table() {
     assert!(missing.is_empty(), "ARCHITECTURE.md's table of crates has no row for {missing:?}");
 }
 
+/// A crate whose tests/all.rs builds its test files into one program: a file it doesn't list would never run.
+#[test]
+fn every_test_file_is_in_its_crates_one_test_program() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let crates = std::fs::read_dir(root.join("crates")).unwrap().flatten().map(|e| e.path()).chain([root.join("app")]);
+    let mut left_out = Vec::new();
+    for tests in crates.map(|c| c.join("tests")).filter(|t| t.join("all.rs").exists()) {
+        let all = std::fs::read_to_string(tests.join("all.rs")).unwrap();
+        let manifest = std::fs::read_to_string(tests.join("../Cargo.toml")).unwrap();
+        for file in std::fs::read_dir(&tests).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "rs")) {
+            let name = file.file_stem().unwrap().to_string_lossy();
+            if name != "all" && !all.lines().any(|l| l == format!("mod {name};")) && !manifest.contains(&format!("[[test]]\nname = \"{name}\"")) {
+                left_out.push(file.clone());
+            }
+        }
+    }
+    assert!(left_out.is_empty(), "add a `mod` line to tests/all.rs for {left_out:?}, or they never run");
+}
+
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────
 
 fn rust_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {

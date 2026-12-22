@@ -1,6 +1,6 @@
 //! The held bubbles on the Auto framing, Notes and Background cards, with their real plugins behind them in an offscreen window: which
 //! slider gets a bubble when, that what a bubble needs runs only while it is up, and that holding a slider changes the same settings
-//! it always did. SHOTS=dir cargo test --test peek_cards shots draws each card with its bubbles by eye.
+//! it always did. SHOTS=dir cargo test --test all peek_cards::shots draws each card with its bubbles by eye.
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::{json, Map, Value as Json};
@@ -454,7 +454,7 @@ fn holding_a_slider_changes_the_same_settings_as_ever() {
     assert_eq!(n.plugin.get_config(), expected);
 }
 
-/// Pictures of each card with its bubbles, in both looks: SHOTS=dir cargo test --test peek_cards shots
+/// Pictures of each card with its bubbles, in both looks: SHOTS=dir cargo test --test all peek_cards::shots
 #[test]
 fn shots() {
     let Ok(dir) = std::env::var("SHOTS") else { return };
@@ -484,7 +484,7 @@ fn shots() {
     }
 }
 
-/// The Room to move bubble at 0, 2 and 5: SHOTS=dir cargo test --test peek_cards room_shots
+/// The Room to move bubble at 0, 2 and 5: SHOTS=dir cargo test --test all peek_cards::room_shots
 #[test]
 fn room_shots() {
     let Ok(dir) = std::env::var("SHOTS") else { return };
@@ -629,7 +629,7 @@ fn old_chase(speed: i64, frames: usize, every: f64) -> Vec<offscreen::Picture> {
 }
 
 /// The Speed bubble drawn every twelfth of a second for a second after it opens, at two speeds, to see the follow by eye, with the old one
-/// (twelve frames across three seconds, as nothing moves in the first two) beside it: SHOTS=dir cargo test --test peek_cards speed_film
+/// (twelve frames across three seconds, as nothing moves in the first two) beside it: SHOTS=dir cargo test --test all peek_cards::speed_film
 #[test]
 fn speed_film() {
     let Ok(dir) = std::env::var("SHOTS") else { return };
@@ -668,7 +668,7 @@ fn speed_film() {
 }
 
 /// The Framing bubble held along the slider, from the tightest to the widest, each alone and all in one strip, at twice the size:
-/// SHOTS=dir cargo test --test peek_cards framing_levels
+/// SHOTS=dir cargo test --test all peek_cards::framing_levels
 #[test]
 fn framing_levels() {
     let Ok(dir) = std::env::var("SHOTS") else { return };

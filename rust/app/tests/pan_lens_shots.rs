@@ -1,4 +1,4 @@
-// Pictures of the pan map with lens outlines, cropped to the map at 3x: PAN_LENS_SHOTS=dir cargo nextest run -p telescope-app --test pan_lens_shots
+// Pictures of the pan map with lens outlines, cropped to the map at 3x: PAN_LENS_SHOTS=dir cargo nextest run -p telescope-app pan_lens_shots::
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::platform::{PointerEventButton, WindowEvent};
