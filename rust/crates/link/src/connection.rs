@@ -1228,14 +1228,14 @@ fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&s
         pace.sleep(if fast { START_FAST_POLL_INTERVAL } else { START_POLL_INTERVAL });
         let ping = client.ping();
         elapsed = pace.now() - wait_start;
+        if let Some(other) = &ping.streaming_for {
+            return Err(busy_other_reason(Some(other))); // another computer's start got there first, streaming already or not
+        }
         if ping.streaming {
             return Ok(());
         }
         if ping.status == PingStatus::NotPaired {
             return Err(tr("Lost contact with the phone while its camera was starting."));
-        }
-        if let Some(other) = &ping.streaming_for {
-            return Err(busy_other_reason(Some(other))); // another computer's start got there first
         }
         let seconds = format!("{elapsed:.0}");
         if ping.status != PingStatus::Paired {
@@ -2280,8 +2280,11 @@ mod tests {
 
     #[test]
     fn ensure_streaming_stops_waiting_when_another_computer_s_start_won() {
-        let s = Script::new(vec![ping(false, false), Ping { streaming_for: Some("Office PC".into()), ..ping(false, true) }]);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"));
+        // Its camera is still opening, or streams already by the first answer that came through
+        for theirs in [ping(false, true), ping(true, false)] {
+            let s = Script::new(vec![ping(false, false), Ping { streaming_for: Some("Office PC".into()), ..theirs }]);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"));
+        }
     }
 
     #[test]
