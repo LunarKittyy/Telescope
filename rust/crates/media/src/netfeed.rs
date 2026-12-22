@@ -295,8 +295,9 @@ const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
 /// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
 /// so one silent connection can't keep the real sender out.
 unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
-    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
-    if let Some(taken) = port_taken(connection) {
+    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever.
+    // Not for TCP on Linux: FFmpeg finds a taken port itself there, and a program started meanwhile holds a copy of the check's own listener for a moment
+    if let Some(taken) = (!cfg!(target_os = "linux") || !connection.tcp).then(|| port_taken(connection)).flatten() {
         return Err(taken);
     }
     let mut told = false;
