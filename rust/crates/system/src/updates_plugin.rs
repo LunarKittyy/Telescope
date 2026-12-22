@@ -60,6 +60,10 @@ pub trait Backend: Send + Sync {
     fn asset<'m>(&self, manifest: &'m Manifest) -> Option<&'m Asset> {
         updates::platform_asset_on(manifest, self.windows())
     }
+    /// There's no archive for this system yet, so it neither looks for updates nor installs one (a Mac).
+    fn no_updates_yet(&self) -> bool {
+        false
+    }
     /// Whether checks and installs run on a thread of their own (tests run them straight away).
     fn threaded(&self) -> bool {
         true
@@ -187,7 +191,15 @@ impl Backend for RealBackend {
         self.download_and(manifest, asset, progress, cancelled, streaming, |archive, build| updates::install(archive, &self.directory, build))
     }
 
+    fn no_updates_yet(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+
     fn asset<'m>(&self, manifest: &'m Manifest) -> Option<&'m Asset> {
+        // A Linux build offered to a Mac would go into the app bundle and break it
+        if self.no_updates_yet() {
+            return None;
+        }
         if telescope_core::system::appimage().is_some() { updates::appimage_asset(manifest) } else { updates::platform_asset_on(manifest, self.windows()) }
     }
 
@@ -418,6 +430,9 @@ impl UpdatesPlugin {
             Phase::RestartPending => return (tr("Updated. Telescope restarts when you stop streaming."), "status_ok"),
             Phase::Idle => {}
         }
+        if self.backend.no_updates_yet() {
+            return (tr("There are no Mac updates yet. Get new versions from the Telescope website."), "status_dim");
+        }
         if self.checking {
             return (tr("Checking…"), "status_dim");
         }
@@ -556,6 +571,10 @@ impl UpdatesPlugin {
 
     pub fn check(&mut self, host: &mut dyn Host, manual: bool) {
         if self.busy() {
+            return;
+        }
+        if self.backend.no_updates_yet() {
+            self.refresh(host);
             return;
         }
         self.check_id += 1;
@@ -917,6 +936,8 @@ mod tests {
         /// This copy's folder, where a rolled-back build leaves its marker.
         directory: PathBuf,
         windows: AtomicBool,
+        /// A system with no updater yet (a Mac).
+        no_updates: AtomicBool,
         unzipped: AtomicBool,
         driver_here: AtomicBool,
         driver_asked: Mutex<u32>,
@@ -969,6 +990,9 @@ mod tests {
         }
         fn windows(&self) -> bool {
             self.windows.load(Ordering::SeqCst)
+        }
+        fn no_updates_yet(&self) -> bool {
+            self.no_updates.load(Ordering::SeqCst)
         }
         fn relaunch(&self, argv: &[String]) -> io::Result<()> {
             if self.relaunch_fails.load(Ordering::SeqCst) {
@@ -1101,6 +1125,16 @@ mod tests {
         assert_eq!(fake.channels.lock().unwrap().len(), 2);
         assert!(button_shown(&host));
         assert!(host.is_scheduled("tick"));
+    }
+
+    #[test]
+    fn a_mac_says_there_are_no_updates_yet_and_asks_nothing() {
+        let (mut plugin, mut host, fake) = env();
+        fake.no_updates.store(true, Ordering::SeqCst);
+        plugin.check(&mut host, true);
+        assert_eq!(plugin.status_text(&host), ("There are no Mac updates yet. Get new versions from the Telescope website.".into(), "status_dim"));
+        assert!(fake.channels.lock().unwrap().is_empty());
+        assert!(!button_shown(&host));
     }
 
     #[test]
@@ -1616,8 +1650,8 @@ mod tests {
         // The nightly was replaced before its download: the file served at the old address is the new build's
         let served = vec![(stale.url.clone(), body.clone()), (fresh.url.clone(), body), (updates::manifest_url("nightly"), release_json(&latest))];
         let (mut plugin, mut host, backend, root) = real_env("zip-route", false, served);
-        if cfg!(windows) {
-            return; // the archive here is the Linux one
+        if cfg!(windows) || cfg!(target_os = "macos") {
+            return; // the archive here is the Linux one, and a Mac installs no updates yet
         }
         plugin.available = Some(old);
         plugin.update_now(&mut host);

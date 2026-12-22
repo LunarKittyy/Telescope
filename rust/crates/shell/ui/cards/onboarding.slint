@@ -18,8 +18,10 @@ export struct Step {
     tip: string,
     // A command that fixes a stuck step, to copy into a terminal ("" for none)
     command: string,
-    // A quiet link under the QR code to another way through ("" for none)
+    // A quiet link under the QR code to another way through, or under a stuck step to its help page ("" for none)
     link: string,
+    // Where a stuck step's link goes ("" for the QR code's link, which the card handles)
+    url: string,
 }
 
 component StepRow inherits HorizontalLayout {
@@ -35,6 +37,7 @@ component StepRow inherits HorizontalLayout {
     callback clicked;
     callback copy(string);
     callback link-clicked;
+    callback opened(string);
     // How much more room Qt's size hints want for its text than it needs at this width
     out property <length> hint-gap: max(0px, step.title-lines * Theme.u(8) - title.preferred-height) + max(0px, step.text-lines * Theme.u(8) - body.preferred-height);
     // The number, the title and the button sit on one line, a button's height
@@ -121,6 +124,11 @@ component StepRow inherits HorizontalLayout {
                 copy(text) => { root.copy(text); }
             }
         }
+        if step.kind == "status_warn" && step.link != "" && step.url != "": HorizontalLayout {
+            padding-top: Theme.u(2);
+            alignment: start;
+            LinkText { text: step.link; url: step.url; font-size: Theme.body; wraps: true; opened(u) => { root.opened(u); } }
+        }
         // Room for the code's quiet zone above and under it: in Light it has no edge of its own
         if qr-shown: HorizontalLayout {
             padding-top: Theme.u(4);
@@ -133,7 +141,7 @@ component StepRow inherits HorizontalLayout {
                 flush: true;
             }
         }
-        if qr-shown && step.link != "": HorizontalLayout {
+        if qr-shown && step.link != "" && step.url == "": HorizontalLayout {
             padding-top: Theme.u(4);
             alignment: start;
             LinkText { text: step.link; font-size: Theme.body; wraps: true; opened => { root.link-clicked(); } }
@@ -152,7 +160,8 @@ export component OnboardingCard inherits Card {
     callback step-clicked(int);
     callback close;
     callback copy(string);
-    callback browser-camera;
+    callback iphone;
+    callback open-url(string);
     // What its wrapped text's size hints add to the card's: a column with a stage card grows by it (doc.rs)
     out property <length> hint-extra: s0.hint-gap + s1.hint-gap + s2.hint-gap + s3.hint-gap + s4.hint-gap;
     property <length> button-column: max(s0.button-wants, s1.button-wants, s2.button-wants, s3.button-wants, s4.button-wants);
@@ -175,6 +184,7 @@ export component OnboardingCard inherits Card {
             button-column: root.button-column;
             clicked => { root.step-clicked(0); }
             copy(text) => { root.copy(text); }
+            opened(u) => { root.open-url(u); }
         }
         s1 := StepRow {
             number: 2;
@@ -184,7 +194,7 @@ export component OnboardingCard inherits Card {
             qr-size: root.qr-size;
             button-column: root.button-column;
             clicked => { root.step-clicked(1); }
-            link-clicked => { root.browser-camera(); }
+            link-clicked => { root.iphone(); }
         }
         s2 := StepRow {
             number: 3;

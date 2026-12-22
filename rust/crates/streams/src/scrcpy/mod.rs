@@ -24,12 +24,12 @@ use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 use telescope_core::adb::{wireless, Device};
 use telescope_core::audio::{AudioFeed, SourceAudio};
-use telescope_core::event::Event;
+use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -39,6 +39,13 @@ const P_DEVICES: &str = "devices";
 const P_CHANGED: &str = "changed";
 const P_CHOSEN: &str = "chosen";
 const P_NO_ADB: &str = "no_adb";
+const P_PAIRED: &str = "paired";
+const P_STAGE: &str = "pair_stage";
+/// The Add a source step that pairs a phone for Wireless debugging.
+pub const PAIR_KIND: &str = "scrcpy-pair";
+/// How long after pairing the phone may take to show its Wireless debugging address.
+const ADVERT_TRIES: u32 = 8;
+const GET_ADB: &str = "get_adb";
 /// How often the phones adb sees are listed while this source is picked or streaming.
 const SCAN_MS: u64 = 2000;
 const DEFAULT_FPS: u32 = 30;
@@ -103,8 +110,18 @@ struct Plan {
     fps: u32,
 }
 
-/// The sizes worth offering: what H.264 encoders take, without the thumbnails.
+/// The sizes people know, 16:9 and 4:3. A phone lists dozens of others.
+const COMMON_SIZES: [(u32, u32); 9] = [(3840, 2160), (2560, 1920), (2560, 1440), (1920, 1440), (1920, 1080), (1600, 1200), (1280, 960), (1280, 720), (640, 480)];
+
+/// The sizes the card lists: the common ones this camera has, or all that work when it has hardly any of those.
 fn offered_sizes(camera: &Camera) -> Vec<(u32, u32)> {
+    let all = usable_sizes(camera);
+    let common: Vec<_> = all.iter().copied().filter(|s| COMMON_SIZES.contains(s)).collect();
+    if common.len() < 2 { all } else { common }
+}
+
+/// What H.264 encoders take, without the thumbnails.
+fn usable_sizes(camera: &Camera) -> Vec<(u32, u32)> {
     let mut sizes: Vec<(u32, u32)> = camera.sizes.iter().copied().filter(|&(w, h)| (640..=3840).contains(&w) && h <= 2160).collect();
     sizes.sort_by_key(|&(w, h)| std::cmp::Reverse((u64::from(w) * u64::from(h), w)));
     sizes.dedup();
@@ -135,7 +152,7 @@ fn plan(picked: &Picked, cameras: &[Camera]) -> Plan {
         let facing = if wanted == "front" { Facing::Front } else { Facing::Back };
         return Plan { camera: None, facing, size: picked.size.unwrap_or(DEFAULT_SIZE), fps: picked.fps.unwrap_or(DEFAULT_FPS) };
     };
-    let sizes = offered_sizes(camera);
+    let sizes = usable_sizes(camera);
     let size = picked.size.filter(|s| sizes.contains(s)).unwrap_or_else(|| auto_size(&sizes));
     let wanted_fps = picked.fps.unwrap_or(DEFAULT_FPS);
     let fps = if camera.fps.is_empty() || camera.fps.contains(&wanted_fps) {
@@ -329,6 +346,8 @@ struct Shared {
     listing: AtomicBool,
     /// Held while a phone is asked for its cameras.
     asking: Mutex<()>,
+    /// Set while a pairing runs, so a second press waits.
+    pairing: AtomicBool,
     /// Held while a microphone's server starts, with why the last one didn't ("" after one that did).
     mic: Mutex<String>,
 }
@@ -342,6 +361,49 @@ impl Shared {
         if let Some(poster) = self.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             poster.post(token, Value::Null);
         }
+    }
+
+    /// Posts to the plugin if it still listens.
+    fn tell(&self, token: &str, data: Value) {
+        if let Some(poster) = self.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            poster.post(token, data);
+        }
+    }
+
+    /// Pairs with the phone's pairing address and connects to its Wireless debugging address, whose port is another one.
+    fn pair_and_connect(&self, address: &str, code: &str, open: &OpenStop) -> Result<(), String> {
+        if (self.adb.find)().is_none() {
+            return Err(tr("Telescope can't find adb. Close this and use Get adb from the card."));
+        }
+        let said = self.adb.pair(address, code, open)?;
+        let name = match protocol::parse_pair(&said) {
+            protocol::Pairing::Paired(name) => name,
+            protocol::Pairing::WrongCode => return Err(tr("Wrong code or the pairing window closed on the phone. Open it again and enter the new code.")),
+            protocol::Pairing::Failed(why) => {
+                telescope_core::diagnostics::events().add("INFO", &format!("scrcpy: adb pair failed: {why}"));
+                return Err(tr("adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."));
+            }
+        };
+        // The phone takes a moment to advertise once paired
+        self.tell(P_STAGE, json!({"text": tr("Connecting…")}));
+        let mut seen = false;
+        for _ in 0..ADVERT_TRIES {
+            if open.stopped() {
+                return Ok(());
+            }
+            if let Some(target) = self.adb.services(open).ok().and_then(|out| protocol::connect_target(&out, address, name.as_deref())) {
+                seen = true;
+                if self.adb.connect(&target, open).is_ok_and(|out| protocol::connected(&out)) {
+                    return Ok(());
+                }
+            }
+            std::thread::sleep(Duration::from_millis(750));
+        }
+        Err(if seen {
+            tr("Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again.")
+        } else {
+            tr("Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again.")
+        })
     }
 
     /// Asks adb for its phones and follows the picked one if it has another address now.
@@ -529,7 +591,8 @@ impl StreamSource for ScrcpySource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("phone", tr("Android phone"))
+        // Added from Add a source, as the Browser camera is: with no phone and no adb it would only be in the way
+        SourceAbout { icon: "phone".into(), description: tr("Android phone"), added: true }
     }
 
     fn url(&self) -> String {
@@ -597,8 +660,30 @@ pub struct ScrcpyPlugin {
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), mic: Mutex::default() };
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default() };
         ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
+    }
+
+    /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
+    fn pair(&self, typed: &str) -> Result<bool, String> {
+        let (address, code) = protocol::pair_input(typed)?;
+        if self.shared.pairing.swap(true, Ordering::SeqCst) {
+            return Ok(false);
+        }
+        let (shared, quit) = (self.shared.clone(), self.background.clone());
+        std::thread::spawn(move || {
+            let result = shared.pair_and_connect(&address, &code, &quit);
+            shared.pairing.store(false, Ordering::SeqCst);
+            if quit.stopped() {
+                return;
+            }
+            let (ok, text) = match result {
+                Ok(()) => (true, String::new()),
+                Err(text) => (false, text),
+            };
+            shared.tell(P_PAIRED, json!({"ok": ok, "text": text}));
+        });
+        Ok(true)
     }
 
     /// The phone's mic, for the Microphone plugin.
@@ -726,7 +811,7 @@ impl ScrcpyPlugin {
         let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
         let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
         let (kind, text, hint) = if !found {
-            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
+            ("status_warn", tr("adb not found"), no_adb_text(GETS_ADB))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
         } else if status != Some("device") && state.device.as_deref().is_some_and(wireless) {
@@ -788,6 +873,39 @@ impl ScrcpyPlugin {
     }
 }
 
+/// Windows and macOS can get adb from Google in Add a source, other systems have it installed or not.
+const GETS_ADB: bool = cfg!(any(windows, target_os = "macos"));
+
+fn no_adb_text(windows: bool) -> String {
+    if windows { tr("Telescope can get adb from Google for you.") } else { tr("This needs adb, which comes with Android's platform tools.") }
+}
+
+fn no_adb_issue(windows: bool) -> Issue {
+    let actions = if windows { vec![IssueAction { label: tr("Get adb"), does: IssueDoes::Plugin { id: GET_ADB.into() } }] } else { Vec::new() };
+    Issue { title: tr("adb isn't installed"), text: no_adb_text(windows), actions, kind: "warn".into(), details: String::new(), tell_dismiss: false }
+}
+
+/// Its second row in Add a source: pairing a phone for Wireless debugging.
+fn pair_offer() -> Event {
+    Event::SourceKindOffered { offer: SourceKindOffer {
+        id: PAIR_KIND.into(), title: tr("Pair a phone for Wireless debugging"), sub: tr("For Android through scrcpy over Wi-Fi"), icon: "phone".into(),
+        systems: vec!["android".into()],
+        how_to: tr("On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."),
+        link_text: tr("How to use scrcpy over Wi-Fi"), link_url: "https://telescope.webcam/reference/sources/#android-through-scrcpy".into(),
+        field_label: tr("Pairing address"), placeholder: "192.168.1.20:37099".into(),
+        code_label: tr("Pairing code"), code_placeholder: "123456".into(), action_label: tr("Pair"),
+        ..SourceKindOffer::default()
+    } }
+}
+
+/// Its row in Add a source, which picks the one source.
+fn offer() -> Event {
+    Event::SourceKindOffered { offer: SourceKindOffer {
+        id: PLUGIN_NAME.into(), title: PLUGIN_NAME.into(), sub: tr("No app needed, with USB debugging"), icon: "phone".into(),
+        systems: vec!["android".into()], source: SCRCPY_SOURCE.into(), ..SourceKindOffer::default()
+    } }
+}
+
 impl Plugin for ScrcpyPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
@@ -808,6 +926,13 @@ impl Plugin for ScrcpyPlugin {
         self.background = OpenStop::default();
         *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = host.poster();
         host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
+        host.emit(offer());
+        host.emit(pair_offer());
+    }
+
+    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        host.emit(offer());
+        host.emit(pair_offer());
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
@@ -816,6 +941,8 @@ impl Plugin for ScrcpyPlugin {
         host.cancel_schedule(T_SCAN);
         host.clear_issue(Some(PLUGIN_NAME), None);
         host.remove_stream_source(SCRCPY_SOURCE);
+        host.emit(Event::SourceKindRemoved { kind: PLUGIN_NAME.into() });
+        host.emit(Event::SourceKindRemoved { kind: PAIR_KIND.into() });
     }
 
     fn card(&mut self) -> Option<CardSpec> {
@@ -828,6 +955,22 @@ impl Plugin for ScrcpyPlugin {
             return;
         }
         match event {
+            Event::SourceAddressEntered { kind, address, .. } if kind == PAIR_KIND => match self.pair(address) {
+                Ok(true) => host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: tr("Pairing…") }),
+                Ok(false) => {}
+                Err(text) => host.emit(Event::SourceRefused { kind: PAIR_KIND.into(), text }),
+            },
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_STAGE => {
+                host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: data["text"].as_str().unwrap_or_default().into() });
+            }
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_PAIRED => {
+                host.emit(Event::SourceStepBusy { kind: PAIR_KIND.into(), text: String::new() });
+                if data["ok"].as_bool() == Some(true) {
+                    host.emit(Event::SourceAdded { source_id: SCRCPY_SOURCE.into() });
+                } else {
+                    host.emit(Event::SourceRefused { kind: PAIR_KIND.into(), text: data["text"].as_str().unwrap_or_default().into() });
+                }
+            }
             Event::SourceSelected { source_id } => {
                 self.picked_here = source_id == SCRCPY_SOURCE;
                 if self.picked_here {
@@ -852,16 +995,20 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, Issue {
-                        title: tr("adb isn't installed"),
-                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."),
-                        actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-                    }),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB)),
                     _ => {}
                 }
                 self.render(host);
             }
             _ => {}
+        }
+    }
+
+    fn on_issue_action(&mut self, host: &mut dyn Host, _key: &str, id: &str) {
+        // The step that has the Get adb button
+        if id == GET_ADB {
+            host.clear_issue(Some(PLUGIN_NAME), None);
+            host.emit(Event::AddPhoneRequested);
         }
     }
 

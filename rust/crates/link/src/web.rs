@@ -61,11 +61,11 @@ fn unix_now() -> i64 {
 
 // ── The certificate ──────────────────────────────────────────────────────────
 
-/// (cert, key) in folder, made or renewed when missing, unreadable or about to run out. The same certificate is kept as long as
-/// it's valid. `now` is unix seconds.
+/// (cert, key) in folder, made or renewed when missing, unreadable, about to run out or not good for one of `hosts`. The same
+/// certificate is used as long as it's valid and covers them. `now` is unix seconds.
 pub fn ensure_certificate(folder: &Path, hosts: &[String], now: i64) -> Result<Certificate, String> {
     let found = Certificate { cert: folder.join(CERT_FILE), key: folder.join(KEY_FILE) };
-    if certificate_fresh(&found, now) {
+    if certificate_fresh(&found, hosts, now) {
         return Ok(found);
     }
     let (cert, key) = make_certificate(hosts, now)?;
@@ -75,12 +75,68 @@ pub fn ensure_certificate(folder: &Path, hosts: &[String], now: i64) -> Result<C
     Ok(found)
 }
 
-fn certificate_fresh(found: &Certificate, now: i64) -> bool {
+fn certificate_fresh(found: &Certificate, hosts: &[String], now: i64) -> bool {
     if !found.cert.is_file() || !found.key.is_file() || tls_config(&found.cert, &found.key).is_err() {
         return false;
     }
     let Ok(der) = CertificateDer::from_pem_file(&found.cert) else { return false };
-    not_after(&der).is_some_and(|end| end - now > CERT_RENEW_DAYS * 86400)
+    if !not_after(&der).is_some_and(|end| end - now > CERT_RENEW_DAYS * 86400) {
+        return false;
+    }
+    // A new network gives the computer an address the certificate wasn't made for, and a browser refuses it
+    let covered = alt_addresses(&der);
+    hosts.iter().filter_map(|host| host.parse::<IpAddr>().ok()).all(|host| covered.as_ref().is_some_and(|list| list.contains(&host)))
+}
+
+/// The addresses a certificate is good for, from its subject alternative names. None when they can't be read.
+fn alt_addresses(cert: &[u8]) -> Option<Vec<IpAddr>> {
+    let (_, cert, _) = read_der(cert)?;
+    let (_, tbs, _) = read_der(cert)?;
+    let (tag, _, after) = read_der(tbs)?;
+    let mut fields = if tag == 0xa0 { after } else { tbs };
+    // Serial, signature algorithm, issuer, validity, subject and key come before the extensions
+    for _ in 0..6 {
+        fields = read_der(fields)?.2;
+    }
+    // Extensions are the explicit [3] element; unique IDs may come before it
+    let mut extensions = None;
+    while !fields.is_empty() {
+        let (tag, content, rest) = read_der(fields)?;
+        if tag == 0xa3 {
+            extensions = Some(content);
+        }
+        fields = rest;
+    }
+    let (_, mut list, _) = read_der(extensions?)?;
+    while !list.is_empty() {
+        let (_, extension, rest) = read_der(list)?;
+        list = rest;
+        let (_, id, value) = read_der(extension)?;
+        if id != [0x55, 0x1d, 0x11] {
+            continue;
+        }
+        // An optional "critical" flag sits before the octet string
+        let (mut tag, mut content, after) = read_der(value)?;
+        if tag == 0x01 {
+            (tag, content, _) = read_der(after)?;
+        }
+        if tag != 0x04 {
+            return None;
+        }
+        let (_, mut names, _) = read_der(content)?;
+        let mut found = Vec::new();
+        while !names.is_empty() {
+            let (tag, name, rest) = read_der(names)?;
+            names = rest;
+            match (tag, name.len()) {
+                (0x87, 4) => found.push(IpAddr::from(<[u8; 4]>::try_from(name).ok()?)),
+                (0x87, 16) => found.push(IpAddr::from(<[u8; 16]>::try_from(name).ok()?)),
+                _ => {}
+            }
+        }
+        return Some(found);
+    }
+    None
 }
 
 /// The private key's file is only for us (os.open(..., 0o600)), written beside it and moved over, so a cut-off write never

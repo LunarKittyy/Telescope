@@ -9,6 +9,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
+use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::{self, Config, Converter, Refusal};
 use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
 use telescope_core::time::monotonic_ns;
@@ -156,6 +157,9 @@ struct Connection {
     options: Vec<(&'static str, String)>,
     /// Listening in short windows with the handshake bounded (RTMP, whose socket is closed once a connection is accepted).
     windowed: bool,
+    /// The port, and whether it is a TCP one (RTMP) or a UDP one (SRT).
+    port: u16,
+    tcp: bool,
 }
 
 /// What to open and how.
@@ -185,12 +189,12 @@ fn target(stream: &NetworkStream) -> Target {
         }
         NetworkStream::SrtListen { port } => {
             options.push(("format_whitelist", "mpegts".into()));
-            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false }), options }
+            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false, port: *port, tcp: false }), options }
         }
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
             // Any application path and stream key is taken: FFmpeg only warns when they differ from these
-            Target { url: format!("rtmp://0.0.0.0:{port}/live/telescope"), format: "flv", connection: Some(Connection { options: vec![("rtmp_listen", "1".into())], windowed: true }), options }
+            Target { url: format!("rtmp://0.0.0.0:{port}/live/telescope"), format: "flv", connection: Some(Connection { options: vec![("rtmp_listen", "1".into())], windowed: true, port: *port, tcp: true }), options }
         }
     }
 }
@@ -216,6 +220,8 @@ pub struct NetFeed {
     first_keyframe_by: u64,
     last_picture: u64,
     end: Option<FeedEnd>,
+    /// The sender's rate, as it says and as its pictures show.
+    rate: FrameRate,
 }
 
 // SAFETY: the raw pointers belong to this feed alone and one thread at a time (the stream's) uses them
@@ -238,7 +244,44 @@ pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Re
 }
 
 fn failed(what: &str, code: c_int) -> NetworkError {
+    if code == ff::AVERROR_HTTP_UNAUTHORIZED || code == ff::AVERROR_HTTP_FORBIDDEN {
+        return NetworkError::WrongLogin;
+    }
     NetworkError::Failed(format!("{what}: {}", err_text(code)))
+}
+
+/// What FFmpeg reports (as a positive errno) for a port something else already listens on.
+#[cfg(not(windows))]
+const ADDRESS_IN_USE: c_int = 98;
+#[cfg(windows)]
+const ADDRESS_IN_USE: c_int = 100;
+
+/// Why listening failed: the port is taken (by FFmpeg's own word for it, or by what binding it here says), or something else went wrong.
+fn listen_error(connection: &Connection, code: c_int) -> NetworkError {
+    listen_failed(connection.port, code, bind_error(connection))
+}
+
+/// What binding the port ourselves says, None when it worked.
+fn bind_error(connection: &Connection) -> Option<std::io::ErrorKind> {
+    if connection.tcp {
+        std::net::TcpListener::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
+    } else {
+        std::net::UdpSocket::bind(("0.0.0.0", connection.port)).err().map(|e| e.kind())
+    }
+}
+
+/// PortInUse when another program already holds the port.
+fn port_taken(connection: &Connection) -> Option<NetworkError> {
+    (bind_error(connection) == Some(std::io::ErrorKind::AddrInUse)).then_some(NetworkError::PortInUse(connection.port))
+}
+
+/// `bound` is what binding the port ourselves said, None when it worked.
+fn listen_failed(port: u16, code: c_int, bound: Option<std::io::ErrorKind>) -> NetworkError {
+    if -code == ADDRESS_IN_USE || bound == Some(std::io::ErrorKind::AddrInUse) {
+        NetworkError::PortInUse(port)
+    } else {
+        failed("couldn't listen for the stream", code)
+    }
 }
 
 /// Errno values FFmpeg reports (its own mingw ones on Windows) for a port that can't be listened on at all, as opposed to a sender
@@ -252,6 +295,10 @@ const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
 /// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
 /// so one silent connection can't keep the real sender out.
 unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
+    // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
+    if let Some(taken) = port_taken(connection) {
+        return Err(taken);
+    }
     let mut told = false;
     loop {
         let mut options = connection.options.clone();
@@ -272,7 +319,7 @@ unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, ca
             return Err(NetworkError::Stopped);
         }
         if !connection.windowed || NO_LISTENING.contains(&-code) {
-            return Err(failed("couldn't listen for the stream", code));
+            return Err(listen_error(connection, code));
         }
         if control.timed_out.load(Ordering::Acquire) && !told {
             told = true;
@@ -346,8 +393,18 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
             return Err(NetworkError::Failed("out of memory".into()));
         }
         let now = monotonic_ns();
-        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None })
+        let mut rate = FrameRate::default();
+        if let Some(said) = stated_rate(*(*ctx).streams.add(video as usize)) {
+            rate.stated(said);
+        }
+        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None, rate })
     }
+}
+
+/// The rate a stream says it has: the sequence parameters' timing, else what probing averaged. A guess at the lowest rate that fits the timestamps (`r_frame_rate`) is no use.
+unsafe fn stated_rate(st: *mut ff::AVStream) -> Option<f64> {
+    let per_second = |r: ff::AVRational| (r.num > 0 && r.den > 0).then(|| f64::from(r.num) / f64::from(r.den));
+    per_second((*(*st).codecpar).framerate).or_else(|| per_second((*st).avg_frame_rate))
 }
 
 /// The first video track, checked: H.264 in 8 bits, a size that is allowed and a configuration that makes sense.
@@ -467,6 +524,7 @@ impl NetFeed {
                 Err(why) => return Err(self.refuse(&why)),
             };
             self.last_picture = monotonic_ns();
+            self.rate.frame(self.last_picture);
             return Ok(Packet { data: unit.data, time_ns: self.last_picture });
         }
     }
@@ -507,7 +565,47 @@ impl VideoFeed for NetFeed {
         Box::new(Stopper(self.input.control.clone()))
     }
 
+    fn frame_rate(&self) -> Option<SharedRate> {
+        Some(self.rate.shared())
+    }
+
     fn is_keyframe(&self, data: &[u8]) -> bool {
         h264::has_idr(data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::ErrorKind;
+
+    #[test]
+    fn a_port_that_is_taken_is_said_so_whoever_noticed() {
+        assert_eq!(listen_failed(1935, -ADDRESS_IN_USE, None), NetworkError::PortInUse(1935));
+        assert_eq!(listen_failed(9000, -5, Some(ErrorKind::AddrInUse)), NetworkError::PortInUse(9000));
+    }
+
+    #[test]
+    fn other_listening_failures_stay_as_they_were() {
+        assert!(matches!(listen_failed(1935, -13, Some(ErrorKind::PermissionDenied)), NetworkError::Failed(why) if why.contains("couldn't listen")));
+        assert!(matches!(listen_failed(1935, -5, None), NetworkError::Failed(_)));
+    }
+
+    #[test]
+    fn a_login_the_camera_turned_down_is_a_wrong_login() {
+        assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_UNAUTHORIZED), NetworkError::WrongLogin);
+        assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_FORBIDDEN), NetworkError::WrongLogin);
+        assert!(matches!(failed("couldn't open the stream", ff::AVERROR_HTTP_NOT_FOUND), NetworkError::Failed(_)));
+    }
+
+    #[test]
+    fn a_real_taken_port_is_found_by_binding_it() {
+        let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+        let port = held.local_addr().unwrap().port();
+        let connection = Connection { options: Vec::new(), windowed: true, port, tcp: true };
+        assert_eq!(listen_error(&connection, -5), NetworkError::PortInUse(port));
+        let udp = std::net::UdpSocket::bind(("0.0.0.0", 0)).unwrap();
+        let connection = Connection { options: Vec::new(), windowed: false, port: udp.local_addr().unwrap().port(), tcp: false };
+        assert_eq!(listen_error(&connection, -5), NetworkError::PortInUse(connection.port));
     }
 }

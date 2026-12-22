@@ -23,8 +23,8 @@ Avoid: скачувати, закачати, включити, виключит�
 | stream (verb) | транслювати ("Камера транслює", "Транслює через Wi-Fi", "Не транслює") |
 | streaming (activity, heading) / the stream | трансляція / трансляція (потік) |
 | Start streaming / Stop streaming | Почати трансляцію / Зупинити трансляцію |
-| pair / paired / pairing / pairing code | створити пару / пару створено / створення пари / код створення пари |
-| Scan pairing code | Сканувати код створення пари |
+| pair / paired / pairing / pairing code | підключити / підключено / підключення / код підключення |
+| Scan pairing code | Сканувати код підключення |
 | connect / reconnect / reconnecting | підключити / підключити знову / повторне підключення |
 | switch on / switch off | увімкнути / вимкнути |
 | on / off (states) | увімк. / вимк. |
@@ -102,6 +102,12 @@ Avoid: скачувати, закачати, включити, виключит�
 | UI control a shortcut can change | елемент керування |
 | Get adb / Set up VA-API… | Отримати adb / Налаштувати VA-API… |
 | Start / Stop (short buttons) | Старт / Стоп |
+| source / Add a source | Джерело / Додати джерело |
+| Phone with Telescope | Телефон з Telescope |
+| Hide from the picker | Сховати зі списку джерел |
+| Codes match | Коди збігаються |
+| USB link | USB-з'єднання |
+| Network stream | Мережевий потік |
 
 ## Framing speeds, slowest first (keep short)
 Равлик, Ліниво, Неспішно, Спокійно, Плавно, Впевнено, Жваво, Швидко, Прудко, Блискавка

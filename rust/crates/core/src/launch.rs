@@ -64,6 +64,8 @@ pub fn detached(program: impl AsRef<std::ffi::OsStr>, args: &[&str]) -> std::io:
 pub fn open_url(url: &str) {
     let spawned = if cfg!(windows) {
         external("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn()
+    } else if cfg!(target_os = "macos") {
+        external("open").arg(url).spawn()
     } else {
         external("xdg-open").arg(url).spawn()
     };

@@ -29,9 +29,10 @@ Desktop  (Rust, Slint)
 |---|---|
 | `android/` | The phone app (Kotlin, Camera2). Gradle project, sources in `app/src/main/kotlin/com/telescope/` |
 | `rust/` | The desktop app (Rust, Slint). `app/` is the program (`telescope-rs`), `crates/` has one crate per area, `locale/` the translations, `fixtures/` test files shared by the crates, `tools/` packaging and dev scripts and `windows/` the Windows cameras |
-| `docs/` | Everything past the README's Quick Start. `docs/README.md` is the index, `docs/features/` has the user pages and `docs/development/` the contributor ones |
+| `docs/` | The contributor docs, with `docs/README.md` as the index. The other pages there send old links on to the website |
 | `installer/` | The Windows setup (Inno Setup) |
-| `site/` | The landing page, published to GitHub Pages |
+| `site/` | The website's templates, styles, scripts and pictures, published to GitHub Pages. [Website](website.md) covers previewing it |
+| `site-docs/` | The website's pages in Markdown, including every guide and reference page for users |
 | `.github/` | Workflows, issue and PR templates, release notes |
 | `VERSION` | The version both apps ship as |
 
@@ -50,6 +51,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Moblin (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
 | The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
+| Cameras that behave differently (webcams and DSLRs) | `outputs/src/webcam_capture/quirks.rs`, one table the rest of the code asks by kind of quirk and never by model. Add a camera by its name as `gphoto2 --auto-detect` lists it, with a note of where you saw it, only once confirmed on the real camera. A new kind of quirk is a new variant with a test against the fake camera |
 | The microphone | `audio/src/` (`worker.rs`, `denoise.rs`, `virtual_mic.rs`, `plugin.rs`) |
 | Saved settings | `core/src/config.rs` |
 | Desktop wording | The `tr()` call in the code, then `python tools/i18n.py extract` in `rust/`. See [translating.md](translating.md) |
@@ -94,7 +96,7 @@ The app also enumerates the **physical sub-cameras** of logical multi-camera gro
 - Both servers speak TLS with a self-signed P-256 certificate made on first run and stored in no-backup storage. A restored or reinstalled phone gets a new one and pairs again. Each server lets at most 4 connections per address (32 in total) sit sending a request. A request has 5 seconds to arrive
 - Each paired computer has its own token. Pairing again from the same computer replaces only that token. Pairing another computer doesn't disturb a running stream
 - **QR:** the code contains a list of desktop address candidates ([protocol](protocol.md#qr-pairing-payload)). LAN candidates are tried first over the phone's actual Wi-Fi network (`Network.openConnection()`, to stop a VPN owning the default route swallowing them), then all of them again over the default network. Attempts are capped at 2 seconds each and 12 in total. A dialog lists every address and how it failed if no address answers. The pairing POST is plain HTTP (`usesCleartextTraffic`) but none of it is secret. The logic that doesn't need Android is in `Pairing.kt` and unit tested
-- **USB:** no scan. While the Phone with Telescope step of Add a source is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
+- **USB:** no scan. While the Telescope app step of Add a source is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
 - While port 7480 is up and **Local only** is off, the app announces `_telescope._tcp` over mDNS with its phone id so the desktop finds its current address. The announcement proves nothing since every connection still authenticates
 
 ### Copy diagnostics
@@ -144,6 +146,9 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 - **Layout.** A plugin names a column (left, right or center) and the window picks where it lands. Wide windows get three columns, below about 1300 px the rails merge and below about 900 px all of it stacks
 - **Frame pipeline.** Each frame runs through every plugin's frame step, in the order of the stages, on the stream's own thread, each on the graphics card or the processor as the step needs. The last step letterboxes it to the canvas. When the picture is still on the graphics card it's letterboxed there and only the canvas's size is read back. A plugin hands out a new step when its settings change. Every stream (shown or not) runs the settings it had when the step was made
 - **Several streams.** Each streaming source has its own session and `StreamWorker`, feeding one of up to four virtual cameras. One is focused (the panels show it). `Sessions` holds the bookkeeping and the stream flow does the starting, stopping and focus changes
+- **Work off the frame path.** Cinema tools draw on the preview's smaller copy and work out their scopes on their own thread about 12 times a second. The QR code reader looks at a smaller copy about three times a second
+- **Spout.** Senders share 8-bit pictures in any byte order. On Windows the graphics card converts them unless it's busy or the conversion fails, and on a laptop with two cards Telescope uses the one the sender draws on
+- **3D.** Pictures are paired by capture time, and without one the Timing slider delays one eye. Red/cyan uses the Dubois matrices. Size starts from the ratio of the two lenses' fields of view. Match gives both phones the same manual shutter, adjusts the right one's ISO until the middles are about 3% apart and then fits a colour curve for the right eye
 - **Canvas.** The virtual camera size is independent of the phone's resolution and set at stream start. Changing it restarts the stream (and reloads v4l2loopback on Linux). FPS changes reopen the virtual camera but leave the phone connection up. Resolution changes need no restart
 - **Reaching the phone.** `RouteResolver` decides on every connect and status check, from scratch each time: USB first (a `/v1/hello` request shows which phone is on the cable), then Wi-Fi addresses probed in parallel. A failed route becomes the reason shown on the Connection card
 - **Reconnecting.** A dropped stream retries every second and re-resolves the route every 3 seconds, falling back to Wi-Fi when a cable is pulled. The virtual camera remains open meanwhile and every setting is resent after reconnecting

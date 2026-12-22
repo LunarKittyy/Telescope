@@ -22,8 +22,8 @@ Avoid: tải xuống, kích chuột, nhắp chuột, tiến hành, thực hiện
 | stream (verb) | truyền phát ("Camera đang truyền phát", "Truyền phát qua Wi-Fi", "Không truyền phát") |
 | streaming (activity, heading) / the stream | truyền phát / luồng phát |
 | Start streaming / Stop streaming | Bắt đầu truyền phát / Dừng truyền phát |
-| pair / paired / pairing / pairing code | ghép đôi / đã ghép đôi / ghép đôi / mã ghép đôi |
-| Scan pairing code | Quét mã ghép đôi |
+| pair / paired / pairing / pairing code | ghép nối / đã ghép nối / ghép nối / mã ghép nối |
+| Scan pairing code | Quét mã ghép nối |
 | connect / reconnect / reconnecting | kết nối / kết nối lại / đang kết nối lại |
 | switch on / switch off | bật / tắt |
 | on / off (states) | bật / tắt |
@@ -101,6 +101,12 @@ Avoid: tải xuống, kích chuột, nhắp chuột, tiến hành, thực hiện
 | UI control a shortcut can change | nút điều khiển |
 | Get adb / Set up VA-API… | Tải adb / Cài đặt VA-API… |
 | Start / Stop (short buttons) | Bắt đầu / Dừng |
+| source / Add a source | Nguồn / Thêm nguồn |
+| Phone with Telescope | Điện thoại có Telescope |
+| Hide from the picker | Ẩn khỏi danh sách chọn |
+| Codes match | Mã khớp nhau |
+| USB link | Liên kết USB |
+| Network stream | Luồng phát qua mạng |
 
 ## Framing speeds, slowest first (keep short)
 Sên, Rùa, Lững thững, Thong dong, Khoan thai, Đều tay, Mau lẹ, Nhanh, Thần tốc, Tia chớp

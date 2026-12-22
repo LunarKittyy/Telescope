@@ -933,7 +933,7 @@ fn with_every_source(left_out: Option<&str>) -> (Rc<Window>, Vec<(&'static str, 
             _ => plugin.into(),
         };
         let about = w.streams.plugin_sources.borrow()[&id].lock().unwrap().about();
-        assert_eq!((about.icon.as_str(), about.description.as_str(), about.added), (icon, description, plugin == "browser_camera"), "{plugin}");
+        assert_eq!((about.icon.as_str(), about.description.as_str(), about.added), (icon, description, matches!(plugin, "browser_camera" | "scrcpy")), "{plugin}");
         (plugin, mic, id)
     }).collect();
     (w, sources)

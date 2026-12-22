@@ -18,20 +18,21 @@ export component RestartBar inherits Rectangle {
     in property <bool> open: true;
     callback restart;
     callback revert;
-    height: Theme.u(27);
+    // A note that wraps onto more lines than two makes the bar taller
+    height: max(Theme.u(27), words.preferred-height + Theme.u(10));
     border-radius: Theme.r-card;
     background: Theme.warn;
     clip: true;
     HorizontalLayout {
         y: 0px;
-        height: Theme.u(27);
+        height: root.height;
         opacity: clamp(root.amount * 1.4 - 0.2, 0, 1);
         padding-left: Theme.u(8);
         padding-right: Theme.u(5);
         padding-top: Theme.u(5);
         padding-bottom: Theme.u(5);
         spacing: Theme.u(6);
-        Text { horizontal-stretch: 1; text: note; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.stage; vertical-alignment: center; }
+        words := Text { horizontal-stretch: 1; text: note; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.stage; vertical-alignment: center; }
         Button {
             text: @tr("Revert");
             role: "outline";

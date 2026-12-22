@@ -483,6 +483,12 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
+/// Puts a banner up, as a plugin's show_issue does.
+pub fn show_banner(w: &std::rc::Rc<window::Window>, key: &str, issue: telescope_core::ui::Issue) {
+    w.state.borrow_mut().banners.show(key, issue);
+    w.show_banners();
+}
+
 /// Switches a plugin off in the Plugins tab, so the tab's restart bar comes up.
 pub fn switch_plugin_off(w: &std::rc::Rc<window::Window>, name: &str) {
     use slint_interpreter::Value as V;

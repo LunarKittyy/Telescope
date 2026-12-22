@@ -1,0 +1,12 @@
+{# A page that isn't part of a section, like /download/. On a wide screen each heading stands to the left of its text #}
+{% extends "base.html" %}
+{% block main %}
+<main class="single-page" id="main">
+  <header class="head"><h1>{{ page.extra.h1 }}</h1>
+    <p class="lede">{{ <prose html={page.extra.lede | markdown(inline=true)} /> }}</p>
+  </header>
+  <div class="body">
+{{ <prose html={page.content} /> }}
+  </div>
+</main>
+{% endblock main %}

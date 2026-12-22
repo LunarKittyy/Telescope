@@ -417,6 +417,9 @@ fn a_zip_with_names_windows_would_merge_is_refused() {
         &[("black_and_white/img/a.png", b"a"), ("black_and_white/IMG/a.png", b"b")],
         &[("black_and_white/a.wgsl", b"a"), ("black_and_white/a.wgsl.", b"b")],
         &[("black_and_white/Data", b"a"), ("black_and_white/data/x.txt", b"b")],
+        // An accent as one letter and as a letter with a mark, which a Mac's disk keeps as one name
+        &[("black_and_white/caf\u{e9}.png", b"a"), ("black_and_white/cafe\u{301}.png", b"b")],
+        &[("black_and_white/Caf\u{c9}.png", b"a"), ("black_and_white/cafe\u{301}.png", b"b")],
     ];
     for files in cases {
         let p = plugins();

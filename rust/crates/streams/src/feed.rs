@@ -1,8 +1,26 @@
 //! What every source that speaks its own protocol over a [`DeadlineSocket`] shares: the feed it hands the stream.
 
 use crate::socket::DeadlineSocket;
+use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
+
+/// What a source remembers of its sender's rate between opens, so a stream that reconnects starts at the rate it had.
+#[derive(Default)]
+pub(crate) struct LastRate(std::sync::Mutex<Option<SharedRate>>);
+
+impl LastRate {
+    /// Takes the rate from a feed just opened.
+    pub(crate) fn remember(&self, feed: &dyn VideoFeed) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = feed.frame_rate();
+    }
+
+    /// The rate last found, or the starting guess.
+    pub(crate) fn fps(&self) -> u32 {
+        let known = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |cell| cell.load(std::sync::atomic::Ordering::Relaxed));
+        if known > 0 { known } else { telescope_core::frame_rate::STARTING_GUESS }
+    }
+}
 
 /// A source's protocol on an open connection.
 pub(crate) trait Protocol: Send {
@@ -22,6 +40,11 @@ pub(crate) trait Protocol: Send {
     /// The stream ended, by itself or from this side.
     fn ended(&mut self) {}
 
+    /// The rate the sender says it runs at, when the connection told.
+    fn stated_fps(&self) -> Option<f64> {
+        None
+    }
+
     /// See [`VideoFeed::show_at_ns`].
     fn show_at_ns(&mut self) -> Option<u64> {
         None
@@ -33,11 +56,25 @@ pub(crate) struct SocketFeed<P> {
     protocol: P,
     first: Option<Packet>,
     end: Option<FeedEnd>,
+    rate: FrameRate,
+    said: bool,
 }
 
 impl<P: Protocol> SocketFeed<P> {
     pub(crate) fn new(protocol: P, first: Packet) -> Self {
-        Self { protocol, first: Some(first), end: None }
+        let mut feed = Self { protocol, first: None, end: None, rate: FrameRate::default(), said: false };
+        feed.note(&first);
+        feed.first = Some(first);
+        feed
+    }
+
+    /// Learns the rate from a packet and from what the connection says.
+    fn note(&mut self, packet: &Packet) {
+        if let Some(fps) = self.protocol.stated_fps().filter(|_| !self.said) {
+            self.said = true;
+            self.rate.stated(fps);
+        }
+        self.rate.frame(packet.time_ns);
     }
 }
 
@@ -49,7 +86,11 @@ impl<P: Protocol> VideoFeed for SocketFeed<P> {
         if let Some(packet) = self.first.take() {
             return Ok(packet);
         }
-        self.protocol.next_packet().map_err(|error| {
+        let next = self.protocol.next_packet();
+        if let Ok(packet) = &next {
+            self.note(packet);
+        }
+        next.map_err(|error| {
             let end = if self.protocol.socket().stopped() {
                 FeedEnd::Stopped
             } else {
@@ -66,6 +107,10 @@ impl<P: Protocol> VideoFeed for SocketFeed<P> {
 
     fn stopper(&self) -> Box<dyn FeedStopper> {
         self.protocol.socket().stopper()
+    }
+
+    fn frame_rate(&self) -> Option<SharedRate> {
+        Some(self.rate.shared())
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {

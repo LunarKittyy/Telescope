@@ -43,17 +43,22 @@ export struct FoundRow {
     add-label: string,
 }
 
-// A kind of source Add a source offers, with a short line about it.
+// A row of Add a source's lists, with a short line about it: a system on the first screen ("system:android") or a kind of source.
 export struct AddKind {
     id: string,
     title: string,
     sub: string,
     icon: string,
+    // Whose colour its icon wears ("" for none), and whether it sits on a tile of that colour, which the first screen's do
+    system: string,
+    tile: bool,
 }
 
-// What the Add a source dialog shows. The kind is "" for the list of kinds and a kind's id for its own step.
+// What the Add a source dialog shows. The kind is "" for a list (the first screen's or one system's) and a kind's id for its own step.
 export struct AddView {
     kind: string,
+    // There's a step before this one
+    back-shown: bool,
     title: string,
     kinds: [AddKind],
     subtitle: string,
@@ -82,15 +87,21 @@ export struct AddView {
     link-url: string,
     field-label: string,
     placeholder: string,
+    code-label: string,
+    code-placeholder: string,
+    step-action: string,
     field-value: string,
     // Where the app sends to, round what's typed in the field
     send-to-before: string,
     send-to-after: string,
     error: string,
+    step-busy: string,
     step-found: [FoundRow],
     // What that kind found plugged in, and what the cable still needs ("" for nothing)
     step-plugged: [FoundRow],
     step-plugged-note: string,
+    // A line to run in a terminal, under what the step says ("" for none)
+    step-command: string,
     // Pairing a phone found on the network: the code both screens show ("123 456" or ""), how it stands, its kind ("", "ok",
     // "warn", "err"), whether Codes match is offered and whether Try again is
     code: string,
@@ -181,12 +192,13 @@ export component UsbPicks inherits ScrollList {
     }
 }
 
-// A kind of source in Add a source: a raised strip that leads to the kind's own step.
+// A row of Add a source: a raised strip that leads on, as tall as its words wrap to.
 component KindRow inherits Rectangle {
     in property <AddKind> kind;
     in property <color> hue: Theme.accent;
     callback picked;
-    height: Theme.row + Theme.u(12);
+    property <color> tint: Theme.system-hue(kind.system);
+    height: max(Theme.row + Theme.u(12), words.preferred-height + 2 * Theme.u(5));
     border-radius: Theme.r-ctl;
     background: touch.pressed ? Theme.press : touch.has-hover || focus.has-focus ? Theme.hover : Theme.raise;
     border-width: Theme.ctl-outline-w(touch.has-hover, touch.pressed);
@@ -209,49 +221,57 @@ component KindRow inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { focus.focus(); root.picked(); }
     }
-    HorizontalLayout {
-        padding-left: Theme.u(7);
-        padding-right: Theme.u(4);
-        spacing: Theme.u(6);
+    tile := Rectangle {
+        x: Theme.u(6);
+        y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+        width: kind.tile ? Theme.u(18) : Theme.u(12);
+        height: kind.tile ? self.width : parent.height;
+        border-radius: Theme.r-ctl;
+        background: kind.tile ? Theme.system-tile(tint) : transparent;
         Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
             source: Icons.named(kind.icon);
-            tint: Theme.ink;
-            width: Theme.icon;
-            height: Theme.icon;
-            y: (parent.height - self.height) / 2;
+            tint: root.tint;
+            width: round(Theme.icon * 1.25 / 1px) * 1px;
+            height: self.width;
             accessible-role: none;
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            alignment: center;
-            spacing: Theme.u(0.5);
-            Text {
-                text: kind.title;
-                font-family: Theme.font;
-                font-size: Theme.body;
-                font-weight: Theme.w-value;
-                color: Theme.ink;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Text {
-                text: kind.sub;
-                font-family: Theme.font;
-                font-size: Theme.small;
-                color: Theme.ink2;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-        Icon {
-            source: Icons.chevron-right;
-            tint: Theme.ink2;
-            width: Theme.u(8);
-            height: Theme.u(8);
-            y: (parent.height - self.height) / 2;
+    }
+    words := VerticalLayout {
+        x: tile.x + tile.width + Theme.u(6);
+        y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+        width: more.x - self.x - Theme.u(4);
+        height: self.preferred-height;
+        spacing: Theme.u(0.5);
+        Text {
+            text: kind.title;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            font-weight: Theme.w-value;
+            color: Theme.ink;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-factor(self.font-size);
             accessible-role: none;
         }
+        if kind.sub != "": Text {
+            text: kind.sub;
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: Theme.ink2;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-factor(self.font-size);
+            accessible-role: none;
+        }
+    }
+    more := Icon {
+        x: parent.width - self.width - Theme.u(4);
+        y: (parent.height - self.height) / 2;
+        source: Icons.chevron-right;
+        tint: Theme.ink2;
+        width: Theme.u(8);
+        height: Theme.u(8);
+        accessible-role: none;
     }
 }
 
@@ -360,11 +380,31 @@ component PhoneStep inherits VerticalLayout {
     callback usb-link-clicked;
     callback usb-pick-clicked;
     callback pick(string);
+    callback add-found(string);
+    callback link-clicked;
     spacing: Theme.u(7);
+    // Phones with the app open on this network come first, the code is for when none shows
+    // Its height is kept for the code's size, and with none found it takes no room at all
+    property <length> found-height;
+    if view.step-found.length > 0: VerticalLayout {
+        spacing: Theme.u(2);
+        init => { root.found-height = self.preferred-height; }
+        changed preferred-height => { root.found-height = self.preferred-height; }
+        Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+        ScrollList {
+            cap: 4 * (Theme.row + Theme.u(6));
+            gutter: view.step-found.length > 4;
+            for f in view.step-found: FoundLine {
+                item: f;
+                hue: root.hue;
+                add => { root.add-found(f.id); }
+            }
+        }
+    }
     if view.qr-size > 0: HorizontalLayout {
         property <int> modules: view.qr-size + 8;
         property <length> beside: root.width - self.spacing - Theme.u(66);
-        property <length> under: root.room - help.preferred-height - root.spacing;
+        property <length> under: root.room - help.preferred-height - (view.step-found.length > 0 ? root.found-height + root.spacing : 0) - root.spacing;
         spacing: Theme.u(10);
         Rectangle {
             width: code.width;
@@ -454,6 +494,18 @@ component PhoneStep inherits VerticalLayout {
                 pick(serial) => { root.pick(serial); }
             }
         }
+        // Where to look when the phone can't reach this computer
+        // Level with the text of the rows above: past their icon column and its gap
+        if view.link-text != "": HorizontalLayout {
+            alignment: start;
+            padding-left: Theme.u(14) + Theme.u(4);
+            LinkText {
+                text: view.link-text;
+                url: view.link-url;
+                font-size: Theme.body;
+                opened => { root.link-clicked(); }
+            }
+        }
     }
 }
 
@@ -505,6 +557,19 @@ component StepScroll inherits Rectangle {
     }
 }
 
+// The six digits to compare with the phone's.
+component PairCode inherits Text {
+    in property <string> code;
+    text: code;
+    font-family: Theme.font;
+    font-size: Theme.heading * 2;
+    font-weight: 600;
+    color: Theme.ink;
+    accessible-role: text;
+    accessible-label: @tr("Code");
+    accessible-value: code;
+}
+
 // What is inside the Add a source dialog, for both places that open it: the list of kinds, then the kind's own step. A kind that needs
 // more than one press adds its step here (an `if view.kind == "<id>"` block, its texts and the callbacks it needs); the phone's is the model.
 component AddSourceBody inherits VerticalLayout {
@@ -512,9 +577,10 @@ component AddSourceBody inherits VerticalLayout {
     in property <color> hue: Theme.accent;
     // How tall it may get (DialogFrame.room)
     in property <length> room: 10000px;
-    // The list of kinds, and Back from a kind's step
+    // A row of a list
     callback kind-picked(string);
-    callback back;
+    // Before the page changes: the dialog takes the keys back, since the row that has them goes
+    callback turns;
     callback closed;
     callback pick(string);
     callback usb-action-clicked;
@@ -527,9 +593,13 @@ component AddSourceBody inherits VerticalLayout {
     callback choice-picked(int);
     callback copy(string);
     property <string> address;
+    property <string> code;
     // A choice brings its own starting text (a port), also when the plugin picks it
     property <int> step-choice: view.choice;
     changed step-choice => { root.address = view.field-value; }
+    // What was typed on one kind's step isn't for the next
+    property <string> shown-kind: view.kind;
+    changed shown-kind => { if (view.kind == "") { root.address = ""; root.code = ""; } }
     callback confirm;
     callback retry;
     callback firewall-clicked;
@@ -542,7 +612,7 @@ component AddSourceBody inherits VerticalLayout {
             for k in view.kinds: KindRow {
                 kind: k;
                 hue: root.hue;
-                picked => { root.kind-picked(k.id); }
+                picked => { root.turns(); root.kind-picked(k.id); }
             }
         }
         if view.kind == "phone" && !view.paired: PhoneStep {
@@ -556,10 +626,12 @@ component AddSourceBody inherits VerticalLayout {
             usb-link-clicked => { root.usb-link-clicked(); }
             usb-pick-clicked => { root.usb-pick-clicked(); }
             pick(serial) => { root.pick(serial); }
+            add-found(id) => { root.add-found(id); }
+            link-clicked => { root.link-clicked(); }
         }
         if view.address-step: VerticalLayout {
             spacing: Theme.u(7);
-            init => { root.address = view.field-value; }
+            init => { root.address = view.field-value; root.code = ""; }
             if view.choices.length > 1: Segmented {
                 items: view.choices;
                 current: view.choice;
@@ -621,10 +693,20 @@ component AddSourceBody inherits VerticalLayout {
                     label: view.field-label;
                     placeholder: view.placeholder;
                     text <=> root.address;
+                    enabled: view.step-busy == "";
                     init => { self.focus-all(); }
-                    accepted => { if (self.text != "") { root.address-entered(self.text); } }
+                    accepted => { if (self.text != "" && view.code-label == "" && view.step-busy == "") { root.address-entered(self.text); } }
                 }
-                if view.error != "": Note { text: view.error; kind: "status_err"; font-weight: Theme.w-value; }
+                if view.code-label != "": Text { text: view.code-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+                if view.code-label != "": TextField {
+                    label: view.code-label;
+                    placeholder: view.code-placeholder;
+                    text <=> root.code;
+                    enabled: view.step-busy == "";
+                    accepted => { if (self.text != "" && root.address != "" && view.step-busy == "") { root.address-entered(root.address + " " + self.text); } }
+                }
+                // What it's working on takes the place of the last problem while it runs
+                if view.step-busy != "" || view.error != "": Note { text: view.step-busy != "" ? view.step-busy : view.error; kind: view.step-busy != "" ? "status_dim" : "status_err"; font-weight: Theme.w-value; }
             }
             if view.send-to-before != "": VerticalLayout {
                 property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
@@ -655,19 +737,41 @@ component AddSourceBody inherits VerticalLayout {
         // A phone found on the network: the code to compare with the phone's, and how the request stands
         if view.kind == "phone-network" && !view.paired: VerticalLayout {
             spacing: Theme.u(3);
-            if view.code != "": Text {
-                text: view.code;
-                font-family: Theme.font;
-                font-size: Theme.heading * 2;
-                font-weight: 600;
-                color: Theme.ink;
-                accessible-role: text;
-                accessible-label: @tr("Code");
-                accessible-value: view.code;
-            }
+            if view.code != "": PairCode { code: view.code; }
             Note {
                 text: view.pair-status;
                 kind: view.pair-status-kind == "" ? "status_dim" : "status_" + view.pair-status-kind;
+            }
+        }
+        // A phone on the cable without USB debugging: what to do next, the phones to pick from or the code both screens show
+        if view.kind == "phone-usb" && !view.paired: VerticalLayout {
+            spacing: Theme.u(5);
+            if view.code != "": PairCode { code: view.code; }
+            VerticalLayout {
+                spacing: Theme.u(2);
+                Note {
+                    text: view.pair-status;
+                    kind: view.pair-status-kind == "" || view.usb-action != "" ? "" : "status_" + view.pair-status-kind;
+                    font-weight: Theme.w-value;
+                }
+                if view.how-to != "": Note {
+                    text: view.how-to;
+                    kind: view.usb-action != "" && view.pair-status-kind != "" ? "status_" + view.pair-status-kind : "status_dim";
+                }
+            }
+            if view.step-command != "": CommandWell {
+                command: view.step-command;
+                copy(text) => { root.copy(text); }
+            }
+            if view.step-plugged.length > 0: ScrollList {
+                cap: 4 * (Theme.row + Theme.u(12)) + 3 * Theme.gap;
+                gap: Theme.gap;
+                gutter: view.step-plugged.length > 4;
+                for p in view.step-plugged: KindRow {
+                    kind: { id: p.id, title: p.name, sub: p.sub, icon: p.icon, system: "", tile: false };
+                    hue: root.hue;
+                    picked => { root.pick(p.id); }
+                }
             }
         }
         if view.paired: HelpRow {
@@ -677,35 +781,40 @@ component AddSourceBody inherits VerticalLayout {
             kind: "status_ok";
             strong: true;
         }
+        if view.kind == "phone-usb" && view.paired && view.how-to != "": Note { text: view.how-to; }
     }
     buttons := DialogButtons {
         Button {
-            // The network step has no step before it: Cancel while the phone is asked, Close once it has answered
-            text: view.paired ? @tr("Done") : view.kind == "" ? @tr("Close") : view.kind != "phone-network" ? @tr("Back")
-                : view.pair-status-kind == "" ? @tr("Cancel") : @tr("Close");
+            // A phone found on the network: Cancel while it is asked, Close once it has answered
+            text: view.paired ? @tr("Done") : view.kind == "phone-network" && view.pair-status-kind == "" ? @tr("Cancel") : @tr("Close");
             role: view.paired ? "primary" : "";
             dialog: true;
             hue: root.hue;
-            clicked => {
-                if (view.paired || view.kind == "" || view.kind == "phone-network") { root.closed(); } else { root.address = ""; root.back(); }
-            }
+            clicked => { root.closed(); }
         }
         if view.address-step && view.field-label != "": Button {
-            text: @tr("Add");
+            text: view.step-action != "" ? view.step-action : @tr("Add");
             role: "primary";
             dialog: true;
             hue: root.hue;
-            enabled: root.address != "";
-            clicked => { root.address-entered(root.address); }
+            enabled: view.step-busy == "" && root.address != "" && (view.code-label == "" || root.code != "");
+            clicked => { root.address-entered(view.code-label == "" ? root.address : root.address + " " + root.code); }
         }
-        if view.kind == "phone-network" && view.confirm && !view.paired: Button {
+        if view.kind == "phone-usb" && view.usb-action != "": Button {
+            text: view.usb-action;
+            role: "primary";
+            dialog: true;
+            hue: root.hue;
+            clicked => { root.usb-action-clicked(); }
+        }
+        if (view.kind == "phone-network" || view.kind == "phone-usb") && view.confirm && !view.paired: Button {
             text: @tr("Codes match");
             role: "primary";
             dialog: true;
             hue: root.hue;
             clicked => { root.confirm(); }
         }
-        if view.kind == "phone-network" && view.retry && !view.paired: Button {
+        if (view.kind == "phone-network" || view.kind == "phone-usb") && view.retry && !view.paired: Button {
             text: @tr("Try again");
             role: "primary";
             dialog: true;
@@ -724,6 +833,8 @@ export component ConnectionCard inherits Card {
     in property <string> note-text;
     in property <string> note-kind: "status_dim";
     in property <bool> switch-usb-shown;
+    // Where to read on when the phone can't be reached (empty for nothing): it takes the slot at the status line's end
+    in property <string> help-text;
     in property <bool> update-shown;
     in property <string> update-text;
     in property <bool> update-enabled: true;
@@ -734,6 +845,7 @@ export component ConnectionCard inherits Card {
     in-out property <int> route-current;
     callback add-source;
     callback guide;
+    callback help-clicked;
     callback switch-usb;
     callback update;
     callback route-picked(int);
@@ -777,8 +889,9 @@ export component ConnectionCard inherits Card {
     callback add-confirm;
     callback add-retry;
     callback add-closed;
-    // Back: from a kind's step to the list of kinds
+    // The arrow before the title: one step back
     callback add-back;
+    in property <bool> back-shown;
     in property <bool> address-step;
     in property <[string]> choices;
     in property <int> choice;
@@ -788,13 +901,18 @@ export component ConnectionCard inherits Card {
     in property <string> link-url;
     in property <string> field-label;
     in property <string> placeholder;
+    in property <string> code-label;
+    in property <string> code-placeholder;
+    in property <string> step-action;
     in property <string> field-value;
     in property <string> send-to-before;
     in property <string> send-to-after;
     in property <string> error;
+    in property <string> step-busy;
     in property <[FoundRow]> step-found;
     in property <[FoundRow]> step-plugged;
     in property <string> step-plugged-note;
+    in property <string> step-command;
     callback add-address(string);
     callback add-found(string);
     callback add-link;
@@ -855,8 +973,8 @@ export component ConnectionCard inherits Card {
     // the button that fixes it, or nothing yet). It keeps its height whatever is in the slot, so nothing moves when a device connects.
     HorizontalLayout {
         spacing: Theme.u(4);
-        height: Theme.row;
         Rectangle {
+            min-height: Theme.row;
             width: Theme.u(9);
             accessible-role: none;
             Icon {
@@ -873,22 +991,27 @@ export component ConnectionCard inherits Card {
             text: status-text;
             // What the note under it used to say
             detail: note-text;
+            wraps: true;
             kind: status-kind == "status_ok" ? "ok" : status-kind == "status_warn" ? "warn" : status-kind == "status_err" ? "err" : "";
         }
-        if update-shown: Button {
+        if update-shown: VerticalLayout { alignment: center; Button {
             text: update-text;
             role: "primary";
             hue: root.hue;
             enabled: update-enabled;
             clicked => { root.update(); }
-        }
-        if !update-shown && switch-usb-shown: Button {
+        } }
+        if !update-shown && switch-usb-shown: VerticalLayout { alignment: center; Button {
             text: @tr("Switch to USB");
             role: "primary";
             hue: root.hue;
             tip: @tr("Switch to USB");
             tip-detail: @tr("Reconnect over USB now that the phone is plugged in.");
             clicked => { root.switch-usb(); }
+        } }
+        if !update-shown && !switch-usb-shown && !using-shown && help-text != "": VerticalLayout {
+            alignment: center;
+            LinkText { text: help-text; font-size: Theme.body; horizontal-stretch: 0; opened => { root.help-clicked(); } }
         }
         // How it is connected, as plain dim text: no surface, lifted a pixel like every kit text
         if !update-shown && !switch-usb-shown && using-shown: Rectangle {
@@ -947,7 +1070,7 @@ export component ConnectionCard inherits Card {
         width: WindowBox.cover-w(max(root.width, Theme.u(230)));
         height: WindowBox.cover-h(add-frame.preferred-height);
         // Escape closes it even with a pairing code showing: only a press beside it is held back
-        FocusScope {
+        add-keys := FocusScope {
             init => { self.focus(); }
             key-pressed(e) => {
                 if (e.text == Key.Escape) { add-frame.dismiss(); return accept; }
@@ -960,15 +1083,17 @@ export component ConnectionCard inherits Card {
                 // The window's height caps the dialog, and the code is what gives way
                 height: WindowBox.cap(self.preferred-height);
                 dismissable: true;
-                // A pairing with its code showing isn't lost to a stray click: that takes Back or Done
+                // A pairing with its code showing isn't lost to a stray click: that takes the arrow, Close or Done
                 dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
                 left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
                 title: root.add-title;
+                back-shown: root.back-shown;
+                back => { add-keys.focus(); root.add-back(); }
                 AddSourceBody {
                     room: add-frame.room;
                     hue: root.hue;
                     view: {
-                        kind: root.add-kind, title: root.add-title, kinds: root.add-kinds, subtitle: root.add-subtitle,
+                        kind: root.add-kind, back-shown: root.back-shown, title: root.add-title, kinds: root.add-kinds, subtitle: root.add-subtitle,
                         qr-cells: root.qr-cells, qr-size: root.qr-size, wifi-shown: root.wifi-shown, wifi-text: root.wifi-text,
                         usb-shown: root.usb-shown, usb-text: root.usb-text, usb-kind: root.usb-kind, usb-link-text: root.usb-link-text,
                         usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
@@ -978,9 +1103,10 @@ export component ConnectionCard inherits Card {
                         firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
                         firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
                         address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
-                        field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
-                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
-                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note,
+                        field-label: root.field-label, placeholder: root.placeholder, code-label: root.code-label, code-placeholder: root.code-placeholder,
+                        step-action: root.step-action, field-value: root.field-value,
+                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-busy: root.step-busy, step-found: root.step-found,
+                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }
@@ -988,7 +1114,7 @@ export component ConnectionCard inherits Card {
                     copy(text) => { root.add-copy(text); }
                     choice-picked(i) => { root.add-choice(i); }
                     kind-picked(id) => { root.add-kind-picked(id); }
-                    back => { root.add-back(); }
+                    turns => { add-keys.focus(); }
                     closed => { root.add-closed(); }
                     pick(serial) => { root.pick(serial); }
                     usb-action-clicked => { root.usb-action-clicked(); }
@@ -1329,7 +1455,7 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(230));
             height: WindowBox.cover-h(add-frame.preferred-height);
-            FocusScope {
+            add-keys := FocusScope {
                 init => { self.focus(); }
                 key-pressed(e) => {
                     if (e.text == Key.Escape) { add-frame.dismiss(); return accept; }
@@ -1344,6 +1470,8 @@ export component SourcesTab inherits VerticalLayout {
                     dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
                     left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
                     title: root.add.title;
+                    back-shown: root.add.back-shown;
+                    back => { add-keys.focus(); root.add-back(); }
                     AddSourceBody {
                         room: add-frame.room;
                         hue: root.hue;
@@ -1354,7 +1482,7 @@ export component SourcesTab inherits VerticalLayout {
                         copy(text) => { root.add-copy(text); }
                         choice-picked(i) => { root.add-choice(i); }
                         kind-picked(id) => { root.add-kind-picked(id); }
-                        back => { root.add-back(); }
+                        turns => { add-keys.focus(); }
                         closed => { root.add-closed(); }
                         pick(serial) => { root.pick(serial); }
                         usb-action-clicked => { root.usb-action-clicked(); }

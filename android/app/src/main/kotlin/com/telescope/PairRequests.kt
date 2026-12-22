@@ -3,7 +3,7 @@ package com.telescope
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-// The code both screens show when a computer asks to pair over the network. Mirrors the desktop's net_pair.rs.
+// The code both screens show when a computer asks to pair over the network or the USB cable link. Mirrors the desktop's net_pair.rs.
 object PairCode {
     // What the computer sends first: its nonce stays hidden until the phone has sent its own
     fun commit(nonce: String): String = sha256Hex("telescope-pair-commit-v1\n$nonce")
@@ -37,7 +37,7 @@ private val secureRandom = SecureRandom()
 
 private fun randomHex(): String = ByteArray(16).also { secureRandom.nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
-// Pair requests from computers on the network, one at a time and only while the app is in front. A computer is paired once
+// Pair requests from computers on the network or the USB cable link, one at a time and only while the app is in front. A computer is paired once
 // the person tapped Accept here and the computer's own Codes match sent the token the request committed to.
 // Every request from an address that ends without pairing makes that address wait. Prompts the person saw and declined or
 // let run out three times in a row pause everyone for a while. A requester can't cause that pause without a person seeing its

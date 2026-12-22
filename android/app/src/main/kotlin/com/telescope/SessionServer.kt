@@ -38,6 +38,8 @@ class SessionServer(
     private val pairable: () -> Boolean = { false },
     // An app on this phone is calling: from loopback, or from any other address the phone itself has
     private val isThisPhone: (Socket) -> Boolean = OWN_ADDRESS,
+    // A computer on the USB cable link, told from an app on this phone for certain. Asked once, right after the accept
+    private val isCableLink: (Socket) -> Boolean = CableConnections::take,
 ) {
     private var serverSocket: ServerSocket? = null
     private val running = AtomicBoolean(false)
@@ -68,6 +70,7 @@ class SessionServer(
                 try {
                     val socket = serverSocket?.accept() ?: break
                     val address = socket.inetAddress?.hostAddress.orEmpty()
+                    val cable = isCableLink(socket)
                     if (!pending.tryAcquire(address)) {
                         try { socket.close() } catch (_: Exception) {}
                         continue
@@ -75,7 +78,7 @@ class SessionServer(
                     thread(name = "session-client", isDaemon = true) {
                         val held = AtomicBoolean(true)
                         val release = { if (held.getAndSet(false)) pending.release(address) }
-                        try { handle(socket, release) } finally { release() }
+                        try { handle(socket, cable, release) } finally { release() }
                     }
                 } catch (e: Exception) {
                     if (!running.get()) break
@@ -99,7 +102,7 @@ class SessionServer(
         try { serverSocket?.close() } catch (_: Exception) {}
     }
 
-    private fun handle(socket: Socket, releaseSlot: () -> Unit) {
+    private fun handle(socket: Socket, cable: Boolean, releaseSlot: () -> Unit) {
         try {
             val request = HttpWire.readRequest(socket, requestDeadlineMs) ?: return  // already responded/closed
             val out = socket.getOutputStream()
@@ -129,7 +132,7 @@ class SessionServer(
                     // Whether the app is in front is only told over USB, never to the network
                     val front = if (isUsbPeer(socket)) pairable() else null
                     HttpWire.sendJson(out, Json.encodeToString(
-                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, accessory = 1, pairable = front)))
+                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, accessory = 1, accessoryPairing = true, pairable = front)))
                 }
 
                 Route.PairRequest, Route.PairReveal, Route.PairConfirm, Route.PairWait, Route.PairCancel -> {
@@ -137,20 +140,20 @@ class SessionServer(
                     if (requests == null) {
                         HttpWire.sendError(out, 404, "Not Found"); return
                     }
-                    // Only a computer pairs this way. Any app here could otherwise raise the prompt and answer for itself
-                    if (isUsbPeer(socket) || isThisPhone(socket)) {
+                    // Only a computer pairs this way, on the network or the cable link. Any app here could otherwise raise the prompt and answer for itself
+                    if (!cable && (isUsbPeer(socket) || isThisPhone(socket))) {
                         HttpWire.sendError(out, 403, "Forbidden"); return
                     }
                     // Moves from the shared slots to pairing's own for the rest, the long wait included
                     releaseSlot()
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    if (!pairPending.tryAcquire(address)) {
+                    val from = if (cable) CABLE else socket.inetAddress?.hostAddress.orEmpty()
+                    if (!pairPending.tryAcquire(from)) {
                         HttpWire.sendError(out, 503, "Service Unavailable"); return
                     }
                     try {
-                        answerPair(socket, out, request, requests, route)
+                        answerPair(socket, out, request, requests, route, from)
                     } finally {
-                        pairPending.release(address)
+                        pairPending.release(from)
                     }
                 }
 
@@ -225,28 +228,28 @@ class SessionServer(
         HttpWire.sendError(out, 426, "Upgrade Required")
     }
 
-    private fun answerPair(socket: Socket, out: java.io.OutputStream, request: HttpWire.Request, requests: PairRequests, route: Route) {
+    private fun answerPair(socket: Socket, out: java.io.OutputStream, request: HttpWire.Request, requests: PairRequests, route: Route, from: String) {
         if (!HttpWire.isJsonBody(request)) {
             HttpWire.sendError(out, 400, "Bad Request"); return
         }
         val body = HttpWire.readBody(socket, request) ?: return  // already responded
         val params = HttpWire.parseJsonParams(body)
-        val answer = params?.let { pairAnswer(requests, route, it, socket.inetAddress?.hostAddress) }
+        val answer = params?.let { pairAnswer(requests, route, it, from) }
         if (answer == null) {
             HttpWire.sendError(out, 400, "Bad Request"); return
         }
         HttpWire.sendJson(out, Json.encodeToString(PairAnswer.serializer(), answer))
     }
 
-    // One step of pairing over the network; null for a request that doesn't make sense (a 400)
-    private fun pairAnswer(requests: PairRequests, route: Route, params: Map<String, String>, from: String?): PairAnswer? {
+    // One step of pairing over the network or the cable link; null for a request that doesn't make sense (a 400)
+    private fun pairAnswer(requests: PairRequests, route: Route, params: Map<String, String>, from: String): PairAnswer? {
         val session = params["session"].orEmpty()
         return when (route) {
             Route.PairRequest -> {
                 val computer = newComputer(params, from) ?: return null
                 val commit = params["commit"].orEmpty()
                 if (commit.length != 64 || !commit.all { it in '0'..'9' || it in 'a'..'f' }) return null
-                when (val opened = requests.open(computer, commit, from.orEmpty())) {
+                when (val opened = requests.open(computer, commit, from)) {
                     is PairRequests.Opened.Ok -> PairAnswer(ok = true, session = opened.session, nonce = opened.nonce)
                     is PairRequests.Opened.Refused -> PairAnswer(ok = false, error = opened.error, seconds = opened.seconds.takeIf { it > 0 })
                 }
@@ -303,6 +306,9 @@ class SessionServer(
         // Optional metadata and presence capability are additive and do not bump this strictly matched protocol.
         // Bumped on incompatible shape changes. 2: /v1/hello, ping carries phoneId/phoneName, /v1/unpair. 3: TLS, pinned at pairing.
         const val PROTOCOL_VERSION = 3
+
+        // Whose pair requests the cable link's are, in place of an address
+        private const val CABLE = "cable"
 
         private const val TAG = "SessionServer"
 

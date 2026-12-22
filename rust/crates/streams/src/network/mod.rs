@@ -157,7 +157,8 @@ impl NetworkStreamPlugin {
         SourceKindOffer {
             id: KIND.into(),
             title: tr("Network stream"),
-            sub: tr("An app or camera over RTSP, SRT or RTMP"),
+            sub: tr("RTSP, SRT or RTMP"),
+            systems: vec!["network".into()],
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
@@ -263,11 +264,13 @@ struct NetworkSource {
     problem: Mutex<String>,
     /// A picture the stream refused for its size, at the open or later while it ran.
     notes: NetworkNotes,
+    /// The sender's rate as the last feed found it.
+    rate: crate::feed::LastRate,
 }
 
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
-        Self { id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default() }
+        Self { id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default() }
     }
 
     /// What to tell the person once an open has failed and Telescope waits to try again.
@@ -317,14 +320,21 @@ impl StreamSource for NetworkSource {
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
             Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
+            Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
+            Err(NetworkError::PortInUse(port)) => tr("Port {port} is already used by another program. Close it or pick another port.").field("port", port),
             Err(NetworkError::Failed(_)) => self.not_started(),
             _ => String::new(),
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
-            Ok(feed) => Ok((Codec::H264, feed)),
+            Ok(feed) => {
+                self.rate.remember(feed.as_ref());
+                Ok((Codec::H264, feed))
+            }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),
+            Err(NetworkError::WrongLogin) => Err("Network stream: the camera refused the user name or password".into()),
+            Err(NetworkError::PortInUse(port)) => Err(format!("Network stream: port {port} is already in use")),
             Err(NetworkError::Failed(why)) => Err(format!("Network stream: {why}")),
         }
     }
@@ -334,7 +344,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn fps(&self) -> u32 {
-        30
+        self.rate.fps()
     }
 
     fn waiting_text(&self) -> String {

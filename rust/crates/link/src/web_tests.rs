@@ -79,6 +79,23 @@ fn the_certificate_is_kept_until_it_nears_its_end() {
 }
 
 #[test]
+fn a_certificate_is_made_again_for_an_address_it_isnt_good_for() {
+    let folder = scratch_dir("cert");
+    let now = unix_now();
+    let cert = ensure_certificate(&folder, &hosts(&["192.168.1.5", "fd00::5"]), now).unwrap();
+    let first = std::fs::read(&cert.cert).unwrap();
+    // The same addresses, fewer of them or none are all covered
+    for same in [hosts(&["192.168.1.5", "fd00::5"]), hosts(&["fd00::5"]), hosts(&["not an address"])] {
+        ensure_certificate(&folder, &same, now).unwrap();
+        assert_eq!(std::fs::read(&cert.cert).unwrap(), first);
+    }
+    // A new network
+    let cert = ensure_certificate(&folder, &hosts(&["10.0.0.9"]), now).unwrap();
+    assert_ne!(std::fs::read(&cert.cert).unwrap(), first);
+    assert_eq!(handshake(&cert, "10.0.0.9"), Ok(()));
+}
+
+#[test]
 fn an_unreadable_certificate_is_replaced() {
     let folder = scratch_dir("cert");
     let cert = ensure_certificate(&folder, &[], unix_now()).unwrap();

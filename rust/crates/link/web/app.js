@@ -22,6 +22,7 @@ const LONG_NOTE = noteEl.textContent;
 const rateEl = document.getElementById("rate");
 const startBtn = document.getElementById("start");
 const flipBtn = document.getElementById("flip");
+const resumeBtn = document.getElementById("resume");
 const stopBtn = document.getElementById("stop");
 const darkBtn = document.getElementById("dark");
 const lightBtn = document.getElementById("light");
@@ -75,7 +76,23 @@ function keptId() {
   return make();
 }
 
+// The browser paused the camera (iPhone Safari does when the page isn't in front or the phone locks): nothing goes out until it resumes
+function capturePaused() {
+  return !!camera && camera.readyState === "live" && camera.muted === true;
+}
+
+function syncCapture() {
+  resumeBtn.hidden = !running || !capturePaused();
+  if (!running) return;
+  if (capturePaused()) show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
+  else if (pc && pc.connectionState === "connected") showConnected();
+}
+
 function showConnected() {
+  if (capturePaused()) {
+    show("Capture paused by the browser. Tap Resume with this page in front.", "warn");
+    return;
+  }
   show(config.camera ? `Streaming as ${config.camera}` : "Connected to your computer", "ok");
 }
 
@@ -172,10 +189,13 @@ function useCamera(track) {
   video.classList.toggle("mirror", s.facingMode !== "environment");
   video.play().catch(() => {});
   track.addEventListener("ended", onCameraEnded);
+  track.addEventListener("mute", () => { if (camera === track) syncCapture(); });
+  track.addEventListener("unmute", () => { if (camera === track) syncCapture(); });
   torchOn = false;  // a camera opened again starts with its flash off
   if (!frontCamera()) screenLight.hidden = true;
   showLight();
   if (videoSender) videoSender.replaceTrack(track).then(applyLimits, () => {});
+  syncCapture();
 }
 
 function useMic(track) {
@@ -301,10 +321,25 @@ function connect() {
       return;
     }
     retries += 1;
-    show(retries > 3 ? "Can't reach the computer. If its code changed, scan it again." : "Reconnecting…",
-         retries > 3 ? "err" : "warn");
+    show(retries > 3 ? "Can't reach the computer." : "Reconnecting…", retries > 3 ? "err" : "warn");
+    if (retries > 3) explainOffline(retries);
     retryTimer = setTimeout(connect, Math.min(5000, 500 * retries));
   };
+}
+
+// A plain request tells three failures apart: one that doesn't get through at all (the computer is away, or its security
+// certificate changed with its network), a code that was replaced, and a link that works.
+async function explainOffline(attempt) {
+  let text;
+  try {
+    const answer = await fetch(`/ws?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+    text = answer.status === 403
+      ? "This code is old. Scan the new one on the computer."
+      : "The computer answers but the video link keeps failing. Stop and start the camera on the computer, then reload this page.";
+  } catch (_) {
+    text = "Can't reach the computer. If it joined another network, its security certificate changed. Reload this page and accept the warning again, or scan its code.";
+  }
+  if (running && !ws && retries === attempt) show(text, "err");
 }
 
 function sendHello() {
@@ -524,6 +559,7 @@ document.addEventListener("visibilitychange", () => {
   if (!running || document.visibilityState !== "visible") return;
   keepAwake();
   if (!camera || camera.readyState === "ended") restartCamera();
+  else syncCapture();
   if (wantMic && (!mic || mic.readyState === "ended")) openMic();
   if (!ws) connect();
   else if (pc && pc.connectionState === "failed") negotiate();
@@ -704,7 +740,7 @@ function stop() {
   video.srcObject = null;
   startBtn.hidden = false;
   startBtn.disabled = false;
-  flipBtn.hidden = stopBtn.hidden = darkBtn.hidden = true;
+  flipBtn.hidden = stopBtn.hidden = darkBtn.hidden = resumeBtn.hidden = true;
   torchOn = false;
   screenLight.hidden = true;
   showLight();
@@ -720,6 +756,12 @@ screenLight.addEventListener("click", () => {
   showLight();
 });
 stopBtn.addEventListener("click", () => { if (!justWoke()) stop(); });
+resumeBtn.addEventListener("click", async () => {
+  if (justWoke()) return;
+  resumeBtn.disabled = true;
+  await restartCamera();
+  resumeBtn.disabled = false;
+});
 darkBtn.addEventListener("click", () => { if (!justWoke()) goDark(); });
 flipBtn.addEventListener("click", async () => {
   if (justWoke()) return;

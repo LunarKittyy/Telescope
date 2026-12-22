@@ -1,4 +1,4 @@
-<!-- covers: ; checked: d369c8664 -->
+<!-- covers: ; checked: 134bc7ce8 -->
 # Moved
 
-This page is now [MCP server](features/mcp.md).
+Moved to [MCP server](https://telescope.webcam/reference/mcp/) on telescope.webcam.

@@ -22,8 +22,8 @@ Avoid: данный, настоящий, осуществлять, произв�
 | stream (verb) | транслировать ("Камера транслирует", "Трансляция по Wi-Fi", "Нет трансляции") |
 | streaming (activity, heading) / the stream | трансляция / видеопоток (или трансляция) |
 | Start streaming / Stop streaming | Начать трансляцию / Остановить трансляцию |
-| pair / paired / pairing / pairing code | связать (или сопрячь) / сопряжено (или связано) / сопряжение / код сопряжения |
-| Scan pairing code | Сканировать код сопряжения |
+| pair / paired / pairing / pairing code | подключить / подключено / подключение / код подключения |
+| Scan pairing code | Сканировать код подключения |
 | connect / reconnect / reconnecting | подключить(ся) / переподключить(ся) / переподключение |
 | switch on / switch off | включить / выключить |
 | on / off (states) | вкл. / выкл. |
@@ -101,6 +101,12 @@ Avoid: данный, настоящий, осуществлять, произв�
 | UI control a shortcut can change | элемент управления |
 | Get adb / Set up VA-API… | Скачать adb / Настроить VA-API… |
 | Start / Stop (short buttons) | Старт / Стоп |
+| source / Add a source | Источник / Добавить источник |
+| Phone with Telescope | Телефон с Telescope |
+| Hide from the picker | Скрыть из списка |
+| Codes match | Коды совпадают |
+| USB link | USB-связь |
+| Network stream | Сетевой поток |
 
 ## Framing speeds, slowest first (keep short)
 Улитка, Лениво, Плавно, Спокойно, Ровно, Бодро, Быстро, Шустро, Пуля, Молния

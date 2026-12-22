@@ -11,8 +11,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::host::RequestId;
 use telescope_core::text::{app_font, Face, Weight, BODY_AVERAGE_CHAR};
-use telescope_core::source::BROWSER_SOURCE;
-use telescope_core::version::release_asset_url;
+use telescope_core::version::{release_asset_url, site_page};
 use telescope_core::{BusSender, Host};
 
 const PICK_TITLE: &str = n_("Pick Telescope in your app");
@@ -164,7 +163,7 @@ impl Onboarding {
             let title = tr(title);
             json!({"title-lines": hint_lines(&title, Weight::SemiBold), "text-lines": hint_lines(&text, Weight::Regular), "title": title,
                    "text": text, "kind": if done && kind == "status_dim" { "status_ok" } else { kind },
-                   "done": done, "button": button, "primary": primary, "busy": false, "tip": "", "command": "", "link": ""})
+                   "done": done, "button": button, "primary": primary, "busy": false, "tip": "", "command": "", "link": "", "url": ""})
         };
         // What a step says in a few words stays on the card, the way to do it goes in a tooltip
         let tipped = |mut s: Value, tip: String| {
@@ -182,17 +181,20 @@ impl Onboarding {
         } else if self.vcam_ready {
             step("Virtual camera", tr("Installed."), "status_dim", true, String::new(), false)
         } else if self.linux {
-            let (text, tip) = match self.vcam.secure_boot.as_str() {
-                "pending" => (tr("Restart to finish"), tr("A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose.")),
-                "unsigned" => (tr("Blocked by Secure Boot"), tr("Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs.")),
+            let secure_boot = (tr("How to get past Secure Boot"), "troubleshooting/virtual-camera-wont-load/#secure-boot");
+            let (text, tip, (link, page)) = match self.vcam.secure_boot.as_str() {
+                "pending" => (tr("Restart to finish"), tr("A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."), secure_boot),
+                "unsigned" => (tr("Blocked by Secure Boot"), tr("Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."), secure_boot),
                 "not_enrolled" if self.vcam.command.is_empty() => (tr("Blocked by Secure Boot"),
-                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it.")),
+                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."), secure_boot),
                 "not_enrolled" => (tr("Blocked by Secure Boot"),
-                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen.")),
-                _ if self.vcam.taken => (tr("Set up differently"), tr("Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again.")),
-                _ => (tr("Not installed"), tr(LINUX_INSTALL_HINT)),
+                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."), secure_boot),
+                _ if self.vcam.taken => (tr("Set up differently"), tr("Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."),
+                    (tr("How to fix it"), "troubleshooting/virtual-camera-wont-load/#differently")),
+                _ => (tr("Not installed"), tr(LINUX_INSTALL_HINT), (tr("What to install on your distro"), "troubleshooting/virtual-camera-wont-load/#package")),
             };
             let mut s = tipped(step("Virtual camera", text, "status_warn", false, tr("Check again"), false), tip);
+            (s["link"], s["url"]) = (json!(link), json!(site_page(page)));
             s["command"] = json!(self.vcam.command);
             s
         } else if self.vcam_busy {
@@ -221,8 +223,8 @@ impl Onboarding {
         } else {
             let usb = self.installers.as_ref().is_some_and(|i| (i.usb_ready)());
             let mut s = tipped(step("Phone app", tr("Scan to download"), "status_dim", false, if usb { tr("Install over USB") } else { String::new() }, false),
-                   tr("Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."));
-            s["link"] = json!(tr("iPhone? Use Browser camera"));
+                   tr("Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."));
+            s["link"] = json!(tr("Using an iPhone?"));
             s
         };
         let pair = if no_phone {
@@ -365,7 +367,14 @@ impl Plugin for Onboarding {
                     host.copy_text(text);
                 }
             }
-            ("browser-camera", _) => host.emit(Event::SelectSource { source_id: BROWSER_SOURCE.into() }),
+            // A stuck step's help page on the website
+            ("open-url", _) => {
+                if let Some(url) = event.args.first().and_then(Value::as_str).filter(|u| u.starts_with(&site_page(""))) {
+                    host.open_url(url);
+                }
+            }
+            // Add a source has the ways for an iPhone
+            ("iphone", _) => host.emit(Event::AddIphoneRequested),
             ("step-clicked", Some(0)) if self.linux => {
                 self.vcam_checked = false;
                 self.render(host);
@@ -479,6 +488,7 @@ mod tests {
         assert!(env.step(0)["tip"].as_str().unwrap().contains("RPM Fusion"));
         assert!(env.step(0)["tip"].as_str().unwrap().contains("v4l2loopback-dkms"));
         assert_eq!(env.step(0)["button"], "Check again");
+        assert!(env.step(0)["url"].as_str().unwrap().ends_with("#package"), "a link to what to install");
     }
 
     #[test]
@@ -561,11 +571,12 @@ mod tests {
     }
 
     #[test]
-    fn the_browser_camera_link_picks_it() {
+    fn the_iphone_link_opens_add_a_source() {
         let mut env = Env::new();
-        assert_eq!(env.step(1)["link"], "iPhone? Use Browser camera");
-        env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "browser-camera".into(), args: vec![] });
-        assert!(env.host.events.iter().any(|e| matches!(e, Event::SelectSource { source_id } if source_id == BROWSER_SOURCE)));
+        assert_eq!(env.step(1)["link"], "Using an iPhone?");
+        env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "iphone".into(), args: vec![] });
+        assert!(env.host.events.iter().any(|e| matches!(e, Event::AddIphoneRequested)));
+        assert!(!env.host.events.iter().any(|e| matches!(e, Event::AddPhoneRequested)));
     }
 
     fn linux_vcam(env: &mut Env, state: VcamState) {
@@ -582,6 +593,7 @@ mod tests {
         linux_vcam(&mut env, VcamState { secure_boot: "not_enrolled".into(), command: command.into(), ..Default::default() });
         assert_eq!((env.step(0)["text"].as_str(), env.step(0)["kind"].as_str()), (Some("Blocked by Secure Boot"), Some("status_warn")));
         assert_eq!(env.step(0)["command"], command);
+        assert!(env.step(0)["url"].as_str().unwrap().ends_with("#secure-boot"), "a link to the steps");
         assert_eq!(env.step(0)["button"], "Check again");
         linux_vcam(&mut env, VcamState { taken: true, command: "sudo modprobe -r v4l2loopback".into(), ..Default::default() });
         assert_eq!((env.step(0)["text"].as_str(), env.step(0)["command"].as_str()), (Some("Set up differently"), Some("sudo modprobe -r v4l2loopback")));
@@ -589,6 +601,16 @@ mod tests {
         assert_eq!(env.step(0)["text"], "Restart to finish");
         linux_vcam(&mut env, VcamState { command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default() });
         assert_eq!((env.step(0)["text"].as_str(), env.step(0)["command"].as_str()), (Some("Not installed"), Some("sudo apt install v4l2loopback-dkms")));
+    }
+
+    #[test]
+    fn a_stuck_steps_link_opens_its_help_page_and_nothing_else() {
+        let mut env = Env::new();
+        let open = |env: &mut Env, url: &str| env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "open-url".into(), args: vec![json!(url)] });
+        open(&mut env, "https://example.org/");
+        assert!(!env.host.calls.iter().any(|c| c.contains("example.org")), "{:?}", env.host.calls);
+        open(&mut env, &site_page("troubleshooting/virtual-camera-wont-load/#package"));
+        assert!(env.host.calls.iter().any(|c| c.contains("virtual-camera-wont-load")), "{:?}", env.host.calls);
     }
 
     #[test]

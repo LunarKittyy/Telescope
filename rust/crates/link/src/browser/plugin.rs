@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use telescope_core::audio::{AudioFeed, MicOf, SourceAudio};
-use telescope_core::event::{Event, RememberedSource};
+use telescope_core::event::{Event, RememberedSource, SourceKindOffer};
 use telescope_core::host::{Host, OutputChange, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Media, VideoFeed};
@@ -350,6 +350,14 @@ fn about() -> SourceAbout {
     SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true }
 }
 
+/// Its row in Add a source, which picks Browser camera.
+fn offer() -> Event {
+    Event::SourceKindOffered { offer: SourceKindOffer {
+        id: SOURCE_ID.into(), title: tr("Browser camera"), sub: tr("No app needed, over Wi-Fi"), icon: "wifi".into(),
+        systems: ["android", "ios", "browser"].map(Into::into).into(), source: SOURCE_ID.into(), ..SourceKindOffer::default()
+    } }
+}
+
 /// Browser camera in the picker: Start streams a browser that's there, or waits for one to connect.
 struct Launcher {
     shared: Arc<Shared>,
@@ -546,6 +554,7 @@ impl BrowserCameraPlugin {
     pub fn setup_on(&mut self, h: &mut dyn BrowserHost, poster: Option<Arc<dyn Poster>>) {
         *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = poster;
         h.add_stream_source(self.launcher());
+        h.emit(offer());
     }
 
     fn selected(&self) -> bool {
@@ -1252,6 +1261,7 @@ impl Plugin for BrowserCameraPlugin {
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        host.emit(offer());
         self.tidy_known(&mut Hosted(host)); // once the saved list is in
     }
 

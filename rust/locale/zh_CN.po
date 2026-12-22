@@ -75,10 +75,10 @@ msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">捐赠或了解更多</a>"
 
 msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr ""
+msgstr "这个网络上的 Windows 防火墙规则拦住了 Telescope。取消 Windows 自己的询问时，它就会添加这条规则。点“允许”会替换它，只让这个网络上的设备连接 Telescope，不会放行其他内容。"
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
-msgstr ""
+msgstr "电脑启动时会出现蓝色屏幕。选择 Enroll MOK，然后选择 Continue，再输入你设置的密码。"
 
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "已有浏览器连接到这台电脑，但尚未接受其证书。请在警告页面中选择继续访问。"
@@ -108,11 +108,15 @@ msgstr "修饰键不能单独作为快捷键。请为其添加按键组合。"
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "已安装更新版本的 Telescope。此应用副本保持不变。请从“开始”菜单打开已安装的 Telescope。"
 
+#, python-brace-format
+msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
+msgstr "手机已连接。如果是{phone}，Telescope 之后可以用数据线代替 Wi-Fi。"
+
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "某部手机超出了 ISO 范围，或两台手机没有共通的快门速度。匹配已达到最大近似度。"
 
 msgid "A phone that's still plugged in keeps access until you unplug it."
-msgstr ""
+msgstr "插着的手机会一直保留访问权限，直到拔掉为止。"
 
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "插件可以在你的电脑上执行任何操作。仅在信任其来源时才开启。"
@@ -176,13 +180,13 @@ msgid "Add a phone to stream from."
 msgstr "先添加一台手机才能串流。"
 
 msgid "Add a phone, the Browser camera or another source to stream from."
-msgstr ""
+msgstr "添加手机、浏览器相机或其他要串流的来源。"
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "在高光区域周围添加柔和的光晕，类似老镜头或柔光镜的效果。"
 
 msgid "Add a source"
-msgstr ""
+msgstr "添加来源"
 
 msgid "Add camera"
 msgstr "添加相机"
@@ -194,7 +198,7 @@ msgid "Add grain that moves every frame and is strongest in the mid-tones, like 
 msgstr "添加每帧动态变化的颗粒感，且在中间调最明显，宛如真实胶片。"
 
 msgid "Add it to your sources."
-msgstr ""
+msgstr "把它添加到你的来源中。"
 
 msgid "Add keyboard shortcut…"
 msgstr "添加快捷键…"
@@ -213,32 +217,36 @@ msgid "Add silly effects like clones, an invisibility cloak, light painting, ret
 msgstr "添加趣味特效，如分身、隐形斗篷、光绘、复古效果和数据故障艺术（Datamosh）。"
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
-msgstr ""
+msgstr "添加来源，选择一个，然后通过 Wi-Fi 或 USB 连接手机。"
 
 msgid "Add your phone"
 msgstr "添加手机"
 
 #, python-brace-format
 msgid "Add {name}"
-msgstr ""
+msgstr "添加 {name}"
 
 msgid "Add, rename, hide or remove your sources."
-msgstr ""
+msgstr "添加、重命名、隐藏或移除你的来源。"
 
 msgid "Added"
 msgstr "已添加"
+
+#, python-brace-format
+msgid "Added as {name}"
+msgstr "已添加为 {name}"
 
 msgid "Added plugins"
 msgstr "已添加的插件"
 
 msgid "Adding…"
-msgstr ""
+msgstr "正在添加…"
 
 msgid "Address"
 msgstr "地址"
 
 msgid "Address to send to"
-msgstr ""
+msgstr "发送到的地址"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "将每一帧叠加，并去掉只出现一次的内容（如卫星痕迹和噪点）。适合拍摄暗弱的目标。"
@@ -251,7 +259,7 @@ msgid "Adjustments"
 msgstr "调整"
 
 msgid "Admin access was refused"
-msgstr ""
+msgstr "未获得管理员授权"
 
 msgid "Advanced settings"
 msgstr "高级设置"
@@ -279,13 +287,13 @@ msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
 msgid "Allow"
-msgstr ""
+msgstr "允许"
 
 msgid "Allow USB debugging in the question on the phone."
-msgstr ""
+msgstr "在手机上的提示中允许 USB 调试。"
 
 msgid "Allow USB debugging on the phone"
-msgstr ""
+msgstr "在手机上允许 USB 调试"
 
 msgid "Allow USB debugging on the phone."
 msgstr "请在手机上允许 USB 调试。"
@@ -300,10 +308,10 @@ msgid "Almost done"
 msgstr "即将完成"
 
 msgid "Already allowed"
-msgstr ""
+msgstr "已允许"
 
 msgid "Already open? Quit it and open it again."
-msgstr ""
+msgstr "已经打开了？请退出后重新打开。"
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -342,9 +350,6 @@ msgstr "有应用正在使用相机"
 msgid "An app is using the camera or the mic is live"
 msgstr "有应用正在使用相机或麦克风已开启"
 
-msgid "An app or camera over RTSP, SRT or RTMP"
-msgstr ""
-
 msgid "An optional smaller line under your name, like your role."
 msgstr "姓名下方可选的小字，如职位或头衔。"
 
@@ -370,13 +375,13 @@ msgstr ""
 "请在手机上把 Telescope 切换到前台，然后重试。"
 
 msgid "Android phone"
-msgstr ""
+msgstr "安卓手机"
 
 msgid "Android through scrcpy"
-msgstr ""
+msgstr "通过 scrcpy 的安卓手机"
 
 msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
-msgstr ""
+msgstr "通过 scrcpy 的安卓手机将从“添加来源”中移除，它的手机也会从来源列表中移除。"
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
@@ -385,7 +390,7 @@ msgid "Another app already uses this key"
 msgstr "其他应用已在使用此按键"
 
 msgid "Another app is using it"
-msgstr ""
+msgstr "其他应用正在使用它"
 
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "其他应用正在使用摄像头。请在对应应用中关闭摄像头，然后在此处开始串流。"
@@ -395,7 +400,7 @@ msgid "Another app loaded v4l2loopback with other settings and without {device}.
 msgstr "另一个应用使用其他设置加载了 v4l2loopback，且不包含 {device}。请关闭那个应用并运行此命令，让 Telescope 接管控制："
 
 msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
-msgstr ""
+msgstr "另一个应用加载了 v4l2loopback，但没有 Telescope 的虚拟相机。关掉那个应用，运行这条命令，然后重新检查。"
 
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄像头，然后在此处开始串流。"
@@ -410,10 +415,13 @@ msgid "Anti-flicker"
 msgstr "防闪烁"
 
 msgid "Any device with a browser"
-msgstr ""
+msgstr "任何带浏览器的设备"
 
 msgid "Any way"
 msgstr "任意方向"
+
+msgid "Anything with a browser"
+msgstr "任何带浏览器的设备"
 
 msgid "Aperture"
 msgstr "光圈"
@@ -459,7 +467,7 @@ msgstr "方向键可微调所选控制点，按住 Shift 加方向键可大幅�
 
 #, python-brace-format
 msgid "Asking {phone}…"
-msgstr ""
+msgstr "正在向 {phone} 发送配对请求…"
 
 msgid "Aspect ratio"
 msgstr "宽高比"
@@ -600,10 +608,10 @@ msgid "Blinds"
 msgstr "百叶窗"
 
 msgid "Blocked"
-msgstr ""
+msgstr "已阻止"
 
 msgid "Blocked by Secure Boot"
-msgstr ""
+msgstr "Secure Boot 阻止了加载"
 
 msgid "Blocked by Windows or security software"
 msgstr "受 Windows 或安全软件拦截"
@@ -781,18 +789,18 @@ msgstr "相机已开启"
 
 #, python-brace-format
 msgid "Camera {id}"
-msgstr ""
+msgstr "相机 {id}"
 
 #, python-brace-format
 msgid "Camera {id} (back)"
-msgstr ""
+msgstr "相机 {id}（后置）"
 
 #, python-brace-format
 msgid "Camera {id} (front)"
-msgstr ""
+msgstr "相机 {id}（前置）"
 
 msgid "Cameras and USB link"
-msgstr ""
+msgstr "相机和 USB 直连"
 
 msgid "Can't connect to the phone"
 msgstr "无法连接到手机"
@@ -807,7 +815,7 @@ msgid "Can't open this picture"
 msgstr "无法打开此图片"
 
 msgid "Can't reach the camera. Check that the app is still streaming."
-msgstr ""
+msgstr "无法连接到相机。请确认应用仍在串流。"
 
 msgid "Can't reach the phone"
 msgstr "连不上手机"
@@ -861,7 +869,7 @@ msgid "Centre cross"
 msgstr "中心十字"
 
 msgid "Change how this source is named."
-msgstr ""
+msgstr "修改这个来源的名称。"
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "调整中间调的色彩和亮度，保持纯黑和纯白不变。"
@@ -918,7 +926,7 @@ msgid "Check once a day for new versions of added plugins that publish releases 
 msgstr "每天检查一次在 GitHub 上发布版本的已添加插件是否有新版本，并在此处显示。不会下载任何内容。"
 
 msgid "Check that the app or camera is still streaming and on the same network"
-msgstr ""
+msgstr "请确认应用或相机仍在串流，并且与电脑在同一网络中"
 
 msgid "Check that the device is still on."
 msgstr "检查设备是否仍处于开启状态。"
@@ -927,7 +935,7 @@ msgid "Check that the phone is on the same network."
 msgstr "请检查手机是否处于同一网络。"
 
 msgid "Check that the phone is plugged in or on the same network."
-msgstr ""
+msgstr "请确认手机已插入 USB 线，或与电脑在同一网络中。"
 
 msgid "Check that the sender is still running."
 msgstr "检查发送端是否仍在运行。"
@@ -936,10 +944,10 @@ msgid "Check that the webcam is plugged in."
 msgstr "检查摄像头是否已插入。"
 
 msgid "Check the cable and go live in Moblin"
-msgstr ""
+msgstr "检查 USB 线，然后在 Moblin 中点击 Go live"
 
 msgid "Check the cable and start the camera in LensLink"
-msgstr ""
+msgstr "检查 USB 线，然后在 LensLink 中启动相机"
 
 msgid "Check the cable and the phone app."
 msgstr "请检查数据线和手机应用。"
@@ -949,7 +957,7 @@ msgstr "拍下一张照片前，请检查相机设置。"
 
 #, python-brace-format
 msgid "Check the code on {phone}, then click Codes match."
-msgstr ""
+msgstr "请核对 {phone} 上的配对码，然后点击“配对码一致”。"
 
 msgid "Checking"
 msgstr "正在检查"
@@ -1092,10 +1100,10 @@ msgid "Cloudy"
 msgstr "阴天"
 
 msgid "Code"
-msgstr ""
+msgstr "配对码"
 
 msgid "Codes match"
-msgstr ""
+msgstr "配对码一致"
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "已折叠。按空格键或回车键展开。"
@@ -1159,7 +1167,7 @@ msgid "Connecting"
 msgstr "正在连接"
 
 msgid "Connecting to the camera"
-msgstr ""
+msgstr "正在连接相机"
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -1230,7 +1238,7 @@ msgid "Copy info for a bug report without pairing tokens, addresses or file path
 msgstr "复制用于问题报告的信息，不含配对令牌、地址或文件路径。"
 
 msgid "Copy the address to paste it into the app."
-msgstr ""
+msgstr "复制地址，粘贴到应用里。"
 
 msgid "Copy the command to paste in a terminal."
 msgstr "复制命令以粘贴到终端中。"
@@ -1267,10 +1275,10 @@ msgid "Couldn't add more virtual cameras"
 msgstr "无法添加更多虚拟相机"
 
 msgid "Couldn't change Windows Firewall"
-msgstr ""
+msgstr "无法修改 Windows 防火墙"
 
 msgid "Couldn't change the USB rule"
-msgstr ""
+msgstr "无法修改 USB 规则"
 
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
@@ -1289,6 +1297,10 @@ msgstr "无法检查更新。"
 
 msgid "Couldn't check for updates. Check the internet connection."
 msgstr "无法检查更新。请检查网络连接。"
+
+#, python-brace-format
+msgid "Couldn't connect to {phone}. Unplug it, plug it back in and try again."
+msgstr "无法连接 {phone}。请拔下后重新插上，然后再试一次。"
 
 msgid "Couldn't copy adb from there."
 msgstr "无法从此处复制 adb。"
@@ -1344,8 +1356,12 @@ msgid "Couldn't reach vb-audio.com. Check the internet connection and try again.
 msgstr "无法访问 vb-audio.com。请检查网络连接并重试。"
 
 #, python-brace-format
+msgid "Couldn't reach {phone} through adb. Unplug it, plug it back in and click Pair again."
+msgstr "无法通过 adb 连接到 {phone}。请拔掉手机再插回去，然后再点一次“配对”。"
+
+#, python-brace-format
 msgid "Couldn't reach {phone}."
-msgstr ""
+msgstr "无法连接 {phone}。"
 
 msgid "Couldn't read that image"
 msgstr "无法读取此图片"
@@ -1354,7 +1370,7 @@ msgid "Couldn't read the photo"
 msgstr "无法读取照片"
 
 msgid "Couldn't remove the setup"
-msgstr ""
+msgstr "无法移除配置"
 
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
@@ -1387,7 +1403,7 @@ msgid "Couldn't set up the virtual camera"
 msgstr "无法设置虚拟相机"
 
 msgid "Couldn't start reading the app's stream. Check its settings."
-msgstr ""
+msgstr "无法开始读取应用的串流。请检查应用中的设置。"
 
 msgid "Couldn't start streaming"
 msgstr "无法开始串流"
@@ -1604,6 +1620,9 @@ msgstr "设备"
 
 msgid "Device camera"
 msgstr "设备相机"
+
+msgid "Devices and connection"
+msgstr "设备与连接"
 
 msgid "Diagnostics"
 msgstr "诊断信息"
@@ -1823,11 +1842,11 @@ msgid "Edit picture"
 msgstr "编辑画面"
 
 msgid "Edit source"
-msgstr ""
+msgstr "编辑来源"
 
 #, python-brace-format
 msgid "Edit {name}"
-msgstr ""
+msgstr "编辑 {name}"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -1852,19 +1871,22 @@ msgid "Encoder frame rate"
 msgstr "编码器帧率"
 
 msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
-msgstr ""
+msgstr "不支持加密的 RTSP（rtsps://）。请使用以 rtsp:// 开头的地址。"
 
 msgid "Enter a port number from 1024 to 65535."
-msgstr ""
+msgstr "请输入 1024 到 65535 之间的端口号。"
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter the address and the six-digit code the phone shows."
+msgstr "输入手机上显示的地址和六位数字的配对码。"
+
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
-msgstr ""
+msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
-msgstr ""
+msgstr "请输入 iPhone 的 IP 地址，例如 192.168.1.20。"
 
 msgid "Even"
 msgstr "匀速"
@@ -1888,7 +1910,7 @@ msgid "Every setting will go back to default. Telescope will restart and the str
 msgstr "所有设置都将恢复为默认值。Telescope 将重启，串流也将停止。你已配对的手机、预设和备注不会重置。"
 
 msgid "Everything you can pick to stream from."
-msgstr ""
+msgstr "所有可以选来串流的来源。"
 
 msgid "Everywhere"
 msgstr "全局"
@@ -2043,7 +2065,7 @@ msgid "Finish"
 msgstr "修饰"
 
 msgid "Firewall"
-msgstr ""
+msgstr "防火墙"
 
 msgid "Fit its shape"
 msgstr "适应原始比例"
@@ -2123,6 +2145,9 @@ msgstr "跟随一个人"
 msgid "Follow your body"
 msgstr "跟随身体"
 
+msgid "For Android through scrcpy over Wi-Fi"
+msgstr "适用于 Android，通过 Wi-Fi 使用 scrcpy"
+
 msgid "Format"
 msgstr "格式"
 
@@ -2130,7 +2155,7 @@ msgid "Found a code"
 msgstr "已识别二维码"
 
 msgid "Found on your network"
-msgstr ""
+msgstr "在你的网络中发现"
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2189,6 +2214,9 @@ msgstr "按脸部构图"
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
 msgstr "释放约 {mb} MB 空间。开启可选插件将重新下载这些文件。"
 
+msgid "From now on it connects when you plug it in."
+msgstr "之后插上即自动连接。"
+
 msgid "From the camera"
 msgstr "来自相机"
 
@@ -2200,7 +2228,7 @@ msgid "From the plugin “{name}”"
 msgstr "来自插件“{name}”"
 
 msgid "Front"
-msgstr ""
+msgstr "前置"
 
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
@@ -2244,10 +2272,10 @@ msgid "General"
 msgstr "常规"
 
 msgid "Get LensLink"
-msgstr ""
+msgstr "获取 LensLink"
 
 msgid "Get Moblin"
-msgstr ""
+msgstr "获取 Moblin"
 
 msgid "Get VB-Cable"
 msgstr "获取 VB-Cable"
@@ -2300,11 +2328,11 @@ msgstr "恢复以人脸为基准测光。"
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "恢复只保留一个相机。如需再次设置其他相机，请使用“添加相机”。"
 
-msgid "Go live in Moblin with the Mobcam stream"
-msgstr ""
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
+msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）"
 
-msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
-msgstr ""
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）。这个串流的视频编码格式必须是 H.264/AVC。"
 
 msgid "Go to the next line."
 msgstr "跳到下一行。"
@@ -2322,11 +2350,12 @@ msgid "Golden ratio"
 msgstr "黄金比例"
 
 #, python-brace-format
-msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
-msgstr "Google 拒绝了下载请求（错误码 {code}）。Google 在部分国家/地区屏蔽了 Android 相关下载。如果你通过其他途径获取了 platform-tools，请改选其中的 adb.exe 或 zip 文件。"
+msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its {file} or zip instead."
+msgstr "Google 拒绝了下载（错误码 {code}）。Google 在部分国家和地区限制 Android 工具下载。如果你通过其他途径获得了 platform-tools，请改为选择其中的 {file} 或压缩包。"
 
-msgid "Google's download doesn't have adb.exe in it anymore."
-msgstr "Google 的下载内容中不再包含 adb.exe。"
+#, python-brace-format
+msgid "Google's download doesn't have {file} in it anymore."
+msgstr "Google 的下载包里已经没有 {file} 了。"
 
 msgid "Google's licence doesn't allow bundling adb. Download it or pick a copy you already have."
 msgstr "Google 许可协议不允许随附捆绑 adb。请下载它或选择已有副本。"
@@ -2414,14 +2443,14 @@ msgid "Hide"
 msgstr "隐藏"
 
 msgid "Hide from the picker"
-msgstr ""
+msgstr "从来源列表中隐藏"
 
 msgid "Hide preview"
 msgstr "隐藏预览"
 
 #, python-brace-format
 msgid "Hide {name} from the picker"
-msgstr ""
+msgstr "从来源列表中隐藏 {name}"
 
 msgid "High Quality"
 msgstr "高质量"
@@ -2544,7 +2573,7 @@ msgid "How many pictures a second the browser sends."
 msgstr "浏览器每秒发送的画面数量。"
 
 msgid "How many pictures a second the phone sends."
-msgstr ""
+msgstr "手机每秒发送的帧数。"
 
 msgid "How many stops each press moves"
 msgstr "每次按键移动的档数"
@@ -2603,6 +2632,18 @@ msgstr "请求的发送方式"
 msgid "How thick the border is."
 msgstr "边框的粗细。"
 
+msgid "How to fix it"
+msgstr "怎么解决"
+
+msgid "How to get past Secure Boot"
+msgstr "如何绕过 Secure Boot"
+
+msgid "How to turn on USB debugging"
+msgstr "如何开启 USB 调试"
+
+msgid "How to use scrcpy over Wi-Fi"
+msgstr "如何通过 Wi-Fi 使用 scrcpy"
+
 msgid "How wide the picture is compared to its height."
 msgstr "画面的宽度与高度之比。"
 
@@ -2621,6 +2662,9 @@ msgstr "ISO"
 #, python-brace-format
 msgid "ISO {iso}"
 msgstr "ISO {iso}"
+
+msgid "If the phone finds no app for this accessory, install Telescope on it first."
+msgstr "如果手机找不到用于此配件的应用，请先在手机上安装 Telescope。"
 
 msgid "Image"
 msgstr "图像"
@@ -2643,7 +2687,7 @@ msgid "In sync"
 msgstr "已同步"
 
 msgid "In the phone app, tap Pair a computer"
-msgstr ""
+msgstr "在手机应用中点击“配对电脑”"
 
 msgid "In the picture"
 msgstr "在画面中"
@@ -2678,10 +2722,10 @@ msgid "Install"
 msgstr "安装"
 
 msgid "Install Apple Devices or iTunes to use a USB cable."
-msgstr ""
+msgstr "安装 Apple Devices 或 iTunes 后即可使用 USB 线。"
 
 msgid "Install LensLink on the iPhone and start its camera."
-msgstr ""
+msgstr "在 iPhone 上安装 LensLink，并启动它的相机。"
 
 msgid "Install VB-Cable"
 msgstr "安装 VB-Cable"
@@ -2715,6 +2759,9 @@ msgstr "请安装 v4l2loopback 软件包。Fedora 和 Nobara：v4l2loopback（�
 
 msgid "Install updates without asking"
 msgstr "无需询问直接安装更新"
+
+msgid "Install usbmuxd to use a USB cable."
+msgstr "安装 usbmuxd，才能使用 USB 数据线。"
 
 msgid "Installed"
 msgstr "已安装"
@@ -2768,10 +2815,10 @@ msgid_plural "They ran into errors and are off until Telescope restarts. Everyth
 msgstr[0] "插件出错了，在 Telescope 重启前会一直关闭。其他部分照常运行。"
 
 msgid "It stays in your sources and shows in the picker again."
-msgstr ""
+msgstr "它会保留在你的来源中，并重新出现在来源列表中。"
 
 msgid "It stays in your sources but leaves the picker."
-msgstr ""
+msgstr "它会保留在你的来源中，但不再出现在来源列表中。"
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "它使用“背景”或“色度键”抠出的人像。对于当前查看的串流，若没有其他功能在使用，它会把“背景”切换为“虚化”。其他串流只有在开启“背景”或“色度键”时，才会有透明背景。"
@@ -2790,6 +2837,12 @@ msgstr "JPEG 质量由相机决定"
 
 msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr "通过预览中的峰值对焦、斑马线、伪色、示波器、构图辅助线和水平仪，来判断对焦、曝光、构图及水平状态。"
+
+msgid "Just one more step"
+msgstr "还差一步"
+
+msgid "Just the cable, no USB debugging"
+msgstr "仅使用数据线，无需 USB 调试"
 
 msgid "Keep loud sounds from clipping"
 msgstr "防止大音量削波失真"
@@ -2900,7 +2953,7 @@ msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr ""
+msgstr "LensLink Camera 将从“添加来源”中移除，它的手机也会从来源列表中移除。"
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "更小的范围可提供更精细的调节步进。更大的范围有助于音量较小的手机。"
@@ -2945,10 +2998,10 @@ msgid "Let this stream be moved and changed again."
 msgstr "允许再次移动和修改此串流。"
 
 msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
-msgstr ""
+msgstr "让 Telescope 直接使用 USB 线，不再经过 adb。关闭时使用 adb。"
 
 msgid "Lets Telescope use the USB cable without adb"
-msgstr ""
+msgstr "让 Telescope 不经过 adb 直接使用 USB 线"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
@@ -3027,6 +3080,9 @@ msgstr "辅助构图的参考线。"
 msgid "Link"
 msgstr "链接"
 
+msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
+msgstr "Linux 需要允许 Telescope 通过 USB 使用手机。只需输入一次密码。"
+
 msgid "Listed every setting"
 msgstr "已列出全部设置"
 
@@ -3046,7 +3102,7 @@ msgstr "实时"
 #. Stargazer's mode that keeps adding every frame into the picture, not "on air"
 msgctxt "Stargazer mode"
 msgid "Live"
-msgstr ""
+msgstr "实时"
 
 msgid "Live numbers about the running stream."
 msgstr "当前串流的实时数值。"
@@ -3113,6 +3169,9 @@ msgstr "检查是否有新版本的 Telescope。"
 
 msgid "Look for a new version once a day"
 msgstr "每天检查一次新版本"
+
+msgid "Looking for phones…"
+msgstr "正在查找手机…"
 
 msgid "Looks fine"
 msgstr "画面正常"
@@ -3350,10 +3409,10 @@ msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "没有找到你的语言，或发现文本表述有误？"
 
 msgid "Moblin"
-msgstr ""
+msgstr "Moblin"
 
 msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr ""
+msgstr "Moblin 将从“添加来源”中移除，它的手机也会从来源列表中移除。"
 
 msgid "Mode"
 msgstr "模式"
@@ -3472,10 +3531,10 @@ msgid "Network presence unavailable"
 msgstr "网络在线检测不可用"
 
 msgid "Network stream"
-msgstr ""
+msgstr "网络串流"
 
 msgid "Network streams are removed from Add a source and the source picker."
-msgstr ""
+msgstr "网络串流将从“添加来源”和来源列表中移除。"
 
 msgid "Never fix lens distortion."
 msgstr "从不校正镜头畸变。"
@@ -3528,6 +3587,12 @@ msgstr "不存在名为 {action} 的动作。使用 telescope --list-actions 可
 msgid "No answer from the phone for a moment, still waiting... ({seconds}s)"
 msgstr "手机暂时没有响应，仍在等待...（{seconds}s）"
 
+msgid "No app needed, over Wi-Fi"
+msgstr "无需应用，通过 Wi-Fi"
+
+msgid "No app needed, with USB debugging"
+msgstr "无需应用，使用 USB 调试"
+
 #, python-brace-format
 msgid "No app used the camera for {time}."
 msgstr "已持续 {time} 没有应用使用相机。"
@@ -3571,10 +3636,10 @@ msgid "No microphone: {problem}"
 msgstr "无麦克风：{problem}"
 
 msgid "No phone"
-msgstr ""
+msgstr "未检测到手机"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr "未通过 USB 找到手机。请在开发者选项中开启 USB 调试，插上手机，然后允许此电脑。"
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "画面有部分被隐藏时不会拍照。"
@@ -3596,10 +3661,10 @@ msgid "No shortcuts yet"
 msgstr "尚无快捷键"
 
 msgid "No source yet"
-msgstr ""
+msgstr "还没有来源"
 
 msgid "No sources yet"
-msgstr ""
+msgstr "还没有来源"
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "没有可供分析的稳定画面。请在画面静止时重试。"
@@ -3623,7 +3688,7 @@ msgid "Normal"
 msgstr "普通"
 
 msgid "Not allowed yet"
-msgstr ""
+msgstr "尚未允许"
 
 msgid "Not armed"
 msgstr "未布防"
@@ -3674,7 +3739,7 @@ msgid "Not needed"
 msgstr "无需此步"
 
 msgid "Not on macOS yet"
-msgstr ""
+msgstr "macOS 上暂不支持"
 
 msgid "Not on the phone yet"
 msgstr "尚未显示在手机上"
@@ -3695,7 +3760,7 @@ msgid "Not sending anything"
 msgstr "未发送任何内容"
 
 msgid "Not set up"
-msgstr ""
+msgstr "未配置"
 
 msgid "Not streaming"
 msgstr "未串流"
@@ -3712,7 +3777,7 @@ msgid "Not using USB: {reason}."
 msgstr "未使用 USB：{reason}。"
 
 msgid "Not working"
-msgstr ""
+msgstr "无法使用"
 
 msgid "Notes"
 msgstr "提词"
@@ -3721,7 +3786,7 @@ msgid "Nothing"
 msgstr "无"
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
-msgstr ""
+msgstr "没有做任何更改。再次点击“允许”，并在 Windows 询问时选“是”。"
 
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
@@ -3742,6 +3807,9 @@ msgstr "没有与“{text}”匹配的结果。请尝试减少词数，或描述
 
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
+
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgstr "没有出现？换一根数据线试试，有些线只能充电。在手机上点按 USB 通知，选择“文件传输”，电脑才能看到手机。之后 Telescope 会接管这条连接。"
 
 msgid "Nothing to remove"
 msgstr "没有可移除的内容"
@@ -3812,7 +3880,7 @@ msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "因显卡故障已关闭，直到你重启 Telescope"
 
 msgid "Offline"
-msgstr ""
+msgstr "离线"
 
 msgid "Offset"
 msgstr "偏移"
@@ -3855,6 +3923,9 @@ msgstr "屏幕显示"
 msgid "On the phone"
 msgstr "已在手机上显示"
 
+msgid "On the phone, open Developer options, Wireless debugging and tap Pair device with pairing code. Type the address and code it shows."
+msgstr "在手机上打开“开发者选项”，进入“无线调试”，点按“使用配对码配对设备”。输入它显示的地址和配对码。"
+
 msgid "On this computer"
 msgstr "在这台电脑上"
 
@@ -3881,6 +3952,9 @@ msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 msgid "Only needed when the status isn't Ready."
 msgstr "仅在状态不是“就绪”时需要。"
 
+msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
+msgstr "只有在这台电脑上登录的用户才能通过 USB 使用手机。请在那里登录后再试一次。"
+
 msgid "Only used in Auto exposure."
 msgstr "仅在自动曝光时使用。"
 
@@ -3900,10 +3974,10 @@ msgid "Open"
 msgstr "打开"
 
 msgid "Open LensLink on the iPhone and start the camera."
-msgstr ""
+msgstr "在 iPhone 上打开 LensLink，并启动相机。"
 
 msgid "Open LensLink on the iPhone."
-msgstr ""
+msgstr "在 iPhone 上打开 LensLink。"
 
 msgid "Open Telescope on it."
 msgstr "请在上面打开 Telescope。"
@@ -3915,7 +3989,7 @@ msgid "Open Telescope on the phone once, then try again"
 msgstr "在手机上打开一次 Telescope，然后重试"
 
 msgid "Open Telescope on the phone to add it"
-msgstr ""
+msgstr "在手机上打开 Telescope 即可添加"
 
 msgid "Open Telescope on the phone to see the script."
 msgstr "在手机上打开 Telescope 即可查看讲稿。"
@@ -3923,6 +3997,10 @@ msgstr "在手机上打开 Telescope 即可查看讲稿。"
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "请在 {phone} 上打开 Telescope 并保持应用显示在屏幕上。手机需要与这台电脑处于同一网络，或通过 USB 数据线连接。"
+
+#, python-brace-format
+msgid "Open Telescope on {phone}."
+msgstr "在 {phone} 上打开 Telescope。"
 
 msgid "Open Telescope when I sign in"
 msgstr "登录时打开 Telescope"
@@ -3993,8 +4071,8 @@ msgstr "在平板电脑、手机或另一台电脑上的浏览器中打开提示
 msgid "Option"
 msgstr "选项"
 
-msgid "Or plug the phone in over USB."
-msgstr "或者通过 USB 连接手机。"
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
@@ -4005,6 +4083,15 @@ msgstr "勾勒画面中合焦部分的边缘。"
 #, python-brace-format
 msgid "Outputting on {camera}."
 msgstr "正在输出到 {camera}。"
+
+msgid "Over USB"
+msgstr "通过 USB"
+
+msgid "Over Wi-Fi or USB"
+msgstr "通过 Wi-Fi 或 USB"
+
+msgid "Over Wi-Fi or USB debugging"
+msgstr "通过 Wi-Fi 或 USB 调试"
 
 msgid "Over time"
 msgstr "跨帧"
@@ -4018,12 +4105,18 @@ msgstr "页面"
 msgid "Page failed to start"
 msgstr "页面启动失败"
 
+msgid "Pair"
+msgstr "配对"
+
+msgid "Pair a phone for Wireless debugging"
+msgstr "为无线调试配对手机"
+
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
 
 #, python-brace-format
 msgid "Pair with {phone}"
-msgstr ""
+msgstr "与 {phone} 配对"
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -4033,11 +4126,26 @@ msgstr "配对 {phone}"
 msgid "Paired with {name}"
 msgstr "已与 {name} 配对"
 
+msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is still on, then try again."
+msgstr "已配对，但 Telescope 无法连接。请检查“无线调试”是否仍然开启，然后重试。"
+
+msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
+msgstr "已配对，但没有找到手机。请检查手机和这台电脑是否在同一个 Wi-Fi 下，并确保“无线调试”保持开启，然后重试。"
+
 msgid "Paired."
 msgstr "已配对。"
 
+msgid "Pairing address"
+msgstr "配对地址"
+
 msgid "Pairing code"
 msgstr "配对码"
+
+msgid "Pairing doesn't work?"
+msgstr "配对不成功？"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接手机。"
 
 msgid "Pairing required"
 msgstr "需要配对"
@@ -4047,11 +4155,14 @@ msgstr "已排除配对令牌、地址和文件路径。"
 
 #, python-brace-format
 msgid "Pairing with {phone} didn't work."
-msgstr ""
+msgstr "与 {phone} 配对失败。"
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
 msgstr "正在配对 {phone}。请保持手机应用打开。"
+
+msgid "Pairing…"
+msgstr "正在配对…"
 
 msgid "Pan"
 msgstr "平移"
@@ -4147,15 +4258,18 @@ msgstr "手机麦克风"
 msgid "Phone only"
 msgstr "仅限手机"
 
+msgid "Phone or tablet"
+msgstr "手机或平板"
+
 msgid "Phone stream required."
 msgstr "需要手机串流。"
 
 msgid "Phone with Telescope"
-msgstr ""
+msgstr "装有 Telescope 的手机"
 
 #, python-brace-format
 msgid "Phone with Telescope · {ip}"
-msgstr ""
+msgstr "装有 Telescope 的手机 · {ip}"
 
 msgid "Phone's Wi-Fi"
 msgstr "手机 Wi-Fi"
@@ -4165,7 +4279,7 @@ msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "正在打开手机相机...（{seconds} 秒）"
 
 msgid "Phones and cameras on this network that you can add in one press."
-msgstr ""
+msgstr "这个网络上的手机和相机，一键即可添加。"
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr "将改用 HTTPS 检查手机。"
@@ -4202,13 +4316,13 @@ msgid "Pick"
 msgstr "选择"
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
-msgstr ""
+msgstr "在 Discord、Zoom 或浏览器中选择 Telescope 作为相机，而不是 OBS Virtual Camera。如果应用已经打开，重新打开后才会显示它。"
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
-msgstr ""
+msgstr "在 Discord、Zoom 或浏览器中选择 Telescope 作为相机。如果应用已经打开，请完全退出（如果它还在系统托盘中，只关闭窗口是不够的），然后重新打开。"
 
 msgid "Pick Telescope in your app"
-msgstr ""
+msgstr "在你的应用里选择 Telescope"
 
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "选择要叠加在当前调色上的 .cube LUT 文件。"
@@ -4220,7 +4334,7 @@ msgid "Pick a control."
 msgstr "请选择一个控件。"
 
 msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
-msgstr ""
+msgstr "选择一部已插入或已通过 Wi-Fi 用 adb 连接的手机。"
 
 msgid "Pick a phone to pair over USB."
 msgstr "选择要通过 USB 配对的手机。"
@@ -4229,10 +4343,10 @@ msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "选择插件的 .zip 文件，也可以将文件拖入此窗口。"
 
 msgid "Pick a source"
-msgstr ""
+msgstr "选择一个来源"
 
-msgid "Pick adb.exe or the platform-tools zip"
-msgstr "选择 adb.exe 或 platform-tools zip 压缩包"
+msgid "Pick an adb or platform-tools zip you already have."
+msgstr "选择你已有的 adb 或 platform-tools 压缩包。"
 
 msgid "Pick an adb.exe or platform-tools zip you already have."
 msgstr "选择你已有的 adb.exe 或 platform-tools 压缩包。"
@@ -4253,10 +4367,17 @@ msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
 
 msgid "Pick which of the phone's cameras to stream."
-msgstr ""
+msgstr "选择要串流的手机相机。"
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "连接多部手机时，选择哪部手机安装应用"
+
+msgid "Pick your phone."
+msgstr "选择手机"
+
+#, python-brace-format
+msgid "Pick {file} or the platform-tools zip"
+msgstr "选择 {file} 或 platform-tools 压缩包"
 
 msgid "Picked"
 msgstr "已拾取"
@@ -4304,28 +4425,34 @@ msgid "Play"
 msgstr "播放"
 
 msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
-msgstr ""
+msgstr "插入已开启 USB 调试的手机，或通过 Wi-Fi 用 adb 连接一部手机"
 
 msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
-msgstr ""
+msgstr "用 USB 线连接 iPhone。解锁它，然后点击“信任”。"
 
 msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
-msgstr ""
+msgstr "插入 iPhone。如果已插入，请确认已安装 iTunes 或 Apple Devices 应用。"
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
-msgstr ""
+msgstr "插入 iPhone。如果已插入，请确认已安装 usbmuxd。"
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
-msgstr ""
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgstr "用数据线连上 iPhone。在 Moblin 中新建一个 Mobcam 串流，URL 填 mobcam://localhost:7790，把视频编码格式设为 H.264/AVC，然后点按“开始直播”。"
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr "开启 USB 调试后插上，或点击“返回”并选择通过 USB 的“Telescope 应用”。"
 
 msgid "Plug it in again to add it"
-msgstr ""
+msgstr "重新插入即可添加"
 
 msgid "Plug it in, or pick another camera."
 msgstr "请将其插入，或选择其他相机。"
 
+msgid "Plug your phone in and unlock it."
+msgstr "插上手机并解锁。"
+
 msgid "Plugged in"
-msgstr ""
+msgstr "已插入"
 
 msgid "Plugging it in will help."
 msgstr "接通电源会有帮助。"
@@ -4357,7 +4484,11 @@ msgid "Pop out the preview"
 msgstr "弹出独立预览窗口"
 
 msgid "Port to listen on"
-msgstr ""
+msgstr "监听端口"
+
+#, python-brace-format
+msgid "Port {port} is already used by another program. Close it or pick another port."
+msgstr "端口 {port} 已有其他程序在用。请关闭那个程序，或换一个端口。"
 
 msgid "Position"
 msgstr "位置"
@@ -4445,7 +4576,7 @@ msgid "Pronouns and second line"
 msgstr "人称代词与副标题"
 
 msgid "Protocol"
-msgstr ""
+msgstr "协议"
 
 msgid "Pull the cutout's border in towards you."
 msgstr "向内收缩抠图边缘。"
@@ -4509,17 +4640,20 @@ msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to ge
 msgstr "此应用副本缺少 RNNoise。请重新安装 Telescope 以恢复。"
 
 msgid "RTMP stream"
-msgstr ""
+msgstr "RTMP 串流"
 
 #, python-brace-format
 msgid "RTMP · port {port}"
-msgstr ""
+msgstr "RTMP · 端口 {port}"
 
 msgid "RTSP address"
-msgstr ""
+msgstr "RTSP 地址"
 
 msgid "RTSP camera"
-msgstr ""
+msgstr "RTSP 相机"
+
+msgid "RTSP, SRT or RTMP"
+msgstr "RTSP、SRT 或 RTMP"
 
 msgid "Radius"
 msgstr "半径"
@@ -4648,7 +4782,7 @@ msgstr "移除"
 
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
-msgstr ""
+msgstr "要将“{name}”从你的来源中移除吗？之后可以在“添加来源”中重新添加。"
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -4662,7 +4796,7 @@ msgid "Remove LUT"
 msgstr "移除 LUT"
 
 msgid "Remove all"
-msgstr ""
+msgstr "全部移除"
 
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "清除所有分身，或清除光绘中的所有光轨。"
@@ -4677,10 +4811,10 @@ msgid "Remove every zone. With none, the whole picture is watched."
 msgstr "移除所有区域。没有任何区域时，将监视整个画面。"
 
 msgid "Remove source"
-msgstr ""
+msgstr "移除来源"
 
 msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
-msgstr ""
+msgstr "移除 USB 规则后重新配置，因为这台电脑上的规则没有授予访问权限。"
 
 msgid "Remove the download?"
 msgstr "是否要移除下载内容？"
@@ -4689,7 +4823,7 @@ msgid "Remove the screen's colour from your edges and skin."
 msgstr "消除边缘和肤色上反射的幕布颜色。"
 
 msgid "Remove the virtual cameras and the USB link together"
-msgstr ""
+msgstr "一起移除虚拟相机和 USB 直连"
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "消除打字声、风扇声和环境底噪。"
@@ -4719,7 +4853,7 @@ msgstr "已移除 {paths}"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
+msgstr "已移除 {path}"
 
 msgid "Removing…"
 msgstr "正在移除…"
@@ -4851,7 +4985,7 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] "重启以应用 {n} 项更改"
 
 msgid "Restart to finish"
-msgstr ""
+msgstr "重启后完成"
 
 msgid "Restart to switch"
 msgstr "重启以切换"
@@ -4915,11 +5049,11 @@ msgid "Runs effects on the graphics card until you close Telescope, even while i
 msgstr "即使显卡繁忙，效果也会在显卡上运行，直到关闭 Telescope。"
 
 msgid "SRT stream"
-msgstr ""
+msgstr "SRT 串流"
 
 #, python-brace-format
 msgid "SRT · port {port}"
-msgstr ""
+msgstr "SRT · 端口 {port}"
 
 msgid "Same as the system"
 msgstr "跟随系统"
@@ -5025,7 +5159,7 @@ msgid "Scan"
 msgstr "扫描"
 
 msgid "Scan it from the Telescope app. The phone's camera app can't pair."
-msgstr ""
+msgstr "请用 Telescope 应用扫描它。手机自带的相机应用无法配对。"
 
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "使用要连接的设备扫描“浏览器相机”卡片上的二维码。"
@@ -5039,8 +5173,8 @@ msgstr "用手机扫描二维码，或在耳机浏览器中输入链接。"
 msgid "Scan to download"
 msgstr "扫码下载"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr ""
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr "用手机相机扫描，然后打开 Telescope.apk。Android 会询问是否允许从浏览器安装。如果 Play 保护机制提示未知应用，请点按“更多详情”，然后点按“仍要安装”。通过 USB 安装可以跳过此步骤，但需要开启 USB 调试。"
 
 msgid "Scope"
 msgstr "示波器"
@@ -5086,19 +5220,19 @@ msgid "Second line"
 msgstr "第二行"
 
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
-msgstr ""
+msgstr "Secure Boot 阻止了虚拟相机，因为这台电脑不信任其模块的签名密钥。请在终端中运行这条命令，重启后在蓝色屏幕上选择 Enroll MOK，然后再试一次。"
 
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
-msgstr ""
+msgstr "Secure Boot 阻止了虚拟相机，因为这台电脑不信任其模块的签名密钥。文档中的“Secure Boot”一节有导入此密钥的步骤。"
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."
+msgstr "Secure Boot 还不信任给 v4l2loopback 签名的密钥。请注册该密钥，然后重启。"
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
-msgstr ""
+msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。运行这条命令，设置一个密码，重启后在蓝色屏幕上选择 Enroll MOK。"
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
-msgstr ""
-
-msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
-msgstr ""
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
+msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -5113,10 +5247,10 @@ msgid "Select device"
 msgstr "选择设备"
 
 msgid "Send H.264 as the caller, with no passphrase."
-msgstr ""
+msgstr "以 caller 模式发送 H.264，不设置密码。"
 
 msgid "Send H.264 from the app to this computer."
-msgstr ""
+msgstr "从应用向这台电脑发送 H.264。"
 
 msgid "Send a test"
 msgstr "发送测试"
@@ -5312,10 +5446,10 @@ msgid "Set to output on {camera} but no stream is running there."
 msgstr "已设为输出到 {camera}，但那里未运行任何串流。"
 
 msgid "Set up"
-msgstr ""
+msgstr "配置"
 
 msgid "Set up differently"
-msgstr ""
+msgstr "配置方式不同"
 
 msgid "Set up more virtual cameras"
 msgstr "配置更多虚拟相机"
@@ -5510,7 +5644,7 @@ msgid "Show hands"
 msgstr "露出双手"
 
 msgid "Show in the picker"
-msgstr ""
+msgstr "在来源列表中显示"
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "仅显示人物，使用此串流的“背景”或“色度键”效果"
@@ -5571,7 +5705,7 @@ msgstr "在手机屏幕上显示讲稿，方便你看着镜头读稿。"
 
 #, python-brace-format
 msgid "Show {name} in the picker"
-msgstr ""
+msgstr "在来源列表中显示 {name}"
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5596,7 +5730,7 @@ msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasse
 msgstr "并排格式适合头显或 3D 屏幕，红青格式适合 3D 眼镜。"
 
 msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
-msgstr ""
+msgstr "请在这台电脑本机登录，才能不经 adb 使用 USB 线。只有在电脑前的人才能这样做。"
 
 msgid "Sign on another device"
 msgstr "在其他设备上显示指示牌"
@@ -5693,10 +5827,10 @@ msgid "Sound"
 msgstr "声音"
 
 msgid "Source"
-msgstr ""
+msgstr "来源"
 
 msgid "Sources"
-msgstr ""
+msgstr "来源"
 
 msgid "Speed"
 msgstr "速度"
@@ -5714,7 +5848,7 @@ msgid "Spout send"
 msgstr "Spout 发送"
 
 msgid "Spout sender"
-msgstr ""
+msgstr "Spout 发送端"
 
 msgid "Spread"
 msgstr "扩散"
@@ -5822,7 +5956,7 @@ msgid "Start again to continue streaming."
 msgstr "重新开始以继续串流。"
 
 msgid "Start an H.264 stream and enter its address."
-msgstr ""
+msgstr "开始 H.264 串流，然后输入它的地址。"
 
 msgid "Start and stop automatically"
 msgstr "自动启动和停止"
@@ -5856,10 +5990,10 @@ msgid "Start streaming"
 msgstr "开始串流"
 
 msgid "Start streaming from the app"
-msgstr ""
+msgstr "从应用开始串流"
 
 msgid "Start streaming from the app or camera."
-msgstr ""
+msgstr "从应用或相机开始串流。"
 
 msgid "Start streaming to load lenses"
 msgstr "开始串流以加载镜头"
@@ -6060,7 +6194,7 @@ msgid "Straighten the marked sheet."
 msgstr "拉直所标记的纸张。"
 
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
-msgstr ""
+msgstr "通过 adb 串流 Android 12 或更新版本手机的相机，无需在手机上安装 Telescope 应用。"
 
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "在单独的虚拟相机上同时串流另一个相机。"
@@ -6082,10 +6216,10 @@ msgid "Stream from programs on this computer that share their picture through Sp
 msgstr "从这台电脑上通过 Spout 共享画面的程序串流。"
 
 msgid "Stream from the LensLink camera on your iPhone."
-msgstr ""
+msgstr "从你 iPhone 上的 LensLink 相机串流。"
 
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
-msgstr ""
+msgstr "通过 USB 线，从你 iPhone 上的 Moblin 应用串流。"
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
@@ -6226,8 +6360,8 @@ msgstr "是否要开启 {plugin}？"
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "关闭可选的内置插件，并开启其余内置插件。"
 
-msgid "Switch to Automatic"
-msgstr "切换到“自动”"
+msgid "Switch to Auto"
+msgstr "切换到自动"
 
 msgid "Switch to Dynamic"
 msgstr "切换至“动态”"
@@ -6284,7 +6418,7 @@ msgid "Tab"
 msgstr "标签页"
 
 msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
-msgstr ""
+msgstr "通过 RTSP、SRT 或 RTMP，从应用或相机接收 H.264 视频。"
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。适用于野生动物，以及无人看管时出现的任何东西。"
@@ -6323,7 +6457,7 @@ msgid "Take the focus bracket between the two handles, from the farthest focus o
 msgstr "在两个滑块之间拍摄包围对焦，从左侧最远对焦到右侧最近对焦。标记显示手机当前的对焦位置。"
 
 msgid "Take this source off your list."
-msgstr ""
+msgstr "从你的列表中移除这个来源。"
 
 msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
@@ -6358,11 +6492,11 @@ msgstr "点按"
 
 #, python-brace-format
 msgid "Tap Accept on {phone} to finish."
-msgstr ""
+msgstr "在 {phone} 上点击“接受”即可完成。"
 
 #, python-brace-format
 msgid "Tap Trust on the iPhone and open {app}."
-msgstr ""
+msgstr "在 iPhone 上点击“信任”，然后打开 {app}。"
 
 msgid "Tap a point"
 msgstr "点击定点"
@@ -6393,12 +6527,24 @@ msgstr "Telescope - 保存失败"
 msgid "Telescope - Video Preview"
 msgstr "Telescope - 视频预览"
 
+msgid "Telescope app"
+msgstr "Telescope 应用"
+
+msgid "Telescope app over USB"
+msgstr "通过 USB 的 Telescope 应用"
+
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope 可以从 Google 下载 adb（约 {size}）并为你的当前用户保存。adb 是 Google 的软件，适用其 Android SDK 许可协议（<a href=\"{url}\">在此阅读</a>）。<br><br>Wi-Fi 无需 adb 即可使用。"
 
+msgid "Telescope can get adb from Google for you."
+msgstr "Telescope 可以为你从 Google 获取 adb。"
+
 msgid "Telescope can use the USB cable without adb."
-msgstr ""
+msgstr "Telescope 可以不经 adb 使用 USB 线。"
+
+msgid "Telescope can't find adb. Close this and use Get adb from the card."
+msgstr "Telescope 找不到 adb。请关闭此窗口，然后点击卡片上的“获取 adb”。"
 
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要较新版本的手机应用）。当前使用各自最新的画面。"
@@ -6430,6 +6576,9 @@ msgstr "Telescope 无法在不可写的文件夹中自行更新。"
 #, python-brace-format
 msgid "Telescope can't update itself in place because this folder also holds something of yours named {name}. Unpack the download into a separate folder."
 msgstr "Telescope 无法就地自行更新，因为此文件夹中还包含名为 {name} 的个人文件。请将下载内容解压到单独的文件夹中。"
+
+msgid "Telescope can't update itself on a Mac yet."
+msgstr "Telescope 暂时还不能在 Mac 上自动更新。"
 
 msgid "Telescope couldn't ask for your password here. Run this in a terminal, then try again."
 msgstr "Telescope 无法在此请求你的密码。请在终端中运行此命令，然后重试。"
@@ -6485,6 +6634,10 @@ msgstr "Telescope 启动时无法在其设置旁写入 --action 所需的密钥�
 msgid "Telescope didn't answer in time."
 msgstr "Telescope 未及时响应。"
 
+#, python-brace-format
+msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+msgstr "无法在 {phone} 上打开 Telescope。请确认已安装，解锁手机后再试一次。"
+
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope 无法识别此请求。当前运行的 Telescope 是旧版本吗？请更新 Telescope 以使用 --action。"
 
@@ -6516,7 +6669,7 @@ msgid "Telescope isn't running."
 msgstr "Telescope 未在运行。"
 
 msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
-msgstr ""
+msgstr "手机上的 Telescope 正在使用相机。请在手机上停止它，或直接选择这部手机。"
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
@@ -6524,7 +6677,19 @@ msgstr "{phone} 上的 Telescope 与这台电脑的应用版本不同。"
 
 #, python-brace-format
 msgid "Telescope on {phone} closed before an answer."
-msgstr ""
+msgstr "{phone} 上的 Telescope 在作出选择前已关闭。"
+
+#, python-brace-format
+msgid "Telescope on {phone} doesn't answer. On the phone, swipe Telescope away from the recent apps. Then unplug the phone, plug it back in and try again."
+msgstr "{phone} 上的 Telescope 没有响应。请在手机上把 Telescope 从最近任务中划掉，然后拔下手机再插回去，再试一次。"
+
+#, python-brace-format
+msgid "Telescope on {phone} is newer than this one. Update Telescope on this computer."
+msgstr "{phone} 上的 Telescope 比这个版本新。请更新此电脑上的 Telescope。"
+
+#, python-brace-format
+msgid "Telescope on {phone} is too old for this. Update it on the phone and try again."
+msgstr "{phone} 上的 Telescope 版本太旧，无法使用。请在手机上更新后再试一次。"
 
 #, python-brace-format
 msgid ""
@@ -6546,13 +6711,16 @@ msgstr ""
 
 #, python-brace-format
 msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr ""
+msgstr "Telescope 这里只能读取 8 位的 H.264。应用当前发送的是 {codec}，请在应用设置中切换为 H.264。"
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope 已以默认设置启动，已配对的手机需要重新配对。"
+
+msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
+msgstr "Telescope 仍无法使用数据线。请在设置中移除 USB 连接，然后在这里重新设置。"
 
 msgid "Telescope stopped streaming"
 msgstr "Telescope 已停止串流"
@@ -6561,13 +6729,17 @@ msgid "Telescope switched graphics card"
 msgstr "Telescope 已切换显卡"
 
 msgid "Telescope uses adb over the cable until you set up the USB link."
-msgstr ""
+msgstr "在配置 USB 直连之前，Telescope 会通过 USB 线使用 adb。"
 
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope 已安装，但其文件夹不在预期的位置。请从“开始”菜单打开它。"
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
 msgstr "Telescope 是为整个系统安装的，因此请使用安装时的方式更新，例如通过包管理器。"
+
+#, python-brace-format
+msgid "Telescope wasn't open on {phone}. Open it there and try again."
+msgstr "{phone} 上的 Telescope 没有打开。请在手机上打开后再试一次。"
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6591,10 +6763,10 @@ msgid "Telescope {version} is available."
 msgstr "有新版本：Telescope {version}。"
 
 msgid "Telescope's USB rule is on this computer."
-msgstr ""
+msgstr "这台电脑上已有 Telescope 的 USB 规则。"
 
 msgid "Telescope's USB rule isn't on this computer."
-msgstr ""
+msgstr "这台电脑上没有 Telescope 的 USB 规则。"
 
 msgid "Telescope's mic is live"
 msgstr "Telescope 麦克风已开启"
@@ -6661,14 +6833,8 @@ msgstr "AI 尚未做任何更改。"
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "“相机”卡片中已有手机自带的“锐化”和“降噪”。两者同时开启效果会更差。"
 
-msgid "The LensLink camera app over Wi-Fi or USB"
-msgstr ""
-
 msgid "The Linux part that provides the virtual camera"
 msgstr "提供虚拟相机的 Linux 组件"
-
-msgid "The Moblin app over a USB cable"
-msgstr ""
 
 msgid "The On Air webhook failed"
 msgstr "On Air Webhook 请求失败"
@@ -6678,7 +6844,7 @@ msgstr "手机上的 Telescope 应用签名不一致。请先在手机上卸载�
 
 #, python-brace-format
 msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
-msgstr ""
+msgstr "{phone} 上的 Telescope 应用自你配对后已有变化。请点击“添加来源”重新配对。"
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6693,18 +6859,21 @@ msgid "The Telescope app on {phone} is older than this one. Update it on the pho
 msgstr "{phone} 上的 Telescope 应用比此应用旧。请在手机上更新它。"
 
 msgid "The USB link is already set up"
-msgstr ""
+msgstr "USB 直连已经配置好了"
 
 #, python-brace-format
 msgid "The USB link wasn't set up: {message}"
-msgstr ""
+msgstr "USB 直连未能配置：{message}"
 
 msgid "The USB rule is not installed"
-msgstr ""
+msgstr "USB 规则未安装"
 
 #, python-brace-format
 msgid "The USB rule wasn't removed: {message}"
-msgstr ""
+msgstr "USB 规则未能移除：{message}"
+
+msgid "The USB service on this computer gave an answer that can't be used. Unplug the iPhone and plug it in again."
+msgstr "这台电脑上的 USB 服务返回了无效的结果。请拔下 iPhone 再重新插上。"
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "提供虚拟相机的 Windows 组件"
@@ -6715,6 +6884,9 @@ msgstr "操作失败。“复制诊断信息”中有详细信息。"
 msgid "The address has to start with http:// or https://"
 msgstr "地址必须以 http:// 或 https:// 开头"
 
+msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
+msgstr "地址的格式类似 192.168.1.20:37099，端口号写在冒号后面。请从配对页面复制。"
+
 msgid "The address of this computer that the link uses."
 msgstr "链接所使用的这台电脑的地址。"
 
@@ -6723,7 +6895,7 @@ msgstr "此应用"
 
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
-msgstr ""
+msgstr "应用发送的画面是 {width}×{height}，超过了 Telescope 能接收的尺寸。请在应用设置中降低分辨率。"
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
@@ -6784,6 +6956,9 @@ msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
 
+msgid "The camera turned down the user name or password. Check them in the stream address."
+msgstr "相机拒绝了用户名或密码。请检查串流地址中的用户名和密码。"
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"
 
@@ -6792,7 +6967,7 @@ msgstr "无法恢复相机的照片设置。请检查它的 ISO 和快门速度�
 
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
-msgstr ""
+msgstr "相机未能移除：{message}"
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6805,6 +6980,9 @@ msgstr ""
 "iPhone：点击“显示详细信息”，然后点击“访问此网站”。\n"
 "Chrome：点击“高级”，然后点击“继续前往”。\n"
 "请保持屏幕常亮并留在当前页面。"
+
+msgid "The code is six digits."
+msgstr "配对码是六位数字。"
 
 msgid "The codec is how the phone compresses the picture before sending it."
 msgstr "编解码器是手机在发送画面前压缩画面的方式。"
@@ -6828,8 +7006,8 @@ msgid "The computer is too slow for the effects in use."
 msgstr "电脑太慢，无法运行正在使用的效果。"
 
 #, python-brace-format
-msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
-msgstr "连接方式设为仅限 USB：{why}。如需改用 Wi-Fi，请切换到“自动”。"
+msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr "连接仅设为 USB：{why}。切换到自动即可改用 Wi-Fi。"
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -6892,7 +7070,7 @@ msgid "The file type photos are saved as."
 msgstr "照片保存的文件格式。"
 
 msgid "The first stream switches it on, which asks for your password."
-msgstr ""
+msgstr "第一次串流会开启虚拟相机，需要输入你的密码。"
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "文件夹名称必须与插件同名，且只能使用小写字母、数字和 _（必须以字母开头）。"
@@ -6959,10 +7137,10 @@ msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
 
 msgid "The phone couldn't start its microphone"
-msgstr ""
+msgstr "手机无法启动麦克风"
 
 msgid "The phone couldn't start the camera. Another app may be using it."
-msgstr ""
+msgstr "手机无法启动相机。可能有其他应用正在使用它。"
 
 msgid "The phone couldn't take the photo."
 msgstr "手机未能拍摄照片。"
@@ -6978,6 +7156,9 @@ msgid ""
 "\n"
 "Click Add a source to pair it again."
 msgstr ""
+"手机已不再识别这台电脑。\n"
+"\n"
+"请点击“添加来源”重新配对。"
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7043,13 +7224,13 @@ msgid "The phone meters on the point you picked by hand."
 msgstr "手机将按你手动选择的位置测光。"
 
 msgid "The phone needs Android 12 or newer"
-msgstr ""
+msgstr "手机需要 Android 12 或更新版本"
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "手机需要以标准色彩发送 H.264。请在 LensLink 中关闭 HEVC、HDR 和 Log。"
 
 msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr ""
+msgstr "手机需要发送 H.264。请在 Moblin 中将视频编码设为 H.264/AVC。"
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -7145,7 +7326,7 @@ msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
-msgstr ""
+msgstr "画面显示在此窗口中。在 macOS 上，其他应用暂时还不能把它当作相机使用。"
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "在提供适用于这台电脑的下载之前，无法开启此插件。"
@@ -7231,7 +7412,7 @@ msgid "The size the browser sends. If the camera doesn't support this size the b
 msgstr "浏览器发送的画面尺寸。如果相机不支持此尺寸，浏览器会按相机支持的尺寸发送。"
 
 msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
-msgstr ""
+msgstr "手机发送的画面大小。如果相机支持，“自动”会使用 1920×1080。"
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "串流开启相机时使用的画面尺寸。支持静态图片和 GIF；透明区域会显示为深色背景。"
@@ -7291,7 +7472,7 @@ msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take 
 msgstr "使用手机自带的夜景、HDR 或人像虚化模式拍照时，视频会短暂暂停。"
 
 msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
-msgstr ""
+msgstr "需要先开启虚拟相机，之后就可以不经 adb 使用 USB 线。这一步需要输入一次密码。"
 
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "必须先开启虚拟相机，此操作需要你的密码。"
@@ -7330,6 +7511,9 @@ msgstr "主题"
 
 msgid "Theme, colours, sizes, motion and language."
 msgstr "主题、颜色、尺寸、动画和语言。"
+
+msgid "There are no Mac updates yet. Get new versions from the Telescope website."
+msgstr "Mac 版暂时没有可用更新。请到 Telescope 官网获取新版本。"
 
 msgid "There are none to remove"
 msgstr "没有可移除的项"
@@ -7390,7 +7574,7 @@ msgid "This Telescope has no shortcuts."
 msgstr "此 Telescope 没有快捷键。"
 
 msgid "This also sets up the USB link if it is missing."
-msgstr ""
+msgstr "如果缺少 USB 直连，也会一并配置。"
 
 msgid "This app needs an update"
 msgstr "此应用需要更新"
@@ -7425,7 +7609,15 @@ msgid "This computer"
 msgstr "这台电脑"
 
 msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
-msgstr ""
+msgstr "这台电脑已允许 Telescope 不经 adb 使用 USB 线，无需配置。"
+
+#, python-brace-format
+msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr "此电脑暂时无法连接 {phone}。请解锁手机，点按 USB 通知，选择“文件传输”，然后再试一次。"
+
+#, python-brace-format
+msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
+msgstr "此电脑无法打开 {phone}。请拔下后重新插上，然后再试一次。"
 
 msgid "This computer couldn't set up the video connection."
 msgstr "这台电脑无法建立视频连接。"
@@ -7455,6 +7647,10 @@ msgstr "此桌面环境不支持向应用提供全局快捷键。"
 
 msgid "This file doesn't contain adb.exe."
 msgstr "此文件不包含 adb.exe。"
+
+#, python-brace-format
+msgid "This file doesn't contain {file}."
+msgstr "这个文件里没有 {file}。"
 
 msgid "This file is too big to be a LUT Telescope can use."
 msgstr "此文件过大，Telescope 无法将其作为 LUT 使用。"
@@ -7507,8 +7703,8 @@ msgstr "此镜头一次只能拍一张照片"
 msgid "This mode sets its own exposure"
 msgstr "此模式会自行设置曝光"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
-msgstr ""
+msgid "This needs adb, which comes with Android's platform tools."
+msgstr "需要 adb，它包含在 Android 平台工具中。"
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7581,7 +7777,7 @@ msgstr "当前版本"
 
 #, python-brace-format
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
-msgstr ""
+msgstr "这个版本的 Telescope 会加密与 {phone} 的连接，因此需要重新配对。请点击“添加来源”，然后重新扫描配对码。"
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "这些角点靠得太近或连成一线，未能采用。请重新在纸张的各个角上各标记一个点。"
@@ -7615,6 +7811,9 @@ msgstr "时序"
 
 msgid "Tint"
 msgstr "色调"
+
+msgid "To pair over USB, click Back and pick Telescope app over USB."
+msgstr "要通过 USB 配对，请点击“返回”并选择通过 USB 的“Telescope 应用”。"
 
 #, python-brace-format
 msgid "To stream several cameras at the same time, Telescope adds more virtual cameras ({names})."
@@ -7651,7 +7850,7 @@ msgid "Top right"
 msgstr "右上角"
 
 msgid "Top right of this window"
-msgstr ""
+msgstr "此窗口的右上角"
 
 msgid "Torch"
 msgstr "手电筒"
@@ -7709,13 +7908,13 @@ msgid "Turn on"
 msgstr "开启"
 
 msgid "Turn on Send phone mic to OBS in LensLink"
-msgstr ""
+msgstr "在 LensLink 中开启“Send phone mic to OBS”"
 
 msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
-msgstr ""
+msgstr "在 Android 12 或更新版本的手机上开启 USB 调试，并插入手机。使用 Wi-Fi 时，请先用 adb 连接。"
 
 msgid "Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."
-msgstr ""
+msgstr "开启无线调试，并让手机与这台电脑处于同一网络。如果仍未显示，请再次用 adb 连接。"
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "先开启手机麦克风。关闭相机后，将仅串流麦克风。"
@@ -7800,22 +7999,19 @@ msgid "USB can't be used until adb is installed"
 msgstr "安装 adb 前无法使用 USB"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
-msgstr ""
+msgstr "安装 adb 前无法使用 USB（“添加来源”中可以获取）"
 
 msgid "USB link"
-msgstr ""
+msgstr "USB 直连"
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB 需要 adb（Google 用于与 Android 手机通信的工具）。"
 
 msgid "USB needs adb, which Add a source can get."
-msgstr ""
+msgstr "USB 需要 adb，可以在“添加来源”中获取。"
 
 msgid "USB not available"
 msgstr "USB 不可用"
-
-msgid "USB only"
-msgstr "仅限 USB"
 
 msgid "Ultra HDR"
 msgstr "Ultra HDR"
@@ -7860,7 +8056,11 @@ msgid "Unloading..."
 msgstr "正在卸载..."
 
 msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
-msgstr ""
+msgstr "卸载虚拟相机，并移除开机时加载它们的文件以及 USB 直连。"
+
+#, python-brace-format
+msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
+msgstr "解锁 {phone}。当询问是否打开 Telescope 时，勾选“始终打开”并点按“确定”。"
 
 msgid "Unlocked"
 msgstr "未锁定"
@@ -7881,7 +8081,7 @@ msgid "Update"
 msgstr "更新"
 
 msgid "Update Telescope on the phone to add it"
-msgstr ""
+msgstr "在手机上更新 Telescope 即可添加"
 
 msgid "Update Telescope on the phone to show a script there."
 msgstr "请更新手机上的 Telescope 以在手机上显示讲稿。"
@@ -7910,7 +8110,7 @@ msgstr "请更新 {phone} 上的 Telescope 应用以进行连接"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
-msgstr ""
+msgstr "请更新 {phone} 上的 Telescope 应用，才能通过网络配对。"
 
 msgid "Update the phone app"
 msgstr "请更新手机应用"
@@ -7992,6 +8192,9 @@ msgstr "使用自定义 adb…"
 msgid "Use the browser's microphone on this computer while streaming. Apps list it as “{name}”."
 msgstr "串流时在这台电脑上使用浏览器的麦克风。应用里会显示为“{name}”。"
 
+msgid "Use the cable"
+msgstr "使用数据线"
+
 msgid "Use the camera's own ISO."
 msgstr "使用相机自身的 ISO。"
 
@@ -8014,8 +8217,15 @@ msgstr "使用我选择的尺寸"
 msgid "Use zoom"
 msgstr "使用缩放"
 
+#, python-brace-format
+msgid "Use {phone} over the cable?"
+msgstr "要通过数据线使用 {phone} 吗？"
+
 msgid "Using adb"
-msgstr ""
+msgstr "使用 adb"
+
+msgid "Using an iPhone?"
+msgstr "用 iPhone 吗？"
 
 #, python-brace-format
 msgid "Using {card}"
@@ -8141,11 +8351,11 @@ msgstr "等待相机"
 
 #, python-brace-format
 msgid "Waiting for the app to send RTMP to port {port}"
-msgstr ""
+msgstr "等待应用向端口 {port} 发送 RTMP"
 
 #, python-brace-format
 msgid "Waiting for the app to send SRT to port {port}"
-msgstr ""
+msgstr "等待应用向端口 {port} 发送 SRT"
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "正在等待浏览器。扫描“浏览器相机”卡片上的二维码并点击“开始”。"
@@ -8172,9 +8382,12 @@ msgstr "正在等待手机相机...（{seconds} 秒）"
 msgid "Waiting for the picture"
 msgstr "正在等待画面"
 
+msgid "Waiting for your password…"
+msgstr "正在等待密码…"
+
 #, python-brace-format
 msgid "Waiting for {name}"
-msgstr ""
+msgstr "正在等待 {name}"
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -8205,8 +8418,11 @@ msgstr "摄像头"
 msgid "Webcams"
 msgstr "摄像头"
 
+msgid "Webcams and capture cards can't be used on a Mac yet."
+msgstr "Mac 上暂时无法使用摄像头和采集卡。"
+
 msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
-msgstr ""
+msgstr "连接到这台电脑的摄像头、相机和手机。插入一个，它就会添加到这里。"
 
 msgid "Webhook"
 msgstr "Webhook"
@@ -8226,11 +8442,17 @@ msgstr "指示牌亮起或熄灭时发送的内容。"
 msgid "What the shortcut does"
 msgstr "快捷键的功能"
 
+msgid "What to install on your distro"
+msgstr "发行版需要安装什么"
+
+msgid "What to try"
+msgstr "试试这些办法"
+
 msgid "What your phones call this computer."
-msgstr ""
+msgstr "手机上显示的这台电脑名称。"
 
 msgid "What your phones call this computer. It applies to phones you pair from now on."
-msgstr ""
+msgstr "手机上显示的这台电脑名称。从现在起配对的手机会使用这个名称。"
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -8294,7 +8516,7 @@ msgid "Which scope is drawn on the preview."
 msgstr "选择在预览上绘制的示波器。"
 
 msgid "Which source to stream from"
-msgstr ""
+msgstr "选择要串流的来源"
 
 msgid "Which way the bands run."
 msgstr "扫描条带的延伸方向。"
@@ -8314,9 +8536,6 @@ msgstr "白平衡"
 msgid "White balance mode"
 msgstr "白平衡模式"
 
-msgid "Wi-Fi only"
-msgstr "仅限 Wi-Fi"
-
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi 或网络"
 
@@ -8331,7 +8550,7 @@ msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "一旦那里的串流发送画面，便会输出到 {camera}。"
 
 msgid "Windows Firewall blocks phones here"
-msgstr ""
+msgstr "Windows 防火墙阻止了手机连接"
 
 msgid "Windows asks for admin access."
 msgstr "Windows 会请求管理员权限。"
@@ -8343,7 +8562,7 @@ msgid "Windows can't use this key everywhere"
 msgstr "Windows 无法在全局使用此按键"
 
 msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
-msgstr ""
+msgstr "Windows 无法添加这条规则。请在 Windows 安全中心的“防火墙和网络保护”下，点击“允许应用通过防火墙”，允许 Telescope。"
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows 无法以管理员身份启动安装程序。未做任何更改。请打开下载页面自行更新，或重试。"
@@ -8361,7 +8580,7 @@ msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows 拒绝注册驱动程序（regsvr32 失败）"
 
 msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
-msgstr ""
+msgstr "Windows 把这个网络识别为“公用网络”，其防火墙阻止了手机。点击“允许”后，只允许这个网络上的设备连接 Telescope，不会放行其他内容。"
 
 msgid "Wipe"
 msgstr "擦除"
@@ -8369,8 +8588,11 @@ msgstr "擦除"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整个画面。"
 
+msgid "With a free app or the browser"
+msgstr "使用免费应用或浏览器"
+
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr ""
+msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "没有“Spout 发送”插件，就没有“Spout 发送”卡片，也不会共享任何画面。"
@@ -8469,7 +8691,7 @@ msgid "Without the Wait screen plugin Wait screen isn't in Settings and between 
 msgstr "没有“等待画面”插件，“等待画面”就不会出现在“设置”中，在串流间隙其他应用可能会看到黑屏或完全看不到画面。"
 
 msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr ""
+msgstr "没有摄像头插件时，摄像头不在来源列表中，“摄像头”卡片也没有了。"
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "没有此插件，它向 Telescope 添加的内容将消失。其设置已保存，以便在重新开启时使用。"
@@ -8486,13 +8708,16 @@ msgstr "将设置写入 /etc/modprobe.d/ 和 /etc/modules-load.d/，以便重启
 msgid "Writing"
 msgstr "字迹"
 
+msgid "Wrong code or the pairing window closed on the phone. Open it again and enter the new code."
+msgstr "配对码错误，或手机上的配对窗口已关闭。请重新打开配对窗口，然后输入新的配对码。"
+
 #, python-brace-format
 msgid "Wrote {first} and {second}"
 msgstr "已写入 {first} 和 {second}"
 
 #, python-brace-format
 msgid "Wrote {path}"
-msgstr ""
+msgstr "已写入 {path}"
 
 msgid "X"
 msgstr "X"
@@ -8542,7 +8767,7 @@ msgid "Your password (pkexec or sudo) is required."
 msgstr "需要你的密码（pkexec 或 sudo）。"
 
 msgid "Your password is needed to switch on the virtual camera and set up the USB link."
-msgstr ""
+msgstr "开启虚拟相机和配置 USB 直连需要输入你的密码。"
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "开启虚拟相机需要你的密码。"
@@ -8553,11 +8778,14 @@ msgstr "需要输入你的密码。"
 msgid "Your password is required."
 msgstr "需要输入你的密码。"
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr "你的手机已通过数据线连接。Telescope 可以直接使用 USB，延迟更低。"
+
 msgid "Your settings couldn't be read"
 msgstr "无法读取你的设置"
 
 msgid "Your sources"
-msgstr ""
+msgstr "你的来源"
 
 msgid "Zebras"
 msgstr "斑马纹"
@@ -8619,8 +8847,15 @@ msgstr "配对 下载 获取 自定义 数据线 调试 线连 adb android debug
 msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."
 msgstr "adb 无法与手机建立连接。请拔下手机再重新插上，然后重试。"
 
+msgid "adb couldn't pair with the phone. Check that both are on the same network and the address is the one on the pairing screen."
+msgstr "adb 无法与手机配对。请检查两台设备是否在同一网络中，并确认地址与配对页面上的一致。"
+
 msgid "adb install failed"
 msgstr "adb 安装失败"
+
+#, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr "USB 需要 adb，Telescope 可以<a href=\"{link}\">从 Google 获取</a>。手机需要开启 USB 调试。Wi-Fi 无需它也能使用。"
 
 #, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
@@ -8630,13 +8865,10 @@ msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "使用 USB 需要 adb，但当前未安装。Wi-Fi 无需 adb 即可使用。"
 
 msgid "adb isn't installed"
-msgstr ""
+msgstr "未安装 adb"
 
 msgid "adb not found"
-msgstr ""
-
-msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
-msgstr "adb.exe 或 platform-tools zip 压缩包 (adb.exe *.zip)"
+msgstr "未找到 adb"
 
 msgctxt "search"
 msgid "android install apk usb"
@@ -8782,16 +9014,16 @@ msgid "effects step down quality lag late frames background auto framing"
 msgstr "效果 降低质量 卡顿 延迟 帧 背景 自动构图 effects step down quality lag late frames background auto framing"
 
 msgid "firewalld blocks the phone"
-msgstr ""
+msgstr "firewalld 阻止了手机"
 
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
-msgstr ""
+msgstr "firewalld 没有在这个网络上开放 Telescope 的端口。运行这条命令即可开放。"
 
 msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
-msgstr ""
+msgstr "firewalld 已开启，但 Telescope 无法读取其规则。如果手机无法连接这台电脑，运行这条命令即可允许连接。"
 
 msgid "firewalld may block the phone"
-msgstr ""
+msgstr "firewalld 可能会阻止手机"
 
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8864,24 +9096,24 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "硬解 硬件加速 显卡 解码 更快 处理器 笔记本 hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
+msgid "iPhone and iPad"
+msgstr "iPhone 和 iPad"
+
 msgid "iPhone with LensLink"
-msgstr ""
+msgstr "装有 LensLink 的 iPhone"
 
 #, python-brace-format
 msgid "iPhone with LensLink · {ip}"
-msgstr ""
+msgstr "装有 LensLink 的 iPhone · {ip}"
 
 msgid "iPhone with Moblin"
-msgstr ""
+msgstr "装有 Moblin 的 iPhone"
 
 msgid "iPhone with Moblin · USB"
-msgstr ""
+msgstr "装有 Moblin 的 iPhone · USB"
 
 msgid "iPhone's IP address"
-msgstr ""
-
-msgid "iPhone? Use Browser camera"
-msgstr ""
+msgstr "iPhone 的 IP 地址"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -8979,6 +9211,9 @@ msgstr "中性"
 
 msgid "next"
 msgstr "下一项"
+
+msgid "no phone is connected over USB (Add a source can connect one)"
+msgstr "没有通过 USB 连接的手机（添加来源可以连接一台）"
 
 msgid "no phone plugged in over USB"
 msgstr "未通过 USB 连接手机"
@@ -9091,7 +9326,7 @@ msgstr "重新加载失败"
 
 msgctxt "search"
 msgid "remove uninstall undo all cameras usb link rule unload"
-msgstr ""
+msgstr "移除 删除 卸载 撤销 全部 相机 虚拟相机 USB 直连 规则 卸载 remove uninstall undo all cameras usb link rule unload"
 
 msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
@@ -9126,7 +9361,7 @@ msgstr "智能家居 灯光 自动化 请求 网址 smart home light home assist
 
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
-msgstr ""
+msgstr "来源 添加 手机 浏览器 相机 浏览器相机 摄像头 插入 已插入 隐藏 显示 眼睛 移除 重命名 电脑 名称 sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 
 msgid "spring green"
 msgstr "春绿"
@@ -9177,7 +9412,7 @@ msgid "the phone plugged in over USB is a different one"
 msgstr "通过 USB 连接的是另一部手机"
 
 msgid "the preview only"
-msgstr ""
+msgstr "仅在预览中"
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "处理器也延迟了，而且并不比显卡快多少"
@@ -9213,10 +9448,10 @@ msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "udp tcp transport network lag freezes stutter wifi 传输 网络 延迟 卡顿 卡住 无线"
 
 msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
-msgstr ""
+msgstr "ufw 已开启，但 Telescope 无法读取其规则。如果手机无法连接这台电脑，运行这条命令即可允许连接。"
 
 msgid "ufw may block the phone"
-msgstr ""
+msgstr "ufw 可能会阻止手机"
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -9237,7 +9472,7 @@ msgstr "更新 升级 新版本 发布 下载 安装 最新 update upgrade new v
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
-msgstr ""
+msgstr "USB 线 数据线 adb 配件 udev 规则 权限 直连 更快 延迟 Linux 手机 usb cable adb accessory udev rule permission direct faster latency linux phone"
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "未安装 v4l2loopback。请通过包管理器安装（Debian/Ubuntu/Arch 上为 v4l2loopback-dkms，Fedora/Nobara 上通过 RPM Fusion 安装 v4l2loopback），然后重试。"
@@ -9287,7 +9522,7 @@ msgstr "{action} 需要为此设置 {name}=…。"
 
 #, python-brace-format
 msgid "{app} is using it"
-msgstr ""
+msgstr "{app} 正在使用它"
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -9358,6 +9593,10 @@ msgid "{file} isn't valid."
 msgstr "{file} 无效。"
 
 #, python-brace-format
+msgid "{file} or platform-tools zip ({file} *.zip)"
+msgstr "{file} 或 platform-tools 压缩包（{file} *.zip）"
+
+#, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} 到 {last}"
 
@@ -9422,19 +9661,19 @@ msgstr "剩余 {m} 分 {s} 秒"
 
 #, python-brace-format
 msgid "{name} (USB)"
-msgstr ""
+msgstr "{name}（USB）"
 
 #, python-brace-format
 msgid "{name} (Wi-Fi)"
-msgstr ""
+msgstr "{name}（Wi-Fi）"
 
 #, python-brace-format
 msgid "{name} (not connected)"
-msgstr ""
+msgstr "{name}（未连接）"
 
 #, python-brace-format
 msgid "{name} (not ready)"
-msgstr ""
+msgstr "{name}（未就绪）"
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
@@ -9511,7 +9750,7 @@ msgstr "{n} fps"
 #, python-brace-format
 msgid "{n} frame"
 msgid_plural "{n} frames"
-msgstr[0] ""
+msgstr[0] "{n} 帧"
 
 #, python-brace-format
 msgid "{n} in all"
@@ -9578,24 +9817,48 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 电量为 {level}%。"
 
 #, python-brace-format
+msgid "{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."
+msgstr "{phone} 无法这样连接。请点击“返回”并选择“Telescope 应用”，以通过 Wi-Fi 配对。"
+
+#, python-brace-format
 msgid "{phone} declined."
-msgstr ""
+msgstr "{phone} 拒绝了。"
 
 #, python-brace-format
 msgid "{phone} didn't answer."
-msgstr ""
+msgstr "{phone} 没有回应。"
+
+#, python-brace-format
+msgid "{phone} didn't pair. Open Telescope on it, keep it on screen and click Pair again."
+msgstr "{phone} 没有配对成功。请在手机上打开 Telescope，并让它保持在前台，然后再次点击“配对”。"
 
 #, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
-msgstr ""
+msgstr "{phone} 已不再识别这台电脑（可能是在手机上移除了它，或者应用重新安装过）。请点击“添加来源”重新配对。"
 
 #, python-brace-format
 msgid "{phone} has Local only on. Pair it over USB or scan the code."
-msgstr ""
+msgstr "{phone} 已开启“仅限本地”。请通过 USB 配对，或扫描配对码。"
+
+#, python-brace-format
+msgid "{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."
+msgstr "{phone} 已开启 USB 调试。请点击“返回”，然后选择“Telescope 应用”，通过数据线配对。"
+
+#, python-brace-format
+msgid "{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again."
+msgstr "{phone} 在你配对后发生了变化。请在设置的“来源”中移除它，然后重新添加。"
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone} 温度为 {temp}°C"
+
+#, python-brace-format
+msgid "{phone} is connected over the cable"
+msgstr "{phone} 已通过数据线连接"
+
+#, python-brace-format
+msgid "{phone} is streaming over the cable. Stop the stream and try again."
+msgstr "{phone} 正在通过数据线串流。请停止串流后再试一次。"
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
@@ -9603,7 +9866,7 @@ msgstr "{phone} 正在串流至 {computer}"
 
 #, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
-msgstr ""
+msgstr "{phone} 暂时不接受配对请求。Telescope 打开了吗？"
 
 #, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
@@ -9615,7 +9878,11 @@ msgstr "{phone} 已停止串流"
 
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
-msgstr ""
+msgstr "{phone} 将在 {seconds} 秒后再次接受配对请求。"
+
+#, python-brace-format
+msgid "{phone} was unplugged. Plug it back in and try again."
+msgstr "{phone} 已拔出。请重新插上，然后再试一次。"
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -9783,6 +10050,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack the archive and run start.sh in the folder. The Python version needs Python 3.12 or newer and uses the same settings folder."
 #~ msgstr "AppImage 无法直接切换为 Python 版本。请从 {version} 发布页面下载 Telescope-linux.tar.gz，解压归档并运行文件夹中的 start.sh。Python 版本需要 Python 3.12 或更高版本，并使用相同的设置文件夹。"
+
+#~ msgid "An app or camera over RTSP, SRT or RTMP"
+#~ msgstr "通过 RTSP、SRT 或 RTMP 的应用或相机"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "其他应用正在使用摄像头。在对应应用中将其关闭即可在此启动。"
@@ -10192,6 +10462,12 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "换回旧版 Python Telescope"
 
+#~ msgid "Go live in Moblin with the Mobcam stream"
+#~ msgstr "在 Moblin 中点击 Go live，开始 Mobcam 串流"
+
+#~ msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
+#~ msgstr "在 Moblin 中点击 Go live，开始 Mobcam 串流。视频编码必须为 H.264/AVC。"
+
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "通过 {camera} 输出。"
@@ -10206,8 +10482,15 @@ msgstr "∞"
 #~ msgstr "适合大多数通话"
 
 #, python-brace-format
+#~ msgid "Google refused the download (error {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
+#~ msgstr "Google 拒绝了下载请求（错误码 {code}）。Google 在部分国家/地区屏蔽了 Android 相关下载。如果你通过其他途径获取了 platform-tools，请改选其中的 adb.exe 或 zip 文件。"
+
+#, python-brace-format
 #~ msgid "Google wouldn't send adb to this computer (it said {code}). Google blocks Android downloads in some countries. If you get platform-tools another way, pick its adb.exe or zip instead."
 #~ msgstr "Google 拒绝向这台电脑发送 adb（返回 {code}）。Google 在部分国家/地区会阻止 Android 下载。如果你通过其他方式获取了 platform-tools，可选择其中的 adb.exe 或 zip 文件。"
+
+#~ msgid "Google's download doesn't have adb.exe in it anymore."
+#~ msgstr "Google 的下载内容中不再包含 adb.exe。"
 
 #~ msgid "Google's list of downloads wasn't what Telescope expected. Try again later."
 #~ msgstr "Google 的下载列表与 Telescope 预期的不符。请稍后重试。"
@@ -10664,6 +10947,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "未检测到人脸，已根据背景和整体亮度调整。"
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
+
 #~ msgid "No phone yet"
 #~ msgstr "还没有手机"
 
@@ -10761,6 +11047,9 @@ msgstr "∞"
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "当前无需调整，已撤回先前的自动调整。"
 
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
+#~ msgstr "没有显示？请试试其他数据线，有些只能充电。在手机上点按 USB 通知，然后选择“文件传输”。"
+
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "无需调整，画面看起来已经很合适。"
 
@@ -10828,6 +11117,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "或通过 USB 数据线连接。"
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "或者通过 USB 连接手机。"
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "或用 USB 线连接手机，通过 USB 配对。"
@@ -10905,6 +11197,9 @@ msgstr "∞"
 #~ msgid "Pick a plugin's .zip file. You can also drop one onto this window."
 #~ msgstr "选择插件的 .zip 文件。你也可以直接将文件拖放到此窗口中。"
 
+#~ msgid "Pick adb.exe or the platform-tools zip"
+#~ msgstr "选择 adb.exe 或 platform-tools zip 压缩包"
+
 #~ msgid "Pick an adb.exe or platform-tools zip you already have"
 #~ msgstr "选择已有的 adb.exe 或 platform-tools 压缩包"
 
@@ -10922,6 +11217,9 @@ msgstr "∞"
 
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "每帧的运动额外重复播放的次数"
+
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "插入 iPhone。在 Moblin 中新建 Mobcam 串流，将视频编码设为 H.264/AVC，然后点击 Go live。"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "你添加的插件会与其他插件一并列出，并标记为“已添加”。"
@@ -11058,6 +11356,9 @@ msgstr "∞"
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "扫码下载并安装 Telescope.apk。这是下载链接，不是配对码。"
 
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "用手机相机扫码，然后打开 Telescope.apk。Android 会请你允许浏览器安装应用。如果 Google Play 保护机制提示未知应用，请点击“更多详情”，再点击“仍然安装”。通过 USB 安装可以跳过大部分步骤。"
+
 #~ msgid "Scroll notes"
 #~ msgstr "滚动提词"
 
@@ -11066,6 +11367,12 @@ msgstr "∞"
 
 #~ msgid "Search: mute, zoom, exposure, preset…"
 #~ msgstr "搜索：静音、缩放、曝光、预设…"
+
+#~ msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+#~ msgstr "Secure Boot 尚不信任 v4l2loopback 的签名密钥。文档中的“Secure Boot”一节有导入它的步骤。"
+
+#~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+#~ msgstr "Secure Boot 只加载已签名的模块，而这个 v4l2loopback 没有签名。为 DKMS 开启模块签名，参见文档中的“Secure Boot”一节。"
 
 #~ msgid "Send notes"
 #~ msgstr "发送提词"
@@ -11323,6 +11630,9 @@ msgstr "∞"
 #~ msgid "Switch the grade off to see the camera's own colours"
 #~ msgstr "关闭调色以查看相机的原始色彩"
 
+#~ msgid "Switch to Automatic"
+#~ msgstr "切换到“自动”"
+
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "切换到前置相机，让手机屏幕正对你。"
 
@@ -11411,6 +11721,10 @@ msgstr "∞"
 #~ msgstr "Telescope 需要先开启其虚拟相机。这需要输入密码。"
 
 #, python-brace-format
+#~ msgid "Telescope on {phone} doesn't answer. Close it on the phone, unplug the phone, plug it back in and try again."
+#~ msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope 将重启为版本 {version}（最后的 Python 版本）。你的设置和已配对手机将直接保留，当前设置的副本会先保存在 {folder} 中。"
 
@@ -11450,6 +11764,12 @@ msgstr "∞"
 #~ msgid "That failed; Copy diagnostics has the details."
 #~ msgstr "操作失败。复制诊断信息可查看详情。"
 
+#~ msgid "The LensLink camera app over Wi-Fi or USB"
+#~ msgstr "通过 Wi-Fi 或 USB 的 LensLink 相机应用"
+
+#~ msgid "The Moblin app over a USB cable"
+#~ msgstr "通过 USB 线的 Moblin 应用"
+
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "On Air Webhook 发送失败"
 
@@ -11475,6 +11795,10 @@ msgstr "∞"
 
 #~ msgid "The codec: how the phone compresses the picture before sending it."
 #~ msgstr "编解码器：手机在发送前压缩画面的方式。"
+
+#, python-brace-format
+#~ msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
+#~ msgstr "连接方式设为仅限 USB：{why}。如需改用 Wi-Fi，请切换到“自动”。"
 
 #~ msgid "The default screen is showing. Choose another one."
 #~ msgstr "当前显示默认画面。请另选一张图片。"
@@ -11714,6 +12038,9 @@ msgstr "∞"
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "此镜头不支持光学防抖"
 
+#~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
+#~ msgstr "需要 adb。请安装 Android 平台工具；在 Windows 上，也可以在“添加来源”中获取 adb。"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "此手机的应用版本过低，不支持“动态”，更新前将使用“自动”。"
 
@@ -11755,6 +12082,9 @@ msgstr "∞"
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB 连接需要 adb，可以通过“添加手机”获取。"
+
+#~ msgid "USB only"
+#~ msgstr "仅限 USB"
 
 #~ msgid "Unzipped copy"
 #~ msgstr "解压副本"
@@ -11875,6 +12205,9 @@ msgstr "∞"
 
 #~ msgid "Which phone to stream from"
 #~ msgstr "选择要串流的手机"
+
+#~ msgid "Wi-Fi only"
+#~ msgstr "仅限 Wi-Fi"
 
 #~ msgid "Widen for something in your hand"
 #~ msgstr "手里拿着东西时请加大范围"
@@ -12052,6 +12385,9 @@ msgstr "∞"
 #~ msgid "adb isn't installed, so USB can't be used (Add phone can get it)"
 #~ msgstr "未安装 adb，因此无法使用 USB（可通过“添加手机”获取）"
 
+#~ msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
+#~ msgstr "adb.exe 或 platform-tools zip 压缩包 (adb.exe *.zip)"
+
 #~ msgctxt "search"
 #~ msgid "auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"
 #~ msgstr "自动 开启 停止 相机 应用打开 手机就绪 空闲 自动开始 auto start stop camera app opens discord obs zoom meet teams phone ready idle hands free"
@@ -12090,6 +12426,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "回退 降级 旧版本 上一版本 恢复 撤销 go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone 用户？请改用浏览器相机"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "构建成功，但未能打开 VA-API"

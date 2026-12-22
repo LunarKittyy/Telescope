@@ -212,13 +212,45 @@ fn dependent_and_incomplete_keyframes_are_dropped_until_a_flagged_idr() {
 }
 
 #[test]
-fn config_after_video_ends_the_feed_before_another_packet() {
+fn a_usable_config_after_video_resyncs_at_the_next_keyframe() {
+    // The dependent picture after the new config belongs to the old format and is left out
     let (source, peer) = send_bytes([
-        start(), packet(3, true, KEYFRAME), packet(2, false, CONFIG), packet(3, true, KEYFRAME),
+        start(), packet(3, true, KEYFRAME), packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT),
     ].concat());
     let (_, mut feed) = source.open_feed().unwrap();
     assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
-    feed_error(&mut *feed, "VIDEO_CONFIG changed during video");
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    assert_eq!(feed.read().unwrap().data, delimited(DEPENDENT));
+    peer.join().unwrap();
+}
+
+#[test]
+fn an_unusable_config_after_video_ends_the_feed() {
+    let (source, peer) = send_bytes([start(), packet(3, true, KEYFRAME), packet(2, false, HEVC), packet(3, true, KEYFRAME)].concat());
+    let (_, mut feed) = source.open_feed().unwrap();
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    feed_error(&mut *feed, protocol::UNSUPPORTED);
+    peer.join().unwrap();
+}
+
+#[test]
+fn pings_do_not_keep_the_wait_for_the_first_keyframe_going() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&start()).unwrap();
+        let until = Instant::now() + Duration::from_secs(14);
+        while Instant::now() < until {
+            if socket.write_all(&packet(4, false, &[])).is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+    });
+    let started = Instant::now();
+    match source.open_feed() {
+        Err(error) => assert_eq!(error, "LensLink: no keyframe from the phone"),
+        Ok(_) => panic!("opened without a picture"),
+    }
+    assert!(started.elapsed() < Duration::from_secs(13), "{:?}", started.elapsed());
     peer.join().unwrap();
 }
 

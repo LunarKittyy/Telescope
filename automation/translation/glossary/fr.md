@@ -104,6 +104,12 @@ Avoid: digital, supporter, customiser, sauver, initier, processer, délivrer, ch
 | UI control a shortcut can change | réglage |
 | Get adb / Set up VA-API… | Obtenir adb / Configurer VA-API… |
 | Start / Stop (short buttons) | Démarrer / Arrêter |
+| source / Add a source | Source / Ajouter une source |
+| Phone with Telescope | Téléphone avec Telescope |
+| Hide from the picker | Masquer de la liste |
+| Codes match | Codes identiques |
+| USB link | Liaison USB |
+| Network stream | Flux réseau |
 
 ## Framing speeds, slowest first (keep short)
 Escargot, Tortue, Pépère, Calme, Posé, Tonique, Vif, Rapide, Fusée, Éclair

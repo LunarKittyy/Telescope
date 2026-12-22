@@ -1,0 +1,13 @@
+{# A comparison page: wide, with the table first #}
+{% extends "base.html" %}
+{% block main %}
+{%- set about = page | default(value=section | default(value={})) %}
+<main class="wide-page" id="main">
+  <header class="head"><h1>{{ about.extra.h1 }}</h1>
+    <p class="lede">{{ <prose html={about.extra.lede | markdown(inline=true)} /> }}</p>
+  </header>
+  <div class="body">
+{{ <prose html={about.content} /> }}
+  </div>
+</main>
+{% endblock main %}

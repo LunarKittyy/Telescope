@@ -552,6 +552,21 @@ pub fn usable_camera(model: &str, port: &str) -> Option<(String, String)> {
     (!model.is_empty() && port.contains(':') && !model.to_lowercase().contains("mass storage")).then(|| (model.to_string(), port.to_string()))
 }
 
+/// USB vendors whose cameras do live view: Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus and OM, Pentax and Ricoh, Sigma, Leica, Kodak, Casio, Samsung, GoPro.
+const CAMERA_MAKERS: [&str; 16] = ["04a9", "04b0", "054c", "04cb", "04da", "07b4", "33a2", "0a17", "05ca", "25fb", "1003", "1a98", "040a", "07cf", "04e8", "2672"];
+
+/// Whether this is a camera and not a phone or music player, which libgphoto2 lists too when they share their files over USB
+/// ("USB PTP Class Camera" is its name for anything it doesn't know). `vendor` is the USB vendor id, None when sysfs doesn't know the port.
+pub fn is_camera(model: &str, vendor: Option<&str>) -> bool {
+    let model = model.to_lowercase();
+    match vendor {
+        // Samsung made cameras and makes phones, which go by MTP
+        Some("04e8") => !["mtp", "galaxy", "ptp class"].iter().any(|w| model.contains(w)),
+        Some(v) => CAMERA_MAKERS.contains(&v),
+        None => !model.contains("ptp class"),
+    }
+}
+
 /// A camera gphoto2 found, with what tells it apart from other cameras of its model ("" when sysfs doesn't know it).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Detected {
@@ -563,21 +578,27 @@ pub struct Detected {
 /// What stays the same for a USB camera however often it's replugged: its serial number when it has one, else the physical
 /// port it's in (not the bus device number, which changes every time). Looks the "usb:001,004" port up in sysfs (/sys/bus/usb/devices).
 pub fn usb_identity(port: &str, sysfs_usb: &std::path::Path) -> Option<String> {
+    let folder = usb_folder(port, sysfs_usb)?;
+    let serial = read(&folder.join("serial"));
+    if !serial.is_empty() {
+        return Some(format!("usb-{}:{}-{serial}", read(&folder.join("idVendor")), read(&folder.join("idProduct"))));
+    }
+    Some(format!("usb-port-{}", folder.file_name()?.to_string_lossy()))
+}
+
+/// The USB vendor id of what is on this port.
+pub fn usb_vendor(port: &str, sysfs_usb: &std::path::Path) -> Option<String> {
+    Some(read(&usb_folder(port, sysfs_usb)?.join("idVendor"))).filter(|v| !v.is_empty())
+}
+
+/// The sysfs folder of a "usb:001,004" port.
+fn usb_folder(port: &str, sysfs_usb: &std::path::Path) -> Option<std::path::PathBuf> {
     let (bus, dev) = port.strip_prefix("usb:")?.split_once(',')?;
     let (bus, dev): (u32, u32) = (bus.trim().parse().ok()?, dev.trim().parse().ok()?);
-    for e in std::fs::read_dir(sysfs_usb).ok()?.flatten() {
-        let folder = e.path();
+    std::fs::read_dir(sysfs_usb).ok()?.flatten().map(|e| e.path()).find(|folder| {
         let num = |name: &str| read(&folder.join(name)).parse::<u32>().ok();
-        if num("busnum") != Some(bus) || num("devnum") != Some(dev) {
-            continue;
-        }
-        let serial = read(&folder.join("serial"));
-        if !serial.is_empty() {
-            return Some(format!("usb-{}:{}-{serial}", read(&folder.join("idVendor")), read(&folder.join("idProduct"))));
-        }
-        return Some(format!("usb-port-{}", e.file_name().to_string_lossy()));
-    }
-    None
+        num("busnum") == Some(bus) && num("devnum") == Some(dev)
+    })
 }
 
 /// What stays the same for a camera on this port: sysfs on Linux, the device's own id (it holds the serial number) on Windows.
@@ -798,6 +819,13 @@ impl GphotoScanner {
                         Err(false)
                     }
                 };
+                // Windows' own way only lists cameras
+                #[cfg(target_os = "linux")]
+                let out = out.map(|mut found| {
+                    let sysfs = std::path::Path::new("/sys/bus/usb/devices");
+                    found.retain(|(model, port)| is_camera(model, usb_vendor(port, sysfs).as_deref()));
+                    found
+                });
                 let changed = {
                     let mut st = state.lock().unwrap();
                     st.running = false;

@@ -1313,5 +1313,6 @@
  "a:pair_intro ends differently": "与电脑上的 Telescope 配对，让电脑使用此手机的相机。",
  "a:no_computers_paired ends differently": "未配对任何电脑。",
  "a:status_too_hot ends differently": "手机过热。串流已暂停，直至降温。",
- "a:help_section ends differently": "需要帮助？"
+ "a:help_section ends differently": "需要帮助？",
+ "d:bb1381b6eb ends differently": "选择手机"
 }

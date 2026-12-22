@@ -38,6 +38,9 @@ pub struct LinkService {
     stills: Arc<crate::stills::Stills>,
     presence: crate::presence::Presence,
     searches: Mutex<HashMap<String, PresenceSearch>>,
+    /// The direct cable link (None in tests that bring their own forwards).
+    #[cfg(target_os = "linux")]
+    cable: Option<Arc<crate::aoa::Accessories>>,
 }
 
 #[derive(Default)]
@@ -89,6 +92,13 @@ impl LinkService {
     }
 
     fn with_discovery(lan: LanDiscovery) -> LinkService {
+        #[cfg(target_os = "linux")]
+        {
+            let cable = Arc::new(crate::aoa::Accessories::system());
+            let tunnels = adb_tunnels(Arc::new(Adb::system), cable.clone());
+            LinkService { cable: Some(cable), ..LinkService::with_tunnels(lan, tunnels) }
+        }
+        #[cfg(not(target_os = "linux"))]
         LinkService::with_tunnels(lan, adb_tunnels(Arc::new(Adb::system)))
     }
 
@@ -96,7 +106,9 @@ impl LinkService {
         let tunnels = Arc::new(tunnels);
         let shared = Shared::new(tunnels.clone());
         LinkService { lan: Arc::new(lan), tunnels, sensors: Arc::new(SensorHub::new(|_| {})), models: Mutex::default(), shared, stills: Arc::default(),
-                      presence: crate::presence::Presence::start(), searches: Mutex::default() }
+                      presence: crate::presence::Presence::start(), searches: Mutex::default(),
+                      #[cfg(target_os = "linux")]
+                      cable: None }
     }
 
     fn apply_presence_events(&self, events: Vec<crate::presence::PresenceEvent>) -> Vec<PresenceUpdate> {
@@ -140,6 +152,12 @@ impl LinkService {
                 self.presence.capability(&phone.id, capable);
             }
         }
+    }
+
+    /// Whether the phone on a cable says it no longer knows this computer. Only asks: a check's side effects (presence, capability)
+    /// would let a cable that fails or answers differently change what Wi-Fi had said about the phone.
+    fn forgotten_over_cable(resolver: &RouteResolver, phone: &PairedPhone) -> bool {
+        resolver.resolve(phone, RoutePreference::Usb).status == PhoneStatus::NotPaired
     }
 
     /// The model the Connection plugin and the stream flow's route calls share.
@@ -193,14 +211,12 @@ impl LinkService {
 
 /// Forwards through adb. A forward goes on a thread: the last release often comes with the connection model locked,
 /// or on the UI thread, and the bookkeeping is done by then so a new acquire opens a fresh one.
-fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
+fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>, #[cfg(target_os = "linux")] cable: Arc<crate::aoa::Accessories>) -> UsbTunnels {
     let unforward = adb.clone();
     let adb_now = adb.clone();
     #[cfg(target_os = "linux")]
-    let cable = Arc::new(crate::aoa::Accessories::system());
-    #[cfg(target_os = "linux")]
-    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable, left_cable) =
-        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
+    let (forward_cable, unforward_cable, listed_cable, quit_cable, left_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
     let tunnels = UsbTunnels::new(move |serial, remote| {
         // The cable link when this phone has one, else adb
         #[cfg(target_os = "linux")]
@@ -222,7 +238,7 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
     .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
     #[cfg(target_os = "linux")]
-    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
+    let tunnels = tunnels.with_cabled(move |adb| listed_cable.reachable(adb))
         .with_on_shutdown(move |by| quit_cable.shutdown(by)).with_after_quit(move || left_cable.finish_rollbacks());
     #[cfg(target_os = "linux")]
     cable.set_gate(tunnels.gate());
@@ -280,6 +296,62 @@ impl Link for LinkService {
         crate::adb::REAL_DEVICES.then(crate::aoa::access)
     }
 
+    fn has_cable_link(&self) -> bool {
+        cfg!(target_os = "linux") && crate::adb::REAL_DEVICES
+    }
+
+    #[cfg(target_os = "linux")]
+    fn unlink_cable(&self, serial: &str) {
+        if let Some(cable) = &self.cable {
+            cable.let_go(serial);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn cable_phones(&self) -> Vec<telescope_core::link::CablePhone> {
+        self.cable.as_ref().map_or_else(Vec::new, |c| c.phones())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn remember_cables(&self, serials: Vec<String>) {
+        if let Some(cable) = &self.cable {
+            cable.remember(serials);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn learned_cables(&self) -> Vec<(String, String)> {
+        let learned = self.tunnels.take_learned();
+        // adb over Wi-Fi has serials of its own, which no USB port shows
+        self.cable.iter().flat_map(|c| learned.iter().filter(|(_, serial)| c.plugged_in(serial)).map(|(id, s)| (id.clone(), s.clone()))).collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn offer_cables(&self) {
+        if let Some(cable) = self.cable.as_ref().filter(|c| c.waiting()) {
+            let adb = Adb::system();
+            cable.reachable(&if adb.available() { adb.device_states() } else { Vec::new() });
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn link_cable(&self, serial: &str, pairing: bool, give_up: Arc<std::sync::atomic::AtomicBool>) -> Result<(), telescope_core::link::CableRefused> {
+        let cable = self.cable.as_ref().ok_or(telescope_core::link::CableRefused::Failed)?;
+        let purpose = if pairing { crate::aoa::Purpose::Pair } else { crate::aoa::Purpose::Link };
+        cable.link_now(serial, purpose, give_up).map_err(|why| why.refused(crate::aoa::access))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn ask_over_cable(&self, serial: &str, hello: &telescope_core::link::UsbHello, computer_id: &str, computer_name: &str)
+                      -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
+        use telescope_core::link::PairRefused::Unreachable;
+        // Over adb the phone takes no requests, as any app on it could have sent them
+        let cable = self.cable.clone().filter(|c| c.linked(serial)).ok_or(Unreachable)?;
+        let forward = crate::net_pair::CableForward::open(self.tunnels.clone(), serial).ok_or(Unreachable)?;
+        let serial = serial.to_string();
+        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, computer_id, computer_name, Box::new(move || cable.linked(&serial)))?))
+    }
+
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
 
     fn presence_updates(&self) -> Vec<PresenceUpdate> {
@@ -334,7 +406,13 @@ impl Link for LinkService {
         // Every app that pairs over the cable says whether it's in front when asked over USB, as this is
         let outdated = hello.get("pairable").is_none();
         Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
-                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated })
+                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated, accessory: hello["accessory"].as_i64() == Some(1),
+                                              pairs_over_cable: hello["accessoryPairing"].as_bool() == Some(true),
+                                              protocol: hello["protocol"].as_i64().unwrap_or_default() })
+    }
+
+    fn usb_unpaired(&self, phone: &PairedPhone) -> bool {
+        Self::forgotten_over_cable(&self.resolver(), phone)
     }
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
@@ -910,6 +988,27 @@ mod tests {
     }
 
     #[test]
+    fn asking_a_cabled_phone_whether_it_forgot_us_leaves_what_wifi_said_alone() {
+        use crate::phones::tests::{answers, phone, resolver, FakeNet};
+        use crate::session_client::PingStatus;
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let phone = PairedPhone { token: "tok".into(), ..phone() };
+        let search = || PresenceSearch { token: "tok".into(), capable: true, ..Default::default() };
+        let usb = "https://127.0.0.1:40000";
+        let wifi = "https://192.168.1.40:7480";
+        // Reachable over Wi-Fi and the cable's app doesn't answer, then the cable answers without presence, then it says unpaired
+        let cases = [(vec![(wifi, answers("ph-1", PingStatus::Paired, false))], false),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false)), (usb, answers("ph-1", PingStatus::Paired, false))], false),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false)), (usb, answers("ph-1", PingStatus::NotPaired, false))], true)];
+        for (list, forgot) in cases {
+            link.searches.lock().unwrap().insert(phone.id.clone(), search());
+            let (resolver, _) = resolver(&FakeNet::new(&list), &[("SER", "device")], true, &[]);
+            assert_eq!(LinkService::forgotten_over_cable(&resolver, &phone), forgot);
+            assert!(link.searches.lock().unwrap()[&phone.id].capable, "the cable's answer changed the phone's presence capability");
+        }
+    }
+
+    #[test]
     fn a_check_that_found_nothing_on_a_computer_with_no_network_says_so() {
         let nothing = || Resolution::new(PhoneStatus::Unreachable);
         assert!(mark_offline(nothing(), || false).no_network);
@@ -1136,7 +1235,7 @@ mod tests {
                 let _ = tx.lock().unwrap().send(cmd.to_vec());
                 (0, "41000\n".into(), String::new())
             }) }
-        }));
+        }), #[cfg(target_os = "linux")] Arc::new(crate::aoa::Accessories::system()));
         assert_eq!(tunnels.acquire("serial-1", STREAM_PORT), Some(41000));
         let started = std::time::Instant::now();
         tunnels.release("serial-1", STREAM_PORT);

@@ -73,11 +73,20 @@
     <string name="remove_all_title">모든 컴퓨터를 제거할까요?</string>
     <string name="remove_all_message">다시 페어링할 때까지 어떤 컴퓨터에서도 이 휴대폰의 카메라를 사용할 수 없어요.</string>
     <string name="scan_prompt">컴퓨터 화면의 페어링 코드를 카메라로 비춰 주세요</string>
+    <string name="scan_download_link">이 코드는 앱을 다운로드해요. 페어링용은 컴퓨터에서 소스 추가, Android, Telescope 앱에 있어요.</string>
     <string name="scan_not_pairing_code">Telescope 페어링 코드가 아니에요.</string>
     <string name="scan_other_version">다른 Telescope 버전의 코드예요. 컴퓨터 앱과 이 앱을 동일한 버전으로 업데이트한 후 다시 시도해 보세요.</string>
     <string name="default_computer_name">컴퓨터</string>
     <string name="paired_with">%1$s와(과) 페어링되었어요.</string>
     <string name="paired_with_your_computer">컴퓨터와 페어링되었어요.</string>
+    <string name="pair_request_title">%1$s 페어링할까요?</string>
+    <string name="pair_request_message">%1$s에 같은 코드가 보일 때만 수락하세요.</string>
+    <string name="pair_request_again_title">%1$s 다시 페어링할까요?</string>
+    <string name="pair_request_again_message">%1$s에 같은 코드가 보일 때만 수락하세요. 이 페어링이 이전 페어링을 대체해요.</string>
+    <string name="pair_request_finish">이제 %1$s에서 \'코드 일치\'를 누르세요.</string>
+    <string name="pair_request_accept">수락</string>
+    <string name="pair_request_decline">거절</string>
+    <string name="pair_request_code_description">코드 %1$s</string>
     <string name="pairing_failed">페어링 실패</string>
     <string name="pairing_unreachable">컴퓨터에 연결할 수 없어요.</string>
     <string name="pairing_no_address">코드에 이 휴대폰에서 시도할 수 있는 주소가 없어요.</string>
@@ -88,6 +97,7 @@
     <plurals name="pairing_untried">
         <item quantity="other">• %1$d개는 시도하지 않음 - %2$d초 후 중단됨</item>
     </plurals>
+    <string name="pairing_advice">휴대폰과 컴퓨터가 같은 Wi-Fi에 연결돼 있는지 확인하세요. 컴퓨터의 방화벽이 Telescope를 막고 있을 수 있어요. 그렇다면 컴퓨터에 허용 방법이 나와요. 켜 둔 VPN이 로컬 네트워크 접근을 막을 수도 있어요. VPN의 LAN 접근 옵션을 켜거나 VPN을 일시 정지하세요. 또는 USB로 휴대폰을 연결하면 코드를 스캔하지 않고 페어링할 수 있어요.</string>
     <string name="network_timed_out">시간 초과</string>
     <string name="network_no_route">호스트로 가는 경로 없음</string>
     <string name="network_refused">연결이 거부됨</string>
@@ -179,6 +189,7 @@
     <string name="notif_channel_streaming_desc">카메라가 컴퓨터로 스트리밍 중일 때 표시돼요</string>
     <string name="notif_channel_waiting">컴퓨터 기다리는 중</string>
     <string name="notif_channel_waiting_desc">Telescope가 페어링된 컴퓨터에서 카메라를 시작하기를 기다리는 동안 표시됨</string>
+    <string name="notif_channel_usb">컴퓨터와 USB 직결</string>
     <string name="notif_streaming_title">스트리밍 중</string>
     <string name="notif_camera_streaming">카메라 스트리밍 중</string>
     <string name="notif_streaming_usb">USB로 %1$s에 전송 중</string>
@@ -186,6 +197,8 @@
     <string name="notif_mic_streaming">카메라 끔, 마이크 스트리밍 중</string>
     <string name="notif_camera_off">카메라 꺼짐</string>
     <string name="notif_waiting">컴퓨터 기다리는 중</string>
+    <string name="notif_usb_link">USB로 컴퓨터와 직결됨</string>
+    <string name="notif_usb_files">파일에 USB 사용</string>
     <string name="notif_stop_waiting">기다리기 중지</string>
     <string name="computer_version_title">컴퓨터 연결</string>
     <string name="computer_version_different">이 휴대폰과 %1$s의 앱 버전이 달라요 (%2$s, %3$s).</string>

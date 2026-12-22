@@ -23,16 +23,26 @@ pub enum Pointer {
     Unfocused,
 }
 
+/// How many moves with no button down say a press is lost. macOS sends one of its own just ahead of every release.
+const MOVES_TO_LOSE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
+
 /// Follows the left button. seen is true for the event that shows a press won't get its release.
 #[derive(Default)]
 pub struct Press {
     held: Cell<bool>,
+    /// Moves in a row that found no button down.
+    up_moves: Cell<u8>,
 }
 
 impl Press {
     pub fn seen(&self, event: Pointer) -> bool {
+        match event {
+            Pointer::Moved { button_down: Some(false) } => self.up_moves.set(self.up_moves.get().saturating_add(1)),
+            Pointer::Pressed | Pointer::Moved { .. } => self.up_moves.set(0),
+            _ => {}
+        }
         let lost = self.held.get() && match event {
-            Pointer::Moved { button_down } => button_down == Some(false),
+            Pointer::Moved { button_down } => button_down == Some(false) && self.up_moves.get() >= MOVES_TO_LOSE,
             Pointer::Left { taken } => taken,
             Pointer::Unfocused => true,
             Pointer::Pressed | Pointer::Released => false,
@@ -277,6 +287,9 @@ mod tests {
     fn a_move_with_no_button_down_ends_a_press() {
         let p = Press::default();
         p.seen(Pointer::Pressed);
+        if MOVES_TO_LOSE == 2 {
+            assert!(!p.seen(Pointer::Moved { button_down: Some(false) }));
+        }
         assert!(p.seen(Pointer::Moved { button_down: Some(false) }));
         assert!(!p.held());
         assert!(!p.seen(Pointer::Moved { button_down: Some(false) }), "once is enough");
@@ -289,6 +302,18 @@ mod tests {
         assert!(!p.seen(Pointer::Left { taken: false }), "a drag past the window's edge carries on");
         assert!(p.held());
         assert!(p.seen(Pointer::Left { taken: true }));
+    }
+
+    // winit's mouseUp sends a move before the release, when the button is already up
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_move_ahead_of_a_release_keeps_the_press() {
+        let p = Press::default();
+        for _ in 0..2 {
+            p.seen(Pointer::Pressed);
+            assert!(!p.seen(Pointer::Moved { button_down: Some(false) }) && p.held());
+            assert!(!p.seen(Pointer::Released) && !p.held());
+        }
     }
 
     // The call into CoreGraphics itself; nobody holds a button where the tests run

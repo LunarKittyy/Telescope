@@ -1,6 +1,5 @@
 // The lenses loop: main, then ultra-wide, then tele, then main again, then exposure to Manual and back to Auto, clicked on the real Camera card
 const DURATION = 16;
-window.FEED_LOOP = DURATION;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const E = {
@@ -19,32 +18,9 @@ crop.style.width = CROP.w * S + "px"; crop.style.height = CROP.h * S + "px";
 crop.style.left = (1920 - CROP.w * S) / 2 + "px"; crop.style.top = (1080 - CROP.h * S) / 2 + "px";
 $("world").style.transform = `translate(${-CROP.x * S}px, ${-CROP.y * S}px) scale(${S})`;
 
-// each lens: what it frames of the drawing, how deep its focus is, and the ultra-wide's barrel
-const LENS = {
-  ultra: { view: [0, 0, 3200], bg: 0, mug: 0, barrel: 1 },
-  main: { view: [800, 450, 1600], bg: 1.4, mug: 0.4, barrel: 0 },
-  tele: { view: [1470, 760, 560], bg: 7, mug: 5, barrel: 0 },
-};
+// each lens has its own photo, taken from the same spot
 const feeds = {};
-for (const k of Object.keys(LENS)) {
-  const f = makeFeed("main");
-  $("feedbox").insertBefore(f, $("vign"));
-  feeds[k] = f;
-}
-
-// barrel distortion map: each pixel samples further in towards the middle, most around halfway out
-(() => {
-  const w = 406, h = 228, c = document.createElement("canvas"); c.width = w; c.height = h;
-  const g = c.getContext("2d"), im = g.createImageData(w, h), hd = Math.hypot(w / 2, h / 2), a = 0.35, SC = 60;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = x + 0.5 - w / 2, dy = y + 0.5 - h / 2, r = Math.hypot(dx, dy) / hd;
-    const f = ((1 + a * r * r) / (1 + a)) - 1;
-    const i = (y * w + x) * 4;
-    im.data[i] = clamp(128 + dx * f / SC * 255, 0, 255); im.data[i + 1] = clamp(128 + dy * f / SC * 255, 0, 255); im.data[i + 2] = 128; im.data[i + 3] = 255;
-  }
-  g.putImageData(im, 0, 0);
-  $("barrelmap").setAttribute("href", c.toDataURL());
-})();
+for (const [k, photo] of [["ultra", "wide"], ["main", "main"], ["tele", "tele"]]) $("feedbox").appendChild(feeds[k] = makePhoto(photo));
 
 // [click time, lens it switches to, button centre]
 const BTN = { ultra: [980, 156], main: [1097, 156], tele: [1214, 156], manual: [1182, 206], auto: [1008, 206] };
@@ -106,22 +82,17 @@ function seek(t) {
   vis($("manual"), t >= MANUAL_OFF ? 1 - clamp((t - MANUAL_OFF) / 0.12) : t >= MANUAL_ON ? clamp((t - MANUAL_ON) / 0.12) : 0);
   // the picture: the old lens pushes on a little and fades, the new one settles in from a touch larger
   const fade = E.io3(k);
-  for (const lens of Object.keys(LENS)) {
-    const L = LENS[lens], f = feeds[lens];
+  for (const lens of Object.keys(feeds)) {
+    const f = feeds[lens];
     let o = 0, push = 1;
-    if (lens === to) { o = from === to ? 1 : fade; push = lerp(1.04, 1, E.out3(k)); }
+    if (lens === to) { o = from === to ? 1 : fade; push = lerp(0.96, 1, E.out3(k)); }
     else if (lens === from) { o = 1; push = lerp(1, 0.965, E.io3(k)); }
-    const [x, y, w] = L.view, nw = w * push;
-    f.setView([x + (w - nw) / 2, y + (w - nw) * 9 / 32, nw]);
     f.style.zIndex = lens === to ? 2 : 1;
     // a lens hop is a cut softened by a moment of defocus, never a zoom between the two
-    const soft = from === to ? 0 : Math.sin(Math.PI * k) * 2.2;
-    f.style.filter = (L.barrel ? "url(#barrel) " : "") + (soft > 0.01 ? `blur(${soft.toFixed(2)}px)` : "");
+    const soft = from === to ? 0 : Math.sin(Math.PI * k) * 0.0055;
+    f.show({ t, loop: DURATION, view: [(1 - push) / 2, (1 - push) / 2, push], blur: soft });
     vis(f, o);
   }
-  const A = LENS[from], B = LENS[to];
-  vis($("vign"), lerp(A.barrel, B.barrel, fade));
-  updateFeed({ t, blurBg: lerp(A.bg, B.bg, fade), blurMug: lerp(A.mug, B.mug, fade), blurCat: 0 });
 
   const [px, py] = cursorAt(t);
   const press = Math.max(...CLICKS.map(c => Math.max(0, 1 - Math.abs(t - c) / 0.09)));

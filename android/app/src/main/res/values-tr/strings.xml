@@ -74,11 +74,20 @@
     <string name="remove_all_title">Tüm bilgisayarları kaldırmak istiyor musun?</string>
     <string name="remove_all_message">Tekrar eşleştirene kadar hiçbiri bu telefonun kamerasını kullanamaz.</string>
     <string name="scan_prompt">Kamerayı bilgisayarındaki eşleştirme koduna doğrult</string>
+    <string name="scan_download_link">Bu kod uygulamayı indirir. Eşleştirme için olan, bilgisayarda Kaynak ekle, Android, Telescope uygulaması altında.</string>
     <string name="scan_not_pairing_code">Bu bir Telescope eşleştirme kodu değil.</string>
     <string name="scan_other_version">Bu kod farklı bir Telescope sürümüne ait. Bilgisayarındaki uygulamayı ve bu uygulamayı aynı sürüme güncelle, ardından tekrar dene.</string>
     <string name="default_computer_name">Bilgisayar</string>
     <string name="paired_with">%1$s ile eşleştirildi.</string>
     <string name="paired_with_your_computer">Bilgisayarınla eşleştirildi.</string>
+    <string name="pair_request_title">%1$s eşleştirilsin mi?</string>
+    <string name="pair_request_message">Sadece %1$s aynı kodu gösteriyorsa kabul et.</string>
+    <string name="pair_request_again_title">%1$s ile yeniden eşleştirmek ister misin?</string>
+    <string name="pair_request_again_message">Sadece %1$s aynı kodu gösteriyorsa kabul et. Bu, daha önceki eşleştirmenin yerine geçer.</string>
+    <string name="pair_request_finish">Şimdi %1$s bilgisayarında Kodlar eşleşiyor düğmesine tıkla.</string>
+    <string name="pair_request_accept">Kabul et</string>
+    <string name="pair_request_decline">Reddet</string>
+    <string name="pair_request_code_description">Kod %1$s</string>
     <string name="pairing_failed">Eşleştirme başarısız oldu</string>
     <string name="pairing_unreachable">Bilgisayarına ulaşılamadı.</string>
     <string name="pairing_no_address">Kodda bu telefonun deneyebileceği bir adres yok.</string>
@@ -90,6 +99,7 @@
         <item quantity="one">• %1$d adres daha denenmedi - %2$d saniye sonra vazgeçildi</item>
         <item quantity="other">• %1$d adres daha denenmedi - %2$d saniye sonra vazgeçildi</item>
     </plurals>
+    <string name="pairing_advice">Telefon ile bilgisayarın aynı Wi-Fi ağında olduğundan emin ol. Bilgisayarın güvenlik duvarı Telescope\'u engelliyor olabilir. Öyleyse bilgisayar, buna nasıl izin verileceğini gösterir. Açık olan bir VPN yerel ağ erişimini engelliyor olabilir. VPN\'in yerel ağ erişimi seçeneğini aç ya da VPN\'i duraklat. Ya da kodu taramadan eşleştirmek için telefonu USB ile tak.</string>
     <string name="network_timed_out">zaman aşımına uğradı</string>
     <string name="network_no_route">ana bilgisayara rota yok</string>
     <string name="network_refused">bağlantı reddedildi</string>
@@ -181,6 +191,7 @@
     <string name="notif_channel_streaming_desc">Kamera bilgisayarına yayın yaparken gösterilir</string>
     <string name="notif_channel_waiting">Bilgisayar bekleniyor</string>
     <string name="notif_channel_waiting_desc">Telescope, eşleştirilmiş bir bilgisayarın kamerayı başlatmasını beklerken gösterilir</string>
+    <string name="notif_channel_usb">Bilgisayara USB bağlantısı</string>
     <string name="notif_streaming_title">Yayın yapıyor</string>
     <string name="notif_camera_streaming">Kamera yayın yapıyor</string>
     <string name="notif_streaming_usb">USB üzerinden %1$s bilgisayarına</string>
@@ -188,6 +199,8 @@
     <string name="notif_mic_streaming">Mikrofon yayın yapıyor, kamera kapalı</string>
     <string name="notif_camera_off">Kamera kapalı</string>
     <string name="notif_waiting">Bilgisayarın bekleniyor</string>
+    <string name="notif_usb_link">USB üzerinden bilgisayarına bağlı</string>
+    <string name="notif_usb_files">Dosyalar için USB kullan</string>
     <string name="notif_stop_waiting">Beklemeyi durdur</string>
     <string name="computer_version_title">Bilgisayar bağlantısı</string>
     <string name="computer_version_different">%1$s ile bu telefonun uygulama sürümleri farklı (%2$s ve %3$s).</string>

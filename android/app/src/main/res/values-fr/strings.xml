@@ -74,11 +74,20 @@
     <string name="remove_all_title">Retirer tous les ordinateurs ?</string>
     <string name="remove_all_message">Aucun d\'eux ne pourra utiliser la caméra de ce téléphone tant que vous ne les aurez pas associés à nouveau.</string>
     <string name="scan_prompt">Pointez la caméra vers le code d\'association sur votre ordinateur</string>
+    <string name="scan_download_link">Ce code télécharge l\'application. Celui pour l\'association se trouve sur l\'ordinateur, dans Ajouter une source, Android, Application Telescope.</string>
     <string name="scan_not_pairing_code">Ce n\'est pas un code d\'association Telescope.</string>
     <string name="scan_other_version">Ce code provient d\'une version différente de Telescope. Mettez à jour l\'application sur votre ordinateur et cette application vers la même version, puis réessayez.</string>
     <string name="default_computer_name">Ordinateur</string>
     <string name="paired_with">Associé à %1$s.</string>
     <string name="paired_with_your_computer">Associé à votre ordinateur.</string>
+    <string name="pair_request_title">Associer %1$s ?</string>
+    <string name="pair_request_message">Acceptez seulement si %1$s affiche le même code.</string>
+    <string name="pair_request_again_title">Associer à nouveau %1$s ?</string>
+    <string name="pair_request_again_message">Acceptez seulement si %1$s affiche le même code. Cela remplace son association précédente.</string>
+    <string name="pair_request_finish">Cliquez maintenant sur « Codes identiques » sur l\'ordinateur %1$s.</string>
+    <string name="pair_request_accept">Accepter</string>
+    <string name="pair_request_decline">Refuser</string>
+    <string name="pair_request_code_description">Code %1$s</string>
     <string name="pairing_failed">Échec de l\'association</string>
     <string name="pairing_unreachable">Impossible de joindre votre ordinateur.</string>
     <string name="pairing_no_address">Le code ne contient aucune adresse que ce téléphone pourrait essayer.</string>
@@ -90,6 +99,7 @@
         <item quantity="one">• %1$d autre non essayée - abandon après %2$d secondes</item>
         <item quantity="other">• %1$d autres non essayées - abandon après %2$d secondes</item>
     </plurals>
+    <string name="pairing_advice">Vérifiez que le téléphone et l\'ordinateur sont sur le même Wi-Fi. Le pare-feu de l\'ordinateur bloque peut-être Telescope. Si c\'est le cas, l\'ordinateur indique comment l\'autoriser. Un VPN activé peut bloquer l\'accès au réseau local : activez son option d\'accès LAN ou mettez-le en pause. Vous pouvez aussi brancher le téléphone en USB pour vous associer sans scanner.</string>
     <string name="network_timed_out">délai d\'attente dépassé</string>
     <string name="network_no_route">aucun chemin d\'accès vers l\'hôte</string>
     <string name="network_refused">connexion refusée</string>
@@ -181,6 +191,7 @@
     <string name="notif_channel_streaming_desc">S\'affiche pendant que la caméra diffuse vers votre ordinateur</string>
     <string name="notif_channel_waiting">En attente de l\'ordinateur</string>
     <string name="notif_channel_waiting_desc">Affiché pendant que Telescope attend qu\'un ordinateur associé démarre la caméra</string>
+    <string name="notif_channel_usb">Liaison USB avec l\'ordinateur</string>
     <string name="notif_streaming_title">Diffusion</string>
     <string name="notif_camera_streaming">La caméra diffuse</string>
     <string name="notif_streaming_usb">Vers %1$s via USB</string>
@@ -188,6 +199,8 @@
     <string name="notif_mic_streaming">Le microphone diffuse, caméra désactivée</string>
     <string name="notif_camera_off">Caméra éteinte</string>
     <string name="notif_waiting">En attente de votre ordinateur</string>
+    <string name="notif_usb_link">Liaison établie avec votre ordinateur par USB</string>
+    <string name="notif_usb_files">Utiliser l\'USB pour les fichiers</string>
     <string name="notif_stop_waiting">Arrêter d\'attendre</string>
     <string name="computer_version_title">Connexion à l\'ordinateur</string>
     <string name="computer_version_different">%1$s et ce téléphone utilisent des versions différentes de l\'application (%2$s et %3$s).</string>

@@ -22,8 +22,8 @@ Avoid: kamu, kau, gawai, peranti, mengalirkan, aliran, bungkam, aplikasikan, pen
 | stream (verb) | streaming ("Kamera sedang streaming", "Streaming via Wi-Fi", "Tidak streaming") |
 | streaming (activity, heading) / the stream | streaming / stream |
 | Start streaming / Stop streaming | Mulai streaming / Hentikan streaming |
-| pair / paired / pairing / pairing code | sandingkan / tersanding / penyandingan / kode penyandingan |
-| Scan pairing code | Pindai kode penyandingan |
+| pair / paired / pairing / pairing code | sambungkan / tersambung / penyambungan / kode penyambungan |
+| Scan pairing code | Pindai kode penyambungan |
 | connect / reconnect / reconnecting | hubungkan / hubungkan ulang / menghubungkan ulang |
 | switch on / switch off | aktifkan / nonaktifkan |
 | on / off (states) | aktif / nonaktif |
@@ -102,6 +102,12 @@ Avoid: kamu, kau, gawai, peranti, mengalirkan, aliran, bungkam, aplikasikan, pen
 | UI control a shortcut can change | kontrol |
 | Get adb / Set up VA-API… | Dapatkan adb / Siapkan VA-API… |
 | Start / Stop (short buttons) | Mulai / Stop |
+| source / Add a source | Sumber / Tambahkan sumber |
+| Phone with Telescope | Ponsel dengan Telescope |
+| Hide from the picker | Sembunyikan dari daftar sumber |
+| Codes match | Kode cocok |
+| USB link | Koneksi USB |
+| Network stream | Stream jaringan |
 
 ## Framing speeds, slowest first (keep short)
 Siput, Pelan, Santai, Tenang, Kalem, Mantap, Sigap, Cepat, Gesit, Kilat

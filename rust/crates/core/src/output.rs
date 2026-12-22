@@ -83,7 +83,7 @@ pub struct SetupResult {
     pub ok: bool,
     /// Shown as it is (already translated), "" when there's nothing to say.
     pub message: String,
-    /// Set when no password prompt could be shown: the line to run in a terminal instead.
+    /// The line to run in a terminal instead, when no password prompt could be shown or the USB rule couldn't be written.
     pub command: Option<String>,
 }
 
