@@ -1653,17 +1653,10 @@ export component ConnectionSettings inherits Card {
         icon: Icons.wifi;
         label: @tr("UDP on Wi-Fi");
         tip: @tr("Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them");
-        tip-detail: @tr("UDP can stutter more than TCP. Try both and compare.");
+        tip-detail: @tr("Less delay on busy Wi-Fi. Switch it off if the picture stutters.");
         named: true;
         hue: root.hue;
         keywords: @tr("search" => "udp tcp transport network lag freezes stutter wifi");
-        Status {
-            horizontal-stretch: 0;
-            text: @tr("Experimental");
-            font-weight: Theme.w-label;
-            detail: @tr("UDP can stutter more than TCP. Try both and compare.");
-            horizontal: "end";
-        }
         VerticalLayout {
             alignment: center;
             Switch {

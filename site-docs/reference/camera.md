@@ -158,7 +158,7 @@ Graphics card
 {% </pictures> %}
 
 UDP on Wi-Fi
-: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+: In Settings on the Streaming tab. Less delay for Light on busy Wi-Fi. On by default when the app on your phone is new enough and the bitrate is Auto or Dynamic. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}

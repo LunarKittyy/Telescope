@@ -39,7 +39,7 @@ checked = "6beabcc61"
 
 ## Light freezes for a moment now and then on Wi-Fi {#udp}
 
-Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
+Leave the bitrate on **Auto** or **Dynamic**, or use USB. If it still freezes, switch **UDP on Wi-Fi** the other way in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's on by default when the app on your phone is new enough. It skips lost packets instead of waiting for them, and on a few networks it stutters more.
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}

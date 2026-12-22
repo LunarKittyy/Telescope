@@ -3024,6 +3024,9 @@ msgstr "LensLink 카메라"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "'소스 추가'에서 LensLink 카메라가 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위가 넓으면 소리가 작은 휴대폰에 도움이 돼요."
 
@@ -8135,9 +8138,6 @@ msgstr "대본을 입력하거나 붙여넣으세요."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-Fi에서 UDP 사용"
 
@@ -12257,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "노트를 입력하거나 붙여넣으세요. 다음 및 이전 버튼으로 한 줄씩 이동해요."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"

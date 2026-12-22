@@ -3024,6 +3024,9 @@ msgstr "Kamera LensLink"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "Kamera LensLink dihapus dari Tambahkan sumber dan ponselnya dari daftar sumber."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang yang lebih besar membantu ponsel yang suaranya kecil."
 
@@ -8135,9 +8138,6 @@ msgstr "Ketik atau tempel naskah Anda."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP dapat lebih tersendat dibandingkan TCP. Coba keduanya dan bandingkan."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP di Wi-Fi"
 
@@ -12257,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Ketik atau tempel catatan Anda. Berikutnya dan Sebelumnya berpindah satu baris setiap kali."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP dapat lebih tersendat dibandingkan TCP. Coba keduanya dan bandingkan."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB tidak dapat digunakan hingga adb diinstal (Tambahkan perangkat dapat mengunduhnya)"

@@ -3024,6 +3024,9 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera bị bỏ khỏi Thêm nguồn, và các điện thoại của nó bị bỏ khỏi danh sách chọn nguồn."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Phạm vi nhỏ hơn giúp các bước chỉnh chi tiết hơn. Phạm vi lớn hơn sẽ hỗ trợ điện thoại có âm lượng nhỏ."
 
@@ -8135,9 +8138,6 @@ msgstr "Nhập hoặc dán kịch bản của bạn."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP có thể giật lag nhiều hơn TCP. Hãy thử cả hai và so sánh."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP qua Wi-Fi"
 
@@ -12257,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Nhập hoặc dán ghi chú của bạn. Nút Tiếp và Trước sẽ di chuyển từng dòng một."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP có thể giật lag nhiều hơn TCP. Hãy thử cả hai và so sánh."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "Không thể dùng USB cho đến khi cài đặt adb (Thêm thiết bị có thể tải về công cụ này)"

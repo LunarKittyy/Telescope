@@ -3024,6 +3024,9 @@ msgstr "LensLinkカメラ"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "「LensLinkカメラ」は「ソースを追加」から削除され、そのスマートフォンもソース選択リストから消えます。"
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "範囲を狭くするとステップが細かくなります。範囲を広くすると音量が小さいスマートフォンで役立ちます。"
 
@@ -8135,9 +8138,6 @@ msgstr "原稿を入力または貼り付けます。"
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDPはTCPよりもカクつきが発生しやすくなります。両方を試して比較してください。"
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-FiでUDPを使用"
 
@@ -12257,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "ノートを入力または貼り付けます。「次へ」と「前へ」で1行ずつ移動します。"
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDPはTCPよりもカクつきが発生しやすくなります。両方を試して比較してください。"
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"

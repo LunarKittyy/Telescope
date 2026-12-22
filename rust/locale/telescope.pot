@@ -3021,6 +3021,9 @@ msgstr ""
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
@@ -8110,9 +8113,6 @@ msgid "Type or paste your script."
 msgstr ""
 
 msgid "UDP"
-msgstr ""
-
-msgid "UDP can stutter more than TCP. Try both and compare."
 msgstr ""
 
 msgid "UDP on Wi-Fi"

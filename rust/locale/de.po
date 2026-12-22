@@ -3030,6 +3030,9 @@ msgstr "LensLink-Kamera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "Die LensLink-Kamera wird aus „Quelle hinzufügen“ entfernt, ihre Geräte ebenso aus der Quellenauswahl."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Ein kleinerer Bereich erlaubt feinere Schritte. Ein größerer Bereich hilft bei einem leisen Smartphone."
 
@@ -8153,9 +8156,6 @@ msgstr "Tippe oder füge dein Skript ein."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP kann stärker ruckeln als TCP. Probiere beides aus und vergleiche."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP über Wi-Fi"
 
@@ -12285,6 +12285,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Tippe oder füge deine Notizen ein. „Weiter“ und „Zurück“ springen zeilenweise."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP kann stärker ruckeln als TCP. Probiere beides aus und vergleiche."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB kann erst verwendet werden, wenn adb installiert ist („Gerät hinzufügen“ kann es holen)"

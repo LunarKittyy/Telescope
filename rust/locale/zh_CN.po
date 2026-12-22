@@ -3024,6 +3024,9 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera 将从“添加来源”中移除，它的手机也会从来源列表中移除。"
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "更小的范围可提供更精细的调节步进。更大的范围有助于音量较小的手机。"
 
@@ -8135,9 +8138,6 @@ msgstr "输入或粘贴讲稿。"
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP 可能比 TCP 更容易卡顿。建议两者都尝试并做对比。"
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-Fi 上使用 UDP"
 
@@ -12257,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "输入或粘贴提词内容。“下一行”和“上一行”可逐行移动。"
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP 可能比 TCP 更容易卡顿。建议两者都尝试并做对比。"
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "安装 adb 前无法使用 USB（“添加设备”可自动获取）"
