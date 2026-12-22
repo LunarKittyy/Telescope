@@ -96,6 +96,13 @@ def check_libraries(name: str, folder: Path, names: set, prefixes: tuple):
         problems.append(f"{name}'s FFmpeg is {total // (1024 * 1024)} MB, which is no decoder-only build")
 
 
+def check_surface_export(name: str, folder: Path):
+    """Without libdrm FFmpeg leaves this call out and every decoded picture is copied through memory, which nothing else notices."""
+    avutil = first_match(name, folder / "lib", "libavutil.so.*")
+    if avutil and b"vaExportSurfaceHandle" not in avutil.read_bytes():
+        problems.append(f"{name}'s FFmpeg can't leave decoded pictures on the card, build it with --enable-libdrm")
+
+
 def check_ffmpeg_holds(name: str, libraries: list):
     """Loads the libraries in order, avutil, avcodec and avformat last, and asks them what the app will."""
     loaded = [ctypes.CDLL(str(path)) for path in libraries]
@@ -158,6 +165,7 @@ def check_linux(name: str, folder: Path, args):
     names = files_in(folder)
     check_common(name, folder, names, LINUX_FILES)
     check_libraries(name, folder, names, LINUX_LIBRARIES)
+    check_surface_export(name, folder)
     stamp = build_py_stamp(folder)
     check_stamp(f"{name}'s _build.py", stamp, args)
     if args.no_run or sys.platform != "linux":
@@ -213,6 +221,7 @@ def check_appimage(image: Path, args):
         names = files_in(folder)
         check_common(name, folder, names, APPIMAGE_FILES)
         check_libraries(name, folder, names, LINUX_LIBRARIES)
+        check_surface_export(name, folder)
         for entry in ("AppRun", "telescope-rs"):
             if not os.access(folder / entry, os.X_OK):
                 problems.append(f"{name}'s {entry} can't run")
