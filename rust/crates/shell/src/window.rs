@@ -808,7 +808,14 @@ impl Window {
             let Some(w) = weak.upgrade() else { return SValue::Bool(false) };
             let (released, typing) = (args.get(1) == Some(&SValue::Bool(true)), args.get(2) == Some(&SValue::Bool(true)));
             let input = crate::keys::key_input(&args[0], released, typing, w.modal());
-            SValue::Bool(w.key(&input))
+            if w.key(&input) || crate::input::window_key(&w.ui, &input) {
+                return SValue::Bool(true);
+            }
+            let find = crate::input::is_find(&input);
+            if find {
+                crate::settings::open(&w, "");
+            }
+            SValue::Bool(find)
         });
         self.wire_bar();
         self.wire_card_order();
@@ -868,6 +875,16 @@ impl Window {
             if let (Some(w), Some(id)) = (weak.upgrade(), args.first()) {
                 let moved = w.state.borrow_mut().bar.drag_end(&text(id));
                 if moved {
+                    w.state.borrow_mut().effects.push(Effect::SaveSoon);
+                }
+                w.process();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("bar-nudged", move |args| {
+            if let (Some(w), [id, right]) = (weak.upgrade(), args) {
+                if w.state.borrow_mut().bar.nudge(&text(id), *right == SValue::Bool(true)) {
                     w.state.borrow_mut().effects.push(Effect::SaveSoon);
                 }
                 w.process();

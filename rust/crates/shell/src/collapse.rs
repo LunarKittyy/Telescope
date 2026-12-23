@@ -54,11 +54,6 @@ impl Collapsing {
     }
 }
 
-/// What a fold heading tells a screen reader and shows as its tooltip.
-pub fn description(folded: bool) -> &'static str {
-    if folded { "Collapsed. Press Space or Enter to expand." } else { "Expanded. Press Space or Enter to collapse." }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

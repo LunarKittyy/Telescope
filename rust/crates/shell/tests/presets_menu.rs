@@ -42,7 +42,7 @@ fn labelled(w: &window::Window, label: &str) -> Vec<ElementHandle> {
 /// Where the pop-up's top left is, since its elements report their place inside it: the menu opens 6px under the Presets button, and
 /// the Rename and Delete list is in the same pop-up, beside it.
 fn popup_origin(w: &Rc<window::Window>, _beside: Option<usize>) -> (f32, f32) {
-    let button = labelled(w, "Presets").into_iter().next().unwrap();
+    let button = labelled(w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
     let (p, s) = (button.absolute_position(), button.size());
     (p.x, p.y + s.height + 6.0)
 }
@@ -193,19 +193,19 @@ fn the_delete_list_of_many_presets_is_all_inside_the_menu_and_the_last_one_can_b
 }
 
 #[test]
-fn the_menu_commands_are_buttons_a_screen_reader_can_activate() {
+fn the_menu_commands_are_rows_a_screen_reader_can_activate() {
     let (w, _) = many_presets(1);
     open_menu(&w);
     for label in ["Preset 1", "Save current as…", "Rename", "Delete"] {
-        let row = labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap_or_else(|| panic!("{label} is no button"));
+        let row = labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap_or_else(|| panic!("{label} is no row"));
         assert_eq!(row.accessible_label().as_deref(), Some(label));
     }
     // The default action does what a click does: Rename opens its list, whose rows can be activated the same way
-    let rename = labelled(&w, "Rename").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
+    let rename = labelled(&w, "Rename").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap();
     rename.invoke_accessible_default_action();
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(100));
     w.process();
-    let names: Vec<_> = labelled(&w, "Preset 1").into_iter().filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).collect();
+    let names: Vec<_> = labelled(&w, "Preset 1").into_iter().filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).collect();
     assert_eq!(names.len(), 2, "the list is up beside the menu");
     names[1].invoke_accessible_default_action();
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));

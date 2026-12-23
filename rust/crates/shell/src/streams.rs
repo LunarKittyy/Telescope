@@ -1326,6 +1326,8 @@ impl Window {
         if let Some((timer, _, _)) = self.streams.reconnecting.borrow().as_ref() {
             timer.stop();
         }
+        // The Connection card says how far connecting has got
+        self.set("spoken-status", if kind == "dim" { String::new() } else { msg.to_string() });
         let kind = match kind { "warn" => "status_warn", "err" => "status_err", _ => "status_dim" };
         self.set("status", msg.to_string());
         self.set("status-kind", kind);
@@ -1341,6 +1343,7 @@ impl Window {
             w.set("status", format!("{base}{}", ".".repeat(dots as usize)));
         };
         render(self, base, 1);
+        self.set("spoken-status", base.to_string());
         let timer = slint::Timer::default();
         let weak = Rc::downgrade(self);
         timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {

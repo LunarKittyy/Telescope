@@ -1,7 +1,7 @@
 // The Presets button in the header: a menu of the saved presets with Save, Rename and Delete under
 // them, and the two questions those ask (a name, and whether to replace a preset). The plugin says which question is open.
 
-import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, Gone, TopBar } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, Gone, TopBar, KeyFocus } from "@ui-kit/ui-kit.slint";
 
 // One more question in the Save preset dialog: a label over the choices
 export struct SaveOption {
@@ -80,6 +80,33 @@ export component PresetsHeader inherits HorizontalLayout {
     // A pick runs at once and the menus ease out after it, then the pop-ups go
     property <bool> leaving;
     function leave() { leaving = true; }
+    function pick(row: int) {
+        if (row >= 0 && row < names.length) {
+            root.apply(names[row]);
+            root.leave();
+        } else if (row == 1000) {
+            root.leave();
+            root.save-clicked();
+        } else if (row > 1000 && names.length > 0) {
+            root.sub = row == 1001 ? "rename" : "delete";
+            root.sub-current = KeyFocus.keyboard ? 0 : -1;
+        }
+    }
+    function pick-sub(row: int) {
+        if (row < 0 || row >= names.length) { return; }
+        if (root.sub == "rename") { root.rename-clicked(names[row]); } else { root.delete-clicked(names[row]); }
+        root.leave();
+    }
+    // The arrow keys: over the names, Save, Rename and Delete, or over the names of the list beside them
+    function step(by: int) {
+        if (root.sub != "") {
+            root.sub-current = clamp(root.sub-current + by, 0, names.length - 1);
+        } else {
+            let last = names.length + (names.length > 0 ? 2 : 0);
+            let at = clamp((root.current >= 1000 ? names.length + root.current - 1000 : root.current) + by, 0, last);
+            root.current = at < names.length ? at : 1000 + at - names.length;
+        }
+    }
     // The name being typed in the Save and Rename question
     property <string> name-text;
     // Where the popups open: 6px under the button, which the header bar centres
@@ -121,7 +148,7 @@ export component PresetsHeader inherits HorizontalLayout {
         shortcut: "presets.apply";
         clicked => {
             root.sub = "";
-            root.current = -1;
+            root.current = !KeyFocus.keyboard ? -1 : names.length > 0 ? 0 : 1000;
             root.leaving = false;
             menu.show();
         }
@@ -157,87 +184,93 @@ export component PresetsHeader inherits HorizontalLayout {
         width: root.main-w + Theme.u(2) + root.sub-w;
         height: root.sub != "" ? max(root.main-h, root.sub-y + root.sub-h) : root.main-h;
         close-policy: close-on-click-outside;
-        MenuSurface {
-            x: 0px;
-            y: 0px;
-            width: root.main-w;
-            height: root.main-h;
-            leaving: root.leaving;
-            // A list longer than the room scrolls
-            Flickable {
-                viewport-height: root.main-content;
-                interactive: root.main-content > root.main-h;
-                VerticalLayout {
-                    width: parent.width;
-                    padding: Theme.u(2.5);
-                    spacing: 0px;
-                    for name[i] in names: MenuItem {
-                        title: name;
-                        current: root.current == i;
-                        hovered => { root.current = i; }
-                        left => { root.current = -1; }
-                        activate => {
-                            // Before closing: the row goes with the menu, and what follows the close doesn't run
-                            root.apply(name);
-                            root.leave();
+        FocusScope {
+            width: parent.width;
+            height: parent.height;
+            init => { self.focus(); }
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.label;
+            accessible-delegate-focus: root.sub != "" && root.sub-current >= 0 ? names.length + 3 + root.sub-current : root.current >= 1000 ? names.length + root.current - 1000 : root.current;
+            key-pressed(e) => {
+                if (e.text == Key.UpArrow) { root.step(-1); return accept; }
+                if (e.text == Key.DownArrow) { root.step(1); return accept; }
+                if (e.text == Key.LeftArrow || (e.text == Key.Escape && root.sub != "")) { root.sub = ""; return accept; }
+                if (e.text == Key.RightArrow) { if (root.sub == "" && root.current > 1000) { root.pick(root.current); } return accept; }
+                if (e.text == Key.Escape || e.text == Key.Tab || e.text == Key.Backtab) { root.leave(); return accept; }
+                if (e.text == " " || e.text == "\n") { if (root.sub != "") { root.pick-sub(root.sub-current); } else { root.pick(root.current); } return accept; }
+                reject
+            }
+            MenuSurface {
+                x: 0px;
+                y: 0px;
+                width: root.main-w;
+                height: root.main-h;
+                leaving: root.leaving;
+                // A list longer than the room scrolls
+                Flickable {
+                    viewport-height: root.main-content;
+                    interactive: root.main-content > root.main-h;
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: Theme.u(2.5);
+                        spacing: 0px;
+                        for name[i] in names: MenuItem {
+                            title: name;
+                            current: root.current == i;
+                            hovered => { root.current = i; }
+                            left => { root.current = -1; }
+                            activate => {
+                                // Before closing: the row goes with the menu, and what follows the close doesn't run
+                                root.pick(i);
+                            }
                         }
-                    }
-                    if names.length > 0: MenuItem { separator: true; }
-                    MenuItem {
-                        title: save-text;
-                        current: root.current == 1000;
-                        hovered => { root.current = 1000; }
-                        left => { root.current = -1; }
-                        activate => {
-                            root.leave();
-                            root.save-clicked();
+                        if names.length > 0: MenuItem { separator: true; }
+                        MenuItem {
+                            title: save-text;
+                            current: root.current == 1000;
+                            hovered => { root.current = 1000; }
+                            left => { root.current = -1; }
+                            activate => { root.pick(1000); }
                         }
-                    }
-                    SubmenuItem {
-                        title: rename-text;
-                        enabled: names.length > 0;
-                        current: root.current == 1001 || root.sub == "rename";
-                        hovered => { root.current = 1001; }
-                        left => { root.current = -1; }
-                        activate => { root.sub = "rename"; root.sub-current = -1; }
-                    }
-                    SubmenuItem {
-                        title: delete-text;
-                        enabled: names.length > 0;
-                        current: root.current == 1002 || root.sub == "delete";
-                        hovered => { root.current = 1002; }
-                        left => { root.current = -1; }
-                        activate => { root.sub = "delete"; root.sub-current = -1; }
+                        SubmenuItem {
+                            title: rename-text;
+                            enabled: names.length > 0;
+                            current: root.current == 1001 || root.sub == "rename";
+                            hovered => { root.current = 1001; }
+                            left => { root.current = -1; }
+                            activate => { root.pick(1001); }
+                        }
+                        SubmenuItem {
+                            title: delete-text;
+                            enabled: names.length > 0;
+                            current: root.current == 1002 || root.sub == "delete";
+                            hovered => { root.current = 1002; }
+                            left => { root.current = -1; }
+                            activate => { root.pick(1002); }
+                        }
                     }
                 }
             }
-        }
-        // The Rename or Delete list: the names again, level with the row that opened it
-        if root.sub != "": MenuSurface {
-            x: root.main-w + Theme.u(2);
-            y: root.sub-y;
-            width: root.sub-w;
-            height: root.sub-h;
-            leaving: root.leaving;
-            Flickable {
-                viewport-height: root.sub-content;
-                interactive: root.sub-content > root.sub-h;
-                VerticalLayout {
-                    width: parent.width;
-                    padding: Theme.u(2.5);
-                    spacing: 0px;
-                    for name[i] in names: MenuItem {
-                        title: name;
-                        current: root.sub-current == i;
-                        hovered => { root.sub-current = i; }
-                        left => { root.sub-current = -1; }
-                        activate => {
-                            if (root.sub == "rename") {
-                                root.rename-clicked(name);
-                            } else {
-                                root.delete-clicked(name);
-                            }
-                            root.leave();
+            // The Rename or Delete list: the names again, level with the row that opened it
+            if root.sub != "": MenuSurface {
+                x: root.main-w + Theme.u(2);
+                y: root.sub-y;
+                width: root.sub-w;
+                height: root.sub-h;
+                leaving: root.leaving;
+                Flickable {
+                    viewport-height: root.sub-content;
+                    interactive: root.sub-content > root.sub-h;
+                    VerticalLayout {
+                        width: parent.width;
+                        padding: Theme.u(2.5);
+                        spacing: 0px;
+                        for name[i] in names: MenuItem {
+                            title: name;
+                            current: root.sub-current == i;
+                            hovered => { root.sub-current = i; }
+                            left => { root.sub-current = -1; }
+                            activate => { root.pick-sub(i); }
                         }
                     }
                 }
@@ -258,62 +291,57 @@ export component PresetsHeader inherits HorizontalLayout {
         width: WindowBox.cover-w(Theme.u(190));
         height: WindowBox.cover-h(name-frame.preferred-height);
         close-policy: no-auto-close;
-        FocusScope {
-            key-pressed(e) => {
-                if (e.text == Key.Escape) { root.dialog-cancelled(); return accept; }
-                reject
-            }
-            name-frame := DialogFrame {
-                x: WindowBox.left(self.width);
-                y: WindowBox.top(self.height);
-                width: Theme.u(190);
-                height: self.preferred-height;
-                dismissable: true;
-                dismissed => { root.dialog-cancelled(); }
-                left => { root.name-going = false; root.name-up = false; name-popup.close(); }
-                title: dialog-title;
-                // Each question is a label over its control, the same gap under every label and the same room between questions
+        name-frame := DialogFrame {
+            takes-focus: false;
+            x: WindowBox.left(self.width);
+            y: WindowBox.top(self.height);
+            width: Theme.u(190);
+            height: self.preferred-height;
+            dismissable: true;
+            dismissed => { root.dialog-cancelled(); }
+            left => { root.name-going = false; root.name-up = false; name-popup.close(); }
+            title: dialog-title;
+            // Each question is a label over its control, the same gap under every label and the same room between questions
+            VerticalLayout {
+                spacing: Theme.u(4);
                 VerticalLayout {
-                    spacing: Theme.u(4);
-                    VerticalLayout {
-                        spacing: Theme.u(2);
-                        Text {
-                            text: dialog-label;
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.ink;
-                        }
-                        TextField {
-                            label: dialog-label;
-                            text <=> root.name-text;
-                            init => { self.focus-all(); }
-                            accepted => { root.name-accepted(root.name-text); }
-                        }
+                    spacing: Theme.u(2);
+                    Text {
+                        text: dialog-label;
+                        font-family: Theme.font;
+                        font-size: Theme.body;
+                        color: Theme.ink;
                     }
-                    for option[n] in options: VerticalLayout {
-                        spacing: Theme.u(2);
-                        Text {
-                            text: option.label;
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.ink;
-                        }
-                        Segmented {
-                            hue: Theme.plugin-hue("extras");
-                            items: option.items;
-                            tips: option.items;
-                            disabled: option.disabled;
-                            has-icons: option.has-icons;
-                            label: option.label;
-                            current: option.current;
-                            picked(i) => { root.option-picked(n, i); }
-                        }
+                    TextField {
+                        label: dialog-label;
+                        text <=> root.name-text;
+                        init => { self.focus-all(); }
+                        accepted => { root.name-accepted(root.name-text); }
                     }
                 }
-                DialogButtons {
-                    Button { text: cancel-text; dialog: true; clicked => { root.dialog-cancelled(); } }
-                    Button { text: ok-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.name-accepted(root.name-text); } }
+                for option[n] in options: VerticalLayout {
+                    spacing: Theme.u(2);
+                    Text {
+                        text: option.label;
+                        font-family: Theme.font;
+                        font-size: Theme.body;
+                        color: Theme.ink;
+                    }
+                    Segmented {
+                        hue: Theme.plugin-hue("extras");
+                        items: option.items;
+                        tips: option.items;
+                        disabled: option.disabled;
+                        has-icons: option.has-icons;
+                        label: option.label;
+                        current: option.current;
+                        picked(i) => { root.option-picked(n, i); }
+                    }
                 }
+            }
+            DialogButtons {
+                Button { text: cancel-text; dialog: true; clicked => { root.dialog-cancelled(); } }
+                Button { text: ok-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.name-accepted(root.name-text); } }
             }
         }
     }
@@ -331,25 +359,19 @@ export component PresetsHeader inherits HorizontalLayout {
         width: WindowBox.cover-w(Theme.u(200));
         height: WindowBox.cover-h(replace-frame.preferred-height);
         close-policy: no-auto-close;
-        FocusScope {
-            key-pressed(e) => {
-                if (e.text == Key.Escape) { root.replace-answered(false); return accept; }
-                reject
-            }
-            replace-frame := DialogFrame {
-                x: WindowBox.left(self.width);
-                y: WindowBox.top(self.height);
-                width: Theme.u(200);
-                height: self.preferred-height;
-                dismissable: true;
-                dismissed => { root.replace-answered(false); }
-                left => { root.replace-going = false; root.replace-up = false; replace-popup.close(); }
-                title: replace-title;
-                subtitle: confirm-text;
-                DialogButtons {
-                    Button { text: cancel-text; dialog: true; clicked => { root.replace-answered(false); } }
-                    Button { text: replace-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.replace-answered(true); } }
-                }
+        replace-frame := DialogFrame {
+            x: WindowBox.left(self.width);
+            y: WindowBox.top(self.height);
+            width: Theme.u(200);
+            height: self.preferred-height;
+            dismissable: true;
+            dismissed => { root.replace-answered(false); }
+            left => { root.replace-going = false; root.replace-up = false; replace-popup.close(); }
+            title: replace-title;
+            subtitle: confirm-text;
+            DialogButtons {
+                Button { text: cancel-text; dialog: true; clicked => { root.replace-answered(false); } }
+                Button { text: replace-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.replace-answered(true); } }
             }
         }
     }
