@@ -210,7 +210,16 @@ impl Gray {
         if edges <= 0 && cut <= 0 {
             return self.clone();
         }
-        let mut small = self.area((self.w / 4).max(1), (self.h / 4).max(1));
+        self.softened(edges, cut, 4)
+    }
+
+    /// `soften` of a mask that is already 4 / `by` times smaller than its picture.
+    pub fn soften_from(&self, edges: i64, by: usize) -> Gray {
+        if edges <= 0 { self.clone() } else { self.softened(edges, 0, by) }
+    }
+
+    fn softened(&self, edges: i64, cut: i64, by: usize) -> Gray {
+        let mut small = self.area((self.w / by).max(1), (self.h / by).max(1));
         small = small.cut_in(cut);
         if edges > 0 {
             small = small.blur(edges as f64 * 0.6);

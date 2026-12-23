@@ -3,13 +3,14 @@
 //! afresh. Game Boy, CRT, VHS and ASCII also have a shader (game_boy.wgsl, crt.wgsl, vhs.wgsl, ascii.wgsl) that does the same on the graphics card.
 
 use crate::cpu::Rgb;
+use crate::cutout_planes::{self, Laid};
 use crate::cv_draw::{plain_scale_from_height, plain_text_width, Canvas};
 use crate::imgops::{compose, shrink_plane, times, Gray, Remap};
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use telescope_core::avx2_too;
 use telescope_core::frame::{Frame, PixelFormat};
-use telescope_core::image::{over_bands, resize_area, resize_linear_into, rint};
+use telescope_core::image::{over_bands, resize_area, resize_linear_into, rint, small_rgb};
 use telescope_core::workers::each_part;
 use std::sync::{Arc, Weak};
 
@@ -62,7 +63,7 @@ fn fits(iw: usize, ih: usize, w: usize, h: usize) -> bool {
 }
 
 /// image at frame's size, or None when it's missing or a different shape, which stretching would only bend. One that is the right size is borrowed.
-fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb>> {
+pub(crate) fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb>> {
     let image = image?;
     if (image.w, image.h) == (w, h) {
         return Some(Cow::Borrowed(image));
@@ -70,7 +71,7 @@ fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb>> {
     fits(image.w, image.h, w, h).then(|| Cow::Owned(image.linear_exact(w, h)))
 }
 
-fn fit_gray(mask: &Gray, w: usize, h: usize) -> Option<Cow<'_, Gray>> {
+pub(crate) fn fit_gray(mask: &Gray, w: usize, h: usize) -> Option<Cow<'_, Gray>> {
     if (mask.w, mask.h) == (w, h) {
         return Some(Cow::Borrowed(mask));
     }
@@ -92,19 +93,40 @@ impl PlateMask {
         if !fits(plate.w, plate.h, w, h) {
             return None;
         }
-        let (sw, sh) = ((w / MASK_SMALL).max(1), (h / MASK_SMALL).max(1));
+        let (sw, sh) = Self::small_size(w, h);
+        Some(self.compare(frame.area(sw, sh), (w, h), plate).linear_exact(w, h))
+    }
+
+    /// The same from a frame, at a size of its own; the frame is only read small.
+    pub fn run_frame(&mut self, frame: &Frame, plate: &Arc<Rgb>, to: (usize, usize)) -> Option<Gray> {
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        if !fits(plate.w, plate.h, w, h) {
+            return None;
+        }
+        let (sw, sh) = Self::small_size(w, h);
+        let small = Rgb { w: sw, h: sh, data: small_rgb(frame, sw, sh, false)? };
+        Some(self.compare(small, (w, h), plate).linear_exact(to.0, to.1))
+    }
+
+    fn small_size(w: usize, h: usize) -> (usize, usize) {
+        ((w / MASK_SMALL).max(1), (h / MASK_SMALL).max(1))
+    }
+
+    /// Where the shrunk frame of w x h differs from the plate shrunk alike.
+    fn compare(&mut self, small: Rgb, (w, h): (usize, usize), plate: &Arc<Rgb>) -> Gray {
+        let (sw, sh) = (small.w, small.h);
         if !self.held.as_ref().is_some_and(|(p, hw, hh)| Arc::ptr_eq(p, plate) && (*hw, *hh) == (w, h)) {
             let fitted = ((plate.w, plate.h) != (w, h)).then(|| plate.linear_exact(w, h));
             self.small = Some(fitted.as_ref().unwrap_or(plate).area(sw, sh).blur3());
             self.held = Some((plate.clone(), w, h));
         }
-        let small = frame.area(sw, sh).blur3();
+        let small = small.blur3();
         let held = self.small.as_ref().unwrap();
         let mut diff = Gray::new(sw, sh);
         for (i, d) in diff.data.iter_mut().enumerate() {
             *d = (0..3).map(|c| small.data[i * 3 + c].abs_diff(held.data[i * 3 + c])).max().unwrap_or(0);
         }
-        Some(diff.above(DIFFERENCE).open(3).close(7).linear_exact(w, h))
+        diff.above(DIFFERENCE).open(3).close(7)
     }
 }
 
@@ -140,8 +162,8 @@ pub struct Inputs {
 }
 
 pub enum Effect {
-    Clones(PlateMask),
-    Cloak(PlateMask),
+    Clones(PlateMask, Laid),
+    Cloak(PlateMask, Laid),
     Light(Light),
     Slit(Slit),
     Stick(Option<StickPaper>),
@@ -155,8 +177,8 @@ pub enum Effect {
 impl Effect {
     pub fn named(name: &str) -> Option<Effect> {
         Some(match name {
-            "clones" => Effect::Clones(PlateMask::default()),
-            "cloak" => Effect::Cloak(PlateMask::default()),
+            "clones" => Effect::Clones(PlateMask::default(), Laid::default()),
+            "cloak" => Effect::Cloak(PlateMask::default(), Laid::default()),
             "light" => Effect::Light(Light::default()),
             "slit" => Effect::Slit(Slit::default()),
             "stick" => Effect::Stick(None),
@@ -169,7 +191,7 @@ impl Effect {
         })
     }
 
-    /// The effects that need no RGB picture work on the frame's own data (VHS, ASCII, stick figure, light painting, slit-scan, 1998 webcam); None for the rest, frame untouched.
+    /// The effects that need no RGB picture work on the frame's own data (VHS, ASCII, stick figure, light painting, slit-scan, 1998 webcam, Game Boy); None for the rest, frame untouched.
     pub fn run_frame(&mut self, frame: &mut Frame, look: &Look) -> Option<()> {
         let (w, h) = (frame.width as usize, frame.height as usize);
         match self {
@@ -183,6 +205,15 @@ impl Effect {
             Effect::Webcam(c) => c.run_frame(frame).then_some(()),
             Effect::Light(light) => light.run_planes(frame, look),
             Effect::Slit(slit) => slit.run_planes(frame, look),
+            Effect::GameBoy => game_boy_frame(frame).then_some(()),
+            _ => None,
+        }
+    }
+
+    /// The two effects that cut the person out, on the frame's own data; `person` gives the vision download's mask at a size. None for the rest and for a frame that isn't YUV.
+    pub fn run_cutout(&mut self, frame: &mut Frame, look: &Look, person: &dyn Fn(&Frame, usize, usize) -> Option<Gray>) -> Option<()> {
+        match self {
+            Effect::Clones(pm, laid) | Effect::Cloak(pm, laid) => cutout_planes::run(laid, pm, frame, look, person),
             _ => None,
         }
     }
@@ -190,7 +221,7 @@ impl Effect {
     pub fn run(&mut self, frame: &Rgb, look: &Look, inputs: Inputs) -> Rgb {
         let (w, h) = (frame.w, frame.h);
         match self {
-            Effect::Clones(pm) => {
+            Effect::Clones(pm, _) => {
                 let Some(clones) = look.clones.as_ref() else { return frame.clone() };
                 let (Some(picture), Some(cmask)) = (fit(Some(&clones.picture), w, h), fit_gray(&clones.mask, w, h)) else { return frame.clone() };
                 let out = compose(&picture, &cmask, frame);
@@ -199,7 +230,7 @@ impl Effect {
                     None => out,
                 }
             }
-            Effect::Cloak(pm) => {
+            Effect::Cloak(pm, _) => {
                 let Some(plate) = fit(look.plate.as_deref(), w, h) else { return frame.clone() };
                 let mask = match inputs.mask {
                     // the model's edge sits a little inside the person
@@ -223,7 +254,10 @@ impl Effect {
                 c.as_ref().unwrap().run(frame)
             }
             Effect::Ascii(glyphs) => ascii(frame, glyphs),
-            Effect::GameBoy => game_boy(frame),
+            Effect::GameBoy => {
+                let sw = game_boy_width(w, h);
+                game_boy(&frame.area(sw, GAME_BOY_LINES).gray()).nearest(w, h)
+            }
         }
     }
 }
@@ -498,11 +532,13 @@ impl Webcam {
         self.odd && self.held.as_ref().is_some_and(|(_, shape)| *shape == (w, h))
     }
 
-    /// Shrinks, washes out, noises and squeezes frame into the held picture.
-    fn take(&mut self, frame: &Rgb) {
-        let (w, h) = (frame.w, frame.h);
-        let (sw, sh) = (Self::WIDTH, ((h * Self::WIDTH) as f64 / w as f64).round_ties_even().max(1.0) as usize);
-        let mut small = frame.area(sw, sh);
+    /// The size of its picture for a frame of w x h.
+    fn small_size(w: usize, h: usize) -> (usize, usize) {
+        (Self::WIDTH, ((h * Self::WIDTH) as f64 / w as f64).round_ties_even().max(1.0) as usize)
+    }
+
+    /// Washes out, noises and squeezes the shrunk frame of w x h into the held picture.
+    fn take(&mut self, mut small: Rgb, (w, h): (usize, usize)) {
         for p in small.data.as_chunks_mut::<3>().0 {
             // washed out, with a cold cast
             let cast = [0u32, 6, 18];
@@ -521,7 +557,8 @@ impl Webcam {
     pub fn run(&mut self, frame: &Rgb) -> Rgb {
         let (w, h) = (frame.w, frame.h);
         if !self.repeats(w, h) {
-            self.take(frame);
+            let (sw, sh) = Self::small_size(w, h);
+            self.take(frame.area(sw, sh), (w, h));
         }
         // Scaled up again, not handed out twice: later stages may draw on what they get
         self.held.as_ref().unwrap().0.nearest(w, h)
@@ -534,7 +571,6 @@ impl Webcam {
         if w == 0 || h == 0 || !matches!(format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) || frame.data.len() != format.size(frame.width, frame.height) {
             return false;
         }
-        let mut scratch = None;
         if self.repeats(w, h) {
             // Still alive means nobody changed it in place (a change to a shared Arc with only Weak pointers left moves the data and cuts the Weak loose)
             let alive = self.shown.as_ref().filter(|(_, kept)| *kept == format).and_then(|(weak, _)| weak.upgrade()).filter(|data| data.len() == frame.data.len());
@@ -543,13 +579,11 @@ impl Webcam {
                 return true;
             }
         } else {
-            let Some(rgb) = Rgb::from_frame(frame) else { return false };
-            self.take(&rgb);
-            scratch = Some(rgb);
+            let (sw, sh) = Self::small_size(w, h);
+            let Some(data) = small_rgb(frame, sw, sh, false) else { return false };
+            self.take(Rgb { w: sw, h: sh, data }, (w, h));
         }
-        // The output is taken before the scratch goes back, so the first one doesn't take the bigger scratch buffer
         let mut out = telescope_core::image::spare_bytes(format.size(frame.width, frame.height));
-        drop(scratch);
         nearest_into(&self.held.as_ref().unwrap().0, w, h, format, &mut out);
         frame.replace_data(out);
         self.shown = Some((Arc::downgrade(&frame.data), format));
@@ -689,11 +723,29 @@ fn jpeg(img: &Rgb, quality: u32) -> Rgb {
     out
 }
 
+/// The rows of a block taken through `waves`, turned on its side, so twice is both axes.
+fn through(block: &[f32; 64], waves: &[f32; 64]) -> [f32; 64] {
+    let mut out = [0f32; 64];
+    for (j, row) in block.as_chunks::<8>().0.iter().enumerate() {
+        let mut sums = [0f32; 8];
+        for (v, waves) in row.iter().zip(waves.as_chunks::<8>().0) {
+            for k in 0..8 {
+                sums[k] += v * waves[k];
+            }
+        }
+        for k in 0..8 {
+            out[k * 8 + j] = sums[k];
+        }
+    }
+    out
+}
+
 /// A plane through 8 x 8 blocks of DCT and quantisation, the edges repeated out to a whole block.
 fn squeeze(plane: &[f32], w: usize, h: usize, q: &[f32]) -> Vec<f32> {
     use std::f32::consts::PI;
-    let cos: Vec<f32> = (0..64).map(|i| (((2 * (i / 8) + 1) * (i % 8)) as f32 * PI / 16.0).cos()).collect();
-    let c = |k: usize| if k == 0 { std::f32::consts::FRAC_1_SQRT_2 } else { 1.0 };
+    // How much of wave k is at place i, as [i * 8 + k], and the other way around
+    let cos: [f32; 64] = std::array::from_fn(|i| (((2 * (i / 8) + 1) * (i % 8)) as f32 * PI / 16.0).cos() * if i % 8 == 0 { std::f32::consts::FRAC_1_SQRT_2 } else { 1.0 });
+    let turned: [f32; 64] = std::array::from_fn(|i| cos[i % 8 * 8 + i / 8]);
     let mut out = vec![0f32; w * h];
     for by in (0..h).step_by(8) {
         for bx in (0..w).step_by(8) {
@@ -703,29 +755,15 @@ fn squeeze(plane: &[f32], w: usize, h: usize, q: &[f32]) -> Vec<f32> {
                     block[j * 8 + i] = plane[(by + j).min(h - 1) * w + (bx + i).min(w - 1)] - 128.0;
                 }
             }
-            let mut coef = [0f32; 64];
-            for v in 0..8 {
-                for u in 0..8 {
-                    let mut sum = 0.0;
-                    for j in 0..8 {
-                        for i in 0..8 {
-                            sum += block[j * 8 + i] * cos[i * 8 + u] * cos[j * 8 + v];
-                        }
-                    }
-                    coef[v * 8 + u] = ((0.25 * c(u) * c(v) * sum) / q[v * 8 + u]).round() * q[v * 8 + u];
-                }
+            // One axis at a time, there and back
+            let mut coef = through(&through(&block, &cos), &cos);
+            for (k, c) in coef.iter_mut().enumerate() {
+                *c = (0.25 * *c / q[k]).round() * q[k];
             }
-            for j in 0..8 {
-                for i in 0..8 {
-                    let mut sum = 0.0;
-                    for v in 0..8 {
-                        for u in 0..8 {
-                            sum += c(u) * c(v) * coef[v * 8 + u] * cos[i * 8 + u] * cos[j * 8 + v];
-                        }
-                    }
-                    if by + j < h && bx + i < w {
-                        out[(by + j) * w + bx + i] = (0.25 * sum + 128.0).round().clamp(0.0, 255.0);
-                    }
+            let back = through(&through(&coef, &turned), &turned);
+            for j in 0..8.min(h - by) {
+                for i in 0..8.min(w - bx) {
+                    out[(by + j) * w + bx + i] = (0.25 * back[j * 8 + i] + 128.0).round().clamp(0.0, 255.0);
                 }
             }
         }
@@ -1091,21 +1129,7 @@ pub fn ascii_from_luma(luma: &[u8], w: usize, h: usize, held: &mut Option<AsciiG
     if cols == 0 || rows == 0 || luma.len() < w * h {
         return Rgb::new(w, h);
     }
-    let small = shrink_plane(&luma[..w * h], w, h, cols, rows);
-    let levels: Vec<u8> = small.iter().map(|&y| ((y.saturating_sub(16) as u32 * 255 + 109) / 219).min(255) as u8).collect();
-    ascii_drawn(&levels, w, h, held)
-}
-
-/// What ascii.wgsl needs for a frame of w x h: how many times the picture is halved on the way to one pixel a cell (as Rgb::shrink does it,
-/// at most the shader's five), and the cells across and down.
-pub(crate) fn ascii_card(w: usize, h: usize) -> (usize, usize, usize) {
-    let (_, _, cols, rows) = ascii_cells(w, h);
-    let (mut halvings, mut iw, mut ih) = (0, w, h);
-    while halvings < 5 && cols > 0 && rows > 0 && iw >= 2 * cols && ih >= 2 * rows {
-        (iw, ih) = (iw / 2, ih / 2);
-        halvings += 1;
-    }
-    (halvings, cols, rows)
+    ascii_drawn(&levels_of(&shrink_plane(&luma[..w * h], w, h, cols, rows)), w, h, held)
 }
 
 /// The ramp's characters for a frame of w x h one above the other as an RGBA picture, with the cell's size: what ascii.wgsl draws from.
@@ -1145,34 +1169,48 @@ fn ascii_drawn(levels: &[u8], w: usize, h: usize, held: &mut Option<AsciiGlyphs>
 
 // ── Game Boy ───────────────────────────────────────────────────────────
 
-const GAME_BOY_LINES: usize = 144;
+pub(crate) const GAME_BOY_LINES: usize = 144;
+
+/// How wide Game Boy's small picture is for a frame of w x h.
+pub(crate) fn game_boy_width(w: usize, h: usize) -> usize {
+    (w as f32 * GAME_BOY_LINES as f32 / h as f32).round_ties_even().max(1.0) as usize
+}
 const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
 const GAME_BOY_SHADES: [[u8; 3]; 4] = [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]];
 
-/// The picture shrunk to 144 lines by area, turned to grey, dithered with a 4 x 4 Bayer pattern into four shades of green and scaled
-/// back up by nearest neighbour. game_boy.wgsl does the same on the card.
-fn game_boy(frame: &Rgb) -> Rgb {
-    let (w, h) = (frame.w, frame.h);
-    let sw = ((w as f32 * GAME_BOY_LINES as f32 / h as f32).round_ties_even().max(1.0)) as usize;
-    let grey = frame.area(sw, GAME_BOY_LINES).gray();
-    let shade: Vec<[u8; 3]> = grey
-        .data
-        .iter()
-        .enumerate()
-        .map(|(i, &g)| {
-            let (x, y) = (i % sw, i / sw);
-            let threshold = BAYER[(y % 4) * 4 + x % 4] / 16.0 - 0.5;
-            GAME_BOY_SHADES[(g as f32 / 255.0 * 3.0 + threshold + 0.5).clamp(0.0, 3.0).floor() as usize]
-        })
-        .collect();
-    let mut out = Rgb::scratch(w, h);
-    for (y, line) in out.data.chunks_exact_mut(w * 3).enumerate() {
-        let row = &shade[y * GAME_BOY_LINES / h * sw..][..sw];
-        for (x, pixel) in line.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-            *pixel = row[x * sw / w];
-        }
+/// A grey picture of 144 lines dithered with a 4 x 4 Bayer pattern into four shades of green. Game Boy is that scaled back up by nearest neighbour, which
+/// game_boy.wgsl does on the card.
+fn game_boy(grey: &Gray) -> Rgb {
+    let data = grey.data.iter().enumerate().flat_map(|(i, &g)| {
+        let threshold = BAYER[(i / grey.w % 4) * 4 + i % grey.w % 4] / 16.0 - 0.5;
+        GAME_BOY_SHADES[(g as f32 / 255.0 * 3.0 + threshold + 0.5).clamp(0.0, 3.0).floor() as usize]
+    }).collect();
+    Rgb { w: grey.w, h: grey.h, data }
+}
+
+/// The same on the frame's own data, which only the small picture is worked out from. False when it can't be done this way, with nothing touched.
+fn game_boy_frame(frame: &mut Frame) -> bool {
+    let (w, h, format) = (frame.width as usize, frame.height as usize, frame.format);
+    if w == 0 || h == 0 || frame.data.len() != format.size(frame.width, frame.height) {
+        return false;
     }
-    out
+    let sw = game_boy_width(w, h);
+    let grey = match format {
+        PixelFormat::I420 | PixelFormat::Nv12 => Gray { w: sw, h: GAME_BOY_LINES, data: levels_of(&shrink_plane(&frame.data[..w * h], w, h, sw, GAME_BOY_LINES)) },
+        _ => match small_rgb(frame, sw, GAME_BOY_LINES, false) {
+            Some(data) => Rgb { w: sw, h: GAME_BOY_LINES, data }.gray(),
+            None => return false,
+        },
+    };
+    let mut out = telescope_core::image::spare_bytes(format.size(frame.width, frame.height));
+    nearest_into(&game_boy(&grey), w, h, format, &mut out);
+    frame.replace_data(out);
+    true
+}
+
+/// Video-range brightness as 0..255.
+fn levels_of(luma: &[u8]) -> Vec<u8> {
+    luma.iter().map(|&y| ((y.saturating_sub(16) as u32 * 255 + 109) / 219).min(255) as u8).collect()
 }
 
 #[cfg(test)]

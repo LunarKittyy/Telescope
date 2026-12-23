@@ -10,7 +10,7 @@ use crate::cpu::Rgb;
 use crate::fun_effects::{self as fx, Clones, Effect, Inputs, Look, PlateMask};
 use crate::imgops::Gray;
 use crate::mosh::{Mosh, MosherFactory};
-use crate::shared::{mask_of, Paired};
+use crate::shared::{mask_of, mask_small, Paired};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
@@ -247,6 +247,12 @@ impl Runner {
         self.effect.as_mut().is_some_and(|e| e.run_frame(frame, look).is_some())
     }
 
+    /// The same for the effects that cut the person out.
+    fn run_cutout(&mut self, frame: &mut Frame, look: &Look, person: &dyn Fn(&Frame, usize, usize) -> Option<Gray>) -> bool {
+        self.pick(look);
+        self.effect.as_mut().is_some_and(|e| e.run_cutout(frame, look, person).is_some())
+    }
+
     pub(crate) fn run(&mut self, frame: &Rgb, look: &Look, mask: Option<Gray>) -> Rgb {
         self.pick(look);
         match &mut self.effect {
@@ -275,6 +281,7 @@ enum CardLook {
     Vhs { seed: u32, t: u32 },
     /// The glyphs for the cell size the last frame had
     Ascii { atlas: Box<Option<((usize, usize), Frame)>> },
+    GameBoy,
 }
 
 impl CardLook {
@@ -282,6 +289,7 @@ impl CardLook {
         match effect {
             "vhs" => CardLook::Vhs { seed: fx::Vhs::new().seed, t: 0 },
             "ascii" => CardLook::Ascii { atlas: Box::new(None) },
+            "game_boy" => CardLook::GameBoy,
             _ => CardLook::Plain,
         }
     }
@@ -290,15 +298,19 @@ impl CardLook {
 /// vhs.wgsl's uniforms for a frame of w x h: the noise's seed and the frame's number, and the size of each pass.
 pub(crate) fn vhs_uniforms(seed: u32, t: u32, w: usize, h: usize) -> Value {
     let (sw, sh) = fx::vhs_small(w, h);
-    json!({"seed": seed, "t": t, "small": [sw, sh], "pass_sizes": [[sw, sh], [sw, sh], [sw, sh]]})
+    json!({"seed": seed, "t": t, "small": [sw, sh], "pass_sizes": [[sw, sh], [sw, sh]]})
 }
 
-/// ascii.wgsl's uniforms for a frame of w x h: how many halving passes it takes and the size of each pass (the unused ones one pixel).
+/// ascii.wgsl's uniforms for a frame of w x h: the cells across and down, which its pass is as big as.
 pub(crate) fn ascii_uniforms(w: usize, h: usize) -> Value {
-    let (halvings, cols, rows) = fx::ascii_card(w, h);
-    let mut sizes: Vec<[usize; 2]> = (0..5).map(|k| if k < halvings { [w >> (k + 1), h >> (k + 1)] } else { [1, 1] }).collect();
-    sizes.push([cols.max(1), rows.max(1)]);
-    json!({"halvings": halvings, "cells": [cols.max(1), rows.max(1)], "pass_sizes": sizes})
+    let (cw, ch) = fx::ascii_cell(w, h);
+    let cells = [(w / cw).max(1), (h / ch).max(1)];
+    json!({"cells": cells, "pass_sizes": [cells]})
+}
+
+/// game_boy.wgsl's uniforms for a frame of w x h: the size of its small picture.
+pub(crate) fn game_boy_uniforms(w: usize, h: usize) -> Value {
+    json!({"pass_sizes": [[fx::game_boy_width(w, h), fx::GAME_BOY_LINES]]})
 }
 
 impl CpuStep for FunStep {
@@ -338,6 +350,7 @@ impl CpuStep for FunStep {
                 Some(vhs_uniforms(*seed, *t, w, h))
             }
             CardLook::Ascii { .. } => Some(ascii_uniforms(w, h)),
+            CardLook::GameBoy => Some(game_boy_uniforms(w, h)),
         }
     }
 
@@ -397,8 +410,9 @@ impl FunStep {
         }
         // Taking the room or a clone needs the picture; the effects that only need a plane of it work on the frame as it is
         if grab.is_none() {
-            let done = if shown { self.hub.runner.lock().unwrap().run_frame(frame, &look) } else { self.own.run_frame(frame, &look) };
-            if done {
+            let mut held = shown.then(|| self.hub.runner.lock().unwrap());
+            let runner = held.as_deref_mut().unwrap_or(&mut self.own);
+            if runner.run_frame(frame, &look) || (edges && runner.run_cutout(frame, &look, &|frame, w, h| mask_small(ctx, frame, w, h))) {
                 return;
             }
         }
@@ -1008,8 +1022,8 @@ impl Plugin for FunPackPlugin {
         // On the card while it has room, so it adds no trip down and back up between the steps that already run there
         let shader = |wgsl: &str, uniforms: Value, textures: Vec<(String, Frame)>| ShaderStep { keeps_geometry: false, wgsl: wgsl.into(), uniforms, textures };
         let card = match effect {
-            "game_boy" => shader(GAME_BOY, json!({}), Vec::new()),
-            "crt" => shader(CRT, json!({}), Vec::new()),
+            "game_boy" => shader(GAME_BOY, game_boy_uniforms(1, 1), Vec::new()),
+            "crt" => shader(CRT, json!({"pass_sizes": [3, 3]}), Vec::new()),
             "vhs" => shader(VHS, vhs_uniforms(0, 0, 1, 1), Vec::new()),
             "ascii" => shader(ASCII, ascii_uniforms(1, 1), vec![("glyphs".into(), Frame::new(1, 1, PixelFormat::Rgba, vec![0; 4]))]),
             _ => return Some(FrameStep::Cpu(step)),

@@ -54,6 +54,7 @@ pub mod pixels;
 pub mod privacy_blur;
 pub mod qr_reader;
 pub mod colour_grading;
+mod cutout_planes;
 pub mod shared;
 pub mod scopes;
 pub mod sheet;

@@ -2,7 +2,7 @@
 // the luma softened with a little noise on each line and a tracking band rolling up the screen, then scaled back up with a linear filter.
 // The noise is a hash of (seed, t, line) that fun_effects.rs works out the same way. Both ways draw one picture.
 //
-// Passes, all at the small size: 0 the shrink in YCrCb (cv2's fixed-point weights), 1 the blurs and the noise, 2 back to RGB.
+// Passes, both at the small size: 0 the shrink in YCrCb (cv2's fixed-point weights), 1 the blurs, the noise and back to RGB.
 
 struct Params {
     t: u32,
@@ -116,32 +116,16 @@ fn pass_1(at: vec2<i32>) -> vec4<f32> {
     }
     cr = (2 * cr + 9) / 18;
     cb = (2 * cb + 9) / 18;
-    return vec4<f32>(f32(y), f32(cr), f32(cb), 255.0) / 255.0;
-}
-
-// cv2's YCrCb2BGR, fixed point
-fn pass_2(at: vec2<i32>) -> vec4<f32> {
-    let p = passed_1(at);
-    let l = i32(round(p.r * 255.0));
-    let r = i32(round(p.g * 255.0)) - 128;
-    let b = i32(round(p.b * 255.0)) - 128;
-    let red = clamp(l + ((r * 22987 + 8192) >> 14u), 0, 255);
-    let green = clamp(l + ((b * -5636 + r * -11698 + 8192) >> 14u), 0, 255);
-    let blue = clamp(l + ((b * 29049 + 8192) >> 14u), 0, 255);
+    // cv2's YCrCb2BGR, fixed point
+    let r = cr - 128;
+    let b = cb - 128;
+    let red = clamp(y + ((r * 22987 + 8192) >> 14u), 0, 255);
+    let green = clamp(y + ((b * -5636 + r * -11698 + 8192) >> 14u), 0, 255);
+    let blue = clamp(y + ((b * 29049 + 8192) >> 14u), 0, 255);
     return vec4<f32>(f32(red), f32(green), f32(blue), 255.0) / 255.0;
 }
 
 // cv2.resize(INTER_LINEAR) from the small picture back to the frame's size
-fn effect(uv: vec2<f32>) -> vec4<f32> {
-    let size = frame.size;
-    let small = vec2<f32>(passed_size_2());
-    let at = (floor(uv * size) + 0.5) * small / size - 0.5;
-    let first = floor(at);
-    let f = at - first;
-    let p = vec2<i32>(first);
-    let a = passed_2(p).rgb;
-    let b = passed_2(p + vec2<i32>(1, 0)).rgb;
-    let c = passed_2(p + vec2<i32>(0, 1)).rgb;
-    let d = passed_2(p + vec2<i32>(1, 1)).rgb;
-    return vec4<f32>(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1.0);
+fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    return passed_smooth_1(uv).rgb;
 }
