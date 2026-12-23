@@ -658,7 +658,7 @@ fn extra_cameras_show_up_and_can_be_removed() {
     let mut r = Rig::with(true, FakeOutputs { ready: Mutex::new(vec![1, 2]), ..FakeOutputs::default() });
     r.ui("devices", "shown", vec![]);
     assert!(r.plugin.panel.extras_shown && r.plugin.panel.extras_enabled);
-    assert_eq!(r.plugin.panel.extras.text, "Telescope 2, Telescope 3");
+    assert_eq!(r.plugin.panel.extras.text, "Telescope #2, Telescope #3");
 
     r.ui("virtual-camera", "extras-clicked", vec![]);
     assert!(r.host.calls.contains(&"remove_extra_cameras".to_string()));

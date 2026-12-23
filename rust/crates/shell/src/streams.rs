@@ -247,10 +247,6 @@ fn status_line(source: Option<&SourceRef>, msg: &str) -> String {
     }
 }
 
-fn slot_label(slot: u32) -> String {
-    if slot == 0 { "Telescope".into() } else { format!("Telescope {}", slot + 1) }
-}
-
 impl Window {
     /// Runs f on the flow, then what it asked to run later, then brings the window up to date.
     pub fn with_flow(self: &Rc<Self>, f: impl FnOnce(&mut StreamFlow, &mut dyn FlowHost)) {
@@ -1383,6 +1379,7 @@ impl Window {
                 entries.push((src.clone(), free(&src), tr("Waiting"), "status_dim"));
             }
         }
+        let label = |slot| self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(slot));
         let rows: Vec<SValue> = if entries.len() > 1 {
             entries.iter().map(|(src, slot, state, kind)| {
                 let name = src.kind.name();
@@ -1391,7 +1388,7 @@ impl Window {
                     ("id".to_string(), SValue::String(src.id_str().into())),
                     ("name".to_string(), SValue::String(name.as_str().into())),
                     // Translators: under a stream's tile, the virtual camera it goes to
-                    ("output".to_string(), SValue::String(fill(&tr("to {output}"), &[("output", &slot_label(*slot))]).into())),
+                    ("output".to_string(), SValue::String(fill(&tr("to {output}"), &[("output", &label(*slot))]).into())),
                     ("stop-label".to_string(), SValue::String(fill(&tr("Stop streaming {name}"), &[("name", &name)]).into())),
                     ("state".to_string(), SValue::String(state.as_str().into())),
                     ("kind".to_string(), SValue::String((*kind).into())),
