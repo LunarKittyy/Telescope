@@ -227,7 +227,7 @@ pub fn check(folder: &Path) -> Report {
         report.step("the card's .slint file", spec.and_then(|s| check_ui(&s)));
     }
     if let Some(v) = hook(&mut t, &mut report, "controls", vec![], false) {
-        report.step("the card's controls", Controls::from_json(&t.installed.name, &v).map(|_| ()));
+        report.step("the card's controls", Controls::from_json(&t.installed.name, &v, telescope_ui_kit::has_icon).map(|_| ()));
     }
     if let Some(v) = hook(&mut t, &mut report, "header_widget", vec![], false) {
         report.step("the header widget's .slint file", t.plugin.ui_spec(&v).and_then(|s| check_ui(&s)));

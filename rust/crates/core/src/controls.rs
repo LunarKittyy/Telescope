@@ -769,8 +769,8 @@ impl Default for Written {
 }
 
 impl Controls {
-    /// The card of a script plugin: `{ title, tip, icon, region, reset, controls = { ... } }`, its texts already translated.
-    pub fn from_json(plugin: &str, v: &Value) -> Result<Controls, String> {
+    /// The card of a script plugin: `{ title, tip, icon, region, reset, controls = { ... } }`, its texts already translated. `has_icon` says which icons the kit has.
+    pub fn from_json(plugin: &str, v: &Value, has_icon: impl Fn(&str) -> bool) -> Result<Controls, String> {
         let word = |name: &str| v.get(name).and_then(Value::as_str).unwrap_or("");
         let list = v.get("controls").and_then(Value::as_array).filter(|l| !l.is_empty() && l.len() <= 64).ok_or("controls has to be a list of up to 64")?;
         let mut controls: Vec<Control> = Vec::new();
@@ -778,6 +778,9 @@ impl Controls {
             let c = Control::from_written(plugin, Written::deserialize(item).map_err(|e| e.to_string())?)?;
             if controls.iter().any(|o| o.key == c.key) {
                 return Err(format!("two controls are called {}", c.key));
+            }
+            if !has_icon(&c.icon) {
+                return Err(format!("{}: there's no icon called {:?}", c.key, c.icon));
             }
             controls.push(c);
         }
@@ -791,8 +794,8 @@ impl Controls {
             }
         }
         let icon = if word("icon").is_empty() { "sliders" } else { word("icon") };
-        if !plain_name(&icon.replace('-', "_")) {
-            return Err(format!("{icon:?} isn't an icon's name"));
+        if !plain_name(&icon.replace('-', "_")) || !has_icon(icon) {
+            return Err(format!("there's no icon called {icon:?}"));
         }
         let region = if word("region").is_empty() { "right" } else { word("region") };
         Ok(Controls::new(plugin, word("title"), word("tip"), icon, controls).region(region).resets(word("reset")))
@@ -874,14 +877,31 @@ mod tests {
 
     #[test]
     fn texts_cant_put_code_in_the_card() {
-        let c = Controls::from_json("probe", &json!({"title": "a\"; x: 1", "controls": [{"key": "on", "switch": "b \\{root.x}"}]})).unwrap();
+        let c = Controls::from_json("probe", &json!({"title": "a\"; x: 1", "controls": [{"key": "on", "switch": "b \\{root.x}"}]}), |_| true).unwrap();
         let card = c.markup(0);
         assert!(card.contains(r#"("a\"; x: 1");"#), "{card}");
         assert!(card.contains(r#"label: "b \\{root.x}";"#), "{card}");
         for bad in [json!({"key": "On", "switch": "x"}), json!({"key": "a; b", "switch": "x"}), json!({"key": "on", "switch": "x", "icon": "a; b"}), json!({"key": "on"}),
                     json!({"key": "on", "switch": "x", "tipp": "y"}), json!({"key": "on", "switch": "x", "needs": "off"}), json!({"key": "n", "slider": "x", "min": 4, "max": 4})] {
-            assert!(Controls::from_json("probe", &json!({"controls": [bad]})).is_err(), "{bad}");
+            assert!(Controls::from_json("probe", &json!({"controls": [bad]}), |_| true).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_icon_the_kit_does_not_have_is_named() {
+        let of = |v: Value| Controls::from_json("probe", &v, |icon| icon == "blur").map(|_| ()).unwrap_err();
+        assert_eq!(of(json!({"icon": "blur", "controls": [{"key": "on", "switch": "x", "icon": "blurr"}]})), "on: there's no icon called \"blurr\"");
+        assert_eq!(of(json!({"icon": "fog", "controls": [{"key": "on", "switch": "x", "icon": "blur"}]})), "there's no icon called \"fog\"");
+    }
+
+    #[test]
+    fn tools_outside_the_window_get_a_settings_unit_and_what_its_options_do() {
+        let c = Controls::new("probe", "Probe", "", "blur", vec![
+            switch("on", "Probe", false).unlisted(), slider("size", "Size", 0..=9, 2).unit(" %"), slider("edge", "Edge", 0..=9, 2).tenths().unit(" px"),
+            choice("mode", "Mode", &[("a", "First"), ("b", "Second")]).options_about(&["The first one"]),
+        ]);
+        let mode = SettingSpec::choice("mode", "Mode", &[("a", "The first one"), ("b", "Second")], "a");
+        assert_eq!(c.settings(), [SettingSpec::number("size", "Size", 0.0, 9.0, 0, 2.0).unit("%"), SettingSpec::number("edge", "Edge", 0.0, 9.0, 0, 2.0), mode]);
     }
 
     #[test]

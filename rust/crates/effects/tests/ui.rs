@@ -170,7 +170,7 @@ fn the_cards_have_what_their_plugins_use() {
         {"key": "on", "switch": "On", "header": true}, row("plain", serde_json::json!({"switch": "Switch"})), row("much", serde_json::json!({"slider": "Slider", "unit": " %"})),
         row("more", serde_json::json!({"slider": "Under it", "under": "much"})), row("mode", serde_json::json!({"choice": "Choice", "options": [["a", "A"], ["b", "B"]]})), row("now", serde_json::json!({"button": "Button"})),
     ]});
-    let all = telescope_core::controls::Controls::from_json("all", &all).unwrap().note("Note", "Detail");
+    let all = telescope_core::controls::Controls::from_json("all", &all, telescope_ui_kit::has_icon).unwrap().note("Note", "Detail");
     ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
     ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
     // On Air has no card: a button in the header and its tab in Settings

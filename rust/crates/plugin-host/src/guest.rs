@@ -652,7 +652,7 @@ impl<G: Guest> GuestPlugin<G> {
         let mut plugin = GuestPlugin { info: context.info.clone(), guest: RefCell::new(guest), context: RefCell::new(context), controls: None, failing: RefCell::new(None) };
         plugin.controls = match plugin.hook(None, "controls", vec![]) {
             None | Some(Value::Null) => None,
-            Some(v) => Controls::from_json(&plugin.info.name, &v).map_err(|e| log::error!("Plugin {}: controls: {e}", plugin.info.name)).ok(),
+            Some(v) => Controls::from_json(&plugin.info.name, &v, telescope_ui_kit::has_icon).map_err(|e| log::error!("Plugin {}: controls: {e}", plugin.info.name)).ok(),
         };
         plugin
     }

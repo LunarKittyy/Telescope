@@ -745,6 +745,14 @@ fn a_broken_plugin_gets_each_problem_with_where_it_is() {
 }
 
 #[test]
+fn an_icon_that_isnt_there_is_named() {
+    let folder = plugin("typo", "return { controls = function() return { controls = { { key = 'width', slider = 'Width', icon = 'strenght' } } } end }\n", json!({}));
+    let (code, out) = checker(&folder);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("width: there's no icon called \"strenght\""), "{out}");
+}
+
+#[test]
 fn a_plugin_that_wont_load_says_why() {
     let folder = plugin("broken", "require('not_a_module_anywhere')\nreturn {}\n", json!({}));
     let (code, out) = checker(&folder);
