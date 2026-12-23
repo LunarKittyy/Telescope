@@ -54,7 +54,6 @@
     <string name="allow">許可</string>
     <string name="open_settings">設定を開く</string>
     <string name="pairing_title">ペアリング</string>
-    <string name="pair_intro">コンピューターのTelescopeとペアリングして、このスマートフォンのカメラを使用できるようにします。</string>
     <string name="pair_a_computer">コンピューターをペアリング</string>
     <string name="manage">管理</string>
     <plurals name="computers_paired">
@@ -73,7 +72,6 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
-    <string name="scan_download_link">このコードはアプリをダウンロードします。ペアリング用は、このコンピューターで「ソースを追加」→「Android」→「Telescope アプリ」から開けます。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>

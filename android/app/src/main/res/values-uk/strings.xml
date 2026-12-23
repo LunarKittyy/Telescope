@@ -54,7 +54,6 @@
     <string name="allow">Дозволити</string>
     <string name="open_settings">Відкрити налаштування</string>
     <string name="pairing_title">Підключення</string>
-    <string name="pair_intro">Підключіться до Telescope на комп\'ютері, щоб він міг використовувати камеру цього телефону.</string>
     <string name="pair_a_computer">Підключити комп\'ютер</string>
     <string name="manage">Керувати</string>
     <plurals name="computers_paired">
@@ -76,7 +75,6 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не підключите їх.</string>
     <string name="scan_prompt">Наведіть камеру на код підключення на комп\'ютері</string>
-    <string name="scan_download_link">Цей код завантажує додаток. Той, що для підключення, є на комп\'ютері в розділі Додати джерело, Android, Додаток Telescope.</string>
     <string name="scan_not_pairing_code">Це не код підключення Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>

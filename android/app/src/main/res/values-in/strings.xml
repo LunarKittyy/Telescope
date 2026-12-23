@@ -54,7 +54,6 @@
     <string name="allow">Izinkan</string>
     <string name="open_settings">Buka pengaturan</string>
     <string name="pairing_title">Penyambungan</string>
-    <string name="pair_intro">Sambungkan dengan Telescope di komputer agar komputer dapat menggunakan kamera ponsel ini.</string>
     <string name="pair_a_computer">Sambungkan komputer</string>
     <string name="manage">Kelola</string>
     <plurals name="computers_paired">
@@ -73,7 +72,6 @@
     <string name="remove_all_title">Ingin menghapus semua komputer?</string>
     <string name="remove_all_message">Tidak ada yang dapat menggunakan kamera ponsel ini sampai Anda menyambungkannya lagi.</string>
     <string name="scan_prompt">Arahkan kamera ke kode penyambungan di komputer Anda</string>
-    <string name="scan_download_link">Kode ini mengunduh aplikasinya. Kode untuk penyambungan ada di komputer, di Tambahkan sumber, Android, Aplikasi Telescope.</string>
     <string name="scan_not_pairing_code">Itu bukan kode penyambungan Telescope.</string>
     <string name="scan_other_version">Kode ini berasal dari versi Telescope yang berbeda. Perbarui aplikasi di komputer Anda dan aplikasi ini ke versi yang sama, lalu coba lagi.</string>
     <string name="default_computer_name">Komputer</string>

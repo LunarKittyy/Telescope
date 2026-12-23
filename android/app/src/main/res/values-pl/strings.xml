@@ -54,7 +54,6 @@
     <string name="allow">Zezwól</string>
     <string name="open_settings">Otwórz ustawienia</string>
     <string name="pairing_title">Parowanie</string>
-    <string name="pair_intro">Sparuj z programem Telescope na komputerze, aby mógł używać kamery tego telefonu.</string>
     <string name="pair_a_computer">Sparuj komputer</string>
     <string name="manage">Zarządzaj</string>
     <plurals name="computers_paired">
@@ -76,7 +75,6 @@
     <string name="remove_all_title">Czy chcesz usunąć wszystkie komputery?</string>
     <string name="remove_all_message">Żaden z nich nie będzie mógł korzystać z kamery tego telefonu, dopóki nie sparujesz ich ponownie.</string>
     <string name="scan_prompt">Skieruj kamerę na kod parowania na komputerze</string>
-    <string name="scan_download_link">Ten kod pobiera aplikację. Kod do parowania znajdziesz na komputerze w Dodaj źródło, Android, aplikacja Telescope.</string>
     <string name="scan_not_pairing_code">To nie jest kod parowania Telescope.</string>
     <string name="scan_other_version">Ten kod pochodzi z innej wersji Telescope. Zaktualizuj aplikację na komputerze i tę aplikację do tej samej wersji, a następnie spróbuj ponownie.</string>
     <string name="default_computer_name">Komputer</string>

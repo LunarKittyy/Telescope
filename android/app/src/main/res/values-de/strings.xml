@@ -54,7 +54,6 @@
     <string name="allow">Erlauben</string>
     <string name="open_settings">Einstellungen öffnen</string>
     <string name="pairing_title">Kopplung</string>
-    <string name="pair_intro">Kopple das Smartphone mit Telescope auf deinem Computer, damit es dessen Kamera nutzen kann.</string>
     <string name="pair_a_computer">Computer koppeln</string>
     <string name="manage">Verwalten</string>
     <plurals name="computers_paired">
@@ -74,7 +73,6 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
-    <string name="scan_download_link">Der Code lädt die App herunter. Den zum Koppeln findest du auf dem Computer unter Quelle hinzufügen, Android, Telescope-App.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
