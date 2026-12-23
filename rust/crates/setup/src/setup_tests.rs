@@ -348,7 +348,7 @@ fn a_registration_in_the_app_folder_asks_for_a_reinstall_and_says_why() {
 
 #[test]
 fn install_driver_shows_progress_then_ready() {
-    let mut r = Rig::with(false, FakeOutputs { progress: Some("Registering (admin access required)...".into()), ..FakeOutputs::default() });
+    let mut r = Rig::with(false, FakeOutputs { progress: Some("Installing…".into()), ..FakeOutputs::default() });
     r.plugin.install_uc(&mut r.host);
     let (token, data) = {
         let mut posts = r.host.posted.lock().unwrap();
@@ -356,7 +356,7 @@ fn install_driver_shows_progress_then_ready() {
     };
     assert_eq!(token, "uc-msg");
     r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token, data });
-    assert_eq!(r.plugin.panel.uc.text, "Registering (admin access required)...", "on screen while it runs");
+    assert_eq!(r.plugin.panel.uc.text, "Installing…", "on screen while it runs");
     r.deliver();
     assert_eq!(r.plugin.panel.uc.text, "Ready");
     assert_eq!(r.plugin.panel.uc_button, "Reinstall");

@@ -4872,9 +4872,6 @@ msgstr "Nekades (skrivskyddat): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Registrera den igen som “{name}”."
 
-msgid "Registering (admin access required)..."
-msgstr "Registrerar (administratörsbehörighet krävs)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Registreringen misslyckades (avbruten eller nekad?)"
 
@@ -7616,6 +7613,10 @@ msgstr "Temperaturen som räknas som för varm."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "De två bilderna togs inom en halv bildruta från varandra."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Uppdateringen misslyckades."
 
@@ -8535,6 +8536,9 @@ msgstr "Väntar på en webbläsare"
 msgid "Waiting for a phone that can take photos"
 msgstr "Väntar på en telefon som kan ta foton"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Väntar på kamera"
 
@@ -8740,9 +8744,6 @@ msgstr "Matar ut på {camera} så snart strömmen där skickar en bild."
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows-brandväggen blockerar telefoner här"
-
-msgid "Windows asks for admin access."
-msgstr "Windows ber om administratörsbehörighet."
 
 msgid "Windows asks for permission."
 msgstr "Windows ber om tillåtelse."
@@ -11514,6 +11515,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Registrera den igen som “{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Registrerar (administratörsbehörighet krävs)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Vill du ta bort \"{name}\"? Det raderar kamerainställningarna på den här datorn och tar även bort parkopplingen på telefonen om Telescope kan nå den."
@@ -12448,6 +12452,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Breddar vyn så att dina händer också kommer med."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows ber om administratörsbehörighet."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Med telefonmikrofonen på stängs bara kameran av."

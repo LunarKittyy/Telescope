@@ -4864,9 +4864,6 @@ msgstr "已拒绝（只读）：{what}"
 msgid "Register it again as “{name}”."
 msgstr "将其重新注册为“{name}”。"
 
-msgid "Registering (admin access required)..."
-msgstr "正在注册（需要管理员权限）..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "注册失败（已取消或被拒绝？）"
 
@@ -7599,6 +7596,10 @@ msgstr "判定为过热的温度。"
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "两幅画面的拍摄时间差在半帧以内。"
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "更新失败。"
 
@@ -8518,6 +8519,9 @@ msgstr "正在等待浏览器"
 msgid "Waiting for a phone that can take photos"
 msgstr "正在等待能拍照的手机"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "等待相机"
 
@@ -8723,9 +8727,6 @@ msgstr "一旦那里的串流发送画面，便会输出到 {camera}。"
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows 防火墙阻止了手机连接"
-
-msgid "Windows asks for admin access."
-msgstr "Windows 会请求管理员权限。"
 
 msgid "Windows asks for permission."
 msgstr "Windows 将请求权限。"
@@ -11491,6 +11492,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "重新注册为“{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "正在注册（需要管理员权限）..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "移除“{name}”？这会删除它在这台电脑上的相机设置；如果 Telescope 能连上，也会同时在手机上取消配对。"
@@ -12428,6 +12432,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "扩大视野，让双手也保持在画面内。"
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows 会请求管理员权限。"
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "手机麦克风开启时，仅关闭相机。"
