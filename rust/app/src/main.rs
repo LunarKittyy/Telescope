@@ -23,6 +23,8 @@
 //! lists them, --minimized starts in the tray, --after-update and --restarted wait for the old copy to let go of
 //! the lock, --moved-from FOLDER is the unzipped copy the installed one replaced, which it removes once it has started fine.
 
+#[cfg(target_os = "linux")]
+mod camera_check;
 mod cli;
 mod confirm;
 mod dev;
@@ -758,6 +760,8 @@ fn main() {
                 }
             });
         }
+        #[cfg(target_os = "linux")]
+        Some("camera-check") => camera_check::run(&words[1..], args.device.clone(), args.seconds, &services(Machine::real(args.device.clone()), remote, false)),
         Some("pair") => cli::pair(&args, &services(Machine::real(None), remote, false)),
         Some("stream") => cli::stream(&args, &services(Machine::real(args.device.clone()), remote, false)),
         Some("control") => cli::control(&args, &services(Machine::real(None), remote, false), words.get(1).map(String::as_str).unwrap_or("{}")),
