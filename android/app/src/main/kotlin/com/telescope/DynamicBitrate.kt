@@ -49,6 +49,13 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val LOSS_CLEAR = 0.03      // under this lately it keeps up
         const val LOSS_CONGESTED = 0.08  // a queue of CONGESTED_MS
         const val LOSS_SEVERE = 0.25     // SEVERE_MS
+        const val LOSS_TRIAL_AFTER_MS = 1_000L  // loss still there this long after the first cut for it: the next cut is a trial
+        const val LOSS_TRIAL_MS = 1_500L        // this long after it shows whether sending less made it lose less
+        const val STILL_LOST = 0.6         // still this much of the loss then: a microwave oven or a busy channel, not a full link...
+        const val BLAMELESS_MS = 10_000L   // ...so for this long loss alone doesn't count, and the bitrate is what it was
+        const val WORSE = 1.5              // but loss growing by this much is something else...
+        const val LESS_THROUGH = 0.7       // ...and so is this much less of the video getting through than while on trial
+        const val FULL_MS = 30_000L        // for this long after that or a queue, loss means that the link is full
         const val DRAIN_MS = 2_000L      // over UDP a cut also drains a queue in the router in about this long
 
         /** How long a queue the sample amounts to: its own, or what its loss counts as, whichever is longer. */
@@ -83,6 +90,14 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
     private var clearSinceMs = -1L
     private var stallSinceMs = -1L
     private var beforeStall = 0.0  // the target a stall's cut took it down from, 0 = none
+    private var lossCutMs = -1L    // the first cut for loss alone, -1 once the loss is gone
+    private var beforeLoss = 0.0   // and the target before it
+    private var lossTrialMs = -1L      // the cut on trial, -1 = none
+    private var trialLoss = 0.0    // the share lost when it was made
+    private var lossTriedMs = Long.MIN_VALUE / 2  // when the last trial ended without a change
+    private var trialShare = 0.0   // the share of the video that got through during it
+    private var blamelessUntilMs = Long.MIN_VALUE / 2
+    private var queuedMs = Long.MIN_VALUE / 2  // when there last was a queue
     private var climbs = 0  // steps up in a row since the last cut
     /** When the link last stalled (nothing going out), for [DynamicFrameRate]. */
     @Volatile var lastStallMs = Long.MIN_VALUE / 2
@@ -105,11 +120,42 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         bitrate = rounded(target)
     }
 
+    // The share lost over the window, without what was lost before it
+    private fun recentLoss(): Double = window.map { it.loss }.average()
+
+    // The share of the video that got through over the window
+    private fun through(): Double = rate { it.sentBytes } / rate { it.encodedBytes }.coerceAtLeast(1.0)
+
+    // Whether a cut for loss alone turns out to have changed nothing. A full link loses less when less is sent, and has a queue
+    private fun judgeLoss(s: Sample): Boolean {
+        if (s.queueMs >= CONGESTED_MS && s.sentBytes > 0) { queuedMs = s.nowMs; blamelessUntilMs = s.nowMs; lossTrialMs = -1; lossCutMs = -1 }
+        if (s.lossLately < LOSS_CLEAR && lossTrialMs < 0) lossCutMs = -1
+        if (lossTrialMs >= 0 && s.nowMs - lossTrialMs >= LOSS_TRIAL_MS) {
+            lossTrialMs = -1
+            if (recentLoss() in trialLoss * STILL_LOST..trialLoss * WORSE) {
+                blamelessUntilMs = s.nowMs + BLAMELESS_MS
+                lossCutMs = -1
+                trialShare = through()
+                lossTriedMs = s.nowMs
+                return true
+            }
+        }
+        if (s.nowMs < blamelessUntilMs) {
+            val less = s.nowMs - lossTriedMs >= WINDOW_MS + CUT_GAP_MS && through() < trialShare * LESS_THROUGH  // once the bitrate that's back shows
+            if (less || recentLoss() > trialLoss * WORSE) { blamelessUntilMs = s.nowMs; queuedMs = s.nowMs }
+            else if (s.lossLately >= LOSS_CLEAR) blamelessUntilMs = s.nowMs + BLAMELESS_MS
+        }
+        return false
+    }
+
     /** Feed one sample; returns the new bitrate when the encoder should change, else null. */
     @Synchronized
     fun update(sample: Sample): Int? {
         // Everything below goes by the queue; over UDP that's the one its loss amounts to as well
-        val s = sample.copy(queueMs = pressureMs(sample))
+        val useless = judgeLoss(sample)
+        // Loss that sending less doesn't cure, or that's on trial for it, neither cuts nor lets it climb
+        val aside = lossTrialMs >= 0 || sample.nowMs < blamelessUntilMs
+        val s = sample.copy(queueMs = if (aside && pressureMs(sample) > CLEAR_MS) maxOf(sample.queueMs, CLEAR_MS + 1) else pressureMs(sample))
         var prev = window.lastOrNull()
         if (prev != null && s.nowMs <= prev.nowMs) return null
         if (prev != null && s.nowMs - prev.nowMs > GAP_MS) {  // nobody watched for a while: measure afresh
@@ -122,6 +168,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         stalled.addLast(stall)
         while (window.size > 1 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
         if (prev == null) return null
+        if (useless) return set(maxOf(beforeLoss, target), force = true)
         // What the encoder actually spends of its budget (a VBR encoder rarely spends all of it).
         val usage = (rate { it.encodedBytes } / target).coerceIn(0.3, 1.2)
 
@@ -161,6 +208,10 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             val slower = s.queueMs >= SEVERE_MS || sentRate(s.nowMs, WINDOW_MS) < target * usage * 0.8
             val next = if (slower) minOf(target * 0.9, toSent) else maxOf(target * 0.7, minOf(target * 0.9, toSent))
             // Where the wall is: what got through on a slower link, or after a dip, about where the output ran into it.
+            if (sample.queueMs < CONGESTED_MS && s.nowMs - queuedMs >= FULL_MS) {
+                if (lossCutMs < 0) { lossCutMs = s.nowMs; beforeLoss = target }
+                else if (s.nowMs - lossCutMs >= LOSS_TRIAL_AFTER_MS) { lossTrialMs = s.nowMs; trialLoss = recentLoss() }
+            }
             capacity = if (slower) sent else maxOf(sent, target * usage * 0.9)
             capacityAtMs = s.nowMs
             beforeStall = 0.0

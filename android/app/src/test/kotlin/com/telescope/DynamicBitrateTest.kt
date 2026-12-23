@@ -111,6 +111,27 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `loss that sending less doesn't cure costs the bitrate for a moment only`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        val rates = List(60) { val m = d.bitrate / 1e6; d.feed(0, m * 0.6, m, loss = 0.4); d.bitrate }  // a microwave oven for 15 s
+        assertTrue(rates.min() < auto)
+        val most = DynamicBitrate.LOSS_TRIAL_AFTER_MS + DynamicBitrate.CUT_GAP_MS + DynamicBitrate.LOSS_TRIAL_MS
+        assertTrue(rates.count { it < auto * 0.98 } <= most / 250 + 1) { "$rates" }
+        repeat(3) { d.feed(DynamicBitrate.SEVERE_MS, 2.0, 8.0, loss = 0.4) }  // and then the link fills up for real
+        assertTrue(d.bitrate < auto / 2) { "${d.bitrate}" }
+    }
+
+    @Test
+    fun `loss that goes away with the cut was the link being full`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        // Room for 4 Mbps in front of a router that queues nothing
+        repeat(24) { val m = d.bitrate / 1e6; d.feed(0, minOf(m, 4.0), m, loss = maxOf(0.0, 1 - 4.0 / m)) }
+        assertTrue(d.bitrate <= 4_500_000) { "${d.bitrate}" }
+    }
+
+    @Test
     fun `a viewer coming back after a while isn't a stall`() {
         val d = DynamicBitrate(auto, top)
         repeat(4) { d.feed(0, 7.5, 7.5) }

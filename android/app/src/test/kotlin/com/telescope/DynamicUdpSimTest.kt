@@ -350,11 +350,12 @@ class DynamicUdpSimTest {
     }
 
     @Test
-    fun `steady heavy loss at a low bitrate still cuts`() {
+    fun `steady heavy loss at a low bitrate still cuts, until that turns out not to help`() {
         // At 1 Mbps a loss share takes a couple of samples, which mustn't read as clear in between
         val dyn = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 20, startBps = 1_000_000)
         println("\n1 Mbps, 15% loss\n  $dyn\n  " + dyn.bitrates.joinToString(" ") { "%.2f".format(it / 1e6) })
-        assertTrue(dyn.bitrates.drop(5).all { it < 1_000_000 }, "${dyn.bitrates}")
+        assertTrue(dyn.bitrates.take(5).count { it < 1_000_000 } >= 2, "${dyn.bitrates}")
+        assertTrue(dyn.bitrates.drop(8).all { it >= 1_000_000 }, "${dyn.bitrates}")
     }
 
     @Test
