@@ -654,7 +654,7 @@ fn black_and_white_has_a_card_a_setting_and_a_shader() {
     let card = t.card().unwrap();
     t.setup();
     assert_eq!(card.region, "right");
-    assert_eq!((&card.ui.props["on"], &card.ui.props["strength"], &card.ui.props["strength-text"]), (&json!(false), &json!(100), &json!("100 %")));
+    assert_eq!((&card.ui.props["value-on"], &card.ui.props["value-strength"], &card.ui.props["text-strength"]), (&json!(false), &json!(100), &json!("100 %")));
     assert!(t.shader().is_none(), "off: frames pass untouched");
 
     t.ui("card", "control", vec![json!("on"), json!(1)]);
@@ -672,7 +672,7 @@ fn black_and_white_has_a_card_a_setting_and_a_shader() {
     t.take_calls();
     t.event(Event::StreamStopped);
     let calls = t.take_calls();
-    assert!(calls.len() == 1 && calls[0].contains("\"on\":false"), "the card hears it once a hook has the host: {calls:?}");
+    assert!(calls.len() == 1 && calls[0].contains("\"value-on\":false"), "the card hears it once a hook has the host: {calls:?}");
 }
 
 #[test]

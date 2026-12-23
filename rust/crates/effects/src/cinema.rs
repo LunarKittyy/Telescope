@@ -206,7 +206,7 @@ impl CinemaPlugin {
             let reason = s.get("reason").and_then(Value::as_str).unwrap_or("");
             LEVEL_PROBLEMS.iter().find(|(r, _)| *r == reason).map(|(_, text)| tr(text))
         });
-        self.controls.say(json!({"level-problem": problem.unwrap_or_default()}));
+        self.controls.say(json!({"problem-level": problem.unwrap_or_default()}));
         self.controls.show(host);
     }
 

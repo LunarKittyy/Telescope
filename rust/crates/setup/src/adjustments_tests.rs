@@ -144,7 +144,7 @@ fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both
     // Settings moves it back
     p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "control".into(), args: vec![json!("power"), json!(1)] });
     assert_eq!(p.get_config()["power"], true);
-    assert!(host.calls.iter().rev().find(|c| c.starts_with("set_ui_props adjustments")).is_some_and(|c| c.contains("\"power\":true")));
+    assert!(host.calls.iter().rev().find(|c| c.starts_with("set_ui_props adjustments")).is_some_and(|c| c.contains("\"value-power\":true")));
 }
 
 #[test]

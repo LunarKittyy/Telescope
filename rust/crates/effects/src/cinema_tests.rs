@@ -95,14 +95,14 @@ fn settings_round_trip_and_bad_values_fall_back() {
                "peaking_colour": "blue", "peaking_level": 9, "zebra_level": 80, "scope_size": "large"})
     );
     // the card and the settings window show them
-    assert_eq!(r.shown("card", "scope"), json!(4));
-    assert_eq!(r.shown(NAME, "peaking-colour"), json!(2));
+    assert_eq!(r.shown("card", "value-scope"), json!(4));
+    assert_eq!(r.shown(NAME, "value-peaking-colour"), json!(2));
     r.config(json!({"scope": "oscilloscope", "peaking_colour": "plaid", "zebra_level": 3, "peaking_level": "x"}));
     let cfg = r.plugin.get_config();
     assert_eq!((&cfg["scope"], &cfg["peaking_colour"], &cfg["zebra_level"], &cfg["peaking_level"]), (&json!("off"), &json!("red"), &json!(70), &json!(5)));
     r.config(json!({"guides": "golden"}));
     assert_eq!(r.plugin.get_config()["guides"], json!("golden"));
-    assert_eq!(r.shown("card", "guides"), json!(4));
+    assert_eq!(r.shown("card", "value-guides"), json!(4));
     r.config(json!({"guides": "spiral"}));
     assert_eq!(r.plugin.get_config()["guides"], json!("off"));
 }
@@ -116,9 +116,9 @@ fn the_settings_window_changes_what_the_layer_draws() {
     r.ui(NAME, "control", vec![json!("scope_size"), json!(0)]);
     let look = r.plugin.layer().look();
     assert_eq!((look.peaking_colour, look.zebra_level, look.scope_size), ("white", 85, "small"));
-    assert_eq!(r.shown(NAME, "zebra-level-text"), json!("85%"));
+    assert_eq!(r.shown(NAME, "text-zebra-level"), json!("85%"));
     r.ui(NAME, "control", vec![json!("peaking_level"), json!(9.4)]);
-    assert_eq!(r.shown(NAME, "peaking-level-text"), json!("9"));
+    assert_eq!(r.shown(NAME, "text-peaking-level"), json!("9"));
     assert!(r.host.calls.iter().any(|c| c == "schedule_save"));
 }
 
@@ -211,16 +211,16 @@ fn why_the_level_cant_show_is_on_the_card() {
     r.toggle(3, true);
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "old_phone"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_ne!(r.shown("card", "level-problem"), json!(""));
-    assert!(r.shown("card", "level-problem").as_str().unwrap().contains("Update Telescope"));
+    assert_ne!(r.shown("card", "problem-level"), json!(""));
+    assert!(r.shown("card", "problem-level").as_str().unwrap().contains("Update Telescope"));
     r.host.sensor_status = Some(json!({"state": "on", "kinds": ["orientation"], "streaming": ["orientation"]}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-problem"), json!(""));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "not_phone"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_ne!(r.shown("card", "level-problem"), json!(""));
+    assert_ne!(r.shown("card", "problem-level"), json!(""));
     r.toggle(3, false);
-    assert_eq!(r.shown("card", "level-problem"), json!(""));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
 }
 
 #[test]
@@ -230,13 +230,13 @@ fn every_reason_the_level_cant_show_has_its_words() {
         r.toggle(3, true);
         r.host.sensor_status = Some(json!({"state": "unavailable", "reason": reason}));
         r.event(Event::SensorsChanged { source_id: "phone".into() });
-        assert_ne!(r.shown("card", "level-problem"), json!(""), "{reason}");
+        assert_ne!(r.shown("card", "problem-level"), json!(""), "{reason}");
     }
     let mut r = Rig::new();
     r.toggle(3, true);
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "something new"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-problem"), json!(""));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
 }
 
 #[test]

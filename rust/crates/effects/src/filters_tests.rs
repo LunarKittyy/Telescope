@@ -467,7 +467,7 @@ fn a_slider_changes_the_steps_and_asks_for_a_save() {
     assert_eq!(p.get_config()["sharpen"], json!(60));
     assert_eq!(p.staged_frame_steps().len(), 1);
     assert!(host.calls.iter().any(|c| c == "refresh_frame_step") && host.calls.iter().any(|c| c == "schedule_save"));
-    assert_eq!(shown(&host, "sharpen-text"), json!("60"));
+    assert_eq!(shown(&host, "text-sharpen"), json!("60"));
     p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!(SLIDERS[SHARPEN_AT].key), json!(0)] });
     assert!(p.staged_frame_steps().is_empty());
     // the switch in the header sets them aside without losing them

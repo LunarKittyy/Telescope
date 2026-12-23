@@ -173,6 +173,7 @@ fn the_cards_have_what_their_plugins_use() {
     let all = telescope_core::controls::Controls::from_json("all", &all, telescope_ui_kit::has_icon).unwrap().note("Note", "Detail");
     ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
     ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
+    a_control_can_have_any_key();
     // On Air has no card: a button in the header and its tab in Settings
     let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
     ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
@@ -181,6 +182,26 @@ fn the_cards_have_what_their_plugins_use() {
         "trigger-picked", "page-toggled", "new-link-clicked", "address-picked", "copy-clicked", "url-edited", "method-picked", "on-edited",
         "off-edited", "test-clicked", "sign-reset-clicked", "webhook-reset-clicked",
     ]);
+}
+
+/// A script's keys can be words that Card, the card's own text or Slint already have, or another control's key with an ending.
+fn a_control_can_have_any_key() {
+    let keys = ["strength", "strength_text", "text", "value", "width", "height", "x", "title", "tip", "icon", "hue", "visible", "active", "enabled", "idle", "blocked", "reset_shown", "reset_clicked", "control", "vision_text", "problem", "root", "parent", "self", "if", "in", "property", "float"];
+    for kind in ["switch", "slider", "choice", "button"] {
+        let list: Vec<serde_json::Value> = keys.iter().map(|key| {
+            let mut c = serde_json::json!({"key": key, "options": [["a", "A"], ["b", "B"]]});
+            c[kind] = serde_json::json!("Label");
+            if kind == "slider" && *key != "width" {
+                c["under"] = serde_json::json!("width");
+            }
+            if ["switch", "button"].contains(&kind) {
+                c["needs"] = serde_json::json!("visible");
+            }
+            c
+        }).collect();
+        let card = telescope_core::controls::Controls::from_json("any", &serde_json::json!({"title": "Any", "reset": "Back", "controls": list}), telescope_ui_kit::has_icon).unwrap();
+        ui_has(&card.card().unwrap().ui, &["control", "reset-clicked"]);
+    }
 }
 
 #[test]

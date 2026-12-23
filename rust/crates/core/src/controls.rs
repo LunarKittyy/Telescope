@@ -51,7 +51,7 @@ pub struct Control {
     tile: Option<(String, String)>,
     /// A choice as buttons side by side: how wide in Theme.u, or 0 for the whole row.
     segments: Option<u32>,
-    /// What the line under it says while the fact `<key>-problem` has a reason.
+    /// What the line under it says while the fact `problem-<key>` has a reason.
     problem: String,
     /// The card or Settings section it's on, by its place in `Controls::pages`.
     page: usize,
@@ -155,7 +155,7 @@ impl Control {
         self
     }
 
-    /// A line that unfolds under it with this text while the plugin gives the fact `<key>-problem` a reason, which is its tooltip.
+    /// A line that unfolds under it with this text while the plugin gives the fact `problem-<key>` a reason, which is its tooltip.
     pub fn with_problem(mut self, text: &str) -> Control {
         self.problem = text.into();
         self
@@ -284,7 +284,7 @@ impl Controls {
                 self.facts.extend([("vision-text".to_string(), json!("")), ("vision-download".to_string(), json!(false))]);
             }
             if !c.problem.is_empty() {
-                self.facts.insert(format!("{}-problem", slint_name(&c.key)), json!(""));
+                self.facts.insert(property("problem", &c.key), json!(""));
             }
             c.page = self.pages.len();
             self.values.insert(c.key.clone(), c.default.clone());
@@ -412,11 +412,11 @@ impl Controls {
         // A section in Settings works without a phone
         out.insert("active".into(), json!(self.pages[page].settings.is_some() || self.active()));
         for c in self.controls.iter().filter(|c| c.page == page) {
-            let (value, name) = (&self.values[&c.key], slint_name(&c.key));
+            let value = &self.values[&c.key];
             if let Kind::Slider { .. } = c.kind {
-                out.insert(format!("{name}-text"), json!(c.readout(value)));
+                out.insert(property("text", &c.key), json!(c.readout(value)));
             }
-            out.insert(name, if let Kind::Choice(_) = c.kind { json!(self.place(&c.key)) } else { value.clone() });
+            out.insert(property("value", &c.key), if let Kind::Choice(_) = c.kind { json!(self.place(&c.key)) } else { value.clone() });
         }
         if !self.pages[page].reset_tip.is_empty() {
             out.insert("reset-shown".into(), json!(off_default(&self.config(), &self.defaults(), &self.kept(page))));
@@ -555,7 +555,7 @@ impl Controls {
 
     /// What enables a control: a phone, and everything it needs.
     fn enabled(&self, c: &Control) -> String {
-        c.needs.iter().fold("active".into(), |all, key| format!("{all} && {}", slint_name(key)))
+        c.needs.iter().fold("active".into(), |all, key| if self.of(key).is_some() { format!("{all} && {}", property("value", key)) } else { format!("{all} && {key}") })
     }
 
     /// A page's .slint text.
@@ -591,11 +591,11 @@ impl Controls {
                     hangs += "VisionStatus { text: vision-text; download: vision-download; download-clicked => { root.download-clicked(); } }\n";
                 }
                 if !c.problem.is_empty() {
-                    let why = format!("{}-problem", slint_name(&c.key));
+                    let why = property("problem", &c.key);
                     hangs += &format!("StatusUnfold {{ text: {why} != \"\" ? {} : \"\"; kind: \"status_warn\"; detail: {why}; }}\n", text(&c.problem));
                 }
                 for child in mine.iter().filter(|o| o.under.as_ref() == Some(&c.key)) {
-                    hangs += &format!("Unfolding {{ open: {} != 0; {} }}\n", slint_name(&c.key), self.row(child));
+                    hangs += &format!("Unfolding {{ open: {} != 0; {} }}\n", property("value", &c.key), self.row(child));
                 }
             }
             if !hangs.is_empty() {
@@ -612,10 +612,10 @@ impl Controls {
     /// Switches as tiles in one row, two to a line.
     fn tiles(&self, tiles: &[&Control]) -> String {
         let (icon, label) = tiles[0].tile.as_ref().expect("a tile");
-        let on: Vec<String> = tiles.iter().map(|c| slint_name(&c.key)).collect();
+        let on: Vec<String> = tiles.iter().map(|c| property("value", &c.key)).collect();
         let lines: String = tiles.chunks(2).map(|line| {
             let line: String = line.iter().map(|c| {
-                let (name, label, shortcut) = (slint_name(&c.key), text(&c.label), c.shortcut.as_ref().map_or("", |(id, _)| id));
+                let (name, label, shortcut) = (property("value", &c.key), text(&c.label), c.shortcut.as_ref().map_or("", |(id, _)| id));
                 format!("ToggleTile {{ icon: Icons.{}; text: {label}; tip: {label}; tip-detail: {}; shortcut: \"{shortcut}\"; setting: \"{}.{}\"; hue: root.hue; enabled: {}; checked: {name}; toggled(v) => {{ root.control(\"{}\", v ? 1 : 0); }} }}\n",
                     c.icon, text(&c.tip), self.plugin, c.key, self.enabled(c), c.key)
             }).collect();
@@ -625,7 +625,7 @@ impl Controls {
     }
 
     fn row(&self, c: &Control) -> String {
-        let (name, label, tip, enabled) = (slint_name(&c.key), text(&c.label), text(&c.tip), self.enabled(c));
+        let (name, label, tip, enabled) = (property("value", &c.key), text(&c.label), text(&c.tip), self.enabled(c));
         let shortcut = c.shortcut.as_ref().map_or("", |(id, _)| id);
         let setting = if c.saved() { format!("{}.{}", self.plugin, c.key) } else { String::new() };
         let heard = |value: &str| format!("root.control(\"{}\", {value});", c.key);
@@ -636,8 +636,8 @@ impl Controls {
         let keywords = if c.keywords.is_empty() { String::new() } else { format!("keywords: {};", quote(&c.keywords)) };
         match &c.kind {
             Kind::Slider { lo, hi, .. } => format!(
-                "RailSlider {{ {rail} tip: {label}; tip-detail: {tip}; shortcut: \"{shortcut}\"; setting: \"{setting}\"; minimum: {lo}; maximum: {hi}; value: {name}; readout: {name}-text; has-default: true; default-value: {}; moved(v) => {{ {} }} }}\n",
-                c.default, heard("v")),
+                "RailSlider {{ {rail} tip: {label}; tip-detail: {tip}; shortcut: \"{shortcut}\"; setting: \"{setting}\"; minimum: {lo}; maximum: {hi}; value: {name}; readout: {}; has-default: true; default-value: {}; moved(v) => {{ {} }} }}\n",
+                property("text", &c.key), c.default, heard("v")),
             Kind::Switch => format!("SwitchRow {{ {rail} {keywords} tip: {}; tip-detail: {}; shortcut: \"{shortcut}\"; setting: \"{setting}\"; checked: {name}; toggled(v) => {{ {} }} }}\n",
                 // In Settings the tooltip starts with the name, on a card it's the sentence alone
                 if self.pages[c.page].settings.is_some() { &label } else { &tip }, if self.pages[c.page].settings.is_some() { &tip } else { "\"\"" }, heard("v ? 1 : 0")),
@@ -688,9 +688,9 @@ impl Paired {
     }
 }
 
-/// A setting's key as a .slint property is called.
-fn slint_name(key: &str) -> String {
-    key.replace('_', "-")
+/// A control's property on the card: its `value`, its `text` (a slider's readout) or its `problem`. The prefix keeps a key like width or title apart from what Card has.
+fn property(what: &str, key: &str) -> String {
+    format!("{what}-{}", key.replace('_', "-"))
 }
 
 /// Text as a .slint string. A brace stays as it is: only one after a backslash starts an expression, and every backslash is escaped.
@@ -835,7 +835,7 @@ mod tests {
         press(&mut c, &mut host, "on", 1.0);
         assert!(host.calls.iter().any(|call| call == "schedule_save"));
         let props = c.props(0);
-        assert_eq!((&props["soft-edge"], &props["soft-edge-text"], &props["mode"], &props["reset-shown"]), (&json!(30), &json!("+3.0 px"), &json!(1), &json!(true)));
+        assert_eq!((&props["value-soft-edge"], &props["text-soft-edge"], &props["value-mode"], &props["reset-shown"]), (&json!(30), &json!("+3.0 px"), &json!(1), &json!(true)));
         c.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "reset-clicked".into(), args: vec![] });
         assert_eq!(c.config(), json!({"on": true, "soft_edge": 5, "width": 2, "mode": "a"}), "the header's switch stays");
         for (key, value) in [("mode", 7.0), ("gone", 1.0)] {
