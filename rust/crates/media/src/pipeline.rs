@@ -1572,6 +1572,9 @@ impl FrameContext for SmallVision<'_> {
     fn entry_epoch(&self) -> Option<u64> {
         self.inner.entry_epoch()
     }
+    fn leave(&self) -> Option<telescope_core::media::Leave> {
+        self.inner.leave()
+    }
     fn stopped(&self) -> bool {
         self.inner.stopped()
     }

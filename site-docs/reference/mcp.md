@@ -80,7 +80,7 @@ Each AI app only undoes its own changes. What you or another app changed afterwa
 
 An undo for a camera that isn't shown or a plugin that's off is done later, when you undo with that camera or plugin there.
 
-Actions that change something unsaved, like a mute or Blur now, can't be undone. **revert** lists them in its answer.
+Actions like a mute or Blur now can't be undone. **revert** lists them in its answer.
 
 An AI app can't:
 

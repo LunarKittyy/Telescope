@@ -623,6 +623,23 @@ pub trait FramePipeline: Send {
     }
 }
 
+/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which asks `ok` right before it sends it.
+#[derive(Clone)]
+pub struct Leave {
+    pub slot: Arc<dyn FrameSlot>,
+    /// The epoch the picture was made under, as FrameSlot::publish_at has it.
+    pub entered: u64,
+    /// FrameSlot::hidings when its steps began, for a picture that can show other streams.
+    pub layout: Option<u64>,
+}
+
+impl Leave {
+    /// Whether nothing began hiding since the picture was made.
+    pub fn ok(&self) -> bool {
+        !self.slot.owes_hiding(Some(self.entered)) && self.layout.is_none_or(|at| at == self.slot.hidings())
+    }
+}
+
 /// One stream's newest frames: what it made, and what goes out on its virtual camera (which replace_frame can swap).
 pub trait FrameSlot: Send + Sync {
     /// Publish a picture that may still be on the card; the publisher already landed it if ram_wanted said so, so readers of pixels find them there.
