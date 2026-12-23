@@ -2512,11 +2512,16 @@ impl ConnectionPlugin {
         self.refresh_transport(host);
     }
 
-    fn refresh_transport(&mut self, host: &mut dyn Host) {
-        // What Stream output says now, not what the stream opened with: Dynamic on or off is why this runs
+    /// Takes over the format the shown phone's Stream output has now.
+    fn read_format(&self, host: &dyn Host) {
         if let Some(cfg) = host.plugin_config("stream_output") {
             self.shared.set_format(connection::stream_format(Some(&cfg), true));
         }
+    }
+
+    fn refresh_transport(&mut self, host: &mut dyn Host) {
+        // What Stream output says now, not what the stream opened with: Dynamic on or off is why this runs
+        self.read_format(host);
         let format = self.shared.format();
         if self.conn().transport_needs_reconnect(format) {
             host.reconnect_stream();
@@ -3305,6 +3310,8 @@ impl Plugin for ConnectionPlugin {
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         let pid = Some(stream.source_id.as_str()).filter(|s| !s.is_empty());
         self.show_selected(host, pid);
+        // The format kept is the last started phone's, and a drop from here on brings this one back
+        self.read_format(host);
         self.on_stream_start(host, stream);
     }
 
@@ -5900,6 +5907,19 @@ mod tests {
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
         assert!(adopt(&e, &wifi()).ends_with("/v1/video")); // Heavy is never UDP
+    }
+
+    #[test]
+    fn a_phone_shown_again_comes_back_in_its_own_format_after_a_drop() {
+        let mut e = env();
+        e.add("id-b", "Galaxy");
+        e.add("id-a", "Pixel"); // added last, so it's the one picked
+        e.stream_config(json!({"format": "h264"}));
+        e.stream_over(wifi());
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, dynamic: false }); // the other phone started last
+        e.stream_config(json!({"format": "mjpeg"}));
+        e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
+        assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
     }
 
     #[test]
