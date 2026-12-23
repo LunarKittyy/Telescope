@@ -1,7 +1,7 @@
 // The Shortcuts page: the list of shortcuts, the Everywhere
 // card and the editor for one shortcut, as a popup. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel } from "@ui-kit/ui-kit.slint";
 
 export struct BindingRow {
     keys: string,
@@ -95,9 +95,13 @@ export component KeyBox inherits Rectangle {
     border-width: focus.has-focus ? Theme.stroke : Theme.ctl-outline-w(touch.has-hover, false);
     border-color: focus.has-focus ? Theme.accent : Theme.ctl-outline(touch.has-hover, false);
     background: touch.has-hover && !focus.has-focus ? Theme.hover : Theme.raise;
-    accessible-role: text-input;
+    // Not a text box: the keys pressed on it are what it takes, so they are said and nothing is typed
+    accessible-role: button;
     accessible-label: @tr("Key");
+    accessible-description: @tr("Press a key");
     accessible-value: text;
+    accessible-action-default => { focus.focus(); }
+    changed text => { if (focus.has-focus) { Spoken.say(text, false); } }
     forward-focus: focus;
     touch := TouchArea { clicked => { focus.focus(); } }
     focus := FocusScope {
@@ -123,6 +127,7 @@ export component KeyBox inherits Rectangle {
             font-weight: root.text != "" ? Theme.w-value : Theme.w-label;
             color: root.text != "" ? Theme.ink : Theme.faint;
             vertical-alignment: center;
+            accessible-role: none;
         }
         if root.text != "": IconButton {
             bare: true;
@@ -198,6 +203,8 @@ callback param-committed(int, string);
         let to = control-headings[at + by] ? at + 2 * by : at + by;
         if (to < 0 || to >= controls.length) { return; }
         at = to;
+        // The focus stays in the box, so a screen reader is told which row it is
+        Spoken.say(controls[to], false);
         scrolled = min(max(scrolled, -(control-headings[to - 1] ? to - 1 : to) * line), list-h - (to + 1) * line);
     }
     // Which way the editor was left
@@ -285,6 +292,7 @@ callback param-committed(int, string);
         width: WindowBox.cover-w(min(root.width, 520px));
         height: WindowBox.cover-h(editor-frame.preferred-height);
         editor-frame := DialogFrame {
+            takes-focus: false;
             // BindingEditor's minimum width
             x: WindowBox.left(self.width);
             // By a typical height, not its own: each search can change its rows, and it mustn't hop up and down while typing

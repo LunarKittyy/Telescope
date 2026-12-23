@@ -142,7 +142,7 @@ impl Rig {
     }
 
     fn bubble(&self) -> Option<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&self.w, LABEL).find(|e| e.accessible_role() == Some(AccessibleRole::Groupbox))
+        ElementHandle::find_by_element_id(&self.w, "BubbleFrame::frame").next()
     }
 
     fn press(&self, x: f32, y: f32) {

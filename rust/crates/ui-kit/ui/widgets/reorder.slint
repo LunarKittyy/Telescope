@@ -1,12 +1,13 @@
 // A row that is dragged up and down a list to put it in another place, as the Card order dialog does.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Icon, FocusRing } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Settle, Tone } from "motion.slint";
 
 // Kind "list-row": a raised strip like a list row: the card's icon in its plugin's colour and its title, and a grip at the right. Held, it follows
-// the pointer (up and down) and the owner says where the others go; let go, it glides into its place. Alt with an arrow key moves it too.
+// the pointer (up and down) and the owner says where the others go; let go, it glides into its place. The arrow keys move it too.
 export component DragRow inherits Rectangle {
     out property <string> control-kind: "list-row";
     in property <string> title;
@@ -24,7 +25,10 @@ export component DragRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    // Alt and an arrow key: which way (-1, 0 or 1 across and down)
+    // Where it is in words ("Left rail, 2/6"), said after a key has moved it
+    in property <string> spot;
+    changed spot => { if (focus.has-focus) { Spoken.say(spot, false); } }
+    // An arrow key, with Alt or without: which way (-1, 0 or 1 across and down)
     callback nudge(int, int);
     place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
     y: round(place.value * 1px / 1phx) * 1phx;
@@ -39,16 +43,14 @@ export component DragRow inherits Rectangle {
     drop-shadow-color: root.held ? Theme.shadow : transparent;
     accessible-role: button;
     accessible-label: root.title;
-    accessible-description: root.detail;
+    accessible-description: Spoken.more(root.title, root.spot != "" ? root.spot : root.detail, "", @tr("The arrow keys move it"));
     forward-focus: focus;
     focus := FocusScope {
         key-pressed(e) => {
-            if (e.modifiers.alt) {
-                if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
-                if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
-                if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
-                if (e.text == Key.RightArrow) { root.nudge(1, 0); return accept; }
-            }
+            if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
+            if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
+            if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
+            if (e.text == Key.RightArrow) { root.nudge(1, 0); return accept; }
             reject
         }
     }

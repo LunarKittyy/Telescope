@@ -473,6 +473,9 @@ msgstr[1] "सक्रिय है और {n} ज़ोन पर नज़र
 msgid "Arrived too late"
 msgstr "बहुत देर से पहुंचा"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "तीर के बटन चुनी गई तस्वीर को थोड़ा खिसकाते हैं, Shift के साथ तीर का बटन इसे ज़्यादा खिसकाता है."
 
@@ -1152,9 +1155,6 @@ msgstr "कोड"
 msgid "Codes match"
 msgstr "कोड मेल खाते हैं"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "समेटा हुआ. बड़ा करने के लिए Space या Enter दबाएं."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "{total} में से फ़्रेम {done} इकट्ठा हो रहा है"
@@ -1680,6 +1680,9 @@ msgstr "इस लेआउट को मिटाएं."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "प्लगइन्स फ़ोल्डर से इस प्लगइन का फ़ोल्डर मिटाएं."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "डिनॉइज़"
 
@@ -1965,6 +1968,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "फ़ोन पर दिख रहा पता और छह अंकों का कोड डालें."
 
@@ -2028,9 +2034,6 @@ msgstr "हर जगह: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths} में मौजूदा v4l2loopback कॉन्फ़िग मिला - पहले इसे हटाएं"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "फैला हुआ. समेटने के लिए Space या Enter दबाएं."
 
 msgid "Experimental"
 msgstr "प्रायोगिक"
@@ -3043,6 +3046,12 @@ msgstr "लेआउट वैसा ही रहने दें"
 
 msgid "Left"
 msgstr "बाएँ"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "बाईं रेल"
@@ -4648,6 +4657,9 @@ msgstr "प्लगइन्स…"
 
 msgid "Point focus"
 msgstr "पॉइंट फ़ोकस"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7141,6 +7153,9 @@ msgstr "ऐप"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "ऐप {width}×{height} की तस्वीर भेज रही है, जो Telescope ले सकता है उससे बड़ी है. उसकी सेटिंग्स में रेज़ोल्यूशन कम करें."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "बैटरी का वह स्तर जिसे कम माना जाता है, चार्ज होते समय भी अगर बैटरी गिरती रहे."
@@ -10633,6 +10648,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "पॉइंट जोड़ने के लिए क्लिक करें और उसे ड्रैग करें. किसी पॉइंट को हटाने के लिए उस पर डबल-क्लिक करें, या कर्व को रीसेट करने के लिए उस पर डबल-क्लिक करें."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "समेटा हुआ. बड़ा करने के लिए Space या Enter दबाएं."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "तस्वीर की ब्राइटनेस के हिसाब से अलग-अलग रंग दिखाएं"
 
@@ -10778,6 +10796,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "'हर जगह' होने पर, {keys} अन्य ऐप में टाइप होना बंद हो जाएगा. Ctrl, Alt या {meta} जोड़ना ज़्यादा सुरक्षित है."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "फैला हुआ. समेटने के लिए Space या Enter दबाएं."
 
 #~ msgid "Export grade…"
 #~ msgstr "ग्रेड एक्सपोर्ट करें…"

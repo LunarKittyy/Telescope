@@ -126,7 +126,7 @@ fn settings_round_trip_and_damaged_ones_fall_back() {
     };
     // The mode's segments carry these names too, so each row is found by what only it has
     let blur_row = || ElementHandle::find_by_accessible_label(&ui, "Blur").any(|e| e.accessible_value_maximum().is_some());
-    let picture_row = || ElementHandle::find_by_accessible_label(&ui, "Choose").count() > 0;
+    let picture_row = || ElementHandle::find_by_accessible_label(&ui, "Choose picture").count() > 0;
     // The rows that come and go unfold: give them the moment that takes
     let settle = || for _ in 0..10 {
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));

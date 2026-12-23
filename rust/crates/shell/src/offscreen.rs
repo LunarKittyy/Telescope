@@ -26,6 +26,16 @@ thread_local! {
 }
 
 thread_local! {
+    /// With `scenes --check`, which walks through the windows and never looks at a picture.
+    static ONLY_LAID_OUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// From now on draw() draws this thread's windows once to lay them out, and gives back an empty picture.
+pub fn only_lay_out() {
+    ONLY_LAID_OUT.set(true);
+}
+
+thread_local! {
     static CLIPBOARD: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -204,6 +214,9 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
     // Let timers and changed handlers run before drawing (the column scrollbars settle through one)
     for _ in 0..3 {
         slint::platform::update_timers_and_animations();
+        if ONLY_LAID_OUT.get() {
+            continue;
+        }
         adapter.request_redraw();
         let mut scratch = blank((pw * ph) as usize);
         adapter.draw_if_needed(|r| {
@@ -211,10 +224,12 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
         });
     }
     let mut buffer = blank((pw * ph) as usize);
-    adapter.request_redraw();
-    adapter.draw_if_needed(|r| {
-        r.render(&mut buffer, pw as usize);
-    });
+    if !ONLY_LAID_OUT.get() {
+        adapter.request_redraw();
+        adapter.draw_if_needed(|r| {
+            r.render(&mut buffer, pw as usize);
+        });
+    }
     let rgba = opaque(&buffer);
     Some(Picture { width: pw, height: ph, rgba })
 }

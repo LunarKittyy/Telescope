@@ -95,6 +95,7 @@ component NavItem inherits Rectangle {
             x: Theme.u(17.5);
             width: parent.width - Theme.u(22.5);
             text: tab.name;
+            accessible-role: none;
             font-family: Theme.font;
             font-size: Theme.body;
             font-weight: selected ? Theme.w-value : Theme.w-label;
@@ -129,6 +130,7 @@ export component SettingsNav inherits Rectangle {
     changed height => { show-current(); }
     accessible-role: list;
     accessible-label: @tr("Settings tabs");
+    accessible-delegate-focus: root.current;
     forward-focus: focus;
     focus := FocusScope {
         key-pressed(e) => {
@@ -200,7 +202,7 @@ export global SettingsLayout {
 export component ScrollPage inherits Flickable {
     in-out property <length> offset;
     out property <length> content: lay.preferred-height;
-    property <length> range: max(0px, content - root.height);
+    out property <length> range: max(0px, content - root.height);
     // Set from changes, not bound: the bar narrows the page, which changes how tall its content is
     in-out property <bool> bar;
     property <bool> checked;
@@ -262,6 +264,8 @@ export component ResultsList inherits VerticalLayout {
         height: results.length * Theme.u(26);
         accessible-role: list;
         accessible-label: @tr("Search results");
+        // The arrow keys move through these from the search box (walk.rs)
+        accessible-id: "by-arrows";
         VerticalLayout {
             for r[i] in results: Rectangle {
                 height: Theme.u(26);
@@ -272,7 +276,8 @@ export component ResultsList inherits VerticalLayout {
                 animate background { duration: Motion.tone-for(row-touch.pressed); easing: Motion.tone; }
                 accessible-role: list-item;
                 accessible-label: r.name;
-                accessible-description: r.path;
+                accessible-description: r.path == r.name ? "" : r.path;
+                accessible-item-selectable: true;
                 accessible-item-selected: i == current;
                 accessible-action-default => { root.opened(i); }
                 if max(found-name.preferred-width, found-path.preferred-width) > found-name.width + 0.5px: Tip { says: r.name; detail: r.path; hover: row-touch.has-hover; }
@@ -282,13 +287,23 @@ export component ResultsList inherits VerticalLayout {
                     padding-right: Theme.u(5);
                     alignment: center;
                     spacing: Theme.u(1);
-                    found-name := Text { text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
-                    found-path := Text { text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+                    found-name := Text { accessible-role: none; text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
+                    found-path := Text { accessible-role: none; text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
                 }
             }
         }
     }
     if empty != "": Status { text: empty; detail: empty; }
+    // The focus stays in the search box, so the result the arrow keys are on is announced
+    Rectangle {
+        height: 0px;
+        Text {
+            width: 0px;
+            height: 0px;
+            accessible-label: root.empty != "" ? root.empty : root.current < 0 || root.current >= root.results.length ? "" : root.results[root.current].name + ", " + root.results[root.current].path + ", " + (root.current + 1) + "/" + root.results.length;
+            accessible-live-region: polite;
+        }
+    }
 }
 
 // A plugin as a named row: its icon in its card's colour (grey while it is off), its name, what it says about itself in a quiet word or
@@ -503,6 +518,7 @@ export component DownloadBanner inherits Rectangle {
     clip: true;
     accessible-role: AccessibleRole.text;
     accessible-label: root.error != "" ? root.error : root.title;
+    accessible-live-region: polite;
     Tip { says: root.error != "" ? root.error : root.title; detail: root.detail; inert: true; }
     VerticalLayout {
         y: 0px;
@@ -565,32 +581,26 @@ export component Ask inherits Rectangle {
     // The window dims and clears with the dialog
     background: Theme.scrim.with-alpha(Theme.scrim-a * dlg.presence);
     TouchArea { }
-    FocusScope {
-        init => { self.focus(); }
-        key-pressed(e) => {
-            if (e.text == Key.Escape) { root.answer = false; dlg.leave(); return accept; }
-            reject
+    dlg := DialogFrame {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: Theme.u(210);
+        height: self.preferred-height;
+        title: root.title;
+        dismissable: true;
+        holds-tab: true;
+        left => { root.answered(root.answer); }
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-factor(self.font-size);
+            font-family: Theme.font;
+            font-size: Theme.body;
+            color: Theme.ink2;
         }
-        dlg := DialogFrame {
-            x: (root.width - self.width) / 2;
-            y: (root.height - self.height) / 2;
-            width: Theme.u(210);
-            height: self.preferred-height;
-            title: root.title;
-            dismissable: true;
-            left => { root.answered(root.answer); }
-            Text {
-                text: root.text;
-                wrap: word-wrap;
-                line-height-factor: Theme.line-factor(self.font-size);
-                font-family: Theme.font;
-                font-size: Theme.body;
-                color: Theme.ink2;
-            }
-            DialogButtons {
-                if !info: Button { text: @tr("Cancel"); dialog: true; clicked => { root.answer = false; dlg.leave(); } }
-                Button { text: info ? @tr("OK") : yes; dialog: true; role: danger && !info ? "" : "primary"; clicked => { root.answer = true; dlg.leave(); } }
-            }
+        DialogButtons {
+            if !info: Button { text: @tr("Cancel"); dialog: true; clicked => { root.answer = false; dlg.leave(); } }
+            Button { text: info ? @tr("OK") : yes; dialog: true; role: danger && !info ? "" : "primary"; clicked => { root.answer = true; dlg.leave(); } }
         }
     }
 }

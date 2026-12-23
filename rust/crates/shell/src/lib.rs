@@ -60,6 +60,7 @@ pub mod input;
 pub mod keys;
 pub mod view;
 pub mod view_control;
+pub mod walk;
 pub mod window;
 pub mod worker;
 

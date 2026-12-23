@@ -504,7 +504,7 @@ fn folding_and_unfolding_are_motions_both_ways() {
 #[test]
 fn the_cameras_size_goes_before_its_name_is_cut() {
     let r = full_bar("bar-camera-size");
-    let size = |r: &Rig| i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "1920 \u{d7} 1080").count();
+    let size = |r: &Rig| i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "PinReadout::sized").count();
     resize(&r, 1400.0);
     assert_eq!(size(&r), 1, "room for both");
     let camera = pin(&r, "camera");
@@ -563,6 +563,8 @@ fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
     ask(&r);
     assert_eq!(r.text("said"), said);
     assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
+    let heard = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, said).count();
+    assert_eq!(heard, 2, "the footer and what a screen reader reads out");
     r.start();
     reports(&r, 0, "Telescope", 30, "12.4 Mbps");
     ask(&r);

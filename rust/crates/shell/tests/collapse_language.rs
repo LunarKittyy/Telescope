@@ -43,7 +43,7 @@ fn a_fold_is_remembered_in_any_language() {
     // The Swedish titles show, and the section is folded all the same: no room is left for its row
     let titles: Vec<String> = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&ui, "Ljus").filter_map(|e| e.accessible_label().map(|l| l.to_string())).collect();
     assert!(!titles.is_empty(), "the translated title is there");
-    let folded = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&ui, "Ljus").find(|e| e.accessible_checkable() == Some(true)).unwrap();
-    assert_eq!(folded.accessible_checked(), Some(false));
+    let folded = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&ui, "Ljus").find(|e| e.accessible_expandable() == Some(true)).unwrap();
+    assert_eq!(folded.accessible_expanded(), Some(false));
     telescope_core::i18n::set_translator(|_| None);
 }

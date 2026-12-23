@@ -85,6 +85,11 @@ fn rig() -> ComponentInstance {
     ui
 }
 
+/// The words of every tooltip there is: the document's own one, and the one that is up.
+fn tips(ui: &ComponentInstance) -> Vec<ElementHandle> {
+    ElementHandle::find_by_element_id(ui, "TipBody::words").collect()
+}
+
 fn labelled(ui: &ComponentInstance, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(ui, label).collect()
 }
@@ -240,56 +245,37 @@ fn tab_follows_the_layout_not_the_order_widgets_were_made() {
 }
 
 #[test]
-fn tab_in_a_dialog_stops_on_every_option_of_a_group() {
+fn tab_stops_once_in_a_group_and_the_arrows_pick_in_it() {
     let ui = open(DIALOG, "Gain", 320.0, 200.0);
-    let picked = |name: &str| labelled(&ui, name)[0].accessible_checked();
+    let picked = || [12, 24, 36].map(|db| labelled(&ui, &format!("Gain: +{db} dB"))[0].accessible_checked() == Some(true));
+    let press = |k: slint::platform::Key| {
+        key(&ui, &slint::SharedString::from(k));
+        settle(&ui);
+    };
+    let (left, right) = (slint::platform::Key::LeftArrow, slint::platform::Key::RightArrow);
     key(&ui, "\t");
-    for name in ["Gain: +24 dB", "Gain: +36 dB"] {
-        key(&ui, "\t");
-        assert_eq!(picked(name), Some(false), "Tab only moves");
-        key(&ui, " ");
-        assert_eq!(picked(name), Some(true), "Space picks the option Tab stopped on");
-    }
+    press(right);
+    assert_eq!(picked(), [false, true, false]);
+    press(right);
+    press(right);
+    assert_eq!(picked(), [false, false, true], "nothing past the last");
     key(&ui, "\t");
     assert_eq!(focused(&ui), "Close");
     shift_tab(&ui);
-    shift_tab(&ui);
-    key(&ui, " ");
-    assert_eq!(picked("Gain: +24 dB"), Some(true), "and back through them the same way");
+    press(left);
+    assert_eq!(picked(), [false, true, false], "back on the picked option");
 }
 
 #[test]
-fn an_arrow_moves_along_a_group_and_picks_only_from_the_picked_option() {
+fn a_disabled_option_is_passed_over() {
     let ui = open(DIALOG, "Gain", 320.0, 200.0);
-    let picked = |name: &str| labelled(&ui, name)[0].accessible_checked();
-    let arrow = |k: slint::platform::Key| {
-        let text: slint::SharedString = k.into();
-        key(&ui, &text);
-        settle(&ui);
-    };
-    let right = slint::platform::Key::RightArrow;
-    let left = slint::platform::Key::LeftArrow;
-    key(&ui, "\t"); // the picked +12 dB
-    key(&ui, "\t"); // +24 dB, not picked
-    arrow(right);
-    assert_eq!((picked("Gain: +12 dB"), picked("Gain: +36 dB")), (Some(true), Some(false)), "from there it only moves");
-    arrow(left);
-    arrow(left);
-    assert_eq!(picked("Gain: +12 dB"), Some(true), "back along the row, still only moving");
-    arrow(right);
-    assert_eq!((picked("Gain: +12 dB"), picked("Gain: +24 dB")), (Some(false), Some(true)), "from the picked one the pick goes with the focus");
-}
-
-#[test]
-fn a_disabled_option_isnt_a_tab_stop() {
-    let ui = open(DIALOG, "Gain", 320.0, 200.0);
-    let flags: Vec<Value> = [false, true, false].map(Value::Bool).to_vec();
+    let flags: Vec<Value> = [true, true, false].map(Value::Bool).to_vec();
     ui.set_property("disabled", Value::Model(slint::ModelRc::new(slint::VecModel::from(flags)))).unwrap();
     settle(&ui);
     key(&ui, "\t");
-    key(&ui, "\t");
     key(&ui, " ");
-    assert_eq!(labelled(&ui, "Gain: +36 dB")[0].accessible_checked(), Some(true));
+    settle(&ui);
+    assert_eq!(labelled(&ui, "Gain: +36 dB")[0].accessible_checked(), Some(true), "Tab stops on the first that can be picked");
     key(&ui, "\t");
     assert_eq!(focused(&ui), "Close");
 }
@@ -316,7 +302,7 @@ fn a_long_tooltip_wraps_and_a_short_one_stays_on_one_line() {
     let (long_w, long_h) = (num(&ui, "tip-width"), num(&ui, "tip-height"));
     // About 36 characters to a line: the long one stops at a readable width and grows downwards
     assert!(long_w <= 262.0, "{long_w} wide");
-    let text = labelled(&ui, long_text.trim_end()).into_iter().next().expect("the tip's text");
+    let text = tips(&ui).remove(0);
     assert!(f64::from(text.size().height) <= long_h - 12.0 + 0.5 && f64::from(text.size().height) >= long_h - 12.0 - 0.5, "none of it is cut off: {} in {long_h}", text.size().height);
 
     // The same body, reused
@@ -517,9 +503,9 @@ fn tooltips_show_sooner() {
     let owner = labelled(&ui, "Tipped").remove(0);
     hover(&ui, &owner);
     wait(450);
-    assert!(labelled(&ui, "About the owner").is_empty(), "not straight away");
+    assert!(tips(&ui).len() == 1, "not straight away");
     wait(100);
-    assert!(!labelled(&ui, "About the owner").is_empty(), "up in under 700 ms");
+    assert!(tips(&ui).len() == 2, "up in under 700 ms");
 }
 
 #[test]
@@ -537,10 +523,10 @@ fn a_tip_stays_while_the_mouse_is_on_its_control() {
     hover(&ui, &owner);
     wait(600);
     wait(60_000);
-    assert!(!labelled(&ui, "About the owner").is_empty(), "no time limit while the mouse is on it");
+    assert!(tips(&ui).len() == 2, "no time limit while the mouse is on it");
     ui.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(2.0, 2.0) });
     wait(10);
-    assert!(labelled(&ui, "About the owner").is_empty(), "moved off: it goes");
+    assert!(tips(&ui).len() == 1, "moved off: it goes");
 }
 
 #[test]
@@ -550,7 +536,7 @@ fn a_dropdown_says_its_tip_and_its_arrows_skip_what_cant_be_picked() {
     assert_eq!(field.accessible_description().as_deref(), Some("About the field"));
     hover(&ui, &field);
     wait(600);
-    assert!(!labelled(&ui, "About the field").is_empty() );
+    assert!(tips(&ui).len() == 2);
     click(&ui, &labelled(&ui, "Picked").remove(0));
     wait(30);
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });

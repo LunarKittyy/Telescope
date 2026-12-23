@@ -307,6 +307,7 @@ class PreviewControlsView(
             ruler.scale = fresh
             ruler.show(r.value, animate = false)
         }
+        ruler.contentDescription = context.getString(if (tintActive) wbDialName(WbDial.TINT) else nameOf(c))
         ruler.endLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
         ruler.edgeStartLabel = if (tintActive) context.getString(R.string.preview_tint_green) else null
         ruler.edgeEndLabel = if (tintActive) context.getString(R.string.preview_tint_magenta) else null

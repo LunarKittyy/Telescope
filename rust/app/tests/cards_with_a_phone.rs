@@ -3,7 +3,7 @@ use crate::plugin_removal::every_plugin_on;
 use crate::stand_ins::OneCamera;
 use crate::rig::{FakeSource, Rig};
 
-use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, ElementRoot};
 use serde_json::{json, Value};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
@@ -110,7 +110,7 @@ fn every_optional_card_is_there_and_works_with_a_phone() {
     r.pump();
     assert!(r.w.is_streaming());
     check(&r, "streaming", &mut wrong);
-    let picked = ElementHandle::find_by_accessible_label(&r.w.ui, "Now pick Telescope as the camera in your call").next().expect("the first stream says what's next");
+    let picked = r.w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_label().is_some_and(|l| l.starts_with("Now pick Telescope as the camera in your call"))).find_first().expect("the first stream says what's next");
     let (preview, at) = (r.w.card_rect("preview").unwrap(), picked.absolute_position());
     assert!((preview.0..preview.0 + preview.2).contains(&at.x) && (preview.1..preview.1 + preview.3).contains(&at.y), "over the picture, where it moves no card");
     r.add("oneplus");

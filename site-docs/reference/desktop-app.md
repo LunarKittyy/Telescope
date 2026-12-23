@@ -94,6 +94,28 @@ Shortcuts also work while another app is in front:
 Right-click a shortcut and pick **Copy command line**, or use `telescope --action ID name=value`, for example `telescope --action microphone.mute mode=toggle`. `--list-actions` lists every action.
 {% </fold> %}
 
+{% <upcoming version="5.5.0"> %}
+## Using it without a mouse or with a screen reader {#without-a-mouse}
+
+Every control in the window works from the keyboard. A screen reader reads its name, its value and what it is for. Messages like a lost phone are read when they come up.
+
+| Keys | What they do |
+|---|---|
+| Tab, Shift+Tab | Next or previous control. A row of choices counts as one |
+| F6, Shift+F6 | Next or previous card or message |
+| Arrow keys | Pick another choice, move a slider one step or move a row in **Card order** |
+| Shift with an arrow, Page Up, Page Down | Move a slider by a tenth of its range |
+| Enter, Space | Press a button, open a list or fold a card by its title |
+| Delete | Set a slider back to its default |
+| Shift+F10 or the Menu key | The right-click menu |
+| Ctrl+F | Search the settings. Enter goes to the setting it found |
+| Escape | Close a dialog, list or menu |
+
+To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
+
+The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
+{% </upcoming> %}
+
 ## Finding settings {#search}
 
 **Search settings** is focused when Settings opens and finds things by what they do ("gpu" leads to **Hardware acceleration**).
