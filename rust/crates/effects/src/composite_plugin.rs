@@ -31,7 +31,7 @@ use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "composite";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/composite.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/composite.slint"));
 /// How often the picture is drawn while the stream it goes out on stalls.
 pub const FALLBACK_FPS: u64 = 30;
 /// What the Telescope camera opens at before any stream has said how big it is (vcam.DEFAULT_SIZE).

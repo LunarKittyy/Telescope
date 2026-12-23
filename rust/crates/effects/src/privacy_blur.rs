@@ -26,7 +26,7 @@ pub const NAME: &str = "privacy_blur";
 const TITLE: &str = n_("Privacy blur");
 /// Under the name on the wait screen while it covers the picture, so it doesn't read as a broken camera.
 const COVER_NOTE: &str = n_("Paused for privacy");
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/privacy_blur.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/privacy_blur.slint"));
 /// What happens while more than one person is in the picture: all of it gets blurred, or the wait screen goes up in place of it.
 pub const MODES: [(&str, &str); 2] = [("blur", n_("Blur the whole picture")), ("wait", n_("Show the wait screen"))];
 /// The modes a key binding may still name from before they went: they mean the whole picture, as a saved mode does.
