@@ -3,6 +3,7 @@
 
 use super::*;
 use telescope_core::frame::DecodedSurface;
+use telescope_core::orientation::Orientation;
 
 /// Bit of the convert shader's mode: the target takes the whole NV12 picture as tight I420, a byte a pixel.
 const PACK: u32 = 256;

@@ -13,7 +13,7 @@ use telescope_core::gpu_marker::{self, Card};
 use telescope_core::gpu_pick::{self, Api, Candidate, Kind};
 use telescope_core::frame::{Frame, PersonCut, PixelFormat, ShaderStep};
 use telescope_core::image::{spare_bytes, spare_room};
-use telescope_core::orientation::{unturned, Orientation};
+use telescope_core::orientation::unturned;
 use telescope_core::shader;
 use telescope_core::time::{monotonic_ns, span};
 use wgpu::naga;
@@ -998,7 +998,7 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: Orientation, block_chroma: bool) -> Result<Held, String> {
+    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, block_chroma: bool) -> Result<Held, String> {
         let planes = surface.import(&self.device, &self.import_capabilities)?;
         let (w, h) = (frame.width, frame.height);
         let (a, kept_planes) = self.scoped(|| -> Result<_, String> {
