@@ -406,17 +406,15 @@ impl PhotosPlugin {
         self.tile_list().iter().map(|t| json!({"key": t.key, "options": t.options})).collect()
     }
 
+    /// Why there's no taking a photo, as the button's tooltip says it. None once the phone can.
+    fn take_why(&self, host: &dyn Host) -> Option<String> {
+        self.caps.is_none().then(|| if host.is_streaming() { tr("This phone can't take photos from Telescope yet. Update the app on the phone.") } else { tr("Start streaming to take photos.") })
+    }
+
     /// The Take photo button, the note under it and Open folder (_refresh).
     fn state_props(&self, host: &dyn Host) -> Value {
         // Not streaming yet is no news: the button is just off, and its tip says why
-        let waiting = self.caps.is_none() && !host.is_streaming();
-        let tip = if waiting {
-            tr("Start streaming to take photos.")
-        } else if self.caps.is_none() {
-            tr("This phone can't take photos from Telescope yet. Update the app on the phone.")
-        } else {
-            tr(TAKE_TIP)
-        };
+        let tip = self.take_why(host).unwrap_or_else(|| tr(TAKE_TIP));
         json!({
             "active": self.paired.on(), "shown": self.card_shown(),
             "take-enabled": self.caps.is_some() && !self.busy, "take-tip": tip, "open-enabled": !self.last_saved.is_empty(),
@@ -1011,6 +1009,10 @@ impl Plugin for PhotosPlugin {
         timer.params[1]["dynamic"] = json!(true);
         let take = ActionSpec { id: "photos.take".into(), label: tr("Take photo"), group, params: Vec::new(), repeats: false, on_release: false, current: None, keywords: String::new() };
         vec![take, mode, timer]
+    }
+
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        self.take_why(host).filter(|_| id == "photos.take")
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

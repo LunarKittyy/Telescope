@@ -384,6 +384,13 @@ impl HostShell for Ctx<'_> {
         }
         said
     }
+    fn why_not(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
+        if plugin == self.me {
+            return None;
+        }
+        let i = self.state.index(plugin)?;
+        self.state.call(i, |p, host| p.why_not(host, id, params)).flatten()
+    }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         if plugin == self.me {
             return;

@@ -183,6 +183,10 @@ pub trait Plugin: Send {
     fn run_action(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
         None
     }
+    /// Why run_action gave None, in the words the card's own tooltip has for it. None when the card gives no reason.
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        None
+    }
     /// A key held for an ActionSpec with on_release came back up.
     fn release_action(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) {}
     /// A key pressed or let go in one of Telescope's windows, before the control with focus sees it; true keeps it from

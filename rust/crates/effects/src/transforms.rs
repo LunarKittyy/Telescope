@@ -325,6 +325,11 @@ impl TransformsPlugin {
         self.taken_by.is_empty()
     }
 
+    /// Who moves the zoom and pan, which the card says while it's out of the person's hands.
+    fn taken_text(&self) -> Option<String> {
+        (!self.free()).then(|| tr("{owner} is moving the zoom and pan").field("owner", tr(&self.taken_by)))
+    }
+
     fn pan_active(&self) -> bool {
         self.free() && self.local_zoom() > 1.001
     }
@@ -378,8 +383,8 @@ impl TransformsPlugin {
         if !self.snaps.is_empty() {
             text += &format!("\n{}", tr("Dots mark where the phone switches to another lens"));
         }
-        if !self.taken_by.is_empty() {
-            text = tr("{owner} is moving the zoom and pan").field("owner", tr(&self.taken_by));
+        if let Some(taken) = self.taken_text() {
+            text = taken;
         }
         text.trim_start_matches('\n').to_string()
     }
@@ -994,6 +999,10 @@ impl Plugin for TransformsPlugin {
         ];
         out.push(ActionSpec { id: "transforms.reset".into(), label: tr("Reset transforms"), group, params: Vec::new(), repeats: false, on_release: false, current: None, keywords: String::new() });
         out
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        self.taken_text().filter(|_| self.paired.on() && matches!(id, "transforms.zoom" | "transforms.pan_x" | "transforms.pan_y"))
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

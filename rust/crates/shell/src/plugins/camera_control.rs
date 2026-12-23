@@ -28,6 +28,11 @@ const MODES: [(&str, i64); 3] = [("Off", 0), ("Fast", 1), ("High Quality", 2)];
 /// What the modes are called on the card, in English.
 const MODE_NAMES: [&str; 3] = [n_("Off"), n_("Fast"), n_("High quality")];
 const OIS_TIP: &str = n_("Reduce shake with optical stabilisation in the lens.");
+/// What to pick first to use the values of a mode.
+const EXPOSURE_FIRST: &str = n_("Set Exposure to Manual to use this");
+const WB_FIRST: &str = n_("Set White balance to Manual to use this");
+const FOCUS_FIRST: &str = n_("Set Focus to Manual to use this");
+const AUTO_ONLY: &str = n_("Only used in Auto exposure.");
 const BLACK_LEVEL_LOCK_TIP: &str = n_("Keep the black level from changing as the light changes.");
 const TORCH_TIP: &str = n_("Keep the phone's flash on as a light.");
 const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.");
@@ -571,12 +576,14 @@ struct Tile {
     checked: bool,
     enabled: bool,
     tip: String,
+    /// Why it's greyed out, which its tooltip says then. Empty without a reason.
+    why: String,
     visible: bool,
 }
 
 impl Tile {
     fn new(checked: bool) -> Tile {
-        Tile { checked, enabled: true, tip: String::new(), visible: true }
+        Tile { checked, enabled: true, tip: String::new(), why: String::new(), visible: true }
     }
 }
 
@@ -853,7 +860,7 @@ impl CameraControl {
     fn torch_tile(&self) -> Tile {
         let mut tile = self.torch.clone();
         if self.lacks("lens") {
-            (tile.enabled, tile.tip) = (self.stream.is_some(), tr(TORCH_TIP));
+            (tile.enabled, tile.why) = (self.stream.is_some(), String::new());
         }
         tile
     }
@@ -1453,10 +1460,10 @@ impl CameraControl {
         }
 
         self.torch.enabled = caps.flash;
-        self.torch.tip = if caps.flash { tr(TORCH_TIP) } else { tr("This lens has no flash to use as a torch") };
+        self.torch.why = if caps.flash { String::new() } else { tr("This lens has no flash to use as a torch") };
         // Greyed out but stays checked across lens switches
         self.ois.enabled = caps.ois;
-        self.ois.tip = if caps.ois { tr(OIS_TIP) } else { tr("This lens has no optical stabilisation") };
+        self.ois.why = if caps.ois { String::new() } else { tr("This lens has no optical stabilisation") };
     }
 
     // ── Handlers ──
@@ -1941,14 +1948,52 @@ impl CameraControl {
     /// Low light is always on the card: greyed out, with the reason, until a streaming phone says it takes it.
     fn low_light_tile(&self) -> Value {
         let t = &self.low_light;
-        let (enabled, tip) = if t.visible {
-            (t.enabled, t.tip.clone())
+        let why = self.low_light_why();
+        json!({"checked": t.checked, "enabled": t.enabled && why.is_empty(), "tip": if why.is_empty() { t.tip.clone() } else { why }})
+    }
+
+    fn low_light_why(&self) -> String {
+        if self.low_light.visible {
+            String::new()
         } else if self.stream.is_some() {
-            (false, tr("This phone's app is too old for low light"))
+            tr("This phone's app is too old for low light")
         } else {
-            (false, tr("Start streaming to use low light"))
+            tr("Start streaming to use low light")
+        }
+    }
+
+    /// Why a mode's values (ISO, temperature, focus distance) are greyed out: what the lens can't do, or the mode to pick first.
+    fn values_why(lens: &str, pick: &str) -> String {
+        if lens.is_empty() { tr(pick) } else { lens.to_string() }
+    }
+
+    /// Why a control on the card can't be used now, as its tooltip says it. Empty when it can, or when the tooltip gives no reason.
+    fn why(&self, id: &str, params: &Value) -> String {
+        // The lens list and Low light have a reason without a phone too, the other tooltips only make sense with one
+        match id {
+            "camera.lens" if self.lenses.cameras.is_empty() => return self.lenses.placeholder.clone(),
+            "camera.low_light" => return self.low_light_why(),
+            _ if !self.card_on() || !self.has_controls() => return String::new(),
+            _ => {}
+        }
+        // The one choice asked for, where that is what's greyed out
+        let choice = |values: &[&str], row: &Segments| {
+            let asked = params.get("option").and_then(Value::as_str).and_then(|want| values.iter().position(|v| *v == want));
+            asked.filter(|i| row.enabled.get(*i) == Some(&false)).and_then(|i| row.tips.get(i).cloned()).unwrap_or_default()
         };
-        json!({"checked": t.checked, "enabled": enabled, "tip": tip})
+        match id {
+            "camera.exposure_mode" => choice(&EXPOSURE_VALUES, &self.exp),
+            "camera.wb_mode" => choice(&EXPOSURE_VALUES, &self.wb),
+            "camera.focus_mode" => choice(&FOCUS_VALUES, &self.focus),
+            "camera.iso" if !self.iso.enabled => Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST),
+            "camera.shutter" if !self.shutter.enabled => Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST),
+            "camera.compensation" if !self.ae.enabled => tr(AUTO_ONLY),
+            "camera.temperature" | "camera.tint" if !self.kelvin.enabled => Self::values_why(&self.wb.tips[1], WB_FIRST),
+            "camera.focus" if !self.focus_slider.enabled => Self::values_why(&self.focus.tips[2], FOCUS_FIRST),
+            "camera.stabilization" => self.ois.why.clone(),
+            "camera.torch" => self.torch_tile().why,
+            _ => String::new(),
+        }
     }
 
     fn props(&self) -> Value {
@@ -1958,7 +2003,7 @@ impl CameraControl {
             json!({"id": cam.get("id").and_then(Value::as_str).unwrap_or(""), "number": number, "unit": unit, "rest": rest,
                    "name": lens_name(&label)})
         }).collect();
-        let tile = |t: &Tile| json!({"checked": t.checked, "enabled": t.enabled, "tip": t.tip});
+        let tile = |t: &Tile| json!({"checked": t.checked, "enabled": t.enabled, "tip": if t.why.is_empty() { &t.tip } else { &t.why }});
         let mut props = json!({
             "active": if self.lacks("lens") { self.stream.is_some() } else { self.card_on() },
             "phone-only-hidden": !self.has_controls(),
@@ -2038,6 +2083,10 @@ impl CameraControl {
         props["exposure-tips"] = json!(self.exp.tips);
         props["wb-tips"] = json!(self.wb.tips);
         props["focus-tips"] = json!(self.focus.tips);
+        props["exposure-off-tip"] = json!(Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST));
+        props["ae-off-tip"] = json!(tr(AUTO_ONLY));
+        props["wb-off-tip"] = json!(Self::values_why(&self.wb.tips[1], WB_FIRST));
+        props["focus-off-tip"] = json!(Self::values_why(&self.focus.tips[2], FOCUS_FIRST));
         props
     }
 
@@ -2652,6 +2701,10 @@ impl Plugin for CameraControl {
         };
         self.refresh(host);
         said
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        Some(self.why(id, params)).filter(|why| !why.is_empty() && !self.action_missing(id))
     }
 
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {

@@ -242,6 +242,11 @@ pub(crate) fn answered(run: impl FnOnce() -> Value) -> Value {
     })
 }
 
+/// "Torch: This lens has no flash to use as a torch": an action that didn't run, with the reason its card gives. None without one.
+pub(crate) fn why_refused(host: &mut dyn Host, plugin: &str, action: &ActionSpec, params: &Value) -> Option<String> {
+    host.why_not(plugin, &action.id, params).map(|why| actions::slider_text(&action.label, &why))
+}
+
 /// A `telescope --action` request: {"list": true}, or {"action": id, "params": {name: value}} (handle_remote).
 pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     let actions = all_actions(host);
@@ -264,6 +269,9 @@ pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     };
     match said {
         Some(text) => json!({"ok": true, "text": text}),
-        None => json!({"ok": false, "text": tr("{action} can't be used right now (no device, or the control is off).").field("action", &action.label)}),
+        None => {
+            let why = plugin.as_ref().and_then(|owner| why_refused(host, owner, &action, &full));
+            json!({"ok": false, "text": why.unwrap_or_else(|| tr("{action} can't be used right now (no device, or the control is off).").field("action", &action.label))})
+        }
     }
 }

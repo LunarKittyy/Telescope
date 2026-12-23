@@ -34,6 +34,10 @@ Its control is greyed out or hidden right now. That happens without a phone, wit
 
 Hover a greyed out control on the **Camera** card to see why.
 
+{% <upcoming version="5.5.0"> %}
+Hover the greyed out control to see why. You can also right-click the shortcut, pick **Copy command line** and run that in a terminal. It prints the same reason if there is one.
+{% </upcoming> %}
+
 ## "Another app already uses this key" (Windows) {#key-taken}
 
 Windows gives the key to the other program, even with Telescope in front. Pick another one under **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} in Settings.
