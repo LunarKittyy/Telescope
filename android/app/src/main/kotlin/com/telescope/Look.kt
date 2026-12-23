@@ -53,6 +53,9 @@ enum class Look(val key: String, @StyleRes val theme: Int, @StringRes val label:
     }
 }
 
+// Android's "Large" font is 1.15 and its largest 1.3 or more: from there long words are hyphenated and a setup step stacks its button
+const val LARGE_FONT = 1.3f
+
 // Every screen of ours: wears the saved look, and rebuilds itself when the look changes while it is behind another screen
 abstract class LookActivity : AppCompatActivity() {
     private lateinit var wearing: Look
@@ -64,6 +67,7 @@ abstract class LookActivity : AppCompatActivity() {
         wearing = Look.current(this)
         val dressed = dressedIn(wearing)
         setTheme(dressed.theme)
+        if (resources.configuration.fontScale >= LARGE_FONT) theme.applyStyle(R.style.ThemeOverlay_Telescope_LargeFont, true)
         super.onCreate(savedInstanceState)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = dressed.light
     }

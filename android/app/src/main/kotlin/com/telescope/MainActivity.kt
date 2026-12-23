@@ -693,7 +693,7 @@ class MainActivity : LookActivity() {
 
     private fun buildStepRow(step: SetupStep, primary: Boolean, last: Boolean): View {
         // At a large font size the button goes under its text, which keeps the whole width instead of breaking mid-word
-        val stacked = !step.done && resources.configuration.fontScale >= STACK_FONT_SCALE
+        val stacked = !step.done && resources.configuration.fontScale >= LARGE_FONT
         val row = LinearLayout(this).apply {
             orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (stacked) android.view.Gravity.START else android.view.Gravity.CENTER_VERTICAL
@@ -911,8 +911,8 @@ class MainActivity : LookActivity() {
         // Process-wide, since a run outlives the screen that started it
         private val pairingRuns = PairingRuns()
         private const val RC_PERMS = 100
-        // Android's "Large" font is 1.15 and its largest 1.3 or more; from there a setup step stacks its button
-        private const val STACK_FONT_SCALE = 1.3f
+        // The header without its two texts (activity_main.xml): margins, logo, three buttons
+        private const val HEADER_REST_DP = 218
         // Lets the desktop app push a pairing payload straight over adb when
         // there's no camera-scannable QR code involved (USB pairing) - the
         // same JSON shape and handleQrScan() logic as the QR flow, just
