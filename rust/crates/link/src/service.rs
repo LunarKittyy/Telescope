@@ -336,6 +336,11 @@ impl Link for LinkService {
 
     #[cfg(target_os = "linux")]
     fn cable_phones(&self) -> Vec<telescope_core::link::CablePhone> {
+    #[cfg(target_os = "linux")]
+    fn cable_keeps_dropping(&self, serial: &str) -> bool {
+        self.cable.as_ref().is_some_and(|c| c.keeps_dropping(serial))
+    }
+
         self.cable.as_ref().map_or_else(Vec::new, |c| c.phones())
     }
 

@@ -6981,6 +6981,9 @@ msgstr "{phone}의 Telescope 앱이 이 앱보다 이전 버전이에요."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}의 Telescope 앱이 이 앱보다 이전 버전이에요. 휴대폰에서 앱을 업데이트하세요."
 
+msgid "The USB connection keeps dropping. Telescope will try again soon. Try another cable or USB port if it keeps happening."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB 직결이 이미 설정돼 있어요"
 

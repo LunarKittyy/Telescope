@@ -6997,6 +6997,9 @@ msgstr "Telescope-appen på {phone} är äldre än den här."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Telescope-appen på {phone} är äldre än den här. Uppdatera den på telefonen."
 
+msgid "The USB connection keeps dropping. Telescope will try again soon. Try another cable or USB port if it keeps happening."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB-länken är redan inställd"
 

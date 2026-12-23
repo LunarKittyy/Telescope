@@ -245,6 +245,8 @@ pub trait Link: Send + Sync {
     fn presence_hint(&self) {}
     /// Whether this computer has a network address a phone could be reached from (none: Wi-Fi is off or unplugged).
     fn network_up(&self) -> bool { true }
+    /// Whether the phone's cable link is down and the last few didn't last.
+    fn cable_keeps_dropping(&self, _serial: &str) -> bool { false }
     /// Called from the presence worker when it has something for presence_updates(), so nothing has to poll for it. None unsets it.
     fn presence_wake(&self, _wake: Option<std::sync::Arc<dyn Fn() + Send + Sync>>) {}
     /// Drains bounded hints without doing network I/O.
