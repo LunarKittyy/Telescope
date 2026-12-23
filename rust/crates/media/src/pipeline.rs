@@ -414,10 +414,17 @@ impl Pipeline {
         let card_takes_it = self.steps.iter().find(|e| !e.passes_through()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
-        if (frame.width, frame.height) != self.size {
-            self.size = (frame.width, frame.height);
+        let size = (frame.width, frame.height);
+        if size != self.size {
+            let pixels = |(w, h): (u32, u32)| u64::from(w) * u64::from(h);
+            let smaller = pixels(size) < pixels(self.size);
+            self.size = size;
             self.balance.work_changed();
+            if smaller {
+                self.balance.ask_again();
+            }
         }
+        let planar = frame.format == PixelFormat::I420;
         // A plain stream's picture stays on the card for a smaller camera, which takes it scaled there (surface_fit)
         let keep_fit = matches!(finish, Finish::Card) && self.fit_wanted() && self.camera_size().is_some_and(|(w, h)| frame.surface().is_some_and(|s| s.can_fit(w, h)));
         if frame.surface().is_some() && !self.starts_on_card() && !keep_fit {
@@ -587,7 +594,7 @@ impl Pipeline {
                     gpu.release_idle();
                 }
             }
-            self.try_card(&frame);
+            self.try_card(&frame, planar, ctx);
         }
         self.was_off_card = off_card;
         self.count(chain.ups, chain.downs);
@@ -1229,10 +1236,29 @@ impl Pipeline {
         }
     }
 
+    /// How the card would cut the person out for the first step that has it do that, were frames there (see card_person).
+    fn card_cut(&mut self, frame: &Frame, planar: bool, ctx: &dyn FrameContext) -> Option<PersonCut> {
+        if !planar || !vision_on_card() || frame.width < 2 || frame.height < 2 {
+            return None;
+        }
+        self.steps.iter_mut().filter(|e| !e.left_out() && !e.no_shader).find_map(|e| match &mut e.kind {
+            Kind::Either(_, cpu) => catch_unwind(AssertUnwindSafe(|| cpu.card_person(frame, ctx))).ok().flatten().map(|(cut, _)| cut),
+            _ => None,
+        })
+    }
+
     /// While frames stay off the card, sends one of them there now and then to see what it would have waited.
-    fn try_card(&mut self, frame: &Frame) {
+    fn try_card(&mut self, frame: &Frame, planar: bool, ctx: &dyn FrameContext) {
         let Some(gpu) = self.gpu() else { return };
-        let Some(ticket) = self.balance.trial_due() else { return };
+        let Some((ticket, whole)) = self.balance.trial_due() else { return };
+        // Finding the person takes the card far longer than the rest, which a card too slow for it does in no time
+        let cut = self.card_cut(frame, planar, ctx).filter(|_| gpu.finds_people() != Some(false));
+        self.balance.set_heavy(cut.is_some());
+        let cut = cut.filter(|_| whole);
+        if cut.is_some() && gpu.finds_people().is_none() {
+            // Still being made ready, so it is asked again
+            return self.balance.trial_called_off(ticket);
+        }
         let frame = frame.clone();
         let stop = Arc::new(AtomicBool::new(false));
         let done = Trial(self.balance.clone(), ticket, None, stop.clone());
@@ -1240,7 +1266,12 @@ impl Pipeline {
         let trial = move || {
             // Taken whole here: a closure would only capture the field it writes, and the rest would drop now
             let mut done = done;
-            match gpu.trial(&frame, &|| called_off.load(Ordering::SeqCst)) {
+            let cancel = || called_off.load(Ordering::SeqCst);
+            let tried = match &cut {
+                Some(cut) => gpu.trial_with_person(&frame, cut, &cancel),
+                None => gpu.trial(&frame, &cancel),
+            };
+            match tried {
                 Ok(waited) => done.2 = Some(waited),
                 Err(why) if called_off.load(Ordering::SeqCst) => log::debug!("The graphics card trial was called off: {why}"),
                 Err(why) => log::warn!("Couldn't try the graphics card: {why}"),
@@ -3041,6 +3072,44 @@ pub(crate) mod tests {
         let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
         p.set_steps(vec![StagedStep { owner: "either".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(Invert)) }]);
         (p, balance)
+    }
+
+    /// A busy card is left, and a step the card finds the person for only comes back after a try with that in it.
+    #[test]
+    fn a_step_that_finds_the_person_on_the_card_is_tried_whole_beside_the_frames() {
+        struct Cuts;
+        impl CpuStep for Cuts {
+            fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+            fn card_person(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
+                Some((PersonCut::default(), Vec::new()))
+            }
+        }
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software()) else { return eprintln!("no graphics card; skipped") };
+        while gpu.finds_people().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        if gpu.finds_people() == Some(false) {
+            return eprintln!("the card doesn't find people; skipped");
+        }
+        let mut p = Pipeline::with_balance(Arc::new(Balance::free()));
+        let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        p.set_steps(vec![StagedStep { owner: "cuts".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(Cuts)) }]);
+        p.balance.set_interval(1_000_000_000);
+        (0..4).for_each(|_| p.balance.note_wait(900_000_000));
+        assert_eq!(p.balance.place(), Place::Cpu);
+        let frame = || Frame::dark(64, 36, PixelFormat::I420);
+        let run_until_tried = |p: &mut Pipeline| {
+            while p.trial.is_none() {
+                p.process(frame(), &NoContext);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let _ = p.trial.take().unwrap().0.join();
+        };
+        run_until_tried(&mut p);
+        assert_eq!(p.balance.place(), Place::Cpu, "the first try is a small one");
+        p.balance.ask_again();
+        run_until_tried(&mut p);
+        assert_eq!(p.balance.place(), Place::Card, "in time with the person in it, on a stream with no hurry");
     }
 
     #[test]
