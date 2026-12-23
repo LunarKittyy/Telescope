@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { WindowBox } from "../widgets/dialog.slint";
 import { MenuSurface, MenuItem } from "../widgets/menu.slint";
-import { Motion } from "../widgets/motion.slint";
+import { Gone } from "../widgets/motion.slint";
 
 // Slint asks this file for these too, and its own can't be imported. The app has no menu bar.
 export component MenuBarImpl { }
@@ -27,10 +27,9 @@ export component PopupMenuImpl inherits Window {
     // A pick runs at once and the menu eases out after it; Escape eases it out too (a click outside is Slint's own close)
     property <bool> leaving;
     function leave() { leaving = true; }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: root.leaving;
-        triggered => { root.close-popup(); }
+    Gone {
+        leaving: root.leaving;
+        done => { root.close-popup(); }
     }
     function pick(entry: MenuEntry) {
         if (!leaving) {

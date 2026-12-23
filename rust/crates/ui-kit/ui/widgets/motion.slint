@@ -195,6 +195,25 @@ export component Arrival {
     init => { here = true; }
 }
 
+// Kind "helper". Gone: says `done` once what `leaving` fades out has gone, for the pop-up it was in to close. It runs as an animation and not as
+// a Timer, so on a slow computer it starts with the same picture as the fade and never cuts it off.
+export component Gone {
+    out property <string> control-kind: "helper";
+    in property <bool> leaving;
+    in property <duration> after: Motion.fade-out + 40ms;
+    callback done();
+    // The width comes first, so it has been read before it moves (see Settle.sync)
+    property <bool> over: bar.border-width >= 1px && leaving;
+    changed over => { if (over) { root.done(); } }
+    bar := Rectangle {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        border-width: root.leaving ? 1px : 0px;
+        animate border-width { duration: root.leaving ? root.after : 0ms; }
+    }
+}
+
 // Kind "helper". Unfold: a fold opening or closing, 1 open and 0 shut. The one motion that is itself a change of height, so it is the only
 // one allowed to move what is under it. Critically damped. A key snaps (`snap`), a click or a press moves it.
 export component Unfold {
@@ -209,6 +228,8 @@ export component Unfold {
     out property <float> lands: max(0, root.value * 1.1 - 0.1);
     // See Settle.sync
     public function sync() { value; }
+    // Read whenever it moves, drawn or not: a banner or a row that opens before anything has read it would be open at once
+    changed value => { }
     bar := Rectangle {
         visible: false;
         width: 0px;
