@@ -79,7 +79,11 @@ export component PresetsHeader inherits HorizontalLayout {
     property <int> sub-current: -1;
     // A pick runs at once and the menus ease out after it, then the pop-ups go
     property <bool> leaving;
-    function leave() { leaving = true; }
+    // From the keyboard the focus is back on the button at once, so no key goes to a menu that is fading out
+    function leave() {
+        leaving = true;
+        if (KeyFocus.keyboard) { button.focus(); }
+    }
     function pick(row: int) {
         if (row >= 0 && row < names.length) {
             root.apply(names[row]);
@@ -192,6 +196,8 @@ export component PresetsHeader inherits HorizontalLayout {
             accessible-label: root.label;
             accessible-delegate-focus: root.sub != "" && root.sub-current >= 0 ? names.length + 3 + root.sub-current : root.current >= 1000 ? names.length + root.current - 1000 : root.current;
             key-pressed(e) => {
+                // Enter held down a moment too long would pick a row of the menu it has just opened
+                if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
                 if (e.text == Key.UpArrow) { root.step(-1); return accept; }
                 if (e.text == Key.DownArrow) { root.step(1); return accept; }
                 if (e.text == Key.LeftArrow || (e.text == Key.Escape && root.sub != "")) { root.sub = ""; return accept; }

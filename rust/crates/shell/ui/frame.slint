@@ -253,6 +253,7 @@ export component Footer inherits Rectangle {
                 accessible-role: AccessibleRole.list;
                 accessible-delegate-focus: root.menu-current;
                 key-pressed(e) => {
+                    if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
                     if (e.text == Key.Escape || e.text == Key.Tab) { root.leave(); return accept; }
                     if (e.text == Key.UpArrow || e.text == Key.DownArrow) { root.menu-current = 0; return accept; }
                     if ((e.text == " " || e.text == "\n") && root.menu-current == 0 && !root.menu-locked) {

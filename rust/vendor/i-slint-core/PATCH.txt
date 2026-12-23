@@ -38,5 +38,6 @@ but not one whose component's root says it, so every icon was an "unknown" with 
 app/tests/accessibility.rs says so.
 
 Sixth addition, in window.rs (search for "Telescope patch"): WindowInner::close_popup leaves the focus alone when another popup is open above the one that goes. A dialog opened from a
-right-click menu came up with the focus, then the menu faded out and gave the focus back to the control under the dialog, so keys went to a window nobody could see. Drop it when upstream
+right-click menu came up with the focus, then the menu faded out and gave the focus back to the control under the dialog, so keys went to a window nobody could see. A popup that
+goes also leaves the focus where it is once it has moved on to a control outside it. Drop it when upstream
 does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu in crates/shell/tests/window_ui.rs says so.

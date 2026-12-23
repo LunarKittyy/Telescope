@@ -2246,6 +2246,16 @@ impl WindowInner {
                 let _ = adapter.set_visible(false);
             }
         }
+        // Telescope patch: who has moved on to another control while the popup faded out stays there
+        let moved_on = self.focus_item.borrow().upgrade().is_some_and(|mut item| {
+            while let Some(parent) = item.parent_item(ParentItemTraversalMode::StopAtPopups) {
+                item = parent;
+            }
+            !ItemTreeRc::ptr_eq(item.item_tree(), &current_popup.component)
+        });
+        if moved_on {
+            return;
+        }
         if let Some(focus) = current_popup.focus_item_in_parent.upgrade() {
             self.set_focus_item(&focus, true, FocusReason::PopupActivation);
         }
