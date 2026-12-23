@@ -26,7 +26,7 @@ const SLOW_READINGS: u32 = 8;
 const LEAST_KEPT: f64 = 0.2;
 /// How long everything has to run smoothly before a step up, and before one to a level that was too much before.
 const WAIT_NS: u64 = 15_000_000_000;
-const LONGEST_WAIT_NS: u64 = 5 * 60_000_000_000;
+const LONGEST_WAIT_NS: u64 = 30 * 60_000_000_000;
 /// A level is known to be fine once it has run for this long.
 const PROVEN_NS: u64 = 120_000_000_000;
 /// The rate that comes before a smaller size, and the one for when the smallest size is still too much.
@@ -248,9 +248,10 @@ mod tests {
                 slow_for = 0;
             }
         }
-        assert!((40..=55).contains(&ups.len()), "{ups:?}");
-        assert!(ups.windows(2).skip(6).all(|w| w[1] - w[0] >= 300), "{ups:?}");
-        assert!((4 * 3600..4 * 3600 + 400).contains(&free_at), "{free_at}");
+        // After 15 seconds, one minute, four, sixteen and then every half hour
+        assert!((9..=14).contains(&ups.len()), "{ups:?}");
+        assert!(ups.windows(2).skip(5).all(|w| w[1] - w[0] >= 1800), "{ups:?}");
+        assert!((4 * 3600..4 * 3600 + 1900).contains(&free_at), "{free_at}");
         assert_eq!(pace.level(), None);
     }
 
