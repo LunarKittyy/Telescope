@@ -1,6 +1,7 @@
 //! A window nobody can see is put away: its elements, its compiled document and, when nothing streams, the graphics card. A click reads it back.
 
 use crate::window::{app_hooks, Window};
+use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -66,6 +67,11 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
         return false;
     }
     crate::settings::forget();
+    // A start in the tray made a native window nobody saw, and only hiding one lets go of it. Nothing is drawn before the hide
+    if window.ui.window().with_winit_window(|_| ()).is_some() && crate::input::on_wayland(window.ui.window()) {
+        let _ = window.ui.show();
+        let _ = window.ui.hide();
+    }
     match window.ui.sleep(false) {
         Ok(_) if already => {}
         Ok(kept) => log::info!("The hidden window was put away in {:.1} ms ({kept} values kept, {} KB of the zone left)", started.elapsed().as_secs_f64() * 1e3, telescope_core::zone::held() >> 10),
@@ -74,6 +80,7 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
             return false;
         }
     }
+    telescope_core::zone::trim();
     // A stream draws on the same card, so it goes once nothing streams
     if !keep_card && !streaming && !CARD_GONE.get() {
         window.drop_painter();
@@ -90,18 +97,17 @@ pub(crate) fn wake(window: &Rc<Window>) {
     WAITING.with(|t| t.stop());
     let started = Instant::now();
     SHOWN_AT.set(Some(started));
-    if !window.ui.is_asleep() {
-        return;
-    }
     let card_gone = CARD_GONE.replace(false);
     let early_card = card_gone.then(crate::preview::begin_wgpu_backend).flatten();
-    let read = window.compile_again();
-    note("read", started);
-    match read.and_then(|def| telescope_core::zone::with(|| window.ui.wake(Some(def)))) {
-        Ok(times) => log::debug!("Building the window again: {times:?}"),
-        Err(why) => log::error!("The window couldn't be built again: {why}"),
+    if window.ui.is_asleep() {
+        let read = window.compile_again();
+        note("read", started);
+        match read.and_then(|def| telescope_core::zone::with(|| window.ui.wake(Some(def)))) {
+            Ok(times) => log::debug!("Building the window again: {times:?}"),
+            Err(why) => log::error!("The window couldn't be built again: {why}"),
+        }
+        note("built", started);
     }
-    note("built", started);
     if card_gone {
         match crate::preview::reopen_wgpu(early_card) {
             Some(painter) => window.use_painter(painter),
@@ -116,5 +122,83 @@ pub(crate) fn drawn() {
     if let Some(at) = SHOWN_AT.take() {
         let parts = NOTED.take().iter().map(|(part, ms)| format!(", {part} at {ms:.1}")).collect::<String>();
         log::info!("The window was drawn {:.1} ms after it was asked for{parts}", at.elapsed().as_secs_f64() * 1e3);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use slint::{ComponentHandle, Model};
+    use slint_interpreter::Value;
+
+    const WINDOW: &str = r#"
+        component Row inherits Rectangle {
+            in property <string> name;
+            in-out property <bool> open: false;
+            callback flip();
+            flip => { open = !open; }
+        }
+        export global Look { in-out property <string> mode: "dark"; }
+        export component Probe inherits Window {
+            width: 200px; height: 100px;
+            in property <string> status: "ready";
+            in-out property <bool> dialog;
+            in property <[string]> names;
+            out property <string> shown: status + " / " + Look.mode;
+            in-out property <length> at <=> view.viewport-y;
+            in-out property <string> typed <=> field.text;
+            out property <int> clicks;
+            callback told(string);
+            public function press() { clicks += 1; told(status); }
+            public function flip-second() { flipped = true; }
+            in-out property <bool> flipped;
+            view := Flickable {
+                viewport-height: 900px;
+                VerticalLayout { for n in names: Row { name: n; } }
+            }
+            if dialog: Rectangle { field2 := TextInput { text: "x"; } }
+            field := TextInput { }
+        }"#;
+
+    #[test]
+    fn a_window_put_away_comes_back_as_it_was_with_what_changed_meanwhile() {
+        i_slint_backend_testing::init_no_event_loop();
+        let def = || crate::compile::compile("asleep-probe.slint", WINDOW, Vec::new(), "Probe").unwrap();
+        let ui = def().create().unwrap();
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let to = heard.clone();
+        ui.set_callback("told", move |args| {
+            to.borrow_mut().push(args[0].clone());
+            Value::Void
+        }).unwrap();
+        let text = |s: &str| Value::String(s.into());
+        let names = slint::ModelRc::new(slint::VecModel::from(vec![text("one"), text("two")]));
+        ui.set_property("names", Value::Model(names.clone())).unwrap();
+        ui.set_property("at", Value::Number(-120.0)).unwrap();
+        ui.set_property("typed", text("half a name")).unwrap();
+        ui.set_property("dialog", Value::Bool(true)).unwrap();
+        ui.invoke("press", &[]).unwrap();
+        ui.show().unwrap();
+        assert!(ui.sleep(false).is_err(), "not while it is shown");
+        ui.hide().unwrap();
+
+        assert!(ui.sleep(false).unwrap() > 0);
+        assert!(ui.is_asleep());
+        assert_eq!(ui.get_property("typed").unwrap(), text("half a name"));
+        ui.set_property("status", text("streaming")).unwrap();
+        ui.set_global_property("Look", "mode", text("light")).unwrap();
+        names.as_any().downcast_ref::<slint::VecModel<Value>>().unwrap().push(text("three"));
+        assert!(ui.set_property("nothing-like-it", Value::Void).is_err());
+
+        ui.wake(Some(def())).unwrap();
+        assert!(!ui.is_asleep());
+        for (name, value) in [("typed", text("half a name")), ("at", Value::Number(-120.0)), ("dialog", Value::Bool(true)), ("clicks", Value::Number(1.0)), ("shown", text("streaming / light"))] {
+            assert_eq!(ui.get_property(name).unwrap(), value, "{name}");
+        }
+        let Value::Model(back) = ui.get_property("names").unwrap() else { panic!("a list") };
+        assert_eq!(back.row_count(), 3);
+        ui.invoke("press", &[]).unwrap();
+        assert_eq!(*heard.borrow(), [text("ready"), text("streaming")], "its callbacks still arrive");
+        ui.set_property("status", text("over")).unwrap();
+        assert_eq!(ui.get_property("shown").unwrap(), text("over / light"), "and it still follows what it's told");
     }
 }

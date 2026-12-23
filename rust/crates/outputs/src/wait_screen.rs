@@ -651,17 +651,13 @@ impl ScreenJob {
             } else if open.is_empty() {
                 open = frames.iter().map(|(packed, _)| packed.frame()).collect();
             }
-            let once;
-            let frame = match open.get(i) {
-                Some(frame) => frame,
-                None => {
-                    once = frames[i].0.frame();
-                    &once
-                }
-            };
             let started = beat.start(Instant::now());
-            cam.send(frame)?;
-            if watched {
+            match open.get(i) {
+                Some(frame) => cam.send(frame)?,
+                // Gone again before the wait for the next one
+                None => cam.send(&telescope_core::zone::with(|| frames[i].0.frame()))?,
+            }
+            if let Some(frame) = open.get(i) {
                 i = (i + 1) % frames.len();
                 let due = Instant::now() + beat.next(started, *seconds, Instant::now());
                 // A frame that stays up for long is sent again meanwhile, or the camera takes the silence for Telescope gone
@@ -713,7 +709,8 @@ impl Job for ScreenJob {
             // An app still reading what the stream sent keeps the camera at that size, so show the screen at it.
             let size = (self.deps.locked)().unwrap_or_else(|| self.shown.lock().unwrap().0);
             if prepared.as_ref().is_none_or(|p| p.0 != size) {
-                match self.prepare(size.0, size.1) {
+                // Apart from the rest, since glibc would keep the drawing's memory
+                match telescope_core::zone::with(|| self.prepare(size.0, size.1)) {
                     Ok((fmt, frames)) => prepared = Some((size, fmt, frames)),
                     Err(e) => {
                         log::error!("Preparing the wait screen failed: {e}");

@@ -17,6 +17,7 @@ const LARGEST: usize = 8 << 10;
 /// 32 steps of 16 bytes, then four sizes to each doubling.
 const SIZES: usize = 32 + 16;
 const HEADER: usize = 64;
+const PAGE: usize = 4096;
 
 thread_local!(static INSIDE: Cell<bool> = const { Cell::new(false) });
 
@@ -40,6 +41,18 @@ pub fn held() -> usize {
     HELD.load(Relaxed) * SLAB
 }
 
+/// Gives back the pages nothing lies on in slabs a few small blocks keep alive, for after most of the zone was freed.
+pub fn trim() {
+    // SAFETY: the lock is held, and only free slots are touched
+    locked(|s| {
+        for i in 0..SLABS {
+            if s.taken[i] == 1 {
+                unsafe { s.trim(i) };
+            }
+        }
+    });
+}
+
 /// At the start of a slab.
 struct Head {
     size: usize,
@@ -60,6 +73,8 @@ struct State {
     taken: [u16; SLABS],
     /// No free slab below this one.
     lowest: usize,
+    /// Which slabs begin a block of their own and have no head.
+    blocks: [u64; SLABS / 64],
 }
 
 const INNER: u16 = u16::MAX;
@@ -67,7 +82,7 @@ const INNER: u16 = u16::MAX;
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static HELD: AtomicUsize = AtomicUsize::new(0);
 static BUSY: AtomicBool = AtomicBool::new(false);
-static mut STATE: State = State { open: [null_mut(); SIZES], taken: [0; SLABS], lowest: 0 };
+static mut STATE: State = State { open: [null_mut(); SIZES], taken: [0; SLABS], lowest: 0, blocks: [0; SLABS / 64] };
 
 /// Runs `f` with the zone to itself. A lock of the standard library's could allocate.
 fn locked<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -130,6 +145,7 @@ impl State {
         let n = self.taken[first] as usize;
         self.taken[first..first + n].fill(0);
         self.lowest = self.lowest.min(first);
+        self.blocks[first / 64] &= !(1 << (first % 64));
         os::let_go(BASE.load(Relaxed) + first * SLAB, n * SLAB);
         HELD.fetch_sub(n, Relaxed);
     }
@@ -137,7 +153,9 @@ impl State {
     unsafe fn alloc(&mut self, size: usize) -> *mut u8 {
         if size > LARGEST {
             // A block of slabs starts with no head: `taken` tells it from slots by the address, which is the slab's own
-            return self.take(size.div_ceil(SLAB)).map_or(null_mut(), |i| (BASE.load(Relaxed) + i * SLAB) as *mut u8);
+            let Some(i) = self.take(size.div_ceil(SLAB)) else { return null_mut() };
+            self.blocks[i / 64] |= 1 << (i % 64);
+            return (BASE.load(Relaxed) + i * SLAB) as *mut u8;
         }
         let step = step(size);
         if self.open[step].is_null() {
@@ -185,6 +203,50 @@ impl State {
                 (*head.next).before = head;
             }
             self.open[step] = head;
+        }
+    }
+
+    /// The slots on pages that go are lost until the whole slab does, which costs addresses and no memory.
+    unsafe fn trim(&mut self, i: usize) {
+        let start = BASE.load(Relaxed) + i * SLAB;
+        if self.blocks[i / 64] >> (i % 64) & 1 == 1 {
+            return;
+        }
+        let head = &mut *(start as *mut Head);
+        let mut free = [0u64; SLAB / 16 / 64];
+        let mut at = head.free;
+        while !at.is_null() {
+            let slot = (at as usize - start - HEADER) / head.size;
+            free[slot / 64] |= 1 << (slot % 64);
+            at = (*at).0;
+        }
+        let is_free = |slot: usize| slot >= head.begun || free[slot / 64] >> (slot % 64) & 1 == 1;
+        let was_full = head.full();
+        // The first page has the head
+        let mut empty = 0u32;
+        for page in 1..SLAB / PAGE {
+            let (first, last) = ((page * PAGE - HEADER) / head.size, ((page + 1) * PAGE - 1 - HEADER) / head.size);
+            if (first..=last).all(is_free) {
+                empty |= 1 << page;
+            }
+        }
+        let gone = |slot: usize| {
+            let (from, to) = (HEADER + slot * head.size, HEADER + (slot + 1) * head.size - 1);
+            (from / PAGE..=to / PAGE).any(|page| empty >> page & 1 == 1)
+        };
+        head.free = null_mut();
+        for slot in (0..head.begun).rev().filter(|&slot| is_free(slot) && !gone(slot)) {
+            let at = (start + HEADER + slot * head.size) as *mut Slot;
+            at.write(Slot(head.free));
+            head.free = at;
+        }
+        // A slot not begun yet may lie on a page that stays and one that goes, so none of them is used either
+        head.begun = (SLAB - HEADER) / head.size;
+        for page in (1..SLAB / PAGE).filter(|page| empty >> page & 1 == 1) {
+            os::forget(start + page * PAGE, PAGE);
+        }
+        if head.full() && !was_full {
+            self.unlist(head);
         }
     }
 
@@ -271,6 +333,22 @@ mod os {
         true
     }
 
+    /// The memory goes, the addresses stay usable.
+    pub fn forget(at: usize, size: usize) {
+        #[cfg(target_os = "linux")]
+        if super::PAGE == 4096 && page_size() == super::PAGE {
+            let_go(at, size);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = (at, size);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn page_size() -> usize {
+        // SAFETY: a plain question
+        unsafe { libc::sysconf(libc::_SC_PAGESIZE) as usize }
+    }
+
     pub fn let_go(at: usize, size: usize) {
         // SAFETY: whole slabs of the zone nothing uses any more
         #[cfg(target_os = "linux")]
@@ -294,6 +372,10 @@ mod os {
     pub fn back(at: usize, size: usize) -> bool {
         // SAFETY: inside the reserved range
         !unsafe { VirtualAlloc(Some(at as *const _), size, MEM_COMMIT, PAGE_READWRITE) }.is_null()
+    }
+
+    pub fn forget(at: usize, size: usize) {
+        let_go(at, size);
     }
 
     pub fn let_go(at: usize, size: usize) {
@@ -386,6 +468,36 @@ mod tests {
                 });
             }
         });
+        assert_eq!(held(), before);
+    }
+
+    #[test]
+    fn trimming_leaves_what_lives_alone_and_the_rest_usable() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let before = held();
+        for size in [16, 48, 700, 3000, 8192] {
+            unsafe {
+                let all: Vec<*mut u8> = (0..3000).map(|i| {
+                    let at = with(|| Zoned.alloc(block(size)));
+                    at.write_bytes(i as u8, size);
+                    at
+                }).collect();
+                let kept = |i: usize| i.is_multiple_of(97);
+                (0..3000).filter(|&i| !kept(i)).for_each(|i| Zoned.dealloc(all[i], block(size)));
+                trim();
+                trim();
+                let more: Vec<*mut u8> = (0..3000).map(|_| {
+                    let at = with(|| Zoned.alloc(block(size)));
+                    at.write_bytes(0xee, size);
+                    at
+                }).collect();
+                for i in (0..3000).filter(|&i| kept(i)) {
+                    assert!((0..size).all(|k| *all[i].add(k) == i as u8), "{size}");
+                    Zoned.dealloc(all[i], block(size));
+                }
+                more.iter().for_each(|at| Zoned.dealloc(*at, block(size)));
+            }
+        }
         assert_eq!(held(), before);
     }
 
