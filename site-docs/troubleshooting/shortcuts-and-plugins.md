@@ -28,6 +28,10 @@ Its plugin is switched off. Click the settings button{{ <button_icon name="slide
 
 Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute**{{ <button_icon name="mic" /> }} while the mic is off.
 
+{% <upcoming version="5.5.0"> %}
+**Mute** is the exception: it mutes the live mic whichever camera is on screen.
+{% </upcoming> %}
+
 To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
 
 ## "Another app already uses this key" (Windows) {#key-taken}

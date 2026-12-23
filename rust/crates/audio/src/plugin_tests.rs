@@ -844,6 +844,16 @@ fn letting_go_of_a_held_key_puts_the_mic_back_after_the_panels_moved() {
 }
 
 #[test]
+fn the_mute_key_and_the_tray_work_while_the_panels_show_the_other_camera() {
+    let mut r = two_cams(backend());
+    let mut host = telescope_core::testing::FakeHost::new();
+    assert_eq!(r.running_urls().len(), 1, "the first camera's mic is live");
+    assert!(r.p.tray_actions()[0].visible);
+    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})).as_deref(), Some("Mute: muted"));
+    assert!(r.p.muted);
+}
+
+#[test]
 fn the_gain_key_steps_sets_and_resets_within_the_range() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();

@@ -1100,7 +1100,8 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Phone mic input"), self.inputs[i].1.clone()))
             }
             "microphone.mute" => {
-                if !self.here() {
+                // The live mic, whichever camera the panels show
+                if !self.enabled {
                     return None;
                 }
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
