@@ -73,13 +73,24 @@ class FakeStillTest(unittest.TestCase):
                               (dict(count=61), "bad_option"), (dict(bracket_ev="-1,0,1"), "unsupported")):
             self.assertEqual(self.take(**options)["code"], code, options)
 
-    def test_nothing_is_taken_without_a_running_camera_and_stopping_clears_the_photos(self):
+    def test_a_photo_keeps_the_computers_id_and_is_told_and_sent_the_moment_it_is_there(self):
+        self.phone.stills.PICTURE_S = 0.2
+        id = "0123456789abcdef"
+        self.assertEqual(self.take(id=id), {"ok": True, "id": id})
+        self.assertEqual(self.take(id=id), {"ok": True, "id": id}, "asked twice, taken once")
+        status = json.loads(self.ask("GET", f"/v1/still?id={id}")[1])
+        self.assertEqual(self.ask("GET", f"/v1/still/file?id={id}&n=0&wait=1")[0].status, 200)
+        later = json.loads(self.ask("GET", f"/v1/still?id={id}&rev={status['rev']}")[1])
+        self.assertEqual((status["taken"], later["taken"], later["state"]), (0, 1, "done"))
+        self.assertEqual(self.ask("GET", f"/v1/still/file?id={id}&n=1&wait=1")[0].status, 404)
+
+    def test_nothing_is_taken_without_a_running_camera_and_stopping_leaves_the_photos(self):
         started = self.take()
         self.phone.state["camera_off"] = True
         self.assertEqual(self.take()["code"], "camera_off")
         self.phone.state["camera_off"] = False
         self.ask("POST", "/v1/session", {"action": "stop"})
-        self.assertEqual(self.ask("GET", f"/v1/still?id={started['id']}")[0].status, 404)
+        self.assertEqual(json.loads(self.ask("GET", "/v1/still")[1]), {"photos": [{"id": started["id"]}]})
         self.phone.streaming = False
         self.assertEqual(self.take()["code"], "camera_off")
 

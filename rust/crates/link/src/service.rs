@@ -103,6 +103,11 @@ impl LinkService {
         telescope_core::forwards::remove_mine(Arc::new(Adb::ask));
     }
 
+    /// Keeps where the photos on their way belong in this folder, for the ones still on a phone when Telescope closes.
+    pub fn keep_photo_notes_in(&self, folder: &std::path::Path) {
+        self.stills.keep_notes_in(folder.join("photos-waiting.json"));
+    }
+
     pub fn with_desktop_version(self, version: &str) -> Self {
         crate::https::set_desktop_version(version);
         self

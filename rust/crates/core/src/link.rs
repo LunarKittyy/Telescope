@@ -610,8 +610,9 @@ pub trait PhoneStills: Send + Sync {
     /// What the current lens can take ({"formats", "size", "max_res", ...}), or None when it can't take photos.
     fn caps(&self, source_id: Option<&str>) -> Option<Value>;
     fn busy(&self, source_id: Option<&str>) -> bool;
-    /// Starts a photo with the /v1/still options into folder; false while one is being taken there. alive() turning
-    /// false (the stream stopped or restarted) ends it as interrupted. The callbacks come from its own thread.
+    /// Starts a photo with the /v1/still options into folder, after the ones asked for before it; false when it can't. alive() turning
+    /// false (the stream stopped or restarted) ends it as interrupted, with `kept` saying which photo the phone still has. The callbacks
+    /// come from its own thread.
     #[allow(clippy::too_many_arguments)]
     fn take(&self, source_id: Option<&str>, stream_base: &str, phone: &PairedPhone, options: &Value, folder: &str,
             on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
@@ -625,7 +626,13 @@ pub trait PhoneStills: Send + Sync {
         on_done(serde_json::json!({"ok": false, "files": [], "code": "hidden", "error": "No photo was taken while part of the picture is hidden."}));
         true
     }
-    /// At quit: every photo ends, and its phone is told to forget it.
+    /// Fetches the photos the phone still has from this computer, on its own thread and again every now and then while alive() says so.
+    /// `on_saved` gets the plugin that asked for each and what a late photo's progress says.
+    fn collect(&self, _source_id: Option<&str>, _stream_base: &str, _phone: &PairedPhone, _alive: Box<dyn Fn() -> bool + Send + Sync>,
+               _on_saved: Box<dyn Fn(&str, Value) + Send>) {}
+    /// A photo the phone still has isn't wanted.
+    fn let_go(&self, _stream_base: &str, _phone: &PairedPhone, _id: &str) {}
+    /// At quit: every photo ends, and what the phones still have is fetched the next time they stream.
     fn shutdown(&self);
 }
 
