@@ -167,8 +167,8 @@ impl Link for SceneLink {
     }
     fn usb_hello(&self, _serial: &str) -> Option<telescope_core::link::UsbHello> {
         self.aoa.map(|scene| telescope_core::link::UsbHello {
-            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32), outdated: false, accessory: true,
-            pairs_over_cable: scene != CableScene::OldApp, protocol: telescope_link::session_client::SESSION_PROTOCOL,
+            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32),
+            protocol: telescope_link::session_client::SESSION_PROTOCOL - i64::from(scene == CableScene::OldApp),
         })
     }
     fn ask_over_cable(&self, _serial: &str, _hello: &telescope_core::link::UsbHello, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
@@ -1515,7 +1515,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "takes_stats": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });

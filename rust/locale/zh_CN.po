@@ -4372,14 +4372,8 @@ msgstr "手机只接受 USB 连接"
 msgid "Phone app"
 msgstr "手机应用"
 
-msgid "Phone app is out of date"
-msgstr "手机应用版本过旧"
-
 msgid "Phone app needs an update"
 msgstr "手机应用需要更新"
-
-msgid "Phone app update required"
-msgstr "需要更新手机应用"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "手机应用已更新。请在手机上打开 Telescope。"
@@ -6729,9 +6723,6 @@ msgstr "Telescope 可以不经 adb 使用 USB 线。"
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope 找不到 adb。请关闭此窗口，然后点击卡片上的“获取 adb”。"
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要较新版本的手机应用）。当前使用各自最新的画面。"
-
 msgid "Telescope can't open that file."
 msgstr "Telescope 无法打开此文件。"
 
@@ -6752,6 +6743,9 @@ msgstr ""
 "Telescope 无法在 zip 压缩包内启动。\n"
 "\n"
 "右键点击 zip 文件，选择“全部解压缩”，然后从解压后的文件夹中打开 Telescope。"
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope 无法自动更新，因为存放此 AppImage 的文件夹不可写。"
@@ -7366,9 +7360,6 @@ msgstr "手机上已安装更新版本的 Telescope 应用。"
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "手机应用版本过旧，无法使用“动态”，在更新应用前将使用“自动”。"
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
@@ -8009,20 +8000,11 @@ msgstr "此手机无法为单张照片设置 {what}。"
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "此手机目前尚无法在 Telescope 中拍照。请更新手机上的应用。"
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "此手机不支持通过 Telescope 拍照。请更新手机上的应用。"
-
-msgid "This phone can't turn its camera off yet"
-msgstr "此手机尚无法单独关闭相机"
-
 msgid "This phone has no H.264 encoder."
 msgstr "此手机没有 H.264 编码器。"
 
 msgid "This phone has no motion sensor for the level."
 msgstr "此手机没有可供水平仪使用的运动传感器。"
-
-msgid "This phone's app is too old for low light"
-msgstr "此手机上的应用版本过旧，不支持暗光增强"
 
 msgid "This phone's camera can't take that photo."
 msgstr "此手机的相机无法拍摄此照片。"
@@ -8377,17 +8359,8 @@ msgstr "更新"
 msgid "Update Telescope on the phone to add it"
 msgstr "在手机上更新 Telescope 即可添加"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "请更新手机上的 Telescope 以在手机上显示讲稿。"
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "请更新手机上的 Telescope，以便在关闭相机的情况下仅串流麦克风。"
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "更新手机上的 Telescope，以便在串流时关闭相机。"
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "在手机上更新 Telescope 即可使用水平仪。"
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "更新并重启"
@@ -8399,15 +8372,8 @@ msgid "Update ready"
 msgstr "更新就绪"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "请更新 {phone} 上的 Telescope 应用以进行连接"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "请更新 {phone} 上的 Telescope 应用，才能通过网络配对。"
-
-msgid "Update the phone app"
-msgstr "请更新手机应用"
 
 msgid "Update this app"
 msgstr "更新此应用"
@@ -11529,6 +11495,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "将诊断信息粘贴到报告中。"
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "手机应用版本过旧"
+
+#~ msgid "Phone app update required"
+#~ msgstr "需要更新手机应用"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "手机已连接。请在手机的提示中允许 USB 调试。"
 
@@ -12063,6 +12035,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope 可以从 Google 下载它（约 {size}）并保存在你的用户目录下。它是 Google 的软件，因此适用其 Android SDK 许可协议：<a href=\"{url}\">在此阅读</a>。<br><br>不使用它也能通过 Wi-Fi 正常工作。"
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要较新版本的手机应用）。当前使用各自最新的画面。"
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope 无法打开那个画面。"
 
@@ -12273,6 +12248,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "手机应用必须与之匹配。较新的手机应用可能无法连接到 {version}。Android 不允许覆盖安装旧版应用。请卸载手机上的 Telescope，从 {version} 发布页面安装 Telescope.apk 并重新配对。"
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "手机应用版本过旧，无法使用“动态”，在更新应用前将使用“自动”。"
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12436,8 +12414,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "需要 adb。请安装 Android 平台工具；在 Windows 上，也可以在“添加来源”中获取 adb。"
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "此手机不支持通过 Telescope 拍照。请更新手机上的应用。"
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "此手机尚无法单独关闭相机"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "此手机的应用版本过低，不支持“动态”，更新前将使用“自动”。"
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "此手机上的应用版本过旧，不支持暗光增强"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "此手机保存的相机、输出、变换、构图与背景设置"
@@ -12490,8 +12477,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "向上拖动将色相偏向相邻的下一个颜色，向下拖动偏向前一个。"
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "请更新手机上的 Telescope 以在手机上显示讲稿。"
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "更新手机上的 Telescope 即可在手机上显示提词。"
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "请更新手机上的 Telescope，以便在关闭相机的情况下仅串流麦克风。"
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "更新手机上的 Telescope，以便在串流时关闭相机。"
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "在手机上更新 Telescope 即可使用水平仪。"
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "请更新 {phone} 上的 Telescope 应用以进行连接"
+
+#~ msgid "Update the phone app"
+#~ msgstr "请更新手机应用"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "就地更新此解压文件夹，而不是为你的当前用户安装 Telescope。"

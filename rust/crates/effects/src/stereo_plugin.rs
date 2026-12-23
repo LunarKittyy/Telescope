@@ -985,7 +985,7 @@ impl StereoPlugin {
             Some((SyncStatus::NotSynced, _)) => (
                 tr("Not synced"),
                 "status_warn",
-                tr("Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."),
+                tr("Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."),
             ),
         }
     }

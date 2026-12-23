@@ -104,7 +104,7 @@ pub fn run(link: &dyn Link, job: &Job, post: &dyn Fn(News)) {
     if hello.protocol > SESSION_PROTOCOL {
         return post(News::Blocked(Blocked::OldDesktop));
     }
-    if !hello.pairs_over_cable || hello.protocol < SESSION_PROTOCOL {
+    if hello.protocol < SESSION_PROTOCOL {
         return post(News::Blocked(Blocked::OldApp));
     }
     if !hello.pairable {
@@ -424,7 +424,7 @@ impl Flow {
             Stage::Pairing(flow) => {
                 let view = flow.view();
                 let status = match &flow.step {
-                    net_pair::Step::Refused(PairRefused::LocalOnly | PairRefused::Outdated) =>
+                    net_pair::Step::Refused(PairRefused::LocalOnly | PairRefused::Outdated | PairRefused::Newer) =>
                         tr("Telescope on {phone} is too old for this. Update it on the phone and try again.").field("phone", &name),
                     _ => view.status,
                 };

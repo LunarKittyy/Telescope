@@ -50,38 +50,18 @@ class PairingTest {
     }
 
     @Test
-    fun `pairs on pairing_port when the offer has one, else on port`() {
-        val raw = payload(port = "8765").dropLast(1) + ""","pairing_port":7479}"""
-        assertEquals(8765, ok(raw).port)
-        assertEquals(7479, ok(raw).connectPort)
-        // An older desktop's offer
-        assertEquals(8765, ok(payload(port = "8765")).connectPort)
-    }
-
-    @Test
     fun `a removed computer's own offer over the cable is ignored and one somebody asked for isn't`() {
         val cable = """{"ip":"127.0.0.1","interface":"USB (adb)","kind":"other"}"""
         val lan = """{"ip":"192.168.1.42","interface":"Wi-Fi","kind":"lan"}"""
-        fun offer(candidates: String, automatic: Boolean? = null) =
-            payload(candidates = "[$candidates]").dropLast(1) + (automatic?.let { ""","automatic":$it""" } ?: "") + "}"
+        fun offer(candidates: String, automatic: Boolean, version: Int = PAIRING_PROTOCOL_VERSION) =
+            payload(candidates = "[$candidates]", version = version).dropLast(1) + ""","automatic":$automatic}"""
         val removed = setOf("pc-1")
-        assertTrue(ignoresOffer(offer(cable), removed))  // a desktop from before the field
         assertTrue(ignoresOffer(offer(cable, automatic = true), removed))
         assertFalse(ignoresOffer(offer(cable, automatic = false), removed))  // picked on a desktop with no network
-        assertFalse(ignoresOffer(offer("$cable,$lan"), removed))
-        assertFalse(ignoresOffer(offer(cable), setOf("pc-2")))
-        assertFalse(ignoresOffer(offer(cable), emptySet()))
-    }
-
-    @Test
-    fun `an offer without pairing_port is from an older computer`() {
-        assertTrue(ok(payload(port = "8765")).fromOlderComputer)
-        assertFalse(ok(payload(port = "8765").dropLast(1) + ""","pairing_port":7479}""").fromOlderComputer)
-    }
-
-    @Test
-    fun `rejects a pairing_port that is not a port`() {
-        assertEquals(PairingParse.Invalid, parsePairingOffer(payload().dropLast(1) + ""","pairing_port":0}"""))
+        assertFalse(ignoresOffer(offer("$cable,$lan", automatic = false), removed))
+        assertFalse(ignoresOffer(offer(cable, automatic = true), setOf("pc-2")))
+        assertFalse(ignoresOffer(offer(cable, automatic = true), emptySet()))
+        assertTrue(ignoresOffer(offer(cable, automatic = false, version = 4), emptySet()))  // the main screen's card says it once
     }
 
     @Test
@@ -320,8 +300,8 @@ class PairingTest {
     }
 
     @Test
-    fun `a v2 code from an older desktop asks for an update rather than failing oddly`() {
-        assertEquals(PairingParse.UnsupportedVersion, parsePairingOffer(payload(version = 2)))
+    fun `a code from a released 5_x desktop asks for an update rather than failing oddly`() {
+        assertEquals(PairingParse.UnsupportedVersion, parsePairingOffer(payload(version = 4).dropLast(1) + ""","pairing_port":7479}"""))
     }
 
     @Test

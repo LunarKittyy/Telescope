@@ -4381,14 +4381,8 @@ msgstr "Il telefono accetta solo USB"
 msgid "Phone app"
 msgstr "App del telefono"
 
-msgid "Phone app is out of date"
-msgstr "L'app del telefono non è aggiornata"
-
 msgid "Phone app needs an update"
 msgstr "L'app del telefono va aggiornata"
-
-msgid "Phone app update required"
-msgstr "Aggiornamento dell'app del telefono richiesto"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "L'app del telefono è aggiornata. Apri Telescope sul telefono."
@@ -6745,9 +6739,6 @@ msgstr "Telescope può usare il cavo USB senza adb."
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope non trova adb. Chiudi questa finestra e usa Scarica adb dalla scheda."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope non può sincronizzare le immagini in base al momento di acquisizione (entrambi i telefoni necessitano della versione più recente dell'app). Viene usata la più recente di ciascuno."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope non riesce ad aprire quel file."
 
@@ -6768,6 +6759,9 @@ msgstr ""
 "Telescope non può essere avviato dall'archivio zip.\n"
 "\n"
 "Fai clic con il tasto destro sul file zip, scegli Estrai tutto e apri Telescope dalla cartella estratta."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope non può aggiornarsi perché la cartella che contiene questo AppImage non è scrivibile."
@@ -7383,9 +7377,6 @@ msgstr "Sul telefono è già presente un'app Telescope più recente."
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "L'app del telefono è troppo vecchia per Dinamico e usa Automatico finché l'app non viene aggiornata."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "L'app del telefono che trasmette la fotocamera a questo computer"
@@ -8027,20 +8018,11 @@ msgstr "Questo telefono non può impostare {what} per una foto."
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "Questo telefono non può ancora scattare foto da Telescope. Aggiorna l'app sul telefono."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "Questo telefono non può scattare foto da Telescope. Aggiorna l'app sul telefono."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "Questo telefono non può ancora disattivare la fotocamera"
-
 msgid "This phone has no H.264 encoder."
 msgstr "Questo telefono non ha un codificatore H.264."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "Questo telefono non ha un sensore di movimento per il livello."
-
-msgid "This phone's app is too old for low light"
-msgstr "L'app di questo telefono è troppo vecchia per la modalità poca luce"
 
 msgid "This phone's camera can't take that photo."
 msgstr "La fotocamera di questo telefono non può scattare questa foto."
@@ -8395,17 +8377,8 @@ msgstr "Aggiorna"
 msgid "Update Telescope on the phone to add it"
 msgstr "Aggiorna Telescope sul telefono per aggiungerlo"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "Aggiorna Telescope sul telefono per mostrare il copione."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "Aggiorna Telescope sul telefono per trasmettere il microfono con la fotocamera disattivata."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "Aggiorna Telescope sul telefono per disattivare la fotocamera durante lo streaming."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "Aggiorna Telescope sul telefono per usare il livello."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "Aggiorna e riavvia"
@@ -8417,15 +8390,8 @@ msgid "Update ready"
 msgstr "Aggiornamento pronto"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "Aggiorna l'app Telescope su {phone} per connetterti"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "Aggiorna l'app Telescope su {phone} per accoppiarla via rete."
-
-msgid "Update the phone app"
-msgstr "Aggiorna l'app del telefono"
 
 msgid "Update this app"
 msgstr "Aggiorna questa app"
@@ -11556,6 +11522,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "Incolla la diagnostica nella segnalazione."
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "L'app del telefono non è aggiornata"
+
+#~ msgid "Phone app update required"
+#~ msgstr "Aggiornamento dell'app del telefono richiesto"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "Telefono collegato. Consenti il debug USB nella richiesta sul telefono."
 
@@ -12090,6 +12062,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope può scaricarlo da Google (circa {size}) e conservarlo per il tuo utente. Trattandosi di software Google, si applica la relativa Licenza per l'SDK Android: <a href=\"{url}\">leggila qui</a>.<br><br>Il Wi-Fi funziona anche senza."
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope non può sincronizzare le immagini in base al momento di acquisizione (entrambi i telefoni necessitano della versione più recente dell'app). Viene usata la più recente di ciascuno."
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope non riesce ad aprire quell'immagine."
 
@@ -12301,6 +12276,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "L'app del telefono deve essere compatibile. Un'app del telefono più recente potrebbe non connettersi a {version}. Android non installa una versione precedente sopra una più recente. Disinstalla Telescope sul telefono, installa Telescope.apk dalla release {version} e ripeti l'associazione."
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "L'app del telefono è troppo vecchia per Dinamico e usa Automatico finché l'app non viene aggiornata."
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12464,8 +12442,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "Serve adb. Installa gli strumenti di piattaforma Android oppure, su Windows, scarica adb da Aggiungi sorgente."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "Questo telefono non può scattare foto da Telescope. Aggiorna l'app sul telefono."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "Questo telefono non può ancora disattivare la fotocamera"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "L'app di questo telefono è troppo vecchia per Dinamico e userà Automatico finché non viene aggiornata."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "L'app di questo telefono è troppo vecchia per la modalità poca luce"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Le impostazioni salvate di fotocamera, uscita, trasformazione, inquadratura e sfondo di questo telefono"
@@ -12518,8 +12505,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "Su ruota la tinta verso quella successiva, giù verso quella precedente."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "Aggiorna Telescope sul telefono per mostrare il copione."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "Aggiorna Telescope sul telefono per mostrare le note."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "Aggiorna Telescope sul telefono per trasmettere il microfono con la fotocamera disattivata."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "Aggiorna Telescope sul telefono per disattivare la fotocamera durante lo streaming."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "Aggiorna Telescope sul telefono per usare il livello."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "Aggiorna l'app Telescope su {phone} per connetterti"
+
+#~ msgid "Update the phone app"
+#~ msgstr "Aggiorna l'app del telefono"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "Aggiorna direttamente questa cartella estratta invece di installare Telescope per il tuo utente."

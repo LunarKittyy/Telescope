@@ -22,8 +22,6 @@ use telescope_core::turns::{Turn, Turns};
 mod notes;
 use notes::{Note, Notes};
 
-/// The /v1/still this desktop speaks; a phone sends stills: 1 in /v1/state when it takes it.
-pub const STILLS_VERSION: i64 = 1;
 const CHUNK: usize = 1 << 20;
 /// The most one photo file may be, whatever the phone says it is.
 const MAX_FILE_BYTES: u64 = 1 << 30;
@@ -34,6 +32,8 @@ const MAX_PHOTO_BYTES: u64 = 32 << 30;
 const MAX_REPLY: usize = 1 << 20;
 /// The most pictures one request may be said to take: the card lists every count up to it, so a nonsense number from a phone can't be taken at its word.
 const MAX_BURST: i64 = 1000;
+/// The most EV a bracket's photo may be from the middle.
+const EV_MAX: i64 = 12;
 /// How often a download's watcher looks at the clock, the stop flag and whether the stream is still the same.
 const WATCH_EVERY: Duration = Duration::from_millis(25);
 
@@ -81,7 +81,6 @@ pub fn reason_text(code: &str, english: &str) -> String {
         "save" => "Telescope couldn't save the photo.",
         "too_much" => n_("The phone sent too much for one photo. The files that came first are saved."),
         "hidden" => "No photo was taken while part of the picture is hidden.",
-        "no_photos" => "This phone can't take photos from Telescope. Update the app on the phone.",
         _ if english.is_empty() => "The phone couldn't take the photo.",
         _ => return english.to_string(),
     };
@@ -124,17 +123,15 @@ pub struct StillCaps {
     pub hot_pixel_hq: bool,
     pub distortion: bool,
     pub burst_max: i64,
-    /// The fastest shutter, in nanoseconds; 0 when the phone doesn't say (older phones).
+    /// The fastest shutter, in nanoseconds; 0 = no manual exposure.
     pub exposure_min_ns: i64,
-    /// The most photos in an exposure bracket and the most EV a photo may be from the middle: what the phone says, else what older phones take.
+    /// The most photos in an exposure bracket and the most EV a photo may be from the middle.
     pub bracket_max: i64,
     pub ev_max: i64,
     /// The most steps of a focus bracket.
     pub focus_steps_max: i64,
     /// The nearest the lens focuses, in diopters (the lens's minFocusDistance); 0 without manual focus.
     pub focus_near_max: f64,
-    /// One focus distance for a photo (`focus_diopters`); false on an older phone.
-    pub focus_distance: bool,
     /// The ISO the lens takes, from the current camera entry; 0 when it didn't say.
     pub iso_min: i64,
     pub iso_max: i64,
@@ -154,9 +151,6 @@ impl StillCaps {
     /// The current lens's, or None when the phone or this lens can't take photos (or hasn't said yet).
     pub fn from_state(state: Option<&Value>) -> Option<StillCaps> {
         let state = state?.as_object()?;
-        if py_int(state.get("stills"))? < STILLS_VERSION {
-            return None;
-        }
         let current = state.get("cameras").and_then(Value::as_array).into_iter().flatten()
             .filter_map(Value::as_object).find(|c| c.get("current").is_some_and(truthy))?;
         let raw = current.get("stills")?.as_object()?;
@@ -171,18 +165,15 @@ impl StillCaps {
         }
         let extension_sizes = raw.get("extensionSizes").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(m, v)| Some((m.clone(), size(v.as_object()?, "width", "height")?))).collect();
-        // A phone that says how many photos a bracket may have also takes the wider spread of EV that goes with them
-        let wide = raw.contains_key("bracketMax");
         let near = current.get("minFocusDistance").and_then(Value::as_f64).filter(|d| d.is_finite() && *d > 0.0);
         let iso = |key: &str| py_int(current.get(key)).map_or(0, |n| n.max(0));
         Some(StillCaps {
             iso_min: iso("isoMin"), iso_max: iso("isoMax"),
             exposure_min_ns: number("exposureMinNs"),
-            bracket_max: if wide { number("bracketMax").clamp(2, 100) } else { 9 },
-            ev_max: if wide { 12 } else { 6 },
-            focus_steps_max: if raw.contains_key("focusStepsMax") { number("focusStepsMax").clamp(2, 100) } else { 30 },
-            focus_near_max: if flag("focusBracketing") || flag("focusDistance") { near.unwrap_or(0.0) } else { 0.0 },
-            focus_distance: flag("focusDistance") && near.is_some(),
+            bracket_max: number("bracketMax").clamp(2, 100),
+            ev_max: EV_MAX,
+            focus_steps_max: number("focusStepsMax").clamp(2, 100),
+            focus_near_max: if flag("focusBracketing") { near.unwrap_or(0.0) } else { 0.0 },
             formats, size: size(raw, "width", "height"), max_res: size(raw, "maxResWidth", "maxResHeight"),
             max_res_raw: flag("maxResRaw"), extensions: words("extensions"), extension_sizes,
             exposure_max_ns: number("exposureMaxNs"), bracketing: flag("bracketing"), focus_bracketing: flag("focusBracketing"),
@@ -934,7 +925,6 @@ impl<'a> Photo<'a> {
                 let code = refused.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
                 return not_taken(&code, &refused.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default());
             }
-            Err(Failure::Http(404)) => return not_taken("no_photos", ""),
             Err(e @ Failure::Http(..)) => return not_taken("failed", &e.text()),
             // The request may have got there without its answer coming back: the phone knows
             Err(e) => {
@@ -1430,34 +1420,23 @@ mod tests {
         json!({"formats": ["jpeg", "heic", "ultrahdr", "raw"], "width": 4080, "height": 3072, "maxResWidth": 8160,
                "maxResHeight": 6144, "maxResRaw": true, "extensions": ["night", "hdr"], "exposureMaxNs": 30_000_000_000i64,
                "bracketing": true, "focusBracketing": true, "noiseReductionHq": true, "sharpeningHq": true,
-               "hotPixelHq": true, "distortionCorrection": true, "burstMax": 60})
+               "hotPixelHq": true, "distortionCorrection": true, "burstMax": 60, "bracketMax": 15, "focusStepsMax": 100, "exposureMinNs": 125_000})
     }
 
-    fn state_with(stills: Value, version: Option<i64>, current: bool) -> Value {
-        let mut state = json!({"cameras": [{"id": "0", "current": !current}, {"id": "2", "current": current, "stills": stills}]});
-        if let Some(v) = version {
-            state["stills"] = json!(v);
-        }
-        state
+    fn state_with(stills: Value, current: bool) -> Value {
+        json!({"cameras": [{"id": "0", "current": !current}, {"id": "2", "current": current, "stills": stills}]})
     }
 
     fn caps(stills: Value) -> Option<StillCaps> {
-        StillCaps::from_state(Some(&state_with(stills, Some(1), true)))
+        StillCaps::from_state(Some(&state_with(stills, true)))
     }
 
     #[test]
-    fn a_phone_that_says_its_limits_gets_them_and_an_older_one_keeps_the_old_ones() {
-        let old = caps(full()).unwrap();
-        assert_eq!((old.bracket_max, old.ev_max, old.focus_steps_max, old.exposure_min_ns, old.focus_near_max), (9, 6, 30, 0, 0.0));
-        let mut newer = full();
-        newer["bracketMax"] = json!(15);
-        newer["focusStepsMax"] = json!(100);
-        newer["exposureMinNs"] = json!(125_000);
-        let mut state = state_with(newer, Some(1), true);
+    fn the_lens_says_its_limits_and_one_that_makes_no_sense_is_fitted() {
+        let mut state = state_with(full(), true);
         state["cameras"][1]["minFocusDistance"] = json!(10.0);
         let c = StillCaps::from_state(Some(&state)).unwrap();
         assert_eq!((c.bracket_max, c.ev_max, c.focus_steps_max, c.exposure_min_ns, c.focus_near_max), (15, 12, 100, 125_000, 10.0));
-        // a limit that makes no sense is fitted
         let mut odd = full();
         odd["bracketMax"] = json!(1000);
         odd["focusStepsMax"] = json!(0);
@@ -1466,20 +1445,8 @@ mod tests {
     }
 
     #[test]
-    fn one_focus_for_a_photo_needs_the_phone_to_say_so() {
-        let mut state = state_with(full(), Some(1), true);
-        state["cameras"][1]["minFocusDistance"] = json!(10.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "an older phone");
-        state["cameras"][1]["stills"]["focusDistance"] = json!(true);
-        let c = StillCaps::from_state(Some(&state)).unwrap();
-        assert!(c.focus_distance && c.focus_near_max == 10.0);
-        state["cameras"][1]["minFocusDistance"] = json!(0.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "a fixed-focus lens");
-    }
-
-    #[test]
     fn the_lens_says_its_iso_range() {
-        let mut state = state_with(full(), Some(1), true);
+        let mut state = state_with(full(), true);
         state["cameras"][1]["isoMin"] = json!(50);
         state["cameras"][1]["isoMax"] = json!(3200);
         let c = StillCaps::from_state(Some(&state)).unwrap();
@@ -1497,22 +1464,18 @@ mod tests {
     }
 
     #[test]
-    fn a_makers_mode_says_its_own_size_and_an_older_phone_falls_back_to_the_plain_one() {
+    fn a_makers_mode_says_its_own_size_or_comes_out_at_the_plain_one() {
         let mut stills = full();
         stills["extensionSizes"] = json!({"night": {"width": 3840, "height": 2160}, "hdr": {"width": "x"}, "bokeh": 5});
         let c = caps(stills).unwrap();
         assert_eq!((c.size_for("night"), c.size_for("hdr")), (Some((3840, 2160)), Some((4080, 3072))));
         assert_eq!((c.size_for("normal"), c.size_for("max_res")), (Some((4080, 3072)), Some((8160, 6144))));
-        let older = caps(full()).unwrap();
-        assert!(older.extension_sizes.is_empty() && older.size_for("night") == Some((4080, 3072)));
     }
 
     #[test]
-    fn an_older_phone_or_a_lens_without_photos_takes_none() {
-        assert!(StillCaps::from_state(Some(&state_with(full(), None, true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(full(), Some(0), true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(Value::Null, Some(1), true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(full(), Some(1), false))).is_none());
+    fn a_lens_without_photos_takes_none() {
+        assert!(StillCaps::from_state(Some(&state_with(Value::Null, true))).is_none());
+        assert!(StillCaps::from_state(Some(&state_with(full(), false))).is_none());
         assert!(StillCaps::from_state(Some(&json!({}))).is_none() && StillCaps::from_state(None).is_none());
     }
 
@@ -1630,7 +1593,6 @@ mod tests {
         polls: i64,
         start: Option<Value>,
         fail: Option<String>,
-        missing: bool,
         unreachable: bool,
         dropped: bool,
         early: bool,
@@ -1645,7 +1607,7 @@ mod tests {
     impl Default for Phone {
         fn default() -> Self {
             Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(100)), ("IMG_2.dng".into(), b"dng!".repeat(5000))], lens_ratio: None, polls: 2,
-                    start: None, fail: None, missing: false, unreachable: false, dropped: false, early: false, listed: false, deaf: false, unheard: 0,
+                    start: None, fail: None, unreachable: false, dropped: false, early: false, listed: false, deaf: false, unheard: 0,
                     posts: Vec::new(), forgotten: Vec::new() }
         }
     }
@@ -1656,9 +1618,6 @@ mod tests {
         assert_eq!(req.auth.as_deref(), Some("Bearer token"));
         if req.method == "POST" {
             let body: Value = serde_json::from_slice(&req.body).unwrap();
-            if p.missing {
-                return json(404, json!({"error": "Not Found"}));
-            }
             if body["action"] == "forget" {
                 assert!(p.posts.iter().any(|post| post["id"] == body["id"]));
                 if p.deaf {
@@ -1943,12 +1902,6 @@ mod tests {
     }
 
     #[test]
-    fn an_older_phone_without_photos() {
-        let (r, _, _) = take(Phone { missing: true, ..Phone::default() }, &telescope_core::testing::scratch_dir("stills-old"));
-        assert_eq!(r.code, "no_photos");
-    }
-
-    #[test]
     fn presses_while_a_photo_is_being_taken_each_get_theirs() {
         let dir = telescope_core::testing::scratch_dir("stills-line");
         let stills = Stills::new();
@@ -2056,7 +2009,7 @@ mod tests {
         let ((tx, rx), (seen, looked)) = (mpsc::channel(), mpsc::channel());
         let seen = Mutex::new(seen);
         assert!(stills.take_unless_hidden(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), Map::new(), photos.clone(),
-                                          Box::new(move |r| tx.send(r).unwrap()), Some(Box::new(move |_| drop(seen.lock().unwrap().send(())))), None, Some(hidden.clone())));
+                                          Box::new(move |r| tx.send(r).unwrap()), Some(Box::new(move |_| { let _ = seen.lock().unwrap().send(()); })), None, Some(hidden.clone())));
         looked.recv_timeout(Duration::from_secs(10)).unwrap();
         hidden.store(true, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(200));
@@ -2079,9 +2032,14 @@ mod tests {
         let on = Arc::new(AtomicBool::new(true));
         let (stop, alive) = (on.clone(), on.clone());
         let (theirs, to, there) = (stills.clone(), base.clone(), state.clone());
+        let (tx, rx) = mpsc::channel();
         assert!(stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), photos.clone(),
-                            Box::new(move |r| cancel(&theirs, &to, &r.kept.unwrap(), &there)),
+                            Box::new(move |r| {
+                                cancel(&theirs, &to, &r.kept.unwrap(), &there);
+                                tx.send(()).unwrap();
+                            }),
                             Some(Box::new(move |_| stop.store(false, Ordering::SeqCst))), Some(Box::new(move || alive.load(Ordering::SeqCst)))));
+        rx.recv_timeout(Duration::from_secs(20)).unwrap();
         settled(&stills);
         (server, state, notes, photos)
     }
@@ -2596,11 +2554,11 @@ mod tests {
     #[test]
     fn a_lens_switch_moves_what_caps_describes() {
         let stills = Stills::new();
-        stills.note_state(Some("p"), &state_with(full(), Some(1), false));
+        stills.note_state(Some("p"), &state_with(full(), false));
         assert!(stills.caps(Some("p")).is_none());
         stills.note_lens(Some("p"), &json!({"id": "2"}));
         assert_eq!(stills.caps(Some("p")).unwrap().burst_max, 60);
-        stills.note_state(Some("p"), &json!({"stills": 1}));
+        stills.note_state(Some("p"), &json!({"battery": 50}));
         assert!(stills.caps(Some("p")).is_some());
     }
 }

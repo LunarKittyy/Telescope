@@ -234,7 +234,6 @@
     <string name="preview_set_focus">Fokus am Computer eingestellt</string>
     <string name="preview_set_zoom">Zoom am Computer eingestellt</string>
     <string name="preview_set_lens">Objektiv am Computer gewechselt</string>
-    <string name="preview_update_computer">Aktualisiere Telescope auf dem Computer</string>
     <string name="preview_settings">Vorschau-Einstellungen</string>
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Beim Fokussieren vergrößern</string>

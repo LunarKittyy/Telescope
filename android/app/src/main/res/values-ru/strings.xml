@@ -238,7 +238,6 @@
     <string name="preview_set_focus">Фокус задан на компьютере</string>
     <string name="preview_set_zoom">Зум задан на компьютере</string>
     <string name="preview_set_lens">Объектив изменен на компьютере</string>
-    <string name="preview_update_computer">Обнови Telescope на компьютере</string>
     <string name="preview_settings">Настройки предпросмотра</string>
     <string name="preview_peaking">Подсветка резкости</string>
     <string name="preview_magnify">Увеличивать при фокусировке</string>

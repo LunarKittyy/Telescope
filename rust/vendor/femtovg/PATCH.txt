@@ -1,4 +1,4 @@
-femtovg 0.27.0 from crates.io with two changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
+femtovg 0.27.0 from crates.io with four changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
 pipelines a flush didn't use until it holds more than 128, instead of dropping them after every flush.
 
 Why: a Slint frame flushes several times, and each flush dropped the pipelines the other flushes used, so every frame compiled
@@ -14,3 +14,14 @@ Why: femtovg blends edge coverage in sRGB, so a half covered pixel of a light or
 outlines land on whole pixels at full colour, so rounded corners and diagonals looked thinner and dimmer. Coverage of exactly 0 and 1 is returned as it is, so pixel-aligned edges and fill
 interiors are identical, and opacity, gradients, images and glyph masks are not touched. Colours below luma 0.08 (dark text and fills) are not raised, because dark on light already blends heavy.
 The constants were tuned on the OLED look until a card's rounded corner carried as much light as the same length of straight edge (0.85 before, 1.00 after).
+
+Third change, in src/renderer/wgpu.rs (search for one_pass_per_target): what is drawn to one target is gathered into one render pass, and a pass begins with its first draw instead of with the
+switch of target.
+
+Why: Slint draws a cached layer again in the middle of drawing the window, which switches to the layer and back. Each switch was a render pass, and a pass costs as much as many draws. What is drawn to a
+target only moves later, to where that target is next drawn to, and only when nothing in between reads or writes an image either side needs. A flush with a filter keeps its order around it.
+
+Fourth change, in src/renderer/wgpu.rs (search for BindGroupCache): bind groups are kept per pair of images instead of made for every change of image. An image that goes, or a new uniform buffer, drops them.
+
+Measured with both (window thread, processor time per picture, 1382x948 window, no limits): folding a card 3.5 -> 2.9 ms, resizing the window 17.1 -> 13.0 ms, a switch 2.1 -> 1.7 ms. Seventeen pictures of the
+window and Settings were the same to the pixel. To check after an update: tools or scenes drawn on a graphics card before and after, compared pixel by pixel (the offscreen tests draw in software and don't use this).

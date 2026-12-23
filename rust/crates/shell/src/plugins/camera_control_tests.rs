@@ -140,20 +140,6 @@ fn derive_camera_control_view_maps_nr_and_edge_mode_indices() {
 }
 
 #[test]
-fn kelvin_gains_are_symmetric_and_tint_is_clamped() {
-    let neutral = kelvin_to_rggb(5500.0, 0.0);
-    let cool = kelvin_to_rggb(2000.0, 0.0);
-    let warm = kelvin_to_rggb(10000.0, 0.0);
-    let magenta = kelvin_to_rggb(5500.0, 10_000.0);
-    let green = kelvin_to_rggb(5500.0, -10_000.0);
-    assert_eq!(neutral, (2.0, 1.0, 1.0, 2.0));
-    assert!(cool.0 < neutral.0 && cool.3 > neutral.3);
-    assert!(warm.0 > neutral.0 && warm.3 < neutral.3);
-    assert_eq!((magenta.1, magenta.2), (0.5, 0.5));
-    assert_eq!((green.1, green.2), (2.5, 2.5));
-}
-
-#[test]
 fn diopters_label() {
     // The phone's own focus number, since few phones get metres right
     for (d, expected) in [(0.0, "∞"), (0.004, "∞"), (0.5, "0.50"), (2.0, "2.00")] {
@@ -542,7 +528,7 @@ fn a_lens_that_can_only_meter_takes_a_meter_point_and_tap_a_point_stays_off() {
     r.clear();
     r.event(Event::FocusPoint { x: 0.25, y: 0.75 });
     assert!(r.sent().is_empty()); // Tap a point works as before: not on this lens
-    r.state(point_state("continuous", false, false)); // an older phone doesn't say
+    r.state(point_state("continuous", false, false));
     r.event(Event::MeterPoint { x: 0.5, y: 0.5 });
     assert!(r.sent().is_empty() && r.meter_available().last() == Some(&false));
     r.state(point_state("continuous", false, true));
@@ -600,39 +586,21 @@ fn manual_focus_at_infinity_loads_from_a_preset() {
 }
 
 #[test]
-fn low_light_shows_only_once_the_phone_says_it_takes_it() {
+fn low_light_waits_for_a_phone_and_then_follows_it() {
     let mut r = Rig::new();
-    let state = json!({"cameras": [{"id": "0", "label": "Main", "current": true}], "auto": true});
-    let with = |extra: Value| {
-        let mut s = state.clone();
-        s.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-        s
-    };
-    r.state(state.clone());
     let tile = |r: &Rig| (r.props()["low-light"]["enabled"].clone(), r.props()["low-light"]["tip"].as_str().unwrap().to_string());
-    assert_eq!(tile(&r).0, false); // an older phone app, or not streaming yet: greyed out, with why
-    assert!(!tile(&r).1.is_empty());
-    r.state(with(json!({"low_light_toggle": true})));
+    assert!(tile(&r).0 == false && !tile(&r).1.is_empty(), "greyed out, with why");
+    r.streaming();
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})), None);
+    r.state(one_lens_state(true));
+    r.clear();
     assert_eq!(tile(&r).0, true);
-    assert!(!r.cam.low_light.checked);
-    r.streaming();
-    r.clear();
-    r.state(with(json!({"low_light_toggle": true, "low_light": true})));
-    assert!(r.cam.low_light.checked);
-    assert!(r.sent().is_empty()); // following the phone isn't a new request
+    r.state(with(one_lens_state(true), json!({"low_light": true})));
+    assert!(r.cam.low_light.checked && r.sent().is_empty(), "following the phone isn't a new request");
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})).as_deref(), Some("Low light: off"));
+    assert_eq!(r.sent(), [json!({"action": "low_light", "value": "0"})]);
     r.cam.on_stream_stop(&mut r.host);
-    assert_eq!(tile(&r).0, false); // until the next phone says it takes it
-}
-
-#[test]
-fn low_light_shortcut_toggles_only_on_a_phone_that_takes_it() {
-    let mut r = Rig::new();
-    r.streaming();
-    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})), None); // hidden: an older phone app doesn't know it
-    r.state(json!({"cameras": [{"id": "0", "label": "Main", "current": true}], "auto": true, "low_light_toggle": true}));
-    r.clear();
-    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})).as_deref(), Some("Low light: on"));
-    assert_eq!(r.sent(), [json!({"action": "low_light", "value": "1"})]);
+    assert_eq!(tile(&r).0, false);
 }
 
 #[test]
@@ -1964,33 +1932,7 @@ fn reset_leaves_the_saved_lens_alone_when_the_phone_is_on_another() {
     assert!(!r.sent().iter().any(|b| b["action"] == "camera"), "and the phone isn't switched back");
 }
 
-// ── A phone from before the 5.3 controls ──
-/// What a 5.2.1 phone's state looks like: no `revs`, no `wb_mode`.
-fn old_phone_state() -> Value {
-    json!({"cameras": phone_cam(), "auto": true, "ois": true, "nr_mode": 1})
-}
-
-#[test]
-fn an_older_phone_gets_iso_shutter_and_wb_gains_for_manual() {
-    let mut r = Rig::new();
-    r.start();
-    r.state(old_phone_state());
-    r.clear();
-    r.ui("exposure-picked", vec![json!(1)]);
-    r.ui("wb-picked", vec![json!(1)]);
-    r.cam.on_iso_changed(321.9);
-    r.cam.on_wb_changed(6200);
-    r.flush();
-    let actions = r.actions_sent();
-    for new in ["exposure_hold", "exposure", "wb_hold", "wb_kelvin"] {
-        assert!(!actions.iter().any(|a| a == new), "{new} sent to an older phone: {actions:?}");
-    }
-    for old in ["iso", "shutter", "wb_gains"] {
-        assert!(actions.iter().any(|a| a == old), "{old} not sent: {actions:?}");
-    }
-}
-
-fn older_phone_state(auto: bool) -> Value {
+fn one_lens_state(auto: bool) -> Value {
     json!({
         "cameras": [{"id": "wide", "label": "Wide", "current": true, "isoMin": 100, "isoMax": 1600, "shutterMinNs": 200_000, "shutterMaxNs": 500_000_000,
             "supportsManualSensor": true, "supportsManualWB": true}],
@@ -1999,24 +1941,10 @@ fn older_phone_state(auto: bool) -> Value {
 }
 
 #[test]
-fn saved_manual_settings_reach_an_older_phone_once_it_is_known_to_be_older() {
-    let mut r = Rig::new();
-    r.cam.set_config(&json!({"exp_manual": true, "iso": 400, "shutter_ns": 5_000_000, "wb_manual": true, "wb_kelvin": 5000})).unwrap();
-    r.start();
-    r.clear();
-    r.state(older_phone_state(true));
-    let sent = r.sent();
-    let iso = sent.iter().find(|m| m["action"] == "iso").expect("iso in the old form");
-    assert!(close(iso["value"].as_f64().unwrap(), 400.0, 0.02));
-    assert!(sent.iter().any(|m| m["action"] == "shutter"));
-    assert!(sent.iter().any(|m| m["action"] == "wb_gains"));
-}
-
-#[test]
 fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
     let mut r = Rig::new();
     r.start();
-    let mut state = older_phone_state(false);
+    let mut state = one_lens_state(false);
     state["wb_manual"] = json!(true);
     state["wb_mode"] = json!("kelvin");
     state["wb_kelvin"] = json!(5000);
@@ -2032,19 +1960,6 @@ fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
     let saved = r.cam.get_config();
     assert_eq!(saved["exp_manual"], true);
     assert_eq!(saved["wb_manual"], true);
-}
-
-#[test]
-fn an_older_phone_keeps_showing_the_saved_manual_white_balance_it_was_sent() {
-    let mut r = Rig::new();
-    r.cam.set_config(&json!({"wb_manual": true, "wb_kelvin": 4200, "wb_tint": 12})).unwrap();
-    r.start();
-    r.clear();
-    r.state(older_phone_state(true));
-    assert!(r.sent().iter().any(|m| m["action"] == "wb_gains"));
-    assert_eq!(r.cam.wb.index, 1, "the card says Manual, not Auto");
-    assert!(r.cam.manual_wb && r.cam.kelvin.enabled && r.cam.tint.enabled);
-    assert_eq!((r.cam.kelvin.value, r.cam.tint.value), (4200, 12));
 }
 
 #[test]

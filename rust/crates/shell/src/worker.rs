@@ -2755,7 +2755,7 @@ mod tests {
         settle.since = None; // streaming along
         settle.restart(clock.0); // lens switch
         settle.arrived(clock.0); // the old lens's last frame
-        clock.0 += Duration::from_secs(3); // an older phone switching
+        clock.0 += Duration::from_secs(3);
         settle.arrived(clock.0);
         clock.flow(&mut settle, SETTLE_AFTER_FRAMES.as_secs_f32() - 0.5);
         assert!(!settle.judges(clock.0));

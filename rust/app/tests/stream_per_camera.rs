@@ -258,7 +258,7 @@ fn camera_state(camera: Value, more: Value) -> Value {
         "supportsFlash": true, "hwLevel": "FULL",
     });
     lens.as_object_mut().unwrap().extend(camera.as_object().unwrap().clone());
-    let mut state = json!({"cameras": [lens], "codecs": ["mjpeg", "h264"], "camera_toggle": true});
+    let mut state = json!({"cameras": [lens], "codecs": ["mjpeg", "h264"]});
     state.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     state_with(state)
 }
@@ -534,7 +534,7 @@ fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the
         fields["revs"] = json!({"zoom": rev});
         fields["origin"] = json!({"zoom": origin});
         camera_state(
-            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "previewCrop": true, "freeformCrop": true, "cropZoomMax": 4.0}),
+            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "freeformCrop": true, "cropZoomMax": 4.0}),
             fields,
         )
     };

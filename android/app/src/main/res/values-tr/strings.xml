@@ -234,7 +234,6 @@
     <string name="preview_set_focus">Odak bilgisayarda ayarlandı</string>
     <string name="preview_set_zoom">Yakınlaştırma bilgisayarda ayarlandı</string>
     <string name="preview_set_lens">Lens bilgisayarda değiştirildi</string>
-    <string name="preview_update_computer">Bilgisayardaki Telescope\'u güncelle</string>
     <string name="preview_settings">Önizleme ayarları</string>
     <string name="preview_peaking">Odak vurgusu</string>
     <string name="preview_magnify">Odaklanırken büyüt</string>

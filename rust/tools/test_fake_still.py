@@ -95,7 +95,6 @@ class FakeStillTest(unittest.TestCase):
         self.assertEqual(self.take()["code"], "camera_off")
 
     def test_the_lenses_say_they_take_photos_and_a_wrong_token_is_refused(self):
-        self.assertEqual(self.phone.state["stills"], 1)
         for cam in self.phone.state["cameras"]:
             self.assertEqual(cam["stills"]["formats"], ["jpeg"])
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
