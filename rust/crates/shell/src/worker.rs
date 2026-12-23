@@ -2167,9 +2167,12 @@ impl Shared {
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
+                // Read before the check, so a hiding that comes right after it is newer than this
+                let asked = self.slot.hiding_epoch();
                 if self.hidings_so_far() != hidings || self.owes_hiding() || src.outdated_layout(self.slot.hidings()) {
                     continue;
                 }
+                cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
                 let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
                 drop(published);
                 if let Err(e) = sent {

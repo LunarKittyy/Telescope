@@ -88,6 +88,8 @@ struct V4l2 {
     bt709: Vec<u8>,
     /// The same pictures for the camera's PipeWire source.
     pipewire: Option<pipewire_camera::Feed>,
+    /// Whether the next frame may still leave when that source gets to it (VideoOutput::goes_with).
+    leave: Option<telescope_core::media::Leave>,
 }
 
 #[cfg(target_os = "linux")]
@@ -120,9 +122,13 @@ impl VideoOutput for V4l2 {
         };
         wrote.map_err(|e| format!("{}: {e}", camera.device))?;
         if let Some(feed) = &self.pipewire {
-            feed.offer(frame);
+            feed.offer(frame, self.leave.take());
         }
         Ok(())
+    }
+
+    fn goes_with(&mut self, leave: telescope_core::media::Leave) {
+        self.leave = Some(leave);
     }
 
     fn size(&self) -> (u32, u32) {
@@ -237,7 +243,7 @@ fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u3
         .map(|camera| {
             let pipewire = publish.then(|| pipewire_camera::Feed::join(slot, slot_label(slot), &device));
             let obs = v4l2::ObsWatch::start(&device);
-            Box::new(V4l2 { camera, obs, bt709: Vec::new(), pipewire }) as Box<dyn VideoOutput>
+            Box::new(V4l2 { camera, obs, bt709: Vec::new(), pipewire, leave: None }) as Box<dyn VideoOutput>
         })
         .map_err(|e| if e.raw_os_error().is_some() { format!("{device}: {e}") } else { e.to_string() })
 }
@@ -684,7 +690,7 @@ mod tests {
     fn written(width: u32, height: u32, frame: &Frame) -> Vec<u8> {
         let path = telescope_core::testing::scratch_dir("vcam-wire").join("frame");
         let file = std::fs::File::create(&path).unwrap();
-        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), obs: None, bt709: Vec::new(), pipewire: None }.send(frame).unwrap();
+        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), obs: None, bt709: Vec::new(), pipewire: None, leave: None }.send(frame).unwrap();
         std::fs::read(&path).unwrap()
     }
 
@@ -721,7 +727,7 @@ mod tests {
         let alone = Arc::new(AtomicBool::new(false));
         let camera = |name: &str| V4l2 {
             camera: v4l2::VirtualCamera::on_file(std::fs::File::create(path(name)).unwrap(), w, h),
-            obs: Some(v4l2::ObsWatch::told(alone.clone())), bt709: Vec::new(), pipewire: None,
+            obs: Some(v4l2::ObsWatch::told(alone.clone())), bt709: Vec::new(), pipewire: None, leave: None,
         };
         let (mut straight, mut usual) = (camera("card"), camera("memory"));
         let mut want = Vec::new();
