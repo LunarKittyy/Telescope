@@ -267,7 +267,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::{PointerEventButton, WindowEvent};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
@@ -294,7 +294,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::WindowEvent;
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
@@ -461,13 +461,18 @@ fn grown(w: &window::Window, width: f32, height: f32, scale: f32) -> Option<crat
     crate::offscreen::draw(w.ui.window(), width, height, scale)
 }
 
+/// A control's `label` in the language the scenes are drawn in, part by part ("Protocol: SRT").
+fn said(label: &str) -> String {
+    label.split(": ").map(telescope_core::i18n::tr).collect::<Vec<_>>().join(": ")
+}
+
 /// Puts `text` in the field called `label` as typing would, in a window drawn at `size` first so the field is there; whether
 /// there was one.
 pub fn fill_field(w: &std::rc::Rc<window::Window>, label: &str, text: &str, size: (f32, f32)) -> bool {
     use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     settle(w);
     crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
-    let Some(field) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)) else {
+    let Some(field) = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)) else {
         return false;
     };
     field.set_accessible_value(text);
@@ -481,7 +486,7 @@ pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> 
     use slint::platform::{PointerEventButton, WindowEvent};
     settle(w);
     crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
-    let Some(control) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text)) else {
+    let Some(control) = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text)) else {
         return false;
     };
     let (at, middle) = (control.absolute_position(), control.size());

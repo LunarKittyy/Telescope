@@ -6953,6 +6953,10 @@ msgstr "스트림이 중지되면 알림"
 msgid "Temperature"
 msgstr "색온도"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "온도가 {temp}°C예요."

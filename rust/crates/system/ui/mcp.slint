@@ -55,7 +55,8 @@ export component McpSettings inherits VerticalLayout {
                     horizontal-alignment: right;
                     vertical-alignment: center;
                 }
-                for name in clients: Text {
+                for name in clients: client := Text {
+                    if client.preferred-width > client.width + 0.5px: Tip { says: name; inert: true; }
                     text: name;
                     font-family: Theme.font;
                     font-size: Theme.body;
@@ -111,6 +112,7 @@ export component McpSettings inherits VerticalLayout {
             min-height: Theme.row;
             accessible-role: text;
             accessible-label: row.time + ", " + row.who + ", " + row.text;
+            if who.preferred-width > who.width + 0.5px || what.preferred-width > what.width + 0.5px: Tip { says: row.text; detail: row.who; inert: true; }
             HorizontalLayout {
                 spacing: Theme.gap;
                 Text {
@@ -122,7 +124,7 @@ export component McpSettings inherits VerticalLayout {
                     vertical-alignment: center;
                     accessible-role: none;
                 }
-                Text {
+                who := Text {
                     width: Theme.u(45);
                     text: row.who;
                     font-family: Theme.font;
@@ -132,7 +134,7 @@ export component McpSettings inherits VerticalLayout {
                     vertical-alignment: center;
                     accessible-role: none;
                 }
-                Text {
+                what := Text {
                     horizontal-stretch: 1;
                     min-width: 1px;
                     text: row.text;

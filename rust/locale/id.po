@@ -6953,6 +6953,10 @@ msgstr "Beri tahu saya saat menghentikan stream"
 msgid "Temperature"
 msgstr "Suhu warna"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Suhu {temp} °C."

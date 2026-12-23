@@ -6948,6 +6948,10 @@ msgstr ""
 msgid "Temperature"
 msgstr ""
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr ""
