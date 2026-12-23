@@ -322,15 +322,15 @@ fn a_turn_of_the_view_leaves_no_cutout_mask_of_the_old_picture_and_clears_the_mo
         let f2 = f.clone();
         v.newest_cutout_in("a", seq, f.w, f.h, Box::new(move || Some(f2)), epoch)
     };
-    assert!(go(1, v.view_epoch()).is_none());
+    assert!(go(1, v.view_epoch("a")).is_none());
     wait(|| v.cutout_state() == READY);
-    assert!(go(2, v.view_epoch()).is_some());
-    let before = v.view_epoch();
-    v.drop_masks();
-    assert_ne!(v.view_epoch(), before);
+    assert!(go(2, v.view_epoch("a")).is_some());
+    let before = v.view_epoch("a");
+    v.drop_masks("a");
+    assert_ne!(v.view_epoch("a"), before);
     let resets = r.counts.resets.load(Ordering::SeqCst);
     assert!(go(3, before).is_none(), "a picture from before the turn gets nothing");
-    assert!(go(3, v.view_epoch()).is_some(), "the turned picture gets a new mask");
+    assert!(go(3, v.view_epoch("a")).is_some(), "the turned picture gets a new mask");
     assert_eq!(r.counts.resets.load(Ordering::SeqCst), resets + 1, "and the model starts again");
 }
 
@@ -346,13 +346,13 @@ fn the_fallback_to_the_normal_mask_never_holds_a_frame_up() {
     for seq in 1..6 {
         let f = frame();
         let began = Instant::now();
-        v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch());
+        v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a"));
         assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
         std::thread::sleep(Duration::from_millis(5));
     }
     wait(|| {
         let f = frame();
-        v.newest_mask_nowait_in("a", 100, f.w, f.h, Box::new(move || Some(f)), v.view_epoch()).is_some()
+        v.newest_mask_nowait_in("a", 100, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a")).is_some()
     });
 }
 
@@ -377,7 +377,7 @@ fn ending_a_stream_does_not_wait_for_a_mask_still_being_made() {
 
 fn ask_snapshot(v: &Vision, seq: u64, f: &Rgb) -> MaskSnapshot {
     let f2 = f.clone();
-    v.newest_cutout_snapshot("a", seq, f.w, f.h, Box::new(move || Some(f2)), v.view_epoch(), MaskView::default()).unwrap()
+    v.newest_cutout_snapshot("a", seq, f.w, f.h, Box::new(move || Some(f2)), v.view_epoch("a"), MaskView::default()).unwrap()
 }
 
 #[test]
@@ -435,7 +435,7 @@ fn runs_at(level: u8) -> [usize; 3] {
         };
         mask(v, "a", seq as u64 + 10, frame);
         let f = frame.clone();
-        v.newest_cutout_snapshot("a", seq as u64 + 10, f.w, f.h, Box::new(move || Some(f)), v.view_epoch(), MaskView::default());
+        v.newest_cutout_snapshot("a", seq as u64 + 10, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a"), MaskView::default());
         feed(v, "a", frame);
         people += usize::from(v.stream("a").people.lock().unwrap().frame.take().is_some());
     }

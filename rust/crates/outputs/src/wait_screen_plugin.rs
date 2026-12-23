@@ -859,6 +859,7 @@ impl Plugin for WaitScreenPlugin {
             host.schedule_save();
             self.cover_changed(host);
             self.show(host);
+            host.set_ui_props("wait-screen", &json!({"mirror-checked": self.mirror}));
         }
         Ok(())
     }

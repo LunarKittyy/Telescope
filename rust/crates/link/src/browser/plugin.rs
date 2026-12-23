@@ -1445,6 +1445,12 @@ impl Plugin for BrowserCameraPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.render(&mut Hosted(host));
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         self.diagnostic_lines()
     }

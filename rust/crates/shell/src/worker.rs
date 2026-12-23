@@ -173,11 +173,11 @@ pub struct WorkerSetup {
     pub idle: Option<Arc<crate::idle::IdleGate>>,
 }
 
-/// What a worker hands the vision service: its frames before the view, turned as the window's view says.
+/// What a worker hands the vision service: its frames before the view, turned the way that stream's picture is.
 #[derive(Clone)]
 pub struct VisionFeed {
     pub service: Arc<dyn telescope_core::vision::VisionService>,
-    pub upright: Arc<Mutex<telescope_core::vision::Upright>>,
+    pub upright: Arc<Mutex<telescope_core::vision::Uprights>>,
     /// Where each stream says how big its frames are before the view.
     pub frame_sizes: Arc<Mutex<std::collections::HashMap<String, (u32, u32)>>>,
     /// Motion in zones of the picture, looked for in the same frames while a plugin watches.
@@ -329,7 +329,7 @@ struct Ctx<'a> {
     stop: &'a AtomicBool,
     source_id: String,
     vision: Option<Arc<dyn telescope_core::vision::VisionService>>,
-    /// How many times the view had turned when the steps these frames go through were handed over: their pictures are of that view.
+    /// How many times the stream's view had turned when the steps these frames go through were handed over: their pictures are of that view.
     view_epoch: u64,
     /// The pipeline epoch when the steps began on this frame (FrameContext::entry_epoch).
     entry_epoch: u64,
@@ -477,7 +477,7 @@ struct Shared {
     next_steps: Mutex<Option<(Vec<StagedStep>, u64)>>,
     /// Steps of single plugins to swap from the next frame on, the others left as they are: (owner, stage, steps).
     next_owner_steps: Mutex<Vec<(String, telescope_core::frame::FrameStage, Vec<telescope_core::frame::FrameStep>)>>,
-    /// How many times the view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
+    /// How many times the stream's view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
     view_epoch: AtomicU64,
     /// How many times the steps that hide things were run on the frame already out (hide_cached), so frames made before that can be told from the ones after.
     hidings: AtomicU64,
@@ -538,8 +538,6 @@ pub trait VideoWorker: Send + Sync {
     fn slot(&self) -> Arc<dyn FrameSlot>;
     fn set_steps(&self, steps: Vec<StagedStep>);
     fn set_colour(&self, steps: Vec<FrameStep>);
-    /// The view turned and this stream keeps its steps (it's behind the panels).
-    fn follow_view_epoch(&self) {}
     /// Steps it already has began hiding something (Blur now on the shown stream): they run on the last frame it made, which goes out in its place.
     fn hide_behind(&self) {}
     /// One plugin's steps swapped from the next frame on, the others kept (a plugin that stopped, on a stream behind the panels).
@@ -583,9 +581,6 @@ impl VideoWorker for StreamWorker {
     }
     fn set_colour(&self, steps: Vec<FrameStep>) {
         StreamWorker::set_colour(self, steps);
-    }
-    fn follow_view_epoch(&self) {
-        StreamWorker::follow_view_epoch(self);
     }
     fn hide_behind(&self) {
         StreamWorker::hide_behind(self);
@@ -663,7 +658,7 @@ impl StreamWorker {
         let camera_fit = pipeline.camera_fit();
         let plain_steps = pipeline.plain_steps();
         let tap = media.packet_tap();
-        let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch());
+        let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch(&setup.source_id));
         let shared = Arc::new(Shared {
             label: setup.label, url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
             slot_number: setup.slot, source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
@@ -727,15 +722,9 @@ impl StreamWorker {
     /// Swap the plugin steps from the next frame on (the panels moved to another stream, or a plugin changed its step).
     pub fn set_steps(&self, steps: Vec<StagedStep>) {
         // Read here, where the steps were made: a turn of the view after this is one these steps don't have
-        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch());
+        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch(&self.shared.source_id));
         *self.shared.next_steps.lock().unwrap() = Some((steps, epoch));
         self.shared.hide_cached();
-    }
-
-    /// The view turned and this stream's steps stay as they are (it's behind the panels): what it makes is still of the view it has, so its masks are asked for under the new count.
-    pub fn follow_view_epoch(&self) {
-        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch());
-        self.shared.view_epoch.store(epoch, Ordering::SeqCst);
     }
 
     /// The steps this stream has began hiding something: the last frame it made goes out hidden in its place.
@@ -1372,17 +1361,15 @@ impl Shared {
         let seen = (people_due || motion_due).then(|| frame.materialise());
         if let (true, Some(seen)) = (people_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
-            let upright = feed.upright.lock().unwrap().for_frame(seen.width, seen.height);
+            let upright = feed.upright.lock().unwrap().of(&self.source_id).for_frame(seen.width, seen.height);
             let upright = telescope_core::vision::Upright { sent: phone_crop.unwrap_or(upright.sent), ..upright };
             feed.service.feed_raw(&self.source_id, seen, upright);
         }
         if let (true, Some(seen)) = (motion_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
-            let motion = feed.motion.as_ref().expect("a watch");
-            let shown = *feed.upright.lock().unwrap();
-            let upright = motion.upright_of(&self.source_id, shown).for_frame(seen.width, seen.height);
+            let upright = feed.upright.lock().unwrap().of(&self.source_id).for_frame(seen.width, seen.height);
             let upright = telescope_core::vision::Upright { sent: phone_crop.unwrap_or(upright.sent), ..upright };
-            motion.feed(seen, &self.source_id, Some(&upright), now_s);
+            feed.motion.as_ref().expect("a watch").feed(seen, &self.source_id, Some(&upright), now_s);
         }
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
         let entered = self.slot.epoch();
@@ -5015,7 +5002,7 @@ mod tests {
         fn person_mask(&self, source_id: &str, frame: &Frame) -> Option<Arc<Vec<u8>>> {
             self.masks.person_mask(source_id, frame)
         }
-        fn view_epoch(&self) -> u64 {
+        fn view_epoch(&self, _source_id: &str) -> u64 {
             self.turns.load(Ordering::SeqCst)
         }
         fn person_mask_in(&self, source_id: &str, frame: &Frame, _w: usize, _h: usize, epoch: u64) -> Option<Arc<Vec<u8>>> {
@@ -5030,7 +5017,7 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+        fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
         fn drop_stream(&self, _source_id: &str) {}
         fn set_power_saving(&self, _on: bool) {}
         fn diagnostics(&self) -> Vec<(String, String)> {
@@ -5065,10 +5052,6 @@ mod tests {
         let at = service.asked.lock().unwrap().len();
         wait_for(|| service.asked.lock().unwrap().len() >= at + 3);
         assert!(service.asked.lock().unwrap()[at..].iter().all(|e| *e == 1));
-        // A stream behind the panels keeps its steps and follows the count
-        service.turns.store(2, Ordering::SeqCst);
-        w.follow_view_epoch();
-        wait_for(|| service.asked.lock().unwrap().last() == Some(&2));
         w.stop();
     }
 
@@ -5799,7 +5782,7 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+        fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
         fn drop_stream(&self, source_id: &str) {
             self.2.lock().unwrap().push(source_id.to_string());
         }
@@ -6327,8 +6310,8 @@ mod tests {
         let said = st.vc.set_view(&mut st.view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 0.0);
         st.apply_said(said);
         with_steps(Vec::new(), s.vision_feed(), 1);
-        let fed = fed.lock().unwrap();
-        let (frame, upright) = &fed[0];
+        let looked = std::mem::take(&mut *fed.lock().unwrap());
+        let (frame, upright) = &looked[0];
         assert_eq!(upright.turn.rotation, Some(90), "the model gets the picture as shown (view_pixels checks the turned size)");
         assert_eq!(s.view_aspect(), frame.height as f32 / frame.width as f32);
         let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
@@ -6336,6 +6319,11 @@ mod tests {
         assert!(near(x, 0.5) && near(y, 0.5));
         let (x, y) = upright.to_shown(1.0, 0.0); // the top right of the upright frame, inside the share
         assert!(near(x, 0.85) && near(y, 0.15), "{x} {y}");
+        // Behind the panels it's still turned that way, whatever they show
+        s.upright.lock().unwrap().leave("phone-1");
+        s.upright.lock().unwrap().show(telescope_core::vision::Upright::default());
+        with_steps(Vec::new(), s.vision_feed(), 1);
+        assert_eq!(fed.lock().unwrap()[0].1, *upright);
     }
 
     // Which kind of feed a URL gets is link's (feeds::a_feed_goes_by_what_the_url_asks_for); here the worker gets what link hands it

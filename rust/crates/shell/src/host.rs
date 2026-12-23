@@ -126,6 +126,11 @@ impl HostSettings for Ctx<'_> {
             let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
             // A preset moves settings whether or not the plugin saves for it
             self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
             if let Some(Err(why)) = rejected {
                 log::warn!("{name} couldn't take its part of a preset: {}", why.0);
             }

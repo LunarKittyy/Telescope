@@ -566,6 +566,12 @@ impl Plugin for Preview {
         self.smooth = cfg.get("smooth") == Some(&Value::Bool(true));
         Ok(())
     }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.settle(host);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
