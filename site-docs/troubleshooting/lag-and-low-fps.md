@@ -63,7 +63,11 @@ Background and Auto framing cost the most. Switch off the one you don't need, or
 {{ <picture src="steps/power-saving.webp" alt="The Video settings with the Power-saving effects switch outlined" /> }}
 {% </pictures> %}
 
-**Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why. **Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
+**Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why.
+
+{% <upcoming version="5.5.0"> %}
+**Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
+{% </upcoming> %}
 
 ## A webcam is choppy {#webcam}
 

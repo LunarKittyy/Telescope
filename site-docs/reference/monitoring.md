@@ -55,7 +55,11 @@ Stats
 : A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
-: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each. When the computer can't keep up with the size and frame rate you picked, the phone sends ones it can. Your pick stays saved and Telescope works its way up to it when there is room.
+: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each.
+
+  {% <upcoming version="5.5.0"> %}
+  When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
+  {% </upcoming> %}
 
   {% <fold title="What it may change"> %}
   - Heavy effects work less often while frames run late or the computer is saving power.
