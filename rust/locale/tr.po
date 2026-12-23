@@ -7100,6 +7100,9 @@ msgstr "{phone} üzerindeki Telescope uygulaması bu sürümden daha eski."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} üzerindeki Telescope uygulaması bu sürümden daha eski. Telefonda güncelle."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB bağlantısı zaten kurulu"
 
