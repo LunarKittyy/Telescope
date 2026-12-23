@@ -114,15 +114,21 @@ fn transform(data: &[u8], op: TransformOp, crop: Option<CropRegion>) -> Result<V
     transform_jpeg_with_options(data, &TransformOptions { op, trim: false, crop, ..Default::default() }).map_err(|e| e.to_string())
 }
 
-/// Decodes the whole picture, and checks that it has the size it says and all of its MCUs: a scan that is cut short is not a photo
+/// Decodes the whole picture, and checks that it has the size it says and all of its MCUs: a scan that is cut short is not a photo.
+/// The two reads of it go side by side, since they take most of a photo's time here.
 fn verify_jpeg(data: &[u8]) -> Result<(), String> {
     let broken = |what: String| format!("The edited photo isn't a whole picture: {what}");
     let f = frame(data)?;
-    let image = libjpeg_turbo_rs::decompress(data).map_err(|e| broken(e.to_string()))?;
-    if (image.width, image.height) != (f.width, f.height) {
-        return Err(broken(format!("{}x{} instead of {}x{}", image.width, image.height, f.width, f.height)));
+    let (image, coefficients) = std::thread::scope(|scope| {
+        let image = scope.spawn(|| libjpeg_turbo_rs::decompress(data).map(|image| (image.width, image.height)));
+        let coefficients = libjpeg_turbo_rs::read_coefficients(data);
+        (image.join(), coefficients)
+    });
+    let (width, height) = image.map_err(|_| broken("it can't be decoded".into()))?.map_err(|e| broken(e.to_string()))?;
+    if (width, height) != (f.width, f.height) {
+        return Err(broken(format!("{width}x{height} instead of {}x{}", f.width, f.height)));
     }
-    let coefficients = libjpeg_turbo_rs::read_coefficients(data).map_err(|e| broken(e.to_string()))?;
+    let coefficients = coefficients.map_err(|e| broken(e.to_string()))?;
     for c in &coefficients.components {
         let (wide, high) = if f.components == 1 {
             (f.width.div_ceil(8), f.height.div_ceil(8))
