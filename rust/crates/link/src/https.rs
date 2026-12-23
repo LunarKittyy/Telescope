@@ -465,7 +465,7 @@ fn desktop_metadata() -> String {
     if version.is_empty() { return String::new() }
     // Requests already run off the UI thread; never scan adapters while holding a shared lock.
     let addresses = recent_addresses();
-    format!("X-Telescope-Version: {version}\r\nX-Telescope-Addresses: {addresses}\r\nX-Telescope-Presence: 1\r\n")
+    format!("X-Telescope-Version: {version}\r\nX-Telescope-Addresses: {addresses}\r\n")
 }
 
 /// A paired phone's bearer token plus its certificate pin; opens authenticated requests to it.
@@ -544,8 +544,8 @@ impl PhoneAuth {
         } else {
             Box::new(socket)
         };
-        let mut head = format!("{} {} HTTP/1.1\r\nHost: {}:{}\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
-                               req.method, url.target, url.host, url.port);
+        let mut head = format!("{} {} HTTP/1.1\r\nHost: {}:{}\r\nAccept-Encoding: identity\r\nConnection: close\r\nX-Telescope-Protocol: {}\r\n",
+                               req.method, url.target, url.host, url.port, crate::session_client::SESSION_PROTOCOL);
         if req.token {
             head += &format!("Authorization: Bearer {}\r\n", self.token);
             if url.tls && !self.token.is_empty() { head += &desktop_metadata(); }

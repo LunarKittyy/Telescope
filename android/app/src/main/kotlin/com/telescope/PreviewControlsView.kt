@@ -164,8 +164,8 @@ class PreviewControlsView(
                 else if (!held && focusRulerHeld) { focusRulerHeld = false; onFocusHeld(false) }
             }
             pill.contentDescription = context.getString(R.string.preview_zoom)
-            pill.onStop = { z -> if (controls.available) controls.setZoom(z) else say(R.string.preview_update_computer) }
-            pill.onDragBegin = { if (controls.available) setArc(true) }
+            pill.onStop = { z -> controls.setZoom(z) }
+            pill.onDragBegin = { setArc(true) }
             pill.onDrag = { dx -> if (arcOpen) arc.drag(dx) }
             pill.onDragEnd = { arc.end(); removeCallbacks(closeArc); postDelayed(closeArc, ARC_LINGER_MS) }
             arc.onZoom = { z -> controls.setZoom(z) }
@@ -208,7 +208,6 @@ class PreviewControlsView(
         torch.contentDescription = context.getString(R.string.preview_torch)
         torch.setOnClickListener {
             val src = controls ?: return@setOnClickListener
-            if (!src.available) { say(R.string.preview_update_computer); return@setOnClickListener }
             val next = !src.torch()
             src.setTorch(next)
             torch.on = next
@@ -216,8 +215,6 @@ class PreviewControlsView(
         addView(torch)
         flip.contentDescription = context.getString(R.string.preview_flip_camera)
         flip.holdToFlip = options.holdToFlip
-        flip.canAct = { controls?.available != false }
-        flip.onBlocked = { say(R.string.preview_update_computer) }
         flip.onFlip = { controls?.flipCamera() }
         addView(flip)
         panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler(); fadeHintOut() } }
@@ -271,12 +268,11 @@ class PreviewControlsView(
 
     private fun refresh() {
         val src = controls ?: return
-        val usable = src.available
         cells.forEach { (c, cell) ->
             val r = src.reading(c)
             cell.value = rowText(c, r)
             cell.open = c == open
-            cellAlpha[c] = if (usable && r.enabled) 1f else DISABLED_ALPHA
+            cellAlpha[c] = if (r.enabled) 1f else DISABLED_ALPHA
             cell.contentDescription = context.getString(nameOf(c)) + ", " + cell.value
         }
         if (src.canTorch != hasTorch) {
@@ -331,7 +327,6 @@ class PreviewControlsView(
 
     private fun tapped(c: CameraControl) {
         val src = controls ?: return
-        if (!src.available) { say(R.string.preview_update_computer); return }
         if (!src.reading(c).enabled) return
         if (arcOpen) setArc(false)
         if (open == c) { closeRuler(); return }
@@ -624,17 +619,16 @@ class PreviewControlsView(
         wbSwitch.translationX = wbSwitchGlide.value
         wbSwitch.translationY = lift
         wbSwitch.visibility = if (wbSlot && slot == VISIBLE) VISIBLE else INVISIBLE
-        val usable = controls?.available != false
         // The pill and flip button overlap the dial until the crossfade finishes.
         pill.isEnabled = open == null
         flip.isEnabled = open == null
-        pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        pill.alpha = (1f - rs) * row
         pill.translationX = pillGlide.value
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
-        flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        flip.alpha = (1f - rs) * row
         torch.isEnabled = open == null
-        torch.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.alpha = (1f - rs) * row
         torch.translationX = torchGlide.value
         torch.translationY = -rs * SLOT_LIFT * d
         torch.visibility = when {
@@ -743,7 +737,6 @@ class PreviewControlsView(
             state == "arc" -> { setArc(true); arc.drag(-60 * d) }
             state == "panel" -> panel.open(true)
             state == "toast" -> say(R.string.preview_set_exposure)
-            state == "unavailable" -> say(R.string.preview_update_computer)
         }
     }
 

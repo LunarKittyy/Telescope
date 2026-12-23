@@ -88,7 +88,6 @@ fn too_much_for_the_encoder_stops_and_offers_the_last_size_that_worked() {
     started(&mut p, &mut host);
     p.on_phone_state(&mut host, &state(&[(3840, 2160), (1920, 1080)], Some((1920, 1080))));
     let mut s = state(&[(3840, 2160), (1920, 1080)], Some((3840, 2160)));
-    s["codec_error"] = json!("Too big");
     s["codec_unsupported"] = json!(true);
     s["codec_error_code"] = json!("h264_unavailable");
     s["codec_error_width"] = json!(3840);
@@ -106,7 +105,7 @@ fn too_much_for_the_encoder_stops_and_offers_the_last_size_that_worked() {
 fn the_phone_going_back_to_mjpeg_switches_to_heavy_with_a_banner() {
     let (mut p, mut host) = (plugin(), FakeHost::new());
     let mut s = state(&[(1280, 720)], None);
-    s["codec_error"] = json!("Encoder failed");
+    s["codec_error_code"] = json!("encoder_stopped");
     p.on_phone_state(&mut host, &s);
     assert!(host.calls.iter().any(|c| c == "show_issue h264 Switched to Heavy"));
     assert_eq!(p.stream_format(), FORMAT_MJPEG);
@@ -118,7 +117,6 @@ fn falling_behind_suggests_what_helps_with_the_wifi_hint_first() {
     host.focused = Some("phone1".into());
     let mut s = state(&[(1280, 720)], None);
     s["wifi_band"] = json!("2.4");
-    s["dynamic_bitrate"] = json!(true);
     p.on_phone_state(&mut host, &s);
     p.on_event(&mut host, &Event::StreamBehind { source_id: "phone1".into(), behind: true });
     assert!(host.calls.iter().any(|c| c == "show_issue behind Can't keep up"));
@@ -433,7 +431,7 @@ fn a_size_too_much_for_the_encoder_goes_back_to_the_last_that_worked() {
     failed["codec"] = json!("mjpeg");
     failed["stream_width"] = json!(1280);
     failed["stream_height"] = json!(720);
-    failed["codec_error"] = json!("The camera can't feed H.264 at 1280x720");
+    failed["codec_error_code"] = json!("camera_cant_feed");
     failed["codec_unsupported"] = json!(true);
     p.on_phone_state(&mut host, &failed);
     let i = issue(&host, "encoder").unwrap();
@@ -668,7 +666,7 @@ fn h264_needs_a_decoder_here() {
 fn an_encoder_failure_goes_back_to_mjpeg_with_a_banner() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"format": "h264"})).unwrap();
-    p.on_phone_state(&mut host, &json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_error": "The phone's H.264 encoder stopped"}));
+    p.on_phone_state(&mut host, &json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_error_code": "encoder_stopped"}));
     assert_eq!(p.stream_format(), "mjpeg");
     assert_eq!(reconnects(&host), 1);
     assert!(issue(&host, "h264").unwrap().text.contains("encoder stopped"));
@@ -699,7 +697,7 @@ fn falling_behind_on_heavy_suggests_light_with_a_button() {
 
 #[test]
 fn falling_behind_without_light_to_offer_has_no_button() {
-    for (fmt, decodable, codecs) in [("h264", true, json!(["mjpeg", "h264"])), ("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
+    for (fmt, decodable, codecs) in [("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
         let mut p = StreamOutputPlugin::new(decodable);
         let mut host = FakeHost::new();
         host.focused = Some("phone-a".into());
@@ -718,7 +716,7 @@ fn falling_behind_without_light_to_offer_has_no_button() {
 fn falling_behind_on_light_offers_dynamic() {
     let (mut p, mut host) = phone_a();
     start(&mut p, &mut host, "url");
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true}));
+    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
     assert_eq!(i.text, "Try Dynamic or lower quality.");
@@ -842,22 +840,6 @@ fn dynamic_is_the_bitrate_slider_all_the_way_right() {
 }
 
 #[test]
-fn a_phone_too_old_for_dynamic_says_so() {
-    let (mut p, mut host) = phone_a();
-    let tip = |p: &StreamOutputPlugin| p.props()["bitrate-tip"].as_str().unwrap().to_string();
-    p.set_config(&json!({"bitrate_mbps": -1})).unwrap();
-    assert!(!tip(&p).contains("too old"));
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
-    assert!(tip(&p).contains("too old for Dynamic"));
-    assert_eq!(diag(&p)["Bitrate"], "Dynamic (phone uses Auto)");
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true}));
-    assert!(!tip(&p).contains("too old"));
-    assert_eq!(diag(&p)["Bitrate"], "Dynamic");
-    p.on_event(&mut host, &Event::DeviceChanged { source_id: "another".into() });
-    assert!(!tip(&p).contains("too old"));
-}
-
-#[test]
 fn dynamic_is_no_wider_than_the_readouts_already_there() {
     use telescope_core::text::{app_font, Face, Weight};
     let face = Face::em(app_font(Weight::SemiBold).expect("a font"), 13.0);
@@ -870,7 +852,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     let (mut p, mut host) = phone_a();
     host.focused = Some("phone-b".into());
     p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true}));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true}));
     assert!(host.is_scheduled(T_STOP));
     assert_eq!(host.calls.iter().filter(|c| c.starts_with("stop_stream")).count(), 0, "after the other plugins have this state");
     p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_STOP.into() });
@@ -983,7 +965,7 @@ fn falling_behind_says_when_the_phones_wifi_is_why() {
     ] {
         let (mut p, mut host) = phone_a();
         start(&mut p, &mut host, url);
-        let mut s = json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true});
+        let mut s = json!({"cameras": [], "codecs": ["mjpeg", "h264"]});
         s.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         p.on_phone_state(&mut host, &s);
         behind(&mut p, &mut host, "phone-a", true);

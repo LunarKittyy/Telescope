@@ -1548,7 +1548,7 @@ fn a_camera_without_a_focus_for_one_photo_keeps_its_own() {
     photo_ui(&mut plugin, &mut host, "focus-moved", json!(500.0));
     assert_eq!(plugin.shot.focus_diopters, Some(0.0));
     photo_ui(&mut plugin, &mut host, "run-clicked", Value::Null);
-    assert!(host.stills_taken.last().unwrap().0["shot"].get("focus_diopters").is_none(), "an older phone would refuse the photo");
+    assert!(host.stills_taken.last().unwrap().0["shot"].get("focus_diopters").is_none(), "the phone would refuse the photo");
     plugin.shutdown(&mut host);
 }
 
@@ -1770,7 +1770,7 @@ fn clean_calls(host: &FakeHost) -> Vec<String> {
 #[test]
 fn a_video_run_asks_for_cleaner_video_of_one_size_and_gives_it_back() {
     let mut rig = Rig::new("clean", config("live"));
-    rig.host.phone_state = Some(json!({"clean_video_toggle": true}));
+    rig.host.phone_state = Some(json!({"codecs": ["mjpeg", "h264"]}));
     rig.click("run-clicked", Value::Null);
     assert_eq!(clean_calls(&rig.host), [r#"phone_control Some("phone") {"action":"clean_video","value":1}"#]);
     rig.click("run-clicked", Value::Null);
@@ -1781,9 +1781,9 @@ fn a_video_run_asks_for_cleaner_video_of_one_size_and_gives_it_back() {
 }
 
 #[test]
-fn an_older_phone_isnt_asked_for_cleaner_video() {
-    let mut rig = Rig::new("clean-old", config("live"));
-    rig.host.phone_state = Some(json!({}));
+fn another_camera_app_isnt_asked_for_cleaner_video() {
+    let mut rig = Rig::new("clean-other", config("live"));
+    rig.host.phone_state = Some(json!({"missing_controls": [], "codecs": ["h264"]}));
     rig.click("run-clicked", Value::Null);
     rig.click("run-clicked", Value::Null);
     assert!(clean_calls(&rig.host).is_empty());
@@ -1792,7 +1792,7 @@ fn an_older_phone_isnt_asked_for_cleaner_video() {
 #[test]
 fn a_stream_that_stops_ends_cleaner_video_with_the_run() {
     let mut rig = Rig::new("clean-stop", config("trails"));
-    rig.host.phone_state = Some(json!({"clean_video_toggle": true}));
+    rig.host.phone_state = Some(json!({"codecs": ["mjpeg", "h264"]}));
     rig.click("run-clicked", Value::Null);
     rig.plugin.on_event(&mut rig.host, &Event::StreamStopped);
     assert!(clean_calls(&rig.host).last().unwrap().ends_with(r#"{"action":"clean_video","value":0}"#));

@@ -281,7 +281,6 @@ impl StreamFlow {
         let ctrl = source.kind.control_client(source);
         let session_id = self.next_session_id.max(1);
         self.next_session_id = session_id + 1;
-        source.state.borrow_mut().camera_toggle = None;
         let restart = source.state.borrow().keep_slot.is_some();
         let by_hand = { let st = source.state.borrow(); st.camera_off && !st.camera_off_auto };
         if by_hand && !restart {
@@ -602,8 +601,6 @@ impl StreamFlow {
             tr("Only while one camera streams.")
         } else if !host.mic_enabled() {
             tr("Turn on the phone mic first. With the camera off, the mic is all that streams.")
-        } else if self.sessions.shown().is_some() && source.state.borrow().camera_toggle == Some(false) {
-            tr("Update Telescope on the phone to turn its camera off while streaming.")
         } else {
             return (true, String::new());
         };

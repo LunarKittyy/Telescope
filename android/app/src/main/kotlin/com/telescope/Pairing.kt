@@ -11,7 +11,8 @@ import java.net.UnknownHostException
 // Version bumped in lockstep with desktop; mismatch means one is stale.
 // 3: the offer names the computer (computer_id/computer_name) so the phone can keep one token per computer.
 // 4: the phone answers with its TLS certificate's fingerprint and a proof of the token, never the token itself.
-const val PAIRING_PROTOCOL_VERSION = 4
+// 5: port is the pairing server's, and automatic is there.
+const val PAIRING_PROTOCOL_VERSION = 5
 
 @Serializable
 enum class PairingKind {
@@ -33,26 +34,15 @@ data class PairingCandidate(
 @Serializable
 data class PairingOffer(
     val version: Int,
-    /** Where phones from before the port move connect, so a new offer still reaches them (and tells them to update). */
     val port: Int,
-    /** Where the desktop's pairing server is; an offer from an older desktop doesn't have it and pairs on [port]. */
-    @SerialName("pairing_port") val pairingPort: Int? = null,
     val candidates: List<PairingCandidate>,
     val nonce: String,
     val token: String,
     @SerialName("computer_id") val computerId: String,
     @SerialName("computer_name") val computerName: String,
-    /** The desktop sends it to a phone on a cable by itself; one from before 5.4.1 doesn't say. */
-    val automatic: Boolean? = null,
-) {
-    val connectPort: Int get() = pairingPort ?: port
-
-    /** An older desktop made it: its session port isn't the one this phone listens on, so pairing would only look like it worked. */
-    val fromOlderComputer: Boolean get() = pairingPort == null
-
-    /** Whether nobody asked for this offer: only the desktop's own offers over the cable have no network address. */
-    val sentByItself: Boolean get() = automatic ?: candidates.all { isLoopback(it.ip) }
-}
+    /** The desktop sent it to a phone on a cable by itself, nobody asked for it. */
+    val automatic: Boolean = false,
+)
 
 sealed interface PairingParse {
     data class Ok(val offer: PairingOffer) : PairingParse
@@ -87,16 +77,20 @@ fun parsePairingOffer(raw: String): PairingParse {
             PairingParse.Invalid
     }
     if (offer.version != PAIRING_PROTOCOL_VERSION) return PairingParse.UnsupportedVersion
-    if (offer.port !in 1..65535 || offer.pairingPort?.let { it !in 1..65535 } == true) return PairingParse.Invalid
+    if (offer.port !in 1..65535) return PairingParse.Invalid
     if (offer.nonce.isBlank() || offer.token.isBlank() || offer.computerId.isBlank()) return PairingParse.Invalid
     if (offer.candidates.isEmpty()) return PairingParse.Invalid
     if (offer.candidates.any { !isValidIpv4(it.ip) }) return PairingParse.Invalid
     return PairingParse.Ok(offer)
 }
 
-// A computer removed on this phone only pairs again when somebody asks for it, however often it offers over the cable.
-fun ignoresOffer(raw: String, removed: Set<String>): Boolean =
-    (parsePairingOffer(raw) as? PairingParse.Ok)?.offer?.let { it.sentByItself && it.computerId in removed } == true
+// Of the offers pushed over the cable. A computer removed on this phone only pairs again when somebody asks for it, however often
+// it offers. One of another version says so elsewhere (the main screen's card, the computer), not again with every push.
+fun ignoresOffer(raw: String, removed: Set<String>): Boolean = when (val parsed = parsePairingOffer(raw)) {
+    is PairingParse.Ok -> parsed.offer.automatic && parsed.offer.computerId in removed
+    PairingParse.UnsupportedVersion -> true
+    PairingParse.Invalid -> false
+}
 
 // HMAC-SHA256 under the QR's token over what the phone claims: proves it read the QR without sending the token.
 fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String {

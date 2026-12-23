@@ -234,7 +234,6 @@
     <string name="preview_set_focus">फ़ोकस कंप्यूटर पर सेट हुआ</string>
     <string name="preview_set_zoom">ज़ूम कंप्यूटर पर सेट हुआ</string>
     <string name="preview_set_lens">लेंस कंप्यूटर पर बदला गया</string>
-    <string name="preview_update_computer">कंप्यूटर पर Telescope अपडेट करें</string>
     <string name="preview_settings">प्रीव्यू सेटिंग्स</string>
     <string name="preview_peaking">पीकिंग</string>
     <string name="preview_magnify">फ़ोकस करते समय बड़ा दिखाएँ</string>

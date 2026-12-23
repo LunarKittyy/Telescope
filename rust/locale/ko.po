@@ -4365,13 +4365,7 @@ msgstr "휴대폰이 USB 연결만 허용함"
 msgid "Phone app"
 msgstr "휴대폰 앱"
 
-msgid "Phone app is out of date"
-msgstr "휴대폰 앱이 오래됐어요"
-
 msgid "Phone app needs an update"
-msgstr "휴대폰 앱 업데이트 필요"
-
-msgid "Phone app update required"
 msgstr "휴대폰 앱 업데이트 필요"
 
 msgid "Phone app updated. Open Telescope on the phone."
@@ -6712,9 +6706,6 @@ msgstr "Telescope가 adb 없이 USB 케이블을 쓸 수 있어요."
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope에서 adb를 찾을 수 없어요. 이 창을 닫고 카드에서 adb 설치 버튼을 누르세요."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어요(두 휴대폰 모두 최신 휴대폰 앱이 필요해요). 각 스트림의 최신 화면이 사용돼요."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
 
@@ -6735,6 +6726,9 @@ msgstr ""
 "Telescope는 zip 파일 내에서 시작할 수 없어요.\n"
 "\n"
 "zip 파일을 마우스 오른쪽 버튼으로 클릭하고 모두 압축 풀기를 선택한 다음 압축을 푼 폴더에서 Telescope를 여세요."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "이 AppImage가 있는 폴더에 쓰기 권한이 없어 Telescope를 자체 업데이트할 수 없어요."
@@ -7345,9 +7339,6 @@ msgstr "휴대폰에 이미 더 최신 버전의 Telescope 앱이 있어요."
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "휴대폰 앱 버전이 너무 낮아 동적 형식을 지원하지 않으므로 앱을 업데이트할 때까지 자동을 사용해요."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "카메라를 이 컴퓨터로 스트리밍하는 휴대폰 앱"
@@ -7979,20 +7970,11 @@ msgstr "이 휴대폰은 사진 한 장에 {what}을(를) 설정할 수 없어�
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "이 휴대폰은 아직 Telescope에서 사진을 촬영할 수 없어요. 휴대폰의 앱을 업데이트하세요."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "이 휴대폰에서는 Telescope를 통한 사진 촬영을 지원하지 않아요. 휴대폰 앱을 업데이트하세요."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "이 휴대폰은 아직 카메라 끄기를 지원하지 않음"
-
 msgid "This phone has no H.264 encoder."
 msgstr "이 휴대폰에는 H.264 인코더가 없어요."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "이 휴대폰에는 수평계에 필요한 모션 센서가 없어요."
-
-msgid "This phone's app is too old for low light"
-msgstr "이 휴대폰의 앱 버전이 낮아 저조도 모드를 쓸 수 없어요"
 
 msgid "This phone's camera can't take that photo."
 msgstr "이 휴대폰의 카메라는 해당 사진을 촬영할 수 없어요."
@@ -8347,17 +8329,8 @@ msgstr "업데이트"
 msgid "Update Telescope on the phone to add it"
 msgstr "추가하려면 휴대폰의 Telescope를 업데이트하세요"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "휴대폰에 대본을 표시하려면 휴대폰의 Telescope를 업데이트하세요."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "카메라를 끈 상태로 마이크를 스트리밍하려면 휴대폰의 Telescope를 업데이트하세요."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "스트리밍 중 카메라를 끄려면 휴대폰의 Telescope를 업데이트하세요."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "수평계를 사용하려면 휴대폰의 Telescope를 업데이트하세요."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "업데이트 및 다시 시작"
@@ -8369,15 +8342,8 @@ msgid "Update ready"
 msgstr "업데이트 준비 완료"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "연결하려면 {phone}의 Telescope 앱을 업데이트하세요"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "네트워크로 페어링하려면 {phone}의 Telescope 앱을 업데이트하세요."
-
-msgid "Update the phone app"
-msgstr "휴대폰 앱 업데이트"
 
 msgid "Update this app"
 msgstr "이 앱 업데이트"
@@ -11499,6 +11465,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "신고서에 진단 정보를 붙여넣으세요."
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "휴대폰 앱이 오래됐어요"
+
+#~ msgid "Phone app update required"
+#~ msgstr "휴대폰 앱 업데이트 필요"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "휴대폰이 연결되었어요. 휴대폰 화면에 나타나는 메시지에서 USB 디버깅을 허용하세요."
 
@@ -12033,6 +12005,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope에서 Google로부터 adb를 다운로드(약 {size})하여 사용자 계정에 보관할 수 있어요. Google 소프트웨어이므로 Android SDK 라이선스 계약이 적용돼요: <a href=\"{url}\">여기에서 확인하세요</a>.<br><br>Wi-Fi는 adb 없이도 작동해요."
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어요(두 휴대폰 모두 최신 휴대폰 앱이 필요해요). 각 스트림의 최신 화면이 사용돼요."
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope에서 해당 사진을 열 수 없어요."
 
@@ -12243,6 +12218,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "휴대폰 앱 버전이 일치해야 해요. 더 최신 휴대폰 앱은 {version} 버전에 연결되지 않을 수 있어요. Android에서는 최신 앱 위에 이전 버전 앱을 설치할 수 없어요. 휴대폰에서 Telescope를 제거한 후 {version} 릴리스에서 Telescope.apk를 설치하고 다시 페어링하세요."
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "휴대폰 앱 버전이 너무 낮아 동적 형식을 지원하지 않으므로 앱을 업데이트할 때까지 자동을 사용해요."
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12406,8 +12384,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "adb가 필요해요. Android 플랫폼 도구를 설치하거나, Windows라면 '소스 추가'에서 adb 설치를 누르세요."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "이 휴대폰에서는 Telescope를 통한 사진 촬영을 지원하지 않아요. 휴대폰 앱을 업데이트하세요."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "이 휴대폰은 아직 카메라 끄기를 지원하지 않음"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "이 휴대폰 앱은 너무 이전 버전이어서 동적을 사용할 수 없으며, 업데이트할 때까지 자동을 사용해요."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "이 휴대폰의 앱 버전이 낮아 저조도 모드를 쓸 수 없어요"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "이 휴대폰의 저장된 카메라, 출력, 화면 변형, 프레이밍 및 배경 설정"
@@ -12460,8 +12447,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "위로 올리면 다음 인접 색상 쪽으로, 아래로 내리면 이전 색상 쪽으로 변해요."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "휴대폰에 대본을 표시하려면 휴대폰의 Telescope를 업데이트하세요."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "휴대폰에서 노트를 보려면 휴대폰의 Telescope를 업데이트하세요."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "카메라를 끈 상태로 마이크를 스트리밍하려면 휴대폰의 Telescope를 업데이트하세요."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "스트리밍 중 카메라를 끄려면 휴대폰의 Telescope를 업데이트하세요."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "수평계를 사용하려면 휴대폰의 Telescope를 업데이트하세요."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "연결하려면 {phone}의 Telescope 앱을 업데이트하세요"
+
+#~ msgid "Update the phone app"
+#~ msgstr "휴대폰 앱 업데이트"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "사용자 계정에 Telescope를 설치하는 대신 이 압축 해제된 폴더에서 바로 업데이트해요."

@@ -217,7 +217,7 @@ class MainActivity : LookActivity() {
         findViewById<TextView>(R.id.tvProblem).show(getString(if (busy) R.string.port_busy_text else R.string.storage_full_text))
     }
 
-    // An older Telescope on a computer keeps trying the old ports: say so, with its name when this phone knows it
+    // An older Telescope on a computer keeps asking for this phone: say so, with its name when it's known
     private fun renderOldComputer() {
         val name = SessionEndpoint.oldComputer.current()
         cardOldComputer.visibility = if (name == null) View.GONE else View.VISIBLE
@@ -443,18 +443,7 @@ class MainActivity : LookActivity() {
                     R.string.scan_other_version,
                     Toast.LENGTH_LONG,
                 ).show()
-            is PairingParse.Ok ->
-                // Pairing with it would save a token it can't use and say "Paired"
-                if (parsed.offer.fromOlderComputer) {
-                    val name = parsed.offer.computerName
-                    Toast.makeText(
-                        this,
-                        if (name.isBlank()) getString(R.string.old_computer_text_unnamed) else getString(R.string.old_computer_text, name),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                } else {
-                    startPairing(parsed.offer)
-                }
+            is PairingParse.Ok -> startPairing(parsed.offer)
         }
     }
 
@@ -536,7 +525,7 @@ class MainActivity : LookActivity() {
     ): String? {
         var conn: java.net.HttpURLConnection? = null
         return try {
-            val url = java.net.URL("http://${candidate.ip}:${offer.connectPort}/pair/${offer.nonce}")
+            val url = java.net.URL("http://${candidate.ip}:${offer.port}/pair/${offer.nonce}")
             // Pin to Wi-Fi network if available; default otherwise.
             val opened = network?.openConnection(url) ?: url.openConnection()
             conn = (opened as java.net.HttpURLConnection).apply {

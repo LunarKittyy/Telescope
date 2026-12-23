@@ -4374,14 +4374,8 @@ msgstr "Telefon sadece USB kabul ediyor"
 msgid "Phone app"
 msgstr "Telefon uygulaması"
 
-msgid "Phone app is out of date"
-msgstr "Telefon uygulaması güncel değil"
-
 msgid "Phone app needs an update"
 msgstr "Telefon uygulamasının güncellenmesi gerekiyor"
-
-msgid "Phone app update required"
-msgstr "Telefon uygulaması güncellemesi gerekiyor"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "Telefon uygulaması güncellendi. Telefonda Telescope'u aç."
@@ -6728,9 +6722,6 @@ msgstr "Telescope USB kabloyu adb olmadan kullanabilir."
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope adb'yi bulamıyor. Bunu kapat ve karttaki adb'yi edin düğmesine bas."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (her iki telefonda da daha yeni telefon uygulaması olmalı). Her birinin en yenisi kullanılır."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope bu dosyayı açamıyor."
 
@@ -6751,6 +6742,9 @@ msgstr ""
 "Telescope zip içinden başlatılamaz.\n"
 "\n"
 "Zip'e sağ tıkla, Tümünü Ayıkla'yı seç ve Telescope'u ayıklanan klasörden aç."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope kendisini güncelleyemiyor çünkü bu AppImage'ın bulunduğu klasör yazılabilir değil."
@@ -7362,9 +7356,6 @@ msgstr "Telefonda zaten daha yeni bir Telescope uygulaması var."
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "Telefon uygulaması Dinamik için çok eski ve uygulama güncellenene kadar Otomatik kullanır."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "Kamerayı bu bilgisayara yayınlayan telefon uygulaması"
@@ -7997,20 +7988,11 @@ msgstr "Bu telefon tek bir fotoğraf için {what} ayarını yapamıyor."
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "Bu telefon henüz Telescope üzerinden fotoğraf çekemiyor. Telefondaki uygulamayı güncelle."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "Bu telefon Telescope üzerinden fotoğraf çekemiyor. Telefondaki uygulamayı güncelle."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "Bu telefon henüz kamerasını kapatamıyor"
-
 msgid "This phone has no H.264 encoder."
 msgstr "Bu telefonda H.264 kodlayıcı yok."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "Bu telefonda su terazisi için hareket sensörü yok."
-
-msgid "This phone's app is too old for low light"
-msgstr "Bu telefonun uygulaması düşük ışık için çok eski"
 
 msgid "This phone's camera can't take that photo."
 msgstr "Bu telefonun kamerası bu fotoğrafı çekemiyor."
@@ -8365,17 +8347,8 @@ msgstr "Güncelle"
 msgid "Update Telescope on the phone to add it"
 msgstr "Eklemek için telefondaki Telescope'u güncelle"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "Telefonda metin göstermek için telefondaki Telescope'u güncelle."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "Kamera kapalıyken mikrofon yayını yapmak için telefondaki Telescope'u güncelle."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "Yayın yaparken kamerasını kapatabilmek için telefondaki Telescope'u güncelle."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "Su terazisini kullanmak için telefondaki Telescope'u güncelle."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "Güncelle ve yeniden başlat"
@@ -8387,15 +8360,8 @@ msgid "Update ready"
 msgstr "Güncelleme hazır"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "Bağlanmak için {phone} üzerindeki Telescope uygulamasını güncelle"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "Ağ üzerinden eşleştirmek için {phone} üzerindeki Telescope uygulamasını güncelle."
-
-msgid "Update the phone app"
-msgstr "Telefon uygulamasını güncelle"
 
 msgid "Update this app"
 msgstr "Bu uygulamayı güncelle"
@@ -11526,6 +11492,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "Tanılama bilgilerini rapora yapıştır."
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "Telefon uygulaması güncel değil"
+
+#~ msgid "Phone app update required"
+#~ msgstr "Telefon uygulaması güncellemesi gerekiyor"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "Telefon takıldı. Telefondaki istemde USB hata ayıklamaya izin ver."
 
@@ -12060,6 +12032,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope bunu Google'dan indirebilir (yaklaşık {size}) ve kullanıcın için saklayabilir. Google'ın yazılımı olduğu için Android SDK Lisansı geçerlidir: <a href=\"{url}\">buradan oku</a>.<br><br>Wi-Fi bu olmadan da çalışır."
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (her iki telefonda da daha yeni telefon uygulaması olmalı). Her birinin en yenisi kullanılır."
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope bu görüntüyü açamıyor."
 
@@ -12271,6 +12246,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Telefon uygulaması eşleşmelidir. Daha yeni bir telefon uygulaması {version} sürümüne bağlanamayabilir. Android daha yeni bir uygulamanın üzerine daha eski bir uygulamayı yüklemez. Telefonda Telescope'u kaldır, {version} sürümünden Telescope.apk dosyasını yükle ve tekrar eşleştir."
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "Telefon uygulaması Dinamik için çok eski ve uygulama güncellenene kadar Otomatik kullanır."
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12434,8 +12412,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "Bunun için adb gerekir. Android platform araçlarını yükle ya da Windows'ta Kaynak ekle penceresinden adb'yi edinebilirsin."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "Bu telefon Telescope üzerinden fotoğraf çekemiyor. Telefondaki uygulamayı güncelle."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "Bu telefon henüz kamerasını kapatamıyor"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "Bu telefonun uygulaması Dinamik için çok eski ve güncellenene kadar Otomatik seçeneğini kullanır."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "Bu telefonun uygulaması düşük ışık için çok eski"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Bu telefonun kayıtlı kamera, çıkış, dönüştürme, kadrajlama ve arka plan ayarları"
@@ -12488,8 +12475,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "Yukarı çekmek tonu bir sonraki renge, aşağı çekmek bir öncekine doğru kaydırır."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "Telefonda metin göstermek için telefondaki Telescope'u güncelle."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "Notları orada göstermek için telefondaki Telescope'u güncelle."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "Kamera kapalıyken mikrofon yayını yapmak için telefondaki Telescope'u güncelle."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "Yayın yaparken kamerasını kapatabilmek için telefondaki Telescope'u güncelle."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "Su terazisini kullanmak için telefondaki Telescope'u güncelle."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "Bağlanmak için {phone} üzerindeki Telescope uygulamasını güncelle"
+
+#~ msgid "Update the phone app"
+#~ msgstr "Telefon uygulamasını güncelle"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "Telescope'u kullanıcın için yüklemek yerine bu ayıklanmış klasörü yerinde günceller."

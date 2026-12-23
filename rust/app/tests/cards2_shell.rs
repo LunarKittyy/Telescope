@@ -269,7 +269,7 @@ impl Link for StillsLink {
 }
 
 fn phone_state() -> Value {
-    json!({"stills": 1, "cameras": [{"id": "0", "current": true, "stills": {
+    json!({"cameras": [{"id": "0", "current": true, "stills": {
         "formats": ["jpeg", "raw"], "width": 4000, "height": 3000, "burstMax": 10, "noiseReductionHq": true}}]})
 }
 
@@ -359,7 +359,7 @@ fn photo_options_follow_a_lens_switch() {
     state.streams.live = vec!["p1".into()];
     let full = json!({"formats": ["jpeg"], "width": 4000, "height": 3000, "maxResWidth": 8000, "maxResHeight": 6000});
     let tele = json!({"id": "4", "current": false, "stills": {"formats": ["jpeg"], "width": 1920, "height": 1440}});
-    stills.note_state(Some("p1"), &json!({"stills": 1, "cameras": [{"id": "1", "current": true, "stills": full}, tele]}));
+    stills.note_state(Some("p1"), &json!({"cameras": [{"id": "1", "current": true, "stills": full}, tele]}));
     assert_eq!(PhoneStills::caps(&*stills, Some("p1")).unwrap()["max_res"], json!([8000, 6000]));
     state.bus.emit(Event::CameraSwitched { camera: tele });
     state.deliver_events();

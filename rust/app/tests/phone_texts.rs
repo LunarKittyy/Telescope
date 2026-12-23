@@ -1,5 +1,4 @@
-// Texts the phone words in English next to a code: the desktop words them itself, and still shows the English from a phone that sends no
-// code or one it doesn't know. Swedish is the real catalog.
+// Texts the phone sends a code for: the desktop words them itself. Swedish is the real catalog.
 use serde_json::json;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -10,7 +9,6 @@ use telescope_link::audio::open_audio;
 use telescope_link::https::PhoneAuth;
 use telescope_outputs::stream_output::codec_error_text;
 use telescope_shell::plugins::camera_control::split_lens_label;
-use telescope_shell::sources::camera_error_text;
 
 static LANGUAGE: Mutex<()> = Mutex::new(());
 
@@ -55,25 +53,9 @@ fn lens_names_are_worded_in_the_language_but_keep_their_english_key() {
 #[test]
 fn codec_error_is_worded_from_the_code_and_size() {
     let _sv = swedish();
-    let state = json!({"codec_error": "English", "codec_error_code": "camera_cant_feed", "codec_error_width": 3840, "codec_error_height": 2160});
+    let state = json!({"codec_error_code": "camera_cant_feed", "codec_error_width": 3840, "codec_error_height": 2160});
     assert_eq!(codec_error_text(&state), "Kameran kan inte mata H.264 vid 3840x2160 på den här telefonen");
-    assert_eq!(codec_error_text(&json!({"codec_error": "The phone's H.264 encoder stopped", "codec_error_code": "encoder_stopped"})), "Telefonens H.264-kodare slutade fungera");
-}
-
-#[test]
-fn codec_error_falls_back_to_the_english_text() {
-    let _sv = swedish();
-    assert_eq!(codec_error_text(&json!({"codec_error": "Old phone text"})), "Old phone text");
-    assert_eq!(codec_error_text(&json!({"codec_error": "New code", "codec_error_code": "from_the_future"})), "New code");
-    assert_eq!(codec_error_text(&json!({"codec_error": "No size", "codec_error_code": "camera_stopped"})), "No size");
-}
-
-#[test]
-fn camera_error_is_worded_from_the_code() {
-    let _sv = swedish();
-    assert!(camera_error_text(&json!({"camera_error": "English", "camera_error_code": "camera_in_use"})).starts_with("Kameran slogs"));
-    assert_eq!(camera_error_text(&json!({"camera_error": "English", "camera_error_code": "x"})), "English");
-    assert_eq!(camera_error_text(&json!({"camera_error": "English"})), "English");
+    assert_eq!(codec_error_text(&json!({"codec_error_code": "encoder_stopped"})), "Telefonens H.264-kodare slutade fungera");
 }
 
 /// The phone's /v1/audio answering 403 with this body; what the Microphone card says about it.

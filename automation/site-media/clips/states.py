@@ -16,8 +16,8 @@ def state(current, **extra):
             lens("0", current == "0", zoomRatioMax=8.0, lensZooms=[5.0]),
             lens("4", current == "4", label="Back ~85mm", focalMm=85)]
     s = {"cameras": cams, "auto": True, "wb_manual": False, "ois": True, "focus_mode": "continuous", "focus_distance": 0.0, "ae_comp": 0, "nr_mode": 1,
-         "edge_mode": 1, "black_level_lock": False, "torch": False, "low_light_toggle": True, "battery": 64, "charging": False, "battery_temp_c": 30.0, "codecs": ["h264", "mjpeg"],
-         "codec": "h264", "dynamic_bitrate": True, "stream_width": 1920, "stream_height": 1080}
+         "edge_mode": 1, "black_level_lock": False, "torch": False, "battery": 64, "charging": False, "battery_temp_c": 30.0, "codecs": ["h264", "mjpeg"],
+         "codec": "h264", "stream_width": 1920, "stream_height": 1080}
     s.update(extra); return s
 PRO = dict(auto=False, iso=400, shutter_ns=8_000_000, wb_manual=True, focus_mode="manual", focus_distance=2.0)
 def clamp(v, a=0.0, b=1.0): return max(a, min(b, v))

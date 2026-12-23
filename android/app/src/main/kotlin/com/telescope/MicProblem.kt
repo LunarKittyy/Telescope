@@ -1,7 +1,7 @@
 package com.telescope
 
 // Why /v1/audio says no. The refusal carries the code so the desktop can word it in its own language; [text] is
-// the English that desktops which don't know the code show.
+// the English for logs.
 enum class MicProblem(val code: String, val text: String) {
     NO_MIC("mic_none", "No microphone"),
     NOT_STREAMING("mic_not_streaming", "Not streaming"),

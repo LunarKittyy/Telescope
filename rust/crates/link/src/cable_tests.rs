@@ -67,7 +67,7 @@ struct CableLink {
 }
 
 fn hello() -> UsbHello {
-    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true, pairs_over_cable: true,
+    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(),
                protocol: crate::session_client::SESSION_PROTOCOL }
 }
 
@@ -375,7 +375,6 @@ fn every_way_it_can_fail_says_what_to_do() {
 fn an_app_that_is_too_old_or_too_new_says_which_to_update() {
     let protocol = crate::session_client::SESSION_PROTOCOL;
     for (answer, says) in [
-        (UsbHello { pairs_over_cable: false, ..hello() }, "too old for this"),
         (UsbHello { protocol: protocol - 1, ..hello() }, "too old for this"),
         (UsbHello { protocol: protocol + 1, ..hello() }, "Update Telescope on this computer"),
     ] {

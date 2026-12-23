@@ -426,7 +426,7 @@ mod tests {
         RouteSpec::Network { address: "10.0.0.5".into() }
     }
 
-    const H264: StreamFormat = StreamFormat { h264: true, dynamic: false };
+    const H264: StreamFormat = StreamFormat { h264: true };
 
     fn problems(host: &FakeHost) -> Vec<StartProblem> {
         host.take_posted().into_iter().filter(|(t, _)| t == POST_START_PROBLEM)

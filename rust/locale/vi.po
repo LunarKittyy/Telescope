@@ -4365,14 +4365,8 @@ msgstr "Điện thoại chỉ chấp nhận USB"
 msgid "Phone app"
 msgstr "Ứng dụng điện thoại"
 
-msgid "Phone app is out of date"
-msgstr "Ứng dụng điện thoại đã cũ"
-
 msgid "Phone app needs an update"
 msgstr "Ứng dụng điện thoại cần cập nhật"
-
-msgid "Phone app update required"
-msgstr "Cần cập nhật ứng dụng điện thoại"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "Đã cập nhật ứng dụng điện thoại. Hãy mở Telescope trên điện thoại."
@@ -6712,9 +6706,6 @@ msgstr "Telescope có thể dùng cáp USB mà không cần adb."
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope không tìm thấy adb. Đóng hộp thoại này rồi bấm Tải adb trên thẻ."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụp (cả hai điện thoại đều cần ứng dụng điện thoại phiên bản mới hơn). Hình ảnh mới nhất của mỗi bên sẽ được sử dụng."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope không thể mở tệp đó."
 
@@ -6735,6 +6726,9 @@ msgstr ""
 "Telescope không thể khởi động từ bên trong tệp zip.\n"
 "\n"
 "Hãy nhấn chuột phải vào tệp zip, chọn Giải nén tất cả và mở Telescope từ thư mục đã giải nén."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope không thể tự cập nhật vì thư mục chứa AppImage này không có quyền ghi."
@@ -7345,9 +7339,6 @@ msgstr "Điện thoại đã có ứng dụng Telescope mới hơn."
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "Ứng dụng điện thoại đã quá cũ để dùng Linh hoạt và sẽ dùng Tự động cho đến khi ứng dụng được cập nhật."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "Ứng dụng điện thoại truyền phát camera đến máy tính này"
@@ -7979,20 +7970,11 @@ msgstr "Điện thoại này không đặt được {what} cho một ảnh."
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "Điện thoại này chưa thể chụp ảnh từ Telescope. Hãy cập nhật ứng dụng trên điện thoại."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "Điện thoại này không thể chụp ảnh từ Telescope. Hãy cập nhật ứng dụng trên điện thoại."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "Điện thoại này chưa thể tắt camera"
-
 msgid "This phone has no H.264 encoder."
 msgstr "Điện thoại này không có bộ mã hóa H.264."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "Điện thoại này không có cảm biến chuyển động cho thước thủy."
-
-msgid "This phone's app is too old for low light"
-msgstr "Ứng dụng trên điện thoại này quá cũ để dùng tính năng ánh sáng yếu"
 
 msgid "This phone's camera can't take that photo."
 msgstr "Camera của điện thoại này không thể chụp ảnh đó."
@@ -8347,17 +8329,8 @@ msgstr "Cập nhật"
 msgid "Update Telescope on the phone to add it"
 msgstr "Cập nhật Telescope trên điện thoại để thêm điện thoại này"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "Cập nhật Telescope trên điện thoại để hiện kịch bản ở đó."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "Cập nhật Telescope trên điện thoại để truyền phát mic khi tắt camera."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "Cập nhật Telescope trên điện thoại để có thể tắt camera trong khi truyền phát."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "Cập nhật Telescope trên điện thoại để dùng thước thủy."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "Cập nhật và khởi động lại"
@@ -8369,15 +8342,8 @@ msgid "Update ready"
 msgstr "Bản cập nhật đã sẵn sàng"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "Cập nhật ứng dụng Telescope trên {phone} để kết nối"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "Cập nhật ứng dụng Telescope trên {phone} để ghép nối qua mạng."
-
-msgid "Update the phone app"
-msgstr "Cập nhật ứng dụng điện thoại"
 
 msgid "Update this app"
 msgstr "Cập nhật ứng dụng này"
@@ -11499,6 +11465,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "Dán chẩn đoán vào báo cáo."
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "Ứng dụng điện thoại đã cũ"
+
+#~ msgid "Phone app update required"
+#~ msgstr "Cần cập nhật ứng dụng điện thoại"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "Đã cắm điện thoại. Hãy cho phép Gỡ lỗi USB trên lời nhắc của điện thoại."
 
@@ -12033,6 +12005,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope có thể tải adb từ Google (khoảng {size}) và lưu cho người dùng của bạn. Đây là phần mềm của Google, nên Giấy phép Android SDK của họ sẽ được áp dụng: <a href=\"{url}\">đọc tại đây</a>.<br><br>Wi-Fi vẫn hoạt động mà không cần công cụ này."
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụp (cả hai điện thoại đều cần ứng dụng điện thoại phiên bản mới hơn). Hình ảnh mới nhất của mỗi bên sẽ được sử dụng."
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope không thể mở ảnh đó."
 
@@ -12243,6 +12218,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Ứng dụng điện thoại phải tương thích. Ứng dụng điện thoại mới hơn có thể không kết nối được với {version}. Android sẽ không cài đặt ứng dụng cũ hơn đè lên ứng dụng mới hơn. Hãy gỡ cài đặt Telescope trên điện thoại, cài đặt Telescope.apk từ bản phát hành {version} và ghép đôi lại."
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "Ứng dụng điện thoại đã quá cũ để dùng Linh hoạt và sẽ dùng Tự động cho đến khi ứng dụng được cập nhật."
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12406,8 +12384,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "Cần adb. Cài đặt Android platform tools, hoặc trên Windows, tải adb trong Thêm nguồn."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "Điện thoại này không thể chụp ảnh từ Telescope. Hãy cập nhật ứng dụng trên điện thoại."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "Điện thoại này chưa thể tắt camera"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "Ứng dụng trên điện thoại này quá cũ để dùng Linh hoạt và sẽ dùng Tự động cho đến khi được cập nhật."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "Ứng dụng trên điện thoại này quá cũ để dùng tính năng ánh sáng yếu"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Các cài đặt camera, đầu ra, biến đổi, căn khung và nền đã lưu của điện thoại này"
@@ -12460,8 +12447,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "Kéo lên sẽ dịch sắc độ sang màu liền sau, kéo xuống sẽ dịch sang màu liền trước."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "Cập nhật Telescope trên điện thoại để hiện kịch bản ở đó."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "Cập nhật Telescope trên điện thoại để hiển thị ghi chú tại đó."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "Cập nhật Telescope trên điện thoại để truyền phát mic khi tắt camera."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "Cập nhật Telescope trên điện thoại để có thể tắt camera trong khi truyền phát."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "Cập nhật Telescope trên điện thoại để dùng thước thủy."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "Cập nhật ứng dụng Telescope trên {phone} để kết nối"
+
+#~ msgid "Update the phone app"
+#~ msgstr "Cập nhật ứng dụng điện thoại"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "Cập nhật trực tiếp thư mục đã giải nén này thay vì cài đặt Telescope cho người dùng của bạn."

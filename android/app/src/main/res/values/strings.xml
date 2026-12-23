@@ -335,8 +335,6 @@
     <string name="preview_set_focus">Focus set on the computer</string>
     <string name="preview_set_zoom">Zoom set on the computer</string>
     <string name="preview_set_lens">Lens changed on the computer</string>
-    <!-- The controls are off because the computer runs an older Telescope -->
-    <string name="preview_update_computer">Update Telescope on the computer</string>
     <!-- The cog's settings -->
     <string name="preview_settings">Preview settings</string>
     <string name="preview_peaking">Peaking</string>

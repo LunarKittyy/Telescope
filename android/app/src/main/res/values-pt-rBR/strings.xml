@@ -234,7 +234,6 @@
     <string name="preview_set_focus">Foco definido no computador</string>
     <string name="preview_set_zoom">Zoom definido no computador</string>
     <string name="preview_set_lens">Lente trocada no computador</string>
-    <string name="preview_update_computer">Atualize o Telescope no computador</string>
     <string name="preview_settings">Configurações</string>
     <string name="preview_peaking">Realce de foco</string>
     <string name="preview_magnify">Ampliar ao focar</string>
