@@ -651,6 +651,7 @@ impl Pipeline {
         let out = PipelineFrame::new(frame, picture);
         if !ctx.stopped() {
             self.tell_laid(chain.laid.take(), &out);
+            self.tell_finished(&out, ctx);
         }
         out
     }
@@ -734,6 +735,15 @@ impl Pipeline {
         };
         let step = self.steps[step].kind.cpu();
         let _ = catch_unwind(AssertUnwindSafe(|| step.composed(own, (!changed).then_some(out))));
+    }
+
+    /// Shows the finished picture to the steps that take it as it goes out (CpuStep::finished).
+    fn tell_finished(&mut self, out: &PipelineFrame, ctx: &dyn FrameContext) {
+        for entry in self.steps.iter_mut().filter(|e| !e.skipped()) {
+            if let Kind::Cpu(step) = &mut entry.kind {
+                let _ = catch_unwind(AssertUnwindSafe(|| step.finished(out, ctx)));
+            }
+        }
     }
 
     /// Asks every step whether it has something to do on this stream. One that woke up or went idle changes what a frame costs, as new steps would.
@@ -1734,6 +1744,9 @@ impl FramePipeline for Pipeline {
             frame.number = number;
             frame.capture_ns = capture_ns;
             self.tap_final(&mut frame, &mut chain, ctx);
+            if !ctx.stopped() {
+                self.tell_finished(&frame.clone().into(), ctx);
+            }
             // A hurried pass left the shaders undone, and a dark frame says nothing of what was done: a step that failed is still to be tried
             if !ctx.hurried() && !self.steps.iter().any(|e| e.fails > 0 && e.hides()) {
                 self.applied = self.hiding.clone();

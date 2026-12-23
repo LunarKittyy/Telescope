@@ -107,6 +107,8 @@ Only the stream the panels show gets new steps. Background hands out a step even
 
 Several cameras in one picture answers `composes` for the stream it draws in and describes the picture as plain data (`core::compose`). `media` draws it from the pictures the streams already have on the card, with the same whole number sums as the processor's `compositor.rs`. `app/tests/layouts_on_card.rs` compares the two byte by byte. The processor still draws what the card can't: cut-outs, the Iris and Dissolve transitions, Windows for now, and everything once a card fails.
 
+A step that only passes the finished picture on, like Spout send, takes it in `CpuStep::finished` and reads its pixels on a thread of its own once a program wants them. All readers of one picture share one readback.
+
 ## Pausing while the camera isn't watched
 
 The main camera's frame steps and vision stop while no app has read the virtual camera for about 8 s and no other part needs frames; decoding and the phone's link carry on and the camera continues sending the last picture. `shell::idle::IdleGate` holds the answer and the stream worker (`spawn_steps`) looks at it once per frame and no plugin knows about it. The reader comes from the window's watch of the main camera (`crates/shell/src/main_camera.rs`), which emits `Event::CameraWatched` whatever plugins are on. Without the Wait screen plugin it also holds a black picture on that camera between streams on Linux, since v4l2loopback offers a camera to apps only while something writes to it. A computer with no reader signal doesn't pause and only slot 0 does. A reader or any other need for frames ends the pause at the next frame. The steps that hold on to pictures start again (`FramePipeline::forget_history`).

@@ -712,6 +712,8 @@ pub trait CpuStep: Send {
     }
     /// Told what became of a frame compose had the card draw: this stream's own picture from before, and the one that goes out when no later step changed it.
     fn composed(&mut self, _own: crate::media::PipelineFrame, _out: Option<&crate::media::PipelineFrame>) {}
+    /// The stream's finished picture, wherever it is: for a step that only passes it on, on a thread of its own, so nothing comes off the card on the stream's.
+    fn finished(&mut self, _picture: &crate::media::PipelineFrame, _ctx: &dyn FrameContext) {}
     /// Told when the pipeline sends a dark frame in place of this step's work because it's skipped, without touch or process being asked. Only for a step that hides.
     fn withheld(&self, _ctx: &dyn FrameContext) {}
     /// For the CPU half of an Either: the shader's uniforms for a frame of this size, asked before each run on the card. A step whose
