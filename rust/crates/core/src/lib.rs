@@ -43,6 +43,7 @@ pub mod pace;
 pub mod perf;
 pub mod people;
 pub mod photo;
+pub mod person_cut;
 pub mod person_net;
 pub mod plugin;
 pub mod plugin_admin;
