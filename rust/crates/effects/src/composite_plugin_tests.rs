@@ -977,3 +977,36 @@ fn the_director_comes_home_to_the_picture_as_it_was_edited() {
     r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
     assert_eq!(shown(&r), ("A big".to_string(), 0.6));
 }
+
+#[test]
+fn opening_a_background_picture_doesnt_stop_the_camera() {
+    // Stands in for a slow network drive
+    let reader: PictureReader = Arc::new(|_| {
+        std::thread::sleep(Duration::from_millis(1200));
+        Ok(solid([1, 2, 3], (90, 160)))
+    });
+    let mut r = rig();
+    r.plugin = CompositePlugin::with(reader, None);
+    r.plugin.setup(&mut r.host);
+    r.plugin.on_stream_start(&mut r.host, &StreamInfo { source_id: "u".into(), url: "u".into(), session: 0 });
+    r.two_streams(0.0);
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let done = Arc::new(AtomicBool::new(false));
+    let end = done.clone();
+    let camera = std::thread::spawn(move || {
+        let mut worst = Duration::ZERO;
+        while !end.load(Ordering::SeqCst) {
+            let began = Instant::now();
+            step.process(&mut solid([9, 9, 9], (90, 160)), &Ctx("a".into()));
+            worst = worst.max(began.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        worst
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let layout = Layout { picture: "/pictures/holiday.jpg".into(), ..r.plugin.layout().clone() };
+    r.plugin.set_layout(&mut r.host, layout);
+    done.store(true, Ordering::SeqCst);
+    let worst = camera.join().unwrap();
+    assert!(worst < Duration::from_millis(600), "the camera waited {worst:?}");
+}

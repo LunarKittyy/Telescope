@@ -9,7 +9,7 @@
 
 use telescope_core::i18n::Fields;
 use crate::composite::{clean_layout, clean_layouts, clean_name, layout_dict, same_arrangement, Layout, Tile, MAX_LAYOUTS, STALE_S};
-use crate::compositor::{Compositor, Frames};
+use crate::compositor::{make_background, Compositor, Frames};
 use crate::shared::{no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
 use crate::vision_row;
@@ -390,7 +390,13 @@ impl CompositePlugin {
         let size = self.size();
         let on = self.on;
         let shown = self.shown_layout();
+        // A new background picture is read before the lock, which every frame going out waits for
+        let wanted = if on { self.shared.hub().compositor.background_wanted(&shown, size) } else { None };
+        let made = wanted.map(|kept| make_background(&self.reader, kept, &shown, size));
         let mut hub = self.shared.hub();
+        if let Some(made) = made {
+            hub.compositor.take_background(made);
+        }
         // Off, nothing draws: the background (a canvas-sized picture) is only worked out while it's on
         if on {
             match transition {
