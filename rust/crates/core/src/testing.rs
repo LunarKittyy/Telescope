@@ -46,6 +46,19 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     dir
 }
 
+/// Runs a test that changes or measures its whole process again in one of its own: true once that passed, false inside that rerun. `module` is the test's `module_path!()`.
+pub fn on_its_own(module: &str, test: &str) -> bool {
+    const ALONE: &str = "TELESCOPE_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return false;
+    }
+    let name = format!("{}::{test}", module.split_once("::").map_or("", |(_, inside)| inside));
+    let out = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", &name, "--nocapture"]).env(ALONE, "1").output().unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success() && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.stderr));
+    true
+}
+
 /// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
 #[derive(Clone, Copy, Debug)]
 pub struct Share {
