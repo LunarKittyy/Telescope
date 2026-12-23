@@ -534,9 +534,13 @@ impl ViewGate {
         self.0.lock().unwrap().lenses = lenses;
     }
 
-    /// The lens a hold gave up waiting for since this was last asked.
-    pub fn take_expired(&self) -> Option<String> {
-        self.0.lock().unwrap().expired.take()
+    /// The lens a hold of `source`'s picture gave up waiting for since this was last asked.
+    pub fn take_expired(&self, source: &str) -> Option<String> {
+        let mut inner = self.0.lock().unwrap();
+        if inner.source.as_deref() != Some(source) {
+            return None;
+        }
+        inner.expired.take()
     }
 
     pub fn source_epoch(&self, source: &str) -> u64 {
