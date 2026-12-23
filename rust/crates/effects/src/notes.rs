@@ -187,6 +187,8 @@ pub struct NotesPlugin {
     ctrl: Option<String>,
     /// For each stream that has notes up: (the text sent, when it was sent).
     sent: HashMap<String, (String, f64)>,
+    /// The stream this end stopped only to start it again.
+    coming_back: Option<String>,
     takes_notes: Option<bool>,
     shown: bool,
     /// Closed on the phone (Back or its close button) since they were sent.
@@ -220,6 +222,7 @@ impl NotesPlugin {
         NotesPlugin {
             ctrl: None,
             sent: HashMap::new(),
+            coming_back: None,
             takes_notes: None,
             shown: false,
             closed: false,
@@ -532,6 +535,9 @@ impl NotesPlugin {
         if host.is_streaming() {
             running.push(host.focused_source_id().unwrap_or_default());
         }
+        if host.is_starting() {
+            running.extend(self.coming_back.clone());
+        }
         self.sent.retain(|c, _| running.contains(c));
     }
 
@@ -734,12 +740,16 @@ impl Plugin for NotesPlugin {
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
-        // The phone takes the notes down when its stream ends
-        let had = self.ctrl.as_ref().is_some_and(|c| self.sent.remove(c).is_some());
-        if had {
-            self.playing = false;
+        // The phone takes the notes down when its stream ends, which it doesn't when only this end starts again
+        if host.is_restarting() {
+            self.coming_back = self.ctrl.clone();
+        } else {
+            let had = self.ctrl.as_ref().is_some_and(|c| self.sent.remove(c).is_some());
+            if had {
+                self.playing = false;
+            }
+            self.shown = false;
         }
-        self.shown = false;
         self.leave_stream(host);
     }
 
