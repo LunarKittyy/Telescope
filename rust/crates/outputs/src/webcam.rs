@@ -22,7 +22,7 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "webcam";
 pub const SOURCE_PREFIX: &str = "webcam:";
@@ -1121,7 +1121,7 @@ impl Plugin for WebcamPlugin {
                     let name = data.as_str().unwrap_or("");
                     host.show_issue("start", Issue { title: tr("{name} isn't plugged in").field("name", name),
                                                      text: tr("Plug it in, or pick another camera."), actions: Vec::new(),
-                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false });
+                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
                 }
             }
             Event::SourceSelected { source_id } => {

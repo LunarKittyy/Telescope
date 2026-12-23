@@ -365,12 +365,8 @@ fn look_via(step: &mut dyn CpuStep, frame: &Frame, host: &FakeHost) -> Value {
 fn a_code_in_the_picture_goes_to_the_clipboard_once() {
     let mut rig = Rig::new();
     let frame = video_frame("WIFI:T:WPA;S:Telescope;P:hunter22;;");
-    let mut step = cpu(rig.plugin.frame_step());
-    // Off: nothing looked at
-    step.process(&mut frame.clone(), &NoContext);
-    std::thread::sleep(Duration::from_millis(50));
-    assert!(rig.host.take_posted().is_empty());
     rig.set_config(json!({"on": true}));
+    let mut step = cpu(rig.plugin.frame_step());
     assert!(rig.host.layers.contains_key(NAME));
     // One look isn't enough to outline it
     let answer = look_via(&mut *step, &frame, &rig.host);
@@ -578,6 +574,21 @@ fn the_shortcut_switches_it_on_and_off() {
     rig.plugin.release_action(&mut rig.host, "qr_reader.on", &json!({"mode": "hold"}));
     assert_eq!(rig.plugin.get_config()["on"], false);
     assert!(rig.plugin.run_action(&mut rig.host, "qr_reader.other", &json!({})).is_none());
+}
+
+#[test]
+fn the_step_is_only_handed_over_while_it_is_on() {
+    let mut rig = Rig::new();
+    let asked = |rig: &Rig| rig.calls("refresh_frame_step").len();
+    assert!(rig.plugin.frame_step().is_none(), "off, so pictures can stay on the card");
+    let before = asked(&rig);
+    rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({}));
+    assert!(rig.plugin.frame_step().is_some() && asked(&rig) == before + 1);
+    rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({}));
+    assert!(rig.plugin.frame_step().is_none() && asked(&rig) == before + 2);
+    // Settings put in have no host, so the next hook with one asks
+    rig.set_config(json!({"on": true}));
+    assert!(rig.plugin.frame_step().is_some() && asked(&rig) == before + 3);
 }
 
 #[test]

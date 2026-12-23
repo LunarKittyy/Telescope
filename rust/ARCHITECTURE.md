@@ -40,6 +40,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 
 **Plugins only use the public host.** If a plugin needs more from the window, add a method to `Host` in `core::host`, implement it in the shell and add it next to the old ones.
 
+**Give every banner an end.** `show_issue` takes an `Until`. `Cleared` is for a question or a problem the plugin watches until it's over. For something that went wrong once use `Connected`, or one of the camera ones when it's about one camera.
+
 **Settings go in the Settings window as sections.** A plugin hands over a section as a `.slint` component and it's built once.
 
 **Don't count on registration order.** While one plugin is in `setup()` the ones after it don't exist yet. Emit again from `on_plugins_ready()` whatever the others follow.

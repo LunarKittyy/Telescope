@@ -62,7 +62,7 @@ impl BrowserHost for TestHost {
         self.forgotten.push(source_id.into());
         self.settings.retain(|s| s != source_id);
     }
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.issues.insert(key.into(), issue);
     }
     fn clear_issue(&mut self, key: &str) {

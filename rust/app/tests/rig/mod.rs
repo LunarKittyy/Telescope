@@ -20,7 +20,7 @@ use telescope_core::output::{Outputs, SetupAction, SetupResult, SetupStatus, Slo
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::services::Services;
 use telescope_core::system::{Notifier, Tray, TrayItem};
-use telescope_core::ui::Issue;
+use telescope_core::ui::{Issue, Until};
 use telescope_core::BusSender;
 use telescope_core::control_groups::CommandOrder;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
@@ -844,8 +844,8 @@ impl Rig {
     }
 
     /// A banner up, as a plugin would put it.
-    pub fn show_issue(&self, key: &str, title: &str) {
-        self.w.state.borrow_mut().banners.show(key, issue(title));
+    pub fn show_issue(&self, key: &str, title: &str, until: Until) {
+        self.w.state.borrow_mut().banners.show(key, issue(title), until);
         self.w.show_banners();
     }
 
