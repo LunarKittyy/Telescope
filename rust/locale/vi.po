@@ -6947,6 +6947,9 @@ msgstr "Nguồn đó không còn khả dụng nữa."
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Điểm đó hầu như không có màu. Hãy bấm vào chính phông nền."
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "Các ứng dụng AI đang kết nối lúc này"
 

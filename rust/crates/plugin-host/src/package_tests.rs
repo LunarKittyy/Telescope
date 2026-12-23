@@ -437,6 +437,22 @@ fn a_zip_with_names_windows_would_merge_is_refused() {
 }
 
 #[test]
+fn a_zip_with_a_very_long_path_is_refused() {
+    let p = plugins();
+    let root = scratch_dir("long-path");
+    let install = |name: String| {
+        let archive = zip_of(&root.join("deep.zip"), &[("deep/plugin.json".into(), json!({"name": "deep", "api": 2}).to_string().into_bytes()),
+            ("deep/main.lua".into(), SIMPLE.as_bytes().to_vec()), (name, vec![b'x'])]);
+        p.install_zip(&archive, true)
+    };
+    // 32 folders with the plugin's own among them, and one more than that
+    assert_eq!(install(format!("deep/{}x.txt", "a/".repeat(31))).unwrap().problem, "");
+    for name in [format!("deep/{}x.txt", "a/".repeat(32)), format!("deep/{}x.txt", "a/".repeat(20_000)), format!("deep/{}", "é".repeat(996))] {
+        assert!(matches!(install(name), Err(InstallError::Invalid(why)) if why.contains("too long")));
+    }
+}
+
+#[test]
 fn a_zip_too_big_is_refused() {
     let p = plugins();
     let archive = write_zip(&scratch(&p).join("big.zip"), &[("black_and_white/plugin.json", b"{}".to_vec()),

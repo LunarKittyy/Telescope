@@ -18,6 +18,9 @@ use std::path::{Component, Path, PathBuf};
 pub const MAX_FILES: usize = 500;
 /// A plugin folder, or what a .zip unpacks to.
 pub const MAX_BYTES: u64 = 20 * 1024 * 1024;
+/// The longest path a .zip may hold, in characters and in folders.
+const MAX_PATH_CHARS: usize = 1000;
+const MAX_PATH_FOLDERS: usize = 32;
 /// TELESCOPE_DEV_PLUGINS: folders `telescope-rs dev --plugin` loads straight from where they're written, only in a dev profile.
 pub const DEV_PLUGINS_ENV: &str = "TELESCOPE_DEV_PLUGINS";
 
@@ -467,6 +470,10 @@ fn zip_name<R: io::Read + io::Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Stri
         total = total.saturating_add(entry.size());
         let name = entry.name().map_err(|_| invalid(NOT_A_ZIP))?.to_string();
         let parts = entry_parts(&name);
+        // Before the sets below, which keep every folder a path goes through
+        if name.chars().count() > MAX_PATH_CHARS || parts.len().saturating_sub(usize::from(!entry.is_dir())) > MAX_PATH_FOLDERS {
+            return Err(InstallError::Invalid(tr("The .zip holds a file with a path that's too long (over 1000 characters or 32 folders).", &[])));
+        }
         if parts.is_empty() || name.starts_with(['/', '\\']) || name.contains('\\') || parts.iter().any(|p| *p == ".." || p.contains(':')) {
             return Err(invalid("The .zip holds a file with a path that points outside the plugin."));
         }

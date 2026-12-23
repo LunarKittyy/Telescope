@@ -6964,6 +6964,9 @@ msgstr "वह स्रोत अब उपलब्ध नहीं है."
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "उस जगह पर न के बराबर रंग है. खुद स्क्रीन पर क्लिक करें."
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "अभी कनेक्टेड AI ऐप्स"
 

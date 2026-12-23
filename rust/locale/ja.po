@@ -6947,6 +6947,9 @@ msgstr "そのソースはもう利用できません。"
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "その場所にはほとんど色がありません。スクリーン自体をクリックしてください。"
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "現在接続されているAIアプリ"
 

@@ -6963,6 +6963,9 @@ msgstr "Den källan är inte tillgänglig längre."
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Den punkten har knappt någon färg. Klicka på själva skärmen."
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "AI-apparna som är anslutna just nu"
 

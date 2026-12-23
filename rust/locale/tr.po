@@ -6964,6 +6964,9 @@ msgstr "Bu kaynak artık mevcut değil."
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "O noktada neredeyse hiç renk yok. Ekranın kendisine tıkla."
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "Şu anda bağlı olan yapay zeka uygulamaları"
 

@@ -6981,6 +6981,9 @@ msgstr "Це джерело більше недоступне."
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "У цій точці майже немає кольору. Клацніть сам екран."
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "Додатки ШІ, підключені зараз"
 

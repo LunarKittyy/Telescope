@@ -6947,6 +6947,9 @@ msgstr "所选音频源已不可用。"
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "所选位置几乎没有色彩。请直接点击幕布。"
 
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
+
 msgid "The AI apps connected right now"
 msgstr "当前已连接的 AI 应用"
 
