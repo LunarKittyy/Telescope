@@ -7,7 +7,6 @@
     <string name="black_screen_description">Погасить экран без остановки трансляции</string>
     <string name="black_screen_hint">Дважды коснись, чтобы разбудить</string>
     <string name="port_busy_title">Порт Telescope занят другим приложением</string>
-    <string name="port_busy_text">Компьютер не может подключиться к этому телефону: другое приложение занимает порт, который нужен Telescope. Скорее всего, это другая сборка Telescope, например Telescope (dev). Закрой её и снова открой это приложение.</string>
     <string name="old_computer_title">Приложение на компьютере устарело</string>
     <string name="old_computer_text">Обнови Telescope на %1$s, чтобы продолжить использовать с ним этот телефон</string>
     <string name="old_computer_text_unnamed">Обнови Telescope на компьютере, чтобы продолжить использовать с ним этот телефон</string>

@@ -790,6 +790,9 @@ msgstr "카메라"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windows에서 카메라 접근이 꺼져 있어요(설정 > 개인 정보 및 보안 > 카메라). 켠 다음 다시 시도해 보세요"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "카메라 프레임 레이트"
 
@@ -6923,6 +6926,12 @@ msgstr "이 컴퓨터에 Telescope의 USB 규칙이 없어요."
 msgid "Telescope's mic is live"
 msgstr "Telescope 마이크 켜짐"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope 자체 효과가 컴퓨터 자원의 대부분을 쓰고 있어요."
 
@@ -7482,6 +7491,9 @@ msgstr ""
 "\n"
 "휴대폰에 권한 요청이나 오류가 표시되어 있는지 확인하세요."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
 
@@ -7519,6 +7531,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

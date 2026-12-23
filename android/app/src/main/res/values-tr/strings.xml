@@ -7,7 +7,6 @@
     <string name="black_screen_description">Yayını durdurmadan ekranı karart</string>
     <string name="black_screen_hint">Uyandırmak için çift dokun</string>
     <string name="port_busy_title">Başka bir uygulama Telescope\'un bağlantı noktasını kullanıyor</string>
-    <string name="port_busy_text">Bilgisayarın bu telefona ulaşamıyor, çünkü başka bir uygulama Telescope\'un ihtiyaç duyduğu bağlantı noktasını kullanıyor. Muhtemelen Telescope (dev) gibi başka bir Telescope sürümü. Onu kapat, sonra bu uygulamayı yeniden aç.</string>
     <string name="old_computer_title">Bilgisayar uygulaması güncel değil</string>
     <string name="old_computer_text">Bu telefonu kullanmaya devam etmek için %1$s üzerindeki Telescope\'u güncelle</string>
     <string name="old_computer_text_unnamed">Bu telefonu kullanmaya devam etmek için bilgisayarındaki Telescope\'u güncelle</string>

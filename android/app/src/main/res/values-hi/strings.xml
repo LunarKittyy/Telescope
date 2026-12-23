@@ -7,7 +7,6 @@
     <string name="black_screen_description">स्ट्रीम रोके बिना स्क्रीन काली करें</string>
     <string name="black_screen_hint">स्क्रीन चालू करने के लिए दो बार टैप करें</string>
     <string name="port_busy_title">कोई दूसरा ऐप Telescope का पोर्ट इस्तेमाल कर रहा है</string>
-    <string name="port_busy_text">आपका कंप्यूटर इस फ़ोन तक नहीं पहुँच पा रहा, क्योंकि कोई दूसरा ऐप वह पोर्ट इस्तेमाल कर रहा है जिसकी Telescope को ज़रूरत है. शायद यह Telescope का कोई दूसरा बिल्ड है, जैसे Telescope (dev). उसे बंद करें, फिर यह ऐप दोबारा खोलें.</string>
     <string name="old_computer_title">कंप्यूटर वाला ऐप पुराना है</string>
     <string name="old_computer_text">इस फ़ोन का इस्तेमाल जारी रखने के लिए %1$s पर Telescope अपडेट करें</string>
     <string name="old_computer_text_unnamed">इस फ़ोन का इस्तेमाल जारी रखने के लिए अपने कंप्यूटर पर Telescope अपडेट करें</string>

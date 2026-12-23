@@ -132,6 +132,18 @@ class Phone:
         """Android's own switch that gives every app silence instead of the microphone."""
         self.shell(f"cmd sensor_privacy {'enable' if on else 'disable'} 0 microphone")
 
+    def camera_access(self, on: bool) -> None:
+        """Android's own switch that takes the camera from every app."""
+        self.shell(f"cmd sensor_privacy {'disable' if on else 'enable'} 0 camera")
+
+    def crash_camera(self) -> None:
+        """Ends Android's camera service, which starts again right away."""
+        self.shell("su 0 sh -c 'kill -9 $(pidof cameraserver)'")
+
+    def starts(self) -> int:
+        """How often a stream started on the phone since the app was installed."""
+        return self.adb("logcat", "-d", "-s", "CameraStreamService").stdout.count("Idle -> StartingServer")
+
     def recording(self) -> bool:
         """Whether Android says the app is using the microphone."""
         return bool(self.shell(f"dumpsys audio | grep 'source client=.*{PACKAGE}'"))

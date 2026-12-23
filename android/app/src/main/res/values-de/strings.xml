@@ -7,7 +7,6 @@
     <string name="black_screen_description">Bildschirm schwarz schalten, ohne den Stream zu stoppen</string>
     <string name="black_screen_hint">Zum Aufwecken doppelt tippen</string>
     <string name="port_busy_title">Eine andere App nutzt Telescopes Port</string>
-    <string name="port_busy_text">Dein Computer erreicht dieses Smartphone nicht, weil eine andere App den Port belegt, den Telescope braucht. Wahrscheinlich ist es ein anderer Telescope-Build, zum Beispiel Telescope (dev). Schließe ihn und öffne diese App dann erneut.</string>
     <string name="old_computer_title">Computer-App ist veraltet</string>
     <string name="old_computer_text">Aktualisiere Telescope auf %1$s, damit du dieses Smartphone weiter nutzen kannst</string>
     <string name="old_computer_text_unnamed">Aktualisiere Telescope auf deinem Computer, damit du dieses Smartphone weiter nutzen kannst</string>

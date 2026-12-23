@@ -7,7 +7,6 @@
     <string name="black_screen_description">Släck skärmen utan att stoppa strömningen</string>
     <string name="black_screen_hint">Dubbeltryck för att väcka</string>
     <string name="port_busy_title">En annan app använder Telescopes port</string>
-    <string name="port_busy_text">Datorn kan inte nå den här telefonen eftersom en annan app använder porten som Telescope behöver. Det är troligen en annan Telescope-version, till exempel Telescope (dev). Stäng den och öppna sedan den här appen igen.</string>
     <string name="old_computer_title">Datorappen är föråldrad</string>
     <string name="old_computer_text">Uppdatera Telescope på %1$s för att fortsätta använda telefonen med den</string>
     <string name="old_computer_text_unnamed">Uppdatera Telescope på datorn för att fortsätta använda telefonen med den</string>

@@ -7,7 +7,6 @@
     <string name="black_screen_description">스트리밍을 중지하지 않고 화면을 검게 만들기</string>
     <string name="black_screen_hint">두 번 탭하여 화면 켜기</string>
     <string name="port_busy_title">다른 앱이 Telescope 포트를 사용 중</string>
-    <string name="port_busy_text">다른 앱이 Telescope에 필요한 포트를 사용하고 있어서 컴퓨터가 이 휴대폰에 연결할 수 없어요. Telescope (dev)처럼 다른 Telescope 빌드일 가능성이 높아요. 그 앱을 닫은 다음 이 앱을 다시 열어 보세요.</string>
     <string name="old_computer_title">컴퓨터 앱이 오래됐어요</string>
     <string name="old_computer_text">이 휴대폰을 계속 사용하려면 %1$s의 Telescope를 업데이트하세요</string>
     <string name="old_computer_text_unnamed">이 휴대폰을 계속 사용하려면 컴퓨터의 Telescope를 업데이트하세요</string>

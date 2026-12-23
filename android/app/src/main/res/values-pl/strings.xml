@@ -7,7 +7,6 @@
     <string name="black_screen_description">Przyciemnij ekran bez zatrzymywania strumienia</string>
     <string name="black_screen_hint">Dotknij dwukrotnie, aby wybudzić</string>
     <string name="port_busy_title">Inna aplikacja używa portu Telescope</string>
-    <string name="port_busy_text">Twój komputer nie może połączyć się z tym telefonem, bo inna aplikacja używa portu, którego potrzebuje Telescope. To pewnie inna wersja Telescope, na przykład Telescope (dev). Zamknij ją i otwórz ponownie tę aplikację.</string>
     <string name="old_computer_title">Program na komputerze jest nieaktualny</string>
     <string name="old_computer_text">Zaktualizuj Telescope na %1$s, aby ten telefon nadal z nim działał</string>
     <string name="old_computer_text_unnamed">Zaktualizuj Telescope na komputerze, aby ten telefon nadal z nim działał</string>

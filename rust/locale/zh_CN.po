@@ -790,6 +790,9 @@ msgstr "相机"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windows 中的相机访问权限已关闭（设置 > 隐私和安全性 > 相机）。将其开启后重试"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "相机帧率"
 
@@ -6923,6 +6926,12 @@ msgstr "这台电脑上没有 Telescope 的 USB 规则。"
 msgid "Telescope's mic is live"
 msgstr "Telescope 麦克风已开启"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope 自身的效果占用了电脑的大部分资源。"
 
@@ -7482,6 +7491,9 @@ msgstr ""
 "\n"
 "请检查手机上是否有权限提示或错误。"
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "手机麦克风正在使用中"
 
@@ -7519,6 +7531,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
