@@ -153,6 +153,7 @@ class UdpLatencyTest {
                 when (val job = q.poll(0)) {
                     is UdpJob.Repair -> { repaired++; repairedBytes += UdpWire.fragmentSize(job.frame, job.index) }
                     is UdpJob.Live -> liveWaited = now - job.atMs
+                    is UdpJob.Spare -> error("no spare data was asked for")
                     null -> break
                 }
             }

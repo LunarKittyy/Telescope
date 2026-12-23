@@ -16,6 +16,10 @@ use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
 /// frame (u32), index (u16), count (u16), flags (u8).
 pub const HEADER_LEN: usize = 9;
 pub const FLAG_KEY: u8 = 1;
+/// Not a piece but spare data for one: every piece of the frame whose index leaves the same rest (this one's index) when divided by the number of
+/// groups, XORed together. After the header: groups (u16), the pieces' lengths XORed (u16), then their bytes.
+pub const FLAG_SPARE: u8 = 2;
+const SPARE_HEADER: usize = 4;
 pub const TO_DESKTOP: u8 = 1;
 pub const TO_PHONE: u8 = 2;
 pub const NACK: u8 = 1;
@@ -193,6 +197,8 @@ struct Frame {
     count: u16,
     parts: BTreeMap<u16, Vec<u8>>,
     key: bool,
+    /// Spare data by (groups, group).
+    spares: BTreeMap<(u16, u16), Vec<u8>>,
     /// When it was first seen holding up newer frames.
     noticed: Option<f64>,
     asked: Option<f64>,
@@ -206,7 +212,24 @@ impl Frame {
     }
 
     fn bytes(&self) -> usize {
-        self.parts.values().map(Vec::len).sum()
+        self.parts.values().chain(self.spares.values()).map(Vec::len).sum()
+    }
+
+    /// The one piece a group lacks, made from its spare data and its other pieces.
+    fn mend(&self, groups: u16, group: u16) -> Option<(u16, Vec<u8>)> {
+        let spare = self.spares.get(&(groups, group))?;
+        let mut missing = (group..self.count).step_by(groups as usize).filter(|i| !self.parts.contains_key(i));
+        let (Some(lost), None) = (missing.next(), missing.next()) else { return None };
+        let mut len = u16::from_be_bytes([spare[2], spare[3]]);
+        let mut piece = spare[SPARE_HEADER..].to_vec();
+        for part in (group..self.count).step_by(groups as usize).filter_map(|i| self.parts.get(&i)) {
+            len ^= part.len() as u16;
+            piece.iter_mut().zip(part).for_each(|(a, b)| *a ^= b);
+        }
+        (len as usize <= piece.len()).then(|| {
+            piece.truncate(len as usize);
+            (lost, piece)
+        })
     }
 
     fn missing(&self) -> Vec<u16> {
@@ -237,7 +260,9 @@ pub struct Reassembler {
     held: usize,
     /// Frames given up on.
     pub dropped: u32,
-    /// Video taken, each piece once.
+    /// Pieces made from spare data instead of waiting for them to be sent again.
+    pub mended: u64,
+    /// Video taken, each piece once, whether it came or was made.
     pub bytes: u64,
     /// The newest frame that's whole...
     pub whole: i64,
@@ -274,6 +299,7 @@ impl Reassembler {
         let idx = u16::from_be_bytes(plain[4..6].try_into().unwrap());
         let count = u16::from_be_bytes(plain[6..8].try_into().unwrap());
         let flags = plain[8];
+        let spare = flags & FLAG_SPARE != 0;
         if count == 0 || idx >= count || self.next.is_some_and(|n| seq < n) {
             return;
         }
@@ -281,7 +307,11 @@ impl Reassembler {
             return;
         }
         let incoming = plain.len() - HEADER_LEN;
-        let replaced = self.frames.get(&seq).and_then(|f| f.parts.get(&idx)).map_or(0, Vec::len);
+        let groups = if spare && incoming > SPARE_HEADER { u16::from_be_bytes([plain[HEADER_LEN], plain[HEADER_LEN + 1]]) } else { 0 };
+        if spare && (idx >= groups || groups > count || self.frames.get(&seq).is_some_and(|f| f.complete() || f.spares.contains_key(&(groups, idx)))) {
+            return;
+        }
+        let replaced = self.frames.get(&seq).filter(|_| !spare).and_then(|f| f.parts.get(&idx)).map_or(0, Vec::len);
         if self.held - replaced + incoming > MAX_HELD_BYTES {
             // Only a keyframe may push older frames out; the stream resyncs on it
             if flags & FLAG_KEY == 0 {
@@ -323,19 +353,32 @@ impl Reassembler {
         let f = self.frames.get_mut(&seq).unwrap();
         f.count = count;
         f.key = flags & FLAG_KEY != 0;
-        if !f.parts.contains_key(&idx) {
+        if !spare && !f.parts.contains_key(&idx) {
             self.bytes += (plain.len() - HEADER_LEN) as u64;
         }
         let mut part = self.spare.pop().unwrap_or_default();
         part.clear();
         part.extend_from_slice(&plain[HEADER_LEN..]);
-        if let Some(old) = f.parts.insert(idx, part) {
+        if spare {
+            // One size of groups for a frame, or a flood of different ones would pile up
+            if f.spares.keys().next().is_some_and(|(g, _)| *g != groups) {
+                return;
+            }
+            f.spares.insert((groups, idx), part);
+        } else if let Some(old) = f.parts.insert(idx, part) {
             self.held -= old.len();
             if self.spare.len() < MAX_SPARE {
                 self.spare.push(old);
             }
         }
         self.held += incoming;
+        let known = f.spares.keys().next().map(|(groups, _)| *groups);
+        if let Some((lost, piece)) = known.filter(|_| !f.complete()).and_then(|groups| f.mend(groups, idx % groups)) {
+            self.held += piece.len();
+            self.bytes += piece.len() as u64;
+            f.parts.insert(lost, piece);
+            self.mended += 1;
+        }
         self.newest = self.newest.max(seq as i64);
         if seq as i64 > self.whole && f.complete() {
             self.whole = seq as i64;
@@ -458,7 +501,7 @@ impl Reassembler {
 
     fn recycle(&mut self, f: Frame) {
         let room = MAX_SPARE.saturating_sub(self.spare.len());
-        self.spare.extend(f.parts.into_values().take(room));
+        self.spare.extend(f.parts.into_values().chain(f.spares.into_values()).take(room));
     }
 }
 
@@ -894,6 +937,63 @@ mod tests {
         r.take(0.0);
         r.chase(0.0);
         assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![])], false));
+    }
+
+    /// The phone's spare data for a frame (UdpWire.writeSpare).
+    fn spares(seq: u32, data: &[u8], key: bool, size: usize, groups: u16) -> Vec<Vec<u8>> {
+        let pieces: Vec<&[u8]> = data.chunks(size).collect();
+        (0..groups).map(|g| {
+            let of: Vec<_> = pieces.iter().skip(g as usize).step_by(groups as usize).collect();
+            let (mut len, mut sum) = (0u16, vec![0u8; of.iter().map(|p| p.len()).max().unwrap()]);
+            for p in of {
+                len ^= p.len() as u16;
+                sum.iter_mut().zip(p.iter()).for_each(|(a, b)| *a ^= b);
+            }
+            [&header(seq, g, pieces.len() as u16, key as u8 | FLAG_SPARE)[..], &groups.to_be_bytes(), &len.to_be_bytes(), &sum].concat()
+        }).collect()
+    }
+
+    #[test]
+    fn lost_pieces_are_made_from_spare_data_whatever_comes_first() {
+        let data: Vec<u8> = (0..95u8).collect();
+        for groups in [1, 3, 10] {
+            for lost in 0..10usize {
+                let mut r = Reassembler::new();
+                let mut sent = fragments(0, &data, true, 10);
+                // As many pieces in a row as there are groups
+                sent = sent.into_iter().enumerate().filter(|(i, _)| *i < lost || *i >= lost + groups as usize).map(|(_, p)| p).collect();
+                sent.extend(spares(0, &data, true, 10, groups));
+                if lost % 2 == 1 {
+                    sent.reverse();
+                }
+                for p in &sent {
+                    r.add(p, 0.0);
+                }
+                assert_eq!(r.held_bytes(), r.frames.values().map(Frame::bytes).sum::<usize>());
+                assert_eq!(r.bytes, data.len() as u64);
+                assert_eq!(r.take(0.0), Some((data.clone(), 1)), "{groups} groups, {lost} lost");
+                assert_eq!(r.held_bytes(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn spare_data_that_makes_no_sense_is_ignored() {
+        let mut r = Reassembler::new();
+        let good = &spares(0, &[7; 40], true, 10, 2)[0];
+        let mut no_groups = good.clone();
+        no_groups[HEADER_LEN..HEADER_LEN + 2].copy_from_slice(&[0, 0]);
+        let mut too_many = good.clone();
+        too_many[HEADER_LEN..HEADER_LEN + 2].copy_from_slice(&[0xFF, 0xFF]);
+        for p in [&good[..HEADER_LEN], &good[..HEADER_LEN + SPARE_HEADER], &no_groups, &too_many] {
+            r.add(p, 0.0);
+        }
+        assert_eq!((r.frames_held(), r.held_bytes()), (0, 0));
+        // A length its bytes can't have
+        let mut long = spares(0, &[7; 10], true, 10, 1)[0].clone();
+        long[HEADER_LEN + 2] = 0xFF;
+        r.add(&long, 0.0);
+        assert_eq!(r.take(0.0), None);
     }
 
     #[test]

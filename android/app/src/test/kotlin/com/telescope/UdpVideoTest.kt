@@ -85,6 +85,25 @@ class UdpVideoTest {
     }
 
     @Test
+    fun `spare data follows each piece by the same time, however long the frame takes`() {
+        var now = 0L
+        val queue = UdpSendQueue(clock = { now })
+        val frame = UdpFrame(1, ByteArray(20 * UdpWire.MAX_PAYLOAD), key = true)
+        val due = ArrayList<Pair<Int, Long>>()
+        for (index in 0 until frame.count) {
+            now = index.toLong()
+            queue.offerSpare(frame, index, 1.0)
+            (queue.due() as UdpJob.Spare?)?.let { due.add(it.group to now) }
+        }
+        assertEquals((0 until 10).map { it to it + UdpVideoClient.SPARE_AFTER_MS }, due)
+        // Half as many: each covers two pieces and follows the last of them
+        val half = UdpSendQueue(clock = { now })
+        for (index in 0 until frame.count) half.offerSpare(frame, index, 0.5)
+        now += UdpVideoClient.SPARE_AFTER_MS
+        assertEquals((0 until 10).map { it to 10 }, generateSequence { half.due() as UdpJob.Spare? }.map { it.group to it.groups }.toList())
+    }
+
+    @Test
     fun `the desktop's reports reach Dynamic, and nothing counts as measured before the first one`() {
         fun report(received: Int, highest: Int) = ByteBuffer.allocate(UdpReport.SIZE).put(UdpWire.REPORT)
             .putInt(received).putInt(highest).putInt(0).putInt(0).putInt(-1).putShort(0).putShort(0).array()
@@ -241,6 +260,28 @@ class UdpVideoTest {
                     back.write(buf, UdpWire.HEADER, length - UdpWire.HEADER)
                 }
                 assertArrayEquals(data, back.toByteArray())
+            }
+        }
+    }
+
+    @Test
+    fun `spare data gives back any one piece of its group`() {
+        val data = ByteArray(5 * UdpWire.MAX_PAYLOAD + 77) { (it * 7).toByte() }
+        val frame = UdpFrame(9, data, true)
+        val out = ByteArray(UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD) { 1 }  // what the last datagram left behind
+        for (groups in listOf(1, 2, 6)) for (group in 0 until groups) {
+            val length = UdpWire.writeSpare(frame, group, groups, out)
+            val head = ByteBuffer.wrap(out, 0, length)
+            assertEquals(listOf(9, group, 6, 3, groups), listOf(head.int, head.short.toInt(), head.short.toInt(), head.get().toInt(), head.short.toInt()))
+            for (lost in group until frame.count step groups) {
+                val made = out.copyOfRange(UdpWire.HEADER + UdpWire.SPARE_HEADER, length)
+                var size = ByteBuffer.wrap(out).getShort(UdpWire.HEADER + 2).toInt()
+                for (index in group until frame.count step groups) if (index != lost) {
+                    val piece = data.copyOfRange(index * UdpWire.MAX_PAYLOAD, minOf(data.size, (index + 1) * UdpWire.MAX_PAYLOAD))
+                    size = size xor piece.size
+                    piece.forEachIndexed { i, b -> made[i] = (made[i].toInt() xor b.toInt()).toByte() }
+                }
+                assertArrayEquals(data.copyOfRange(lost * UdpWire.MAX_PAYLOAD, minOf(data.size, (lost + 1) * UdpWire.MAX_PAYLOAD)), made.copyOf(size))
             }
         }
     }

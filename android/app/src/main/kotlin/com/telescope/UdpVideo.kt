@@ -19,6 +19,8 @@ object UdpWire {
     const val MAX_PAYLOAD = 1100  // a fragment's bytes: with the headers and the tag a datagram stays under 1200
     const val HEADER = 9          // frame (u32), index (u16), count (u16), flags (u8)
     const val FLAG_KEY = 1
+    const val FLAG_SPARE = 2      // spare data for a group of pieces rather than a piece (writeSpare)
+    const val SPARE_HEADER = 4    // groups (u16), the pieces' lengths XORed (u16)
     const val FLAGS_AT = 8        // where the flags are in a fragment (after the frame, index and count)
     const val TO_DESKTOP: Byte = 1
     const val TO_PHONE: Byte = 2
@@ -56,6 +58,27 @@ object UdpWire {
         val from = index * MAX_PAYLOAD
         frame.data.copyInto(out, HEADER, from, from + length - HEADER)
         return length
+    }
+
+    // Spare data for the pieces whose index leaves [group] when divided by [groups], XORed together: the desktop makes any one of them
+    // from it and the others. As many groups as pieces is every piece a second time
+    fun writeSpare(frame: UdpFrame, group: Int, groups: Int, out: ByteArray): Int {
+        require(group in 0 until groups && groups <= frame.count)
+        ByteBuffer.wrap(out).putInt(frame.seq).putShort(group.toShort()).putShort(frame.count.toShort())
+            .put((FLAG_SPARE or if (frame.key) FLAG_KEY else 0).toByte()).putShort(groups.toShort())
+        val start = HEADER + SPARE_HEADER
+        val longest = fragmentSize(frame, group) - HEADER  // only a frame's last piece is shorter, and it's never the first of several
+        out.fill(0, start, start + longest)
+        var lengths = 0
+        for (index in group until frame.count step groups) {
+            val size = fragmentSize(frame, index) - HEADER
+            val from = index * MAX_PAYLOAD
+            lengths = lengths xor size
+            for (i in 0 until size) out[start + i] = (out[start + i].toInt() xor frame.data[from + i].toInt()).toByte()
+        }
+        out[HEADER + 2] = (lengths ushr 8).toByte()
+        out[HEADER + 3] = lengths.toByte()
+        return start + longest
     }
 
     fun nonce(direction: Byte, counter: Long): ByteArray =
@@ -101,6 +124,11 @@ class UdpLink {
         const val LOSS_DATAGRAMS = 50  // loss counts once this many were sent: at low bitrates one lost in 8 isn't 12%
         const val GAP_MS = 500L        // no report for this long: nothing gets through, like a stall over TCP
         const val LATELY_MS = 2_000L   // lossLately is over this long
+        const val SPARE_FROM = 0.01    // from this share lost lately, spare data goes along...
+        const val SPARE_PER_LOSS = 3.0 // ...this many times the share lost, since losses come in runs...
+        const val SPARE_LEAST = 0.2    // ...at least this much and at most every piece twice
+        const val SPARE_MS = 5_000L    // and for this long after: a microwave oven or a busy channel comes back
+        const val SPARE_QUEUE_MS = 30L // with a queue this long on the way the link is full, and more data would only lose more
         const val PEAK_MS = 5_000L     // peakBps is the fastest the video came in over this long...
         const val PEAK_QUEUE_MS = 20L  // ...while every frame that came in meanwhile queued at least this long on the way
         const val PEAK_SPAN_MS = 250L  // over at least this long, so a report that came late doesn't read as a burst
@@ -130,6 +158,13 @@ class UdpLink {
     private val batches = ArrayDeque<LongArray>()  // (when, sent, got) per loss share, for lossLately
     private var batchLoss = 0.0  // the last loss share, which samples carry until the next one (or LATELY_MS)
     private var batchLossMs = Long.MIN_VALUE / 2
+    private var spare = 0.0
+    private var spareUntilMs = Long.MIN_VALUE / 2
+    private var fullMs = Long.MIN_VALUE / 2  // when there last was a queue as long as Dynamic cuts for
+
+    /** The share of spare data to send with each frame, 0 on a link that loses next to nothing or is full. */
+    @Synchronized
+    fun spareShare(nowMs: Long): Double = if (nowMs < spareUntilMs) spare else 0.0
     private var peakBytes = 0L
     private var peakClockMs = 0L
     private var peakQueueMs = Long.MAX_VALUE  // the shortest a newly whole frame's trip took past the quickest, meanwhile
@@ -153,6 +188,10 @@ class UdpLink {
     /** The phone dropped a frame unsent after it waited waitedMs: the link couldn't keep up, which counts as a queue that long. */
     @Synchronized
     fun stale(waitedMs: Long) { staleMs = maxOf(staleMs, waitedMs) }
+
+    /** The desktop asked for pieces of a frame again: it's whole late because of the loss, which says nothing about a queue on the way. */
+    @Synchronized
+    fun repaired(frame: Int) { sentAt.remove(frame) }
 
     @Synchronized
     fun report(r: UdpReport, nowMs: Long) {
@@ -239,6 +278,13 @@ class UdpLink {
         val wait = maxOf(if (waitMs == Long.MAX_VALUE) 0L else waitMs, waitingMs)
         val router = if (extraMs == Long.MAX_VALUE) 0L else extraMs
         val queue = maxOf(wait, router, staleMs)
+        if (queue >= DynamicBitrate.CONGESTED_MS) fullMs = nowMs
+        if (queue >= SPARE_QUEUE_MS || nowMs - fullMs < SPARE_MS) spareUntilMs = nowMs  // a full link loses datagrams too
+        else if (lately >= SPARE_FROM && extraMs != Long.MAX_VALUE) {  // with no frame whole on its own, a full link looks the same
+            val share = (lately * SPARE_PER_LOSS).coerceIn(SPARE_LEAST, 1.0)
+            spare = if (nowMs < spareUntilMs) maxOf(spare, share) else share
+            spareUntilMs = nowMs + SPARE_MS
+        }
         staleMs = 0
         expected = 0; got = 0; bytes = 0; clockMs = 0; gaveUp = 0; fresh = false
         extraMs = Long.MAX_VALUE; waitMs = Long.MAX_VALUE
@@ -344,7 +390,8 @@ class UdpPacer(private val burst: Int = UdpVideoClient.PACE_BURST) {
 // What the sender does next: a live frame, or a datagram the desktop asked for again
 sealed class UdpJob {
     class Live(val frame: ByteArray, val key: Boolean, val atMs: Long, val pacedAtMs: Long = 0) : UdpJob()
-    class Repair(val frame: UdpFrame, val index: Int) : UdpJob()
+    class Repair(val frame: UdpFrame, val index: Int, val again: Boolean = false) : UdpJob()
+    class Spare(val frame: UdpFrame, val group: Int, val groups: Int) : UdpJob()
 }
 
 /**
@@ -370,6 +417,7 @@ class UdpSendQueue(
     private val live = java.util.ArrayDeque<UdpJob.Live>()
     private val repairs = java.util.ArrayDeque<Wanted>()
     private val wanted = HashSet<Long>()
+    private val later = java.util.ArrayDeque<Pair<Long, UdpJob>>()  // spare data and second copies with when each is due, oldest first
     private var waitingForKey = true
     private var cleared = false  // dropStale started over rather than jumping to a keyframe
     private var credit = 0.0
@@ -408,6 +456,21 @@ class UdpSendQueue(
         true
     }
 
+    /** A piece of a live frame went out: the spare data it completes follows a little later, once what hit the piece has passed. */
+    fun offerSpare(frame: UdpFrame, index: Int, share: Double) {
+        if (share <= 0) return
+        val groups = kotlin.math.ceil(frame.count * share).toInt().coerceIn(1, frame.count)
+        if (index >= frame.count - groups) follow(UdpJob.Spare(frame, index % groups, groups))
+    }
+
+    /** [job] goes out once more in [UdpVideoClient.SPARE_AFTER_MS]. */
+    fun follow(job: UdpJob) = lock.withLock {
+        if (later.size < UdpVideoClient.REPAIR_QUEUE) later.add(clock() + UdpVideoClient.SPARE_AFTER_MS to job)
+    }
+
+    /** What [follow] put off and is due by now, for in between a big frame's pieces. */
+    fun due(): UdpJob? = lock.withLock { if (later.isNotEmpty() && later.peek()!!.first <= clock()) later.remove().second else null }
+
     /** The next thing to send, waiting up to [timeoutMs] for one; null when nothing is due. */
     fun poll(timeoutMs: Long): UdpJob? {
         var ask = false
@@ -421,7 +484,9 @@ class UdpSendQueue(
                 if (waited >= 0) { dropped = maxOf(dropped, waited); if (cleared) ask = true }
                 dropExpired(now)
                 refill(now)
-                if (repairs.isNotEmpty() && (credit > 0 || repairs.peek()!!.frame.key)) {
+                if (later.isNotEmpty() && later.peek()!!.first <= now) {
+                    job = later.remove().second
+                } else if (repairs.isNotEmpty() && (credit > 0 || repairs.peek()!!.frame.key)) {
                     val r = repairs.remove()
                     wanted.remove(r.id)
                     if (!r.frame.key) credit -= UdpWire.fragmentSize(r.frame, r.index)
@@ -435,6 +500,7 @@ class UdpSendQueue(
                     val ms = (-credit * 8_000 / repairBps.coerceAtLeast(1)).toLong() + 1
                     step = minOf(step, TimeUnit.MILLISECONDS.toNanos(ms))
                 }
+                if (later.isNotEmpty()) step = minOf(step, TimeUnit.MILLISECONDS.toNanos(maxOf(1L, later.peek()!!.first - now)))
                 waitNs -= step - ready.awaitNanos(step)
             }
         }
@@ -489,10 +555,14 @@ class UdpTransmitter(
     private val pacer: UdpPacer = UdpPacer(),
 ) {
     // Only the sender thread uses this buffer, and emit finishes reading it before returning
-    private val plainBuf = ByteArray(UdpWire.HEADER + UdpWire.MAX_PAYLOAD)
+    private val plainBuf = ByteArray(UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD)
 
     /** Bits per second Dynamic spreads datagrams out at (UdpVideoClient.paceFor), 0 for as fast as they go. */
     @Volatile var paceBps = 0
+
+    /** The share of spare data that goes along: room for it, and frames in short bursts, so that what hits one misses its spare data. */
+    var spareShare = 0.0
+    private val hastyBps: Int get() = (paceBps * (1 + UdpVideoClient.SPARE_HASTE * spareShare)).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
 
     @Volatile private var pacedNs = 0L  // the pacer's own sleeps, which are intended and not a queue
 
@@ -500,15 +570,24 @@ class UdpTransmitter(
     val pacedMs: Long get() = pacedNs / 1_000_000
 
     // Everything but the sleeps since the frame queued (pacedAtMs, from UdpJob.Live) counts as its wait: also a send that blocks
-    fun frame(frame: UdpFrame, queuedMs: Long, pacedAtMs: Long) {
-        val bps = UdpVideoClient.framePace(paceBps, frame.data.size)
-        for (index in 0 until frame.count) send(frame, index, bps)
+    fun frame(frame: UdpFrame, queuedMs: Long, pacedAtMs: Long, sent: (index: Int) -> Unit = {}) {
+        val bps = UdpVideoClient.framePace(hastyBps, frame.data.size)
+        for (index in 0 until frame.count) {
+            send(frame, index, bps)
+            sent(index)
+        }
         val nowMs = clockNs() / 1_000_000
         link.sent(frame.seq, queuedMs, nowMs, startedMs = nowMs - (pacedMs - pacedAtMs))
     }
 
     // Beside the live frames, on the same schedule
-    fun repair(frame: UdpFrame, index: Int) = send(frame, index, paceBps)
+    fun repair(frame: UdpFrame, index: Int) = send(frame, index, hastyBps)
+
+    fun spare(job: UdpJob.Spare) {
+        val length = UdpWire.writeSpare(job.frame, job.group, job.groups, plainBuf)
+        pace(length, hastyBps)
+        emit(plainBuf, length)
+    }
 
     private fun send(frame: UdpFrame, index: Int, bps: Int) {
         pace(UdpWire.fragmentSize(frame, index), bps)
@@ -544,7 +623,7 @@ class UdpVideoClient(
     @Volatile private var closed = false
     private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = requestKeyFrame, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
     private val link = UdpLink()
-    private val sendBuf = ByteArray(8 + UdpWire.HEADER + UdpWire.MAX_PAYLOAD + UdpSeal.TAG)
+    private val sendBuf = ByteArray(8 + UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD + UdpSeal.TAG)
     private val outPacket = DatagramPacket(sendBuf, sendBuf.size)
     private var sendBuffer = 0  // what Dynamic last limited the socket's send buffer to; 0 = not limited
     private val transmitter = UdpTransmitter(link, System::nanoTime,
@@ -603,6 +682,18 @@ class UdpVideoClient(
         }
     }
 
+    // What goes along with the live frames. A piece asked for again was hit twice already, so it goes twice while spare data does
+    private fun beside(job: UdpJob) {
+        when (job) {
+            is UdpJob.Repair -> {
+                transmitter.repair(job.frame, job.index)
+                if (!job.again && transmitter.spareShare > 0) queue.follow(UdpJob.Repair(job.frame, job.index, again = true))
+            }
+            is UdpJob.Spare -> transmitter.spare(job)
+            is UdpJob.Live -> {}
+        }
+    }
+
     private fun sendLoop() {
         try {
             while (!closed) {
@@ -613,9 +704,14 @@ class UdpVideoClient(
                             sent[frame.seq] = frame
                             dropOldFrames(sent, frame.madeMs)
                         }
-                        transmitter.frame(frame, job.atMs, job.pacedAtMs)
+                        val share = link.spareShare(nowMs())
+                        transmitter.spareShare = share
+                        transmitter.frame(frame, job.atMs, job.pacedAtMs) { index ->
+                            queue.offerSpare(frame, index, share)
+                            while (true) beside(queue.due() ?: break)
+                        }
                     }
-                    is UdpJob.Repair -> transmitter.repair(job.frame, job.index)
+                    else -> beside(job)
                 }
             }
         } catch (_: InterruptedException) {
@@ -678,6 +774,7 @@ class UdpVideoClient(
                 if (plain.size < 5) return
                 val b = ByteBuffer.wrap(plain, 1, plain.size - 1)
                 val seq = b.int
+                link.repaired(seq)
                 val frame = synchronized(sent) { sent[seq] } ?: return
                 // Sent by the sender thread, paced and for a little while only: this thread has reports to read
                 if (!b.hasRemaining()) for (i in 0 until frame.count) queue.offerRepair(frame, i)
@@ -752,6 +849,8 @@ class UdpVideoClient(
         const val REPAIR_TTL_MS = 200L
         const val REPAIR_QUEUE = 512     // datagrams waiting to be sent again
         const val REPAIR_BURST = 32 * 1024
+        const val SPARE_HASTE = 3.0      // with every piece sent twice, this many times faster on top
+        const val SPARE_AFTER_MS = 10L   // a microwave oven radiates for 10 of every 20 ms (8 of 17 at 60 Hz)
         // What may go out again each second: a share of the pace, so a whole-frame request can't crowd out live video
         fun repairBpsFor(paceBps: Int): Int = if (paceBps <= 0) 8_000_000 else maxOf(2_000_000, paceBps * 3 / 10)
         const val KEEP_FRAMES = 90       // at most this many frames kept for a NACK to ask for again

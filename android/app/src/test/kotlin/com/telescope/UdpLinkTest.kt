@@ -56,6 +56,54 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `a frame that was sent again in part doesn't look like a queue on the way`() {
+        val link = UdpLink()
+        link.report(report(0, 0), 0)
+        link.take(0, 0)
+        for ((frame, late) in listOf(1 to 5L, 2 to 200L)) {
+            link.sent(frame, frame * 1000L, frame * 1000L)
+            if (frame == 2) link.repaired(2)
+            link.report(report(10L * frame, 10L * frame, frame = frame), frame * 1000L + late)
+        }
+        assertEquals(0L, link.take(2_250, 0)!!.queueMs)
+    }
+
+    @Test
+    fun `a link that just filled up gets no spare data for a while, since that would fill it again`() {
+        val link = UdpLink()
+        link.report(report(0, 0), 0)
+        link.take(0, 0)
+        fun lossAt(ms: Long, waitingMs: Long): Double {
+            val n = (ms / 100).toInt()
+            link.sent(n, ms - 10, ms - 10)
+            link.report(report(80L * n, 100L * n, frame = n), ms)
+            link.take(ms, waitingMs)
+            return link.spareShare(ms)
+        }
+        assertEquals(0.0, lossAt(100, waitingMs = DynamicBitrate.CONGESTED_MS))
+        for (ms in 200L..5_000L step 100) assertEquals(0.0, lossAt(ms, waitingMs = 0))
+        assertTrue(lossAt(5_200, waitingMs = 0) > 0)
+    }
+
+    @Test
+    fun `spare data goes along while datagrams get lost on a link with room, and not on a full or a good one`() {
+        fun share(lost: Long, waitingMs: Long, whole: Boolean = true): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            if (whole) link.sent(1, 90, 90)
+            link.report(report(1000 - lost, 1000, frame = 1), 100)
+            link.take(250, waitingMs)
+            return link.spareShare(300)
+        }
+        assertEquals(0.0, share(lost = 1, waitingMs = 0))
+        assertEquals(UdpLink.SPARE_LEAST, share(lost = 20, waitingMs = 0))
+        assertEquals(1.0, share(lost = 400, waitingMs = 0))
+        assertEquals(0.0, share(lost = 400, waitingMs = UdpLink.SPARE_QUEUE_MS))
+        assertEquals(0.0, share(lost = 400, waitingMs = 0, whole = false))  // nothing tells how long the queue on the way is
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)
