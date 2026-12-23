@@ -151,6 +151,9 @@ fun MaterialAlertDialogBuilder.showLook(action: LookButton.Role = LookButton.Rol
             }
         }
     }
+    // A long computer name or a large font takes the lines it needs: Android stops a title at two
+    dialog.create()
+    dialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.apply { isSingleLine = false; ellipsize = null; maxLines = Int.MAX_VALUE }
     dialog.show()
     return dialog
 }

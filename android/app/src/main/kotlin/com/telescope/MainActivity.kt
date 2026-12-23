@@ -326,13 +326,24 @@ class MainActivity : LookActivity() {
             setPadding(0, (8 * d).toInt(), 0, (4 * d).toInt())
             contentDescription = getString(R.string.pair_request_code_description, prompt.code.toCharArray().joinToString(" "))
         }
+        val message = TextView(this)
+        // Scrolled as one: the dialog's own message would leave the code whatever height is left under it
+        val asked = android.widget.ScrollView(this).apply {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0)
+                addView(message)
+                addView(code, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            })
+        }
         // A computer this phone has already: Accept replaces its pairing, which the prompt says
         val again = prompt.replaces(PairedComputers.list(this))
+        message.setTextAppearance(R.style.Telescope_DialogBody)
+        message.text = getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name)
         pairDialogSession = prompt.session
         val dialog = lookDialog()
             .setTitle(getString(if (again) R.string.pair_request_again_title else R.string.pair_request_title, name))
-            .setMessage(getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name))
-            .setView(code)
+            .setView(asked)
             .setNegativeButton(R.string.pair_request_decline) { _, _ -> NetworkPairing.requests.decline(prompt.session) }
             .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
             .setOnCancelListener { NetworkPairing.requests.decline(prompt.session) }
