@@ -6,7 +6,7 @@
 //! correction comes first, on the picture as the lens made it, and is one table-driven bilinear read. All of it runs on the CPU but a crop
 //! with no stretch (a zoom, Auto framing), which runs on the graphics card while core::balance says it has room, with the same taps.
 
-use crate::frame::{CpuStep, Frame, FrameContext, FrameStep, PixelFormat, ShaderStep};
+use crate::frame::{CpuStep, Frame, FrameContext, FrameStep, Moves, PixelFormat, ShaderStep};
 use crate::host::View;
 use crate::image::{frame_rgb, keep_bytes, over_rows, resample_linear, rgb_to_420, rint, spare_bytes, with_spares, Tap};
 use crate::view::{pan_for, window, Geometry, Lens};
@@ -93,6 +93,14 @@ impl CpuStep for Turn {
         *frame = turn_frame(frame, self.quarters);
     }
 
+    fn moves(&self) -> Option<Moves> {
+        match self.quarters {
+            1 => Some(Moves::Quarter),
+            3 => Some(Moves::QuarterBack),
+            _ => None,
+        }
+    }
+
     fn geometry_key(&self) -> u64 {
         key(&("turn", self.quarters))
     }
@@ -157,6 +165,15 @@ pub fn flip_frame(frame: &mut Frame, horizontal: bool, vertical: bool) {
 impl CpuStep for Flip {
     fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
         flip_frame(frame, self.horizontal, self.vertical);
+    }
+
+    fn moves(&self) -> Option<Moves> {
+        Some(match (self.horizontal, self.vertical) {
+            (false, false) => Moves::Stays,
+            (true, false) => Moves::Mirror,
+            (false, true) => Moves::UpsideDown,
+            (true, true) => Moves::Half,
+        })
     }
 
     fn geometry_key(&self) -> u64 {
@@ -556,6 +573,10 @@ impl CpuStep for WithGeometry {
             step.process(frame, ctx);
         }
         frame.geometry = Some(Box::new(self.geometry));
+    }
+
+    fn moves(&self) -> Option<Moves> {
+        self.step.as_ref().map_or(Some(Moves::Stays), |s| s.moves())
     }
 
     fn geometry_key(&self) -> u64 {
