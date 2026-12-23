@@ -555,6 +555,7 @@ impl PhototrapPlugin {
         let mut options = self.running(&*host, |p| p.options(&caps));
         // The host looks again when the request is about to go to the phone
         options["skip_if_hidden"] = json!(true);
+        options["at_once"] = json!(true);
         let Some(id) = host.take_still(&options, &self.folder, Some(&source)) else { return };
         self.taking.push((id, None));
         self.triggers += 1;
@@ -762,6 +763,13 @@ impl Plugin for PhototrapPlugin {
                 Some(pick) => self.picked(host, pick),
                 None => self.drawing = false,
             },
+            // Photos the phone still had from a stream that ended under them
+            Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") => {
+                let files: Vec<&str> = data.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+                self.photos += files.len() as u32;
+                self.used += files.iter().filter_map(|f| std::fs::metadata(f).ok()).map(|m| m.len()).sum::<u64>();
+                self.show(host);
+            }
             Event::RequestDone { request, ok, data, .. } if self.taking.iter().any(|(r, _)| r == request) => {
                 self.taking.retain(|(r, _)| r != request);
                 self.done(host, *ok, data);

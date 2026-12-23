@@ -1452,6 +1452,9 @@ msgstr "再起動できませんでした"
 msgid "Couldn't restore the camera settings."
 msgstr "カメラの設定を復元できませんでした。"
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "画像を保存できませんでした"
 
@@ -4083,6 +4086,10 @@ msgstr "ステータスが「準備完了」でない場合にのみ必要です
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB でスマートフォンを使えるのは、このコンピューターにサインインしているユーザーだけです。そちらでサインインして、もう一度お試しください。"
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "露出の「自動」のときのみ使われます。"
 
@@ -4436,6 +4443,10 @@ msgstr "写真"
 
 msgid "Photos per trigger"
 msgstr "トリガーごとの撮影枚数"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "撮影枚数"
@@ -5292,6 +5303,9 @@ msgstr[0] "{name}と他{n}件を保存しました"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "{frames}枚中{used}枚の写真から{name}を保存しました。写真は残っています。"
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "拡大縮小"
@@ -6298,6 +6312,9 @@ msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "早めに停止し、それまでに集まった最も鮮明な{n}フレームをスタックしました"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "スマートフォンを冷却するため、ストリーミングを停止しました。"
 
@@ -6777,6 +6794,10 @@ msgstr "Telescopeはその場所にLUTを保存できませんでした。"
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescopeで変更を保存できませんでした: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescopeで写真を保存できませんでした。"
@@ -7371,6 +7392,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "スマートフォンが高温になったため、フレームレートが{fps} fpsに低下しました。"
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7505,6 +7529,9 @@ msgstr "スマートフォンのマイクは使用中です"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "写真の受信が遅れました。{name}を保存しました"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "写真が、使えるメモリに対して大きすぎてスタックできません"
@@ -7764,6 +7791,9 @@ msgstr "このコンピューター用の高品質切り抜きはまだありま
 
 msgid "There's no nightly release yet."
 msgstr "Nightlyリリースはまだありません。"
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "安定版リリースはまだありません。"

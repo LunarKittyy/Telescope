@@ -114,15 +114,21 @@ fn transform(data: &[u8], op: TransformOp, crop: Option<CropRegion>) -> Result<V
     transform_jpeg_with_options(data, &TransformOptions { op, trim: false, crop, ..Default::default() }).map_err(|e| e.to_string())
 }
 
-/// Decodes the whole picture, and checks that it has the size it says and all of its MCUs: a scan that is cut short is not a photo
+/// Decodes the whole picture, and checks that it has the size it says and all of its MCUs: a scan that is cut short is not a photo.
+/// The two reads of it go side by side, since they take most of a photo's time here.
 fn verify_jpeg(data: &[u8]) -> Result<(), String> {
     let broken = |what: String| format!("The edited photo isn't a whole picture: {what}");
     let f = frame(data)?;
-    let image = libjpeg_turbo_rs::decompress(data).map_err(|e| broken(e.to_string()))?;
-    if (image.width, image.height) != (f.width, f.height) {
-        return Err(broken(format!("{}x{} instead of {}x{}", image.width, image.height, f.width, f.height)));
+    let (image, coefficients) = std::thread::scope(|scope| {
+        let image = scope.spawn(|| libjpeg_turbo_rs::decompress(data).map(|image| (image.width, image.height)));
+        let coefficients = libjpeg_turbo_rs::read_coefficients(data);
+        (image.join(), coefficients)
+    });
+    let (width, height) = image.map_err(|_| broken("it can't be decoded".into()))?.map_err(|e| broken(e.to_string()))?;
+    if (width, height) != (f.width, f.height) {
+        return Err(broken(format!("{width}x{height} instead of {}x{}", f.width, f.height)));
     }
-    let coefficients = libjpeg_turbo_rs::read_coefficients(data).map_err(|e| broken(e.to_string()))?;
+    let coefficients = coefficients.map_err(|e| broken(e.to_string()))?;
     for c in &coefficients.components {
         let (wide, high) = if f.components == 1 {
             (f.width.div_ceil(8), f.height.div_ceil(8))
@@ -134,6 +140,37 @@ fn verify_jpeg(data: &[u8]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A JPEG of a video picture, with the moment it was taken (`20261223_120000`) in it the way a photo has it.
+pub fn from_frame(picture: &crate::frame::Frame, quality: u8, taken: &str) -> Option<Vec<u8>> {
+    let rgb = crate::image::frame_rgb(picture)?;
+    let exif = exif_of(taken);
+    libjpeg_turbo_rs::compress_with_metadata(&rgb, picture.width as usize, picture.height as usize, libjpeg_turbo_rs::PixelFormat::Rgb,
+                                             quality, libjpeg_turbo_rs::Subsampling::S420, None, exif.as_deref()).ok()
+}
+
+/// An EXIF block with nothing but the date, as DateTime and DateTimeOriginal; None for what isn't one.
+fn exif_of(taken: &str) -> Option<Vec<u8>> {
+    let (day, time) = taken.split_once('_')?;
+    if day.len() != 8 || time.len() != 6 || !(day.bytes().chain(time.bytes())).all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let date = format!("{}:{}:{} {}:{}:{}\0", &day[..4], &day[4..6], &day[6..], &time[..2], &time[2..4], &time[4..]);
+    // One entry in each of the two lists; the date is after them
+    let entry = |tag: u16, kind: u16, count: u32, value: u32| [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count.to_le_bytes(), &value.to_le_bytes()].concat();
+    let (exif_at, first_date, second_date) = (38u32, 56u32, 76u32);
+    let mut tiff = b"II*\0\x08\0\0\0".to_vec();
+    tiff.extend([2, 0]);
+    tiff.extend(entry(0x0132, 2, 20, first_date));
+    tiff.extend(entry(0x8769, 4, 1, exif_at));
+    tiff.extend([0; 4]);
+    tiff.extend([1, 0]);
+    tiff.extend(entry(0x9003, 2, 20, second_date));
+    tiff.extend([0; 4]);
+    tiff.extend(date.as_bytes());
+    tiff.extend(date.as_bytes());
+    Some(tiff)
 }
 
 fn finite(value: f64, default: f64) -> f64 {

@@ -1452,6 +1452,9 @@ msgstr "Kunde inte starta om"
 msgid "Couldn't restore the camera settings."
 msgstr "Kunde inte återställa kamerainställningarna."
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "Kunde inte spara bilden"
 
@@ -4091,6 +4094,10 @@ msgstr "Behövs bara när statusen inte är Redo."
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Bara den som är inloggad på den här datorn kan använda en telefon via USB. Logga in där och försök igen."
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "Används bara när exponeringen är automatisk."
 
@@ -4444,6 +4451,10 @@ msgstr "Foton"
 
 msgid "Photos per trigger"
 msgstr "Foton per utlösning"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "Foton att ta"
@@ -5303,6 +5314,9 @@ msgstr[1] "Sparade {name} och {n} till"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "Sparade {name} från {used} av {frames} foton. Fotona finns kvar."
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "Skala"
@@ -6312,6 +6326,9 @@ msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "Stoppades tidigt och staplade {n} skarpaste bildruta den hade"
 msgstr[1] "Stoppades tidigt och staplade de {n} skarpaste bildrutorna den hade"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Stoppade strömningen för att låta telefonen svalna."
 
@@ -6792,6 +6809,10 @@ msgstr "Telescope kunde inte spara LUT:en där."
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescope kunde inte spara ändringen: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope kunde inte spara fotot."
@@ -7387,6 +7408,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "Telefonen blev varm och sänkte bildfrekvensen till {fps} fps."
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7521,6 +7545,9 @@ msgstr "Telefonens mikrofon används"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "Fotot kom fram sent. Sparade {name}"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "Fotot är för stort för att staplas i minnet som finns"
@@ -7781,6 +7808,9 @@ msgstr "Det finns ingen högkvalitativ friläggning för den här datorn än. De
 
 msgid "There's no nightly release yet."
 msgstr "Det finns ingen Nightly-utgåva än."
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "Det finns ingen stabil utgåva än."

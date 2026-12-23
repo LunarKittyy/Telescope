@@ -69,6 +69,14 @@ impl Worker for ShellWorker {
 /// The picture on a stream's tile, in logical pixels (tiles.THUMB_W and THUMB_H).
 const THUMB: (f32, f32) = (128.0, 72.0);
 
+/// Tells the plugin that asked for a photo that its files came after all.
+fn late_photos(posts: Arc<crate::shell::Posts>) -> Box<dyn Fn(&str, Value) + Send> {
+    Box::new(move |owner, mut data| {
+        data["state"] = "late".into();
+        posts.push_event(owner, Event::RequestProgress { request: telescope_core::host::RequestId(0), data });
+    })
+}
+
 /// Everything the window keeps about streams.
 #[derive(Default)]
 pub struct Streams {
@@ -86,6 +94,8 @@ pub struct Streams {
     /// Whether the idle Start button was last shown for a camera that's off.
     idle_camera_off: Cell<bool>,
     reconnecting: RefCell<Option<(slint::Timer, String, Cell<u32>)>>,
+    /// By source: the session whose phone was asked for photos it still has, and whether that stream is still up.
+    left_photos: RefCell<std::collections::HashMap<String, (u64, Arc<std::sync::atomic::AtomicBool>)>>,
     /// The last streams summary the log got, so it says it again only when it changes.
     streams_logged: RefCell<String>,
     /// Takes the red off the frame rate again after a size that didn't land.
@@ -930,6 +940,10 @@ impl Window {
         let mut options = options.clone();
         let mut applied = Value::Null;
         let mut camera_exposure_ns = None;
+        // Saved while the photo is on its way; one with a timer isn't of this moment
+        let at_once = options.as_object_mut().and_then(|m| m.remove("at_once")) == Some(Value::Bool(true));
+        let now = at_once && options.get("timer_s").and_then(Value::as_i64).unwrap_or(0) == 0;
+        let picture = worker.as_ref().filter(|_| now).map(|w| w.next_picture());
         if let Some(map) = options.as_object_mut().filter(|m| m.contains_key("shot")) {
             let result = match &phone {
                 Some((stills, ..)) => {
@@ -952,7 +966,22 @@ impl Window {
                 Err(refused) => return end(refused.code, &refused.why),
             }
         }
+        if let Some(map) = options.as_object_mut() {
+            map.insert("_request".into(), request.0.into());
+            if !is_camera { map.insert("_owner".into(), plugin.into()); }
+        }
         let options = &options;
+        let at_once = picture.map(|picture| {
+            let (posts, owner) = (posts.clone(), plugin.to_string());
+            let transform = options.get("_photo_transform").and_then(|t| serde_json::from_value(t.clone()).ok());
+            let stills = phone.as_ref().map(|(stills, ..)| stills.clone());
+            crate::at_once::AtOnce::start(picture, folder.into(), transform, hidden.clone(), move |path| {
+                if let Some(stills) = stills {
+                    stills.stand_in(request.0, path);
+                }
+                posts.push_event(&owner, Event::RequestProgress { request, data: serde_json::json!({"state": "at_once", "file": path}) });
+            })
+        });
         let mut message_options = options.clone();
         if let Some(ns) = camera_exposure_ns {
             message_options["exposure_ns"] = serde_json::json!(ns);
@@ -968,13 +997,44 @@ impl Window {
             }
             progress_posts.push_event(&owner, Event::RequestProgress { request, data });
         });
-        let on_done: Box<dyn FnOnce(Value) + Send> = Box::new(move |mut data| {
+        let unwanted = self.state.borrow().unwanted_stills.clone();
+        let again = phone.as_ref().map(|(stills, base, phone)| (stills.clone(), base.clone(), phone.clone(), source.to_string()));
+        let stream_on = self.streams.left_photos.borrow().get(source).map(|(_, on)| on.clone());
+        let late_posts = posts.clone();
+        let done = move |mut data: Value| {
+            let wanted = {
+                let mut unwanted = unwanted.lock().unwrap();
+                let before = unwanted.len();
+                unwanted.retain(|r| *r != request);
+                unwanted.len() == before
+            };
+            if let Some(at_once) = at_once {
+                at_once.settle(wanted, &mut data);
+            }
+            if let (Some((stills, base, phone, source)), Some(id)) = (again, data.get("kept").and_then(Value::as_str)) {
+                if wanted {
+                    // Tried again while the stream is up; after that when the phone streams the next time
+                    if let Some(on) = stream_on {
+                        stills.collect(Some(&source), &base, &phone, Box::new(move || on.load(std::sync::atomic::Ordering::SeqCst)), late_photos(late_posts));
+                    }
+                } else {
+                    stills.let_go(&base, &phone, id);
+                }
+            }
             if let (Some(map), false) = (data.as_object_mut(), applied.is_null()) {
                 map.entry("applied").or_insert(applied);
             }
             let ok = data.get("ok").and_then(Value::as_bool) == Some(true);
             let message = data.get("error").and_then(Value::as_str).unwrap_or("").to_string();
             done_posts.push_event(&done_owner, Event::RequestDone { request, ok, message, data });
+        };
+        // Whoever ends it, once: the photo's own thread, or this one when it can't start
+        let done = Arc::new(std::sync::Mutex::new(Some(done)));
+        let end_here = done.clone();
+        let on_done: Box<dyn FnOnce(Value) + Send> = Box::new(move |data| {
+            if let Some(done) = done.lock().unwrap().take() {
+                done(data);
+            }
         });
         let still_alive: Box<dyn Fn() -> bool + Send> = Box::new(move || alive.load(std::sync::atomic::Ordering::SeqCst));
         let started = match (camera, phone) {
@@ -990,11 +1050,26 @@ impl Window {
         };
         if started {
             self.state.borrow().bus.emit(Event::StillBusyChanged { source_id: source.to_string(), busy: true });
-        } else if is_camera {
-            fail(&tr("The camera is already taking a photo."));
-        } else {
-            fail(&tr("The phone is already taking a photo."));
+        } else if let Some(done) = end_here.lock().unwrap().take() {
+            let why = if is_camera { tr("The camera is already taking a photo.") } else { tr("The phone is already taking a photo.") };
+            done(serde_json::json!({"ok": false, "files": [], "code": "busy", "error": why}));
         }
+    }
+
+    /// Fetches what the phone of a stream that just came up still has from before.
+    fn fetch_left_photos(&self, source: &SourceRef, session_id: u64) {
+        let mut st = self.state.borrow_mut();
+        let Some(stills) = st.link.as_ref().and_then(|l| l.stills()) else { return };
+        let Some((base, phone)) = source.kind.as_phone().and_then(|p| p.still_target()) else { return };
+        if self.streams.left_photos.borrow().get(source.id_str()).is_some_and(|(id, on)| *id == session_id && on.load(std::sync::atomic::Ordering::SeqCst)) {
+            return;
+        }
+        // Goes off with the stream, like the photos taken on it
+        let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let request = st.request_id();
+        st.still_alive.push((request, source.id_str().to_string(), on.clone()));
+        self.streams.left_photos.borrow_mut().insert(source.id_str().to_string(), (session_id, on.clone()));
+        stills.collect(Some(source.id_str()), &base, &phone, Box::new(move || on.load(std::sync::atomic::Ordering::SeqCst)), late_photos(st.posts.clone()));
     }
 
     pub fn stop_all_streams(self: &Rc<Self>) {
@@ -1751,6 +1826,7 @@ impl Window {
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
             stills.note_state(Some(source.id_str()), &state);
         }
+        self.fetch_left_photos(source, session_id);
         if !focused {
             self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
         } else {

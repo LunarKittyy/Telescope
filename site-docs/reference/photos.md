@@ -21,6 +21,12 @@ checked = "48c6c1683"
 
 **Take photo** takes a photo at the camera's full quality, not a frame of the video, using the lens, focus and exposure the video has. It also works as a [keyboard shortcut](@/reference/desktop-app.md), even with Telescope in the background.
 
+{% <upcoming version="5.5.0"> %}
+A frame of the video from when you pressed is saved right away. The full photo replaces it under the same name when it arrives. Press again whenever you like. Up to eight photos wait their turn.
+
+If the connection drops or the computer's disk is full, the photo stays on the phone for up to 30 days. It's saved to your folder the next time that phone streams. Removing the computer on the phone deletes the photos still waiting for it.
+{% </upcoming> %}
+
 The card shows only what your lens can do. Many phones offer JPEG and a burst, while high-end ones offer everything below.
 
 Format

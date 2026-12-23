@@ -162,13 +162,15 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Photos
 
-<!-- due: android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/TorchSettle.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->
+<!-- due: android/app/src/main/kotlin/com/telescope/KeptPhotos.kt android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/TorchSettle.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->
 
 - [ ] When a JPEG is taken while streaming on Light, the video continues (a short hitch the first time only). On Heavy it pauses for about two seconds and recovers. Either way the photo is the lens's full size, upright with the desktop's rotation.
 - [ ] With RAW and JPEG together on a phone that lists RAW, the DNG opens in a raw editor with the right colours and orientation. The same with full resolution on a 50 MP or 200 MP phone, where the file is the sensor's real size.
 - [ ] With Night, HDR and Bokeh on a phone whose maker offers them, the video pauses for a few seconds and picks up again without a reconnect, and the photo looks like the phone's own camera app.
 - [ ] With a 10 s long exposure in the dark, an exposure bracket and a focus bracket, the brackets really step (brightness, then near to far) and the stream returns after each.
 - [ ] When the lens or the size is switched during a timer, or the camera is turned off during one, the photo fails or goes ahead cleanly and the next one works.
+- [ ] With the phone's Wi-Fi off during a burst, the missing photos arrive once it streams again. After cancelling one that way, none of it arrives.
+- [ ] With photos waiting on the phone, removing the computer there and pairing it again brings none of them back.
 - [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many change by dragging the dial, clicking a neighbouring value, the mouse wheel and Left and Right. Holding a key repeats and stops on release. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
 
 ### Microphone

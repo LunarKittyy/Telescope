@@ -396,8 +396,8 @@ fn a_photo_is_taken_saved_and_the_live_view_comes_back() {
     assert!(!stills.busy());
     let dir = folder("saved");
     let taken = take(&stills, json!({"format": "jpeg", "raw": 1, "rotation": 0, "iso": "800", "shutter": "1,0000s"}), &dir, yes()).expect("starts");
-    assert!(stills.busy(), "pressed twice is refused");
-    assert!(take(&stills, json!({}), &dir, yes()).is_none());
+    assert!(stills.busy());
+    let next = take(&stills, json!({}), &dir, yes()).expect("pressed twice waits its turn");
     let before = state.lock().unwrap().previews;
     let done = read_until_done(&mut cap, &taken);
     assert_eq!(done["ok"], json!(true), "{done}");
@@ -409,6 +409,8 @@ fn a_photo_is_taken_saved_and_the_live_view_comes_back() {
     assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8]);
     assert!(Path::new(&files[0]).file_name().unwrap().to_str().unwrap().starts_with("Telescope_"));
     assert!(taken.states.lock().unwrap().iter().any(|p| p["state"] == "capturing" && p["paused"] == true));
+    let done = read_until_done(&mut cap, &next);
+    assert_eq!((done["ok"].clone(), done["files"].as_array().unwrap().len(), state.lock().unwrap().captures), (json!(true), 1, 2), "{done}");
     wait_for("the busy flag to drop", || !stills.busy());
     // Live view came back and frames keep arriving, and the camera was left to shoot with the settings that were asked
     wait_for("frames again", || state.lock().unwrap().previews > before + 3);
@@ -913,7 +915,7 @@ fn guarded_job(hidden: &Arc<AtomicBool>, alive: &Arc<AtomicBool>) -> (Shared, Wa
     let shared = Shared::default();
     let (reply, waiter) = handover();
     let (hidden, alive) = (hidden.clone(), alive.clone());
-    let guard = Guard { hidden: Some(hidden), alive: Arc::new(Mutex::new(Box::new(move || alive.load(Ordering::SeqCst)))) };
+    let guard = Guard { hidden: Some(hidden), alive: Arc::new(Mutex::new(Box::new(move || alive.load(Ordering::SeqCst)))), unwanted: Arc::default() };
     let asked = Wish { format: Format::Jpeg, iso: Some("800".into()), shutter: None, timer_s: 0, shot: None, photo_transform: None };
     *shared.pending.lock().unwrap() = Some(Job { wish: asked, reply, late: None, guard: Some(guard) });
     (shared, waiter)
@@ -1140,7 +1142,7 @@ fn stopping_or_hiding_during_override_apply_restores_before_live_view() {
         let hidden = Arc::new(AtomicBool::new(false));
         let alive = yes();
         let active = alive.clone();
-        let guard = Guard { hidden: Some(hidden.clone()), alive: Arc::new(Mutex::new(Box::new(move || active.load(Ordering::SeqCst)))) };
+        let guard = Guard { hidden: Some(hidden.clone()), alive: Arc::new(Mutex::new(Box::new(move || active.load(Ordering::SeqCst)))), unwanted: Arc::default() };
         *shared.pending.lock().unwrap() = Some(Job { wish: Wish::from_options(&json!({"shot": {"iso": 800}})), reply, late: None, guard: Some(guard) });
         assert!(shared.run_pending(&mut Meanwhile(Fake(state.clone()), Box::new(move || {
             if hide { hidden.store(true, Ordering::SeqCst); } else { alive.store(false, Ordering::SeqCst); }
@@ -1270,9 +1272,10 @@ fn cancelling_a_photo_discards_its_late_files_but_reports_restore_failures() {
             s.captures
         };
         let alive = yes();
-        let taken = take(&stills, json!({"format": "jpeg", "shot": {"iso": 800}}), &dir, alive.clone()).unwrap();
+        let taken = take(&stills, json!({"format": "jpeg", "shot": {"iso": 800}, "_request": 7}), &dir, alive.clone()).unwrap();
         wait_for("the shutter to open", || state.lock().unwrap().captures > captures);
         let previews = state.lock().unwrap().previews;
+        stills.let_go(7);
         alive.store(false, Ordering::SeqCst);
         let done = taken.done.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(done["code"], "interrupted");
@@ -1296,20 +1299,53 @@ fn cancelling_a_photo_discards_its_late_files_but_reports_restore_failures() {
 }
 
 #[test]
+fn a_photo_whose_stream_stops_after_the_shutter_is_saved_when_it_comes() {
+    let state = d5100(true);
+    let mut cap = open_with("gphoto2:usb:X13-stop", fast(), connecting(&state)).ok().unwrap();
+    cap.read().unwrap();
+    let stills = GphotoStills::new("gphoto2:usb:X13-stop");
+    wait_for("caps", || stills.caps().is_some());
+    let (dir, alive, (release, hold)) = (folder("stop-late"), yes(), channel());
+    state.lock().unwrap().capture_release = Some(hold);
+    let taken = take(&stills, json!({"format": "jpeg"}), &dir, alive.clone()).unwrap();
+    wait_for("the shutter to open", || state.lock().unwrap().captures == 1);
+    alive.store(false, Ordering::SeqCst);
+    assert_eq!(taken.done.recv_timeout(Duration::from_secs(5)).unwrap()["code"], "interrupted");
+    release.send(()).unwrap();
+    wait_for("the late photo", || taken.states.lock().unwrap().iter().any(|p| p["state"] == "late" && p["files"].as_array().unwrap().len() == 1));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    drop(cap);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_photo_whose_folder_stops_taking_it_goes_to_another_one_and_says_where() {
+    // A file where the folder was
+    let blocker = folder("blocked-late");
+    std::fs::write(&blocker, b"x").unwrap();
+    let (failure, files) = save_somewhere(&blocker, &[shot(1), shot(2)], &|| false, None).unwrap_err();
+    assert!(matches!(&failure, Failure::Elsewhere(at) if files.iter().all(|f| f.parent() == Some(at))), "{failure:?}");
+    assert_eq!(files.iter().map(|f| std::fs::read(f).unwrap()).collect::<Vec<_>>(), [shot(1).data, shot(2).data]);
+    assert!(failure.text().contains(&files[0].parent().unwrap().display().to_string()));
+    files.iter().chain([&blocker]).for_each(|f| std::fs::remove_file(f).unwrap());
+}
+
+#[test]
 fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
     let shared = Shared::default();
     let alive = yes();
     let check_alive = alive.clone();
-    let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(move || check_alive.load(Ordering::SeqCst)))) };
+    let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(move || check_alive.load(Ordering::SeqCst)))), unwanted: Arc::default() };
     let dir = folder("cancel-ready");
     let report = |data: Value| {
         if data["state"] == "capturing" {
             let job = shared.pending.lock().unwrap().take().unwrap();
+            job.guard.as_ref().unwrap().unwanted.store(true, Ordering::SeqCst);
             alive.store(false, Ordering::SeqCst);
             assert!(job.reply.send(Ok(vec![shot(1)]).into()).is_ok());
         }
     };
-    let done = run_job(&shared, wish(Format::Jpeg), &dir, &report, &guard, Duration::from_secs(5), None);
+    let done = run_job(&shared, wish(Format::Jpeg), &dir, &report, &guard, Duration::from_secs(5), None, None);
     assert_eq!(done["code"], "interrupted");
     assert_eq!(done["files"], json!([]));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
@@ -1319,7 +1355,7 @@ fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
 #[test]
 fn a_camera_that_goes_during_the_self_timer_interrupts_the_photo() {
     let shared = Arc::new(Shared::default());
-    let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(|| true))) };
+    let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(|| true))), unwanted: Arc::default() };
     let asked = Wish { timer_s: 1, ..wish(Format::Jpeg) };
     let ending = shared.clone();
     // The camera's thread ends half way through the count (cable out and in), and the stream itself goes on
@@ -1328,7 +1364,7 @@ fn a_camera_that_goes_during_the_self_timer_interrupts_the_photo() {
         ending.close();
     });
     let began = Instant::now();
-    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|_| {}, &guard, Duration::from_secs(5), None);
+    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|_| {}, &guard, Duration::from_secs(5), None, None);
     camera.join().unwrap();
     assert_eq!((said["code"].as_str(), began.elapsed() < Duration::from_secs(3)), (Some("interrupted"), true), "{said} after {:?}", began.elapsed());
 }

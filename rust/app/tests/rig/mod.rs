@@ -500,6 +500,11 @@ impl VideoWorker for FakeWorker {
     fn settle(&self) {
         self.settled.fetch_add(1, Ordering::SeqCst);
     }
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<telescope_core::Frame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = tx.send(telescope_core::Frame::new(16, 16, telescope_core::frame::PixelFormat::Rgba, vec![90; 16 * 16 * 4]));
+        rx
+    }
     fn hold_for_photo(&self, seconds: f32) {
         note(&self.log, format!("hold_for_photo {seconds}"));
     }
@@ -629,6 +634,7 @@ impl Plugin for Listener {
             Event::FocusModeChanged { mode } => note(&self.heard, format!("{} focus mode {mode}", self.name)),
             Event::SensorsChanged { source_id } => note(&self.heard, format!("{} sensors {source_id}", self.name)),
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
+            Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}

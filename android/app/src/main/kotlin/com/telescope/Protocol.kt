@@ -89,7 +89,12 @@ data class StillStatus(
     val paused: Boolean = false,  // the video gets no frames while it shoots (its own camera session, or a long exposure)
     val error: String? = null,  // English, for logs
     val code: String? = null,
+    val rev: Int = 0,  // goes up with every change; sent back as rev, the next answer waits for a newer one
 )
+
+// GET /v1/still without an id: the photos this computer hasn't fetched
+@Serializable
+data class StillsWaiting(val photos: List<StillStatus>)
 
 @Serializable
 data class StillFile(
@@ -105,7 +110,7 @@ data class StillStarted(
     val ok: Boolean,
     val id: String? = null,
     val error: String? = null,
-    val code: String? = null,  // "unsupported", "bad_option", "not_ready", "busy", "camera_off"
+    val code: String? = null,  // "unsupported", "bad_option", "not_ready", "busy", "full", "camera_off"
 )
 
 @Serializable

@@ -138,8 +138,8 @@ pub trait SourceStills: Send + Sync {
     /// What the camera can take right now, or None while it can't (it isn't streaming, or its mode dial says no).
     fn caps(&self) -> Option<Value>;
     fn busy(&self) -> bool;
-    /// Starts a photo with these options into folder; false while one is being taken. alive() turning false (the stream stopped or
-    /// restarted) ends it as interrupted. The callbacks come from its own thread.
+    /// Starts a photo with these options into folder, after the ones asked for before it; false when it can't. alive() turning false (the
+    /// stream stopped or restarted) ends it as interrupted. The callbacks come from its own thread.
     fn take(&self, options: &Value, folder: &str, on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
             alive: Box<dyn Fn() -> bool + Send>) -> bool;
     /// `take` that reads `hidden` right before the shutter opens (after any self-timer) and again before what it took is kept: set, it ends the
@@ -149,6 +149,8 @@ pub trait SourceStills: Send + Sync {
         on_done(serde_json::json!({"ok": false, "files": [], "code": "hidden", "error": "No photo was taken while part of the picture is hidden."}));
         true
     }
+    /// The photo asked for with this number as its `_request` option isn't wanted any more, not even once it's taken.
+    fn let_go(&self, _request: u64) {}
     /// Called from any thread whenever caps() may have changed, and when its camera lets go. Replaces the last one given.
     fn set_on_change(&self, on_change: Box<dyn Fn() + Send + Sync>);
 }
