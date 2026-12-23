@@ -943,7 +943,7 @@ mod tests {
         let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: black_loader(), locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default() };
         let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() };
         let (_, frames) = job.prepare(4, 2).unwrap();
-        assert!(frames.len() == 1 && frames[0].0.data.chunks(4).all(|p| p == [0, 0, 0, 255]));
+        assert!(frames.len() == 1 && frames[0].0.frame().data.chunks(4).all(|p| p == [0, 0, 0, 255]));
     }
 
     #[test]
@@ -1494,7 +1494,7 @@ mod tests {
         let (fmt, frames) = s.held.job().prepare(8, 4).unwrap();
         assert_eq!(fmt, PixelFormat::I420);
         assert_eq!(frames.iter().map(|f| f.1).collect::<Vec<_>>(), [0.1, 0.3]);
-        assert!(frames.iter().all(|f| f.0.data.len() == 8 * 4 * 3 / 2));
+        assert!(frames.iter().all(|f| f.0.frame().data.len() == 8 * 4 * 3 / 2));
     }
 
     /// A camera whose check for being outdated is the moment a stop lands: after the feed looked at the stop flag.
@@ -1526,10 +1526,21 @@ mod tests {
         let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let mut cam = StopsDuringCheck(stop.clone(), job.clone());
-        let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), 10.0)];
+        let frames = vec![(Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), 10.0)];
         let started = Instant::now();
         job.feed(&mut cam, &frames, &stop).unwrap();
         assert!(started.elapsed() < Duration::from_secs(5), "slept out the frame's ten seconds");
+    }
+
+    #[test]
+    fn a_packed_picture_comes_back_the_same_and_costs_little() {
+        let picture = rgb_to_i420(&default_screen(1920, 1080).data, 1920, 1080, 3, false);
+        let packed = Packed::new(&picture);
+        let back = packed.frame();
+        assert_eq!((back.width, back.height, back.format), (picture.width, picture.height, picture.format));
+        assert!(back.data == picture.data);
+        assert!(packed.data.len() * 10 < picture.data.len(), "{} bytes", packed.data.len());
+        assert_eq!(packed.nbytes(), picture.data.len(), "the budget counts what it costs while the camera is read");
     }
 
     #[test]
@@ -1680,7 +1691,7 @@ mod tests {
         let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let sends = Arc::new(Mutex::new(Vec::new()));
-        let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds), (Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds)];
+        let frames = vec![(Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), seconds), (Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), seconds)];
         let thread = {
             let (job, stop, sends) = (job.clone(), stop.clone(), sends.clone());
             std::thread::spawn(move || job.feed(&mut SlowCam(Duration::from_millis(send_ms), sends), &frames, &stop).unwrap())

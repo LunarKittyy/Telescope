@@ -43,10 +43,10 @@ pub fn held() -> usize {
 
 /// Gives back the pages nothing lies on in slabs a few small blocks keep alive, for after most of the zone was freed.
 pub fn trim() {
-    // SAFETY: the lock is held, and only free slots are touched
     locked(|s| {
         for i in 0..SLABS {
             if s.taken[i] == 1 {
+                // SAFETY: the lock is held, and only free slots are touched
                 unsafe { s.trim(i) };
             }
         }
@@ -385,6 +385,7 @@ mod os {
 }
 
 #[cfg(test)]
+#[allow(clippy::undocumented_unsafe_blocks)] // Blocks these tests made themselves, each with the size it was given
 mod tests {
     use super::*;
 
@@ -420,7 +421,7 @@ mod tests {
                 if live.len() < 500 || next(5) < 2 {
                     let size = if next(50) == 0 { 1 + next(300_000) } else { 1 + next(3000) };
                     let at = with(|| Zoned.alloc(block(size)));
-                    assert!(slab_of(at).is_some() && at as usize % 16 == 0);
+                    assert!(slab_of(at).is_some() && (at as usize).is_multiple_of(16));
                     at.write_bytes(turn as u8, size);
                     live.push((at, size, turn as u8));
                 } else {

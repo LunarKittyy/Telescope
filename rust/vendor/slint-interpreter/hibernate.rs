@@ -21,6 +21,7 @@ type Handler = Rc<dyn Fn(&[Value]) -> Value>;
 /// A global's name ("" for the component itself) and a member's, normalised.
 type Key = (SmolStr, SmolStr);
 
+/// What a `ComponentInstance` holds: its elements, or what's kept of them.
 pub struct Slot {
     live: RefCell<Option<ComponentInstanceInner>>,
     pub(crate) adapter: OnceCell<WindowAdapterRc>,
@@ -88,10 +89,15 @@ fn own(value: &mut Value) {
 /// Milliseconds each part of a wake took.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct WakeTimes {
+    /// create
     pub create: f64,
+    /// callbacks
     pub callbacks: f64,
+    /// restore
     pub restore: f64,
+    /// settle
     pub settle: f64,
+    /// late
     pub late: f64,
 }
 
