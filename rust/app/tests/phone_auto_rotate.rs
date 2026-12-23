@@ -8,7 +8,7 @@ use telescope_core::frame::{Frame, FrameContext, FrameStep, PixelFormat};
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::UiEvent;
 use telescope_effects::transforms::TransformsPlugin;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 
 struct Plain;
 
@@ -49,7 +49,7 @@ fn turning_the_phone_turns_the_picture_when_a_poll_reports_it() {
     r.phone_says("pixel", phone(270));
     r.pump();
     let poll = |orientation: i32| {
-        r.w.phone_report(Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: phone(orientation) });
+        r.answers("pixel", Run::Stream(r.session_id("pixel")), Answer::Polled(phone(orientation)));
         r.pump();
         r.w.state.borrow().view.rotation
     };

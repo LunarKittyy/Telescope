@@ -579,7 +579,7 @@ fn a_poll_reaches_the_poller_and_no_other_plugin() {
     r.w.stop_all_streams();
     r.pump();
     r.forget_heard();
-    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id, state });
+    r.answers("pixel", telescope_shell::sources::Run::Stream(session_id), telescope_shell::sources::Answer::Polled(state));
     r.pump();
     assert!(!r.heard().iter().any(|l| l.contains("polled")));
 }
