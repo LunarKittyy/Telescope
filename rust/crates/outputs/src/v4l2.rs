@@ -219,6 +219,12 @@ impl ObsWatch {
         Some(ObsWatch { alone, _open: open })
     }
 
+    /// One that says what a test tells it to.
+    #[cfg(test)]
+    pub fn told(alone: std::sync::Arc<std::sync::atomic::AtomicBool>) -> ObsWatch {
+        ObsWatch { alone, _open: std::sync::mpsc::channel().0 }
+    }
+
     pub fn alone(&self) -> bool {
         self.alone.load(std::sync::atomic::Ordering::Relaxed)
     }

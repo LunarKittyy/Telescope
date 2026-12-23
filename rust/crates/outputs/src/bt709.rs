@@ -1,7 +1,7 @@
 //! The finished picture as BT.709, for apps that read any camera that way whatever it says: OBS, and Chrome and Windows itself for a camera that doesn't say.
 //! Everything before the camera is BT.601 (media/src/yuv.rs), so without this greens come out too dark and skin too pink there.
 
-use telescope_core::frame::Frame;
+use telescope_core::frame::{Frame, PixelFormat};
 
 /// What U and V add to luma, then to U, then to V, out of 16384: the BT.601 matrix undone and BT.709's applied, video range on both sides.
 const LUMA: (i16, i16) = (-1893, -3407);
@@ -54,8 +54,14 @@ fn convert_avx2(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize
 /// An I420 frame's planes as BT.709 in `out`, which keeps its allocation from one frame to the next. Empty for any other format.
 pub fn planes_into(frame: &Frame, out: &mut Vec<u8>) {
     out.clear();
-    let Some((y, u, v)) = frame.i420_planes() else { return };
-    [y, u, v].into_iter().for_each(|plane| out.extend_from_slice(plane));
+    if frame.format != PixelFormat::I420 {
+        return;
+    }
+    // A picture still where the card put it is read there, with no copy in between
+    if !frame.surface().is_some_and(|there| there.read(&mut |bytes| out.extend_from_slice(bytes))) {
+        let Some((y, u, v)) = frame.i420_planes() else { return };
+        [y, u, v].into_iter().for_each(|plane| out.extend_from_slice(plane));
+    }
     let (w, h) = (frame.width as usize, frame.height as usize);
     if w == 0 || h == 0 {
         return;
@@ -75,7 +81,6 @@ pub fn planes_into(frame: &Frame, out: &mut Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telescope_core::frame::PixelFormat;
 
     /// A colour as limited range Y, U, V with these weights of red and blue in luma.
     fn yuv(rgb: [f64; 3], (kr, kb): (f64, f64)) -> [f64; 3] {

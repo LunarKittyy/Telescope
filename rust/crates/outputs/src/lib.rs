@@ -683,6 +683,64 @@ mod tests {
         std::fs::read(&path).unwrap()
     }
 
+    /// A picture that is still where the card put it: only `read` may touch it.
+    #[cfg(target_os = "linux")]
+    #[derive(Debug)]
+    struct OnCard(Vec<u8>);
+
+    #[cfg(target_os = "linux")]
+    impl telescope_core::frame::DecodedSurface for OnCard {
+        fn ram(&self) -> &Frame {
+            panic!("the picture was copied off the card first")
+        }
+
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn read(&self, with: &mut dyn FnMut(&[u8])) -> bool {
+            with(&self.0);
+            true
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_picture_on_the_card_and_one_in_memory_reach_the_camera_in_the_same_colours_as_obs_comes_and_goes() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (w, h) = (66, 34);
+        let size = PixelFormat::I420.size(w, h);
+        let picture = |n: usize| Frame::new(w, h, PixelFormat::I420, (0..size).map(|i| 16 + ((i * 37 + i / 66 * 11 + n * 53) % 220) as u8).collect::<Vec<u8>>());
+        let folder = telescope_core::testing::scratch_dir("vcam-obs");
+        let path = |name: &str| folder.join(name);
+        let alone = Arc::new(AtomicBool::new(false));
+        let camera = |name: &str| V4l2 {
+            camera: v4l2::VirtualCamera::on_file(std::fs::File::create(path(name)).unwrap(), w, h),
+            obs: Some(v4l2::ObsWatch::told(alone.clone())), bt709: Vec::new(), pipewire: None,
+        };
+        let (mut straight, mut usual) = (camera("card"), camera("memory"));
+        let mut want = Vec::new();
+        let obs = [false, true, true, false, true, false, false];
+        for (n, &reads) in obs.iter().enumerate() {
+            alone.store(reads, Ordering::Relaxed);
+            let frame = picture(n);
+            straight.send(&Frame::from_surface(w, h, PixelFormat::I420, Arc::new(OnCard(frame.data.to_vec())))).unwrap();
+            usual.send(&frame).unwrap();
+            let mut converted = Vec::new();
+            bt709::planes_into(&frame, &mut converted);
+            assert_ne!(converted, *frame.data);
+            want.push(if reads { converted } else { frame.data.to_vec() });
+        }
+        let wrote = ["card", "memory"].map(|name| std::fs::read(path(name)).unwrap());
+        // Every picture arrives whole and once, each in one matrix from its first byte to its last
+        for (way, wrote) in ["card", "memory"].iter().zip(&wrote) {
+            assert_eq!(wrote.len(), size * obs.len(), "{way}");
+            for (n, (got, want)) in wrote.chunks(size).zip(&want).enumerate() {
+                assert!(got == want.as_slice(), "{way}: picture {n} with OBS alone {}", obs[n]);
+            }
+        }
+    }
+
     #[test]
     fn the_virtual_camera_opens_in_its_own_format() {
         assert_eq!(VirtualCameras::default().formats(), [PixelFormat::I420], "what the stream hands over");
