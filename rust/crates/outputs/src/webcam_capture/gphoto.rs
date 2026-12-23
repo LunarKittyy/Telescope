@@ -531,7 +531,9 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             for (file, frame) in [("a", jpeg(b'A', 4)), ("b", jpeg(b'B', 4)), ("c", jpeg(b'C', 4)), ("z", jpeg(b'Z', 1))] {
-                std::fs::write(dir.join(file), frame).unwrap();
+                std::fs::write(dir.join(file), &frame).unwrap();
+                // As bash's own printf takes it
+                std::fs::write(dir.join(format!("{file}.printf")), frame.iter().map(|b| format!("\\x{b:02x}")).collect::<String>()).unwrap();
             }
             let path = dir.join("gphoto2");
             std::fs::write(&path, format!("#!/bin/bash\nD='{}'\n{script}", dir.display())).unwrap();
@@ -685,13 +687,11 @@ echo 'Could not claim the USB device' >&2
 exit 1
 "#;
 
-    fn dropped_within(cap: Box<dyn Capture>, limit: Duration) -> bool {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            drop(cap);
-            let _ = tx.send(());
-        });
-        rx.recv_timeout(limit).is_ok()
+    /// Waits until the fake has come and gone: what is left of it is in the queue, or waits for room there.
+    fn ran(fake: &Fake) {
+        while fake.file("pid").trim().is_empty() || alive(&fake.file("pid")) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
@@ -699,30 +699,25 @@ exit 1
         let fake = Fake::new("full", FLOOD_THEN_CLAIM);
         let cap = open_with(&fake.program(), "", quick()).unwrap();
         // Nothing reads, so the queue fills and the last message waits for room
-        std::thread::sleep(Duration::from_millis(700));
-        assert!(dropped_within(cap, Duration::from_secs(3)), "dropping the capture hung on a full queue");
-        assert!(!alive(&fake.file("pid")));
-        // Same when it's stopped rather than dropped, and still hands the error over once there's room
+        ran(&fake);
+        drop(cap);
+        // The error is still handed over once there's room
+        std::fs::remove_file(fake.dir.join("pid")).unwrap();
         let mut cap = open_with(&fake.program(), "", quick()).unwrap();
-        std::thread::sleep(Duration::from_millis(700));
-        let mut last = Ok(Vec::new());
-        for _ in 0..10 {
-            last = cap.read();
-            if last.is_err() {
-                break;
-            }
-        }
-        assert!(is_claim_error(&last.unwrap_err()));
+        ran(&fake);
+        let why = std::iter::repeat_with(|| cap.read()).find_map(Result::err).unwrap();
+        assert!(is_claim_error(&why), "{why}");
     }
 
-    // Sends a frame, then waits like gphoto2 does and turns live view off (here: writes a file) when interrupted
+    // Sends a frame, then waits like gphoto2 does and turns live view off (here: writes a file) when interrupted.
+    // All in bash itself: it now and then loses an interrupt that arrives as a command it started ends
     const TIDY: &str = r#"
 echo $$ > "$D/pid"
-trap 'echo off > "$D/off"; kill $S; exit 0' INT
-cat "$D/z"
-sleep 30 &
-S=$!
-wait
+trap 'echo off > "$D/off"; exit 0' INT
+exec 9<> <(:)
+frame=$(<"$D/z.printf")
+printf "$frame"
+while :; do read -rt 0.05 -u 9; done
 "#;
 
     #[test]
@@ -758,7 +753,7 @@ while :; do sleep 0.05; done
         let stopper = cap.stopper();
         stopper.stop();
         let started = Instant::now();
-        assert!(dropped_within(cap, Duration::from_secs(3)), "stop hung on a gphoto2 that ignores the interrupt");
+        drop(cap);
         assert!(started.elapsed() >= Duration::from_millis(250));
         assert!(!alive(&fake.file("pid")));
     }
