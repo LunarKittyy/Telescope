@@ -15,7 +15,7 @@ This downloads the newest release and makes the pictures of the desktop app agai
 3. If a changed picture has other words or buttons now, check its alt text and the steps around it.
 4. Commit `site/media`, `docs/assets` and `made-from.txt`.
 
-`made-from.txt` has the release the pictures show. `tools/docs_fresh.py` compares it with the newest tag, so the summary of the Docs check and the release checklist say when the pictures are old.
+`made-from.txt` has the release the pictures show. `tools/docs_fresh.py` compares it with the newest tag. When the pictures are older, there's a line about it in the summary of the Docs check on every pull request.
 
 Only a stable release can change files. `python pictures.py ../../rust/target/debug/telescope-rs` shows what your own build would change, without replacing anything. Names after it make only those pictures: `python pictures.py v5.5.0 mic-gain mcp`.
 
@@ -25,7 +25,7 @@ Only a stable release can change files. `python pictures.py ../../rust/target/de
 app("mic-gain", "mic", "Gain", margin=16, row=True)
 ```
 
-That's the picture's name, the screen it's on, the button to outline and how to cut it. Buttons go by their English text, so a button that moves takes its picture along. If one was renamed or removed the command says so, leaves the old picture and `made-from.txt` alone and lists the names on that screen. Fix the line and run it again.
+That's the picture's name, the screen it's on, the button to outline and how to cut it. Buttons go by their English text and the crop follows a button that moved. A renamed or removed button gives an error with the names on that screen. The old picture and `made-from.txt` stay until the line is fixed and the command has run again.
 
 A screen is a scene of the app (`telescope-rs scenes --list`) or one card with settings from the list. They're drawn without access to your home folder, computer name or network. Their pairing codes are made up and pair with nothing.
 

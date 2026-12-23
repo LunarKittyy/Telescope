@@ -688,6 +688,9 @@ struct Changes {
 struct SceneHotkeys;
 
 impl telescope_system::hotkeys::HotkeyBackend for SceneHotkeys {
+    fn name(&self) -> &'static str {
+        "scene"
+    }
     fn apply(&mut self, _hotkeys: &[telescope_system::hotkeys::Hotkey]) {}
     fn status(&self, _id: &str) -> Option<telescope_system::hotkeys::HotkeyStatus> {
         Some(telescope_system::hotkeys::HotkeyStatus::new(true, String::new()))
@@ -1750,7 +1753,7 @@ pub fn all() -> Vec<Scene> {
         config
     };
     scenes.push(Scene::new("presets-menu", move || Setup {
-        page: Page::Picker { label: "Presets".into(), size: (540.0, 200.0) },
+        page: Page::Picker { label: "Presets".into(), size: (640.0, 240.0) },
         ..Setup::window(Some(services(quiet())), with_presets(), WIDTH_THREE_COL, 700.0)
     }));
     scenes.push(Scene::new("presets-shortcuts", move || Setup {
