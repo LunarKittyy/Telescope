@@ -700,7 +700,7 @@ impl Gpu {
     }
 
     /// A texture's bytes, for tests.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux", ffmpeg))]
     pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
         self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
