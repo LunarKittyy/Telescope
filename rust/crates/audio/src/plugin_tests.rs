@@ -1119,6 +1119,25 @@ impl telescope_core::audio::SourceAudio for Stream {
 }
 
 #[test]
+fn looking_at_a_webcam_and_back_leaves_no_note_that_there_is_no_mic() {
+    let mut r = Rig::new(backend());
+    r.h.streams = 2;
+    r.set_config(json!({"enabled": true}));
+    r.h.main = Some(("phone".into(), "Phone".into()));
+    r.start("phone");
+    r.status_from_worker("ok", "");
+    let before = r.h.status();
+    let mut look = |shown: &str, picked: &str| {
+        r.h.shown = Some(shown.into());
+        r.event(Event::StreamsChanged { count: 2 });
+        r.event(Event::SourceSelected { source_id: picked.into() });
+        (r.h.status(), r.h.on("here"))
+    };
+    assert!(!look("webcam:b", "webcam:b").1);
+    assert_eq!(look("phone", ""), (before, true));
+}
+
+#[test]
 fn a_network_stream_looks_like_a_webcam_until_its_first_sound() {
     let sound = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let mut r = Rig::new(backend());

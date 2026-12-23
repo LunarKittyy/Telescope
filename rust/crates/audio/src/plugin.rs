@@ -477,8 +477,14 @@ impl MicrophonePlugin {
     }
 
     fn reshow(&mut self, h: &mut dyn MicHost) {
-        let (text, kind, action) = self.said.clone();
-        self.show(h, &text, &kind, action);
+        let said = self.said.clone();
+        if self.mic_of().is_none() {
+            // About the camera on screen: what was said about the mic's own stream comes back with it
+            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.said = said;
+        } else {
+            self.show(h, &said.0, &said.1, said.2);
+        }
     }
 
     fn here(&self) -> bool {
@@ -619,7 +625,7 @@ impl MicrophonePlugin {
     fn refresh(&mut self, h: &mut dyn MicHost) {
         self.show_mute(h);
         if self.mic_of().is_none() {
-            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.reshow(h);
             return;
         }
         if !self.enabled {
@@ -633,6 +639,8 @@ impl MicrophonePlugin {
             self.show(h, &text, "warn", action);
         } else if self.worker.is_none() && !self.preparing {
             self.show(h, "", "dim", None);
+        } else {
+            self.reshow(h);
         }
     }
 
