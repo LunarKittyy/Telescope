@@ -78,9 +78,9 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 
 If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
 
+{% <upcoming version="5.5.0"> %}
 On Wi-Fi the phone's microphone uses a random UDP port too. If a firewall blocks it, the sound comes through 8080 like the video, with more dropouts on a bad connection.
 
-{% <upcoming version="5.5.0"> %}
 A Browser camera link no longer changes, and 7481 is also open once one is in use. If the port is taken, the code and the links on the card show another one for as long as that lasts. Your bookmarks still point to 7481 and work again when it's free. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
 {% </upcoming> %}
 
