@@ -7303,6 +7303,9 @@ msgstr "सेट करने के लिए सटीक मान"
 msgid "The file type photos are saved as."
 msgstr "फ़ोटो किस फ़ाइल प्रकार में सेव की जाती हैं."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "फ़ोल्डर और प्लगइन का नाम एक ही होना चाहिए, जिसमें सिर्फ़ छोटे अक्षर, अंक और _ (अक्षर से शुरू) हों."
 

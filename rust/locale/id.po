@@ -7286,6 +7286,9 @@ msgstr "Nilai pasti yang akan disetel"
 msgid "The file type photos are saved as."
 msgstr "Jenis file tempat foto disimpan."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Folder harus memiliki nama yang sama dengan plugin, hanya menggunakan huruf kecil, angka, dan _ (diawali dengan huruf)."
 

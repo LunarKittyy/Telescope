@@ -55,6 +55,10 @@ Telescope started with the default settings because the settings file was damage
 
 Your old settings are still there. The banner shows where the file was copied (`telescope_config.json.invalid-...`), in case you want to repair it.
 
+{% <upcoming version="5.5.0"> %}
+If the banner mentions a copy from an earlier start, your phones are still paired and only the changes made since that start are gone. You only need to pair again when there was no such copy.
+{% </upcoming> %}
+
 ## "…didn't start after updating and is held back" {#held-back}
 
 The new version crashed before its window opened and Telescope went back to the old one. Click **Try again**. [Report it](@/troubleshooting/report-a-bug.md) if it happens twice.

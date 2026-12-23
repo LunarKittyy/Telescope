@@ -31,6 +31,7 @@ fn fake_browser_counting(video_units: Arc<Mutex<Vec<Vec<u8>>>>, mic_packets: Vec
                          asked: Arc<AtomicUsize>, told: Arc<AtomicUsize>) -> String {
     let mut rtc = RtcConfig::new().set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags())).build(Instant::now());
     let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+    socket.set_nonblocking(true).unwrap();
     let local = socket.local_addr().unwrap();
     rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
     let mut change = rtc.sdp_api();
@@ -79,8 +80,7 @@ fn fake_browser_counting(video_units: Arc<Mutex<Vec<Vec<u8>>>>, mic_packets: Vec
                 Err(_) => return,
             };
             let wait = timeout.saturating_duration_since(Instant::now()).min(Duration::from_millis(5)).max(Duration::from_millis(1));
-            socket.set_read_timeout(Some(wait)).unwrap();
-            let input = match socket.recv_from(&mut buf) {
+            let input = match telescope_link::net::recv_within(&socket, &mut buf, wait) {
                 Ok((got, source)) => Input::Receive(Instant::now(), Receive {
                     proto: Protocol::Udp, source, destination: local, contents: buf[..got].try_into().unwrap(),
                 }),
