@@ -479,6 +479,8 @@ fn people_found_in_a_picture_from_before_the_view_turned_are_not_reported() {
 fn a_turn_of_one_stream_leaves_the_masks_and_people_of_another_alone() {
     let r = ready();
     let finish = slow_people(&r);
+    // Stands still, or a slow computer finds the mask too old once it gets round to it
+    r.v.fake_clock();
     let kept = r.v.newest_mask("a", 1, 256, 144, Box::new(|| Some(someone_at(20))));
     assert!(kept.is_some());
     r.v.drop_masks("b");
