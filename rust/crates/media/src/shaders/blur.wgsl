@@ -159,7 +159,8 @@ fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if p.weighted == 1u {
         // The cutout as a line of the picture's own Y, U and V (person.wgsl), so its edge is as sharp as the picture's
         var yuv = vec3<f32>(textureSampleLevel(a, smp, uv, 0.0).r, textureSampleLevel(b, smp, uv, 0.0).r, textureSampleLevel(c, smp, uv, 0.0).r);
-        yuv[p.plane] = own;
+        // Not yuv[p.plane] = own: Direct3D's compiler refuses a write at an index it doesn't know
+        yuv = select(yuv, vec3<f32>(own), vec3<u32>(p.plane) == vec3<u32>(0u, 1u, 2u));
         share = dot(given.xyz, yuv) + given.w;
     }
     let cut = u32(round(clamp(share, 0.0, 1.0) * 255.0));
