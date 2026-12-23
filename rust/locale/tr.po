@@ -6904,6 +6904,12 @@ msgstr "Telescope'un USB kuralı bu bilgisayarda yok."
 msgid "Telescope's mic is live"
 msgstr "Telescope'un mikrofonu yayında"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope'un kendi efektleri bilgisayarın büyük kısmını kullanıyor."
 

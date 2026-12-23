@@ -29,6 +29,6 @@ class RemoteStartPolicyTest {
 
     @Test
     fun refusalUsesTheCodeTheDesktopKnows() {
-        assertEquals("start_refused", RemoteStartPolicy.REFUSED)
+        assertEquals("notifications_off", RemoteStartPolicy.REFUSED)
     }
 }

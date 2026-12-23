@@ -6903,6 +6903,12 @@ msgstr "Telescopes USB-regel finns inte på den här datorn."
 msgid "Telescope's mic is live"
 msgstr "Telescopes mikrofon är igång"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescopes egna effekter använder större delen av datorn."
 

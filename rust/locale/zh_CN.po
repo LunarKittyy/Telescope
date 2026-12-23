@@ -6887,6 +6887,12 @@ msgstr "这台电脑上没有 Telescope 的 USB 规则。"
 msgid "Telescope's mic is live"
 msgstr "Telescope 麦克风已开启"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope 自身的效果占用了电脑的大部分资源。"
 

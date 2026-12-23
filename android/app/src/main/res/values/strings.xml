@@ -150,6 +150,7 @@
     <string name="local_only">Local only - USB</string>
     <string name="local_only_hint">Only a USB connection can reach the camera.</string>
     <string name="wait_for_computer">Wait for my computer</string>
+    <string name="wait_notifications_off">With notifications off, a computer can only start the camera while this app is open. Allow them in Android\'s settings.</string>
     <string name="wait_for_computer_hint">Let a paired computer start the camera while the screen is off.</string>
 
     <!-- Status card. Keep the ● (streaming) or ○ (not streaming) at the start. -->

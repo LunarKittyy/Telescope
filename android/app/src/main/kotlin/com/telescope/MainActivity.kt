@@ -215,6 +215,7 @@ class MainActivity : LookActivity() {
         NetworkPairing.requests.setInFront(true)
         blackScreen.resume()
         checkPermissions()
+        showWaitForComputer()  // notifications may have been switched meanwhile
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
         if (shouldResumePendingUpdate(waiting != null, canInstallUpdates(), streamBusyNow() || starting)) {
@@ -264,6 +265,8 @@ class MainActivity : LookActivity() {
             checkWaitForComputer.isChecked = on
             checkWaitForComputer.setOnCheckedChangeListener(waitListener)
         }
+        findViewById<View>(R.id.tvWaitNotifications).visibility =
+            if (on && !StreamLauncher.notificationsShown(this, WaitingService.CHANNEL_ID)) View.VISIBLE else View.GONE
     }
 
     // "Stop waiting" can be tapped while the app is on screen, where onStart doesn't run again. A field, as listeners are held weakly.

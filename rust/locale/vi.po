@@ -6887,6 +6887,12 @@ msgstr "Quy tắc USB của Telescope chưa có trên máy tính này."
 msgid "Telescope's mic is live"
 msgstr "Mic của Telescope đang bật"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Các hiệu ứng riêng của Telescope đang chiếm phần lớn máy tính."
 

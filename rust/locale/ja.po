@@ -6887,6 +6887,12 @@ msgstr "TelescopeのUSBルールは、このコンピューターにありませ
 msgid "Telescope's mic is live"
 msgstr "Telescopeのマイクがオン"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescopeの効果がコンピューターのほとんどを使っています。"
 

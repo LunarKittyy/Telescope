@@ -6887,6 +6887,12 @@ msgstr "이 컴퓨터에 Telescope의 USB 규칙이 없어요."
 msgid "Telescope's mic is live"
 msgstr "Telescope 마이크 켜짐"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope 자체 효과가 컴퓨터 자원의 대부분을 쓰고 있어요."
 

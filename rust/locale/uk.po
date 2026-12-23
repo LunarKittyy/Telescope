@@ -6921,6 +6921,12 @@ msgstr "Правила USB для Telescope на цьому комп'ютері 
 msgid "Telescope's mic is live"
 msgstr "Мікрофон Telescope активний"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Власні ефекти Telescope найбільше навантажують комп'ютер."
 
