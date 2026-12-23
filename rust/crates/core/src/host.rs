@@ -631,6 +631,8 @@ pub trait HostShell {
     /// own: the lines of the plugin asking, which is busy with this call.
     fn diagnostics_report(&self, own: &[(String, String)]) -> String;
     fn open_settings(&mut self, tab: &str);
+    /// Switches a plugin on in Settings > Plugins and opens it there, where the restart it needs is offered. A host without a window ignores it.
+    fn switch_on_plugin(&mut self, _name: &str) {}
     /// Every plugin's actions, in registration order, as (plugin, action).
     fn shortcut_actions(&self) -> Vec<(String, crate::ui::ActionSpec)>;
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None

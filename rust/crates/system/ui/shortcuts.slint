@@ -213,6 +213,8 @@ callback param-committed(int, string);
 
     Card {
         title: @tr("Everywhere");
+        // The row below has this as its own tip where it's shown
+        tip: system-shown ? "" : note-text;
         keywords: @tr("search" => "global system wide hotkeys background other apps");
         icon: Icons.monitor;
         hue: Theme.plugin-hue("extras");
@@ -221,7 +223,7 @@ callback param-committed(int, string);
         reset-label: @tr("Reset");
         reset-detail: @tr("Set the shortcut notice back to default. Your shortcuts aren't reset.");
         reset => { root.reset-clicked(); }
-        RailRow {
+        if system-shown: RailRow {
             icon: Icons.monitor;
             label: @tr("Desktop shortcut settings");
             tip: @tr("Change the keys of global shortcuts in your desktop's own settings");
@@ -229,7 +231,7 @@ callback param-committed(int, string);
             named: true;
             hue: Theme.plugin-hue("extras");
             keywords: @tr("search" => "global hotkeys portal kde plasma gnome desktop keys rebind");
-            if system-shown: Button {
+            Button {
                 text: @tr("Open");
                 tip: @tr("Global shortcuts");
                 tip-detail: @tr("Where your desktop lets you change the keys of global shortcuts.");

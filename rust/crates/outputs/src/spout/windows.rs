@@ -29,10 +29,13 @@ impl Backend for Senders {
     fn senders(&self) -> Vec<Sender> {
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
         let Some(names) = shared::sender_names() else { return last.clone() };
+        let own = shared::own_program();
         *last = names
             .into_iter()
             .filter_map(|name| match shared::sender_info(&name) {
                 // A name nobody publishes any more (its sender crashed) is skipped
+                // Telescope's own (Spout send) would feed a stream its own picture
+                Info::Found(info) if info.made_by(&own) => None,
                 Info::Found(info) => Some(Sender { key: name.clone(), name, width: info.width, height: info.height }),
                 Info::Busy => last.iter().find(|s| s.key == name).cloned(),
                 Info::Gone => None,

@@ -350,6 +350,9 @@ msgstr "Aplikacja używa kamery"
 msgid "An app is using the camera or the mic is live"
 msgstr "Aplikacja używa kamery lub mikrofon jest aktywny"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Opcjonalny mniejszy wiersz pod imieniem, np. twoje stanowisko."
 
@@ -571,6 +574,9 @@ msgstr "Rozmycie tła"
 
 msgid "Background colour"
 msgstr "Kolor tła"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Obraz tła"
@@ -2157,6 +2163,9 @@ msgstr "Precyzyjna regulacja"
 
 msgid "Finish"
 msgstr "Wykończenie"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Zapora"
@@ -5162,9 +5171,6 @@ msgstr "Uruchom Telescope ponownie z wybranymi ustawieniami grafiki."
 msgid "Restart now"
 msgstr "Uruchom ponownie teraz"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Uruchom ponownie komputer po zakończeniu instalacji VB-Cable, a następnie wyłącz to i włącz ponownie."
-
 msgid "Restart to apply changes."
 msgstr "Uruchom ponownie, aby zastosować zmiany."
 
@@ -7089,6 +7095,9 @@ msgstr "Aplikacje AI aktualnie połączone"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI nic nie zmieniło."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Karta Kamera zawiera opcje Wyostrzanie i Redukcja szumów z samego telefonu. Użycie obu jednocześnie pogarsza jakość."
@@ -11795,6 +11804,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Uruchom ponownie Telescope, aby przełączyć."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Uruchom ponownie komputer po zakończeniu instalacji VB-Cable, a następnie wyłącz to i włącz ponownie."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Kliknij prawym przyciskiem większość elementów sterujących, aby dodać skrót."

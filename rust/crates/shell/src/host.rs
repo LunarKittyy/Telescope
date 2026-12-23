@@ -369,6 +369,9 @@ impl HostShell for Ctx<'_> {
     fn open_settings(&mut self, tab: &str) {
         self.state.effects.push(Effect::OpenSettings(tab.into()));
     }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.state.effects.push(Effect::SwitchOnPlugin(name.into()));
+    }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.state.slots.iter().flat_map(|s| s.actions.iter().map(|a| (s.info.name.clone(), a.clone()))).collect()
     }

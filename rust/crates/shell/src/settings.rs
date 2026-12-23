@@ -287,6 +287,14 @@ pub fn open(window: &Rc<Window>, tab: &str) {
     }
 }
 
+/// Opens the Plugins tab with this plugin switched on, as if its switch was pressed.
+pub fn switch_on(window: &Rc<Window>, name: &str) {
+    open(window, "plugins");
+    if let Some(settings) = current() {
+        settings.request(Request::Switch { name: name.into(), on: true });
+    }
+}
+
 /// Drops the settings window, so the next open builds it again (each scene has a window of its own).
 pub fn forget() {
     // A window that is still shown keeps its component alive, and with it everything compiled for the page

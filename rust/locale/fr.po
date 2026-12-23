@@ -350,6 +350,9 @@ msgstr "Une application utilise la caméra"
 msgid "An app is using the camera or the mic is live"
 msgstr "Une application utilise la caméra ou le micro est actif"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Une ligne facultative en plus petit sous votre nom, comme votre fonction."
 
@@ -570,6 +573,9 @@ msgstr "Flou d'arrière-plan"
 
 msgid "Background colour"
 msgstr "Couleur d'arrière-plan"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Image d'arrière-plan"
@@ -2154,6 +2160,9 @@ msgstr "Réglage précis"
 
 msgid "Finish"
 msgstr "Finition"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Pare-feu"
@@ -5153,9 +5162,6 @@ msgstr "Redémarrez Telescope avec les options graphiques choisies."
 msgid "Restart now"
 msgstr "Redémarrer maintenant"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Redémarrez l'ordinateur une fois l'installation de VB-Cable terminée, puis désactivez et réactivez cette option."
-
 msgid "Restart to apply changes."
 msgstr "Redémarrer pour appliquer les modifications."
 
@@ -7072,6 +7078,9 @@ msgstr "Applications d'IA actuellement connectées"
 
 msgid "The AI hasn't changed anything."
 msgstr "L'IA n'a rien modifié."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "La carte Caméra propose déjà la netteté et la réduction du bruit du téléphone. Utiliser les deux dégrade le résultat."
@@ -11768,6 +11777,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Redémarrez Telescope pour changer."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Redémarrez l'ordinateur une fois l'installation de VB-Cable terminée, puis désactivez et réactivez cette option."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Cliquez avec le bouton droit sur la plupart des réglages pour leur attribuer un raccourci."

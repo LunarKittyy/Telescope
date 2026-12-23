@@ -100,6 +100,17 @@ fn add_camera_goes_once_every_virtual_camera_has_a_stream() {
 }
 
 #[test]
+fn a_tile_names_its_camera_the_way_other_apps_list_it() {
+    let r = Rig::new("tile-camera");
+    r.start();
+    r.add("oneplus");
+    r.until("both stream", |r| r.workers_made() == 2);
+    r.pump();
+    r.w.process();
+    assert_eq!(r.rows("tiles").iter().map(|t| t["output"].clone()).collect::<Vec<_>>(), ["to Telescope", "to Telescope #2"]);
+}
+
+#[test]
 fn add_camera_offers_what_doesnt_stream_yet_while_anything_streams() {
     let r = Rig::new("add-camera");
     r.offer(rig::FakeSource::new("browser"));

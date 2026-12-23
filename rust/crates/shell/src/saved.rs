@@ -93,7 +93,9 @@ fn slint_files(folder: &Path, inside: &str, found: &mut Vec<(String, String)>) {
 
 /// A window's file name: a hash of the compiler that made it, what steers that, and every text it could read.
 pub(crate) fn id(name: &str, doc: &str, files: &[(String, String)], component: &str) -> String {
-    let mut texts: Vec<(String, String)> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into(), v.to_string_lossy().into())).filter(|(k, _): &(String, _)| k.starts_with("SLINT_")).collect();
+    let mut texts: Vec<(String, String)> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into(), v.to_string_lossy().into()))
+        // The menus' switch is set by the app as it starts and steers nothing in the compiler
+        .filter(|(k, _): &(String, _)| k.starts_with("SLINT_") && k != crate::window::OWN_MENUS).collect();
     for folder in crate::compile::reach(doc).folders() {
         slint_files(&folder, "", &mut texts);
     }
@@ -205,6 +207,16 @@ export component Probe inherits Window {
     }
 }
 "#;
+
+    #[test]
+    fn the_menus_switch_leaves_a_saved_windows_name_alone_and_other_slint_switches_dont() {
+        let name = || id("a.slint", "export component A { }", &[], "A");
+        let before = name();
+        std::env::set_var(crate::window::OWN_MENUS, "1");
+        assert_eq!(name(), before, "a first start opens the windows the package came with");
+        std::env::set_var("SLINT_STYLE", "cosmic");
+        assert_ne!(name(), before);
+    }
 
     /// The probe out of `folder`, and whether it was read from its file.
     fn probe(folder: &Path) -> (ComponentDefinition, bool) {

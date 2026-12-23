@@ -2067,6 +2067,7 @@ impl Window {
             Effect::ToggleWindow => self.toggle_window(),
             Effect::KeepInTray(_) => {}
             Effect::OpenSettings(tab) => crate::settings::open(self, &tab),
+            Effect::SwitchOnPlugin(name) => crate::settings::switch_on(self, &name),
             Effect::TouchSettings { ids, changed } => self.touch_settings(&ids, changed),
             Effect::OpenUrl(url) => self.follow_url(&url),
             Effect::CopyText(text) => self.copy_text(&text),
@@ -2423,7 +2424,12 @@ fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
     crate::plugins::in_order(plugins)
 }
 
+/// Slint opens Windows' own menus, white in a dark app, unless this is set; then it draws the kit's.
+pub(crate) const OWN_MENUS: &str = "SLINT_NO_MUDA";
+
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
+    #[cfg(windows)]
+    std::env::set_var(OWN_MENUS, "1");
     // On Linux the card opens on a thread while the window's document compiles, and the backend is chosen just before the window is made.
     // Elsewhere both happen here, first, as they always did
     let early_card = crate::preview::begin_wgpu_backend();

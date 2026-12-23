@@ -350,6 +350,9 @@ msgstr "앱에서 카메라를 사용하는 중"
 msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
 
@@ -569,6 +572,9 @@ msgstr "배경 흐림"
 
 msgid "Background colour"
 msgstr "배경 색상"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "배경 사진"
@@ -2151,6 +2157,9 @@ msgstr "미세 조정"
 
 msgid "Finish"
 msgstr "마무리"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "방화벽"
@@ -5144,9 +5153,6 @@ msgstr "선택한 그래픽 설정으로 Telescope를 다시 시작하세요."
 msgid "Restart now"
 msgstr "지금 다시 시작"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable 설치가 완료되면 컴퓨터를 다시 시작한 다음, 이 기능을 껐다가 켜세요."
-
 msgid "Restart to apply changes."
 msgstr "변경 사항을 적용하려면 다시 시작하세요."
 
@@ -7055,6 +7061,9 @@ msgstr "현재 연결된 AI 앱"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI가 변경한 내용이 없어요."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
@@ -11741,6 +11750,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "전환하려면 Telescope를 다시 시작하세요."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable 설치가 완료되면 컴퓨터를 다시 시작한 다음, 이 기능을 껐다가 켜세요."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "대부분의 컨트롤을 마우스 오른쪽 버튼으로 클릭해 단축키를 추가할 수 있어요."

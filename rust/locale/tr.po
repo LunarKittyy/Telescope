@@ -350,6 +350,9 @@ msgstr "Bir uygulama kamerayı kullanıyor"
 msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
 
@@ -570,6 +573,9 @@ msgstr "Arka plan bulanıklaştırma"
 
 msgid "Background colour"
 msgstr "Arka plan rengi"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Arka plan resmi"
@@ -2154,6 +2160,9 @@ msgstr "Hassas ayar"
 
 msgid "Finish"
 msgstr "Bitiş"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Güvenlik duvarı"
@@ -5153,9 +5162,6 @@ msgstr "Yaptığın grafik seçimleriyle Telescope'u yeniden başlat."
 msgid "Restart now"
 msgstr "Şimdi yeniden başlat"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable kurulumu bittiğinde bilgisayarı yeniden başlat, ardından bunu kapatıp aç."
-
 msgid "Restart to apply changes."
 msgstr "Değişiklikleri uygulamak için yeniden başlat."
 
@@ -7072,6 +7078,9 @@ msgstr "Şu anda bağlı olan yapay zeka uygulamaları"
 
 msgid "The AI hasn't changed anything."
 msgstr "Yapay zeka hiçbir şeyi değiştirmedi."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kamera kartında telefonun kendi Keskinleştirme ve Gürültü azaltma ayarları vardır. İkisini birden kullanmak daha kötü görünür."
@@ -11768,6 +11777,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Geçiş yapmak için Telescope'u yeniden başlat."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable kurulumu bittiğinde bilgisayarı yeniden başlat, ardından bunu kapatıp aç."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Kısayol eklemek için çoğu denetime sağ tıkla."

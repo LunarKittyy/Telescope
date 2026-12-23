@@ -350,6 +350,9 @@ msgstr "Một ứng dụng đang dùng camera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Một ứng dụng đang dùng camera hoặc mic đang bật"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Một dòng nhỏ tùy chọn dưới tên của bạn, chẳng hạn như chức danh."
 
@@ -569,6 +572,9 @@ msgstr "Làm mờ nền"
 
 msgid "Background colour"
 msgstr "Màu nền"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Ảnh nền"
@@ -2151,6 +2157,9 @@ msgstr "Tinh chỉnh"
 
 msgid "Finish"
 msgstr "Hoàn thiện"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Tường lửa"
@@ -5144,9 +5153,6 @@ msgstr "Khởi động lại Telescope với các lựa chọn đồ họa bạn
 msgid "Restart now"
 msgstr "Khởi động lại ngay"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Khởi động lại máy tính sau khi cài đặt xong VB-Cable, sau đó tắt rồi bật lại mục này."
-
 msgid "Restart to apply changes."
 msgstr "Khởi động lại để áp dụng thay đổi."
 
@@ -7055,6 +7061,9 @@ msgstr "Các ứng dụng AI đang kết nối lúc này"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI chưa thay đổi gì cả."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Thẻ Camera có sẵn tính năng Tăng độ nét và Giảm nhiễu của điện thoại. Sử dụng cả hai sẽ làm giảm chất lượng hình ảnh."
@@ -11741,6 +11750,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Khởi động lại Telescope để chuyển đổi."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Khởi động lại máy tính sau khi cài đặt xong VB-Cable, sau đó tắt rồi bật lại mục này."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Nhấp chuột phải vào hầu hết các nút điều khiển để thêm phím tắt."
