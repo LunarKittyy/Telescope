@@ -27,7 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.diff.outputs.run || 'true' }}
+      line: ${{ steps.line.outputs.line }}
     steps:
+      # GitHub runs 20 jobs at once. Each test job of a draft waits in one of three lines, which leaves machines for finished work
+      - id: line
+        run: echo "line=$((GITHUB_RUN_NUMBER % 3))" >> "$GITHUB_OUTPUT"
+
       # A pull request checks out its merge into master, whose first parent is master: the diff is what it changes
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -54,10 +59,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 .github/checklist_due.py --check-map
 
-  # The tests take about 20 minutes on one runner, so they're split in three by nextest, each part building the
+  # The tests take about 20 minutes on one runner, so they're split in two by nextest, each part building the
   # workspace itself (a shared build would wait for an upload and the downloads, which costs about the same)
   linux-tests:
-    name: linux (${{ matrix.part }}/3)
+    name: linux (${{ matrix.part }}/2)
     needs: changes
     # Runs unless changes said there's nothing to check, so a changes job that failed doesn't pass this silently
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
@@ -65,11 +70,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
-    # runs on its own (its group has the commit in it), so each one finishes and reports.
+    # waits in its line without holding a machine, finishes and reports.
     concurrency:
-      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:
@@ -145,7 +151,7 @@ jobs:
 
       # Tests run side by side and only failures print. rust/.config/nextest.toml has what can't share a machine
       - name: Test
-        run: cargo nextest run --workspace --locked --profile ci --partition slice:${{ matrix.part }}/3
+        run: cargo nextest run --workspace --locked --profile ci --partition slice:${{ matrix.part }}/2
 
       # How long each test took, to find the slow ones
       - uses: actions/upload-artifact@v7
@@ -181,7 +187,7 @@ jobs:
           [ "${{ needs.linux-tests.result }}" = success ] || [ "${{ needs.linux-tests.result }}" = skipped ]
 
   windows-tests:
-    name: windows (${{ matrix.part }}/3)
+    name: windows (${{ matrix.part }}/2)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: windows-latest
@@ -191,9 +197,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     concurrency:
-      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:
@@ -250,7 +257,7 @@ jobs:
         run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
 
       - name: Test
-        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --profile ci --partition slice:${{ matrix.part }}/3
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --profile ci --partition slice:${{ matrix.part }}/2
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

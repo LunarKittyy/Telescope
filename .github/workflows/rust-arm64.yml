@@ -17,6 +17,9 @@ env:
   RUST_MIN_STACK: 8388608
   CARGO_PROFILE_DEV_DEBUG: 0
 
+concurrency:
+  group: rust-arm64-${{ github.ref }}
+
 jobs:
   linux-arm64:
     name: linux (arm64)
@@ -26,8 +29,8 @@ jobs:
     continue-on-error: true
     timeout-minutes: 60
     concurrency:
-      group: rust-arm64-linux-${{ github.ref }}
-      cancel-in-progress: true
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust
@@ -68,8 +71,8 @@ jobs:
     continue-on-error: true
     timeout-minutes: 90
     concurrency:
-      group: rust-arm64-windows-${{ github.ref }}
-      cancel-in-progress: true
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust
