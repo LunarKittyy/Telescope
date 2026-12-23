@@ -154,7 +154,9 @@ fn scene(w: u32, h: u32) -> Frame {
         }
         let (dx, dy) = (fx - 0.62, fy - 0.35);
         if dx * dx * 4.0 + dy * dy * 9.0 < 0.06 {
-            c = [224.0, 172.0, 140.0];
+            // soft spots for skin smoothing to take away
+            let spots = 10.0 * ((x as f32 * 190.0 / h as f32).sin() * (fy * 190.0).sin());
+            c = [224.0, 172.0, 140.0].map(|c| c + spots);
         }
         let v = 3.0 * n.next();
         [(c[0] + v).clamp(0.0, 255.0) as u8, (c[1] + v).clamp(0.0, 255.0) as u8, (c[2] + v).clamp(0.0, 255.0) as u8]
@@ -410,9 +412,11 @@ fn alike_at((w, h): (u32, u32), name: &str, s: &Settings, mean_most: f32, most_m
     let by_cpu = on_cpu(&mut cpu_step, &timed(frame.clone(), 5), &ctx);
     let by_card = OnCard::new(stage, card_step).run(&timed(frame.clone(), 5), &ctx);
     let (mean, most) = apart(&by_cpu, &by_card);
-    let (changed, _) = apart(&by_cpu, &frame);
-    eprintln!("{name}: card and CPU differ by {mean:.2} on average and {most} at most; the filter itself changes it by {changed:.2}");
-    assert!(changed > mean * 2.0 || mean < 0.05, "{name} hardly changes the picture ({changed}) against how far apart they are ({mean})");
+    // only where the filter does something: the card's rounding is all over the picture
+    let from_cpu = |other: &Frame| by_cpu.data.iter().zip(frame.data.iter()).zip(other.data.iter()).filter(|((new, old), _)| new != old).map(|((new, _), other)| new.abs_diff(*other) as u64).sum::<u64>();
+    let (changed, off) = (from_cpu(&frame), from_cpu(&by_card));
+    eprintln!("{name}: card and CPU differ by {mean:.2} on average and {most} at most; where the filter does something it does {:.1} times as much", changed as f32 / off as f32);
+    assert!(changed > off * 2, "{name} hardly changes the picture ({changed}) against how far apart they are ({off})");
     assert!(mean <= mean_most && most <= most_most, "{name}: {mean} {most}");
 }
 
