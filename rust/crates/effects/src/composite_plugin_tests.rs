@@ -337,7 +337,10 @@ fn layouts_are_saved_picked_renamed_and_deleted() {
     assert!(r.plugin.saved_match().is_empty() && r.plugin.card_props()["layout-current"] == -1);
     r.plugin.save_layout(&mut r.host, "Just one");
     assert!(r.plugin.pick(&mut r.host, "Side by side") && r.plugin.layout().tiles.len() == 2);
+    r.host.events.clear();
     r.plugin.rename_layout(&mut r.host, "Side by side", "Two");
+    let renamed = Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": "Side by side", "new": "Two"}) };
+    assert!(r.host.events.contains(&renamed), "its shortcuts hear of it");
     assert!(r.plugin.names() == ["Two", "Just one"] && r.plugin.layout().name == "Two");
     r.plugin.delete_layout(&mut r.host, "Just one");
     assert!(r.plugin.names() == ["Two"] && !r.plugin.pick(&mut r.host, "Just one"));

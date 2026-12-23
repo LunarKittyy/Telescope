@@ -255,16 +255,19 @@ impl ShortcutsPlugin {
         self.apply(host);
     }
 
-    /// A preset was renamed: the shortcuts that apply it by its name apply it by the new one.
-    fn follow_preset_rename(&mut self, host: &mut dyn Host, old: &str, new: &str) {
-        let renamed = |b: &Binding| b.action == "presets.apply" && b.params.get("name").and_then(Value::as_str) == Some(old);
+    /// What `action` holds by name in `param` was renamed: the shortcuts for the old name take the new one.
+    fn follow_rename(&mut self, host: &mut dyn Host, (action, param): (&str, &str), data: &Value) {
+        let (old, new) = (data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
+        let renamed = |b: &Binding| b.action == action && b.params.get(param).and_then(Value::as_str) == Some(old);
         if old.is_empty() || new.is_empty() || !self.bindings.iter().any(renamed) {
             return;
         }
         let mut bindings = self.bindings.clone();
         for b in bindings.iter_mut().filter(|b| renamed(b)) {
-            b.params.insert("name".into(), Value::String(new.into()));
+            b.params.insert(param.into(), Value::String(new.into()));
         }
+        // The options as they are now, or the new name isn't one of them
+        self.sync_actions(host);
         self.set_bindings(host, bindings);
     }
 
@@ -1260,8 +1263,10 @@ impl Plugin for ShortcutsPlugin {
             return;
         }
         if let Event::Custom { name, data } = event {
-            if name == telescope_core::event::PRESET_RENAMED {
-                self.follow_preset_rename(host, data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
+            match name.as_str() {
+                telescope_core::event::PRESET_RENAMED => self.follow_rename(host, ("presets.apply", "name"), data),
+                telescope_core::event::LAYOUT_RENAMED => self.follow_rename(host, ("composite.layout", "option"), data),
+                _ => {}
             }
             return;
         }
@@ -1553,6 +1558,22 @@ mod tests {
         ui(&mut plugin, &mut host, "remove", json!([1]));
         plugin.apply(&mut host);
         assert_eq!(handed(&seen), before);
+    }
+
+    #[test]
+    fn a_shortcut_for_a_layout_follows_its_rename() {
+        let pick = |name: &str| json!({"op": "set", "option": name});
+        let (mut plugin, mut host, seen) = make(json!([
+            b("a", "F5", "composite.layout", pick("Desk"), true),
+            b("b", "F6", "composite.layout", pick("Night"), false),
+            b("c", "F7", "presets.apply", json!({"name": "Desk"}), false),
+        ]), false, true);
+        host.actions.push(("composite".into(), actions::choice_action("composite.layout", "Picture layout", "One picture", "", &[("Studio", "Studio".into()), ("Night", "Night".into())])));
+        let renamed = Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": "Desk", "new": "Studio"}) };
+        plugin.on_event(&mut host, &renamed);
+        let params: Vec<_> = plugin.bindings().iter().map(|b| (b.params.get("option").cloned(), b.params.get("name").cloned())).collect();
+        assert_eq!(params, [(Some(json!("Studio")), None), (Some(json!("Night")), None), (None, Some(json!("Desk")))]);
+        assert_eq!(seen.lock().unwrap().applied.last().unwrap()[0].description, "Picture layout: Studio");
     }
 
     #[test]

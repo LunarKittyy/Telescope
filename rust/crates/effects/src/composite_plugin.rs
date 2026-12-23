@@ -615,6 +615,8 @@ impl CompositePlugin {
         self.show(host);
         host.refresh_actions();
         host.schedule_save();
+        // Shortcuts for it hold its name, so they're told where it went
+        host.emit(Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": old, "new": new}) });
     }
 
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
