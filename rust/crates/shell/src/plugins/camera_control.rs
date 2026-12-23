@@ -2552,6 +2552,7 @@ impl Plugin for CameraControl {
         let n = |i: usize| event.args.get(i).and_then(Value::as_f64).unwrap_or(0.0);
         let b = |i: usize| event.args.get(i).and_then(Value::as_bool).unwrap_or(false);
         match event.callback.as_str() {
+            "nr-picked" | "edge-picked" | "low-light-toggled" | "bll-toggled" if self.overdriven => return,
             "lens-picked" => self.on_ui_lens(n(0) as usize),
             "reset-clicked" => self.reset(),
             "exposure-picked" => {
@@ -2626,7 +2627,6 @@ impl Plugin for CameraControl {
                 host.pick_on_preview("camera_control", PickKind::Point, None, &tr("Click something white or grey on the preview. Esc cancels."));
             }
             "anti-flicker-picked" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[(n(0) as usize).min(2)]),
-            "nr-picked" | "edge-picked" if self.overdriven => return,
             "nr-picked" => self.set_nr((n(0) as usize).min(2), false),
             "edge-picked" => self.set_edge((n(0) as usize).min(2), false),
             _ => return,

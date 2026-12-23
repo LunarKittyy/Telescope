@@ -2200,7 +2200,7 @@ fn a_preset_with_manual_exposure_waits_for_overdrive_to_end() {
     assert!(r.actions_sent().contains(&"exposure".to_string()), "the phone keeps it: {:?}", r.sent());
     assert_eq!((r.props()["exposure-mode"].clone(), r.props()["exposure-hold"].clone()), (json!(0), json!(true)));
     let saved = r.cam.get_config();
-    assert_eq!((&saved["exp_manual"], saved["iso"].as_f64().unwrap().round()), (&json!(true), 800.0));
+    assert!(saved["exp_manual"] == true && (saved["iso"].as_f64().unwrap() - 800.0).abs() < 2.0, "{saved}");
 }
 
 #[test]

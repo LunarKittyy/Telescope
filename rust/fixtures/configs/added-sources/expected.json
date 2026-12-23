@@ -74,6 +74,7 @@
           },
           "stream_output": {
             "bitrate_mbps": 0,
+            "overdrive": false,
             "format": "h264",
             "fps": 30,
             "jpeg_quality": 85
@@ -144,6 +145,7 @@
           },
           "stream_output": {
             "bitrate_mbps": 0,
+            "overdrive": false,
             "format": "h264",
             "fps": 30,
             "jpeg_quality": 85
