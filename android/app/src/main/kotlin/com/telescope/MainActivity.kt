@@ -192,6 +192,12 @@ class MainActivity : LookActivity() {
         btnUpdate     = findViewById(R.id.btnUpdate)
         btnUpdate.setOnClickListener { startUpdate() }
         checkPermissions()
+        if (savedInstanceState?.getBoolean(KEY_BLACK) == true) blackScreen.enter()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_BLACK, blackScreen.black)
     }
 
     // An older Telescope on a computer keeps trying the old ports: say so, with its name when this phone knows it
@@ -859,6 +865,7 @@ class MainActivity : LookActivity() {
             tvStatus.setTextColor(attrColor(R.attr.tsInk2))
             showStatusDetail(emptyList(), R.attr.tsInk2)
         }
+        blackScreen.showStatus()
         if (::cardUpdate.isInitialized && cardUpdate.visibility == View.VISIBLE) renderUpdate()
     }
 
@@ -911,6 +918,7 @@ class MainActivity : LookActivity() {
         // Process-wide, since a run outlives the screen that started it
         private val pairingRuns = PairingRuns()
         private const val RC_PERMS = 100
+        private const val KEY_BLACK = "black"
         // Android's "Large" font is 1.15 and its largest 1.3 or more; from there a setup step stacks its button
         private const val STACK_FONT_SCALE = 1.3f
         // Lets the desktop app push a pairing payload straight over adb when
