@@ -350,6 +350,9 @@ msgstr "Приложение использует камеру"
 msgid "An app is using the camera or the mic is live"
 msgstr "Приложение использует камеру или включен микрофон"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необязательная мелкая строка под именем — например, должность."
 
@@ -568,6 +571,9 @@ msgstr "Размытие фона"
 
 msgid "Background colour"
 msgstr "Цвет фона"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Фоновая картинка"
@@ -2154,6 +2160,9 @@ msgstr "Точная настройка"
 
 msgid "Finish"
 msgstr "Финальная обработка"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Брандмауэр"
@@ -5150,9 +5159,6 @@ msgstr "Перезапусти Telescope с выбранными настрой�
 msgid "Restart now"
 msgstr "Перезапустить сейчас"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Перезагрузи компьютер после установки VB-Cable, затем выключи и снова включи это."
-
 msgid "Restart to apply changes."
 msgstr "Перезапусти, чтобы применить изменения."
 
@@ -7077,6 +7083,9 @@ msgstr "Приложения с ИИ, подключенные прямо сей
 
 msgid "The AI hasn't changed anything."
 msgstr "ИИ ничего не менял."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "В карточке «Камера» есть собственные настройки «Резкость» и «Шумоподавление» телефона. Использование обоих вариантов ухудшает результат."
@@ -11771,6 +11780,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Перезапусти Telescope для переключения."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Перезагрузи компьютер после установки VB-Cable, затем выключи и снова включи это."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Нажми правой кнопкой на большинство элементов управления, чтобы добавить горячую клавишу."

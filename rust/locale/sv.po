@@ -349,6 +349,9 @@ msgstr "En app använder kameran"
 msgid "An app is using the camera or the mic is live"
 msgstr "En app använder kameran, eller mikrofonen är igång"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "En valfri mindre rad under ditt namn, som din roll."
 
@@ -566,6 +569,9 @@ msgstr "Bakgrundsoskärpa"
 
 msgid "Background colour"
 msgstr "Bakgrundsfärg"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Bakgrundsbild"
@@ -2150,6 +2156,9 @@ msgstr "Finjustera"
 
 msgid "Finish"
 msgstr "Slutfinish"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Brandvägg"
@@ -5140,9 +5149,6 @@ msgstr "Starta om Telescope med de grafikval du gjort."
 msgid "Restart now"
 msgstr "Starta om nu"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Starta om datorn när installationen av VB-Cable är klar, och stäng sedan av och slå på det här."
-
 msgid "Restart to apply changes."
 msgstr "Starta om för att verkställa ändringarna."
 
@@ -7059,6 +7065,9 @@ msgstr "AI-apparna som är anslutna just nu"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI:n har inte ändrat något."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kortet Kamera har telefonens egen skärpning och brusreducering. Att använda båda ser sämre ut."
@@ -11740,6 +11749,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Starta om Telescope för att byta."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Starta om datorn när installationen av VB-Cable är klar, och stäng sedan av och slå på det här."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Högerklicka på de flesta reglage för att lägga till ett kortkommando."

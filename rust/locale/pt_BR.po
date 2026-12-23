@@ -350,6 +350,9 @@ msgstr "Um aplicativo está usando a câmera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Um aplicativo está usando a câmera ou o microfone está ativo"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Uma linha menor opcional abaixo do seu nome, como seu cargo."
 
@@ -567,6 +570,9 @@ msgstr "Desfoque de fundo"
 
 msgid "Background colour"
 msgstr "Cor de fundo"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Imagem de fundo"
@@ -2151,6 +2157,9 @@ msgstr "Ajuste fino"
 
 msgid "Finish"
 msgstr "Acabamento"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Firewall"
@@ -5141,9 +5150,6 @@ msgstr "Reinicie o Telescope com as escolhas de gráficos que você fez."
 msgid "Restart now"
 msgstr "Reiniciar agora"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Reinicie o computador assim que a instalação do VB-Cable terminar, depois desligue e ligue isto."
-
 msgid "Restart to apply changes."
 msgstr "Reinicie para aplicar as alterações."
 
@@ -7060,6 +7066,9 @@ msgstr "Os apps de IA conectados no momento"
 
 msgid "The AI hasn't changed anything."
 msgstr "A IA não alterou nada."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "O cartão Câmera tem a Nitidez e a Redução de ruído próprias do celular. Usar ambas piora o resultado."
@@ -11744,6 +11753,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Reinicie o Telescope para alternar."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Reinicie o computador assim que a instalação do VB-Cable terminar, depois desligue e ligue isto."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Clique com o botão direito na maioria dos controles para adicionar um atalho."

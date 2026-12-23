@@ -350,6 +350,9 @@ msgstr "Додаток використовує камеру"
 msgid "An app is using the camera or the mic is live"
 msgstr "Додаток використовує камеру, або мікрофон активний"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необов'язковий менший рядок під вашим ім'ям, наприклад ваша посада."
 
@@ -568,6 +571,9 @@ msgstr "Розмиття фону"
 
 msgid "Background colour"
 msgstr "Колір фону"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Фонова картинка"
@@ -2154,6 +2160,9 @@ msgstr "Точне налаштування"
 
 msgid "Finish"
 msgstr "Фінішна обробка"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Брандмауер"
@@ -5150,9 +5159,6 @@ msgstr "Перезапустіть Telescope з вибраними налашт�
 msgid "Restart now"
 msgstr "Перезапустити зараз"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Перезавантажте комп'ютер після завершення встановлення VB-Cable, а потім вимкніть і знову увімкніть це."
-
 msgid "Restart to apply changes."
 msgstr "Перезапустіть, щоб застосувати зміни."
 
@@ -7077,6 +7083,9 @@ msgstr "Додатки ШІ, підключені зараз"
 
 msgid "The AI hasn't changed anything."
 msgstr "ШІ нічого не змінював."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Картка «Камера» містить власні параметри «Різкість» і «Шумозаглушення» телефону. Одночасне використання обох погіршує вигляд."
@@ -11771,6 +11780,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Перезапустіть Telescope, щоб перемкнутися."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Перезавантажте комп'ютер після завершення встановлення VB-Cable, а потім вимкніть і знову увімкніть це."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Клацніть правою кнопкою на більшості елементів керування, щоб додати для них комбінацію клавіш."

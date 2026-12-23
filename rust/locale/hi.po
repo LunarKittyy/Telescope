@@ -350,6 +350,9 @@ msgstr "कोई ऐप कैमरे का इस्तेमाल कर 
 msgid "An app is using the camera or the mic is live"
 msgstr "कोई ऐप कैमरे का इस्तेमाल कर रहा है या माइक चालू है"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "आपके नाम के नीचे एक वैकल्पिक छोटी लाइन, जैसे आपका पद."
 
@@ -567,6 +570,9 @@ msgstr "बैकग्राउंड ब्लर"
 
 msgid "Background colour"
 msgstr "बैकग्राउंड का रंग"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "बैकग्राउंड तस्वीर"
@@ -2151,6 +2157,9 @@ msgstr "फ़ाइन ट्यून"
 
 msgid "Finish"
 msgstr "फ़िनिश"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "फ़ायरवॉल"
@@ -5141,9 +5150,6 @@ msgstr "आपने जो ग्राफ़िक्स विकल्प �
 msgid "Restart now"
 msgstr "अभी रीस्टार्ट करें"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable का सेटअप पूरा होने के बाद कंप्यूटर रीस्टार्ट करें, फिर इसे बंद और चालू करें."
-
 msgid "Restart to apply changes."
 msgstr "बदलाव लागू करने के लिए रीस्टार्ट करें."
 
@@ -7060,6 +7066,9 @@ msgstr "अभी कनेक्टेड AI ऐप्स"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI ने कुछ नहीं बदला है."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "कैमरा कार्ड में फ़ोन की अपनी शार्पनेस और नॉइज़ रिडक्शन होती है. दोनों का इस्तेमाल करने पर यह और खराब दिखता है."
@@ -11744,6 +11753,9 @@ msgstr "∞"
 
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "स्विच करने के लिए Telescope को रीस्टार्ट करें."
+
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable का सेटअप पूरा होने के बाद कंप्यूटर रीस्टार्ट करें, फिर इसे बंद और चालू करें."
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "ज़्यादातर कंट्रोल के लिए शॉर्टकट जोड़ने हेतु राइट-क्लिक करें."
