@@ -168,8 +168,8 @@ pub struct Shaper {
     pub(crate) limit_gain: f32,
     /// Where the last chunk's gain fade ended.
     gain: f32,
-    /// Where the last chunk's mute fade ended.
-    mute_gain: f32,
+    /// Where the last chunk's mute fade ended, None before the first one.
+    mute_gain: Option<f32>,
 }
 
 impl Default for Shaper {
@@ -192,7 +192,7 @@ impl Shaper {
             chunks_in_block: 0,
             limit_gain: 1.0,
             gain: 1.0,
-            mute_gain: 1.0,
+            mute_gain: None,
         }
     }
 
@@ -377,14 +377,14 @@ impl Shaper {
         s
     }
 
-    /// Fades over one chunk (10 ms): cutting mid-wave clicks.
+    /// Fades over one chunk (10 ms): cutting mid-wave clicks. The first chunk has nothing to fade from.
     pub fn mute(&mut self, muted: bool, data: Vec<i16>) -> Vec<i16> {
         let target = if muted { 0.0 } else { 1.0 };
-        if target == self.mute_gain {
+        let from = self.mute_gain.replace(target).unwrap_or(target);
+        if target == from {
             return if target != 0.0 { data } else { vec![0; data.len()] };
         }
-        let ramp = linspace(self.mute_gain as f64, target as f64, data.len());
-        self.mute_gain = target;
+        let ramp = linspace(from as f64, target as f64, data.len());
         data.iter().zip(ramp).map(|(&v, g)| (v as f32 * g) as i16).collect()
     }
 }
@@ -445,6 +445,13 @@ pub(crate) mod tests {
         let back = w.s.mute(w.c.muted(), chunk(1000));
         assert!(back[0] == 0 && *back.last().unwrap() == 1000);
         assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(1000));
+    }
+
+    #[test]
+    fn a_microphone_that_starts_muted_lets_no_sound_through() {
+        let mut w = W::new();
+        w.c.set_muted(true);
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(0), "its first chunk faded out from full");
     }
 
     #[test]

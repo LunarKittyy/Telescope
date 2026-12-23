@@ -109,6 +109,8 @@ Several cameras in one picture answers `composes` for the stream it draws in and
 
 Hiding something in one stream has to show in every layout it is part of. A plugin that hides calls `Host::set_hiding`, which marks the streams at once (`StreamFrames::hiding_began`), before any of them has hidden its picture. From then on no camera is sent a picture from before the mark (`FrameSlot::owes_hiding`). The streams then hide their last picture one after another. A layout made meanwhile waits a moment for them, and one that still has a picture from before the mark is drawn by the processor with that picture blurred. A stream whose picture is still on the card hands out a dark one until the hidden one is made (`FrameSlot::withhold`). Each layout also carries how many times something had begun hiding when it was made (`Frame::set_layout_at`) and one from before the last time isn't sent to a camera. `app/tests/layouts_hide.rs` checks it with two running streams. In the app every slot sits in a `WakingSlot`, which has to pass each call on.
 
+A picture only counts as hidden if the steps it went through were handed over after the hiding was asked for. Until then the camera holds its last picture. A step that passes pictures to a thread of its own (Spout send) takes `FrameContext::leave` with each one and checks `Leave::ok` right before sending.
+
 A step that only passes the finished picture on, like Spout send, takes it in `CpuStep::finished` and reads its pixels on a thread of its own once a program wants them. All readers of one picture share one readback.
 
 ## Pausing while the camera isn't watched

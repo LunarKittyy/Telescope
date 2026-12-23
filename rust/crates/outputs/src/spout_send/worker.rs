@@ -37,11 +37,15 @@ pub enum State {
     Idle,
 }
 
+/// Whether a picture may still leave: false once something began hiding after it was made.
+pub type MayGo = Box<dyn Fn() -> bool + Send>;
+
 /// A picture to send.
 struct Offer {
     picture: PipelineFrame,
     /// Its cut-out goes out as alpha.
     transparent: bool,
+    may_go: MayGo,
 }
 
 struct Slot {
@@ -86,12 +90,12 @@ impl Worker {
     }
 
     /// Hands over a picture, in place of the one that hadn't been taken yet, with its cut-out as alpha when `transparent`. False when the thread has ended.
-    pub fn put(&self, picture: impl Into<PipelineFrame>, transparent: bool) -> bool {
+    pub fn put(&self, picture: impl Into<PipelineFrame>, transparent: bool, may_go: MayGo) -> bool {
         let mut latest = self.slot.latest.lock().unwrap_or_else(|e| e.into_inner());
         if !self.alive() {
             return false;
         }
-        *latest = Some((Offer { picture: picture.into(), transparent }, None));
+        *latest = Some((Offer { picture: picture.into(), transparent, may_go }, None));
         self.slot.ready.notify_all();
         true
     }
@@ -248,6 +252,10 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
         // The last look before the picture leaves
         if stopped(slot) {
             break;
+        }
+        // Hidden since it was made: the one that goes out next is the hidden one
+        if !(offer.may_go)() {
+            continue;
         }
         if let Some((_, _, sender)) = open.as_mut() {
             match sender.send_buffer(&mut bytes) {

@@ -159,7 +159,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
     let worker = Worker::spawn("Telescope test".into(), Arc::new(Mock(log.clone())), tell, Duration::from_secs(60), Duration::from_secs(60), true).unwrap();
     // Packing NV12 would report a format error, so Idle proves packing was skipped.
     let unsupported = Frame::new(2, 2, PixelFormat::Nv12, vec![0; 6]);
-    assert!(worker.put(unsupported.clone(), true));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert!(log.sent.lock().unwrap().is_empty());
     assert_eq!(log.opened.lock().unwrap().len(), 1);
@@ -167,22 +167,22 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
 
     log.no_reader.store(false, Ordering::SeqCst);
     let frame = Frame::new(2, 2, PixelFormat::Rgba, [10, 20, 30, 0].repeat(4));
-    assert!(worker.put(frame.clone(), true));
+    assert!(worker.put(frame.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
     assert_eq!(log.sent.lock().unwrap()[0], [30, 20, 10, 255].repeat(4));
 
     log.no_reader.store(true, Ordering::SeqCst);
-    assert!(worker.put(unsupported.clone(), true));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert_eq!(log.sent.lock().unwrap().len(), 1);
     assert_eq!(log.closed.load(Ordering::SeqCst), 0);
 
     log.no_reader.store(false, Ordering::SeqCst);
-    assert!(worker.put(frame, true));
+    assert!(worker.put(frame, true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
     assert_eq!(log.sent.lock().unwrap().len(), 2);
     assert_eq!(log.opened.lock().unwrap().len(), 1);
-    assert!(worker.put(unsupported, true));
+    assert!(worker.put(unsupported, true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Failed(Problem::Format));
 }
 
@@ -339,4 +339,22 @@ fn switching_the_plugin_off_stops_asking_for_every_cut_out() {
     p.shutdown(&mut host);
     assert_eq!(cut_out_events(&host).last(), Some(&("phone-a".to_string(), false)));
     assert!(p.told.is_empty());
+}
+
+#[test]
+fn a_phone_paired_again_goes_on_being_shared_under_the_same_name() {
+    let (mut p, mut host, log) = plugin();
+    p.set_config(&json!({"streams": {"phone-a": {"name": "Pixel", "transparent": true}, "phone-b": {"name": "Desk"}}})).unwrap();
+    p.on_plugins_ready(&mut host);
+    let mut tap = step(&mut p);
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-a".into()));
+    wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
+    host.calls.clear();
+    p.on_event(&mut host, &Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "phone-a", "new": "phone-new"}) });
+    assert_eq!(p.get_config(), json!({"streams": {"phone-b": {"name": "Desk"}, "phone-new": {"name": "Pixel", "transparent": true}}}));
+    assert_eq!(cut_out_events(&host)[1..], [("phone-new".to_string(), true), ("phone-a".to_string(), false)]);
+    assert!(host.calls.iter().any(|c| c == "schedule_save"));
+    let before = log.sent.lock().unwrap().len();
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-new".into()));
+    wait_for("a picture from the new pairing", || log.sent.lock().unwrap().len() > before);
 }

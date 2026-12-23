@@ -333,6 +333,9 @@ struct Ctx<'a> {
     view_epoch: u64,
     /// The pipeline epoch when the steps began on this frame (FrameContext::entry_epoch).
     entry_epoch: u64,
+    /// The stream's slot, and FrameSlot::hidings when the steps began on a frame that can show other streams (FrameContext::leave).
+    slot: &'a Arc<dyn FrameSlot>,
+    layout: Option<u64>,
     /// Whether this is the window's thread, which can't wait for the graphics card (FrameContext::hurried).
     hurried: bool,
     /// For a replay of the hiding: the hand-over count it was started under, which a newer hand-over moves on.
@@ -361,6 +364,9 @@ impl FrameContext for Ctx<'_> {
     }
     fn entry_epoch(&self) -> Option<u64> {
         Some(self.entry_epoch)
+    }
+    fn leave(&self) -> Option<telescope_core::media::Leave> {
+        Some(telescope_core::media::Leave { slot: self.slot.clone(), entered: self.entry_epoch, layout: self.layout })
     }
     fn person_mask(&self, frame: &Frame) -> Option<Arc<Vec<u8>>> {
         self.unless_stopped()?;
@@ -474,7 +480,9 @@ struct Shared {
     photo_until: Mutex<Option<Instant>>,
     /// The frame steps, and the newest packet number that made it out (one frame at a time, never an older one).
     publish: Mutex<(Box<dyn FramePipeline>, u64)>,
-    next_steps: Mutex<Option<(Vec<StagedStep>, u64)>>,
+    next_steps: Mutex<Option<(Vec<StagedStep>, u64, u64)>>,
+    /// The hiding (FrameSlot::hiding_epoch) the steps in the pipeline were handed over after: a frame that goes through them owes any later one.
+    hides_up_to: AtomicU64,
     /// Steps of single plugins to swap from the next frame on, the others left as they are: (owner, stage, steps).
     next_owner_steps: Mutex<Vec<(String, telescope_core::frame::FrameStage, Vec<telescope_core::frame::FrameStep>)>>,
     /// How many times the stream's view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
@@ -662,6 +670,7 @@ impl StreamWorker {
         let plain_steps = pipeline.plain_steps();
         let tap = media.packet_tap();
         let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch(&setup.source_id));
+        let hides_up_to = slot.hiding_epoch();
         let shared = Arc::new(Shared {
             label: setup.label, url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
             slot_number: setup.slot, source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
@@ -669,7 +678,7 @@ impl StreamWorker {
             fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
-            photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
+            photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
@@ -726,7 +735,7 @@ impl StreamWorker {
     pub fn set_steps(&self, steps: Vec<StagedStep>) {
         // Read here, where the steps were made: a turn of the view after this is one these steps don't have
         let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch(&self.shared.source_id));
-        *self.shared.next_steps.lock().unwrap() = Some((steps, epoch));
+        *self.shared.next_steps.lock().unwrap() = Some((steps, epoch, self.shared.slot.hiding_epoch()));
         self.shared.hide_cached();
     }
 
@@ -1112,6 +1121,13 @@ impl Shared {
         true
     }
 
+    /// The epoch a frame that goes through the steps now is made under: an older one while something began hiding that these steps don't know of yet, since they let the frame through clear.
+    fn entered(&self) -> u64 {
+        let epoch = self.slot.epoch();
+        let (asked, known) = (self.slot.hiding_epoch(), self.hides_up_to.load(Ordering::SeqCst));
+        if known < asked { known } else { epoch }
+    }
+
     /// Whether something hides now that didn't in the picture that is out.
     fn begins_hiding(&self, hiding: &Hiding) -> bool {
         self.hid_by.lock().unwrap().as_ref().is_some_and(|before| hiding.iter().any(|h| !before.contains(h)))
@@ -1142,11 +1158,16 @@ impl Shared {
 
     /// `hide_cached` for steps just handed over (`install`), or for the ones the pipeline has.
     fn hide_latest(self: &Arc<Self>, install: bool) {
+        // Read here, on the thread hidings are asked for on: the steps know of every one up to now
+        let asked = self.slot.hiding_epoch();
         // A replay of the last hand-over that still holds the pipeline is told at once (its wait on the card ends and what it makes is dropped), so this isn't kept waiting for it; the dark frame it stands in for is out meanwhile
         if install && self.next_steps.lock().unwrap().is_some() {
             self.handed.fetch_add(1, Ordering::SeqCst);
         }
         let mut publish = self.publish.lock().unwrap();
+        if !install {
+            self.hides_up_to.fetch_max(asked, Ordering::SeqCst);
+        }
         // Read under the lock frames are published under, so a newer frame can't be taken for the one that was there
         let Some((latest, _)) = self.slot.latest_picture() else { return };
         let handed_over = if install { self.next_steps.lock().unwrap().take() } else { None };
@@ -1157,7 +1178,8 @@ impl Shared {
             }
             self.handed.fetch_add(1, Ordering::SeqCst);
         }
-        let epoch = if let Some((steps, epoch)) = handed_over {
+        let epoch = if let Some((steps, epoch, hides_up_to)) = handed_over {
+            self.hides_up_to.fetch_max(hides_up_to, Ordering::SeqCst);
             self.steps_replaced.store(true, Ordering::SeqCst);
             self.view_epoch.store(epoch, Ordering::SeqCst);
             // what the history holds went out under the old steps: a plugin pairing frames must not get one that was clear before a Blur came on
@@ -1168,11 +1190,11 @@ impl Shared {
             self.view_epoch.load(Ordering::SeqCst)
         };
         let pipeline = publish.0.as_mut();
-        let mut entered = self.slot.epoch();
+        let mut entered = self.entered();
         // The frame that was out before a dark one took its place, while its hiding is still to be run for real
         let pending = self.replay.lock().unwrap().take();
         let cached = pending.clone().unwrap_or(latest);
-        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, hurried: true, superseded: None };
+        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, slot: &self.slot, layout: None, hurried: true, superseded: None };
         let hiding = pipeline.hiding(&ctx);
         let is_layout = cached.metadata().layout_at().is_some();
         // This is the window's thread, which can't wait for the graphics card, and a dark stand-in would flash on the camera. The whole picture in memory is hidden as it is; with only the copy scaled to the camera's size in memory (a stream the card scales), that copy is what the camera is showing, so it is hidden instead and the real run on the whole picture follows
@@ -1230,7 +1252,7 @@ impl Shared {
             // Only now that there is something to hide: a stream with nothing to hide keeps the history a plugin pairing frames reads, and a replay still running isn't cut short for nothing
             self.handed.fetch_add(1, Ordering::SeqCst);
             self.slot.forget_history();
-            entered = self.slot.epoch();
+            entered = self.entered();
         }
         {
             let mut published = self.published.lock().unwrap();
@@ -1297,8 +1319,8 @@ impl Shared {
             return;
         }
         let epoch = self.view_epoch.load(Ordering::SeqCst);
-        let entered = self.slot.epoch();
-        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, hurried: false, superseded: Some((&self.handed, handed)) };
+        let entered = self.entered();
+        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, slot: &self.slot, layout: None, hurried: false, superseded: Some((&self.handed, handed)) };
         let hiding = publish.0.hiding(&ctx);
         let hidden = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| publish.0.hide_again(landed, &ctx))).unwrap_or_else(|_| {
             log::error!("Hiding the frame on the camera failed");
@@ -1333,8 +1355,9 @@ impl Shared {
     fn prepare(&self, pipeline: &mut dyn FramePipeline, seq: u64, frame: Frame) -> Option<(telescope_core::media::PipelineFrame, u64, Option<u64>, Hiding)> {
         let next_steps = self.next_steps.lock().unwrap().take();
         let replaced = next_steps.is_some() | self.steps_replaced.swap(false, Ordering::SeqCst);
-        if let Some((steps, epoch)) = next_steps {
+        if let Some((steps, epoch, hides_up_to)) = next_steps {
             pipeline.set_steps(steps);
+            self.hides_up_to.fetch_max(hides_up_to, Ordering::SeqCst);
             self.installed.store(true, Ordering::SeqCst);
             self.view_epoch.store(epoch, Ordering::SeqCst);
             // what was published before went out under the old steps (hide_cached did this too when there was a frame to hide)
@@ -1371,7 +1394,7 @@ impl Shared {
         let mut phone_crop = None;
         if let Some(gate) = &self.gate {
             let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced);
-            if let Some(lens) = gate.take_expired() {
+            if let Some(lens) = gate.take_expired(&self.source_id) {
                 (self.events)(WorkerEvent::LensWaitOver(lens));
             }
             let checked = checked?;
@@ -1415,11 +1438,12 @@ impl Shared {
             feed.motion.as_ref().expect("a watch").feed(seen, &self.source_id, Some(&upright), now_s);
         }
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
-        let entered = self.slot.epoch();
-        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, hurried: false, superseded: None };
+        let entered = self.entered();
+        let mut ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, slot: &self.slot, layout: None, hurried: false, superseded: None };
         // Both read first: whatever begins to hide while the steps run is taken for not in this frame
         let hiding = pipeline.hiding(&ctx);
         let others = pipeline.shows_others(&self.source_id).then(|| self.slot.hidings());
+        ctx.layout = others;
         Some((pipeline.process_picture(frame, &ctx), entered, others, hiding))
     }
 
@@ -2143,9 +2167,12 @@ impl Shared {
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
+                // Read before the check, so a hiding that comes right after it is newer than this
+                let asked = self.slot.hiding_epoch();
                 if self.hidings_so_far() != hidings || self.owes_hiding() || src.outdated_layout(self.slot.hidings()) {
                     continue;
                 }
+                cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
                 let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
                 drop(published);
                 if let Err(e) = sent {
@@ -4042,6 +4069,50 @@ mod tests {
         assert!(cams.sent.lock().unwrap()[asked..].iter().all(|v| *v == 7));
     }
 
+    /// HidesWhenAsked, that also keeps the word each frame got on whether it may still leave later (FrameContext::leave).
+    struct KeepsLeave(HidesWhenAsked, Arc<Mutex<Vec<telescope_core::media::Leave>>>);
+
+    impl FramePipeline for KeepsLeave {
+        fn set_steps(&mut self, steps: Vec<StagedStep>) {
+            self.0.set_steps(steps);
+        }
+        fn process(&mut self, frame: Frame, ctx: &dyn FrameContext) -> Frame {
+            self.1.lock().unwrap().extend(ctx.leave());
+            self.0.process(frame, ctx)
+        }
+        fn hide_again(&mut self, frame: Frame, ctx: &dyn FrameContext) -> Option<Frame> {
+            self.0.hide_again(frame, ctx)
+        }
+        fn is_empty(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn frames_that_come_in_after_a_hiding_was_asked_for_wait_for_the_steps_that_hide_them() {
+        let (cams, leaves) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let steps = [Step::Frame(200), Step::Pause(Duration::from_millis(400))].into_iter().chain((201..206).flat_map(|v| [Step::Frame(v), Step::Pause(Duration::from_millis(30))])).chain([Step::Pause(Duration::from_secs(30))]).collect();
+        let (opener, _opens) = scripted(vec![Some(steps)]);
+        let media = WithPipeline(Box::new({
+            let leaves = leaves.clone();
+            move || Box::new(KeepsLeave(HidesWhenAsked(Arc::default()), leaves.clone()))
+        }));
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0) };
+        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
+        wait_for(|| cams.sent.lock().unwrap().contains(&200));
+        assert!(leaves.lock().unwrap()[0].ok(), "nothing hides yet");
+        w.shared.slot.hide_from(2);
+        assert!(!leaves.lock().unwrap()[0].ok(), "it was made before");
+        // The window is busy: the frames after it still go through the steps from before
+        wait_for(|| leaves.lock().unwrap().len() == 6);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(leaves.lock().unwrap().iter().all(|l| !l.ok()));
+        w.set_steps(privacy_step());
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+        w.stop();
+        assert!(cams.sent.lock().unwrap().iter().all(|v| [200, 7].contains(v)), "{:?}", cams.sent.lock().unwrap());
+    }
+
     #[test]
     fn layouts_are_called_outdated_once_for_a_hiding_that_was_asked_for() {
         for asked in [true, false] {
@@ -4146,7 +4217,7 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().contains(&200));
         lose_the_next(&fails);
         // set_steps in two halves: the frame gets in between putting the steps down and hiding the picture that is out
-        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
         wait_for(|| w.shared.next_steps.lock().unwrap().is_none());
         w.shared.hide_cached();
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
@@ -4196,7 +4267,7 @@ mod tests {
         // The camera loop has the frame it is about to send again when the hiding comes in, as it does during a long conversion
         *cams.fit_hook.lock().unwrap() = Some(Box::new(move || {
             counted.store(seen.sent.lock().unwrap().len(), Ordering::SeqCst);
-            *shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+            *shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
             shared.hide_cached();
         }));
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
@@ -4220,7 +4291,7 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().contains(&200));
         let before = w.shared.hidings.load(Ordering::SeqCst);
         // Handed over but not hidden on the cached frame: the next frame takes them
-        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
         wait_for(|| cams.sent.lock().unwrap().contains(&7));
         assert!(w.shared.hidings.load(Ordering::SeqCst) > before, "the queue of frames made under the old steps would still go out first");
         w.stop();
@@ -5367,7 +5438,8 @@ mod tests {
     fn no_mask_is_asked_for_once_the_stream_is_stopped() {
         let service = Arc::new(Epochs::default());
         let stop = AtomicBool::new(false);
-        let ctx = Ctx { stop: &stop, source_id: "cam".into(), vision: Some(service.clone()), view_epoch: 0, entry_epoch: 0, hurried: false, superseded: None };
+        let slot: Arc<dyn FrameSlot> = telescope_media_free_slot(Duration::ZERO);
+        let ctx = Ctx { stop: &stop, source_id: "cam".into(), vision: Some(service.clone()), view_epoch: 0, entry_epoch: 0, slot: &slot, layout: None, hurried: false, superseded: None };
         let frame = grey(4, 2, 100);
         let ask = || [ctx.person_mask(&frame), ctx.person_mask_at(&frame, 2, 1), ctx.person_mask_hq(&frame), ctx.person_mask_hq_at(&frame, 2, 1)];
         assert!(ask().iter().all(Option::is_some), "a running stream is answered");
@@ -6446,7 +6518,7 @@ mod tests {
         gate.watched(false);
         std::thread::sleep(Duration::from_millis(100));
         let held = made.load(Ordering::SeqCst);
-        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
         w.shared.hide_cached();
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
         let from = cams.sent.lock().unwrap().len();

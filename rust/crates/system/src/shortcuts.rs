@@ -1272,6 +1272,7 @@ impl Plugin for ShortcutsPlugin {
             match name.as_str() {
                 telescope_core::event::PRESET_RENAMED => self.follow_rename(host, ("presets.apply", "name"), data),
                 telescope_core::event::LAYOUT_RENAMED => self.follow_rename(host, ("composite.layout", "option"), data),
+                telescope_core::event::SOURCE_MOVED => self.follow_rename(host, ("phone.pick", "option"), data),
                 _ => {}
             }
             return;
@@ -1580,6 +1581,20 @@ mod tests {
         let params: Vec<_> = plugin.bindings().iter().map(|b| (b.params.get("option").cloned(), b.params.get("name").cloned())).collect();
         assert_eq!(params, [(Some(json!("Studio")), None), (Some(json!("Night")), None), (None, Some(json!("Desk")))]);
         assert_eq!(seen.lock().unwrap().applied.last().unwrap()[0].description, "Picture layout: Studio");
+    }
+
+    #[test]
+    fn a_shortcut_that_picks_a_phone_follows_it_when_it_is_paired_again() {
+        let pick = |id: &str| json!({"op": "set", "option": id});
+        let (mut plugin, mut host, _) = make(json!([
+            b("a", "F5", "phone.pick", pick("id-old"), true),
+            b("b", "F6", "phone.pick", pick("other"), false),
+            b("c", "F7", "composite.layout", pick("id-old"), false),
+        ]), false, true);
+        let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "id-old", "new": "id-new"}) };
+        plugin.on_event(&mut host, &moved);
+        let picks: Vec<_> = plugin.bindings().iter().map(|b| b.params["option"].clone()).collect();
+        assert_eq!(picks, ["id-new", "other", "id-old"], "only a key that picks a phone means one");
     }
 
     #[test]
