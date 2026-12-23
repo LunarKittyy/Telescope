@@ -20,6 +20,7 @@ class StillJobs(
         const val KEEP_MS = 30 * 24 * 60 * 60_000L  // files a computer never came back for go after this
         const val EMPTY_MS = 10 * 60_000L  // how long a request without files says how it ended
         const val WRITE_MS = 10_000L       // and how long a picture of an ended request gets to be written
+        private const val MAX_CANCELLED = 64
         const val SPARE_BYTES = 100_000_000L  // left free on the phone whatever a photo takes
         private val ID = Regex("[0-9a-f]{16}")
         private val KEPT = Regex("""IMG_.*_([0-9a-f]{16})\.[a-z]+""")
@@ -31,7 +32,7 @@ class StillJobs(
         }
     }
 
-    enum class Start { OK, KNOWN, BUSY, FULL }
+    enum class Start { OK, KNOWN, BUSY, FULL, CANCELLED }
 
     private class Job(val id: String, val owner: String, val shots: Int, val startedAtWall: Long, var shootAt: Long, val deadline: Long) {
         var state = "waiting"
@@ -50,6 +51,8 @@ class StillJobs(
 
     private val jobs = LinkedHashMap<String, Job>()
     private val random = SecureRandom()
+    // Requests forgotten before they got here: one that was slow on its way isn't taken after all
+    private val cancelled = LinkedHashSet<String>()
 
     // Finished files a computer hasn't fetched outlive the app; what was still being written is no picture
     init {
@@ -57,6 +60,7 @@ class StillJobs(
         for (owner in dir.listFiles().orEmpty()) {
             val files = owner.listFiles().orEmpty().sortedBy { it.name }
             files.filter { it.name.endsWith(".part") }.forEach { it.delete() }
+            if (files.isEmpty()) owner.delete()
             files.mapNotNull { f -> KEPT.matchEntire(f.name)?.let { it.groupValues[1] to f } }.groupBy({ it.first }, { it.second }).forEach { (id, kept) ->
                 jobs[id] = Job(id, owner.name, kept.size, kept.first().lastModified(), 0L, 0L).apply {
                     state = "done"
@@ -66,6 +70,7 @@ class StillJobs(
                 }
             }
         }
+        sweep()
     }
 
     private fun changed(job: Job) {
@@ -73,26 +78,29 @@ class StillJobs(
         (this as Object).notifyAll()
     }
 
-    // Waits up to waitMs while the answer is still null, letting everything else go on; allowed says whether anyone still wants it
+    // Waits up to waitMs while the answer is still null, letting everything else go on; allowed says whether anyone still wants it.
+    // It's asked without the lock, since it takes the pairings' one, whose holder may be waiting for this one to forget a computer's photos
     private fun <T> await(waitMs: Long, allowed: () -> Boolean, answer: () -> T?): T? {
         val until = System.nanoTime() + waitMs * 1_000_000L
-        while (true) {
+        while (allowed()) synchronized(this) {
             answer()?.let { return it }
             val left = (until - System.nanoTime()) / 1_000_000L
-            if (left <= 0L || !allowed()) return null
+            if (left <= 0L) return null
             (this as Object).wait(minOf(left, 250L))
         }
+        return null
     }
 
     fun newId(): String = ByteArray(8).also(random::nextBytes).joinToString("") { "%02x".format(it) }
 
     // A new request under the id the computer picked (or newId): BUSY while another one is still shooting, FULL when its files (about
-    // bytes) don't fit on the phone, KNOWN when it was already asked for. limitMs after its timer it fails however the camera is doing (0 = never).
+    // bytes) don't fit on the phone, KNOWN when it was already asked for, CANCELLED when it was forgotten before it came. limitMs after its timer it fails however the camera is doing (0 = never).
     @Synchronized
     fun start(id: String, owner: String, shots: Int, timerMs: Long, limitMs: Long = 0L, bytes: Long = 0L): Start {
         require(ID.matches(id)) { "not a photo id" }
         expireOverdue()
-        if (id in jobs) return Start.KNOWN
+        if (id in cancelled) return Start.CANCELLED
+        jobs[id]?.let { return if (it.owner == owner) Start.KNOWN else Start.CANCELLED }
         if (jobs.values.any { it.endedAt == 0L }) return Start.BUSY
         sweep()
         dir.mkdirs()
@@ -190,21 +198,25 @@ class StillJobs(
     }
 
     // rev: the one the computer has, to wait up to waitMs for a newer one
-    @Synchronized
-    fun status(id: String, rev: Int? = null, waitMs: Long = 0L, allowed: () -> Boolean = { true }): StillStatus? {
+    fun status(id: String, owner: String, rev: Int? = null, waitMs: Long = 0L, allowed: () -> Boolean = { true }): StillStatus? {
         if (rev != null) await(waitMs, allowed) {
             expireOverdue()
-            jobs[id].let { it == null || it.rev != rev }.takeIf { it }
+            of(id, owner).let { it == null || it.rev != rev }.takeIf { it }
         }
-        expireOverdue()
-        return jobs[id]?.let(::statusOf)
+        return synchronized(this) {
+            expireOverdue()
+            of(id, owner)?.let(::statusOf)
+        }
     }
 
-    // What a computer hasn't fetched yet and what's still being taken for it, oldest first
+    // A computer's own request, null for one that isn't there or another computer's
+    private fun of(id: String, owner: String): Job? = jobs[id]?.takeIf { it.owner == owner }
+
+    // What a computer hasn't fetched yet and what's still being taken or written for it, oldest first
     @Synchronized
     fun waiting(owner: String): List<StillStatus> {
         sweep()
-        return jobs.values.filter { it.owner == owner && (it.endedAt == 0L || it.files.isNotEmpty()) }.map(::statusOf)
+        return jobs.values.filter { it.owner == owner && (it.endedAt == 0L || it.files.isNotEmpty() || it.writing.isNotEmpty()) }.map(::statusOf)
     }
 
     private fun statusOf(job: Job): StillStatus {
@@ -219,18 +231,35 @@ class StillJobs(
     }
 
     // The n-th file (from 0) of a request, waiting up to waitMs for one that's still to come
-    @Synchronized
-    fun file(id: String, n: Int, waitMs: Long = 0L, allowed: () -> Boolean = { true }): File? {
-        await(waitMs, allowed) { jobs[id].let { it == null || n < it.files.size || it.endedAt != 0L }.takeIf { it } }
-        return jobs[id]?.files?.getOrNull(n)?.takeIf { it.isFile }
+    fun file(id: String, owner: String, n: Int, waitMs: Long = 0L, allowed: () -> Boolean = { true }): File? {
+        await(waitMs, allowed) { of(id, owner).let { it == null || n < it.files.size || it.endedAt != 0L }.takeIf { it } }
+        return synchronized(this) { of(id, owner)?.files?.getOrNull(n)?.takeIf { it.isFile } }
     }
 
     // The computer is done with the request: its files go. One still shooting is cancelled the same way, so its unwritten and late files
     // are refused and deleted too; true then, so the caller stops the camera taking the rest
     @Synchronized
-    fun forget(id: String): Boolean {
-        val job = jobs.remove(id) ?: return false
+    fun forget(id: String, owner: String): Boolean {
+        if (id !in jobs && isId(id)) {
+            cancelled += id
+            if (cancelled.size > MAX_CANCELLED) cancelled.remove(cancelled.first())
+        }
+        return drop(of(id, owner) ?: return false)
+    }
+
+    // A computer isn't paired any more: everything kept for it goes. The request that was still shooting, for the caller to stop
+    @Synchronized
+    fun forgetOwner(owner: String): String? {
+        val shooting = jobs.values.filter { it.owner == owner }.filter(::drop).firstOrNull()?.id
+        File(dir, owner).deleteRecursively()
+        return shooting
+    }
+
+    // Takes a request and its files away; whether it was still shooting
+    private fun drop(job: Job): Boolean {
+        jobs.remove(job.id)
         job.files.forEach { it.delete() }
+        if (job.writing.isEmpty()) File(dir, job.owner).delete()  // only goes when it's empty
         changed(job)
         return job.endedAt == 0L
     }
@@ -239,8 +268,9 @@ class StillJobs(
     fun publicName(file: File): String = file.name.replace(Regex("_[0-9a-f]{16}(\\.[a-z]+)$"), "$1")
 
     // Ended requests that left nothing go after EMPTY_MS, and files nobody came for after KEEP_MS
-    private fun sweep() {
+    @Synchronized
+    fun sweep() {
         val old = jobs.values.filter { it.endedAt != 0L && (if (it.files.isEmpty()) clock() - it.endedAt > EMPTY_MS else wall() - it.startedAtWall > KEEP_MS) }
-        old.forEach { job -> job.files.forEach { it.delete() }; jobs.remove(job.id) }
+        old.forEach(::drop)
     }
 }

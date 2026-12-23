@@ -136,10 +136,12 @@ object PairedComputers {
 
     @Synchronized
     private fun update(context: Context, change: (PairedComputerList) -> PairedComputerList) {
-        val next = change(list(context))
-        if (next.computers == list(context).computers) return
+        val before = list(context)
+        val next = change(before)
+        if (next.computers == before.computers) return
         prefs(context).edit().putString(KEY_COMPUTERS, next.encode()).apply()
         cache = next
+        KeptPhotos.removed(context, before, next)
         listeners.toList().forEach { it() }
     }
 

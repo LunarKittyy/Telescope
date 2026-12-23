@@ -971,9 +971,9 @@ class MjpegServerTest {
         val posted = AtomicReference<Map<String, String>>()
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
             handleStill = { params, _ -> posted.set(params); """{"ok":true,"id":"abc"}""" },
-            stillStatus = { id, rev, _ -> if (id == "abc" && rev == null) """{"id":"abc","state":"done"}""" else null },
+            stillStatus = { id, _, rev, _ -> if (id == "abc" && rev == null) """{"id":"abc","state":"done"}""" else null },
             stillsWaiting = { token -> """{"photos":["$token"]}""" },
-            stillFile = { id, n, wait, _ -> if (id == "abc" && n == 0 && !wait) file to "IMG_1.dng" else null })
+            stillFile = { id, _, n, wait, _ -> if (id == "abc" && n == 0 && !wait) file to "IMG_1.dng" else null })
         server.start()
         try {
             val port = actualPort(server)
@@ -1012,7 +1012,7 @@ class MjpegServerTest {
     fun `a download nobody reads any more is cut off and frees its slot`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            stillFile = { _, _, _, _ -> file to "IMG_1.dng" }, fileTimeoutMs = 400)
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" }, fileTimeoutMs = 400)
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
@@ -1024,6 +1024,36 @@ class MjpegServerTest {
         } finally {
             server.stop()
             file.delete()
+        }
+    }
+
+    @Test
+    fun `however many photos come over, another computer still gets the video`() {
+        val done = java.util.concurrent.CountDownLatch(1)
+        val waiting = java.util.concurrent.atomic.AtomicInteger()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
+            stillFile = { _, _, _, _, _ -> waiting.incrementAndGet(); done.await(); null })
+        server.start()
+        val port = actualPort(server)
+        val open = mutableListOf<Socket>()
+        fun ask(path: String) = Socket("127.0.0.1", port).also {
+            open += it
+            it.soTimeout = 5_000
+            it.getOutputStream().write("GET $path HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n".toByteArray())
+        }
+        try {
+            // More than every stream slot there is, all waiting for a picture that isn't taken yet
+            repeat(20) { ask("/v1/still/file?id=a&n=$it&wait=1") }
+            val until = System.nanoTime() + 5_000_000_000L
+            while (waiting.get() < 8 && System.nanoTime() < until) Thread.sleep(5)
+            for (path in listOf("/v1/video", "/v1/video.h264")) {
+                val first = ask(path).getInputStream().bufferedReader().readLine()
+                assertTrue(first.contains(" 200 "), "$path: $first")
+            }
+        } finally {
+            done.countDown()
+            open.forEach { it.close() }
+            server.stop()
         }
     }
 
@@ -1043,7 +1073,7 @@ class MjpegServerTest {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val tokens = java.util.concurrent.atomic.AtomicReference(listOf("t"))
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { tokens.get() },
-            stillFile = { _, _, _, _ -> file to "IMG_1.dng" })
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" })
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
@@ -1063,7 +1093,7 @@ class MjpegServerTest {
     fun `stopping the server cuts off a download in flight`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            stillFile = { _, _, _, _ -> file to "IMG_1.dng" })
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" })
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->

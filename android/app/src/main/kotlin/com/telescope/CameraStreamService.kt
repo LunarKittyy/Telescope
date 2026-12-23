@@ -263,12 +263,6 @@ class CameraStreamService : Service() {
     companion object {
         private const val STILL_WAIT_MS = 2_000L       // how long a photo's status waits for news
         private const val STILL_FILE_WAIT_MS = 5_000L  // and a file that's still to come
-        private var stillJobsMade: StillJobs? = null
-
-        // One for the whole app: a stopped stream may still be writing a photo when the next one starts
-        @Synchronized
-        private fun stillJobs(context: Context): StillJobs =
-            stillJobsMade ?: StillJobs(java.io.File(context.applicationContext.noBackupFilesDir, "stills")).also { stillJobsMade = it }
 
         const val EXTRA_CAMERA_ID  = "camera_id"
         const val EXTRA_LOGICAL_ID = "logical_id"
@@ -570,7 +564,7 @@ class CameraStreamService : Service() {
     // The camera thread's state callbacks only count while their controller is the one running
     private val controllerGate = RunGate<CameraSessionController>()
     @Volatile private var stills: StillCapture? = null
-    private val stillJobs by lazy { stillJobs(this) }
+    private val stillJobs by lazy { KeptPhotos.jobs(this) }
     // What each lens can do for photos, read once in the background when the stream starts (StillCatalog)
     private val stillCaps = java.util.concurrent.ConcurrentHashMap<String, StillCaps>()
     private val stillCapsRead = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()  // lenses read, photos or not
@@ -814,6 +808,8 @@ class CameraStreamService : Service() {
         super.onCreate()
         RecentRuns.recordCrashes(this)
         instance = this
+        KeptPhotos.tidy(this)
+        KeptPhotos.onCancelled = { id -> stills?.cancel(id) }
         createNotificationChannel()
     }
 
@@ -999,7 +995,10 @@ class CameraStreamService : Service() {
             RecentRuns.save(this, "Stream ended: ${timeText(System.currentTimeMillis())}\n" + buildRunReport())
         }
         releaseOwnership()
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            KeptPhotos.onCancelled = null
+        }
         super.onDestroy()
     }
 
@@ -1053,9 +1052,9 @@ class CameraStreamService : Service() {
                 }
             } },
             handleStill    = ::handleStill,
-            stillStatus    = { id, rev, allowed -> stillJobs.status(id, rev, STILL_WAIT_MS, allowed)?.let { Json.encodeToString(StillStatus.serializer(), it) } },
-            stillsWaiting  = { token -> Json.encodeToString(StillsWaiting.serializer(), StillsWaiting(stillJobs.waiting(stillOwner(token)))) },
-            stillFile      = { id, n, wait, allowed -> stillJobs.file(id, n, if (wait) STILL_FILE_WAIT_MS else 0L, allowed)?.let { it to stillJobs.publicName(it) } },
+            stillStatus    = { id, token, rev, allowed -> KeptPhotos.owner(this, token)?.let { stillJobs.status(id, it, rev, STILL_WAIT_MS, allowed) }?.let { Json.encodeToString(StillStatus.serializer(), it) } },
+            stillsWaiting  = { token -> Json.encodeToString(StillsWaiting.serializer(), StillsWaiting(KeptPhotos.owner(this, token)?.let(stillJobs::waiting).orEmpty())) },
+            stillFile      = { id, token, n, wait, allowed -> KeptPhotos.owner(this, token)?.let { stillJobs.file(id, it, n, if (wait) STILL_FILE_WAIT_MS else 0L, allowed) }?.let { it to stillJobs.publicName(it) } },
             handleChanges  = ::handleChangesRequest,
             onAuthenticated = ::recordAuthenticatedContact,
         )
@@ -1420,18 +1419,15 @@ class CameraStreamService : Service() {
         }
     }
 
-    // The folder name a computer's photos wait under: its pairing's id, kept to plain characters
-    private fun stillOwner(token: String?): String =
-        PairedComputers.list(this).matchToken(token)?.id?.filter { it.isLetterOrDigit() || it == '-' }?.take(64)?.ifEmpty { null } ?: "unknown"
-
     // POST /v1/still: {"action": "take", ...StillOptions} starts a photo, {"action": "forget", "id"} deletes its files and cancels it if it is still shooting
     private fun handleStill(params: Map<String, String>, token: String?): String {
         fun answer(started: StillStarted) = Json.encodeToString(StillStarted.serializer(), started)
         fun refuse(code: String, text: String) = answer(StillStarted(ok = false, error = text, code = code))
+        val owner = KeptPhotos.owner(this, token) ?: return refuse("camera_off", "This computer isn't paired any more")
         when (params["action"] ?: "take") {
             "forget" -> {
                 // One still shooting is cancelled: the camera stops taking the rest and what it already wrote is deleted
-                params["id"]?.let { id -> if (stillJobs.forget(id)) stills?.cancel(id) }
+                params["id"]?.let { id -> if (stillJobs.forget(id, owner)) stills?.cancel(id) }
                 return answer(StillStarted(ok = true))
             }
             "take" -> {}
@@ -1448,11 +1444,17 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Ok -> parsed.request
         }
         val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
-        when (stillJobs.start(id, stillOwner(token), request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
             StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
             StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
+            StillJobs.Start.CANCELLED -> return refuse("interrupted", "The computer cancelled the photo")
             StillJobs.Start.KNOWN -> return answer(StillStarted(ok = true, id = id))
             StillJobs.Start.OK -> {}
+        }
+        // Removed while this came in: its photos are gone already, and this one mustn't stay behind
+        if (KeptPhotos.owner(this, token) == null) {
+            stillJobs.forgetOwner(owner)
+            return refuse("camera_off", "This computer isn't paired any more")
         }
         capture.start(id, request, caps, cam.id)
         return answer(StillStarted(ok = true, id = id))

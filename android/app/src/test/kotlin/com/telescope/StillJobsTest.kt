@@ -35,11 +35,11 @@ class StillJobsTest {
         val shooting = jobs.start(1, 0, limitMs = 60_000)!!
         wall += 3_600_000  // network time moved the clock an hour on
         assertEquals(shooting, jobs.active())
-        assertEquals("waiting", jobs.status(shooting)!!.state)
+        assertEquals("waiting", jobs.status(shooting, "pc")!!.state)
         writeFile(jobs, shooting, "jpg", 4)
         jobs.finish(shooting)
         wall += 3_600_000
-        assertEquals(1, jobs.status(shooting)!!.files.size)
+        assertEquals(1, jobs.status(shooting, "pc")!!.files.size)
     }
 
     @Test
@@ -61,8 +61,8 @@ class StillJobsTest {
         jobs.fileDone(id, tele, 3.7f)
         val main = jobs.newFile(id, "jpg")!!.also { it.writeBytes(byteArrayOf(3, 4)) }
         jobs.fileDone(id, main, 1f)
-        assertEquals(listOf(null, 3.7f, 1f), jobs.status(id)!!.files.map { it.lens_ratio })
-        assertEquals(listOf(10L, 2L, 2L), jobs.status(id)!!.files.map { it.size })
+        assertEquals(listOf(null, 3.7f, 1f), jobs.status(id, "pc")!!.files.map { it.lens_ratio })
+        assertEquals(listOf(10L, 2L, 2L), jobs.status(id, "pc")!!.files.map { it.size })
     }
 
     @Test
@@ -91,13 +91,13 @@ class StillJobsTest {
         val jobs = jobs()
         val id = jobs.start(2, 5_000)!!
         now += 2_000
-        assertEquals("waiting", jobs.status(id)!!.state)
-        assertEquals(3_000L, jobs.status(id)!!.countdown_ms)
+        assertEquals("waiting", jobs.status(id, "pc")!!.state)
+        assertEquals(3_000L, jobs.status(id, "pc")!!.countdown_ms)
 
         jobs.capturing(id, paused = true)
         jobs.shotTaken(id)
         writeFile(jobs, id, "dng", 10)
-        val status = jobs.status(id)!!
+        val status = jobs.status(id, "pc")!!
         assertEquals("capturing", status.state)
         assertTrue(status.paused)
         assertEquals(1, status.taken)
@@ -106,7 +106,7 @@ class StillJobsTest {
 
         writeFile(jobs, id, "jpg", 20)
         jobs.finish(id)
-        val done = jobs.status(id)!!
+        val done = jobs.status(id, "pc")!!
         assertEquals("done", done.state)
         assertFalse(done.paused)
         assertEquals(2, done.files.size)
@@ -118,12 +118,12 @@ class StillJobsTest {
         val id = jobs.start(2, 0)!!
         writeFile(jobs, id, "jpg", 1)
         writeFile(jobs, id, "dng", 1)
-        val names = jobs.status(id)!!.files.map { it.name }
+        val names = jobs.status(id, "pc")!!.files.map { it.name }
         assertEquals(2, names.size)
         assertTrue(names[0].matches(Regex("IMG_\\d{8}_\\d{6}_01\\.jpg")), names[0])
         assertTrue(names[1].endsWith("_02.dng"), names[1])
-        assertEquals(names[0], jobs.publicName(jobs.file(id, 0)!!))
-        assertNull(jobs.file(id, 2))
+        assertEquals(names[0], jobs.publicName(jobs.file(id, "pc", 0)!!))
+        assertNull(jobs.file(id, "pc", 2))
     }
 
     @Test
@@ -132,8 +132,8 @@ class StillJobsTest {
         val id = jobs.start(1, 0)!!
         val part = jobs.newFile(id, "jpg")!!
         part.writeBytes(ByteArray(5))
-        assertTrue(jobs.status(id)!!.files.isEmpty())
-        assertNull(jobs.file(id, 0))
+        assertTrue(jobs.status(id, "pc")!!.files.isEmpty())
+        assertNull(jobs.file(id, "pc", 0))
     }
 
     @Test
@@ -143,9 +143,9 @@ class StillJobsTest {
         val part = jobs.newFile(id, "jpg")!!
         part.writeBytes(ByteArray(5))
         jobs.fail(id, "interrupted", "The camera was busy with something else")
-        assertEquals("capturing", jobs.status(id)!!.state)
+        assertEquals("capturing", jobs.status(id, "pc")!!.state)
         jobs.fileDone(id, part)
-        val status = jobs.status(id)!!
+        val status = jobs.status(id, "pc")!!
         assertEquals("failed", status.state)
         assertEquals("interrupted", status.code)
         assertEquals(1, status.files.size)
@@ -160,13 +160,13 @@ class StillJobsTest {
         val part = jobs.newFile(lost, "jpg")!!.also { it.writeBytes(ByteArray(5)) }
         jobs.fail(lost, "failed", "The phone couldn't save the photo")
         jobs.fileLost(lost, part)
-        assertEquals("failed", jobs.status(lost)!!.state)
+        assertEquals("failed", jobs.status(lost, "pc")!!.state)
         assertFalse(part.exists())
         val stuck = jobs.start(1, 0)!!
         jobs.newFile(stuck, "jpg")
         jobs.fail(stuck, "timeout", "The phone took too long")
         now += StillJobs.WRITE_MS
-        assertEquals("failed", jobs.status(stuck)!!.state)
+        assertEquals("failed", jobs.status(stuck, "pc")!!.state)
     }
 
     @Test
@@ -188,9 +188,9 @@ class StillJobsTest {
         assertFalse(half.exists(), "what was still being written is no picture")
         assertEquals(ids.toSet(), next.waiting("pc").map { it.id }.toSet())
         assertEquals(listOf(other), next.waiting("laptop").map { it.id }, "each computer gets its own")
-        assertEquals(8L, next.file(ids[7], 0)!!.length())
+        assertEquals(8L, next.file(ids[7], "pc", 0)!!.length())
         assertTrue(next.waiting("pc").all { it.state == "done" && it.files.single().name.matches(Regex("IMG_\\d{8}_\\d{6}_01\\.jpg")) })
-        next.forget(ids[0])
+        next.forget(ids[0], "pc")
         assertEquals(7, jobs().waiting("pc").size)
     }
 
@@ -201,10 +201,10 @@ class StillJobsTest {
         val empty = jobs.start(1, 0)!!.also { jobs.fail(it, "failed", "") }
         now += StillJobs.EMPTY_MS + 1
         assertEquals(listOf(kept), jobs.waiting("pc").map { it.id })
-        assertNull(jobs.status(empty))
+        assertNull(jobs.status(empty, "pc"))
         now += StillJobs.KEEP_MS
         assertTrue(jobs.waiting("pc").isEmpty())
-        assertNull(jobs.status(kept))
+        assertNull(jobs.status(kept, "pc"))
     }
 
     @Test
@@ -229,11 +229,11 @@ class StillJobsTest {
     fun `a computer waiting for news hears of a picture as it's written`() {
         val jobs = jobs()
         val id = jobs.start(1, 0)!!
-        val rev = jobs.status(id)!!.rev
+        val rev = jobs.status(id, "pc")!!.rev
         val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
         try {
-            val status = pool.submit<StillStatus?> { jobs.status(id, rev, 20_000) }
-            val file = pool.submit<File?> { jobs.file(id, 0, 20_000) }
+            val status = pool.submit<StillStatus?> { jobs.status(id, "pc", rev, 20_000) }
+            val file = pool.submit<File?> { jobs.file(id, "pc", 0, 20_000) }
             Thread.sleep(50)
             assertFalse(status.isDone || file.isDone)
             writeFile(jobs, id, "jpg", 7)
@@ -241,8 +241,8 @@ class StillJobsTest {
             assertEquals(7L, file.get(5, java.util.concurrent.TimeUnit.SECONDS)!!.length())
             // An older revision is answered at once, and a photo that's over has no more files to wait for
             jobs.finish(id)
-            assertEquals("done", jobs.status(id, rev, 20_000)!!.state)
-            assertNull(jobs.file(id, 1, 20_000))
+            assertEquals("done", jobs.status(id, "pc", rev, 20_000)!!.state)
+            assertNull(jobs.file(id, "pc", 1, 20_000))
         } finally {
             pool.shutdownNow()
         }
@@ -252,8 +252,8 @@ class StillJobsTest {
     fun `nobody waits on for a computer that went away`() {
         val jobs = jobs()
         val id = jobs.start(1, 0)!!
-        assertNull(jobs.file(id, 0, 20_000) { false })
-        assertNotNull(jobs.status(id, jobs.status(id)!!.rev, 20_000) { false })
+        assertNull(jobs.file(id, "pc", 0, 20_000) { false })
+        assertNotNull(jobs.status(id, "pc", jobs.status(id, "pc")!!.rev, 20_000) { false })
     }
 
     @Test
@@ -262,10 +262,10 @@ class StillJobsTest {
         val id = jobs.start(1, 0)!!
         val file = writeFile(jobs, id, "jpg", 3)
         jobs.finish(id)
-        assertFalse(jobs.forget(id), "it was over: nothing to cancel")
+        assertFalse(jobs.forget(id, "pc"), "it was over: nothing to cancel")
         assertFalse(file.exists())
-        assertNull(jobs.status(id))
-        assertFalse(jobs.forget(id), "an id that's gone is fine")
+        assertNull(jobs.status(id, "pc"))
+        assertFalse(jobs.forget(id, "pc"), "an id that's gone is fine")
     }
 
     @Test
@@ -275,9 +275,9 @@ class StillJobsTest {
         val first = writeFile(jobs, id, "jpg", 3)
         val writing = jobs.newFile(id, "jpg")!!
         writing.writeBytes(ByteArray(2))
-        assertTrue(jobs.forget(id), "it was still shooting")
+        assertTrue(jobs.forget(id, "pc"), "it was still shooting")
         assertFalse(first.exists())
-        assertNull(jobs.status(id))
+        assertNull(jobs.status(id, "pc"))
         assertNull(jobs.active())
         // A file being written when the computer forgot it never becomes one
         jobs.fileDone(id, writing)
@@ -287,7 +287,7 @@ class StillJobsTest {
         assertNull(jobs.newFile(id, "jpg"))
         jobs.shotTaken(id)
         jobs.finish(id)
-        assertNull(jobs.status(id))
+        assertNull(jobs.status(id, "pc"))
         assertTrue(dir.walk().none { it.isFile })
         // The phone is free for the next photo
         assertNotNull(jobs.start(1, 0))
@@ -300,9 +300,9 @@ class StillJobsTest {
         jobs.capturing(id, paused = true)
         now += 22_999
         assertNull(jobs.expireOverdue())
-        assertEquals("capturing", jobs.status(id)!!.state)
+        assertEquals("capturing", jobs.status(id, "pc")!!.state)
         now += 1
-        val status = jobs.status(id)!!
+        val status = jobs.status(id, "pc")!!
         assertEquals("failed", status.state)
         assertEquals("timeout", status.code)
         assertFalse(status.paused)
@@ -326,10 +326,79 @@ class StillJobsTest {
         val done = jobs.start(1, 0, 1_000)!!
         jobs.finish(done)
         now += 5_000
-        assertEquals("done", jobs.status(done)!!.state)
+        assertEquals("done", jobs.status(done, "pc")!!.state)
         val open = jobs.start(1, 0)!!
         now += 60 * 60_000L
         assertNull(jobs.expireOverdue())
         assertEquals(open, jobs.active())
+    }
+
+    @Test
+    fun `a removed computer's photos go, and nobody else's`() {
+        val jobs = jobs()
+        fun paired(id: String) = PairedComputer(id, id, "token of $id", 0)
+        val both = PairedComputerList(listOf(paired("a"), paired("b")))
+        val taken = both.computers.map { computer ->
+            jobs.start(1, 0, owner = KeptPhotos.owner(computer.id))!!.also { writeFile(jobs, it, "jpg", 4); jobs.finish(it) }
+        }
+        val shooting = jobs.start(3, 0, owner = KeptPhotos.owner("a"))!!
+        val late = jobs.newFile(shooting, "jpg")!!.also { it.writeBytes(ByteArray(4)) }
+        val stopped = mutableListOf<String>()
+        KeptPhotos.onCancelled = { stopped += it }
+        try {
+            // Paired again under a new token it's still the same computer
+            KeptPhotos.forget(jobs, both, both.withAdded(paired("a").copy(token = "new")))
+            assertEquals(2, jobs.waiting(KeptPhotos.owner("a")).size)
+            KeptPhotos.forget(jobs, both, both.without("a"))
+        } finally { KeptPhotos.onCancelled = null }
+        jobs.fileDone(shooting, late)
+        assertEquals(listOf(shooting), stopped)
+        assertEquals(emptyList<String>(), jobs.waiting(KeptPhotos.owner("a")).map { it.id })
+        assertEquals(listOf(taken[1]), jobs.waiting(KeptPhotos.owner("b")).map { it.id })
+        assertEquals(listOf(KeptPhotos.owner("b")), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `photos nobody came for are gone from a phone that only starts the app`() {
+        val id = jobs().let { jobs -> jobs.start(1, 0)!!.also { writeFile(jobs, it, "jpg", 4); jobs.finish(it) } }
+        val file = dir.walk().first { it.isFile }.apply { setLastModified(now) }
+        assertEquals(listOf(id), jobs().waiting("pc").map { it.id })
+        now += StillJobs.KEEP_MS + 1
+        jobs()
+        assertFalse(file.exists() || File(dir, "pc").exists())
+    }
+
+    @Test
+    fun `a computer only gets to its own photos`() {
+        val jobs = jobs()
+        val id = jobs.start(1, 0)!!
+        writeFile(jobs, id, "jpg", 4)
+        jobs.finish(id)
+        assertNull(jobs.status(id, "other"))
+        assertNull(jobs.file(id, "other", 0))
+        assertFalse(jobs.forget(id, "other"))
+        assertEquals(StillJobs.Start.CANCELLED, jobs.start(id, "other", 1, 0))
+        assertNotNull(jobs.file(id, "pc", 0))
+        assertTrue(KeptPhotos.owner("a.b") != KeptPhotos.owner("ab"))
+    }
+
+    @Test
+    fun `a photo cancelled before it was asked for isn't taken`() {
+        val jobs = jobs()
+        val id = jobs.newId()
+        jobs.forget(id, "pc")
+        assertEquals(StillJobs.Start.CANCELLED, jobs.start(id, "pc", 1, 0))
+    }
+
+    @Test
+    fun `a photo whose picture is still being written is on the list`() {
+        val jobs = jobs()
+        val id = jobs.start(1, 0)!!
+        val part = jobs.newFile(id, "jpg")!!.also { it.writeBytes(ByteArray(4)) }
+        jobs.fail(id, "interrupted", "x")
+        assertEquals(listOf(id), jobs.waiting("pc").map { it.id })
+        jobs.forget(id, "pc")
+        jobs.fileDone(id, part)
+        assertTrue(dir.walk().none { it.isFile })
     }
 }

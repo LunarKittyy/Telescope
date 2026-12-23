@@ -29,6 +29,7 @@ class WaitingService : Service() {
     override fun onCreate() {
         super.onCreate()
         RecentRuns.recordCrashes(this)
+        KeptPhotos.tidy(this)
         createChannel(this)
     }
 
