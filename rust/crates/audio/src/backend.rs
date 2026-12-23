@@ -242,7 +242,7 @@ impl MicBackend for WindowsMic {
         #[cfg(windows)]
         {
             // Each try looks VB-Cable up again by name, so a shifted device list can't land on the speakers
-            Arc::new(|| crate::sink::SoundDeviceSink::open().map(|s| Box::new(s) as Box<dyn crate::worker::MicSink>))
+            Arc::new(|| crate::sink::CableMic::open().map(|mic| Box::new(Asking(Arc::new(mic))) as Box<dyn crate::worker::MicSink>))
         }
         #[cfg(not(windows))]
         {
