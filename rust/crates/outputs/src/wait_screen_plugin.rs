@@ -73,10 +73,13 @@ impl Cover {
     }
 }
 
+/// A stand-in asked for this lately is on a stream now: each frame asks for it.
+const SHOWING: Duration = Duration::from_secs(2);
+
 #[derive(Default)]
 struct CoverCache {
-    /// The stand-ins made, the newest last: this picture's last two sizes are kept.
-    made: Vec<(CoverKey, Arc<Cover>)>,
+    /// The stand-ins made and when each was last asked for, the newest last: this picture's last two sizes are kept, and all that streams are showing.
+    made: Vec<(CoverKey, Arc<Cover>, Instant)>,
     /// Keys a thread is making pictures for.
     loading: Vec<CoverKey>,
     /// When each key's pictures last couldn't be made.
@@ -124,14 +127,18 @@ impl Covers {
     }
 
     fn find(&self, key: &CoverKey) -> Option<Arc<Cover>> {
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).made.iter().find(|(k, _)| k == key).map(|(_, c)| c.clone())
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.made.iter_mut().find(|(k, ..)| k == key).map(|(_, cover, asked)| {
+            *asked = Instant::now();
+            cover.clone()
+        })
     }
 
     /// Starts making the pictures for key, unless they are, or are being, or couldn't be a moment ago.
     fn make(self: &Arc<Self>, key: CoverKey) {
         {
             let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-            if cache.made.iter().any(|(k, _)| *k == key) || cache.loading.contains(&key) {
+            if cache.made.iter().any(|(k, ..)| *k == key) || cache.loading.contains(&key) {
                 return;
             }
             if cache.failed.iter().any(|(k, at)| *k == key && at.elapsed() < RETRY) {
@@ -176,10 +183,12 @@ impl Covers {
         } else {
             let total = frames.iter().map(|(_, s)| s).sum();
             // This picture's other sizes stay for a moment (a stream that changes size comes back), the rest go
-            cache.made.retain(|(k, _)| k.image == key.image && k.mirror == key.mirror && k.note == key.note && *k != key);
-            cache.made.push((key.clone(), Arc::new(Cover { frames, total })));
-            let drop = cache.made.len().saturating_sub(2);
-            cache.made.drain(..drop);
+            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < SHOWING || k.image == key.image && k.mirror == key.mirror && k.note == key.note));
+            cache.made.push((key.clone(), Arc::new(Cover { frames, total }), Instant::now()));
+            while cache.made.len() > 2 {
+                let Some(old) = cache.made.iter().position(|(_, _, asked)| asked.elapsed() >= SHOWING) else { break };
+                cache.made.remove(old);
+            }
             cache.failed.retain(|(k, _)| *k != key);
         }
         cache.loading.retain(|k| *k != key);
