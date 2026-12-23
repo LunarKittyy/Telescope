@@ -471,6 +471,17 @@ struct Handover {
     route: RouteSpec,
     url: String,
     opened: HandoverSlot,
+    /// Set under the slot's lock once it's called off, so a route still being opened isn't kept.
+    off: Arc<AtomicBool>,
+}
+
+impl Handover {
+    /// Calls it off: the session to let go of, if it has opened one (one still opening lets go of itself).
+    fn call_off(&self) -> Option<Arc<dyn PhoneSession>> {
+        let mut slot = self.opened.lock().unwrap();
+        self.off.store(true, Ordering::SeqCst);
+        slot.take()
+    }
 }
 
 /// The window's hooks the timers call, with what fired and the source id.
@@ -640,16 +651,21 @@ impl PhoneKind {
     pub fn begin_hand_over(&self, session_id: u64, route: RouteSpec, url: String, camera_off: bool) -> Option<Opener> {
         let phone = self.phone()?;
         let controls = self.session().and_then(|s| s.controls());
-        let opened: HandoverSlot = Arc::default();
-        self.inner.borrow_mut().handover = Some(Handover { session_id, route: route.clone(), url: url.clone(), opened: opened.clone() });
+        let (opened, off): (HandoverSlot, Arc<AtomicBool>) = Default::default();
+        self.inner.borrow_mut().handover = Some(Handover { session_id, route: route.clone(), url: url.clone(), opened: opened.clone(), off: off.clone() });
         let link = self.link.clone();
         let held = opened.clone();
         let open = move || -> Result<Arc<dyn PhoneSession>, String> {
-            let mut slot = opened.lock().unwrap();
-            if let Some(s) = slot.as_ref() {
+            if let Some(s) = opened.lock().unwrap().as_ref() {
                 return Ok(s.clone());
             }
+            // Opening waits for adb and the phone, and the window's thread takes the lock on a stop
             let session: Arc<dyn PhoneSession> = link.open_route(&phone, &route, video_path(&url), controls.clone())?.into();
+            let mut slot = opened.lock().unwrap();
+            if off.load(Ordering::SeqCst) {
+                std::thread::spawn(move || session.release());
+                return Err("called off".into());
+            }
             *slot = Some(session.clone());
             Ok(session)
         };
@@ -739,7 +755,7 @@ impl PhoneKind {
     }
 
     fn drop_hand_over(&self, pending: Handover, failed: bool) {
-        if let Some(session) = pending.opened.lock().unwrap().take() {
+        if let Some(session) = pending.call_off() {
             std::thread::spawn(move || session.release());
         }
         if let Some(id) = &self.id {
@@ -1107,7 +1123,7 @@ impl SourceKind for PhoneKind {
             }
             (inner.session.take(), inner.handover.take())
         };
-        if let Some(session) = handover.and_then(|h| h.opened.lock().unwrap().take()) {
+        if let Some(session) = handover.and_then(|h| h.call_off()) {
             std::thread::spawn(move || session.release()); // a stopped worker says nothing more about it
         }
         let target = self.link.session_target(self.id.as_deref())
@@ -1641,6 +1657,8 @@ mod tests {
         stop_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
         /// A wake waits until this is true.
         wake_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
+        /// Opening a route waits until this is true.
+        route_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
         adopted: Mutex<Vec<RouteSpec>>,
         accepted_recovery: Mutex<Vec<(Option<String>, Resolution)>>,
         version_checks: Mutex<Vec<(String, RoutePreference)>>,
@@ -1713,6 +1731,11 @@ mod tests {
         }
         fn open_route(&self, _phone: &PairedPhone, route: &RouteSpec, path: &str, _controls: Option<Arc<dyn PhoneControl>>)
                       -> Result<Box<dyn PhoneSession>, String> {
+            if let Some(gate) = &self.route_gate {
+                self.reached.lock().unwrap().push("opening".into());
+                let open = gate.0.lock().unwrap();
+                let _open = gate.1.wait_timeout_while(open, Duration::from_secs(5), |open| !*open).unwrap();
+            }
             let controls = self.controls.clone();
             let url = match route {
                 RouteSpec::Usb { serial } => format!("https://127.0.0.1:41000{path}#{serial}"),
@@ -2194,6 +2217,47 @@ mod tests {
         gate.1.notify_all();
         wake_done(&posted);
         assert_eq!(*link.reached.lock().unwrap(), ["stop", "wake after_stop=true"]);
+    }
+
+    /// Ends a hand-over from the window's thread while its route is still opening (a slow cable): the window isn't held up, and the route that opened late is let go of.
+    fn ends_while_the_route_opens(end: impl FnOnce(&Source)) {
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let (source, link, _posted, _) = streaming_on(Arc::new(FakeLink { route_gate: Some(gate.clone()), ..FakeLink::default() }));
+        let phone = source.kind.as_phone().unwrap();
+        let opener = phone.begin_hand_over(1, RouteSpec::Usb { serial: "abc".into() }, "https://usb/v1/video".into(), false).unwrap();
+        let opening = std::thread::spawn(move || opener(&telescope_core::media::OpenStop::default()).is_ok());
+        let until = Instant::now() + Duration::from_secs(5);
+        while link.reached.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "the route was never opened");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            *gate.0.lock().unwrap() = true;
+            gate.1.notify_all();
+        });
+        let asked = Instant::now();
+        end(&source);
+        let took = asked.elapsed();
+        release.join().unwrap();
+        assert!(!opening.join().unwrap(), "the video was opened on a route nobody wants any more");
+        assert!(took < Duration::from_millis(500), "the window stood still for {took:?}");
+        let late = link.opened.lock().unwrap().last().unwrap().clone();
+        let until = Instant::now() + Duration::from_secs(5);
+        while !late.released.load(Ordering::SeqCst) {
+            assert!(Instant::now() < until, "the route that opened late is still held");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_stop_doesnt_wait_for_the_route_a_hand_over_is_opening() {
+        ends_while_the_route_opens(|source| source.kind.stopped(source, true, true));
+    }
+
+    #[test]
+    fn calling_a_hand_over_off_doesnt_wait_for_the_route_it_is_opening() {
+        ends_while_the_route_opens(|source| source.kind.as_phone().unwrap().hand_over_failed("https://usb/v1/video", false));
     }
 
     #[test]
