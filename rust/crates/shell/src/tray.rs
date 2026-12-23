@@ -194,6 +194,9 @@ impl Window {
         use slint::winit_030::WinitWindowAccessor;
         // After a start in the tray its marker is armed now: the first surface is made by the next line
         telescope_core::gpu_marker::rearm();
+        if !self.ui.window().is_visible() {
+            crate::asleep::wake(self);
+        }
         let _ = self.ui.show();
         crate::frame::dress(&self.ui);
         self.ui.window().set_minimized(false);
@@ -287,6 +290,9 @@ impl Window {
                 let _ = self.ui.set_global_property("Peeks", "shown", slint_interpreter::Value::Bool(false));
             }
             self.state.borrow_mut().bus.emit(Event::WindowShown { shown });
+            if !w.is_visible() && self.has_tray() {
+                crate::window::with_window(crate::asleep::hidden);
+            }
         }
         changed
     }

@@ -348,7 +348,26 @@ fn painter_on(factory: &GpuPainterFactory, opened: Result<(wgpu::Device, wgpu::Q
 /// default renderer (no painter, TELESCOPE_NO_GPU set, or no card wgpu can use).
 pub(crate) fn select_wgpu_backend() -> Option<Box<dyn Painter>> {
     let factory = wgpu_wanted()?;
-    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(config).select().map_err(|e| e.to_string()));
+    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(lend(config)).select().map_err(|e| e.to_string()));
+    painter_on(factory, opened)
+}
+
+/// Slint borrows the card for as long as a window needs it, so a hidden one can let go of it.
+fn lend(config: slint::wgpu_30::WGPUConfiguration) -> slint::wgpu_30::WGPUConfiguration {
+    i_slint_core::graphics::wgpu_30::telescope_set_card(Some(config));
+    slint::wgpu_30::WGPUConfiguration::Automatic(Default::default())
+}
+
+/// The card again after it was let go of: windows shown from now on use it, and so does the painter.
+pub(crate) fn reopen_wgpu(early: Option<EarlyCard>) -> Option<Box<dyn Painter>> {
+    let factory = wgpu_wanted()?;
+    let opened = match early.map(|card| card.0.join()) {
+        Some(Ok(opened)) => opened.map(|(device, queue, config)| {
+            config.into_iter().for_each(|config| drop(lend(config)));
+            (device, queue)
+        }),
+        _ => open_wgpu(&mut |config| { lend(config); Ok(()) }),
+    };
     painter_on(factory, opened)
 }
 
@@ -379,7 +398,7 @@ pub(crate) fn finish_wgpu_backend(early: Option<EarlyCard>) -> Option<Box<dyn Pa
     };
     let factory = wgpu_wanted()?;
     match done {
-        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(config).select() {
+        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(lend(config)).select() {
             Ok(()) => painter_on(factory, Ok((device, queue))),
             // Slint refused the card: the blocking way goes through the other cards the way it always did
             Err(e) => {

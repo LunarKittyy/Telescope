@@ -1,0 +1,400 @@
+//! Telescope patch: a `ComponentInstance` whose item tree can be dropped while its window is hidden and built again when it is shown.
+//!
+//! The handle the program holds (`Slot`) outlives the tree. Asleep it keeps the window adapter, the Rust callbacks, what the tree's
+//! elements were set to and what the program sets meanwhile; awake it only adds the list of callbacks to what upstream does.
+
+use crate::component::{ComponentDefinitionInner, ComponentInstanceInner};
+use crate::instance::{Instance, RepeaterOrConditional, SubComponentInstance};
+use crate::Value;
+use i_slint_compiler::langtype::Type as LangType;
+use i_slint_compiler::llr;
+use i_slint_core::item_tree::ItemTreeVTable;
+use i_slint_core::window::{WindowAdapterRc, WindowInner};
+use smol_str::SmolStr;
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashMap;
+use std::pin::Pin;
+use std::rc::Rc;
+use vtable::VRc;
+
+type Handler = Rc<dyn Fn(&[Value]) -> Value>;
+/// A global's name ("" for the component itself) and a member's, normalised.
+type Key = (SmolStr, SmolStr);
+
+pub struct Slot {
+    live: RefCell<Option<ComponentInstanceInner>>,
+    pub(crate) adapter: OnceCell<WindowAdapterRc>,
+    callbacks: RefCell<Vec<(Key, Handler)>>,
+    asleep: RefCell<Option<Asleep>>,
+    types: OnceCell<HashMap<SmolStr, LangType>>,
+    waking: Cell<bool>,
+}
+
+/// What stays of a dropped tree.
+struct Asleep {
+    definition: Option<ComponentDefinitionInner>,
+    /// Every readable property of the component as it was, then as the program set it since.
+    values: HashMap<Key, Value>,
+    /// What the program set since, in order of each one's last set.
+    late: Vec<Key>,
+    tree: Saved,
+    globals: Vec<(usize, Vec<(u32, Value)>)>,
+}
+
+/// One sub-component's own state: what its elements were set to, as far as it isn't computed.
+#[derive(Default)]
+struct Saved {
+    properties: Vec<(u32, Value)>,
+    natives: Vec<(u32, &'static str, Value)>,
+    subs: Vec<(u32, Saved)>,
+    rows: Vec<(u32, Vec<(u32, Saved)>)>,
+}
+
+impl Saved {
+    fn is_empty(&self) -> bool {
+        self.properties.is_empty() && self.natives.is_empty() && self.subs.is_empty() && self.rows.is_empty()
+    }
+
+    fn count(&self) -> usize {
+        self.properties.len() + self.natives.len() + self.subs.iter().map(|(_, s)| s.count()).sum::<usize>()
+            + self.rows.iter().flat_map(|(_, r)| r).map(|(_, s)| s.count()).sum::<usize>()
+    }
+}
+
+/// Milliseconds each part of a wake took.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct WakeTimes {
+    pub create: f64,
+    pub callbacks: f64,
+    pub restore: f64,
+    pub settle: f64,
+    pub late: f64,
+}
+
+fn key(global: &str, name: &str) -> Key {
+    let norm = i_slint_compiler::parser::normalize_identifier;
+    (if global.is_empty() { SmolStr::default() } else { norm(global) }, norm(name))
+}
+
+impl Slot {
+    pub(crate) fn new(inner: ComponentInstanceInner) -> Rc<Slot> {
+        Rc::new(Slot { live: RefCell::new(Some(inner)), adapter: OnceCell::new(), callbacks: RefCell::default(), asleep: RefCell::default(), types: OnceCell::new(), waking: Cell::new(false) })
+    }
+
+    /// The tree, None while asleep.
+    pub(crate) fn live(&self) -> Option<ComponentInstanceInner> {
+        self.live.borrow().clone()
+    }
+
+    pub(crate) fn adapter(&self) -> Result<&WindowAdapterRc, i_slint_core::api::PlatformError> {
+        if let Some(adapter) = self.adapter.get() {
+            return Ok(adapter);
+        }
+        let live = self.live().expect("a tree that never had a window can't be asleep");
+        let adapter = live.window_adapter_ref()?.clone();
+        Ok(self.adapter.get_or_init(|| adapter))
+    }
+
+    pub(crate) fn property_type(&self, name: &str) -> Option<&LangType> {
+        let types = self.types.get_or_init(|| {
+            self.live().map(|l| l.definition().properties().map(|(n, t)| (i_slint_compiler::parser::normalize_identifier(&n), t)).collect()).unwrap_or_default()
+        });
+        types.get(name).or_else(|| if name.contains('_') { types.get(&i_slint_compiler::parser::normalize_identifier(name)) } else { None })
+    }
+
+    pub(crate) fn get(&self, global: &str, name: &str) -> Option<Value> {
+        match self.live() {
+            Some(l) if global.is_empty() => l.get_property(name),
+            Some(l) => l.get_global_property(global, name),
+            None => self.asleep.borrow().as_ref()?.values.get(&key(global, name)).cloned(),
+        }
+    }
+
+    pub(crate) fn set(&self, global: &str, name: &str, value: Value) -> Result<(), crate::api::SetPropertyError> {
+        match self.live() {
+            Some(l) if global.is_empty() => l.set_property(name, value),
+            Some(l) => l.set_global_property(global, name, value),
+            None => {
+                let mut asleep = self.asleep.borrow_mut();
+                let asleep = asleep.as_mut().ok_or(crate::api::SetPropertyError::NoSuchProperty)?;
+                let key = key(global, name);
+                if !asleep.values.contains_key(&key) {
+                    return Err(crate::api::SetPropertyError::NoSuchProperty);
+                }
+                asleep.late.retain(|k| *k != key);
+                asleep.late.push(key.clone());
+                asleep.values.insert(key, value);
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn set_callback(self: &Rc<Self>, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
+        if let Some(l) = self.live() {
+            self.install(&l, global, name, handler.clone())?;
+        }
+        let key = key(global, name);
+        let mut callbacks = self.callbacks.borrow_mut();
+        match callbacks.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, old)) => *old = handler,
+            None => callbacks.push((key, handler)),
+        }
+        Ok(())
+    }
+
+    fn install(self: &Rc<Self>, live: &ComponentInstanceInner, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
+        let slot = Rc::downgrade(self);
+        let said = format!("{global}.{name}");
+        let call = move |args: &[Value]| {
+            if slot.upgrade().is_some_and(|s| s.waking.get()) {
+                i_slint_core::debug_log!("Telescope: {} was called while its window was being built again", said);
+            }
+            handler(args)
+        };
+        if global.is_empty() { live.set_callback(name, call) } else { live.set_global_callback(global, name, call) }
+    }
+
+    pub(crate) fn invoke(&self, global: &str, name: &str, args: &[Value]) -> Option<Value> {
+        match self.live() {
+            Some(l) if global.is_empty() => l.invoke(name, args),
+            Some(l) => l.invoke_global(global, name, args),
+            None => {
+                i_slint_core::debug_log!("Telescope: {}.{} was asked of a window that is put away", global, name);
+                Some(Value::Void)
+            }
+        }
+    }
+
+    pub(crate) fn is_asleep(&self) -> bool {
+        self.live.borrow().is_none()
+    }
+
+    /// Drops the tree; the window has to be hidden. `keep_definition` keeps what the compiler made of it. Gives how many values were kept.
+    pub(crate) fn sleep(&self, keep_definition: bool) -> Result<usize, String> {
+        if self.is_asleep() {
+            if !keep_definition {
+                if let Some(asleep) = self.asleep.borrow_mut().as_mut() {
+                    asleep.definition = None;
+                }
+            }
+            return Ok(0);
+        }
+        let adapter = self.adapter().map_err(|e| e.to_string())?.clone();
+        let window = WindowInner::from_pub(adapter.window());
+        if adapter.window().is_visible() {
+            return Err("the window is shown".into());
+        }
+        if !window.active_popups().is_empty() {
+            return Err("a popup is open".into());
+        }
+        self.property_type("");
+        let live = self.live().ok_or("asleep")?;
+        let definition = live.definition();
+        let mut values = HashMap::new();
+        for (name, _) in definition.properties() {
+            if let Some(v) = live.get_property(&name) {
+                values.insert(key("", &name), v);
+            }
+        }
+        for global in definition.globals() {
+            for (name, _) in definition.global_properties(&global).into_iter().flatten() {
+                if let Some(v) = live.get_global_property(&global, &name) {
+                    values.insert(key(&global, &name), v);
+                }
+            }
+        }
+        let instance = live.vrc();
+        let tree = save_sub(&instance.root_sub_component, None);
+        let globals = save_globals(instance);
+        let count = tree.count() + globals.iter().map(|g| g.1.len()).sum::<usize>();
+        drop(live);
+        *self.asleep.borrow_mut() = Some(Asleep { definition: keep_definition.then_some(definition), values, late: Vec::new(), tree, globals });
+        let gone = self.live.borrow_mut().take();
+        if let Some(gone) = &gone {
+            let strong = VRc::strong_count(gone.vrc());
+            if strong != 1 {
+                i_slint_core::debug_log!("Telescope: a put away window is still held {} times", strong);
+            }
+        }
+        drop(gone);
+        Ok(count)
+    }
+
+    /// Builds the tree again as it was. `definition` is needed when sleep() didn't keep it.
+    pub(crate) fn wake(self: &Rc<Self>, definition: Option<ComponentDefinitionInner>) -> Result<WakeTimes, String> {
+        let mut times = WakeTimes::default();
+        if !self.is_asleep() {
+            return Ok(times);
+        }
+        let asleep = self.asleep.borrow_mut().take().ok_or("nothing to wake")?;
+        let Some(definition) = definition.or_else(|| asleep.definition.clone()) else {
+            *self.asleep.borrow_mut() = Some(asleep);
+            return Err("no definition".into());
+        };
+        let adapter = self.adapter.get().ok_or("no window")?.clone();
+        let mut last = std::time::Instant::now();
+        let mut lap = || {
+            let now = std::time::Instant::now();
+            let ms = (now - last).as_secs_f64() * 1e3;
+            last = now;
+            ms
+        };
+        self.waking.set(true);
+        let live = definition.create_with_existing_window(adapter.clone());
+        times.create = lap();
+        for ((global, name), handler) in self.callbacks.borrow().iter() {
+            let _ = self.install(&live, global, name, handler.clone());
+        }
+        times.callbacks = lap();
+        live.0.attach_to_window();
+        restore_globals(live.vrc(), &asleep.globals);
+        restore_instance(live.vrc(), &asleep.tree);
+        times.restore = lap();
+        // Change handlers run on what was just restored; a second pass puts back whatever they moved
+        WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
+        restore_globals(live.vrc(), &asleep.globals);
+        restore_instance(live.vrc(), &asleep.tree);
+        times.settle = lap();
+        *self.live.borrow_mut() = Some(live.clone());
+        for k in &asleep.late {
+            if let Some(v) = asleep.values.get(k) {
+                let _ = if k.0.is_empty() { live.set_property(&k.1, v.clone()) } else { live.set_global_property(&k.0, &k.1, v.clone()) };
+            }
+        }
+        WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
+        self.waking.set(false);
+        times.late = lap();
+        Ok(times)
+    }
+}
+
+fn same(a: &Value, b: &Value) -> bool {
+    a == b
+}
+
+fn save_properties<I: From<usize>>(properties: &typed_index_collections::TiSlice<I, crate::erased::SubComponentProperty>, skip: &[usize]) -> Vec<(u32, Value)> {
+    properties.raw.iter().enumerate()
+        .filter(|(i, p)| !skip.contains(i) && p.as_ref().telescope_is_free())
+        .map(|(i, p)| (i as u32, p.as_ref().get()))
+        .filter(|(_, v)| !matches!(v, Value::Void))
+        .collect()
+}
+
+fn restore_property(p: &crate::erased::SubComponentProperty, value: &Value) {
+    if p.as_ref().telescope_is_free() && same(&p.as_ref().get(), value) {
+        return;
+    }
+    p.as_ref().set(value.clone());
+}
+
+/// The state native items keep that the person made: where a page is scrolled to, what a field holds and its selection.
+fn native_state(class: &str) -> &'static [&'static str] {
+    match class {
+        "Flickable" => &["content-x", "content-y"],
+        "TextInput" => &["text", "cursor-position-byte-offset", "anchor-position-byte-offset"],
+        _ => &[],
+    }
+}
+
+fn save_sub(sub: &Pin<Rc<SubComponentInstance>>, repeated: Option<&llr::RepeatedElement>) -> Saved {
+    let unit = &sub.compilation_unit;
+    let sc = &unit.sub_components[sub.sub_component_idx];
+    let skip: Vec<usize> = repeated.map(|r| r.index_prop.into_iter().chain(r.data_prop).map(usize::from).collect()).unwrap_or_default();
+    let mut out = Saved { properties: save_properties(&sub.properties, &skip), ..Default::default() };
+    for (i, item) in sub.items.iter().enumerate() {
+        for name in native_state(sc.items.raw[i].ty.class_name.as_str()) {
+            if let Ok(v) = item.as_ref().get_property(name) {
+                out.natives.push((i as u32, name, v));
+            }
+        }
+    }
+    for (i, nested) in sub.sub_components.iter().enumerate() {
+        let s = save_sub(nested, None);
+        if !s.is_empty() {
+            out.subs.push((i as u32, s));
+        }
+    }
+    for (i, rep) in sub.repeaters.iter().enumerate() {
+        let element = &sc.repeated.raw[i];
+        let rows = rows_of(rep).into_iter().map(|(row, inst)| (row, save_sub(&inst.root_sub_component, Some(element)))).filter(|(_, s)| !s.is_empty()).collect::<Vec<_>>();
+        if !rows.is_empty() {
+            out.rows.push((i as u32, rows));
+        }
+    }
+    out
+}
+
+fn rows_of(rep: &RepeaterOrConditional) -> Vec<(u32, VRc<ItemTreeVTable, Instance>)> {
+    let start = rep.range().start;
+    rep.instances_vec().into_iter().enumerate().map(|(i, inst)| ((start + i) as u32, inst)).collect()
+}
+
+fn save_globals(instance: &VRc<ItemTreeVTable, Instance>) -> Vec<(usize, Vec<(u32, Value)>)> {
+    let count = instance.root_sub_component.compilation_unit.globals.len();
+    (0..count).filter_map(|i| {
+        let g = instance.globals.get(i.into())?;
+        (g.native.is_none()).then(|| (i, save_properties(&g.properties, &[])))
+    }).collect()
+}
+
+fn restore_globals(instance: &VRc<ItemTreeVTable, Instance>, saved: &[(usize, Vec<(u32, Value)>)]) {
+    for (i, values) in saved {
+        let Some(g) = instance.globals.get((*i).into()) else { continue };
+        for (p, v) in values {
+            if let Some(p) = g.properties.raw.get(*p as usize) {
+                restore_property(p, v);
+            }
+        }
+    }
+}
+
+fn restore_static(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) {
+    for (i, v) in &saved.properties {
+        if let Some(p) = sub.properties.raw.get(*i as usize) {
+            restore_property(p, v);
+        }
+    }
+    for (i, s) in &saved.subs {
+        if let Some(nested) = sub.sub_components.raw.get(*i as usize) {
+            restore_static(nested, s);
+        }
+    }
+}
+
+/// Native state is only set where it still differs once everything it may be computed from is back, so a bound one stays bound.
+fn restore_natives(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) {
+    for (i, name, v) in &saved.natives {
+        let Some(item) = sub.items.raw.get(*i as usize) else { continue };
+        if item.as_ref().get_property(name).is_ok_and(|now| !same(&now, v)) {
+            let _ = item.as_ref().set_property(name, v.clone(), None);
+        }
+    }
+    for (i, s) in &saved.subs {
+        if let Some(nested) = sub.sub_components.raw.get(*i as usize) {
+            restore_natives(nested, s);
+        }
+    }
+}
+
+fn restore_rows(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) {
+    for (i, rows) in &saved.rows {
+        let Some(rep) = sub.repeaters.raw.get(*i as usize) else { continue };
+        for (row, inst) in rows_of(rep) {
+            if let Some((_, s)) = rows.iter().find(|(r, _)| *r == row) {
+                restore_instance(&inst, s);
+            }
+        }
+    }
+    for (i, s) in &saved.subs {
+        if let Some(nested) = sub.sub_components.raw.get(*i as usize) {
+            restore_rows(nested, s);
+        }
+    }
+}
+
+fn restore_instance(instance: &VRc<ItemTreeVTable, Instance>, saved: &Saved) {
+    restore_static(&instance.root_sub_component, saved);
+    instance.ensure_instantiated();
+    restore_rows(&instance.root_sub_component, saved);
+    restore_natives(&instance.root_sub_component, saved);
+}

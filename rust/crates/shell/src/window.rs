@@ -556,7 +556,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
     }
-    let ui = def.create().map_err(|e| e.to_string())?;
+    let ui = telescope_core::zone::with(|| def.create()).map_err(|e| e.to_string())?;
+    drop(def);
     crate::appearance::apply(&ui);
     set_app_icon(&ui);
     let window = Rc::new(Window {
@@ -1748,6 +1749,29 @@ impl Window {
         done
     }
 
+    /// Lets go of the painter and what it holds on the card.
+    pub(crate) fn drop_painter(&self) {
+        *self.painter.borrow_mut() = None;
+    }
+
+    /// The painter for a window without a card of its own.
+    pub(crate) fn use_default_painter(&self) {
+        if let Some(services) = &self.services {
+            self.use_painter(Box::new(crate::preview::ThreadedPainter::for_window(services.media.scaler())));
+        }
+    }
+
+    /// Whether another window of Telescope's is up (the pop-out, a plugin's).
+    pub(crate) fn others_open(&self) -> bool {
+        self.popout.borrow().is_some() || !self.plugin_windows.borrow().is_empty()
+    }
+
+    /// The window's compiled document again, out of its saved file when there is one.
+    pub(crate) fn compile_again(&self) -> Result<slint_interpreter::ComponentDefinition, String> {
+        let Document { files, text, .. } = Document::of(&self.state.borrow());
+        crate::compile::compile(Document::NAME, &text, files, Document::COMPONENT)
+    }
+
     /// Draws the preview through this from now on, in place of the graphics card's painter or the CPU's.
     pub fn use_painter(&self, painter: Box<dyn crate::preview::Painter>) {
         *self.painter.borrow_mut() = Some(painter);
@@ -2412,6 +2436,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
+        crate::asleep::drawn();
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
         }

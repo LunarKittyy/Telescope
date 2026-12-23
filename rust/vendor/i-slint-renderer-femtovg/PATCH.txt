@@ -1,0 +1,5 @@
+i-slint-renderer-femtovg 1.18.1 from crates.io with one added line, in lib.rs (search for "Telescope patch"): suspending a window lets go of the wgpu instance too.
+
+Why: a hidden window kept the instance, and with it every graphics driver it had loaded, after its device was gone.
+
+Drop it when upstream lets go of the instance on suspend. Then remove this folder and its line under [patch.crates-io] in rust/Cargo.toml.

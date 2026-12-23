@@ -299,6 +299,11 @@ impl Gpu {
         }).clone()
     }
 
+    /// Lets go of the shared connection; streams that run keep theirs and the next one opens it again.
+    pub fn unshare() {
+        *SHARED_GPU.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     /// Use the window's connection for new pipelines; existing streams keep their own device. Not when the pipeline wants another API on this
     /// card (Intel in Windows: the window draws on Vulkan, the pipeline opens its own DX12 device to share decoded pictures on the card).
     pub fn share_with_streams(gpu: Arc<Gpu>) {

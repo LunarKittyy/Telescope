@@ -38,6 +38,10 @@ pub fn compiled() -> usize {
 
 /// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`, out of its saved file when there is one.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
+    telescope_core::zone::with(|| read_or_compile(name, doc, files, component))
+}
+
+fn read_or_compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let started = Instant::now();
     let place = saved::place(name, doc, &files, component);
     if let Some(def) = place.as_ref().and_then(|place| place.read(component)) {

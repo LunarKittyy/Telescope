@@ -318,6 +318,15 @@ pub async fn async_init_instance_adapter_device_queue_surface(
         })
     };
 
+    // Telescope patch: an automatic request takes the card the app has open now, so nothing in Slint holds on to one
+    #[cfg(feature = "unstable-wgpu-30")]
+    let requested_graphics_api = match requested_graphics_api {
+        Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Automatic(settings))) => {
+            let open = TELESCOPE_CARD.with(|c| c.borrow().clone());
+            Some(RequestedGraphicsAPI::WGPU30(open.unwrap_or(api::WGPUConfiguration::Automatic(settings))))
+        }
+        other => other,
+    };
     let (instance, adapter, device, queue, surface) = match requested_graphics_api {
         #[cfg(feature = "unstable-wgpu-30")]
         Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Manual {
@@ -430,6 +439,15 @@ pub async fn async_init_instance_adapter_device_queue_surface(
         }
     };
     Ok((instance, adapter, device, queue, surface))
+}
+
+#[cfg(feature = "unstable-wgpu-30")]
+std::thread_local!(static TELESCOPE_CARD: core::cell::RefCell<Option<api::WGPUConfiguration>> = const { core::cell::RefCell::new(None) });
+
+/// Telescope patch: the graphics card windows open on from now on, or none to let go of it.
+#[cfg(feature = "unstable-wgpu-30")]
+pub fn telescope_set_card(card: Option<api::WGPUConfiguration>) {
+    TELESCOPE_CARD.with(|c| *c.borrow_mut() = card);
 }
 
 /// Blocking wrapper around [`async_init_instance_adapter_device_queue_surface`] that uses

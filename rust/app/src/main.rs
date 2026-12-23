@@ -23,6 +23,10 @@
 //! lists them, --minimized starts in the tray, --after-update and --restarted wait for the old copy to let go of
 //! the lock, --moved-from FOLDER is the unzipped copy the installed one replaced, which it removes once it has started fine.
 
+/// The window's memory has a place of its own, or a hidden one would leave most of it behind
+#[global_allocator]
+static ALLOCATOR: telescope_core::zone::Zoned = telescope_core::zone::Zoned;
+
 mod cli;
 mod confirm;
 mod dev;
@@ -690,6 +694,7 @@ fn main() {
         telescope_media::gpu::Gpu::share_with_streams(gpu.clone());
         Box::new(GpuPreview(telescope_media::gpu::CardPreview::new(gpu, telescope_effects::scopes::SCOPE_WIDTH as u32)))
     }));
+    telescope_shell::asleep::when_card_goes(telescope_media::gpu::Gpu::unshare);
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
         // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks

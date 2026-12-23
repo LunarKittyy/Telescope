@@ -91,6 +91,7 @@ pub mod ffi;
 mod globals;
 #[cfg(feature = "internal-highlight")]
 pub mod highlight;
+pub mod hibernate;
 mod instance;
 mod item_holder;
 mod item_registry;
