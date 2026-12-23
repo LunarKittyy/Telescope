@@ -24,6 +24,8 @@ struct Store {
     outgoing: Mutex<Option<Frame>>,
     /// Run whenever the sync of a stream is asked, which a picture does while it's being made: the moment to change things under it.
     while_drawing: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    /// The streams whose newest picture is from before a hiding.
+    owing: Mutex<Vec<String>>,
 }
 
 impl FrameStore for Store {
@@ -50,6 +52,9 @@ impl FrameStore for Store {
             Some(frame) => Some(StreamFrame { source_id: source_id?.into(), name: String::new(), frame }),
             None => self.stream_frame(source_id),
         }
+    }
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        self.owing.lock().unwrap().clone()
     }
     fn pipeline_epoch(&self) -> u64 {
         self.epoch.load(std::sync::atomic::Ordering::SeqCst)
@@ -170,6 +175,21 @@ impl Rig {
     fn status(&self) -> String {
         self.plugin.status(&self.host).0
     }
+}
+
+#[test]
+fn the_other_eye_is_blurred_while_its_stream_has_yet_to_hide() {
+    let rig = rig();
+    let mut bars = shot(RED, Some(100));
+    let bytes = (0..32 * 18).flat_map(|i| if i % 32 / 4 % 2 == 0 { [255, 255, 255, 255] } else { [0, 0, 0, 255] }).collect();
+    bars.data = Arc::new(bytes);
+    rig.show_frames(shot(RED, Some(100)), bars.clone());
+    let other = || eye_list(&*rig.store, Some("a"), true, monotonic_ns()).into_iter().find(|(id, _)| id == "b").unwrap().1.unwrap();
+    assert_eq!(other().data, bars.data);
+    rig.store.owing.lock().unwrap().push("b".into());
+    let hidden = other();
+    let row: Vec<i32> = (0..32).map(|x| i32::from(px(&hidden, x, 9)[0])).collect();
+    assert!(row.windows(2).all(|p| (p[0] - p[1]).abs() < 60), "the bars still show: {row:?}");
 }
 
 /// The settings without the headset's link and address, which are made and not set.
