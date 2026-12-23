@@ -701,8 +701,11 @@ pub(crate) mod tests {
             std::thread::sleep(Duration::from_millis(3));
         }
         stopping.join().unwrap();
-        let all = [heard.into_inner().unwrap(), end].concat();
-        assert!(all.windows(2).all(|w| (w[1] - w[0]).abs() < 100), "no click at the start or the end");
+        let heard = heard.into_inner().unwrap();
+        let (before, all) = (heard.len(), [heard, end].concat());
+        if let Some(at) = all.windows(2).position(|w| (w[1] - w[0]).abs() >= 100) {
+            panic!("a click at {at} of {}, stopped at {before}: {:?}", all.len(), &all[at.saturating_sub(3)..(at + 4).min(all.len())]);
+        }
         assert!(device.fill.lock().unwrap().is_none());
     }
 

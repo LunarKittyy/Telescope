@@ -145,7 +145,8 @@ struct Cover {
 impl Cover {
     fn of(heard: &[f32]) -> Cover {
         if heard.len() < BEHIND {
-            return Cover::default();
+            // Too little to find a period in: where it broke off, which can't be heard and fades like one, so it ends without a click
+            return Cover { period: heard.last().copied().into_iter().collect(), said: 0, faded: 0 };
         }
         let (lag, _) = best_lag(heard, heard.len() - COMPARED, true);
         let mut period = heard[heard.len() - lag..].to_vec();
@@ -802,6 +803,18 @@ pub(crate) mod tests {
             assert_eq!(r.jb.ran_dry, 0);
             assert!(r.fills[500..].iter().all(|&f| f < 40));
             assert!(biggest_step(r.last(590_000)) < 1100.0); // the tone's own steepest is 1040
+        }
+    }
+
+    #[test]
+    fn sound_that_breaks_off_right_after_it_began_fades_out() {
+        for begun in 1..5 {
+            let mut r = rig(|_| 8000.0);
+            while r.out.iter().filter(|&&v| v == 8000.0).count() < begun * CHUNK / 2 {
+                r.run(1, |n| vec![n]);
+            }
+            r.run(30, |_| vec![]);
+            assert!(biggest_step(&r.out) < 100.0 && r.last(100).iter().all(|&v| v == 0.0), "{begun}: {}", biggest_step(&r.out));
         }
     }
 
