@@ -5,7 +5,7 @@ One command runs the dev phone app in a headless Android emulator and the dev de
 ```sh
 (cd android && ./gradlew assembleDev)
 (cd rust && cargo build -p telescope-app)
-python3 automation/end-to-end/rig.py run                  # every scenario, about 17 minutes
+python3 automation/end-to-end/rig.py run                  # every scenario, about 15 minutes
 python3 automation/end-to-end/rig.py run stream torch --times 2
 python3 automation/end-to-end/rig.py list
 python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and what grew

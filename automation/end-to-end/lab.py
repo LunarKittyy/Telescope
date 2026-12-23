@@ -167,7 +167,9 @@ class Lab:
         if self.running["wifi"].poll() is not None:
             raise Trouble(f"The Wi-Fi didn't start, see {self.logs / 'wifi.log'}")
         # The router stays when the computer sleeps, or Android would leave the network
-        self._ip("addr", "add", f"{ROUTER}/24", "dev", AIR)
+        self._ip("addr", "add", f"{ROUTER}/32", "dev", AIR)
+        # The computer's own address has the better route, or the apps' connections would come from the router and outlive the sleep
+        self._ip("route", "add", COMPUTER.rsplit(".", 1)[0] + ".0/24", "dev", AIR, "src", ROUTER, "metric", 500)
         self.computer(True)
         self.addresses = 40
         self.next_addresses()
