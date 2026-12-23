@@ -164,12 +164,13 @@ impl<J: Job> Held<J> {
         self.inner.state.lock().unwrap().wanted
     }
 
-    /// Stops the thread, runs change while nothing runs, then starts again if wanted: a restart with new settings.
+    /// A restart with new settings: runs change, then stops the thread and starts again.
     pub fn restart_with(&self, change: impl FnOnce()) {
-        let st = self.inner.state.lock().unwrap();
-        let mut st = self.inner.join(st);
+        let mut st = self.inner.state.lock().unwrap();
+        // Before the wait: a thread that ends during it starts the next run by itself
         change();
         st.wanted = true;
+        let mut st = self.inner.join(st);
         self.inner.spawn(&mut st);
     }
 
@@ -398,5 +399,48 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(held.job().runs.load(Ordering::SeqCst), 1);
         assert!(!held.wanted());
+    }
+
+    /// Shows whatever its setting was when the run began; the first run ends only once told to.
+    struct Showing {
+        setting: AtomicUsize,
+        leave_first: AtomicBool,
+        shown: Mutex<Vec<usize>>,
+    }
+
+    impl Job for Showing {
+        fn run(&self, stop: &Stop) {
+            let first = {
+                let mut shown = self.shown.lock().unwrap();
+                shown.push(self.setting.load(Ordering::SeqCst));
+                shown.len() == 1
+            };
+            while first && !self.leave_first.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            stop.wait(Duration::from_secs(30));
+        }
+    }
+
+    #[test]
+    fn a_second_change_made_while_the_old_thread_ends_is_shown() {
+        let held = Held::new(Showing { setting: AtomicUsize::new(1), leave_first: AtomicBool::new(false), shown: Mutex::default() }, &Arc::new(Gate::default()));
+        held.start();
+        while held.job().shown.lock().unwrap().is_empty() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // The first change gives up waiting for a thread that is still loading its picture
+        held.restart_with(|| held.job().setting.store(2, Ordering::SeqCst));
+        // That thread ends while the second change waits for it
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(JOIN_WAIT / 3);
+                held.job().leave_first.store(true, Ordering::SeqCst);
+            });
+            held.restart_with(|| held.job().setting.store(3, Ordering::SeqCst));
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        let shown = held.job().shown.lock().unwrap().clone();
+        assert_eq!(shown.last(), Some(&3), "what each run showed: {shown:?}");
     }
 }
