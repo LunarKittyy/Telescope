@@ -535,7 +535,10 @@ impl ItemRc {
 
         if let Some(n) = &item_tree.get(self.index) {
             match n {
-                ItemTreeNode::Item { is_accessible, .. } => *is_accessible,
+                // Telescope patch: a component whose own root says `none` still has the flag set where it is used
+                ItemTreeNode::Item { is_accessible, .. } => {
+                    *is_accessible && self.accessible_role() != crate::items::AccessibleRole::None
+                }
                 ItemTreeNode::DynamicTree { .. } => false,
             }
         } else {

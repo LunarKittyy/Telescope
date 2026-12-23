@@ -473,6 +473,9 @@ msgstr[1] "Armata, sorveglia {n} zone"
 msgid "Arrived too late"
 msgstr "Arrivati troppo tardi"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "I tasti freccia spostano di poco l'immagine selezionata, Maiusc con una freccia la sposta di più."
 
@@ -1148,9 +1151,6 @@ msgstr "Codice"
 msgid "Codes match"
 msgstr "Codici uguali"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Compresso. Premi Spazio o Invio per espandere."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "Acquisizione del fotogramma {done} di {total}"
@@ -1676,6 +1676,9 @@ msgstr "Elimina questo layout."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Elimina la cartella di questo plugin dalla cartella dei plugin."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Riduzione rumore"
 
@@ -1961,6 +1964,9 @@ msgstr "Inserisci un numero di porta da 1024 a 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Inserisci prima un indirizzo che inizia con http:// o https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Inserisci l'indirizzo e il codice a sei cifre che mostra il telefono."
 
@@ -2024,9 +2030,6 @@ msgstr "Ovunque: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Configurazione di v4l2loopback esistente trovata in {paths} - rimuovila prima"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Espanso. Premi Spazio o Invio per comprimere."
 
 msgid "Experimental"
 msgstr "Sperimentale"
@@ -3036,6 +3039,12 @@ msgstr "Lascia il layout"
 
 msgid "Left"
 msgstr "Sinistra"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "Colonna sinistra"
@@ -4637,6 +4646,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Messa a fuoco puntuale"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7130,6 +7142,9 @@ msgstr "L'app"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "L'app sta inviando un'immagine di {width} per {height}, più grande di quanto Telescope accetti. Abbassa la risoluzione nelle sue impostazioni."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Il livello di batteria considerato basso, anche in carica se continua a scendere."
@@ -10622,6 +10637,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Fai clic per aggiungere un punto e trascinalo. Fai doppio clic su un punto per rimuoverlo, oppure sulla curva per ripristinarla."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Compresso. Premi Spazio o Invio per espandere."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Colora l'immagine in base alla luminosità"
 
@@ -10767,6 +10785,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Ovunque, {keys} impedirebbe di digitarlo in altre app. È più sicuro aggiungere Ctrl, Alt o {meta}."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Espanso. Premi Spazio o Invio per comprimere."
 
 #~ msgid "Export grade…"
 #~ msgstr "Esporta correzione…"

@@ -29,6 +29,9 @@ component StepArrow inherits Rectangle {
     border-color: Theme.ctl-outline(touch.has-hover, touch.pressed);
     accessible-role: button;
     accessible-label: label;
+    // The field between the arrows takes the arrow keys, so Tab goes past these (walk.rs)
+    accessible-id: "by-arrows";
+    accessible-enabled: enabled;
     accessible-description: description;
     accessible-action-default => { if (enabled) { down(); up(); } }
     changed enabled => { if (!enabled) { release(); } }

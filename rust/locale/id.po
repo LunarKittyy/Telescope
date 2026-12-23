@@ -472,6 +472,9 @@ msgstr[0] "Siaga dan memantau {n} zona"
 msgid "Arrived too late"
 msgstr "Tiba terlambat"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Tombol panah menggeser gambar yang dipilih sedikit, Shift dengan panah menggesernya lebih jauh."
 
@@ -1147,9 +1150,6 @@ msgstr "Kode"
 msgid "Codes match"
 msgstr "Kode cocok"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Diciutkan. Tekan Spasi atau Enter untuk memperluas."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "Mengumpulkan frame {done} dari {total}"
@@ -1673,6 +1673,9 @@ msgstr "Hapus tata letak ini."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Hapus folder plugin ini dari folder plugin."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Denoise"
 
@@ -1958,6 +1961,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Masukkan alamat dan kode enam digit yang ditampilkan di ponsel."
 
@@ -2021,9 +2027,6 @@ msgstr "Di mana saja: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Konfigurasi v4l2loopback yang ada ditemukan di {paths} - hapus terlebih dahulu"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Diperluas. Tekan Spasi atau Enter untuk menciutkan."
 
 msgid "Experimental"
 msgstr "Eksperimental"
@@ -3030,6 +3033,12 @@ msgstr "Biarkan tata letak"
 
 msgid "Left"
 msgstr "Kiri"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "Rel kiri"
@@ -4628,6 +4637,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Fokus titik"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7113,6 +7125,9 @@ msgstr "Aplikasi"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Aplikasi mengirim gambar {width}×{height}, lebih besar dari yang bisa diterima Telescope. Turunkan resolusi di pengaturannya."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
@@ -10595,6 +10610,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klik untuk menambahkan titik dan seret. Klik dua kali titik untuk menghapusnya, atau klik kurva untuk mereset."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Diciutkan. Tekan Spasi atau Enter untuk memperluas."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Warnai gambar berdasarkan tingkat kecerahannya"
 
@@ -10740,6 +10758,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Di mana saja, {keys} akan membuat tombol tersebut tidak dapat diketik di aplikasi lain. Menambahkan Ctrl, Alt, atau {meta} lebih aman."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Diperluas. Tekan Spasi atau Enter untuk menciutkan."
 
 #~ msgid "Export grade…"
 #~ msgstr "Ekspor grade…"

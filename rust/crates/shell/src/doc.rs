@@ -56,7 +56,7 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     let mut imported = Vec::new();
@@ -344,6 +344,8 @@ export component TelescopeWindow inherits Window {
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
+    // The last status in full, for a screen reader: the footer shows a running stream by its camera alone
+    in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
     // Why a key did nothing, for a few seconds in the status's place
@@ -376,6 +378,7 @@ export component TelescopeWindow inherits Window {
     callback bar-drag-started(string);
     callback bar-drag-moved(string, length);
     callback bar-drag-ended(string);
+    callback bar-nudged(string, bool);
     callback bar-unpin(string);
     // The Card order dialog (card-order.slint): its rows, how many each rail has, whether a restart is waiting and what the bar says, and what
     // the person does in it
@@ -479,6 +482,7 @@ const HEADER: &str = r#"
             }
         }
     }
+    Announce { x: 0; y: 0; says: root.spoken-status; }
     keys := FocusScope {
         x: 0;
         y: 0;
@@ -645,6 +649,7 @@ const BODY_BOTTOM: &str = r#"        }
         drag-started(id) => { root.bar-drag-started(id); }
         drag-moved(id, x) => { root.bar-drag-moved(id, x); }
         drag-ended(id) => { root.bar-drag-ended(id); }
+        pin-nudged(id, right) => { root.bar-nudged(id, right); }
         unpin(id) => { root.bar-unpin(id); }
     }
     }
@@ -667,6 +672,7 @@ const BODY_BOTTOM: &str = r#"        }
     // Last, so a tooltip draws over everything
     TipLayer { }
     PeekLayer { }
+    Voice { }
 }
 "#;
 
@@ -946,7 +952,7 @@ pub struct SectionPlace {
 /// The settings window's document: tabs in order (plugins_tab is the index of the Plugins tab, if shown) and every
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
-    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
+    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
@@ -960,7 +966,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
     out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Tips, Motion }\n");
     out.push_str(SETTINGS_TOP);
     for t in 0..tabs {
-        out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n"));
+        out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n    out property page{t}-range <=> page{t}.range;\n"));
     }
     for s in sections {
         out.push_str(&format!("    out property <length> {id}-top: {id}.y;\n    out property <length> {id}-tall: {id}.height;\n", id = s.piece.id));
@@ -1004,7 +1010,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
         }
     }
     out.push_str(SETTINGS_BOTTOM.trim_end().strip_suffix('}').unwrap_or(SETTINGS_BOTTOM));
-    out.push_str("    }\n    TipLayer { }\n}\n");
+    out.push_str("    }\n    TipLayer { }\n    Voice { }\n}\n");
     out
 }
 

@@ -779,6 +779,7 @@ class PreviewActivity : LookActivity() {
                 minimumWidth = dp(76)
                 setPadding(dp(14), dp(6), dp(14), dp(6))
                 setOnClickListener { onSelect(lens.id) }
+                speaksAsButton()
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(58), if (entries.size >= 3) 1f else 0f)
                     .apply { marginEnd = dp(8) }
             }
