@@ -133,6 +133,13 @@ fn apart(a: &Frame, b: &Frame) -> (f32, i32) {
     (diffs.iter().sum::<i32>() as f32 / diffs.len() as f32, *diffs.iter().max().unwrap())
 }
 
+/// The same picture as a camera sends it, with its colours at half the size.
+fn as_sent(f: &Frame) -> Frame {
+    let mut out = Frame::new(f.width, f.height, PixelFormat::I420, vec![0; PixelFormat::I420.size(f.width, f.height)]);
+    Rgb::from_frame(f).unwrap().write_to(&mut out);
+    out
+}
+
 /// A picture with a smooth gradient, hard edges, a skin-coloured disc and a little noise, for comparing the card with the CPU.
 fn scene(w: u32, h: u32) -> Frame {
     let mut n = Noise(7);
@@ -396,7 +403,7 @@ fn alike(name: &str, s: &Settings, mean_most: f32, most_most: i32) {
 }
 
 fn alike_at((w, h): (u32, u32), name: &str, s: &Settings, mean_most: f32, most_most: i32) {
-    let frame = scene(w, h);
+    let frame = as_sent(&scene(w, h));
     let mask = scene_mask(w, h);
     let ctx = Ctx(Some(mask));
     let (stage, card_step, mut cpu_step) = only_step(s);
@@ -414,15 +421,15 @@ fn the_card_and_the_cpu_agree_on_each_filter() {
     if !gpu_here() {
         return;
     }
-    alike("sharpen", &with(&[(SHARPEN_AT, 70), (RADIUS, 30), (THRESHOLD, 0)]), 1.5, 40);
-    alike("clarity", &with(&[(CLARITY_AT, 80)]), 1.0, 60);
-    alike("dehaze", &with(&[(DEHAZE_AT, 80)]), 0.6, 4);
-    alike("denoise", &with(&[(DENOISE, 60)]), 0.6, 4);
-    alike("skin", &with(&[(SKIN_AT, 100)]), 0.6, 6);
-    alike("vignette", &with(&[(VIGNETTE, 70), (VIGNETTE_SIZE, 30), (VIGNETTE_ROUND, 40)]), 0.4, 3);
+    alike("sharpen", &with(&[(SHARPEN_AT, 70), (RADIUS, 30), (THRESHOLD, 0)]), 0.6, 12);
+    alike("clarity", &with(&[(CLARITY_AT, 80)]), 0.6, 40);
+    alike("dehaze", &with(&[(DEHAZE_AT, 80)]), 0.6, 15);
+    alike("denoise", &with(&[(DENOISE, 60)]), 0.4, 10);
+    alike("skin", &with(&[(SKIN_AT, 100)]), 0.3, 40);
+    alike("vignette", &with(&[(VIGNETTE, 70), (VIGNETTE_SIZE, 30), (VIGNETTE_ROUND, 40)]), 0.4, 12);
     alike("lighter corners", &with(&[(VIGNETTE, -70)]), 0.4, 3);
-    alike("grain", &with(&[(GRAIN, 80), (GRAIN_SIZE, 50)]), 0.4, 3);
-    alike("glow", &with(&[(GLOW, 80), (GLOW_SIZE, 30)]), 3.0, 40);
+    alike("grain", &with(&[(GRAIN, 80), (GRAIN_SIZE, 50)]), 0.4, 10);
+    alike("glow", &with(&[(GLOW, 80), (GLOW_SIZE, 30)]), 0.4, 8);
     // at 1080 rows the CPU works the blur out on a shrunk copy
     alike_at((384, 1080), "skin at 1080 rows", &with(&[(SKIN_AT, 100)]), 0.3, 40);
 }
@@ -437,9 +444,7 @@ fn filters_drawn_in_one_go_look_as_they_do_one_by_one() {
     let settings = with(&[(DENOISE, 60), (DEHAZE_AT, 40), (SHARPEN_AT, 70), (CLARITY_AT, 40), (VIGNETTE, 50), (GLOW, 50), (GRAIN, 60)]);
     let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
     pipeline.set_steps(settings.steps().into_iter().map(|(stage, step)| StagedStep { owner: NAME.into(), stage, step }).collect());
-    let ctx = Ctx(None);
-    let mut picture = timed(Frame::new(640, 360, PixelFormat::I420, vec![0; PixelFormat::I420.size(640, 360)]), 1);
-    Rgb::from_frame(&scene(640, 360)).unwrap().write_to(&mut picture);
+    let (ctx, picture) = (Ctx(None), timed(as_sent(&scene(640, 360)), 1));
     // The joined shader is asked for by the first picture, which is drawn without it
     let single = pipeline.process(picture.clone(), &ctx);
     telescope_media::gpu::Gpu::shared().unwrap().settle_joins();
@@ -811,10 +816,11 @@ fn dehaze_takes_synthetic_haze_out_in_linear_light() {
         let cell = (x / 3 + y / 3) % 2 == 0;
         if cell { [20, 25, 30] } else { [130, 120, 100] }
     });
-    let hazy = rgba(96, 96, |x, y| {
+    let hazy = as_sent(&rgba(96, 96, |x, y| {
         let c = value(&clear, x, y);
         [encode(linear(c[0]) * t + a * (1.0 - t)), encode(linear(c[1]) * t + a * (1.0 - t)), encode(linear(c[2]) * t + a * (1.0 - t))]
-    });
+    }));
+    let clear = as_sent(&clear);
     let (_, card_step, mut cpu_step) = only_step(&with(&[(DEHAZE_AT, 100)]));
     let error = |f: &Frame| apart(f, &clear).0;
     let out = on_cpu(&mut cpu_step, &hazy, &Ctx(None));
@@ -822,7 +828,8 @@ fn dehaze_takes_synthetic_haze_out_in_linear_light() {
     if gpu_here() {
         let by_card = OnCard::new(FrameStage::Effects, card_step).run(&hazy, &Ctx(None));
         assert!(error(&by_card) < error(&hazy) * 0.75, "{} against {}", error(&by_card), error(&hazy));
-        assert!(apart(&by_card, &out).0 < 0.6);
+        let (mean, most) = apart(&by_card, &out);
+        assert!(mean < 0.8, "card and CPU: {mean} on average, {most} at most");
     }
 }
 

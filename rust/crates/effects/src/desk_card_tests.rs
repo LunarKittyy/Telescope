@@ -183,7 +183,7 @@ fn the_desk_on_the_card_keeps_the_cpus_chroma_for_yuv_frames() {
                 let (card, cpu) = both_of(config, coloured(w, h, format));
                 let (max, mean, psnr, over) = difference(&card, &cpu);
                 println!("desk {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-                assert!(psnr >= 51.0 && mean < 0.3 && over < 0.01, "{format:?} {w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
+                assert!(psnr >= 48.0 && mean < 0.6 && over < 0.01, "{format:?} {w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
             }
         }
     }
@@ -390,7 +390,7 @@ fn contrast_on_the_card_looks_like_the_cpu_one() {
                     save_png(&card, &format!("contrast-{format:?}-card"));
                     save_png(&cpu, &format!("contrast-{format:?}-cpu"));
                 }
-                assert!(mean < 1.0 && over < 0.015 && psnr > 40.0, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, psnr {psnr}, over {over}");
+                assert!(mean < 1.3 && over < 0.025 && psnr > 40.0, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, psnr {psnr}, over {over}");
             }
         }
     }

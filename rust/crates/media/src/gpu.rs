@@ -2413,7 +2413,7 @@ mod tests {
                 let (x, y) = (i % w, i / w);
                 (60.0 + 80.0 * x as f32 / w as f32 + 50.0 * ((x / 9 + y / 9) % 2) as f32 + 8.0 * noise()) as u8
             }).collect();
-            data.extend((0..w * h / 2).map(|i| (128.0 + 30.0 * (i as f32 * 0.02).sin() + 4.0 * noise()) as u8));
+            data.extend((0..w * h / 2).map(|i| (128.0 + 30.0 * ((i % (w / 2)) as f32 * 0.03 + (i / (w / 2)) as f32 * 0.02).sin() + 4.0 * noise()) as u8));
             let frame = Frame::new(w, h, PixelFormat::I420, data);
             for lut in [&cube, &table] {
                 let mut slots = [ShaderSlot::new(lut.shader())];
@@ -2424,7 +2424,7 @@ mod tests {
                 let (mean, worst) = (apart.iter().sum::<i32>() as f32 / apart.len() as f32, apart.iter().max().unwrap());
                 eprintln!("{w}x{h} {} on {}: mean {mean:.3}, most {worst}", lut.kind(), gpu.adapter_name);
                 // Without a card a block of pixels is graded together, which is a little off where it has an edge in it
-                assert!(mean < 0.8 && *worst <= 10, "{w}x{h} {} on {}: mean {mean}, most {worst}", lut.kind(), gpu.adapter_name);
+                assert!(mean < 0.7 && *worst <= 6, "{w}x{h} {} on {}: mean {mean}, most {worst}", lut.kind(), gpu.adapter_name);
             }
         }
     }
