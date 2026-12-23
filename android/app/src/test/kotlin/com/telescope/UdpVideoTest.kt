@@ -34,7 +34,7 @@ class UdpVideoTest {
         private val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         private val port = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
         private val out = UdpSeal(key, UdpWire.TO_PHONE)
-        val runner = Thread { client.run { null } }.apply { start() }
+        val runner = Thread { client.run() }.apply { start() }
 
         fun tell(plain: ByteArray) {
             val sealed = out.seal(plain)
@@ -282,7 +282,7 @@ class UdpVideoTest {
         val hello = client.hello()
         val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         val phonePort = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
-        val runner = Thread { client.run { byteArrayOf(9, 9) } }.apply { start() }
+        val runner = Thread { client.run() }.apply { start() }
         val inbound = UdpSeal(key, UdpWire.TO_DESKTOP)
         val outbound = UdpSeal(key, UdpWire.TO_PHONE)
         fun receive(): ByteBuffer {
@@ -299,7 +299,7 @@ class UdpVideoTest {
         val packet = ByteArray(3000) { 7 } + H264Stream.AUD
         val data = byteArrayOf(9, 9) + packet
         client.offer(ByteArray(10) + H264Stream.AUD, key = false)  // nothing goes before a keyframe
-        client.offer(packet, key = true)
+        client.offer(packet, key = true, setup = byteArrayOf(9, 9))
         val first = receive()
         assertArrayEquals(oldFragment(0, data, true, 0), first.array())
         assertEquals(0, first.int)  // frame 0
@@ -346,5 +346,34 @@ class UdpVideoTest {
         add(5, 66 + 1200 + 1100)
         assertFalse(sent.containsKey(2))
         assertTrue(sent.containsKey(5))
+    }
+
+    @Test
+    fun `a waiting keyframe goes out with the setup it was made with`() {
+        val desktop = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress()).apply { soTimeout = 2000 }
+        val listener = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
+        val session = java.net.Socket(java.net.InetAddress.getLoopbackAddress(), listener.localPort)
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { emptyList() })
+        val client = UdpVideoClient(listener.accept(),
+            java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), desktop.localPort)) {}
+        val field = MjpegServer::class.java.getDeclaredField("udpClients").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(server) as MutableCollection<UdpVideoClient>).add(client)
+        val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(client.hello())!!.groupValues[1])
+        val (oldSetup, newSetup) = byteArrayOf(1, 1) to byteArrayOf(2, 2)
+        server.sendH264(oldSetup, key = false, config = true)
+        server.sendH264(byteArrayOf(11, 11) + H264Stream.AUD, key = true, config = false)
+        // The size changes while that picture waits for the sender: the new encoder says its setup before its first picture
+        server.sendH264(newSetup, key = false, config = true)
+        val runner = Thread { client.run() }.apply { start() }
+        try {
+            val buf = ByteArray(2048)
+            val p = java.net.DatagramPacket(buf, buf.size)
+            desktop.receive(p)
+            val plain = UdpSeal(key, UdpWire.TO_DESKTOP).open(buf, p.length)!!
+            assertArrayEquals(oldSetup, plain.copyOfRange(UdpWire.HEADER, UdpWire.HEADER + 2), "the old picture was sent behind the new encoder's setup")
+        } finally {
+            client.close(); session.close(); listener.close(); desktop.close(); runner.join(2000)
+        }
     }
 }

@@ -174,7 +174,7 @@ class MjpegServer(
             return
         }
         frameRate.tick()
-        udpClients.forEach { it.offer(packet, key) }
+        udpClients.forEach { it.offer(packet, key, h264Config) }
         if (h264Clients.isEmpty() && udpClients.isEmpty()) return
         var wantKey = false
         for (c in h264Clients) {
@@ -384,7 +384,7 @@ class MjpegServer(
                             udpClients.add(client)
                             onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                             requestKeyFrame()  // a decoder can only start at one
-                            client.run { h264Config }
+                            client.run()
                         } finally { udpClients.remove(client); client.close() }
                     } finally { streamSlots.release() }
                 }
