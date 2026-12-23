@@ -304,6 +304,9 @@ impl telescope_core::output::Held for CameraWatch {
     fn running(&self) -> bool {
         self.0.running()
     }
+    fn certain(&self) -> bool {
+        self.0.job().deps.reliable.load(Ordering::SeqCst)
+    }
 }
 
 #[cfg(windows)]

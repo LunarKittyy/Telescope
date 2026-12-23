@@ -24,7 +24,7 @@ use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "background";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/background.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/background.slint"));
 pub const MODES: [(&str, &str); 3] = [("off", n_("Off")), ("blur", n_("Blur")), ("picture", n_("Picture"))];
 /// The picture control shows its picture this many columns wide, twice what it takes on a sharp screen.
 const THUMB_COLUMNS: usize = 96;

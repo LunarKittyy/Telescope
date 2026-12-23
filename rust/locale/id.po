@@ -4169,9 +4169,6 @@ msgstr "Buka pengaturan On Air."
 msgid "Open the Telescope page in the browser again."
 msgstr "Buka kembali halaman Telescope di browser."
 
-msgid "Open the app on the phone first."
-msgstr "Buka aplikasi di ponsel terlebih dahulu."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8987,9 +8984,6 @@ msgstr "Ya, {level}"
 msgid "You"
 msgstr "Anda"
 
-msgid "You can start streaming now."
-msgstr "Anda dapat mulai streaming sekarang."
-
 msgid "You have the latest version."
 msgstr "Anda menggunakan versi terbaru."
 
@@ -11403,6 +11397,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Buka kembali halaman Telescope di dalamnya."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Buka aplikasi di ponsel terlebih dahulu."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Buka log lengkap. Log disimpan di folder sementara yang dibersihkan oleh sistem."
 
@@ -12711,6 +12708,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Kuning: limiter menahan puncak suara. Merah: suara pecah (clipping)."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Anda dapat mulai streaming sekarang."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

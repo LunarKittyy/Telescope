@@ -54,10 +54,6 @@ export component NameTagCard inherits Card {
     in-out property <int> position-current: 0;
     in property <[string]> size-items: ["", "", ""];
     in-out property <int> size-current: 1;
-    // What the plugin starts from, for the mark on a row that has moved off it
-    in property <int> style-default: 0;
-    in property <int> position-default: 0;
-    in property <int> size-default: 1;
     callback switch-toggled-by-hand(bool);
     callback text-edited(int, string);
     callback choice-picked(int, int);
@@ -121,7 +117,7 @@ export component NameTagCard inherits Card {
         icon: Icons.layout;
         label: @tr("Position and style");
         hue: root.hue;
-        changed: position-current != position-default || style-current != style-default;
+        changed: position-current != 0 || style-current != 0;
         HorizontalLayout {
             spacing: Theme.gap;
             AnchorFrame {
@@ -173,7 +169,7 @@ export component NameTagCard inherits Card {
         icon: Icons.text-size;
         label: @tr("Size");
         hue: root.hue;
-        changed: size-current != size-default;
+        changed: size-current != 1;
         sizes := PictureSegmented {
             label: @tr("Size");
             items: size-items;

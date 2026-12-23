@@ -44,6 +44,10 @@ pub trait Held: Send + Sync {
     fn start(&self);
     fn stop(&self);
     fn running(&self) -> bool;
+    /// For a camera's watch (Outputs::watch_slot): whether its "nobody reads" can be trusted right now, as watch_reliable says for the main camera's.
+    fn certain(&self) -> bool {
+        false
+    }
 }
 
 /// What the virtual camera shows while nothing streams to it (vcam.WaitScreen).

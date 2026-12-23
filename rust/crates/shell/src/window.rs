@@ -1892,9 +1892,7 @@ impl Window {
 
     fn set_window_props(ui: &ComponentInstance, plugin: &str, id: &str, props: &Value) {
         for (k, v) in props.as_object().into_iter().flatten() {
-            if let Err(e) = crate::same::set(ui, k, to_property(ui, k, v)) {
-                log::warn!("{plugin} set {k} on its window {id}: {e:?}");
-            }
+            crate::same::set_for(ui, k, to_property(ui, k, v), plugin, id);
         }
     }
 
@@ -1911,9 +1909,7 @@ impl Window {
         };
         for (k, v) in props.as_object().into_iter().flatten() {
             let name = format!("{}-{k}", r.id);
-            if let Err(e) = crate::same::set(&self.ui, &name, to_property(&self.ui, &name, v)) {
-                log::warn!("{plugin} set {k} on its {ui}: {e:?}");
-            }
+            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
         }
     }
 

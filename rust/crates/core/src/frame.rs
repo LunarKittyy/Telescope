@@ -69,6 +69,17 @@ pub struct Frame {
     /// How much of each pixel is the picture, for a frame whose background was cut out; None for a frame that is all picture, which is every frame today.
     alpha: Option<Arc<Alpha>>,
     copied: Copied,
+    layout: LayoutAt,
+}
+
+/// What FrameStore::hidings said before the other streams in a layout were read, None for a picture with no other stream in it. Not part of the picture either.
+#[derive(Clone, Copy, Debug, Default)]
+struct LayoutAt(Option<u64>);
+
+impl PartialEq for LayoutAt {
+    fn eq(&self, _: &LayoutAt) -> bool {
+        true
+    }
 }
 
 /// How long the decoder took to copy a frame's picture off the graphics card and pack it, when leaving it there would have spared that.
@@ -275,7 +286,7 @@ impl Frame {
     pub fn from_surface(width: u32, height: u32, format: PixelFormat, surface: Arc<dyn DecodedSurface>) -> Frame {
         let data = Arc::new(Vec::new());
         let decoded = Some(Decoded { of: Arc::downgrade(&data), picture: None, surface: Some(surface), size: (width, height, format) });
-        Frame { width, height, format, data, number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded, alpha: None, copied: Copied::default() }
+        Frame { width, height, format, data, number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
     }
 
     /// A flat dark picture: black luma and neutral chroma for the YUV formats, opaque black for the others.
@@ -290,7 +301,7 @@ impl Frame {
 
     /// The frame's size, format and stamps with no pixels and no hold on a decoder surface, for a record of a picture that is kept elsewhere.
     pub fn without_pixels(&self) -> Frame {
-        Frame { width: self.width, height: self.height, format: self.format, data: Arc::default(), number: self.number, time_ns: self.time_ns, capture_ns: self.capture_ns, phone_share: self.phone_share, phone_lens: self.phone_lens.clone(), geometry: self.geometry.clone(), mask_space: self.mask_space, decoded: None, alpha: self.alpha.clone(), copied: Copied::default() }
+        Frame { width: self.width, height: self.height, format: self.format, data: Arc::default(), number: self.number, time_ns: self.time_ns, capture_ns: self.capture_ns, phone_share: self.phone_share, phone_lens: self.phone_lens.clone(), geometry: self.geometry.clone(), mask_space: self.mask_space, decoded: None, alpha: self.alpha.clone(), copied: Copied::default(), layout: self.layout }
     }
 
     /// The surface while the frame still names the decoder's original picture.
@@ -309,12 +320,28 @@ impl Frame {
         self.copied.0
     }
 
+    /// Notes that the frame shows other streams as they were when FrameStore::hidings said `hidings`, None for one that shows none.
+    pub fn set_layout_at(&mut self, hidings: Option<u64>) {
+        self.layout = LayoutAt(hidings);
+    }
+
+    /// Whether something began hiding in a stream since the layout in this frame was made: it may show what is hidden now, and mustn't go out any more.
+    pub fn outdated_layout(&self, hidings: u64) -> bool {
+        self.layout.0.is_some_and(|at| at != hidings)
+    }
+
+    /// What set_layout_at noted.
+    pub fn layout_at(&self) -> Option<u64> {
+        self.layout.0
+    }
+
     /// Everything the other frame says about its picture besides the pixels and what they were made from.
     pub fn take_stamps(&mut self, from: &Frame) {
         (self.number, self.time_ns, self.capture_ns, self.phone_share) = (from.number, from.time_ns, from.capture_ns, from.phone_share);
         self.phone_lens = from.phone_lens.clone();
         self.geometry = from.geometry.clone();
         self.mask_space = from.mask_space;
+        self.layout = from.layout;
     }
 
     /// The packed RAM picture, made once by media when first needed, with this frame's stamps.
@@ -328,7 +355,7 @@ impl Frame {
 
     pub fn new(width: u32, height: u32, format: PixelFormat, data: Vec<u8>) -> Frame {
         debug_assert_eq!(data.len(), format.size(width, height));
-        Frame { width, height, format, data: Arc::new(data), number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded: None, alpha: None, copied: Copied::default() }
+        Frame { width, height, format, data: Arc::new(data), number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded: None, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
     }
 
     /// The alpha plane, while it is the size of the picture: one left behind by a step that changed the size reads as none.
@@ -635,6 +662,16 @@ pub enum Touch {
     Changes,
 }
 
+/// What a step that lays several pictures into one has the pipeline do with a frame (CpuStep::compose).
+pub enum Composition {
+    /// The frame goes on as it is.
+    Leave,
+    /// The card draws this scene at this size, from these streams' pictures (this stream's own is the frame).
+    Draw { scene: crate::compose::Scene, size: (u32, u32), pictures: Vec<(String, crate::media::PipelineFrame)> },
+    /// The processor does it (CpuStep::process).
+    Process,
+}
+
 /// A frame step in Rust, run on the stream's thread.
 pub trait CpuStep: Send {
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext);
@@ -662,6 +699,18 @@ pub trait CpuStep: Send {
     fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
         Touch::Changes
     }
+    /// Whether this step lays several streams' pictures into this stream's, which the card can do from the pictures it has (compose).
+    fn composes(&self, _source_id: &str) -> bool {
+        false
+    }
+    /// For a step that composes, in place of process: what to do with this frame, which may have no pixels in memory. Only its size, format, stamps and alpha can be read.
+    fn compose(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Composition {
+        Composition::Process
+    }
+    /// Told what became of a frame compose had the card draw: this stream's own picture from before, and the one that goes out when no later step changed it.
+    fn composed(&mut self, _own: crate::media::PipelineFrame, _out: Option<&crate::media::PipelineFrame>) {}
+    /// The stream's finished picture, wherever it is: for a step that only passes it on, on a thread of its own, so nothing comes off the card on the stream's.
+    fn finished(&mut self, _picture: &crate::media::PipelineFrame, _ctx: &dyn FrameContext) {}
     /// Told when the pipeline sends a dark frame in place of this step's work because it's skipped, without touch or process being asked. Only for a step that hides.
     fn withheld(&self, _ctx: &dyn FrameContext) {}
     /// For the CPU half of an Either: the shader's uniforms for a frame of this size, asked before each run on the card. A step whose
