@@ -1014,11 +1014,9 @@ class MjpegServerTest {
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
-                socket.receiveBufferSize = 4096
-                socket.getOutputStream().write("GET /v1/still/file?id=a&n=0 HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                startDownload(socket, "t")
                 Thread.sleep(2_000)  // reading nothing while the phone's writes fill up
-                socket.soTimeout = 5_000
-                val read = try { socket.getInputStream().readBytes().size.toLong() } catch (_: java.io.IOException) { 0L }
+                val read = drained(socket)
                 assertTrue(read < file.length(), "read $read of ${file.length()}")
             }
         } finally {
@@ -1027,8 +1025,9 @@ class MjpegServerTest {
         }
     }
 
+    // The files are far bigger than this, so the phone still gets stuck. Through a 4 KB one the rest trickled for a minute
     private fun startDownload(socket: Socket, token: String) {
-        socket.receiveBufferSize = 4096
+        socket.receiveBufferSize = 256 * 1024
         socket.getOutputStream().write("GET /v1/still/file?id=a&n=0 HTTP/1.1\r\nAuthorization: Bearer $token\r\n\r\n".toByteArray())
     }
 
