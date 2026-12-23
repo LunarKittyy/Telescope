@@ -3755,6 +3755,9 @@ msgstr "Telescope'un kullanabileceği bir grafik kartı yok"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Masaüstü ortamının kısayol ayarlarında hiçbir tuş atanmamış"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Bu lensde manuel pozlama yok. Sabit, mevcut pozlamayı dondurur."
 
@@ -4541,6 +4544,10 @@ msgstr "Telefonunu seç."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file} ya da platform-tools zip dosyasını seç"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "Seçilen"
@@ -5457,6 +5464,9 @@ msgstr "Mikrofonun bağlantısını kesmeden uygulamalara sessizlik gönder."
 
 msgid "Send the request now to check that it works"
 msgstr "Çalıştığını kontrol etmek için isteği şimdi gönder"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Videoyu Wi-Fi üzerinden, kayıp paketleri beklemek yerine onları atlayan UDP ile gönder"
@@ -7648,6 +7658,9 @@ msgstr "Eklentinin klasörü ({folder}) eklentiler klasöründen silinir. Eklent
 msgid "The preset the shortcut applies"
 msgstr "Kısayolun uyguladığı ön ayar"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "İşlemci"
 
@@ -7804,6 +7817,12 @@ msgstr "Tema, renkler, boyutlar, hareket ve dil."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Mac için henüz güncelleme yok. Yeni sürümleri Telescope web sitesinden indir."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Kaldırılacak hiçbir şey yok"
 
@@ -7828,6 +7847,9 @@ msgstr "Bu bilgisayar için henüz yüksek kaliteli kırpma yok. Bunun yerine no
 msgid "There's no nightly release yet."
 msgstr "Henüz bir Nightly sürümü yok."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7839,6 +7861,9 @@ msgstr "Bu bilgisayar için henüz bir vision indirmesi yok."
 
 msgid "There's no vision pack for this computer."
 msgstr "Bu bilgisayar için vision paketi yok."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7890,6 +7915,9 @@ msgstr "Bu kamera tek bir fotoğraf için {what} ayarını yapamıyor."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Bu kamera böyle bir fotoğraf çekemez."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Bu kameranın mikrofonu Telescope üzerinden geçmez. Bunun yerine kamerayı kullanan uygulamada mikrofon olarak onu seç."
@@ -7996,6 +8024,10 @@ msgstr "Bu lens odağı ayarlayamaz ya da sabitleyemez."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Bu lens beyaz dengesini ayarlayamaz ya da sabitleyemez."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Bu lensin sunabileceği bir Gece modu yok"
@@ -8239,6 +8271,9 @@ msgstr "Kameranın orijinal renklerini görmek için renk düzenlemesini kapat."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Sol gözün görüntüsünü sağ gözle hizalanacak şekilde çevir."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Telefonun kamerasını tekrar aç."
@@ -9127,6 +9162,9 @@ msgstr "Telefonun kendi aralığının ötesindeki yakınlaştırma bu bilgisaya
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Her ikisinin de aynı şeyi göstermesini sağlamak için daha geniş açıyı gören telefona yakınlaştır (sağdaki %100'ün üzerinde, soldaki altında)."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

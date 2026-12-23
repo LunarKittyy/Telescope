@@ -3755,6 +3755,9 @@ msgstr "Nessuna scheda grafica utilizzabile da Telescope"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nessun tasto impostato nelle impostazioni delle scorciatoie dell'ambiente desktop"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Questo obiettivo non supporta l'esposizione manuale. Blocca congela l'esposizione attuale."
 
@@ -4541,6 +4544,10 @@ msgstr "Scegli il telefono."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Scegli {file} o il file zip di platform-tools"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "Scelto"
@@ -5457,6 +5464,9 @@ msgstr "Invia silenzio alle app senza disconnettere il microfono."
 
 msgid "Send the request now to check that it works"
 msgstr "Invia la richiesta adesso per verificare che funzioni"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Invia il video tramite Wi-Fi con UDP, ignorando i pacchetti persi invece di attenderli"
@@ -7648,6 +7658,9 @@ msgstr "La cartella del plugin ({folder}) viene eliminata dalla cartella dei plu
 msgid "The preset the shortcut applies"
 msgstr "Il predefinito applicato dalla scorciatoia"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Il processore"
 
@@ -7804,6 +7817,12 @@ msgstr "Tema, colori, dimensioni, animazioni e lingua."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Non ci sono ancora aggiornamenti per Mac. Scarica le nuove versioni dal sito di Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Non c'è nulla da rimuovere"
 
@@ -7828,6 +7847,9 @@ msgstr "Non è ancora disponibile un ritaglio di alta qualità per questo comput
 msgid "There's no nightly release yet."
 msgstr "Non ci sono ancora versioni nightly."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7839,6 +7861,9 @@ msgstr "Non è ancora disponibile un download Vision per questo computer."
 
 msgid "There's no vision pack for this computer."
 msgstr "Non è disponibile alcun pacchetto vision per questo computer."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7890,6 +7915,9 @@ msgstr "Questa fotocamera non può impostare {what} per una foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Questa fotocamera non può scattare questo tipo di foto."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Il microfono di questa fotocamera non passa per Telescope. Sceglilo invece come microfono nell'app che usa la fotocamera."
@@ -7996,6 +8024,10 @@ msgstr "Questo obiettivo non può impostare né bloccare la messa a fuoco."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Questo obiettivo non può impostare né bloccare il bilanciamento del bianco."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Questo obiettivo non ha la modalità notturna"
@@ -8239,6 +8271,9 @@ msgstr "Disattiva la correzione colore per vedere i colori originali della fotoc
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Gira l'immagine dell'occhio sinistro per allinearla a quella destra."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Riattiva la fotocamera del telefono."
@@ -9127,6 +9162,9 @@ msgstr "Lo zoom oltre l'intervallo nativo del telefono viene ritagliato su quest
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Ingrandisci il telefono con la visuale più ampia (quello di destra sopra il 100 %, quello di sinistra sotto) affinché entrambi mostrino la stessa inquadratura."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

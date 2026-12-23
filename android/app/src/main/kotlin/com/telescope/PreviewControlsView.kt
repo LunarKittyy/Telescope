@@ -116,6 +116,8 @@ class PreviewControlsView(
     private var downX = 0f
     private var downY = 0f
     private var swallow = false
+    // A touch that began on the rim around the cog opens the panel
+    private var onRim = false
     private val hideToast = Runnable { toastShown.target = 0f; animateOrSnap() }
     private val hideHint = Runnable { fadeHintOut() }
     // Auto's readings (ISO, shutter, white balance, focus) move with the scene: while a ruler is open they are read about 4 times a second
@@ -486,7 +488,7 @@ class PreviewControlsView(
         val dialCells = if (wbSlot) 2 else 3
         val dial = (cellW * dialCells + 2 * ruler.inset).roundToInt()
         ruler.measure(exactly(dial), exactly((RulerView.HEIGHT * d).roundToInt()))
-        pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
+        pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.TOUCH_HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
         // Clear of the cog, whichever side it is on
         val toastRoom = minOf(w * 0.8f, w - 2 * (MARGIN + CogPanel.BUTTON + ROW_GAP) * d).roundToInt().coerceAtLeast(1)
@@ -700,6 +702,10 @@ class PreviewControlsView(
         return panel.hits(point[0], point[1])
     }
 
+    // The rim around the shut cog, which lies outside the panel's own view
+    private fun nearCog(x: Float, y: Float) = panel.isShut &&
+        maxOf(abs(x - cogX.value), abs(y - (MARGIN + CogPanel.BUTTON / 2f) * d)) <= CogPanel.REACH * d
+
     // With the panel open, a touch anywhere else only closes it
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
         ev.actionMasked == MotionEvent.ACTION_DOWN && panel.isOpen && !onPanel(ev.x, ev.y)
@@ -715,17 +721,20 @@ class PreviewControlsView(
                     arcOpen -> { setArc(false); true }
                     else -> false
                 }
+                onRim = !swallow && nearCog(event.x, event.y)
             }
             MotionEvent.ACTION_UP -> {
                 val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
-                if (!swallow && streaming && still) {
+                if (onRim) {
+                    if (still) panel.open(true)
+                } else if (!swallow && streaming && still) {
                     performClick()
                     if (onTapFocus(event.x, event.y)) closeRuler()
                 }
             }
         }
         // Only a stream's picture takes taps; standalone Preview lets them through except to close the panel
-        return streaming || swallow
+        return streaming || swallow || onRim
     }
 
     override fun performClick(): Boolean = super.performClick()

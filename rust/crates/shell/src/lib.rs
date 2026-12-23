@@ -11,6 +11,7 @@ pub mod doc;
 mod extra_cameras;
 pub mod file_dialog;
 mod frame;
+mod full_screen;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod kde;
 #[cfg(target_os = "linux")]

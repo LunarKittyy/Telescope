@@ -3189,6 +3189,10 @@ impl Plugin for ConnectionPlugin {
         actions
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.pick_options().is_empty().then(|| tr("Add a phone to stream from."))
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         if id == "connection.add_phone" && test_offer_file().is_some() {
             self.open_add_phone(host);

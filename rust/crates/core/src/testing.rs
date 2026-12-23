@@ -148,6 +148,10 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What plugin_off answers for a plugin's name.
+    pub plugins_off: HashMap<String, String>,
+    /// Every tell().
+    pub told: Vec<String>,
     /// What why_not answers for an action id.
     pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
@@ -556,6 +560,12 @@ impl HostShell for FakeHost {
     }
     fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
         self.action_reasons.get(id).cloned()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.plugins_off.get(name).cloned()
+    }
+    fn tell(&mut self, text: &str) {
+        self.told.push(text.into());
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));

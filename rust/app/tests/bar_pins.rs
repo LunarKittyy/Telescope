@@ -7,6 +7,7 @@ use serde_json::json;
 use slint::ComponentHandle;
 use std::collections::BTreeMap;
 use telescope_core::event::Event;
+use telescope_core::host::HostShell;
 use telescope_core::plugin::Plugin;
 use telescope_core::stats::Hub;
 use telescope_core::ui::UiEvent;
@@ -548,4 +549,26 @@ fn the_status_word_starts_after_the_pins_on_its_left() {
     let fps = pin(&r, "fps");
     let number = |name: &str| match r.w.ui.get_property(name) { Ok(slint_interpreter::Value::Number(n)) => n as f32, other => panic!("{name} {other:?}") };
     assert!(number("bar-status-x") >= num(&fps, "x") + num(&fps, "w"), "the status starts after the frame rate: {} against {fps:?}", number("bar-status-x"));
+}
+
+#[test]
+fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
+    let r = with_stats("bar-said");
+    let said = "Torch: This lens has no flash to use as a torch";
+    let ask = |r: &Rig| {
+        telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "stats".into() }.tell(said);
+        r.w.process();
+        settle(r);
+    };
+    ask(&r);
+    assert_eq!(r.text("said"), said);
+    assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
+    r.start();
+    reports(&r, 0, "Telescope", 30, "12.4 Mbps");
+    ask(&r);
+    let room = match r.w.ui.get_property("bar-status-room") { Ok(slint_interpreter::Value::Number(n)) => n, other => panic!("{other:?}") };
+    assert!(room > 300.0, "it fits beside the pins: {room}");
+    r.skip(6000);
+    settle(&r);
+    assert_eq!(r.text("said"), "");
 }

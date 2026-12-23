@@ -1208,6 +1208,19 @@ impl Plugin for ColourGradingPlugin {
         out
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if !self.paired.on() {
+            return self.paired.why();
+        }
+        // Each slider is on a page of its own, and Strength needs a LUT to be the strength of
+        match id {
+            "colour_grading.on" | "colour_grading.compare" => None,
+            "colour_grading.lut_strength" if self.page != 2 => Some(actions::pick_first(&[&tr("LUT")])),
+            "colour_grading.lut_strength" => self.lut_path.is_empty().then(|| tr("Pick a .cube LUT file to apply on top of the grade.")),
+            _ => (self.page != 0).then(|| actions::pick_first(&[&tr("Primaries")])),
+        }
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // A disabled card (no phone yet) and a hidden page leave their shortcuts with nothing to do

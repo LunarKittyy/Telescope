@@ -1166,6 +1166,10 @@ impl Plugin for CompositePlugin {
         }
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        (id == "composite.layout" && self.names().is_empty()).then(|| tr("There are no saved layouts yet"))
+    }
+
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
         if id != "composite.on" {
             return;

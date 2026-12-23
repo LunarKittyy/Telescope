@@ -3746,6 +3746,9 @@ msgstr "Telescope에서 사용할 수 있는 그래픽 카드가 없음"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "데스크톱 단축키 설정에 키가 지정되지 않음"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "이 렌즈는 수동 노출을 지원하지 않아요. 유지를 누르면 현재 노출이 고정돼요."
 
@@ -4532,6 +4535,10 @@ msgstr "휴대폰을 선택해 주세요."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file} 또는 platform-tools zip 선택"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "선택한 색"
@@ -5445,6 +5452,9 @@ msgstr "마이크 연결을 끊지 않고 앱에 무음을 보내요."
 
 msgid "Send the request now to check that it works"
 msgstr "정상 작동 여부를 확인하기 위해 지금 요청 보내기"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "손실된 패킷을 기다리는 대신 건너뛰는 UDP를 사용하여 Wi-Fi로 비디오 전송"
@@ -7630,6 +7640,9 @@ msgstr "플러그인 폴더({folder})가 plugins 폴더에서 삭제되었어요
 msgid "The preset the shortcut applies"
 msgstr "단축키로 적용할 프리셋"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "프로세서"
 
@@ -7786,6 +7799,12 @@ msgstr "테마, 색, 크기, 모션, 언어."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "아직 Mac용 업데이트가 없어요. 새 버전은 Telescope 웹사이트에서 받으세요."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "제거할 항목이 없어요"
 
@@ -7810,6 +7829,9 @@ msgstr "이 컴퓨터용 고화질 인물 분리가 아직 지원되지 않아�
 msgid "There's no nightly release yet."
 msgstr "아직 Nightly 릴리스가 없어요."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7821,6 +7843,9 @@ msgstr "이 컴퓨터용 비전 다운로드가 아직 제공되지 않아요."
 
 msgid "There's no vision pack for this computer."
 msgstr "이 컴퓨터용 Vision 팩이 없어요."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7872,6 +7897,9 @@ msgstr "이 카메라는 사진 한 장에 {what}을(를) 설정할 수 없어�
 
 msgid "This camera can't take that kind of photo."
 msgstr "이 카메라로는 해당 유형의 사진을 촬영할 수 없어요."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "이 카메라의 마이크는 Telescope를 거치지 않아요. 대신 카메라를 쓰는 앱에서 이 마이크를 직접 선택하세요."
@@ -7978,6 +8006,10 @@ msgstr "이 렌즈는 초점을 설정하거나 고정할 수 없어요."
 
 msgid "This lens can't set or hold white balance."
 msgstr "이 렌즈는 화이트 밸런스를 설정하거나 고정할 수 없어요."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "이 렌즈에는 야간 모드가 없어요"
@@ -8221,6 +8253,9 @@ msgstr "카메라의 원래 색상을 보려면 색보정을 끄세요."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "왼쪽 눈의 화면을 돌려 오른쪽과 맞춰요."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "휴대폰 카메라를 다시 켜요."
@@ -9108,6 +9143,9 @@ msgstr "휴대폰 자체 지원 범위를 초과하는 줌은 이 컴퓨터에�
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "더 넓은 시야를 보는 휴대폰의 줌을 조정해(오른쪽은 100% 초과, 왼쪽은 100% 미만) 두 화면에 같은 장면이 보이게 하세요."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::remote::{checked_params, why_refused};
+use crate::remote::{checked_params, why_missing, why_refused};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginSettings, Poster};
 use telescope_core::i18n::{n_, tr, tr_ctx, Fields};
@@ -1259,14 +1259,14 @@ impl McpPlugin {
             Some(_) => return Err("params has to be an object of name to value.".into()),
         };
         let Some((plugin, action)) = host.shortcut_actions().into_iter().find(|(_, a)| a.id == id) else {
-            return Err(format!("There is no action called {id:?}. actions lists them."));
+            return Err(why_missing(host, id).unwrap_or_else(|| format!("There is no action called {id:?}. actions lists them.")));
         };
         let params = Value::Object(checked_params(&action, &given, true)?);
         let revs = self.journal_revisions(host);
         let before = all_configs(host);
         let source = host.focused_source_id();
         let Some(said) = host.run_action(&plugin, id, &params) else {
-            let why = why_refused(host, &plugin, &action, &params);
+            let why = why_refused(host, Some(&plugin), &action, &params);
             return Err(why.unwrap_or_else(|| format!("{} can't be used right now (no device, or its control is off).", action.label)));
         };
         let moved = moves(host, &before, &all_configs(host));

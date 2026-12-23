@@ -348,6 +348,8 @@ export component TelescopeWindow inherits Window {
     in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
+    // Why a key did nothing, for a few seconds in the status's place
+    in property <string> said;
     // Set from `status` when it is the streaming sentence: the camera and the size it names
     in property <string> status-camera;
     in property <string> status-size;
@@ -634,6 +636,7 @@ const BODY_BOTTOM: &str = r#"        }
         width: root.width;
         status: root.status;
         status-kind: root.status-kind;
+        said: root.said;
         status-shown: root.bar-status-shown;
         status-x: root.bar-status-x;
         status-room: root.bar-status-room;
