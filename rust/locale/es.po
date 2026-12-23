@@ -791,6 +791,9 @@ msgstr "Cámara"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "El acceso a la cámara está desactivado en Windows (Configuración > Privacidad y seguridad > Cámara). Actívalo e intenta de nuevo"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Velocidad de fotogramas de la cámara"
 
@@ -6901,6 +6904,12 @@ msgstr "La regla USB de Telescope no está en esta computadora."
 msgid "Telescope's mic is live"
 msgstr "El micrófono de Telescope está activo"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Los efectos propios de Telescope están usando la mayor parte de la computadora."
 
@@ -6930,6 +6939,10 @@ msgstr "Avisarme cuando se detenga una transmisión"
 
 msgid "Temperature"
 msgstr "Temperatura"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7453,6 +7466,9 @@ msgstr ""
 "\n"
 "Revisa si hay una solicitud de permisos o un error en el teléfono."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "El micrófono del teléfono está en uso"
 
@@ -7491,6 +7507,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "La imagen cambió. Captura la habitación vacía de nuevo."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

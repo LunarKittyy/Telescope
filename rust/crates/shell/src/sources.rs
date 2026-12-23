@@ -173,13 +173,26 @@ fn sentence(text: &str) -> String {
 /// stream wants it (a restart keeps it off).
 pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
     let Some(session) = source.session() else { return };
-    let key = format!("camera_taken:{}", source.id_str());
-    if truthy(state, "camera_taken") {
-        // Android gives the camera to the app on screen; the phone opens it again once that app lets go
-        host.show_issue(&key, &tr("Another app on the phone is using the camera"),
-                        &tr("The stream resumes automatically once the other app closes or releases the camera."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
-    } else {
-        host.clear_issue(&key);
+    // The phone keeps the stream and opens the camera again by itself
+    let gone = state.get("camera_gone").and_then(Value::as_str);
+    if let (Some(_), Some(phone)) = (gone, source.kind.as_phone().filter(|_| source.recovering())) {
+        phone.answers_without_camera();
+    }
+    let before = std::mem::replace(&mut source.state.borrow_mut().camera_gone, gone.map(str::to_string));
+    // Asked every few seconds: a banner someone closed only returns with another reason
+    if before.as_deref() != gone {
+        let key = format!("camera_gone:{}", source.id_str());
+        let show = |title: String, text: String| host.show_issue(&key, &title, &text, vec![], Until::CameraConnectsOrStops(source.id_str().into()));
+        match gone {
+            None => host.clear_issue(&key),
+            // Android gives the camera to the app on screen
+            Some("other_app") => show(tr("Another app on the phone is using the camera"),
+                                      tr("The stream resumes automatically once the other app closes or releases the camera.")),
+            Some("access_off") => show(tr("Camera access is switched off on the phone"),
+                                       tr("The picture returns once Camera access is turned on in the phone's quick settings.")),
+            Some(_) => show(tr("The phone's camera stopped working"),
+                            tr("The picture returns once the camera opens again. Restart the phone if that takes long.")),
+        }
     }
     show_heat(host, source, session.id, state);
     if truthy(state, "camera_off") != source.camera_off() {
@@ -847,7 +860,7 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error_code") || truthy(s, "camera_taken")) {
+            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error_code") || truthy(s, "camera_gone")) {
                 answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
@@ -880,6 +893,18 @@ impl PhoneKind {
                 answers.send(Answer::VersionChecked { phone, version: res.phone_version });
             }
         });
+    }
+
+    /// The phone can be reached and only its camera is gone: the clock for "Can't reach" starts over.
+    fn answers_without_camera(&self) {
+        self.gone_timer.restart();
+        self.clear_unreachable();
+    }
+
+    fn clear_unreachable(&self) {
+        if self.note_unreachable(false) {
+            (self.on_timer)("clear_unreachable", &self.sid());
+        }
     }
 
     pub fn retry_recovery(&self) {
@@ -1196,10 +1221,9 @@ impl SourceKind for PhoneKind {
             inner.recovery_gen += 1;
             inner.recovery_rounds = 0;
         }
-        if self.note_unreachable(false) {
-            (self.on_timer)("clear_unreachable", &self.sid());
-        }
-        (self.on_timer)("clear_camera_taken", &self.sid());
+        source.state.borrow_mut().camera_gone = None;
+        self.clear_unreachable();
+        (self.on_timer)("clear_camera_gone", &self.sid());
     }
 
     fn opener(&self) -> Option<Opener> {

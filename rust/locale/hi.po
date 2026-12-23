@@ -791,6 +791,9 @@ msgstr "कैमरा"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windows में कैमरा ऐक्सेस बंद है (Settings > Privacy & security > Camera). इसे चालू करें, फिर कोशिश करें"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "कैमरा फ़्रेम रेट"
 
@@ -6901,6 +6904,12 @@ msgstr "Telescope का USB नियम इस कंप्यूटर पर
 msgid "Telescope's mic is live"
 msgstr "Telescope का माइक चालू है"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope के अपने इफ़ेक्ट कंप्यूटर का ज़्यादातर हिस्सा इस्तेमाल कर रहे हैं."
 
@@ -6930,6 +6939,10 @@ msgstr "स्ट्रीम रुकने पर मुझे बताए�
 
 msgid "Temperature"
 msgstr "कलर टेम्परेचर"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7453,6 +7466,9 @@ msgstr ""
 "\n"
 "फ़ोन पर कोई अनुमति प्रॉम्प्ट या गड़बड़ी देखें."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "फ़ोन का माइक्रोफ़ोन उपयोग में है"
 
@@ -7491,6 +7507,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "तस्वीर बदल गई. खाली कमरे की तस्वीर फिर से लें."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

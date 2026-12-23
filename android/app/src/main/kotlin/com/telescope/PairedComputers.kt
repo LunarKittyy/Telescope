@@ -160,6 +160,9 @@ object PairedComputers {
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
             ?.takeIf { it.isNotBlank() } ?: Build.MODEL
 
+    // Whether everything here is in the file by now; what the full storage refused before is written again
+    fun save(context: Context): Boolean = prefs(context).edit().commit()
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

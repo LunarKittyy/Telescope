@@ -487,7 +487,9 @@ class PreviewControlsView(
         ruler.measure(exactly(dial), exactly((RulerView.HEIGHT * d).roundToInt()))
         pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
-        toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+        // Clear of the cog, whichever side it is on
+        val toastRoom = minOf(w * 0.8f, w - 2 * (MARGIN + CogPanel.BUTTON + ROW_GAP) * d).roundToInt().coerceAtLeast(1)
+        toast.measure(MeasureSpec.makeMeasureSpec(toastRoom, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
         val hintSpan = minOf(w.toFloat(), above)
         hint.measure(MeasureSpec.makeMeasureSpec((hintSpan * 0.75f).roundToInt().coerceAtLeast(1), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
     }
@@ -546,7 +548,7 @@ class PreviewControlsView(
         glide(torch, torchGlide, (torchCx - torch.measuredWidth / 2f).roundToInt(), (ticksCy - torch.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
-        val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
+        val toastTop = (margin + maxOf(0f, (button - toast.measuredHeight) / 2f)).roundToInt()
         toast.layout(toastLeft, toastTop, toastLeft + toast.measuredWidth, toastTop + toast.measuredHeight)
         val hintLeft = ((w - hint.measuredWidth) / 2f).roundToInt()
         val hintTop = (((margin + button) + rulerTop - hint.measuredHeight) / 2f).roundToInt()

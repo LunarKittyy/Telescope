@@ -1059,6 +1059,7 @@ pub fn start_refused_reason(error: Option<&str>, computer: Option<&str>) -> Stri
         "no_camera_permission" => tr("The phone hasn't given Telescope camera access.\n\nOpen the app on the phone and allow the camera permission."),
         "busy" => tr("The phone is busy starting or stopping a stream.\n\nTry again in a moment."),
         "start_refused" => tr("Android didn't let the camera start in the background.\n\nBring Telescope to the front on the phone and try again."),
+        "notifications_off" => tr("Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n\nAllow them in the phone's settings, or open Telescope on the phone and try again."),
         "not_paired" => tr("The phone doesn't recognise this computer anymore.\n\nClick Add a source to pair it again."),
         other => {
             let error = if other.is_empty() { tr("unknown error") } else { other.to_string() };
@@ -2386,6 +2387,7 @@ mod tests {
     #[test]
     fn busy_and_refusal_reasons_read_like_pythons() {
         assert_eq!(busy_other_reason(None), "The phone is streaming to another computer.\n\nStop the stream there or on the phone, then try again.");
+        assert!(start_refused_reason(Some("notifications_off"), None).starts_with("Telescope's notifications are off on the phone"));
         assert_eq!(start_refused_reason(Some("weird"), None), "The phone rejected the request to start streaming (weird).");
         assert_eq!(start_refused_reason(None, None), "The phone rejected the request to start streaming (unknown error).");
     }

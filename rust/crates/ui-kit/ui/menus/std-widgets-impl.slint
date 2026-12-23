@@ -44,7 +44,8 @@ export component PopupMenuImpl inherits Window {
     }
     forward-focus: scope;
     background: transparent;
-    max-width: WindowBox.width > 0 ? WindowBox.width - 16px : 4000px;
+    property <length> most: WindowBox.width > 0 ? WindowBox.width - 16px : 4000px;
+    max-width: most;
     scope := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.UpArrow) { step(-1); return accept; }
@@ -67,7 +68,9 @@ export component PopupMenuImpl inherits Window {
                     }
                 }
                 for entry[i] in entries: MenuItem {
-                    preferred-width: widest.preferred-width + Theme.u(8);
+                    // As wide as the longest entry; where the window has no room for it, long entries go on to another line
+                    wrap-at: widest.preferred-width > root.most - Theme.u(13) ? root.most - Theme.u(13) : 0px;
+                    preferred-width: (self.wrap-at > 0px ? self.wrap-at : widest.preferred-width) + Theme.u(8);
                     title: entry.title;
                     separator: entry.is-separator;
                     enabled: entry.enabled;

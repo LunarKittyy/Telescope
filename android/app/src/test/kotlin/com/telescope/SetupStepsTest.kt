@@ -1,16 +1,19 @@
 package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SetupStepsTest {
 
     @Test
-    fun `a permission is asked for until Android stops showing its prompt`() {
-        assertEquals(SetupSteps.Action.NONE, SetupSteps.action(granted = true, askedBefore = true, showRationale = false))
-        assertEquals(SetupSteps.Action.ASK, SetupSteps.action(granted = false, askedBefore = false, showRationale = false))
-        assertEquals(SetupSteps.Action.ASK, SetupSteps.action(granted = false, askedBefore = true, showRationale = true))
-        assertEquals(SetupSteps.Action.SETTINGS, SetupSteps.action(granted = false, askedBefore = true, showRationale = false))
+    fun `the settings open only when Android said no without showing its question`() {
+        assertTrue(SetupSteps.needsSettings(granted = false, showRationale = false, answeredInMs = 150))
+        assertFalse(SetupSteps.needsSettings(granted = true, showRationale = false, answeredInMs = 150))
+        assertFalse(SetupSteps.needsSettings(granted = false, showRationale = true, answeredInMs = 150))
+        // Back on the question, or a second "Don't allow"
+        assertFalse(SetupSteps.needsSettings(granted = false, showRationale = false, answeredInMs = 1500))
     }
 
     @Test

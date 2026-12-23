@@ -618,8 +618,8 @@ class CameraStreamService : Service() {
     val hasViewer: Boolean get() = server?.hasActiveViewer() == true
     // Streaming the mic with the camera closed.
     val cameraOff: Boolean get() = controller?.isCameraOff() == true
-    // Another app has the camera; the stream waits for it.
-    val cameraTaken: Boolean get() = controller?.isCameraTaken() == true
+    // Why there's no camera for now; the stream waits for it.
+    val cameraGone: CameraGone? get() = controller?.gone
     val heatPaused: Boolean get() = controller?.isHeatPaused() == true
     val port: Int get() = DEFAULT_PORT
 
@@ -1243,7 +1243,7 @@ class CameraStreamService : Service() {
             active_lens = snap?.activeLens,
             camera_off = controller?.isCameraOff() ?: false,
             camera_error_code = if (controller?.cameraFailed == true) "camera_in_use" else null,
-            camera_taken = controller?.isCameraTaken() ?: false,
+            camera_gone = cameraGone?.name?.lowercase(),
             stats = PhoneStats.shared.report(
                 controller?.encoderFps(),
                 thermalStatus.takeIf { thermalListener != null },
@@ -1391,7 +1391,7 @@ class CameraStreamService : Service() {
         }
         val ctrl = controller ?: return refuse("camera_off", "The camera isn't running")
         val capture = stills ?: return refuse("camera_off", "The camera isn't running")
-        if (ctrl.isCameraOff() || ctrl.isCameraTaken()) return refuse("camera_off", "The camera isn't running")
+        if (ctrl.isCameraOff() || ctrl.gone != null) return refuse("camera_off", "The camera isn't running")
         val cam = ctrl.snapshot().currentCamera ?: return refuse("camera_off", "The camera isn't running")
         val caps = stillCaps[cam.id] ?: return if (cam.id in stillCapsRead) refuse("unsupported", "This lens can't take photos")
             else refuse("not_ready", "The phone is still finding out what this lens can do")

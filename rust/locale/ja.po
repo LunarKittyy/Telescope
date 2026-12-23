@@ -790,6 +790,9 @@ msgstr "カメラ"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windowsでカメラへのアクセスがオフになっています（「設定」>「プライバシーとセキュリティ」>「カメラ」）。オンにしてから、再試行してください"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "カメラのフレームレート"
 
@@ -6884,6 +6887,12 @@ msgstr "TelescopeのUSBルールは、このコンピューターにありませ
 msgid "Telescope's mic is live"
 msgstr "Telescopeのマイクがオン"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescopeの効果がコンピューターのほとんどを使っています。"
 
@@ -6913,6 +6922,10 @@ msgstr "ストリーム停止時に通知する"
 
 msgid "Temperature"
 msgstr "色温度"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7436,6 +7449,9 @@ msgstr ""
 "\n"
 "スマートフォン側で権限の確認プロンプトやエラーが表示されていないか確認してください。"
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "スマートフォンのマイクは使用中です"
 
@@ -7473,6 +7489,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "映像が変化しました。もう一度無人の部屋を撮影してください。"
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

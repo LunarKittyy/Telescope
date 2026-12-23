@@ -173,7 +173,7 @@ data class V1State(
     val active_lens: String? = null,  // the lens a multi-lens camera is streaming from right now
     val camera_off: Boolean = false,  // streaming the mic with the camera closed
     val camera_error_code: String? = null,  // why the camera didn't turn back on: "camera_in_use"
-    val camera_taken: Boolean = false,  // another app on the phone has the camera; it opens again once that lets go
+    val camera_gone: String? = null,  // "other_app", "access_off" or "failed" (CameraGone) while the stream carries on without it; it opens again once it can
     val notes: Boolean = false,  // holds notes from the computer
     val notes_shown: Boolean = false,  // and they're on the screen right now
     val notes_closed: Boolean = false,  // closed on the phone; they stay off its screen until new text comes

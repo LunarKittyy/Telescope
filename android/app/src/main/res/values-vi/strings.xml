@@ -7,7 +7,6 @@
     <string name="black_screen_description">Làm tối màn hình mà không dừng truyền phát</string>
     <string name="black_screen_hint">Chạm hai lần để đánh thức</string>
     <string name="port_busy_title">Ứng dụng khác đang dùng cổng của Telescope</string>
-    <string name="port_busy_text">Máy tính không thể kết nối với điện thoại này vì một ứng dụng khác đang dùng cổng mà Telescope cần. Có thể đó là một bản Telescope khác, chẳng hạn Telescope (dev). Hãy đóng ứng dụng đó, rồi mở lại ứng dụng này.</string>
     <string name="old_computer_title">Ứng dụng máy tính đã cũ</string>
     <string name="old_computer_text">Cập nhật Telescope trên %1$s để tiếp tục dùng điện thoại này</string>
     <string name="old_computer_text_unnamed">Cập nhật Telescope trên máy tính để tiếp tục dùng điện thoại này</string>

@@ -180,7 +180,7 @@
     "active_lens": "2",
     "camera_off": true,
     "camera_error_code": "camera_in_use",
-    "camera_taken": true,
+    "camera_gone": "access_off",
     "notes": true,
     "notes_shown": true,
     "notes_closed": true,

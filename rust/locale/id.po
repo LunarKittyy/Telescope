@@ -790,6 +790,9 @@ msgstr "Kamera"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Akses kamera nonaktif di Windows (Pengaturan > Privasi & keamanan > Kamera). Aktifkan, lalu coba lagi"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Frame rate kamera"
 
@@ -6884,6 +6887,12 @@ msgstr "Aturan USB Telescope tidak ada di komputer ini."
 msgid "Telescope's mic is live"
 msgstr "Mikrofon Telescope aktif"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Efek Telescope sendiri memakai sebagian besar komputer."
 
@@ -6913,6 +6922,10 @@ msgstr "Beri tahu saya saat menghentikan stream"
 
 msgid "Temperature"
 msgstr "Suhu warna"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7436,6 +7449,9 @@ msgstr ""
 "\n"
 "Periksa permintaan izin atau error di ponsel."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Mikrofon ponsel sedang digunakan"
 
@@ -7473,6 +7489,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Gambar telah berubah. Ambil gambar ruangan kosong lagi."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
