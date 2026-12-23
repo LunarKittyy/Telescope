@@ -301,6 +301,9 @@ impl Plugin for PrivacyBlurPlugin {
         if key == "on" {
             self.trigger.reset();
         }
+        if key == "now" {
+            host.schedule_save(); // it's kept over a restart
+        }
         self.update(host);
     }
 
@@ -458,6 +461,19 @@ impl Plugin for PrivacyBlurPlugin {
         // what it asks of the others and the card: the next hook with a host
         self.pending = true;
         Ok(())
+    }
+
+    /// Blur now stays on until it's clicked again, also when Telescope restarts in between.
+    fn get_config(&self) -> Value {
+        let mut cfg = self.controls.config();
+        if self.controls.on("now") {
+            cfg["now"] = json!(true);
+        }
+        cfg
+    }
+
+    fn preset_config(&self) -> Value {
+        self.controls.config()
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
