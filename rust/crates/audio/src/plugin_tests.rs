@@ -819,6 +819,31 @@ fn the_mute_key_toggles_holds_and_says_what_it_did() {
 }
 
 #[test]
+fn letting_go_of_a_held_key_puts_the_mic_back_after_the_panels_moved() {
+    let mut r = two_cams(backend());
+    let mut host = telescope_core::testing::FakeHost::new();
+    let hold = json!({"mode": "hold"});
+    let look = |r: &mut Rig, at: &str| {
+        r.h.shown = Some(at.into());
+        r.event(Event::StreamsChanged { count: 2 });
+    };
+    look(&mut r, "front");
+    r.ui("mute-toggled", vec![json!(true)]);
+    r.p.run_action(&mut host, "microphone.mute", &hold);
+    assert!(!r.p.muted, "held: talking");
+    look(&mut r, "back");
+    r.p.release_action(&mut host, "microphone.mute", &hold);
+    assert!(r.p.muted, "the key is up");
+    // The same for a mic held off: it comes back on for the camera it was on for
+    look(&mut r, "front");
+    r.p.run_action(&mut host, "microphone.on", &hold);
+    assert!(!r.p.enabled);
+    look(&mut r, "back");
+    r.p.release_action(&mut host, "microphone.on", &hold);
+    assert!(r.p.enabled && r.h.main.as_ref().is_some_and(|m| m.0 == "front"));
+}
+
+#[test]
 fn the_gain_key_steps_sets_and_resets_within_the_range() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();

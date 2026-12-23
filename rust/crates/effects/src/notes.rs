@@ -753,6 +753,8 @@ impl Plugin for NotesPlugin {
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
+        // A key held for Scroll script is about this phone, so it's let go here
+        self.release_action(host, "notes.play", &json!({"mode": "hold"}));
         self.leave_stream(host);
     }
 

@@ -1077,9 +1077,6 @@ impl MicrophonePlugin {
         }
     }
 
-    fn control_ready_mute(&self) -> bool {
-        self.here()
-    }
 
     fn run(&mut self, h: &mut dyn MicHost, id: &str, params: &Value) -> Option<String> {
         let group_label = |label: String, value: String| tr("{label}: {value}").field("label", &label).field("value", &value);
@@ -1103,7 +1100,7 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Phone mic input"), self.inputs[i].1.clone()))
             }
             "microphone.mute" => {
-                if !self.control_ready_mute() {
+                if !self.here() {
                     return None;
                 }
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
@@ -1166,15 +1163,17 @@ impl MicrophonePlugin {
         match id {
             "microphone.mute" => {
                 if let Some(before) = self.held_from.take() {
-                    if self.muted != before && self.control_ready_mute() {
+                    if self.muted != before {
                         self.set_muted(h, before);
                     }
                 }
             }
             "microphone.on" => {
                 if let Some(before) = self.held_on_from.take() {
-                    if self.here() != before {
-                        self.on_toggled(h, before);
+                    // The mic the key was held for, even if the panels show another camera by now
+                    if self.enabled != before {
+                        self.set_enabled(h, before);
+                        self.show_toggle(h);
                     }
                 }
             }
