@@ -291,6 +291,8 @@ pub struct Streams {
     pub plugin_source: bool,
     pub source_id: Option<String>,
     pub phone_state: Option<Value>,
+    /// The last state of each phone streaming behind the panels.
+    pub behind_states: BTreeMap<String, Value>,
     /// (id, name) of the stream the mic follows, and the ids of every stream that's up.
     pub main: Option<(String, String)>,
     pub live: Vec<String>,
@@ -311,6 +313,20 @@ pub struct Streams {
     pub background: Vec<telescope_core::host::BackgroundStream>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
+}
+
+impl Streams {
+    /// The panels are on this source now, with its own last state and not the one of the phone they left.
+    pub fn show(&mut self, source_id: Option<String>) {
+        if source_id == self.source_id {
+            return;
+        }
+        if let (Some(left), Some(state)) = (self.source_id.take(), self.phone_state.take()) {
+            self.behind_states.insert(left, state);
+        }
+        self.phone_state = source_id.as_ref().and_then(|id| self.behind_states.remove(id));
+        self.source_id = source_id;
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1399,7 +1415,7 @@ impl State {
         if let Hook::FocusGained(info) = hook {
             // The panels are on this stream now: what's shown says so before the plugins hear of it, as in Python,
             // where on_focus_gained reads the live focus (streams.rs syncs the rest once the flow is through)
-            self.streams.source_id = Some(info.source_id.clone());
+            self.streams.show(Some(info.source_id.clone()));
             self.streams.url = Some(info.url.clone());
             self.sync_preview_source();
         }
@@ -4020,6 +4036,22 @@ mod tests {
         (s.streams.waking, s.streams.waking_id) = (false, None);
         s.streams.source_id = Some("phone-2".into());
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "and with a second one waiting to join");
+    }
+
+    #[test]
+    fn each_phones_state_is_kept_apart() {
+        use telescope_core::host::HostStreams;
+        let mut s = state();
+        s.register(Box::new(Hears("stats".into(), Arc::default()))).unwrap();
+        s.streams.show(Some("a".into()));
+        s.streams.phone_state = Some(json!({"battery": 1}));
+        s.streams.behind_states.insert("b".into(), json!({"battery": 2}));
+        let battery = |s: &mut State, id: Option<&str>| s.call(0, |_, host| host.phone_state(id)).flatten().map(|v| v["battery"].clone());
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(1)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("b".into())); // its tile clicked
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(2)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("new".into()));
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("new"))), (None, None), "nothing heard from it yet");
     }
 
     struct NoCtx;

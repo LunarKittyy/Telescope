@@ -492,7 +492,7 @@ impl Window {
         st.streams.streaming = !s.streams.is_empty();
         st.streams.starting = s.is_starting();
         st.streams.restarting = s.restarting;
-        st.streams.source_id = s.focus.as_ref().map(|f| f.id_str().to_string());
+        st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
         st.streams.main = flow.main_stream();
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
@@ -539,6 +539,8 @@ impl Window {
         if s.streams.is_empty() {
             st.streams.phone_state = None;
         }
+        let view = &mut st.streams;
+        view.behind_states.retain(|id, _| view.live.contains(id));
     }
 
     /// One line for the log whenever the streams, their outputs or One picture change.
@@ -1658,6 +1660,11 @@ impl Window {
         session.client.note_state(&mut state);
         if shown {
             self.take_in_phone_controls(&state);
+        } else {
+            let mut st = self.state.borrow_mut();
+            let mut kept = st.streams.behind_states.remove(source.id_str());
+            telescope_core::control_groups::refresh_live(&mut kept, &state);
+            st.streams.behind_states.extend(kept.map(|kept| (source.id_str().to_string(), kept)));
         }
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
@@ -1727,7 +1734,9 @@ impl Window {
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
             stills.note_state(Some(source.id_str()), &state);
         }
-        if focused {
+        if !focused {
+            self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
+        } else {
             self.follow_sensors(Some(&state));
             let mut st = self.state.borrow_mut();
             st.streams.phone_state = Some(state.clone());
