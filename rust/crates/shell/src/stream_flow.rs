@@ -457,15 +457,30 @@ impl StreamFlow {
             }
             return true;
         }
-        if self.sessions.streams.len() > 1 && !self.sessions.waking && !self.sessions.preparing {
-            let old = self.sessions.focus.clone();
-            self.stop(host, true, old, true);
-            let new = host.source_by_id(source_id);
-            self.move_focus(host, &new);
-            self.start(host, true, Some(new));
+        let s = &self.sessions;
+        let Some(old) = (if s.waking { &s.wake_source } else { &s.focus }).clone() else { return false };
+        if s.streams.iter().all(|other| Rc::ptr_eq(other, &old)) {
+            return false;
+        }
+        if s.preparing || s.is_waking(source_id) {
             return true;
         }
-        false
+        // The virtual camera it streams to, or was about to come back on
+        let slot = if old.has_session() { Some(old.slot()) } else { old.state.borrow().keep_slot };
+        let new = host.source_by_id(source_id);
+        let waited = same(&s.pending, &old);
+        if !waited {
+            self.stop_reason = "picking another camera in its place";
+            self.stop(host, true, Some(old.clone()), true);
+        }
+        new.state.borrow_mut().keep_slot = slot;
+        self.move_focus(host, &new);
+        if waited {
+            self.sessions.pending = None;
+            old.kind.cancel_wait();
+        }
+        self.start(host, true, Some(new));
+        true
     }
 
     /// source_id is gone for good: nothing queued for it starts later.
@@ -532,6 +547,8 @@ impl StreamFlow {
                     }
                 }
                 self.each_follower(host, Hook::FocusLost); // it streams on, behind
+            } else if same(&self.sessions.pending, &old) {
+                host.save_profile(old.id.as_deref(), &Self::followers(host)); // set up while it waited
             }
             if old.state.borrow().behind {
                 old.state.borrow_mut().behind = false;
@@ -1438,6 +1455,61 @@ mod tests {
         assert!(worker.stopped.get() && ids(&flow.sessions.streams) == ["a"] && is(&flow.sessions.focus, "a"));
         assert!(!logged(&host, "stream_stopped")); // a still streams
         assert_eq!(hooks(&host), ["camera on_stream_stop", "camera on_focus_gained"]);
+    }
+
+    #[test]
+    fn a_camera_picked_in_place_of_the_shown_one_takes_its_virtual_camera() {
+        let (mut flow, mut host) = setup();
+        two_streams(&mut flow, &mut host);
+        flow.focus_stream(&mut host, "a");
+        flow.slot_memory.borrow_mut().insert("phone".into(), 3); // where it went last time
+        let phone = host.sources["phone"].clone();
+        assert!(flow.pick_source(&mut host, Some("phone")));
+        flow.wake_done(&mut host, &phone, true, "");
+        assert_eq!(ids(&flow.sessions.streams), ["b", "phone"]);
+        assert_eq!(phone.slot(), 0, "the one the call watches, where a was");
+        assert!(is(&flow.sessions.focus, "phone"));
+    }
+
+    #[test]
+    fn picking_another_camera_while_a_second_one_starts_leaves_the_first_streaming() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        let worker = host.worker("a");
+        flow.add_stream(&mut host, "phone");
+        assert!(flow.sessions.is_waking(Some("phone")));
+        assert!(flow.pick_source(&mut host, Some("phone")), "the one starting already");
+        assert!(flow.sessions.is_waking(Some("phone")));
+        assert!(flow.pick_source(&mut host, Some("b")));
+        assert!(!worker.stopped.get() && !flow.sessions.waking);
+        assert_eq!(ids(&flow.sessions.streams), ["a", "b"]);
+        assert!(is(&flow.sessions.focus, "b"));
+    }
+
+    #[test]
+    fn picking_another_camera_while_a_second_one_waits_to_join_leaves_the_first_streaming() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        let worker = host.worker("a");
+        host.stands["b"].refuse.set(true);
+        flow.add_stream(&mut host, "b");
+        assert!(is(&flow.sessions.pending, "b"));
+        host.saved.clear();
+        let phone = host.sources["phone"].clone();
+        assert!(flow.pick_source(&mut host, Some("phone")));
+        flow.wake_done(&mut host, &phone, true, "");
+        assert!(!worker.stopped.get() && flow.sessions.pending.is_none() && host.stands["b"].cancelled.get());
+        assert_eq!(ids(&flow.sessions.streams), ["a", "phone"]);
+        assert_eq!(host.saved, [("b".to_string(), vec!["camera".to_string()])], "what was set up while it waited");
+    }
+
+    #[test]
+    fn the_only_stream_is_left_to_connection_when_another_is_picked() {
+        let (mut flow, mut host) = setup();
+        assert!(!flow.pick_source(&mut host, Some("b")));
+        flow.start(&mut host, true, None);
+        assert!(!flow.pick_source(&mut host, Some("b")));
+        assert_eq!(ids(&flow.sessions.streams), ["a"]);
     }
 
     #[test]

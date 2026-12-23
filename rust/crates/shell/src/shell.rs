@@ -4011,11 +4011,15 @@ mod tests {
         assert!(!s.effects.iter().any(|e| matches!(e, Effect::PickSource(_))));
         s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-2"))), Some(true));
-        s.streams.ids = vec!["phone-1".into()];
+        (s.streams.ids, s.streams.source_id) = (vec!["phone-1".into()], Some("phone-1".into()));
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "one stream: Connection restarts it");
-        s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
-        s.streams.waking = true;
-        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false));
+        (s.streams.waking, s.streams.waking_id) = (true, Some("phone-1".into()));
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "the only one, starting again");
+        s.streams.waking_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "a second one starting: the first carries on");
+        (s.streams.waking, s.streams.waking_id) = (false, None);
+        s.streams.source_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "and with a second one waiting to join");
     }
 
     struct NoCtx;

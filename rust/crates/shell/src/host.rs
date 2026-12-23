@@ -236,7 +236,9 @@ impl HostStreams for Ctx<'_> {
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         let st = &self.state.streams;
         let id = source_id.unwrap_or("");
-        let takes = st.ids.iter().any(|s| s == id) || (st.ids.len() > 1 && !st.waking && !st.preparing);
+        // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
+        let shown = if st.waking { &st.waking_id } else { &st.source_id };
+        let takes = st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }
