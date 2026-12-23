@@ -15,6 +15,9 @@ use telescope_core::audio::{AudioFeed, AudioPacket, MicLevel, MicSettings, MicSt
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop};
 
+/// A lost connection is tried again this soon, then after twice as long each time...
+const FIRST_RETRY: Duration = Duration::from_millis(200);
+/// ...up to this.
 pub const RETRY: Duration = Duration::from_secs(3);
 
 /// Opens the phone's audio on one route; the error is what the card shows. An open that waits for audio ends when the
@@ -60,6 +63,8 @@ struct Shared {
     wakes: Mutex<Vec<Wake>>,
     signal: Condvar,
     retry: Duration,
+    /// Audio came since the last try to connect.
+    heard: AtomicBool,
 }
 
 impl Shared {
@@ -123,6 +128,7 @@ impl AudioWorker {
                 wakes: Mutex::new(Vec::new()),
                 signal: Condvar::new(),
                 retry,
+                heard: AtomicBool::new(false),
             }),
             threads: Vec::new(),
             make_denoiser: Some(make_denoiser),
@@ -251,6 +257,7 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
         s.measure.lock().unwrap_or_else(|e| e.into_inner()).measure(&s.controls, &packet.data);
         if !told {
             (s.on_status)("ok", "");
+            s.heard.store(true, Ordering::SeqCst);
             told = true;
         }
     };
@@ -261,6 +268,7 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
 fn read_loop(s: &Arc<Shared>) {
     let mut next_id = 0u64;
     let mut running: Option<u64> = None;
+    let mut retry = FIRST_RETRY;
     while !s.stopped() {
         let wakes: Vec<Wake> = std::mem::take(&mut *s.wakes.lock().unwrap_or_else(|e| e.into_inner()));
         let mut problem: Option<String> = None;
@@ -296,9 +304,13 @@ fn read_loop(s: &Arc<Shared>) {
                     (s.on_status)("err", p);
                 }
                 // a hand-over meanwhile goes ahead at once
-                if s.wait(s.retry) {
+                if s.heard.swap(false, Ordering::SeqCst) {
+                    retry = FIRST_RETRY;
+                }
+                if s.wait(retry.min(s.retry)) {
                     break;
                 }
+                retry = (retry * 2).min(RETRY);
                 if !s.wakes.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
                     continue;
                 }
