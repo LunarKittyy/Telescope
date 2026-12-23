@@ -142,10 +142,10 @@ fn the_cards_have_what_their_plugins_use() {
     has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "picture-clicked", "download-clicked", "reset-clicked"]);
     let mut privacy = PrivacyBlurPlugin::new();
     compile(&mut privacy);
-    has_what_the_plugin_uses(&mut privacy, &["switch-toggled-by-hand", "mode-picked", "now-clicked", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut privacy, &["control", "download-clicked", "reset-clicked"]);
     let mut filters = telescope_effects::filters::FiltersPlugin::new();
     compile(&mut filters);
-    has_what_the_plugin_uses(&mut filters, &["switch-toggled-by-hand", "slider-moved", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut filters, &["control", "download-clicked", "reset-clicked"]);
     let mut framing = FramingPlugin::new();
     compile(&mut framing);
     has_what_the_plugin_uses(&mut framing, &[
