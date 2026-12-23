@@ -340,6 +340,8 @@ class MjpegServer(
                     try {
                         val client = MjpegClient(socket, request)
                         clients.add(client)
+                        // Stopped meanwhile: stop() may have gone through the list before this one was in it
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_MJPEG, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         client.stream()          // blocks until disconnected
                         clients.remove(client)
@@ -357,6 +359,7 @@ class MjpegServer(
                             h264Config?.let { client.queue.offerConfig(it) }
                             h264Clients.add(client)
                         }
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         requestKeyFrame()        // a decoder can only start at one
                         client.stream()
