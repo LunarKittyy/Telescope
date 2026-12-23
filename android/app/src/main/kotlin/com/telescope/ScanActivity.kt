@@ -39,7 +39,7 @@ class ScanActivity : CaptureActivity() {
         findViewById<DecoratedBarcodeView>(com.google.zxing.client.android.R.id.zxing_barcode_scanner).barcodeView.decoderFactory = DecoderFactory { hints ->
             object : Decoder(MultiFormatReader().apply { setHints(hints.orEmpty() + (DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))) }) {
                 override fun decode(bitmap: BinaryBitmap): Result? {
-                    val found = super.decode(bitmap)
+                    val found = readConnectCode(bitmap) { super.decode(it) }
                     if (found == null || !isDownloadLink(found.text)) return found
                     runOnUiThread { prompt.setText(R.string.scan_download_link) }
                     return null
