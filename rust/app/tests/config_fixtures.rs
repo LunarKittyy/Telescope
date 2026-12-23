@@ -32,11 +32,12 @@ fn a_test_build_finds_no_adb_of_its_own() {
     assert_eq!(telescope_link::adb::adb_exe(), None);
 }
 
-#[test]
-fn the_app_ends_up_where_the_fixture_says() {
+telescope_core::shares!(the_app_ends_up_where_the_fixture_says: a, b, c);
+
+fn the_app_ends_up_where_the_fixture_says(share: telescope_core::testing::Share) {
     let folders = fixtures();
     assert!(folders.len() >= 11, "{folders:?}");
-    for folder in folders {
+    for folder in share.of(folders) {
         let name = folder.file_name().unwrap().to_string_lossy().into_owned();
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_telescope-rs")).arg("config-snapshot").arg(&folder).output().unwrap();
         assert!(out.status.success(), "{name}: {}", String::from_utf8_lossy(&out.stderr));

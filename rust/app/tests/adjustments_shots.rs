@@ -362,15 +362,17 @@ fn width_of(r: &Rig, label: &str) -> f32 {
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
 }
 
-#[test]
-fn start_stays_whole_in_a_narrow_window_in_every_language() {
+telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f);
+
+fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core::testing::Share) {
     use telescope_core::i18n::{self, tr};
     let dir = out();
     let locale = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../locale");
     i18n::use_folder(&locale);
     let mut languages = vec!["en".to_string()];
     languages.extend(std::fs::read_dir(&locale).unwrap().filter_map(|f| f.ok()?.file_name().to_str()?.strip_suffix(".po").map(String::from)));
-    for lang in languages {
+    languages.sort(); // every share has to deal from the same order
+    for lang in share.of(languages) {
         i18n::load(Some(&lang));
         let r = full_bar();
         let set = |name: &str, on: bool| {
