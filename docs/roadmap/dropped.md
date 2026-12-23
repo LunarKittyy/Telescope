@@ -62,10 +62,6 @@ The idea was to hand a Spout sender's GPU buffer straight to the picture work. T
 
 One undo and redo covering every change, from Ctrl+Z or a button in the header. Each card's Reset and presets cover most of what people would use it for. It would also have needed a rule for what counts as one step in every plugin.
 
-## The front of the chain on the phone (November 2026)
-
-Doing the first effect steps on the phone to take load off the desktop. The phone is where heat already limits the app.
-
 ## Sound from capture cards and webcams
 
 They show up as a microphone of their own that any app can pick. Noise reduction, the main thing Telescope would add, does little for HDMI sound.
