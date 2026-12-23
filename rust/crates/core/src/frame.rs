@@ -33,12 +33,12 @@ impl PixelFormat {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PhoneLens {
     pub id: Arc<str>,
-    pub switch: Option<u32>,
+    pub switch: u32,
 }
 
 impl From<&str> for PhoneLens {
     fn from(id: &str) -> PhoneLens {
-        PhoneLens { id: id.into(), switch: None }
+        PhoneLens { id: id.into(), switch: 0 }
     }
 }
 

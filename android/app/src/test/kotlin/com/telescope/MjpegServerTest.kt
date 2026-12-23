@@ -1085,7 +1085,7 @@ class MjpegServerTest {
             clock = { clockReads.incrementAndGet(); System.nanoTime() / 1_000_000L })
         val server = MjpegServer(
             0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            handleChanges = { query, _, stillAllowed ->
+            handleChanges = { query, stillAllowed ->
                 controls.waitForChanges(query, timeoutMs = 200L, stillAllowed = stillAllowed)
                     ?.let { Json.encodeToString(ChangesResult.serializer(), it) }
             },
@@ -1133,7 +1133,7 @@ class MjpegServerTest {
         val endedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
         val server = MjpegServer(
             0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            handleChanges = { query, _, stillAllowed ->
+            handleChanges = { query, stillAllowed ->
                 val deadline = System.nanoTime() + 8_000_000_000L
                 while (stillAllowed() && System.nanoTime() < deadline) Thread.sleep(10)
                 endedAt[MjpegServer.queryParam(query, "n").orEmpty()] = System.nanoTime()
@@ -1183,7 +1183,7 @@ class MjpegServerTest {
         server.start()
         try {
             val raw = "GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n" +
-                "X-Telescope-Version: 5.2.0\r\nX-Telescope-Presence: 1\r\n\r\n"
+                "X-Telescope-Version: 5.2.0\r\n\r\n"
             assertEquals(200, request(actualPort(server), raw).status)
             assertEquals(1, seen.size)
             assertEquals("t", seen.single().first)

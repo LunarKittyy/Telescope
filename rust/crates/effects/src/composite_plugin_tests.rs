@@ -15,6 +15,10 @@ struct Store {
     frames: Mutex<Vec<StreamFrame>>,
     /// replace_frame finds the stream has sent a newer frame.
     newer: AtomicBool,
+    /// The streams whose pictures are from before a hiding began.
+    owing: Mutex<Vec<String>>,
+    /// The next pictures handed out are the last ones that owe a hiding: each stream sends a hidden one right after.
+    pays: AtomicBool,
     /// Nobody needs the main stream's picture, so its steps rest.
     resting: AtomicBool,
     /// (source id, frame, number) handed to replace_frame.
@@ -26,7 +30,16 @@ impl FrameStore for Store {
         self.resting.load(Ordering::SeqCst)
     }
     fn stream_frames(&self) -> Vec<StreamFrame> {
+        if self.pays.swap(false, Ordering::SeqCst) {
+            self.owe(&[]);
+        }
         self.frames.lock().unwrap().clone()
+    }
+    fn owes_hiding(&self, source_id: Option<&str>, _entered: u64) -> bool {
+        self.owing.lock().unwrap().iter().any(|id| Some(id.as_str()) == source_id)
+    }
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        self.owing.lock().unwrap().clone()
     }
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
         self.frames.lock().unwrap().iter().find(|f| Some(f.source_id.as_str()) == source_id).cloned()
@@ -42,6 +55,10 @@ impl FrameStore for Store {
 }
 
 impl Store {
+    fn owe(&self, ids: &[&str]) {
+        *self.owing.lock().unwrap() = ids.iter().map(|id| id.to_string()).collect();
+    }
+
     fn set(&self, i: usize, sf: StreamFrame) {
         self.frames.lock().unwrap()[i] = sf;
     }
@@ -979,6 +996,39 @@ fn the_director_comes_home_to_the_picture_as_it_was_edited() {
 }
 
 #[test]
+fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cut() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(r.plugin.layout().name, "B big");
+    r.plugin.apply_preset(&mut r.host, &keep).unwrap();
+    assert_eq!(r.plugin.layout().name, "B big", "the preset has no layout, so the picture stays");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(r.plugin.layout().name, "A big", "the hands are gone: home again");
+}
+
+#[test]
+fn a_phone_paired_again_keeps_its_tiles() {
+    let mut r = rig();
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("old", "Pixel", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "b", 0.5, 0.0, 0.5, 1.0)]));
+    r.plugin.save_layout(&mut r.host, "Show");
+    let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "old", "new": "new"}) };
+    r.plugin.on_event(&mut r.host, &moved);
+    let ids = |l: &Layout| l.tiles.iter().map(|t| t.source_id.clone()).collect::<Vec<_>>();
+    assert_eq!((ids(r.plugin.layout()), ids(&r.plugin.layouts()[0])), (vec!["new".to_string(), "b".into()], vec!["new".to_string(), "b".into()]));
+    assert_eq!(r.plugin.saved_match(), "Show");
+}
+
+#[test]
 fn opening_a_background_picture_doesnt_stop_the_camera() {
     // Stands in for a slow network drive
     let reader: PictureReader = Arc::new(|_| {
@@ -1009,4 +1059,51 @@ fn opening_a_background_picture_doesnt_stop_the_camera() {
     done.store(true, Ordering::SeqCst);
     let worst = camera.join().unwrap();
     assert!(worst < Duration::from_millis(600), "the camera waited {worst:?}");
+}
+
+#[test]
+fn a_picture_from_before_blur_now_is_blurred_in_the_tile_until_its_stream_sends_a_hidden_one() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let stripes = |number| {
+        let mut f = solid([0, 0, 0], (90, 160));
+        f.data = (0..90 * 160).flat_map(|i| [if i % 160 / 4 % 2 == 0 { 255u8 } else { 0 }, 0, 0, 255]).collect::<Vec<u8>>().into();
+        numbered(f, number, monotonic_ns())
+    };
+    let spread = |f: &Frame, x0: usize| {
+        let row: Vec<u8> = (x0 + 20..x0 + 140).map(|x| px(f, 90, x)[0]).collect();
+        row.iter().max().unwrap() - row.iter().min().unwrap()
+    };
+    r.store.set(1, stream("b", "Phone B", stripes(5)));
+    let clear = r.process(&stripes(6), "a");
+    assert!(spread(&clear, 0) > 200 && spread(&clear, 160) > 200);
+    r.store.owe(&["b"]);
+    let out = r.process(&stripes(7), "a");
+    assert!(spread(&out, 0) > 200 && spread(&out, 160) < 40, "only the one that owes it: {} {}", spread(&out, 0), spread(&out, 160));
+    r.store.owe(&["a", "b"]);
+    let out = r.process(&stripes(8), "a");
+    assert!(spread(&out, 0) < 40 && spread(&out, 160) < 40, "a picture that was in the steps already too");
+    r.store.pays.store(true, Ordering::SeqCst);
+    assert!(spread(&r.process(&stripes(9), "a"), 160) < 40, "its hidden one came out just after this one was taken");
+    assert!(spread(&r.process(&stripes(10), "a"), 160) > 200, "nothing owes it any more");
+}
+
+#[test]
+fn a_picture_from_before_blur_now_is_never_drawn_from_the_card() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let grey = |number| numbered(Frame::new(160, 90, PixelFormat::I420, vec![128; PixelFormat::I420.size(160, 90)]), number, monotonic_ns());
+    r.store.set(1, stream("b", "Phone B", grey(5)));
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("no step") };
+    let drawn = |step: &mut Box<dyn CpuStep>, number| match step.compose(&grey(number), &Ctx("a".into())) {
+        telescope_core::frame::Composition::Draw { pictures, .. } => Some(pictures.len()),
+        telescope_core::frame::Composition::Process => None,
+        telescope_core::frame::Composition::Leave => panic!("no layout"),
+    };
+    assert_eq!(drawn(&mut step, 6), Some(1));
+    r.store.owe(&["b"]);
+    assert_eq!(drawn(&mut step, 7), None, "the processor blurs it");
+    r.store.pays.store(true, Ordering::SeqCst);
+    assert_eq!(drawn(&mut step, 8), None, "its hidden one came out just after this one was taken");
+    assert_eq!(drawn(&mut step, 9), Some(1));
 }

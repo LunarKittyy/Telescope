@@ -1997,6 +1997,7 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
+            Effect::SourcesRenamed => self.sources_renamed(),
             Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
             Effect::SettleStream => self.settle_stream(),
             Effect::Schedule { plugin, token, ms } => {
@@ -2438,12 +2439,16 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let weak_ui = window.ui.as_weak();
     let started = std::time::Instant::now();
     let first = Cell::new(true);
+    let pace = crate::appearance::Pace::default();
     let noted = window.ui.window().set_rendering_notifier(move |state, _| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
+        }
+        if let Some(ui) = weak_ui.upgrade() {
+            pace.drawn(ui.window());
         }
         match confirm.frame(started.elapsed().as_millis() as u64) {
             telescope_core::gpu_marker::Frame::AskForAnother => {

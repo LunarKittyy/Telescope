@@ -69,9 +69,9 @@ fn a_dropped_stream_asks_the_phone_why_quietly() {
     r.until("the next ask", |_| asked() == 3);
     r.pump();
     assert!(!r.heard().iter().any(|l| l.starts_with("panel state")), "{:?}", r.heard());
-    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error": "Too big"})));
+    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error_code": "h264_unavailable"})));
     probe_again(&r);
-    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("Too big")));
+    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("h264_unavailable")));
     assert_eq!(r.heard().iter().filter(|l| l.starts_with("panel state")).count(), 1);
     assert_eq!(asked(), 4);
     *control.state.lock().unwrap() = None;
@@ -235,7 +235,7 @@ fn a_stopped_streams_answers_do_nothing_to_the_next_one() {
     let looks = |r: &Rig| (r.last_worker().log.lock().unwrap().clone(), r.session_id("pixel"), r.text("status"), r.banners_up(), r.heard());
     let before = looks(&r);
 
-    let trouble = || state_with(json!({"codec_error": "Too big", "camera_gone": "other_app", "heat_paused": true, "camera_off": true, "camera_error": "In use"}));
+    let trouble = || state_with(json!({"codec_error_code": "h264_unavailable", "camera_gone": "other_app", "heat_paused": true, "camera_off": true, "camera_error_code": "camera_in_use"}));
     let phone = r.link.phones().into_iter().find(|p| p.id == "pixel").unwrap();
     let (route, moved, moved_released) = usb_session(&r);
     let (_, handed, handed_released) = usb_session(&r);

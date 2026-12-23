@@ -6,7 +6,7 @@ import { Icons } from "../icons.slint";
 import { IconButton } from "basics.slint";
 import { WindowBox } from "window-box.slint";
 import { TipLayer } from "tip.slint";
-import { Motion, Fade, Pop } from "motion.slint";
+import { Motion, Fade, Pop, Gone } from "motion.slint";
 import { Grip } from "fine.slint";
 export { WindowBox }
 
@@ -64,10 +64,10 @@ export component DialogFrame inherits Rectangle {
     changed leaving => { if (leaving) { Grip.leave(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     fade := Fade { shown: arrived && !leaving; }
     pop := Pop { to: arrived && !leaving ? 1 : 0; }
-    Timer {
-        interval: Motion.fades ? Motion.fade-out + 40ms : 1ms;
-        running: leaving;
-        triggered => {
+    Gone {
+        after: Motion.fades ? Motion.fade-out + 40ms : 1ms;
+        leaving: root.leaving;
+        done => {
             leaving = false;
             root.left();
             if (from-outside) {

@@ -47,7 +47,7 @@ from urllib.parse import parse_qs, urlsplit
 
 PHONE_ID = "fake-phone-0000-0000-0000-000000000001"
 PHONE_NAME = "Fake phone"
-SESSION_PROTOCOL = 3
+SESSION_PROTOCOL = 4
 SIZES = {"1080": (1920, 1080), "4k": (3840, 2160)}
 SCRATCH = Path.home() / ".cache" / "telescope-scratch"
 CACHE = SCRATCH / "stock" / "derived"
@@ -476,7 +476,7 @@ class Stills:
 GROUPS = ("exposure", "wb", "focus", "zoom", "lens")
 GROUP_OF = {"ae_lock": "exposure", "awb_lock": "wb", "af_lock": "focus", "auto": "exposure", "iso": "exposure", "shutter": "exposure", "exposure": "exposure", "ae_comp": "exposure",
             "meter_point": "exposure", "focus_mode": "focus", "focus_distance": "focus", "focus_point": "focus",
-            "wb_auto": "wb", "wb_gains": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
+            "wb_auto": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
 CHANGES_WAIT = 20.0
 MEASURE_AFTER = 0.5
 
@@ -491,7 +491,6 @@ class Phone:
         self.record = record or (lambda *_args, **_kw: None)
         self.stills = Stills(STILL_JPEG.read_bytes())
         self.streaming = False
-        self.presence = True
         self.presence_blocked = False
         self.local_only = False
         self.desktop_versions = {}
@@ -522,7 +521,7 @@ class Phone:
                            "phone_fps": int(fps), "camera_fps": float(fps), "bitrate": 8000000})
         self.state["cameras"] = self.state["cameras"] + [{**self.state["cameras"][0], **ULTRA_WIDE}]
         self.state.update({"wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "zoom_ratio": 1.0, "zoom_crop": 1.0, "zoom_x": 0.5,
-                           "zoom_y": 0.5, "phone_controls": True,
+                           "zoom_y": 0.5,
                            "ae_lock": False, "awb_lock": False, "af_lock": False})
         # How the phone is held (0, 90, 180 or 270); hold() turns it, and lying flat just keeps the last value
         self.state["orientation"] = 0
@@ -625,8 +624,6 @@ class Phone:
             self.state.update({"wb_manual": False, "wb_mode": "auto", "wb_kelvin": None, "wb_tint": None})
         elif action == "wb_kelvin":
             self.state.update({"wb_manual": True, "wb_mode": "kelvin", "wb_kelvin": body.get("kelvin"), "wb_tint": body.get("tint")})
-        elif action == "wb_gains":
-            self.state.update({"wb_manual": True, "wb_mode": "gains", "wb_kelvin": None, "wb_tint": None})
         elif action == "wb_hold":
             if not self.measured:
                 return {"ok": False, "error": "no_measurement"}
@@ -733,14 +730,13 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return
             if path == "/v1/hello":
                 return self._json({"protocol": SESSION_PROTOCOL, "phoneId": phone.id, "phoneName": phone.name,
-                                   "appVersion": phone.version, "build": 1, **({"presence": 1} if phone.presence else {})})
+                                   "appVersion": phone.version, "build": 1})
             if not self._authorized():
                 return
             if path == "/v1/ping":
                 return self._json({"protocol": SESSION_PROTOCOL, "streaming": phone.streaming, "busy": False,
                                    "localOnly": phone.local_only, "phoneId": phone.id, "phoneName": phone.name,
-                                   "clock_boot_ns": time.clock_gettime_ns(time.CLOCK_BOOTTIME), "clock_mono_ns": time.monotonic_ns(),
-                                   **({"presence": 1} if phone.presence else {})})
+                                   "clock_boot_ns": time.clock_gettime_ns(time.CLOCK_BOOTTIME), "clock_mono_ns": time.monotonic_ns()})
             if path == "/v1/state" and phone.streaming:
                 return self._json(phone.snapshot())
             if path == "/v1/changes" and phone.streaming:
@@ -775,6 +771,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             body = self._body()
             if self._gone() or not self._authorized():
                 return
+            if path == "/v1/session" and body.get("action") == "start" and self.headers.get("X-Telescope-Protocol") != str(SESSION_PROTOCOL):
+                return self._json({"error": "Upgrade Required"}, 426)
             if path == "/v1/session":
                 phone.streaming = body.get("action") == "start"
                 if not phone.streaming:
@@ -902,7 +900,7 @@ def serve(clip, host="127.0.0.2", fps=30.0, token="", record=None, adb_state=Non
     units = access_units(Path(clip).read_bytes())
     version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
     phone = Phone(units, fps, token or secrets.token_urlsafe(32), version, record, phone_id, name, audio, jpegs)
-    phone.presence, phone.presence_blocked = presence, presence_blocked
+    phone.presence_blocked = presence_blocked
     if size:
         phone.state.update({"stream_width": size[0], "stream_height": size[1]})
     cert, key, pin = make_cert(folder)
@@ -959,8 +957,8 @@ def main():
     parser.add_argument("--name", default=PHONE_NAME)
     parser.add_argument("--session-port", type=int, default=7480)
     parser.add_argument("--stream-port", type=int, default=8080)
-    parser.add_argument("--legacy-presence", action="store_true", help="omit presence capability and disable UDP presence")
-    parser.add_argument("--block-presence", action="store_true", help="advertise presence but discard UDP packets")
+    parser.add_argument("--no-presence", action="store_true", help="leave the UDP presence port alone, for another phone on the same address")
+    parser.add_argument("--block-presence", action="store_true", help="discard UDP presence packets")
     args = parser.parse_args()
     res = args.res or ("1080" if args.video_file or (args.heavy and not args.jpegs) else None)
     source = args.video_file
@@ -982,7 +980,7 @@ def main():
         phone_id = PHONE_ID[:-3] + f"{n + 1:03d}"
         name = args.name if n == 0 else f"{args.name} {n + 1}"
         phone, entry, _stop = serve(clip, host, args.fps, args.token if n == 0 else "", recorder, None, phone_id, name, audio, jpegs,
-                                    SIZES[res] if res else None, not args.legacy_presence, args.block_presence,
+                                    SIZES[res] if res else None, not args.no_presence, args.block_presence,
                                     (args.session_port, args.stream_port))
         print(json.dumps(entry), flush=True)
         hosts.append(host)

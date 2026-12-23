@@ -1,7 +1,7 @@
 // The Presets button in the header: a menu of the saved presets with Save, Rename and Delete under
 // them, and the two questions those ask (a name, and whether to replace a preset). The plugin says which question is open.
 
-import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, TopBar } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, Gone, TopBar } from "@ui-kit/ui-kit.slint";
 
 // One more question in the Save preset dialog: a label over the choices
 export struct SaveOption {
@@ -80,15 +80,6 @@ export component PresetsHeader inherits HorizontalLayout {
     // A pick runs at once and the menus ease out after it, then the pop-ups go
     property <bool> leaving;
     function leave() { leaving = true; }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: root.leaving;
-        triggered => {
-            root.leaving = false;
-            root.sub = "";
-            menu.close();
-        }
-    }
     // The name being typed in the Save and Rename question
     property <string> name-text;
     // Where the popups open: 6px under the button, which the header bar centres
@@ -136,6 +127,15 @@ export component PresetsHeader inherits HorizontalLayout {
         }
         // Measures the menu's longest command: in here, since the header lays out its own children
         save-words := Text { visible: false; text: save-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        // In here for the same reason
+        Gone {
+            leaving: root.leaving;
+            done => {
+                root.leaving = false;
+                root.sub = "";
+                menu.close();
+            }
+        }
     }
 
     // How tall each list is on its own: its rows and the padding (the three commands and the divider under the names)

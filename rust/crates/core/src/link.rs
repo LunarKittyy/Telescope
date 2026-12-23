@@ -37,10 +37,10 @@ pub struct StreamRequest {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
-    /// The phone opens with its camera off and the mic alone; an older phone ignores this and opens the camera.
+    /// The phone opens with its camera off and the mic alone.
     #[serde(default)]
     pub camera_off: bool,
-    /// The video is read as H.264, which the start says so the phone opens its camera once with it; an older phone ignores this.
+    /// The video is read as H.264, which the start says so the phone opens its camera once with it.
     #[serde(default)]
     pub h264: bool,
 }
@@ -95,11 +95,6 @@ pub trait PairingOffer: Send + Sync {
     fn offer_over_usb(&self, package: &str) -> usize;
     /// The phone that paired, once one has.
     fn poll(&self) -> Option<PairedPhone>;
-    /// The name of a phone whose app is older than this one that tried to pair since the last call: it can't connect
-    /// until it's updated.
-    fn poll_old_phone(&self) -> Option<String> {
-        None
-    }
     /// Sends the offer to one phone on a cable (the one picked in Add a source), again each time it's called, since the
     /// broadcast only lands while the app is on screen. Blocking.
     fn offer_to(&self, _serial: &str, _package: &str) -> bool {
@@ -129,8 +124,10 @@ pub enum PairRefused {
     Wait(u32),
     /// The phone has Local only on.
     LocalOnly,
-    /// Its app is older than pairing over the network.
+    /// Its app is older than this one.
     Outdated,
+    /// Its app is newer than this one.
+    Newer,
     /// Nothing answered, or something that isn't that phone did.
     Unreachable,
 }
@@ -174,15 +171,6 @@ pub struct UsbHello {
     /// The certificate it answered with: pairing over the cable only saves this one.
     #[serde(default)]
     pub cert_sha256: String,
-    /// Its app is from before pairing over the cable: it can't tell whether it's in front.
-    #[serde(default)]
-    pub outdated: bool,
-    /// Its app can carry the session over the direct USB link.
-    #[serde(default)]
-    pub accessory: bool,
-    /// Its app pairs over the direct cable link too.
-    #[serde(default)]
-    pub pairs_over_cable: bool,
     /// The session protocol its app speaks.
     #[serde(default)]
     pub protocol: i64,
@@ -249,7 +237,7 @@ pub trait Link: Send + Sync {
     fn presence_wake(&self, _wake: Option<std::sync::Arc<dyn Fn() + Send + Sync>>) {}
     /// Drains bounded hints without doing network I/O.
     fn presence_updates(&self) -> Vec<PresenceUpdate> { Vec::new() }
-    /// A capable phone's search generation; None retains legacy recovery polling.
+    /// The search generation of a phone that answers over presence; None while it doesn't, which leaves it to the timer.
     fn presence_generation(&self, _phone_id: &str) -> Option<u64> { None }
 
     /// A new computer id and this computer's name, for a settings file that has none yet (what phones know this computer by).
@@ -415,6 +403,14 @@ pub trait Link: Send + Sync {
     fn picked_source(&self) -> Option<String> {
         None
     }
+    /// The name someone gave a source that isn't a phone, in the Sources tab.
+    fn source_name(&self, _source_id: &str) -> Option<String> {
+        None
+    }
+    /// Whether the eye in the Sources tab keeps this source out of the lists.
+    fn source_hidden(&self, _source_id: &str) -> bool {
+        false
+    }
 }
 
 /// What the Stream output card picked, as far as the video path goes.
@@ -422,8 +418,6 @@ pub trait Link: Send + Sync {
 pub struct StreamFormat {
     /// Light (H.264, and this computer decodes it) rather than Heavy (MJPEG).
     pub h264: bool,
-    /// Dynamic bitrate (bitrate_mbps -1).
-    pub dynamic: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).
@@ -515,9 +509,7 @@ pub struct Resolution {
     /// The other paired computer the phone's stream belongs to, if any.
     pub streaming_for: String,
     pub phone_version: String,
-    /// The phone runs Dynamic over UDP from this desktop's reports.
-    pub udp_dynamic: bool,
-    /// Optional HTTPS capability, independent of the session protocol.
+    /// The phone answers presence on the network (Local only turns that off).
     #[serde(default)]
     pub presence: bool,
     /// NOT_PAIRED because the pairing predates TLS, not because the phone dropped it.
@@ -536,7 +528,7 @@ pub struct Resolution {
 impl Resolution {
     pub fn new(status: PhoneStatus) -> Resolution {
         Resolution { status, route: None, usb_note: None, streaming: false, busy: false, streaming_for: String::new(),
-                     phone_version: String::new(), udp_dynamic: false, presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
+                     phone_version: String::new(), presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
     }
 }
 

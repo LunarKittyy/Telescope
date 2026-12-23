@@ -1,7 +1,7 @@
 //! view_controller's _Handover: a phone share sent while zooming, until its frames arrive. The frames before it still
 //! come cropped the old way, and cropping them for the new one would make the picture jump for a moment. A shader's crop
 //! is fixed when it's built, so the worker asks this for each frame and swaps the view's steps on the one that shows it.
-//! A newer phone tags each frame with the crop its camera reported for it (Frame::phone_share). Once a tag has come, a tagged frame
+//! Our phone app tags each H.264 frame with the crop its camera reported for it (Frame::phone_share). Once a tag has come, a tagged frame
 //! is cropped by its tag. A frame whose tag is missing has the crop the last one had while nothing is on its way; while a share is
 //! on its way its crop isn't known, so it is found by comparing it with the frames before it, as for a phone without tags.
 
@@ -398,14 +398,13 @@ impl Hold {
         (View { zoom: zoom as f32, pan_x: pan_x as f32, pan_y: pan_y as f32, ..f.clone() }, phone_window(self.crop.as_ref()))
     }
 
-    /// Whether a frame marked so is the picture asked for: the lens, after the control that asked. A phone that sends no number has only the lens.
+    /// Whether a frame marked so is the picture asked for: the lens, after the control that asked.
     fn arrived(&self, mark: &PhoneLens) -> bool {
-        *mark.id == *self.lens && match (self.number, mark.switch) {
+        *mark.id == *self.lens && match self.number {
             // 0 is a phone that has carried out no numbered control since its camera started
-            (Some(asked), Some(taken)) => taken == asked || taken == 0 && self.reconnected,
+            Some(asked) => mark.switch == asked || mark.switch == 0 && self.reconnected,
             // Back to a lens before the control for it is queued: nothing of it can be the new picture yet
-            (None, _) => !self.returning,
-            (Some(_), None) => true,
+            None => !self.returning,
         }
     }
 }

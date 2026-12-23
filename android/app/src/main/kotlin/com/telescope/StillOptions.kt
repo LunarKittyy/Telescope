@@ -38,7 +38,6 @@ data class StillCaps(
         exposureMaxNs = if (manualSensor) exposureMaxNs else 0L,
         bracketing = manualSensor,
         focusBracketing = manualFocus,
-        focusDistance = manualFocus,
         noiseReductionHq = nrHq, sharpeningHq = edgeHq, hotPixelHq = hotPixelHq, distortionCorrection = distortion,
         burstMax = StillOptions.MAX_SHOTS,
         exposureMinNs = if (manualSensor) exposureMinNs else 0L,

@@ -232,7 +232,6 @@
     <string name="preview_set_focus">컴퓨터에서 초점 설정됨</string>
     <string name="preview_set_zoom">컴퓨터에서 줌 설정됨</string>
     <string name="preview_set_lens">컴퓨터에서 렌즈 변경됨</string>
-    <string name="preview_update_computer">컴퓨터의 Telescope를 업데이트하세요</string>
     <string name="preview_settings">미리보기 설정</string>
     <string name="preview_peaking">피킹</string>
     <string name="preview_magnify">초점 맞출 때 확대</string>

@@ -195,6 +195,25 @@ export component Arrival {
     init => { here = true; }
 }
 
+// Kind "helper". Gone: says `done` once what `leaving` fades out has gone, for the pop-up it was in to close. It runs as an animation and not as
+// a Timer, so on a slow computer it starts with the same picture as the fade and never cuts it off.
+export component Gone {
+    out property <string> control-kind: "helper";
+    in property <bool> leaving;
+    in property <duration> after: Motion.fade-out + 40ms;
+    callback done();
+    // The width comes first, so it has been read before it moves (see Settle.sync)
+    property <bool> over: bar.border-width >= 1px && leaving;
+    changed over => { if (over) { root.done(); } }
+    bar := Rectangle {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        border-width: root.leaving ? 1px : 0px;
+        animate border-width { duration: root.leaving ? root.after : 0ms; }
+    }
+}
+
 // Kind "helper". Unfold: a fold opening or closing, 1 open and 0 shut. The one motion that is itself a change of height, so it is the only
 // one allowed to move what is under it. Critically damped. A key snaps (`snap`), a click or a press moves it.
 export component Unfold {
@@ -209,6 +228,8 @@ export component Unfold {
     out property <float> lands: max(0, root.value * 1.1 - 0.1);
     // See Settle.sync
     public function sync() { value; }
+    // Read whenever it moves, drawn or not: a banner or a row that opens before anything has read it would be open at once
+    changed value => { }
     bar := Rectangle {
         visible: false;
         width: 0px;
@@ -382,8 +403,17 @@ export component Glow inherits Rectangle {
     property <float> breaths: 3;
     // How many breaths have passed. It ends where a breath begins, so coming to rest doesn't show
     property <float> passed;
+    // When it began, from the first tick after it came up. The place comes from the clock, so ticks that come late skip ahead and it ends on time
+    property <duration> began: -1ms;
     out property <float> level: Motion.moves && passed < breaths ? min(1, passed * 4) * (0.65 + 0.35 * Math.sin(passed * 360deg)) : 0.65;
-    Timer { interval: 33ms; running: Motion.moves && passed < breaths; triggered => { passed += 33 / 2600; } }
+    Timer {
+        interval: 33ms;
+        running: Motion.moves && passed < breaths;
+        triggered => {
+            if (began < 0ms) { began = animation-tick() - 33ms; }
+            passed = min(breaths, (animation-tick() - began) / 2600ms);
+        }
+    }
     for ring in [{ by: 2px, ink: 0.95 }, { by: 4px, ink: 0.42 }, { by: 6px, ink: 0.16 }]: Rectangle {
         x: -ring.by;
         y: -ring.by;

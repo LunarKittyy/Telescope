@@ -133,6 +133,9 @@ pub const PRESET_RENAMED: &str = "presets.renamed";
 /// The same from One picture for a renamed layout.
 pub const LAYOUT_RENAMED: &str = "composite.layout_renamed";
 
+/// Event::Custom name for a phone that has a new source id ({"old", "new"}), so what names it by id follows.
+pub const SOURCE_MOVED: &str = "connection.source_moved";
+
 macro_rules! events {
     ($( $(#[doc = $doc:literal])* $name:literal => $variant:ident $({ $($field:ident : $ty:ty),* $(,)? })? ),* $(,)?) => {
         /// One event. Serialised as {"event": "<signal name>", ...fields}, which is what a Lua or WASM plugin sees.

@@ -18,7 +18,14 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 3. Tag it and push the tag: `git tag v3.1.0 <commit> && git push origin v3.1.0`.
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
 5. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). They show the newest release.
-6. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces. For 5.5.0 that includes "Hover a greyed out control on the **Camera** card to see why." in `site-docs/troubleshooting/shortcuts-and-plugins.md`.
+6. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
+   For 5.5.0, also remove what's only true for older versions.
+   - "Hover a greyed out control on the **Camera** card to see why." in `site-docs/troubleshooting/shortcuts-and-plugins.md`
+   - The two sentences after "Swap them for 7479 to 7482." in `site-docs/reference/connection.md`
+   - "an older phone app" under **Sync** in `site-docs/reference/layouts.md`
+   - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
+   - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
+   - **Greyed out** in `site-docs/reference/phone-controls.md`
 7. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
@@ -74,7 +81,8 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 - [ ] With the AppImage on the previous nightly, Update and restart replaces the file in place, it reopens on the new version and the app menu entry still starts it.
 - [ ] Update is refused while streaming, on both apps.
 - [ ] With the phone on the previous nightly, the update card offers the new build, asks once to allow installs from Telescope and the installed app shows the new version.
-- [ ] With a phone app older than the desktop, a different session protocol and the cable plugged in, the Connection panel shows the mismatch and Update over USB installs the bundled APK.
+- [ ] With a phone app older than the desktop, a different session protocol and the cable plugged in, the Connection panel says to update the phone, no stream starts and Update over USB installs the bundled APK.
+- [ ] With the last release on the computer and the new phone app, the computer says it has to be updated and the phone's main screen shows "Computer app is out of date", with the computer's name on Wi-Fi. No stream starts and the pairing works again once the computer is updated.
 - [ ] Settings are preserved across a restart, including each phone's own after switching between phones. A config from the previous version brings over the global settings and phones need pairing again.
 
 ### Pairing and networks
@@ -165,9 +173,10 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Microphone
 
-<!-- due: android/app/src/main/kotlin/com/telescope/AudioStream.kt android/app/src/main/kotlin/com/telescope/AudioStreamer.kt android/app/src/main/kotlin/com/telescope/MicProblem.kt rust/crates/audio/**  ; packages: pyrnnoise -->
+<!-- due: android/app/src/main/kotlin/com/telescope/AudioStream.kt android/app/src/main/kotlin/com/telescope/AudioStreamer.kt android/app/src/main/kotlin/com/telescope/UdpAudio.kt rust/crates/link/src/audio.rs rust/crates/outputs/src/pipewire/microphone.rs android/app/src/main/kotlin/com/telescope/MicProblem.kt rust/crates/audio/**  ; packages: pyrnnoise -->
 
 - [ ] On Linux (PipeWire), switching it on while streaming makes "Telescope Microphone" appear, a call records the phone and switching off or quitting removes it. Lip-sync looks right by eye. A 30-minute run doesn't drift and unplugging and replugging recovers.
+- [ ] On Wi-Fi with the camera on, counting aloud while walking out of range and back loses few numbers and the sound is live again within a few seconds. Plugging in USB while talking repeats and skips no word.
 - [ ] On Windows without VB-Cable the card offers Install VB-Cable. A prompt naming VB-Audio comes first, then it opens VB-Audio's setup through UAC and after a restart and an off/on apps record from CABLE Output.
 - [ ] The meter moves with your voice even when no app is recording and its dot goes yellow on a loud clap (red with the limiter off under Audio). Mute (card and tray) gives silence without the mic disappearing from the call app. Gain changes and typed values are audible without crackle and Max gain changes the slider's range. On Windows too.
 - [ ] The first permission request makes the phone's Get set up card show Microphone and allowing it there starts the audio within a few seconds without restarting the stream. Recording continues with the phone's screen off.
@@ -179,7 +188,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: android/app/src/main/kotlin/com/telescope/PhoneSensors.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt -->
 
-- [ ] With a plugin using the phone's sensors, tilting the phone shows on the desktop within a moment with the back and the front camera, held upright and in landscape both ways round. Switching to another phone's stream moves the sensors there and an older phone app is reported as one.
+- [ ] With a plugin using the phone's sensors, tilting the phone shows on the desktop within a moment with the back and the front camera, held upright and in landscape both ways round. Switching to another phone's stream moves the sensors there.
 - [ ] The phone's sensors stop once nothing uses them or the stream ends (the `sensors` thread goes away in `adb shell top -H -p $(adb shell pidof com.telescope)`), and the video doesn't stutter while they run.
 
 ### Starting, stopping and the camera button
@@ -334,7 +343,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] With two real phones of the same model, both on the newest phone app, switching on **3D** under **Streaming** shows the 3D card. With both streaming the Telescope camera shows **Side by side** in a call app, the badge shows **In sync** or **Rough sync** and moving a hand quickly in front of both shows little ghosting. **Swap eyes**, **Depth** and **Height** (inside **Fine tune**) change the picture as the card describes and the reset in the card's header restores them all. **Red/cyan** looks right through glasses, with greys remaining grey.
 - [ ] Two phones of different models: **Match** puts both on manual exposure with the same shutter (check the Camera card on each), moves the right phone's ISO within a few seconds until the two pictures are about as bright and the badge ends on **Matched** (or **Partly matched** on a scene one phone can't reach). The colours of the two eyes look closer afterwards and **Reset match** takes the colour curve off again. With one phone running the button is greyed out. **Size** starts from the lenses (a phone with a different lens on each side). **Timing** inside **Fine tune** moves the right eye. **Left tilt** and **Right tilt** each turn one eye.
 - [ ] Open **Headset** in a VR headset browser on the same Wi-Fi. The link opens after the certificate warning. The flat page shows the picture and reads **Connected**. **Enter VR** puts the left half in the left eye and the right half in the right eye about 2 metres ahead at a comfortable size with no stutter for a minute. Switching **Headset** or 3D off, or **New link**, ends it. Privacy blur turned on shows the same blur on the headset (and the Wait screen shows there too), not the live picture. On Windows the firewall allows the port in the link through (7484 by default).
-- [ ] With one phone on an older phone app or a webcam, the badge shows **Not synced** and the picture still goes out. Stopping one phone returns the other to the Telescope camera alone within 3 seconds and switching 3D off does the same. A phone whose picture freezes while it remains connected makes the badge show **Waiting** and the camera goes on moving from the other phone.
+- [ ] With a phone and a webcam, the badge shows **Not synced** and the picture still goes out. Stopping one phone returns the other to the Telescope camera alone within 3 seconds and switching 3D off does the same. A phone whose picture freezes while it remains connected makes the badge show **Waiting** and the camera goes on moving from the other phone.
 
 ### Vision effects
 
@@ -353,7 +362,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 <!-- due: rust/crates/effects/** -->
 
 - [ ] With Cinema tools on a real phone using manual focus, peaking sits on what's sharp and moves as you turn focus, zebras and false colour show on a bright window and clipped highlights, each scope shows and none of it reaches a call or OBS. Also in the pop-out.
-- [ ] With Level on a real phone and both the back and the front camera, tilting it turns the line the same way the picture turns, it sits still on a table and turns green when level, pitch goes up as the camera looks up, and flipping or rotating under Picture leaves it right. An older phone app shows why it can't.
+- [ ] With Level on a real phone and both the back and the front camera, tilting it turns the line the same way the picture turns, it sits still on a table and turns green when level, pitch goes up as the camera looks up, and flipping or rotating under Picture leaves it right.
 - [ ] With Desk mode on a real phone pointed at a sheet of paper, marking the corners straightens it in a call, a standing page isn't distorted (the pad's width and height fix what Auto gets wrong), Contrast and Black and white make handwriting readable and moving between phones leaves each one's corners as they were.
 - [ ] With Chroma key, a real green screen and a real phone, Green keys it cleanly with even light, Picked keys the colour clicked on the preview, Spill takes the green off hair and skin and a picture fills the frame in a call.
 - [ ] With QR codes on a real phone, a Wi-Fi code from another phone's share screen puts the password on the clipboard (Linux with the window in front and behind, where Copy has to step in, and Windows) and a printed link code reads from arm's length.

@@ -270,7 +270,7 @@ impl Window {
             return s.clone();
         }
         let kind: Box<dyn crate::session::SourceKind> = match self.streams.plugin_sources.borrow().get(&k) {
-            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook())).reporting(self.report_post())),
+            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook())).reporting(self.report_post()).named_by(self.services.as_ref().map(|s| s.link.clone()))),
             None => self.phone_kind(id),
         };
         let source = Source::new(id.map(String::from), kind);
@@ -309,8 +309,7 @@ impl Window {
             let st = w.state.borrow();
             // Light (H.264) without a Stream output card to say otherwise
             let cfg = st.plugin_config("stream_output").unwrap_or_else(|| serde_json::json!({"format": "h264"}));
-            let dynamic = cfg.get("bitrate_mbps").and_then(Value::as_f64) == Some(-1.0);
-            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264"), dynamic };
+            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264") };
             let output = st.index("stream_output").filter(|&i| st.slots[i].stopped.is_none()).and_then(|i| st.slots[i].plugin.as_ref());
             StreamPlan { format, params: output.and_then(|p| p.stream_params()), opening: output.and_then(|p| p.opening()) }
         });
@@ -366,13 +365,15 @@ impl Window {
 
     /// _add_candidates: (id, name) of what Add camera offers, every phone and source that isn't streaming.
     pub fn add_candidates(&self) -> Vec<(String, String)> {
-        let phones = self.services.as_ref().map(|s| s.link.phones()).unwrap_or_default();
+        let link = self.services.as_ref().map(|s| s.link.clone());
+        let phones = link.as_ref().map(|l| l.phones()).unwrap_or_default();
         let phones = phones.into_iter().map(|p| (p.id, p.name));
-        let sources: Vec<(String, String)> = self.streams.plugin_sources.borrow().iter().map(|(id, s)| (id.clone(), s.lock().unwrap().name())).collect();
+        let sources: Vec<(String, String)> = self.streams.plugin_sources.borrow().iter()
+            .map(|(id, s)| (id.clone(), link.as_ref().and_then(|l| l.source_name(id)).unwrap_or_else(|| s.lock().unwrap().name()))).collect();
         let flow = self.streams.flow.borrow();
         let s = &flow.sessions;
         let pending = s.pending.as_ref().map(|p| p.id_str().to_string());
-        phones.chain(sources).filter(|(id, _)| !s.is_streaming_from(Some(id)) && Some(id) != pending.as_ref()).collect()
+        phones.chain(sources).filter(|(id, _)| !s.is_streaming_from(Some(id)) && Some(id) != pending.as_ref() && !link.as_ref().is_some_and(|l| l.source_hidden(id))).collect()
     }
 
     /// _show_add_button.
@@ -491,7 +492,7 @@ impl Window {
         st.streams.streaming = !s.streams.is_empty();
         st.streams.starting = s.is_starting();
         st.streams.restarting = s.restarting;
-        st.streams.source_id = s.focus.as_ref().map(|f| f.id_str().to_string());
+        st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
         st.streams.main = flow.main_stream();
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
@@ -538,6 +539,8 @@ impl Window {
         if s.streams.is_empty() {
             st.streams.phone_state = None;
         }
+        let view = &mut st.streams;
+        view.behind_states.retain(|id, _| view.live.contains(id));
     }
 
     /// One line for the log whenever the streams, their outputs or One picture change.
@@ -559,6 +562,13 @@ impl Window {
             log::info!("{line}");
         }
         *last = line;
+    }
+
+    /// A source may have a new name: the tiles and the plugins that name streams show it.
+    pub(crate) fn sources_renamed(self: &Rc<Self>) {
+        if !self.streams.flow.borrow().sessions.streams.is_empty() {
+            self.sync_streams();
+        }
     }
 
     fn sync_streams(self: &Rc<Self>) {
@@ -654,7 +664,16 @@ impl Window {
     /// A plugin began hiding something: a stream behind the panels hides its last frame with the steps it has, the way the shown one does when its steps are handed over.
     pub fn hide_behind(self: &Rc<Self>) {
         let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
-        for w in behind {
+        // One picture goes out on the Telescope camera's stream, so that one hides after every stream it's made of
+        let combined = self.streams.flow.borrow().sessions.streams.iter().find(|s| s.slot() == 0).and_then(|s| self.worker_of(s));
+        let (last, first): (Vec<_>, Vec<_>) = behind.into_iter().partition(|w| combined.as_ref().is_some_and(|c| c.id == w.id));
+        for w in first {
+            w.inner.hide_behind();
+        }
+        if !last.is_empty() {
+            self.refresh_frame_steps();
+        }
+        for w in last {
             w.inner.hide_behind();
         }
     }
@@ -721,7 +740,13 @@ impl Window {
     /// restart_vcam_canvas: stop the stream, reload the driver on Linux, and start it again at the new canvas.
     pub fn restart_canvas(self: &Rc<Self>, plugin: &str, request: telescope_core::host::RequestId, shows_command: bool) {
         let posts = self.state.borrow().posts.clone();
-        if self.streams.flow.borrow().sessions.streams.len() > 1 {
+        let several = {
+            let flow = self.streams.flow.borrow();
+            let s = &flow.sessions;
+            // One starting or waiting next to a stream has the panels, so the restart below would be its and not the stream's
+            !s.streams.is_empty() && s.streams.len() + usize::from(s.waking) + usize::from(s.pending.is_some()) > 1
+        };
+        if several {
             // The reload needs every virtual camera free, and would drop the extra ones
             let event = Event::RequestDone { request, ok: false, message: tr("Stop all but one camera first, then apply again"), data: serde_json::json!({}) };
             return posts.push_event(plugin, event);
@@ -1653,6 +1678,11 @@ impl Window {
         session.client.note_state(&mut state);
         if shown {
             self.take_in_phone_controls(&state);
+        } else {
+            let mut st = self.state.borrow_mut();
+            let mut kept = st.streams.behind_states.remove(source.id_str());
+            telescope_core::control_groups::refresh_live(&mut kept, &state);
+            st.streams.behind_states.extend(kept.map(|kept| (source.id_str().to_string(), kept)));
         }
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
@@ -1722,7 +1752,9 @@ impl Window {
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
             stills.note_state(Some(source.id_str()), &state);
         }
-        if focused {
+        if !focused {
+            self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
+        } else {
             self.follow_sensors(Some(&state));
             let mut st = self.state.borrow_mut();
             st.streams.phone_state = Some(state.clone());
@@ -1760,7 +1792,7 @@ impl Window {
         // A phone leaves codecs out when it's only MJPEG
         let no_h264 = state.get("cameras").is_some()
             && !state.get("codecs").and_then(Value::as_array).is_some_and(|c| c.iter().any(|x| x == "h264"));
-        if !no_h264 && !truthy(state, "codec_error") {
+        if !no_h264 && !truthy(state, "codec_error_code") {
             return false;
         }
         let cfg = self.state.borrow().file.load();
@@ -2201,6 +2233,42 @@ impl FrameSlot for WakingSlot {
     fn epoch(&self) -> u64 {
         self.inner.epoch()
     }
+    fn published_picture(&self) -> Option<telescope_core::media::PipelineFrame> {
+        self.inner.published_picture()
+    }
+    fn set_resting(&self, resting: bool) {
+        self.inner.set_resting(resting);
+    }
+    fn resting(&self) -> bool {
+        self.inner.resting()
+    }
+    fn withhold(&self, on: bool) {
+        self.inner.withhold(on);
+    }
+    fn began_hiding(&self) {
+        self.inner.began_hiding();
+    }
+    fn hidings(&self) -> u64 {
+        self.inner.hidings()
+    }
+    fn wait_newer_or_hiding(&self, seen: u64, hidings: u64, timeout: Duration) -> bool {
+        self.inner.wait_newer_or_hiding(seen, hidings, timeout)
+    }
+    fn hide_from(&self, epoch: u64) {
+        self.inner.hide_from(epoch);
+    }
+    fn owes_hiding(&self, entered: Option<u64>) -> bool {
+        self.inner.owes_hiding(entered)
+    }
+    fn hidden_soon(&self) -> bool {
+        self.inner.hidden_soon()
+    }
+    fn hiding_epoch(&self) -> u64 {
+        self.inner.hiding_epoch()
+    }
+    fn hiding_done(&self, entered: u64) {
+        self.inner.hiding_done(entered);
+    }
     fn published(&self) -> Option<telescope_core::frame::Frame> {
         self.inner.published()
     }
@@ -2347,6 +2415,19 @@ mod live_tests {
 mod wake_tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+
+    #[test]
+    fn every_call_on_a_slot_reaches_the_one_inside_the_waking_one() {
+        let calls = |source: &str, from: &str| -> std::collections::BTreeSet<String> {
+            let body = source.split_once(from).expect(from).1.split_once("\n}\n").unwrap().0;
+            body.lines().filter_map(|l| l.strip_prefix("    fn ")?.split_once('(')).map(|(name, _)| name.to_string()).collect()
+        };
+        let trait_source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../core/src/media.rs")).unwrap();
+        let there = calls(&trait_source, "pub trait FrameSlot: Send + Sync {");
+        assert!(there.contains("withhold") && there.contains("publish"), "{there:?}");
+        let passed_on = calls(include_str!("streams.rs"), "\nimpl FrameSlot for WakingSlot {");
+        assert_eq!(there.difference(&passed_on).collect::<Vec<_>>(), Vec::<&String>::new(), "these have a default that does nothing, and the app's streams would get it");
+    }
 
     fn waking() -> WakingSlot {
         WakingSlot { inner: local_slot(), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)) }

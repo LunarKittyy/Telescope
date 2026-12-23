@@ -234,7 +234,6 @@
     <string name="preview_set_focus">Messa a fuoco impostata sul computer</string>
     <string name="preview_set_zoom">Zoom impostato sul computer</string>
     <string name="preview_set_lens">Obiettivo cambiato sul computer</string>
-    <string name="preview_update_computer">Aggiorna Telescope sul computer</string>
     <string name="preview_settings">Impostazioni anteprima</string>
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Ingrandisci mentre metti a fuoco</string>

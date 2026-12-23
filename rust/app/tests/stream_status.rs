@@ -217,7 +217,7 @@ fn without_the_camera_rate_a_slow_stream_is_behind_as_before() {
     r.until("the note", |r| behind_events(r) == ["true"]);
     drop(r);
     let r = streaming("rate-zero");
-    arrives(&r, 12.0, json!({"camera_fps": 0.0})); // a phone too old to say
+    arrives(&r, 12.0, json!({"camera_fps": 0.0})); // not known yet
     report_slow(&r);
     r.until("the note", |r| behind_events(r) == ["true"]);
 }
@@ -236,7 +236,7 @@ fn a_frame_rate_dynamic_lowered_says_so_instead_of_blaming_the_light() {
 
 #[test]
 fn without_a_dynamic_step_the_camera_is_blamed_as_before() {
-    for (i, step) in [json!(0), json!(null), json!("20"), json!(-1)].into_iter().enumerate() { // at the rate asked for, an older phone, junk
+    for (i, step) in [json!(0), json!(null), json!("20"), json!(-1)].into_iter().enumerate() { // at the rate asked for, junk
         let r = streaming(&format!("no-dynamic-{i}"));
         arrives(&r, 15.0, json!({"camera_fps": 15.0, "dynamic_fps": step}));
         report_slow(&r);

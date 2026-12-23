@@ -226,6 +226,15 @@ pub trait FrameStore: Send + Sync {
     fn pipeline_epoch(&self) -> u64 {
         0
     }
+    /// Whether a picture of source_id's stream, whose steps began under the pipeline epoch `entered` (FrameContext::entry_epoch), is from before a plugin
+    /// began hiding something on it (Host::set_hiding), so it can still show that and mustn't go out as it is.
+    fn owes_hiding(&self, _source_id: Option<&str>, _entered: u64) -> bool {
+        false
+    }
+    /// The streams whose newest picture owes a hiding. Asked for before the pictures are taken: one that comes out in between has it done.
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// How well source_id's capture times line up with this computer's clock, None while that isn't known: the stream has no capture times,
     /// or its phone hasn't answered a round trip yet.
     fn clock_sync(&self, _source_id: Option<&str>) -> Option<crate::clock::ClockSync> {

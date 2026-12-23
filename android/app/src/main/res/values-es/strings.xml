@@ -234,7 +234,6 @@
     <string name="preview_set_focus">Enfoque configurado en la computadora</string>
     <string name="preview_set_zoom">Zoom configurado en la computadora</string>
     <string name="preview_set_lens">Lente cambiado en la computadora</string>
-    <string name="preview_update_computer">Actualiza Telescope en la computadora</string>
     <string name="preview_settings">Ajustes de vista previa</string>
     <string name="preview_peaking">Resaltado</string>
     <string name="preview_magnify">Ampliar al enfocar</string>

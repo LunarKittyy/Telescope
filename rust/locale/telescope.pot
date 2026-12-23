@@ -4365,13 +4365,7 @@ msgstr ""
 msgid "Phone app"
 msgstr ""
 
-msgid "Phone app is out of date"
-msgstr ""
-
 msgid "Phone app needs an update"
-msgstr ""
-
-msgid "Phone app update required"
 msgstr ""
 
 msgid "Phone app updated. Open Telescope on the phone."
@@ -6719,9 +6713,6 @@ msgstr ""
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr ""
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr ""
-
 msgid "Telescope can't open that file."
 msgstr ""
 
@@ -6738,6 +6729,9 @@ msgid ""
 "Telescope can't start from inside the zip.\n"
 "\n"
 "Right-click the zip, choose Extract All and open Telescope from the extracted folder."
+msgstr ""
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
@@ -7335,9 +7329,6 @@ msgid "The phone already has a newer Telescope app."
 msgstr ""
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
-msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr ""
 
 msgid "The phone app that streams the camera to this computer"
@@ -7956,19 +7947,10 @@ msgstr ""
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr ""
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr ""
-
-msgid "This phone can't turn its camera off yet"
-msgstr ""
-
 msgid "This phone has no H.264 encoder."
 msgstr ""
 
 msgid "This phone has no motion sensor for the level."
-msgstr ""
-
-msgid "This phone's app is too old for low light"
 msgstr ""
 
 msgid "This phone's camera can't take that photo."
@@ -8324,16 +8306,7 @@ msgstr ""
 msgid "Update Telescope on the phone to add it"
 msgstr ""
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr ""
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr ""
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr ""
-
-msgid "Update Telescope on the phone to use the level."
+msgid "Update Telescope on this computer to add it"
 msgstr ""
 
 msgid "Update and restart"
@@ -8346,14 +8319,7 @@ msgid "Update ready"
 msgstr ""
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr ""
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
-msgstr ""
-
-msgid "Update the phone app"
 msgstr ""
 
 msgid "Update this app"

@@ -319,10 +319,11 @@ export component Tip inherits Rectangle {
     property <string> body: name == says || says == "" ? detail : detail == "" ? says : says + "\n" + detail;
     property <bool> want: near && enabled && name != "" && !used && !Peeks.shown && seen == Tips.epoch;
     property <[string]> caps: keys.length > 0 || shortcut == "" ? keys : Shortcuts.key-chips(shortcut, Shortcuts.version);
-    property <length> ax: root.absolute-position.x;
-    property <length> ay: root.absolute-position.y;
-    property <length> aw: root.width;
-    property <length> ah: root.height;
+    // Where the control is, followed only while the tip is up: a hidden tip that followed it would cost every control a look at each step of a fold or a resize
+    property <length> ax: up ? root.absolute-position.x : 0px;
+    property <length> ay: up ? root.absolute-position.y : 0px;
+    property <length> aw: up ? root.width : 0px;
+    property <length> ah: up ? root.height : 0px;
     // Covers the control it sits in, so it is where the tip points and as big as the control
     x: 0px;
     y: 0px;
@@ -346,7 +347,7 @@ export component Tip inherits Rectangle {
         }
     }
     function present() {
-        Tips.show(id, name, body, hint, caps, hue, ax, ay, aw, ah);
+        Tips.show(id, name, body, hint, caps, hue, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
     }
     function refresh() {
         if (up && near) { present(); }
@@ -383,8 +384,8 @@ export component Tip inherits Rectangle {
     if inert: TouchArea {
         x: 0px;
         y: 0px;
-        width: root.aw;
-        height: root.ah;
+        width: root.width;
+        height: root.height;
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.press(); } }
         scroll-event(e) => {
             root.wheel();

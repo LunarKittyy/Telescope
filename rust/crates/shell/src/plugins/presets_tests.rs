@@ -329,6 +329,15 @@ fn the_shortcuts_apply_a_preset_or_go_round_them() {
 }
 
 #[test]
+fn next_goes_on_from_a_preset_renamed_after_it_was_applied() {
+    let mut r = Rig::new(&[]);
+    r.load(json!([{"name": "A"}, {"name": "B"}, {"name": "C"}]));
+    r.plugin.apply(&mut r.host, "B");
+    r.plugin.rename(&mut r.host, "B", "Desk");
+    assert_eq!(r.plugin.run_action(&mut r.host, "presets.cycle", &json!({"op": "next"})), Some("Preset: C".into()));
+}
+
+#[test]
 fn the_save_question_asks_what_the_plugins_want_to_know_and_saves_the_answers() {
     let mut r = Rig::new(&[("composite", json!({"on": true}))]);
     let option = telescope_core::PresetOption { id: "layout".into(), label: "One picture layout".into(), items: vec![("layout".into(), "Bring this layout".into()), ("keep".into(), "Leave the layout".into())] };

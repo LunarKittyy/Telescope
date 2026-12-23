@@ -69,6 +69,8 @@ pub(super) struct PropertyValueAnimationData<T> {
     to_value: Option<T>,
     details: PropertyAnimation,
     start_time: crate::animations::Instant,
+    /// Telescope patch: the picture `start_time` moves to once it is drawn (see PATCH.txt)
+    first_picture: Option<alloc::rc::Rc<crate::animations::FirstPicture>>,
     state: AnimationState,
     /// Applied to every interpolated value before it is stored. Lets a
     /// type-erased property (the interpreter's `Property<Value>`) reproduce
@@ -79,7 +81,16 @@ pub(super) struct PropertyValueAnimationData<T> {
     spring_settle_clamped: bool,
 }
 
+fn first_picture(start: crate::animations::Instant) -> Option<alloc::rc::Rc<crate::animations::FirstPicture>> {
+    crate::animations::CURRENT_ANIMATION_DRIVER.with(|driver| driver.first_picture(start))
+}
+
 impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
+    /// Telescope patch: the start to count from at `now`, and whether it no longer moves
+    fn counts_from(&self, now: crate::animations::Instant) -> (crate::animations::Instant, bool) {
+        self.first_picture.as_ref().map_or((self.start_time, true), |p| p.start(self.start_time, now))
+    }
+
     pub fn new(from_value: T, to_value: Option<T>, details: PropertyAnimation) -> Self {
         Self::new_with_velocity(from_value, to_value, details, 0.0)
     }
@@ -98,6 +109,7 @@ impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
             to_value,
             details,
             start_time,
+            first_picture: first_picture(start_time),
             state: AnimationState::Delaying,
             map: None,
             spring,
@@ -156,9 +168,8 @@ impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
             return None;
         }
         let spring = self.spring.as_ref()?;
-        let elapsed_secs =
-            crate::animations::current_tick().duration_since(self.start_time).as_millis() as f32
-                / 1000.0;
+        let now = crate::animations::current_tick();
+        let elapsed_secs = now.duration_since(self.counts_from(now).0).as_millis() as f32 / 1000.0;
         let (_, rel_vel) = spring.evaluate(elapsed_secs);
         let to_value = self.to_value.as_ref().expect("The animation should have a to_value");
         Some(rel_vel * self.from_value.scalar_delta(to_value))
@@ -173,7 +184,12 @@ impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
         }
 
         let new_tick = crate::animations::current_tick();
-        let mut time_progress = new_tick.duration_since(self.start_time).as_millis() as u64;
+        let (start, settled) = self.counts_from(new_tick);
+        if settled {
+            self.start_time = start;
+            self.first_picture = None;
+        }
+        let mut time_progress = new_tick.duration_since(start).as_millis() as u64;
         let reversed = |iteration: u64| -> bool {
             #[allow(clippy::manual_is_multiple_of)] // keep symmetry
             match self.details.direction {
@@ -404,6 +420,7 @@ unsafe impl<T: InterpolatedPropertyValue + Clone, A: Fn() -> AnimationDetail> Bi
                     if let Some(start_time) = start_time {
                         animation_data.start_time = start_time;
                     }
+                    animation_data.first_picture = first_picture(animation_data.start_time);
                     animation_data.details = details;
                     animation_data.spring = PropertyValueAnimationData::<T>::compute_spring(
                         &animation_data.details,

@@ -232,7 +232,6 @@
     <string name="preview_set_focus">已在电脑上设置对焦</string>
     <string name="preview_set_zoom">已在电脑上设置缩放</string>
     <string name="preview_set_lens">已在电脑上切换镜头</string>
-    <string name="preview_update_computer">请在电脑上更新 Telescope</string>
     <string name="preview_settings">预览设置</string>
     <string name="preview_peaking">峰值对焦</string>
     <string name="preview_magnify">对焦时放大</string>

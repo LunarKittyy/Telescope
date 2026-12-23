@@ -4365,13 +4365,7 @@ msgstr "スマートフォンはUSB接続のみ受け付けます"
 msgid "Phone app"
 msgstr "スマートフォン版アプリ"
 
-msgid "Phone app is out of date"
-msgstr "スマートフォン版アプリが古くなっています"
-
 msgid "Phone app needs an update"
-msgstr "スマートフォン版アプリのアップデートが必要です"
-
-msgid "Phone app update required"
 msgstr "スマートフォン版アプリのアップデートが必要です"
 
 msgid "Phone app updated. Open Telescope on the phone."
@@ -6712,9 +6706,6 @@ msgstr "TelescopeはadbなしでUSBケーブルを使えます。"
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescopeがadbを見つけられません。この画面を閉じ、カードの「adbを取得」を押してください。"
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
-
 msgid "Telescope can't open that file."
 msgstr "Telescopeはそのファイルを開けません。"
 
@@ -6735,6 +6726,9 @@ msgstr ""
 "Telescopeはzip内から直接起動できません。\n"
 "\n"
 "zipを右クリックして「すべて展開」を選択し、展開されたフォルダーからTelescopeを開いてください。"
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "このAppImageが保存されているフォルダーに書き込み権限がないため、Telescopeをアップデートできません。"
@@ -7345,9 +7339,6 @@ msgstr "スマートフォンにはすでに新しいバージョンのTelescope
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "スマートフォン版アプリが古いため「ダイナミック」に対応しておらず、アプリが更新されるまで「自動」を使用します。"
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "カメラの映像をこのコンピューターにストリーミングするスマートフォン版アプリ"
@@ -7979,20 +7970,11 @@ msgstr "このスマートフォンでは、1枚の撮影で{what}を設定で�
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "このスマートフォンではまだTelescopeから写真を撮影できません。スマートフォン版アプリをアップデートしてください。"
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "このスマートフォンではTelescopeからの写真撮影に対応していません。スマートフォンのアプリをアップデートしてください。"
-
-msgid "This phone can't turn its camera off yet"
-msgstr "このスマートフォンはまだカメラをオフにできません"
-
 msgid "This phone has no H.264 encoder."
 msgstr "このスマートフォンにはH.264エンコーダーがありません。"
 
 msgid "This phone has no motion sensor for the level."
 msgstr "このスマートフォンには水準器用のモーション センサーがありません。"
-
-msgid "This phone's app is too old for low light"
-msgstr "このスマートフォンのアプリは古いため暗所モードに対応していません"
 
 msgid "This phone's camera can't take that photo."
 msgstr "このスマートフォンのカメラではその写真を撮影できません。"
@@ -8347,17 +8329,8 @@ msgstr "アップデート"
 msgid "Update Telescope on the phone to add it"
 msgstr "スマートフォンのTelescopeをアップデートして追加してください"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "スマートフォンに原稿を表示するには、スマートフォンのTelescopeをアップデートしてください。"
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "カメラをオフにしてマイクのみストリーミングするには、スマートフォンのTelescopeをアップデートしてください。"
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "ストリーミング中にカメラをオフにするには、スマートフォンのTelescopeをアップデートしてください。"
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "水準器を使用するには、スマートフォンのTelescopeをアップデートしてください。"
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "アップデートして再起動"
@@ -8369,15 +8342,8 @@ msgid "Update ready"
 msgstr "アップデートの準備完了"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "接続するには、{phone}のTelescopeアプリをアップデートしてください"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "ネットワーク経由でペアリングするには、{phone}のTelescopeアプリをアップデートしてください。"
-
-msgid "Update the phone app"
-msgstr "スマートフォン版アプリを更新"
 
 msgid "Update this app"
 msgstr "このアプリをアップデート"
@@ -11499,6 +11465,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "レポートに診断情報を貼り付けてください。"
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "スマートフォン版アプリが古くなっています"
+
+#~ msgid "Phone app update required"
+#~ msgstr "スマートフォン版アプリのアップデートが必要です"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "スマートフォンが接続されました。スマートフォンの画面に表示されるプロンプトでUSBデバッグを許可してください。"
 
@@ -12033,6 +12005,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "TelescopeはGoogleからこれをダウンロードし（約{size}）、ユーザー環境に保持できます。Googleのソフトウェアであるため、Android SDKライセンスが適用されます: <a href=\"{url}\">こちらでお読みください</a>。<br><br>Wi-Fi接続はこれなしで動作します。"
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescopeはその画像を開けません。"
 
@@ -12243,6 +12218,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "スマートフォン版アプリも一致させる必要があります。新しいスマートフォン版アプリは{version}に接続できない場合があります。Androidでは新しいアプリの上に古いアプリをインストールできません。スマートフォンのTelescopeをアンインストールし、{version}リリースからTelescope.apkをインストールして再度ペアリングしてください。"
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "スマートフォン版アプリが古いため「ダイナミック」に対応しておらず、アプリが更新されるまで「自動」を使用します。"
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12406,8 +12384,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "adbが必要です。Androidのプラットフォーム ツールをインストールするか、Windowsでは「ソースを追加」からadbを取得してください。"
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "このスマートフォンではTelescopeからの写真撮影に対応していません。スマートフォンのアプリをアップデートしてください。"
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "このスマートフォンはまだカメラをオフにできません"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "このスマートフォンのアプリはバージョンが古いため「ダイナミック」に対応しておらず、アップデートするまで「自動」が使用されます。"
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "このスマートフォンのアプリは古いため暗所モードに対応していません"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "このスマートフォン用に保存されたカメラ、出力、変形、フレーミング、背景の設定"
@@ -12460,8 +12447,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "上に動かすと色相が次の色寄りに、下に動かすと前の色寄りに変化します。"
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "スマートフォンに原稿を表示するには、スマートフォンのTelescopeをアップデートしてください。"
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "スマートフォンにノートを表示するには、スマートフォン版のTelescopeをアップデートしてください。"
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "カメラをオフにしてマイクのみストリーミングするには、スマートフォンのTelescopeをアップデートしてください。"
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "ストリーミング中にカメラをオフにするには、スマートフォンのTelescopeをアップデートしてください。"
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "水準器を使用するには、スマートフォンのTelescopeをアップデートしてください。"
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "接続するには、{phone}のTelescopeアプリをアップデートしてください"
+
+#~ msgid "Update the phone app"
+#~ msgstr "スマートフォン版アプリを更新"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "Telescopeをユーザー環境にインストールせず、展開したこのフォルダー内で直接アップデートします。"
