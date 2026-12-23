@@ -261,6 +261,15 @@ object CameraRequestSelection {
 class CameraStreamService : Service() {
 
     companion object {
+        private const val STILL_WAIT_MS = 2_000L       // how long a photo's status waits for news
+        private const val STILL_FILE_WAIT_MS = 5_000L  // and a file that's still to come
+        private var stillJobsMade: StillJobs? = null
+
+        // One for the whole app: a stopped stream may still be writing a photo when the next one starts
+        @Synchronized
+        private fun stillJobs(context: Context): StillJobs =
+            stillJobsMade ?: StillJobs(java.io.File(context.applicationContext.noBackupFilesDir, "stills")).also { stillJobsMade = it }
+
         const val EXTRA_CAMERA_ID  = "camera_id"
         const val EXTRA_LOGICAL_ID = "logical_id"
         const val EXTRA_WIDTH      = "width"
@@ -561,7 +570,7 @@ class CameraStreamService : Service() {
     // The camera thread's state callbacks only count while their controller is the one running
     private val controllerGate = RunGate<CameraSessionController>()
     @Volatile private var stills: StillCapture? = null
-    private val stillJobs by lazy { StillJobs(java.io.File(cacheDir, "stills")) }
+    private val stillJobs by lazy { stillJobs(this) }
     // What each lens can do for photos, read once in the background when the stream starts (StillCatalog)
     private val stillCaps = java.util.concurrent.ConcurrentHashMap<String, StillCaps>()
     private val stillCapsRead = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()  // lenses read, photos or not
@@ -1044,8 +1053,9 @@ class CameraStreamService : Service() {
                 }
             } },
             handleStill    = ::handleStill,
-            stillStatus    = { id -> stillJobs.status(id)?.let { Json.encodeToString(StillStatus.serializer(), it) } },
-            stillFile      = { id, n -> stillJobs.file(id, n)?.let { it to stillJobs.publicName(it) } },
+            stillStatus    = { id, rev, allowed -> stillJobs.status(id, rev, STILL_WAIT_MS, allowed)?.let { Json.encodeToString(StillStatus.serializer(), it) } },
+            stillsWaiting  = { token -> Json.encodeToString(StillsWaiting.serializer(), StillsWaiting(stillJobs.waiting(stillOwner(token)))) },
+            stillFile      = { id, n, wait, allowed -> stillJobs.file(id, n, if (wait) STILL_FILE_WAIT_MS else 0L, allowed)?.let { it to stillJobs.publicName(it) } },
             handleChanges  = ::handleChangesRequest,
             onAuthenticated = ::recordAuthenticatedContact,
         )
@@ -1410,8 +1420,12 @@ class CameraStreamService : Service() {
         }
     }
 
+    // The folder name a computer's photos wait under: its pairing's id, kept to plain characters
+    private fun stillOwner(token: String?): String =
+        PairedComputers.list(this).matchToken(token)?.id?.filter { it.isLetterOrDigit() || it == '-' }?.take(64)?.ifEmpty { null } ?: "unknown"
+
     // POST /v1/still: {"action": "take", ...StillOptions} starts a photo, {"action": "forget", "id"} deletes its files and cancels it if it is still shooting
-    private fun handleStill(params: Map<String, String>): String {
+    private fun handleStill(params: Map<String, String>, token: String?): String {
         fun answer(started: StillStarted) = Json.encodeToString(StillStarted.serializer(), started)
         fun refuse(code: String, text: String) = answer(StillStarted(ok = false, error = text, code = code))
         when (params["action"] ?: "take") {
@@ -1433,7 +1447,13 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Refused -> return refuse(parsed.code, parsed.text)
             is StillOptions.Parsed.Ok -> parsed.request
         }
-        val id = stillJobs.start(request.shots.size, request.timerMs, StillTiming.backstopMs(request)) ?: return refuse("busy", "The phone is already taking a photo")
+        val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
+        when (stillJobs.start(id, stillOwner(token), request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+            StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
+            StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
+            StillJobs.Start.KNOWN -> return answer(StillStarted(ok = true, id = id))
+            StillJobs.Start.OK -> {}
+        }
         capture.start(id, request, caps, cam.id)
         return answer(StillStarted(ok = true, id = id))
     }
@@ -1448,7 +1468,6 @@ class CameraStreamService : Service() {
         val leaseToRelease = takeOwnershipLease()
         stills?.stop()
         stills = null
-        stillJobs.clear()
         orientationWatcher?.stop()
         orientationWatcher = null
         phoneControls?.close()

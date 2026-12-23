@@ -14,7 +14,12 @@ class StillJobsTest {
     lateinit var dir: File
 
     private var now = 1_000_000L
-    private fun jobs() = StillJobs(dir) { now }
+    private var room = 1L shl 40
+    private fun jobs() = StillJobs(dir, { now }, { now }) { room }
+
+    // The id of a request that started, null while another one is still shooting
+    private fun StillJobs.start(shots: Int, timerMs: Long, limitMs: Long = 0L, owner: String = "pc"): String? =
+        newId().takeIf { start(it, owner, shots, timerMs, limitMs) == StillJobs.Start.OK }
 
     private fun writeFile(jobs: StillJobs, id: String, ext: String, bytes: Int): File {
         val part = jobs.newFile(id, ext)!!
@@ -24,27 +29,9 @@ class StillJobsTest {
     }
 
     @Test
-    fun `files a killed run left behind go when the next one starts`() {
-        val left = File(dir, "IMG_20261123_101010_0123456789abcdef.dng").apply { writeBytes(ByteArray(10)) }
-        val part = File(dir, "IMG_20261123_101011_0123456789abcdef.jpg.part").apply { writeBytes(ByteArray(10)) }
-        jobs()
-        assertFalse(left.exists())
-        assertFalse(part.exists())
-    }
-
-    @Test
-    fun `files are named by the wall clock, whatever count the interval clock is at`() {
-        now = 5_000L  // an interval clock counts from boot
-        val jobs = jobs()
-        val id = jobs.start(1, 0)!!
-        val name = jobs.newFile(id, "jpg")!!.name
-        assertTrue(name.startsWith("IMG_${java.time.Year.now()}"), name)
-    }
-
-    @Test
     fun `a wall clock step doesn't fail a photo or drop finished ones`() {
         var wall = 1_700_000_000_000L
-        val jobs = StillJobs(dir, { wall }) { now }
+        val jobs = StillJobs(dir, { wall }, { now })
         val shooting = jobs.start(1, 0, limitMs = 60_000)!!
         wall += 3_600_000  // network time moved the clock an hour on
         assertEquals(shooting, jobs.active())
@@ -150,20 +137,123 @@ class StillJobsTest {
     }
 
     @Test
-    fun `a failed request says why and drops files that arrive after`() {
+    fun `a photo cut short isn't over while a picture it took is still being written`() {
         val jobs = jobs()
         val id = jobs.start(2, 0)!!
         val part = jobs.newFile(id, "jpg")!!
         part.writeBytes(ByteArray(5))
         jobs.fail(id, "interrupted", "The camera was busy with something else")
+        assertEquals("capturing", jobs.status(id)!!.state)
         jobs.fileDone(id, part)
         val status = jobs.status(id)!!
         assertEquals("failed", status.state)
         assertEquals("interrupted", status.code)
-        assertTrue(status.files.isEmpty())
-        assertFalse(part.exists())
+        assertEquals(1, status.files.size)
         // and the next one can start
         assertNotNull(jobs.start(1, 0))
+    }
+
+    @Test
+    fun `a photo cut short is over once its last picture couldn't be written, or takes too long`() {
+        val jobs = jobs()
+        val lost = jobs.start(1, 0)!!
+        val part = jobs.newFile(lost, "jpg")!!.also { it.writeBytes(ByteArray(5)) }
+        jobs.fail(lost, "failed", "The phone couldn't save the photo")
+        jobs.fileLost(lost, part)
+        assertEquals("failed", jobs.status(lost)!!.state)
+        assertFalse(part.exists())
+        val stuck = jobs.start(1, 0)!!
+        jobs.newFile(stuck, "jpg")
+        jobs.fail(stuck, "timeout", "The phone took too long")
+        now += StillJobs.WRITE_MS
+        assertEquals("failed", jobs.status(stuck)!!.state)
+    }
+
+    @Test
+    fun `files are named by the wall clock, whatever count the interval clock is at`() {
+        val jobs = StillJobs(dir, clock = { 5_000L })  // an interval clock counts from boot
+        val name = jobs.newFile(jobs.start(1, 0)!!, "jpg")!!.name
+        assertTrue(name.startsWith("IMG_${java.time.Year.now()}"), name)
+    }
+
+    @Test
+    fun `photos nobody fetched are still there however many follow, and after the app ended`() {
+        val first = jobs()
+        val ids = (1..8).map { n -> first.start(1, 0)!!.also { writeFile(first, it, "jpg", n); first.finish(it) } }
+        val other = first.start(1, 0, owner = "laptop")!!
+        writeFile(first, other, "dng", 99)
+        val half = first.newFile(other, "jpg")!!.also { it.writeBytes(ByteArray(3)) }
+
+        val next = jobs()
+        assertFalse(half.exists(), "what was still being written is no picture")
+        assertEquals(ids.toSet(), next.waiting("pc").map { it.id }.toSet())
+        assertEquals(listOf(other), next.waiting("laptop").map { it.id }, "each computer gets its own")
+        assertEquals(8L, next.file(ids[7], 0)!!.length())
+        assertTrue(next.waiting("pc").all { it.state == "done" && it.files.single().name.matches(Regex("IMG_\\d{8}_\\d{6}_01\\.jpg")) })
+        next.forget(ids[0])
+        assertEquals(7, jobs().waiting("pc").size)
+    }
+
+    @Test
+    fun `photos nobody comes for go after a month, and requests that left nothing after ten minutes`() {
+        val jobs = jobs()
+        val kept = jobs.start(1, 0)!!.also { writeFile(jobs, it, "jpg", 1); jobs.finish(it) }
+        val empty = jobs.start(1, 0)!!.also { jobs.fail(it, "failed", "") }
+        now += StillJobs.EMPTY_MS + 1
+        assertEquals(listOf(kept), jobs.waiting("pc").map { it.id })
+        assertNull(jobs.status(empty))
+        now += StillJobs.KEEP_MS
+        assertTrue(jobs.waiting("pc").isEmpty())
+        assertNull(jobs.status(kept))
+    }
+
+    @Test
+    fun `a photo the phone has no room for isn't taken`() {
+        val jobs = jobs()
+        room = StillJobs.SPARE_BYTES + 999
+        assertEquals(StillJobs.Start.FULL, jobs.start(jobs.newId(), "pc", 1, 0, bytes = 1_000))
+        assertNull(jobs.active())
+        assertEquals(StillJobs.Start.OK, jobs.start(jobs.newId(), "pc", 1, 0, bytes = 999))
+    }
+
+    @Test
+    fun `asking for the same photo twice takes it once`() {
+        val jobs = jobs()
+        val id = jobs.newId()
+        assertEquals(StillJobs.Start.OK, jobs.start(id, "pc", 1, 0))
+        assertEquals(StillJobs.Start.KNOWN, jobs.start(id, "pc", 1, 0))
+        assertEquals(StillJobs.Start.BUSY, jobs.start(jobs.newId(), "pc", 1, 0))
+    }
+
+    @Test
+    fun `a computer waiting for news hears of a picture as it's written`() {
+        val jobs = jobs()
+        val id = jobs.start(1, 0)!!
+        val rev = jobs.status(id)!!.rev
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val status = pool.submit<StillStatus?> { jobs.status(id, rev, 20_000) }
+            val file = pool.submit<File?> { jobs.file(id, 0, 20_000) }
+            Thread.sleep(50)
+            assertFalse(status.isDone || file.isDone)
+            writeFile(jobs, id, "jpg", 7)
+            assertEquals(1, status.get(5, java.util.concurrent.TimeUnit.SECONDS)!!.files.size)
+            assertEquals(7L, file.get(5, java.util.concurrent.TimeUnit.SECONDS)!!.length())
+            // An older revision is answered at once, and a photo that's over has no more files to wait for
+            jobs.finish(id)
+            assertEquals("done", jobs.status(id, rev, 20_000)!!.state)
+            assertNull(jobs.file(id, 1, 20_000))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `nobody waits on for a computer that went away`() {
+        val jobs = jobs()
+        val id = jobs.start(1, 0)!!
+        assertNull(jobs.file(id, 0, 20_000) { false })
+        assertNotNull(jobs.status(id, jobs.status(id)!!.rev, 20_000) { false })
     }
 
     @Test
@@ -198,90 +288,9 @@ class StillJobsTest {
         jobs.shotTaken(id)
         jobs.finish(id)
         assertNull(jobs.status(id))
-        assertEquals(emptyList<String>(), dir.list()!!.toList())
+        assertTrue(dir.walk().none { it.isFile })
         // The phone is free for the next photo
         assertNotNull(jobs.start(1, 0))
-    }
-
-    @Test
-    fun `old and surplus requests are cleared when a new one starts`() {
-        val jobs = jobs()
-        val ids = (1..StillJobs.MAX_KEPT + 1).map { jobs.start(1, 0)!!.also { id -> writeFile(jobs, id, "jpg", 1); jobs.finish(id) } }
-        // Each start keeps the newest MAX_KEPT - 1 that ended, plus itself
-        assertNull(jobs.status(ids.first()))
-        assertNotNull(jobs.status(ids.last()))
-        now += StillJobs.KEEP_MS + 1
-        jobs.start(1, 0)
-        assertTrue(ids.all { jobs.status(it) == null })
-    }
-
-    @Test
-    fun `clear empties the folder`() {
-        val jobs = jobs()
-        val id = jobs.start(1, 0)!!
-        writeFile(jobs, id, "jpg", 1)
-        jobs.clear()
-        assertNull(jobs.status(id))
-        assertTrue(dir.listFiles()!!.isEmpty())
-    }
-
-    @Test
-    fun `old requests go when anyone asks about photos, not only on the next start`() {
-        val jobs = jobs()
-        val id = jobs.start(1, 0)!!
-        val file = writeFile(jobs, id, "jpg", 1)
-        jobs.finish(id)
-        val other = jobs.start(1, 0)!!
-        jobs.finish(other)
-        now += StillJobs.KEEP_MS + 1
-        assertNull(jobs.status(other))
-        assertNull(jobs.status(id))
-        assertFalse(file.exists())
-    }
-
-    @Test
-    fun `fetched requests past the size limit go, oldest first`() {
-        val jobs = jobs()
-        val big = StillJobs.MAX_BYTES / 2 + 1
-        val first = bigRequest(jobs, big)
-        assertNotNull(jobs.file(first, 0))
-        val second = bigRequest(jobs, big)
-        assertNotNull(jobs.file(second, 0))
-        val third = bigRequest(jobs, 1)
-        assertNull(jobs.status(first))
-        assertNotNull(jobs.status(second))
-        assertNotNull(jobs.status(third))
-    }
-
-    private fun bigRequest(jobs: StillJobs, bytes: Long): String {
-        val id = jobs.start(1, 0)!!
-        val part = jobs.newFile(id, "dng")!!
-        java.io.RandomAccessFile(part, "rw").use { it.setLength(bytes) }
-        jobs.fileDone(id, part)
-        jobs.finish(id)
-        return id
-    }
-
-    @Test
-    fun `a finished request over the size limit stays until it's fetched and another one finishes`() {
-        val jobs = jobs()
-        val huge = bigRequest(jobs, StillJobs.MAX_BYTES + 1)
-        assertNotNull(jobs.status(huge))
-        assertNotNull(jobs.file(huge, 0))
-        // Fetched, but still the newest
-        assertNotNull(jobs.status(huge))
-        val next = bigRequest(jobs, 1)
-        assertNull(jobs.status(huge))
-        assertNotNull(jobs.status(next))
-    }
-
-    @Test
-    fun `requests not fetched yet don't count towards the size limit`() {
-        val jobs = jobs()
-        val first = bigRequest(jobs, StillJobs.MAX_BYTES + 1)
-        val second = bigRequest(jobs, 1)
-        assertNotNull(jobs.status(first))
-        assertNotNull(jobs.status(second))
     }
 
     @Test
