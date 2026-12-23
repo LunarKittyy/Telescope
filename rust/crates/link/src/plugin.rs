@@ -251,6 +251,8 @@ pub struct ConnectionPlugin {
     no_phone_issue: Option<Issue>,
     /// The "Can't connect" banner and the phone it is about, while it may still be up.
     unreachable_issue: Option<(String, Issue)>,
+    /// That phone just didn't answer, which is all it takes to be over once it says it's there.
+    only_away: bool,
     desktop_version: String,
     version_notice: Option<(String, Issue)>,
     updating_phone: bool,
@@ -338,7 +340,7 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
+            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
             updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
@@ -654,7 +656,12 @@ impl ConnectionPlugin {
                     check |= selected.as_deref() == Some(&phone_id) && self.link.presence_generation(&phone_id).is_some();
                 }
                 PresenceUpdate::Reachable { phone_id, .. } => {
-                    check |= selected.as_deref() == Some(&phone_id);
+                    let picked = selected.as_deref() == Some(&phone_id);
+                    check |= picked;
+                    // The picked one is asked how it is first; nothing else asks another one
+                    if !picked && self.only_away {
+                        self.clear_unreachable(host, &phone_id);
+                    }
                     host.clear_issue(Some("presence"), None);
                 }
                 PresenceUpdate::Restored => host.clear_issue(Some("presence"), None),
@@ -793,6 +800,7 @@ impl ConnectionPlugin {
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
                 self.unreachable_issue = Some((source_id, issue.clone()));
+                self.only_away = resolution.status == PhoneStatus::Unreachable && !resolution.other_app && !resolution.other_telescope;
                 host.show_issue("start", issue, Until::Connected);
             }
             StartProblem::Forward { source_id } => {
@@ -4602,6 +4610,24 @@ mod tests {
         assert!(e.issue("start").is_some(), "still unreachable");
         e.resolve(Resolution::new(PhoneStatus::Ready));
         assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn a_cant_connect_banner_goes_when_the_phone_is_back_and_another_is_picked() {
+        let mut e = env();
+        let back = || telescope_core::link::PresenceUpdate::Reachable { phone_id: "id-a".into(), address: "10.0.0.5".into(), addresses: vec![] };
+        for (problem, stays) in [(PhoneStatus::Unreachable, false), (PhoneStatus::NotPaired, true)] {
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.link.answer(Resolution::new(problem));
+            e.plugin.select(&mut e.host, Some("id-a"), true, false);
+            e.ask_start();
+            e.plugin.select(&mut e.host, Some("id-b"), true, false);
+            assert!(e.issue("start").is_some());
+            e.link.presence_updates.lock().unwrap().push(back());
+            e.plugin.on_posted(&mut e.host, POST_PRESENCE, &serde_json::Value::Null);
+            assert_eq!(e.issue("start").is_some(), stays, "{problem:?}");
+        }
     }
 
     #[test]
