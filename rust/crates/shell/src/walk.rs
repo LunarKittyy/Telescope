@@ -80,12 +80,16 @@ fn on_one_line(a: &ItemRc, b: &ItemRc) -> bool {
     a.1 < b.1 + b.3 && b.1 < a.1 + a.3
 }
 
-/// Every accessible item of the window, or of the popup that is open over it.
-fn heard(ui: &ComponentInstance) -> Vec<ItemRc> {
+/// The window, or the popup that is open over it.
+fn top(ui: &ComponentInstance) -> ItemRc {
     let inner = WindowInner::from_pub(ui.window());
-    let tree = inner.active_popups().last().map_or_else(|| inner.component(), |p| p.component.clone());
+    ItemRc::new_root(inner.active_popups().last().map_or_else(|| inner.component(), |p| p.component.clone()))
+}
+
+/// Every accessible item in there.
+fn heard(top: &ItemRc) -> Vec<ItemRc> {
     let mut found = Vec::new();
-    ItemRc::new_root(tree).visit_descendants(|item| {
+    top.visit_descendants(|item| {
         let size = item.geometry().size;
         if item.is_accessible() && item.is_visible() && size.width >= 1.0 && size.height >= 1.0 {
             found.push(item.clone());
@@ -99,6 +103,10 @@ fn heard(ui: &ComponentInstance) -> Vec<ItemRc> {
 fn names(all: &[ItemRc]) -> Vec<String> {
     let mut found = Vec::new();
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut texts: BTreeMap<String, Vec<&ItemRc>> = BTreeMap::new();
+    for text in all.iter().filter(|i| i.accessible_role() == AccessibleRole::Text) {
+        texts.entry(says(text, Says::Label).to_lowercase()).or_default().push(text);
+    }
     for item in all {
         let (role, label, value) = (item.accessible_role(), says(item, Says::Label), says(item, Says::Value));
         let me = called(item);
@@ -143,8 +151,8 @@ fn names(all: &[ItemRc]) -> Vec<String> {
             wrong("its description is its name again");
         }
         // The control says the name itself, so a text beside it that says it too is heard twice
-        let mine = parents(item).find(|p| p.is_accessible());
-        if all.iter().any(|t| t.accessible_role() == AccessibleRole::Text && says(t, Says::Label).eq_ignore_ascii_case(&label) && on_one_line(t, item) && parents(t).find(|p| p.is_accessible()) == mine) {
+        let around = |i: &ItemRc| parents(i).find(|p| p.is_accessible());
+        if texts.get(&label.to_lowercase()).is_some_and(|same| same.iter().any(|t| on_one_line(t, item) && around(t) == around(item))) {
             wrong("a text beside it says the same, so the name is heard twice");
         }
     }
@@ -172,7 +180,9 @@ pub fn focused(ui: &ComponentInstance) -> Option<ItemRc> {
 
 /// Goes round the window, or the popup open over it, with Tab, and says what is wrong for eyes shut and for no mouse.
 pub fn walk(ui: &ComponentInstance) -> Walk {
-    let mut all = heard(ui);
+    let top = top(ui);
+    let in_there = |item: &ItemRc| parents(item).last().unwrap_or_else(|| item.clone()) == top;
+    let mut all = heard(&top);
     // A dialog has the focus itself when it opens, and what is behind it is out of reach until it is answered
     let dialog = focused(ui).filter(|f| f.accessible_role() == AccessibleRole::Groupbox);
     if let Some(dialog) = &dialog {
@@ -180,10 +190,15 @@ pub fn walk(ui: &ComponentInstance) -> Walk {
     }
     let mut found = Walk { troubles: names(&all), stops: Vec::new() };
     let mut stops: Vec<ItemRc> = Vec::new();
+    // A menu has the focus as it opens, and Tab leaves it
+    if !WindowInner::from_pub(ui.window()).active_popups().is_empty() {
+        stops.extend(focused(ui).filter(|at| dialog.is_none() && in_there(at)));
+        found.stops.extend(stops.iter().map(called));
+    }
     for _ in 0..MOST_STOPS {
         press(ui, slint::platform::Key::Tab);
         let Some(at) = focused(ui) else { break };
-        if stops.contains(&at) || dialog.as_ref() == Some(&at) {
+        if stops.contains(&at) || dialog.as_ref() == Some(&at) || !in_there(&at) {
             break;
         }
         // A list that has the focus is there for its rows

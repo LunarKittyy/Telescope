@@ -216,6 +216,7 @@ pub fn check(scenes: &[Scene]) -> Result<Vec<(String, crate::walk::Walk)>, Strin
     if !crate::offscreen::install() {
         return Err("a window system was already set up".into());
     }
+    crate::offscreen::only_lay_out();
     let mut found = Vec::new();
     for scene in scenes {
         WALKS.with(|w| *w.borrow_mut() = Some(Vec::new()));
@@ -229,7 +230,12 @@ pub fn check(scenes: &[Scene]) -> Result<Vec<(String, crate::walk::Walk)>, Strin
 /// The controls of a scene's window, which is walked through too when that was asked for.
 fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
     let controls = crate::controls::of(ui.window());
-    WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() { walks.push(crate::walk::walk(ui)) });
+    WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() {
+        // What is still opening gets there first and nothing moves after that, so a quick computer and a slow one find the same
+        (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
+        let _still = crate::offscreen::freeze_clock();
+        walks.push(crate::walk::walk(ui));
+    });
     controls
 }
 
