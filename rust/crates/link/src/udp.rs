@@ -7,7 +7,7 @@ use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::net::{SocketAddr, UdpSocket};
+use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -22,6 +22,9 @@ pub const NACK: u8 = 1;
 pub const KEYFRAME: u8 = 2;
 pub const HELLO: u8 = 3;
 pub const REPORT: u8 = 4;
+pub const BYE: u8 = 5;
+/// After HELLO: nothing comes in from the phone any more.
+pub const KNOCK: u8 = 1;
 /// Replay window, in datagrams.
 pub const WINDOW: i64 = 4096;
 /// Keeps the desktop's firewall open for the phone's datagrams.
@@ -38,6 +41,17 @@ pub const NACK_AGAIN_S: f64 = 0.05;
 /// ...and given up on after this: freeze until a keyframe.
 pub const GIVE_UP_S: f64 = 0.25;
 pub const KEY_ASK_S: f64 = 0.3;
+/// No datagram for this long ends the session: a little less than the phone's own limit (FEEDBACK_TIMEOUT_MS).
+pub const SILENT_S: f64 = 4.0;
+/// Datagrams come but no whole picture for this long: open it afresh.
+pub const NO_PICTURE_S: f64 = 10.0;
+/// Nothing from the phone for this long: the link is gone, and a hello goes out every KNOCK_S so the phone knows the moment it's back.
+pub const QUIET_S: f64 = 0.15;
+pub const KNOCK_S: f64 = 0.015;
+/// A frame that held newer ones up this long is passed over for a whole keyframe behind it.
+pub const PASS_OVER_S: f64 = 0.02;
+/// This many frames missing in a row are an outage: a keyframe is quicker than having them all sent again.
+pub const OUTAGE_FRAMES: i64 = 10;
 /// In reassembly at once.
 pub const MAX_FRAMES: usize = 300;
 /// The most video bytes a datagram carries (the phone's fragment size).
@@ -82,6 +96,19 @@ impl Failed {
 /// Whether this phone's video is left on TCP for now.
 pub fn udp_failed(host: &str) -> bool {
     VIDEO_FAILED.has(host)
+}
+
+/// Phones whose video goes on from another address than the one it was opened at: that one, and where the phone is now.
+static MOVED: Mutex<BTreeMap<String, IpAddr>> = Mutex::new(BTreeMap::new());
+
+/// Where the phone whose video was opened at `host` sends it from now, if that's somewhere else.
+pub fn moved(host: &str) -> Option<IpAddr> {
+    MOVED.lock().unwrap().get(host).copied()
+}
+
+#[cfg(test)]
+pub(crate) fn set_moved(host: &str, now: IpAddr) {
+    MOVED.lock().unwrap().insert(host.into(), now);
 }
 
 #[cfg(test)]
@@ -317,7 +344,16 @@ impl Reassembler {
     }
 
     /// (frame bytes, how many frames it stands for) for the next whole frame in order.
-    pub fn take(&mut self) -> Option<(Vec<u8>, u32)> {
+    pub fn take(&mut self, now: f64) -> Option<(Vec<u8>, u32)> {
+        if let Some(next) = self.next {
+            let stuck = self.frames.get(&next).is_some_and(|f| !f.complete() && f.noticed.is_some_and(|t| now - t >= PASS_OVER_S));
+            if stuck && self.frames.range(next + 1..).any(|(_, f)| f.key && f.complete()) {
+                self.dropped += 1;
+                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
+                self.forget_before(next + 1);
+                self.next = None;
+            }
+        }
         let skipped = match self.next {
             Some(_) => 0,
             None => {
@@ -368,6 +404,13 @@ impl Reassembler {
             }
             return (Vec::new(), false);
         };
+        if self.newest - next as i64 >= OUTAGE_FRAMES && (next..next + OUTAGE_FRAMES as u32).all(|s| self.frames.get(&s).is_none_or(|f| f.parts.is_empty())) {
+            telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, OUTAGE_FRAMES as u64);
+            self.dropped += 1;
+            self.next = None;
+            self.forget_before(next + OUTAGE_FRAMES as u32);
+            return (Vec::new(), !self.frames.values().any(|f| f.key));
+        }
         let mut nacks = Vec::new();
         let mut seq = next as i64;
         while seq <= self.newest {
@@ -510,6 +553,17 @@ struct Udp {
     decoded_any: Arc<AtomicBool>,
     /// Frames skipped when the reassembler resynced on a keyframe, for the reader to count as arrived.
     skipped: Arc<AtomicU32>,
+    /// When the phone's last datagram came.
+    heard: f64,
+    /// The address in the URL it was opened with.
+    opened_host: String,
+}
+
+impl Drop for Udp {
+    fn drop(&mut self) {
+        MOVED.lock().unwrap().remove(&self.opened_host);
+        self.send(&[BYE]); // lost, the phone's side ends once it has been quiet for a while
+    }
 }
 
 impl Udp {
@@ -519,9 +573,10 @@ impl Udp {
     }
 
     fn hello(&mut self, now: f64, force: bool) {
-        if force || now - self.last_hello >= HELLO_S {
+        let quiet = self.received > 0 && now - self.heard >= QUIET_S;
+        if force || now - self.last_hello >= if quiet { KNOCK_S } else { HELLO_S } {
             self.last_hello = now;
-            self.send(&[HELLO]);
+            self.send(if quiet { &[HELLO, KNOCK] } else { &[HELLO] });
         }
     }
 
@@ -559,21 +614,28 @@ impl Udp {
                 }
                 Err(_) => break,
             };
-            if addr.ip() != self.phone.ip() {
-                continue;
-            }
+            let before = self.seal_in.highest();
             if let Some(plain) = self.seal_in.open_in_place(&mut buf[..n]) {
-                // The phone's port as a NAT on the way sees it, like the phone does for ours
-                self.phone = addr;
                 self.received += 1;
-                self.frames.add(plain, clock(origin));
+                self.heard = clock(origin);
+                self.frames.add(plain, self.heard);
+                // The phone's port as a NAT on the way sees it, or its address on another network. Only the newest says where it is now
+                if self.seal_in.highest() > before && addr != self.phone {
+                    let moved = addr.ip() != self.phone.ip();
+                    self.phone = addr;
+                    if moved {
+                        log::info!("The phone's video comes from another address now");
+                        MOVED.lock().unwrap().insert(self.opened_host.clone(), addr.ip());
+                        self.send(&[HELLO, KNOCK]); // the ones before went to the old address
+                    }
+                }
             }
         }
     }
 
     /// The next whole frame in order, if one is waiting.
-    fn take(&mut self) -> Option<Packet> {
-        let (data, frames) = self.frames.take()?;
+    fn take(&mut self, now: f64) -> Option<Packet> {
+        let (data, frames) = self.frames.take(now)?;
         self.skipped.fetch_add(frames - 1, Ordering::Relaxed);
         Some(Packet { data, time_ns: telescope_core::time::monotonic_ns() })
     }
@@ -629,10 +691,11 @@ impl UdpFeed {
     fn open_udp(&mut self) -> Result<(), String> {
         let watch = |a: Aborter| self.stop.watch(a);
         let Session { sock, response, phone, seal_in, seal_out } = open_session(&self.url, &self.auth, self.timeout, RECEIVE_BUFFER, &watch)?;
+        let host = Url::hostname(&self.url).unwrap_or_default();
         let now = clock(self.origin);
         let mut udp = Udp { sock, _response: Some(response), phone, seal_in, seal_out, frames: Reassembler::new(), opened_at: now, received: 0,
                             last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                            skipped: Arc::new(AtomicU32::new(0)) };
+                            skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host };
         udp.hello(now, true);
         self.udp = Some(udp);
         Ok(())
@@ -668,7 +731,7 @@ impl VideoFeed for UdpFeed {
             return tcp.read();
         }
         let origin = self.origin;
-        let deadline = clock(origin) + self.timeout.as_secs_f64();
+        let began = clock(origin);
         loop {
             if self.stop.stopped() {
                 return Err(FeedEnd::Stopped);
@@ -685,17 +748,18 @@ impl VideoFeed for UdpFeed {
                 self.fall_back().map_err(FeedEnd::Error)?;
                 return self.read();
             }
-            if now > deadline && udp.decoded_any.load(Ordering::SeqCst) {
-                return Err(FeedEnd::Closed); // the phone stopped sending: the session's over
+            // Opening it again over the same bad link takes longer than going on, so only silence ends it
+            if (now - udp.heard > SILENT_S || now - began > NO_PICTURE_S) && udp.decoded_any.load(Ordering::SeqCst) {
+                return Err(FeedEnd::Closed);
             }
             udp.hello(now, false);
             udp.report(now);
             // A picture that came whole with the last datagrams goes out before waiting for any more
-            if let Some(packet) = udp.take() {
+            if let Some(packet) = udp.take(now) {
                 return Ok(packet);
             }
             udp.receive(origin);
-            if let Some(packet) = udp.take() {
+            if let Some(packet) = udp.take(clock(origin)) {
                 return Ok(packet);
             }
             udp.chase(now);
@@ -796,9 +860,9 @@ mod tests {
         for p in pieces.iter().rev() {
             r.add(p, 0.0);
         }
-        assert_eq!(r.take(), Some((vec![b'K'; 25], 1)));
-        assert_eq!(r.take(), Some((vec![b'P'; 15], 1)));
-        assert_eq!(r.take(), None);
+        assert_eq!(r.take(0.0), Some((vec![b'K'; 25], 1)));
+        assert_eq!(r.take(0.0), Some((vec![b'P'; 15], 1)));
+        assert_eq!(r.take(0.0), None);
     }
 
     #[test]
@@ -807,18 +871,18 @@ mod tests {
         for p in fragments(0, &[b'K'; 10], true, 10) {
             r.add(&p, 0.0);
         }
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         let one = fragments(1, &[b'P'; 30], false, 10);
         for p in [&one[0], &one[2]].into_iter().chain(&fragments(2, &[b'Q'; 10], false, 10)) {
             r.add(p, 0.0);
         }
-        assert_eq!(r.take(), None);
+        assert_eq!(r.take(0.0), None);
         assert_eq!(r.chase(100.0), (vec![], false));
         assert_eq!(r.chase(100.0 + NACK_AFTER_S), (vec![(1, vec![1])], false));
         assert_eq!(r.chase(100.0 + NACK_AFTER_S + 0.001), (vec![], false));
         r.add(&one[1], 0.0);
-        assert_eq!(r.take(), Some((vec![b'P'; 30], 1)));
-        assert_eq!(r.take(), Some((vec![b'Q'; 10], 1)));
+        assert_eq!(r.take(0.0), Some((vec![b'P'; 30], 1)));
+        assert_eq!(r.take(0.0), Some((vec![b'Q'; 10], 1)));
     }
 
     #[test]
@@ -827,9 +891,61 @@ mod tests {
         for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
             r.add(&p, 0.0);
         }
-        r.take();
+        r.take(0.0);
         r.chase(0.0);
         assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![])], false));
+    }
+
+    #[test]
+    fn a_whole_keyframe_passes_over_a_frame_that_is_stuck() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        assert!(r.take(0.0).is_some_and(|(data, _)| data == b"K"));
+        r.add(&fragments(2, b"K2", true, 10)[0], 0.0);
+        r.chase(0.0);
+        assert_eq!(r.take(PASS_OVER_S / 2.0), None, "it may only be late");
+        assert_eq!(r.take(PASS_OVER_S), Some((b"K2".to_vec(), 1)));
+        assert_eq!(r.dropped, 1);
+    }
+
+    #[test]
+    fn after_an_outage_a_keyframe_is_asked_for_at_once_instead_of_every_lost_frame() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10) {
+            r.add(&p, 0.0);
+        }
+        r.take(0.0);
+        for p in fragments(OUTAGE_FRAMES as u32 + 1, b"Q", false, 10) {
+            r.add(&p, 1.0);
+        }
+        assert_eq!(r.chase(1.0), (vec![], true));
+        for p in fragments(OUTAGE_FRAMES as u32 + 2, b"K2", true, 10) {
+            r.add(&p, 1.1);
+        }
+        assert!(r.take(1.1).is_some_and(|(data, _)| data == b"K2"));
+    }
+
+    #[test]
+    fn the_phone_is_followed_to_a_new_address_and_an_old_datagram_does_not_move_it_back() {
+        let origin = Instant::now();
+        let (desk, old, new) = (UdpSocket::bind("0.0.0.0:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.2:0").unwrap());
+        desk.set_nonblocking(true).unwrap();
+        let to = ("127.0.0.1", desk.local_addr().unwrap().port());
+        let mut udp = Udp { sock: desk, _response: None, phone: old.local_addr().unwrap(), seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
+                            seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0, last_hello: 0.0, last_report: NEVER,
+                            last_key_ask: NEVER, decoded_any: Arc::default(), skipped: Arc::default(), heard: 0.0, opened_host: "followed".into() };
+        let mut phone = Seal::new(&KEY, TO_DESKTOP).unwrap();
+        let sealed: Vec<_> = (0..3).map(|i| phone.seal(&fragments(i, b"x", i == 0, 10)[0])).collect();
+        for (sock, datagram, at) in [(&old, &sealed[0], &old), (&new, &sealed[2], &new), (&old, &sealed[1], &new)] {
+            sock.send_to(datagram, to).unwrap();
+            udp.receive(origin);
+            assert_eq!(udp.phone, at.local_addr().unwrap());
+        }
+        assert_eq!(udp.received, 3);
+        assert_eq!(moved("followed"), Some(new.local_addr().unwrap().ip()));
+        new.send_to(b"not from the phone at all, just long enough", to).unwrap();
+        udp.receive(origin);
+        assert_eq!(udp.received, 3);
     }
 
     #[test]
@@ -838,18 +954,18 @@ mod tests {
         for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
             r.add(&p, 0.0);
         }
-        r.take();
+        r.take(0.0);
         r.chase(0.0);
         assert_eq!(r.chase(GIVE_UP_S), (vec![], true));
         assert_eq!(r.dropped, 1);
         for p in fragments(3, b"R", false, 10) {
             r.add(&p, 0.0);
         }
-        assert_eq!(r.take(), None);
+        assert_eq!(r.take(0.0), None);
         for p in fragments(4, b"K2", true, 10) {
             r.add(&p, 0.0);
         }
-        assert_eq!(r.take(), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.take(0.0), Some((b"K2".to_vec(), 3)));
         assert_eq!(r.chase(1000.0), (vec![], false));
     }
 
@@ -864,7 +980,7 @@ mod tests {
         assert_eq!(r.chase(1.0), (vec![], false));
         assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
-        assert_eq!(r.take(), Some((data, 1)));
+        assert_eq!(r.take(0.0), Some((data, 1)));
     }
 
     #[test]
@@ -896,11 +1012,11 @@ mod tests {
         for p in &key {
             r.add(p, 0.0);
         }
-        assert!(r.take().is_some_and(|(data, _)| data == b"fresh keyframe"));
+        assert!(r.take(0.0).is_some_and(|(data, _)| data == b"fresh keyframe"));
         assert_eq!(r.held_bytes(), r.frames.values().map(Frame::bytes).sum::<usize>());
         let next = fragments(1001, b"delta", false, 10);
         r.add(&next[0], 0.0);
-        assert_eq!(r.take(), Some((b"delta".to_vec(), 1)));
+        assert_eq!(r.take(0.0), Some((b"delta".to_vec(), 1)));
     }
 
     #[test]
@@ -914,7 +1030,7 @@ mod tests {
             r.add(p, 0.0);
         }
         assert_eq!(r.held_bytes(), 50);
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         assert_eq!(r.held_bytes(), 0);
         r.add(&fragments(1, &[1u8; 30], false, 10)[0], 0.0);
         r.add(&fragments(2, &[1u8; 30], false, 10)[0], 0.0);
@@ -931,7 +1047,7 @@ mod tests {
             r.add(&fragments(seq, b"p", false, 10)[0], 0.0);
         }
         r.add(&fragments(MAX_FRAMES as u32, b"key", true, 10)[0], 0.0);
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         assert_eq!(r.frames_held(), 0);
     }
 
@@ -941,14 +1057,14 @@ mod tests {
             let mut r = Reassembler::new();
             if established {
                 r.add(&fragments(0, b"first", true, 10)[0], 0.0);
-                assert_eq!(r.take(), Some((b"first".to_vec(), 1)));
+                assert_eq!(r.take(0.0), Some((b"first".to_vec(), 1)));
             }
             let pieces = fragments(established as u32, &[b'K'; 80], true, 10);
             for (i, p) in pieces.iter().enumerate() {
                 r.add(p, 0.0);
                 assert!(!r.chase(i as f64 * 0.1).1);
             }
-            assert_eq!(r.take(), Some((vec![b'K'; 80], 1)));
+            assert_eq!(r.take(0.0), Some((vec![b'K'; 80], 1)));
         }
     }
 
@@ -958,7 +1074,7 @@ mod tests {
             let mut r = Reassembler::new();
             if established {
                 r.add(&fragments(0, b"first", true, 10)[0], 0.0);
-                r.take();
+                r.take(0.0);
             }
             let piece = fragments(established as u32, &[b'K'; 80], true, 10)[0].clone();
             r.add(&piece, 0.0);
@@ -1480,7 +1596,7 @@ mod tests {
             let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
                                 seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
                                 last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                                skipped: Arc::new(AtomicU32::new(0)) };
+                                skipped: Arc::new(AtomicU32::new(0)), heard: 0.0, opened_host: String::new() };
             let sender = std::thread::spawn(move || {
                 let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
                 let data = vec![7u8; frame_bytes];
@@ -1495,7 +1611,7 @@ mod tests {
             let (mut got, start, sw0, cpu0) = (0, Instant::now(), switches(), cpu_us());
             while got < 89 && start.elapsed() < Duration::from_secs(6) {
                 udp.receive(origin);
-                while udp.take().is_some() {
+                while udp.take(clock(origin)).is_some() {
                     got += 1;
                 }
                 udp.chase(clock(origin));

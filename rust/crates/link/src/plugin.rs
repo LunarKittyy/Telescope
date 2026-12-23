@@ -49,6 +49,9 @@ const STALE_CHECK_S: f64 = 10.0;
 // Timer tokens
 const T_POLL: &str = "poll";
 const T_USB_WATCH: &str = "usb_watch";
+const T_MOVED: &str = "moved";
+/// How often a stream over UDP is looked at for a phone that got another address.
+const MOVED_WATCH: Duration = Duration::from_secs(1);
 const T_PAIR_POLL: &str = "pair_poll";
 const T_PAIR_USB: &str = "pair_usb";
 /// Looks for phones announcing themselves and phones on a cable this often.
@@ -935,6 +938,22 @@ impl ConnectionPlugin {
         } else {
             self.conn().switch_usb_visible = true;
             self.render(host);
+        }
+    }
+
+    /// The video follows a phone to its new address by itself (udp.rs). Its controls and sound don't, so the stream is opened again there next to
+    /// the running one, which takes them along.
+    fn follow_moved(&mut self, host: &mut dyn Host) {
+        let moved = {
+            let c = self.conn();
+            if !c.streaming || !c.transport_udp {
+                return;
+            }
+            c.moved_streams(|address| crate::udp::moved(address).map(|ip| ip.to_string()))
+        };
+        host.schedule(MOVED_WATCH.as_millis() as u64, T_MOVED);
+        for (phone_id, route) in moved {
+            host.hand_over_stream(&route, Some(&phone_id)); // refused while it's busy with another move: the next look tries again
         }
     }
 
@@ -2694,6 +2713,7 @@ impl ConnectionPlugin {
                 }
             }
             T_USB_WATCH => self.watch_usb(host),
+            T_MOVED => self.follow_moved(host),
             T_LOOK => {
                 host.schedule(LOOK_MS, T_LOOK);
                 self.look(host);
@@ -3398,6 +3418,7 @@ impl Plugin for ConnectionPlugin {
         if self.conn().usb_watch_active {
             host.schedule(USB_WATCH.as_millis() as u64, T_USB_WATCH);
         }
+        self.follow_moved(host);
         self.render(host);
     }
 
@@ -3423,6 +3444,7 @@ impl Plugin for ConnectionPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         let now = self.now();
         host.cancel_schedule(T_USB_WATCH);
+        host.cancel_schedule(T_MOVED);
         let ids: HashSet<String> = self.conn().phones.iter().map(|p| p.id.clone()).collect();
         let still: HashSet<String> = ids.into_iter().filter(|id| host.is_streaming_from(Some(id))).collect();
         let check = self.conn().on_stream_stop(|pid| still.contains(pid), now);
@@ -5967,6 +5989,27 @@ mod tests {
         e.ui("card", "switch-usb", vec![]);
         assert_eq!(e.count("reconnect_stream"), 1);
         assert_eq!(e.props("card")["switch-usb-shown"], false);
+    }
+
+    #[test]
+    fn a_phone_that_got_a_new_address_takes_its_controls_and_sound_along() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let address = "10.9.8.7"; // no other test streams from here
+        e.shared.conn().set_hold("id-a", Some(RouteSpec::Network { address: address.into() }), None);
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: format!("https://{address}:8080/v1/video.udp"), session: 0 });
+        assert!(e.host.is_scheduled(T_MOVED));
+        e.plugin.follow_moved(&mut e.host);
+        assert!(!e.called("hand_over_stream"));
+        crate::udp::set_moved(address, "10.9.8.70".parse().unwrap());
+        e.plugin.follow_moved(&mut e.host);
+        assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.contains("10.9.8.70") && c.ends_with(" id-a")), "{:?}", e.host.calls);
+        assert!(!e.shared.conn().switch_usb_visible);
+        // Over TCP the video can't have moved
+        e.plugin.on_stream_stop(&mut e.host);
+        assert!(!e.host.is_scheduled(T_MOVED));
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        assert!(!e.host.is_scheduled(T_MOVED));
     }
 
     #[test]

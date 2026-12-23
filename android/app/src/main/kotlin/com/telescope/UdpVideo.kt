@@ -26,6 +26,8 @@ object UdpWire {
     const val KEYFRAME: Byte = 2
     const val HELLO: Byte = 3     // the desktop's keepalive, which also keeps its firewall open for the replies
     const val REPORT: Byte = 4    // what got through, for Dynamic (UdpReport)
+    const val KNOCK: Byte = 1     // after HELLO: nothing from this phone reaches the desktop any more
+    const val BYE: Byte = 5       // the desktop is done: the session ends now rather than once it has been quiet for a while
 
     fun fragmentCount(size: Int): Int {
         val count = maxOf(1, size / MAX_PAYLOAD + if (size % MAX_PAYLOAD == 0) 0 else 1)
@@ -269,6 +271,9 @@ class UdpSeal(key: ByteArray, private val direction: Byte) {
         cipher.doFinal(plain, 0, length, out, 8)
         return size
     }
+
+    /** The highest counter opened so far, -1 before any. */
+    val newest: Long @Synchronized get() = highest
 
     // The plaintext, or null for anything forged, damaged, replayed or far too old
     @Synchronized
@@ -531,7 +536,7 @@ class UdpVideoClient(
     private val key = UdpSeal.newKey()
     private val out = UdpSeal(key, UdpWire.TO_DESKTOP)
     private val back = UdpSeal(key, UdpWire.TO_PHONE)
-    private val udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER }
+    @Volatile private var udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER }
     @Volatile private var peer = peer
     @Volatile private var closed = false
     private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = requestKeyFrame, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
@@ -552,6 +557,9 @@ class UdpVideoClient(
     private var frameSeq = 0
     private var lastKeyAskMs = Long.MIN_VALUE / 2  // monotonic ms have no fixed zero, so "never" is far in the past
     @Volatile private var lastFeedbackMs = 0L
+    private var backAtMs = Long.MIN_VALUE / 2  // when the desktop was last heard again after QUIET_MS of nothing
+    private var from: java.net.InetAddress? = null  // the address this phone reaches the desktop from
+    private var lookedMs = 0L
     private val openedAtMs = nowMs()
 
     fun hasActiveViewer(): Boolean = !closed && lastFeedbackMs != 0L && nowMs() - lastFeedbackMs < feedbackTimeoutMs
@@ -571,13 +579,18 @@ class UdpVideoClient(
 
     // Blocks until the desktop goes: a sender thread, a feedback thread, and the HTTPS request kept alive here
     fun run() {
+        from = try { DatagramSocket().use { it.connect(peer); it.localAddress } } catch (_: Exception) { null }
         val sender = Thread({ sendLoop() }, "udp-video-send").apply { start() }
         val feedback = Thread({ feedbackLoop() }, "udp-video-feedback").apply { start() }
         try {
             val stream: OutputStream = socket.getOutputStream()
+            var connected = true
             while (!closed && stillAuthorized() && nowMs() - maxOf(openedAtMs, lastFeedbackMs) < feedbackTimeoutMs) {
-                stream.write('\n'.code)  // a desktop that went away shows up as a failed write
-                stream.flush()
+                // The connection doesn't survive a new address, but the datagrams do: only their silence (or a BYE) ends the session
+                if (connected) try {
+                    stream.write('\n'.code)
+                    stream.flush()
+                } catch (_: java.io.IOException) { connected = false }
                 Thread.sleep(minOf(KEEPALIVE_MS, feedbackTimeoutMs))
             }
         } catch (_: Exception) {
@@ -609,19 +622,50 @@ class UdpVideoClient(
     private fun feedbackLoop() {
         val buf = ByteArray(2048)
         val packet = DatagramPacket(buf, buf.size)
-        try {
-            udp.soTimeout = 1000
-            while (!closed) {
+        while (!closed) {
+            try {
+                val quiet = nowMs() - lastFeedbackMs
+                if (lastFeedbackMs != 0L && quiet >= QUIET_MS) followAddress()
+                udp.soTimeout = (if (quiet >= QUIET_MS) LOOK_MS else QUIET_MS).toInt()
                 packet.length = buf.size
                 try { udp.receive(packet) } catch (_: java.net.SocketTimeoutException) { continue }
-                val from = packet.socketAddress as? InetSocketAddress ?: continue
-                if (from.address != peer.address) continue
+                val sender = packet.socketAddress as? InetSocketAddress ?: continue
+                val before = back.newest
                 val plain = back.open(buf, packet.length) ?: continue
-                lastFeedbackMs = nowMs()
-                peer = from  // the desktop's port as its router sees it
+                // Where the newest one came from: the desktop's port as its router sees it, or its new address. An older one says nothing
+                if (back.newest > before) peer = sender
+                val now = nowMs()
+                if (lastFeedbackMs != 0L && now - lastFeedbackMs >= QUIET_MS) backAtMs = now
+                lastFeedbackMs = now
+                // The link is back after nothing got through either way: the desktop needs a whole picture, and it needn't ask first
+                if (plain.size > 1 && plain[0] == UdpWire.HELLO && plain[1] == UdpWire.KNOCK && now - backAtMs < KEY_ASK_GAP_MS) {
+                    backAtMs = Long.MIN_VALUE / 2
+                    keyFrame(gapMs = 0)
+                }
                 handle(plain)
+            } catch (_: Exception) {
+                if (!closed) try { Thread.sleep(QUIET_MS / 10) } catch (_: InterruptedException) { return }
             }
-        } catch (_: Exception) {}
+        }
+    }
+
+    // On another network this phone has another address and the socket still belongs to the old one: a new socket goes out from the new one.
+    // Only then, since a desktop's firewall lets a known port answer and not a new one
+    private fun followAddress() {
+        val now = nowMs()
+        if (now - lookedMs < LOOK_MS) return
+        lookedMs = now
+        val current = try { DatagramSocket().use { it.connect(peer); it.localAddress } } catch (_: Exception) { return }
+        if (current.isAnyLocalAddress || current == from) return
+        val old = udp
+        if (from != null) udp = DatagramSocket().apply { sendBufferSize = if (sendBuffer > 0) sendBuffer else SEND_BUFFER }
+        if (udp !== old) old.close()
+        from = current
+    }
+
+    private fun keyFrame(gapMs: Long) {
+        val now = IntervalClock.nowMs()
+        if (now - lastKeyAskMs >= gapMs) { lastKeyAskMs = now; requestKeyFrame() }
     }
 
     private fun handle(plain: ByteArray) {
@@ -640,10 +684,8 @@ class UdpVideoClient(
                 }
             }
             UdpWire.REPORT -> UdpReport.parse(plain)?.let { link.report(it, nowMs()) }
-            UdpWire.KEYFRAME -> {
-                val now = IntervalClock.nowMs()
-                if (now - lastKeyAskMs >= KEY_ASK_GAP_MS) { lastKeyAskMs = now; requestKeyFrame() }
-            }
+            UdpWire.KEYFRAME -> keyFrame(KEY_ASK_GAP_MS)
+            UdpWire.BYE -> close()
         }
     }
 
@@ -721,6 +763,8 @@ class UdpVideoClient(
         }
         const val KEEPALIVE_MS = 1000L
         const val FEEDBACK_TIMEOUT_MS = 5_000L
+        const val LOOK_MS = 40L          // while it is, this often whether this phone has another address by now
+        const val QUIET_MS = 200L        // no word from the desktop for this long, where a report comes every 100 ms: the link is gone
         const val KEY_ASK_GAP_MS = 300L  // one keyframe per this, however many a lossy link asks for
     }
 }

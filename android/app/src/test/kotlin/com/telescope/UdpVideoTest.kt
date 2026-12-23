@@ -23,13 +23,13 @@ class UdpVideoTest {
         }.array()
     }
 
-    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L) : java.io.Closeable {
+    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L, requestKeyFrame: () -> Unit = {}) : java.io.Closeable {
         val desktop = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
         private val listener = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
         private val session = java.net.Socket(java.net.InetAddress.getLoopbackAddress(), listener.localPort)
         val client = UdpVideoClient(listener.accept(),
             java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), desktop.localPort),
-            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, requestKeyFrame = {})
+            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, requestKeyFrame = requestKeyFrame)
         private val hello = client.hello()
         private val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         private val port = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
@@ -63,6 +63,24 @@ class UdpVideoTest {
             session.runner.join(1500)
             assertFalse(session.runner.isAlive)
             assertFalse(session.client.hasActiveViewer())
+        }
+    }
+
+    @Test
+    fun `lost reports alone ask for no keyframe, but a link that went quiet both ways does once it's back`() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        Session(requestKeyFrame = { asked.incrementAndGet() }).use { session ->
+            session.hello()
+            Thread.sleep(UdpVideoClient.QUIET_MS + 50)
+            session.tell(byteArrayOf(UdpWire.HELLO))
+            Thread.sleep(50)
+            assertEquals(0, asked.get())
+            Thread.sleep(UdpVideoClient.QUIET_MS + 50)
+            repeat(3) { session.tell(byteArrayOf(UdpWire.HELLO, UdpWire.KNOCK)) }
+            val deadline = System.nanoTime() + 1_000_000_000L
+            while (asked.get() == 0 && System.nanoTime() < deadline) Thread.sleep(5)
+            Thread.sleep(20)
+            assertEquals(1, asked.get())
         }
     }
 
@@ -326,7 +344,10 @@ class UdpVideoTest {
         while (keyAsks.get() == 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertEquals(1, keyAsks.get())
 
-        session.close()  // the desktop went away
+        session.close()  // a phone on another network loses this connection, and goes on
+        Thread.sleep(UdpVideoClient.KEEPALIVE_MS + 200)
+        assertEquals(true, runner.isAlive)
+        tell(byteArrayOf(UdpWire.BYE))  // the desktop went away
         runner.join(5000)
         assertEquals(false, runner.isAlive)
         desktop.close(); server.close()
