@@ -32,6 +32,8 @@ pub const QUIET_SKIP_MS: f64 = 20.0;
 pub const QUIET_DBFS: f64 = -50.0;
 /// ...never when louder (speech), and in between only near the room's own noise.
 pub const QUIET_MAX_DBFS: f64 = -35.0;
+/// The lowest the room's noise is taken for (RMS), so exact silence can't hold the estimate at zero for good.
+const LOWEST_FLOOR: f64 = 1.0;
 pub const AVERAGE_S: f64 = 0.5;
 /// Samples (2 ms) to fade out and back in around a gap or a jump.
 pub const FADE: usize = 96;
@@ -284,7 +286,7 @@ impl JitterBuffer {
             }
         }
         if !out.is_empty() {
-            self.floor = rms(&out).min(self.floor * floor_rise());
+            self.floor = rms(&out).max(LOWEST_FLOOR).min(self.floor * floor_rise());
         }
         if usable < m {
             // Ran dry: fade out what's left instead of stopping dead, then fill up to the target again
@@ -576,6 +578,18 @@ pub(crate) mod tests {
         jb.push(&pcm(&room(100 * MS, 1_000_000))); // a Wi-Fi burst: 100 ms more than it needs
         let (_, fills) = feed(&mut jb, &c, 1.0, &room);
         assert!(*fills.last().unwrap() <= 45); // skipped within about the half second its average takes
+    }
+
+    #[test]
+    fn a_noisy_room_still_has_quiet_moments_after_a_muted_phone_sent_exact_silence() {
+        let c = TestClock::default();
+        let mut jb = jb(40, 200, &c, false);
+        let noisy = |n, st| room(n, st).into_iter().map(|v| v * 8.0).collect::<Vec<_>>(); // about -42 dBFS
+        feed(&mut jb, &c, 1.0, &|n, _| full(n, 0.0));
+        feed(&mut jb, &c, 60.0, &noisy);
+        jb.push(&pcm(&noisy(100 * MS, 1_000_000)));
+        let (_, fills) = feed(&mut jb, &c, 1.0, &noisy);
+        assert!(*fills.last().unwrap() <= 45, "{} ms", fills.last().unwrap());
     }
 
     #[test]
