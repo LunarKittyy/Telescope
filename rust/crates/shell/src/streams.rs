@@ -1057,7 +1057,7 @@ impl Window {
             WorkerEvent::LensWaitOver(lens) => {
                 {
                     let st = &mut *self.state.borrow_mut();
-                    let said = st.vc.lens_wait_over(&st.view, &lens, crate::shell::now_s());
+                    let said = st.vc.lens_wait_over(&st.view, source.id_str(), &lens, crate::shell::now_s());
                     st.apply_said(said);
                 }
                 self.process();

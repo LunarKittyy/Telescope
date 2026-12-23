@@ -1914,6 +1914,9 @@ impl State {
             .map(|mut s| { s.device = Some(new.to_string()); s }).collect();
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(new));
         self.unsaved_profiles.extend(copies);
+        for section in self.unsaved_profiles.iter_mut().filter(|s| s.plugin == crate::plugins::presets::NAME) {
+            crate::plugins::presets::follow_source(&mut section.config, old, new);
+        }
         let copied = self.file.load_strict().is_ok_and(|mut cfg| {
             profiles::copy_device(&mut cfg, old, new);
             self.file.save(&mut cfg)

@@ -518,10 +518,10 @@ impl ViewController {
         self.gate.advertise(self.cameras.iter().filter_map(|c| c.get("id").and_then(Value::as_str)).map(String::from).collect());
     }
 
-    /// The picture stopped waiting for this lens: the phone hears the framing again.
-    pub fn lens_wait_over(&mut self, view: &View, lens: &str, now: f64) -> Vec<Said> {
+    /// The picture of `source` stopped waiting for this lens: the phone hears the framing again. One said before another camera was shown ends nothing of that one's.
+    pub fn lens_wait_over(&mut self, view: &View, source: &str, lens: &str, now: f64) -> Vec<Said> {
         let mut out = Vec::new();
-        if self.coming.as_ref().is_some_and(|(want, _)| want == lens) {
+        if self.source.as_deref() == Some(source) && self.coming.as_ref().is_some_and(|(want, _)| want == lens) {
             self.coming = None;
             self.sync(view, now, &mut out);
         }
@@ -1587,11 +1587,24 @@ mod tests {
         vc.phone_state(&view, &tagging_pair("0"), 0.2);
         assert_eq!(change_at(&gate, 300), Some(1.0));
         assert_eq!(change_at(&gate, 8_000), None, "a slow phone still has time");
-        assert_eq!(gate.take_expired(), None);
+        assert_eq!(gate.take_expired("p1"), None);
         assert_eq!(change_at(&gate, 12_000), Some(2.0));
-        assert_eq!(gate.take_expired().as_deref(), Some("2"));
-        let said = vc.lens_wait_over(&view, "2", 12.0);
+        assert_eq!(gate.take_expired("p1").as_deref(), Some("2"));
+        let said = vc.lens_wait_over(&view, "p1", "2", 12.0);
         assert_eq!(sent(&said).last().map(|s| s.crop), Some(2.0), "the phone is zoomed again: {said:?}");
+    }
+
+    #[test]
+    fn a_lens_wait_that_ends_on_another_camera_leaves_the_shown_ones_going() {
+        let (mut vc, view, gate) = preset_before_the_stream();
+        vc.phone_state(&view, &tagging_pair("0"), 0.2);
+        assert_eq!(change_at(&gate, 300), Some(1.0));
+        // p2's own wait for its lens "2" ended just before p1 was shown, and is heard of now
+        assert!(vc.lens_wait_over(&view, "p2", "2", 0.4).is_empty());
+        assert!(vc.coming.is_some(), "p1's preset is still waiting for its lens");
+        assert_eq!(change_at(&gate, 12_000), Some(2.0));
+        assert_eq!(gate.take_expired("p2"), None, "p2's frames don't answer for p1");
+        assert_eq!(gate.take_expired("p1").as_deref(), Some("2"));
     }
 
     #[test]
