@@ -139,9 +139,20 @@ impl Show {
 
     /// One thing someone presses, or that happens. Returns the streams it may stop, None for any.
     fn act(&mut self, dice: &mut Dice) -> Option<Vec<String>> {
+        // Often slow to start and never for long, as most of what goes wrong does so next to a camera still starting
+        if dice.roll(4) == 0 {
+            self.held = !self.held;
+            self.r.link.hold_wakes(self.held);
+            self.did.push(format!("phones {}", if self.held { "slow to wake" } else { "awake" }));
+        }
         let streaming = self.r.streaming();
-        let phone = PHONES[dice.roll(PHONES.len())].to_string();
-        let (what, may_stop) = match dice.roll(16) {
+        let waking = PHONES.into_iter().find(|id| self.r.w.streams.flow.borrow().sessions.is_waking(Some(id)));
+        // Half the time a phone that isn't up, and mostly Start with nothing up
+        let down: Vec<&str> = PHONES.into_iter().filter(|id| Some(*id) != waking && !streaming.iter().any(|s| s == id)).collect();
+        let from = if down.is_empty() || dice.roll(2) == 0 { PHONES.to_vec() } else { down };
+        let phone = from[dice.roll(from.len())].to_string();
+        let idle = streaming.is_empty() && waking.is_none();
+        let (what, may_stop) = match if idle && dice.roll(4) > 0 { 0 } else { dice.roll(15) } {
             0 => {
                 self.r.w.toggle_stream();
                 ("Start or Stop".to_string(), None)
@@ -194,7 +205,7 @@ impl Show {
                     ("nothing".into(), Some(vec![]))
                 }
             }
-            14 => {
+            _ => {
                 self.counter += 1;
                 let n = self.counter;
                 if let Some(id) = self.main().or_else(|| self.selected()) {
@@ -204,11 +215,6 @@ impl Show {
                 } else {
                     ("nothing".into(), Some(vec![]))
                 }
-            }
-            _ => {
-                self.held = !self.held;
-                self.r.link.hold_wakes(self.held);
-                (format!("phones {}", if self.held { "slow to wake" } else { "awake" }), Some(vec![]))
             }
         };
         self.did.push(what);
@@ -312,7 +318,8 @@ fn shuffle(seed: u64, presses: usize) -> Result<(), String> {
 
 #[test]
 fn whatever_is_pressed_each_camera_keeps_its_own_stream_settings_and_virtual_camera() {
-    let seeds: u64 = std::env::var("TELESCOPE_SHUFFLES").ok().and_then(|n| n.parse().ok()).unwrap_or(3);
-    let wrong: Vec<String> = (0..seeds).filter_map(|seed| shuffle(seed, 40).err()).collect();
-    assert!(wrong.is_empty(), "{} of {seeds}:\n{}", wrong.len(), wrong.join("\n"));
+    // The three always run are ones that fail when a pick stops every camera or the mic's settings go to another phone
+    let rounds = std::env::var("TELESCOPE_SHUFFLES").ok().and_then(|n| n.parse().ok()).map_or(vec![4, 9, 12], |n: u64| (0..n).collect());
+    let wrong: Vec<String> = rounds.iter().filter_map(|seed| shuffle(*seed, 40).err()).collect();
+    assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), rounds.len(), wrong.join("\n"));
 }
