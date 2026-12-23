@@ -772,6 +772,7 @@ class MainActivity : LookActivity() {
         btn.apply {
             setRole(if (primary) LookButton.Role.PRIMARY else LookButton.Role.PLAIN, attrColor(R.attr.tsAccent))
             setText(R.string.allow)
+            contentDescription = "${text}: ${step.label}"
             setOnClickListener {
                 if (perm != null) ask(listOf(perm), RC_PERMS)
                 else openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)

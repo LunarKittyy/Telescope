@@ -118,6 +118,7 @@
             <!-- Shown while another app holds the session port or the storage is full (SessionEndpoint) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardProblem"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -152,6 +153,7 @@
             <!-- Old computer: shown while a computer with an older Telescope keeps trying the old ports (SessionEndpoint.oldComputer) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardOldComputer"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -186,6 +188,7 @@
             <!-- Version information from authenticated computer contacts. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardComputerVersion"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -402,6 +405,7 @@
                     <!-- The desktop's Status row: one coloured word, with the route and the quality as tags under it -->
                     <TextView
                         android:id="@+id/tvStatus"
+                        android:accessibilityLiveRegion="polite"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/ibm_plex_sans_semibold"
