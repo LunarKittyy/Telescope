@@ -304,10 +304,10 @@ impl Settle {
 }
 
 /// What a frame's transparency goes over before the virtual camera gets it: black, until a layout can say another colour.
-pub const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
+const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 
 /// An I420 frame as NV12, for a camera that only takes that (the Windows camera's shared memory).
-pub fn to_nv12(frame: &Frame) -> Frame {
+fn to_nv12(frame: &Frame) -> Frame {
     let frame = &frame.materialise();
     let Some((y, u, v)) = frame.i420_planes() else { return frame.clone() };
     let mut out = Vec::with_capacity(frame.data.len());
@@ -2059,7 +2059,12 @@ impl Shared {
             if !clear {
                 held = None;
             } else if shown.is_some() {
-                let (since, darkened) = *held.get_or_insert_with(|| (Instant::now(), false));
+                let (mut since, darkened) = *held.get_or_insert_with(|| (Instant::now(), false));
+                // The wait for the new layout counts from when this stream has hidden its own picture, however long that takes on a slow computer
+                if self.owes_hiding() {
+                    since = Instant::now();
+                    held = Some((since, darkened));
+                }
                 // Nobody sees it go dark while no app reads the camera, and one that opens it now mustn't be shown the last picture. A layout that doesn't come again stays dark too
                 if !darkened && (reader.nobody() || !self.owes_hiding() && since.elapsed() >= LAYOUT_WAIT) {
                     held = Some((since, true));
@@ -2354,8 +2359,8 @@ enum Pick {
 /// The steps that hide something in a picture, by plugin and stage.
 type Hiding = Vec<(String, telescope_core::frame::FrameStage)>;
 
-/// How long a camera waits for a new layout once something began hiding in the last one, before it goes dark: longer than a stalled stream's layout takes to be drawn again.
-const LAYOUT_WAIT: Duration = Duration::from_millis(250);
+/// How long a camera waits for a new layout once something began hiding in the last one, before it goes dark: longer than a stalled stream's layout takes to be drawn again on a busy computer.
+const LAYOUT_WAIT: Duration = Duration::from_millis(500);
 /// How often a camera nobody reads gets a picture.
 const UNREAD_EVERY: Duration = Duration::from_secs(1);
 /// How long after the last reader left a camera counts as unread, for apps that open it again right away.

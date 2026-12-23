@@ -16,7 +16,7 @@
 //! picture going from its last frame for a few seconds, then from the other eye alone, so the camera never sits on one frozen picture.
 
 use crate::stereo::{self, Eye, Look, SyncStatus, Tune, DEFAULT_FRAME_NS, SHIFT_LIMIT, TILT_LIMIT, TIMING_LIMIT_MS};
-use crate::shared::{new_token, token_ok};
+use crate::shared::{main_stream, new_token, token_ok, with_props};
 use crate::stereo_headset::{self, Feed, Headset, Job};
 use crate::stereo_match::{self, Act, Lut, Outcome, Run, Stats, BRIGHTNESS_LIMIT, OWN_LOOK_NS, SIZE_MAX, SIZE_MIN};
 use serde_json::{json, Value};
@@ -27,8 +27,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions;
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, StreamFrame, Touch};
-use telescope_core::host::{FrameStore, Host};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
+use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
@@ -137,20 +137,6 @@ pub(crate) struct Shared {
     store: Mutex<Arc<dyn FrameStore>>,
     /// The pictures for the headsets watching.
     pub(crate) headset: Arc<Feed>,
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
 }
 
 /// The two eyes' newest frames and the streams they come from, left first.
@@ -786,12 +772,7 @@ impl StereoPlugin {
 
     fn follow_camera(&mut self, host: &mut dyn Host) {
         self.canvas = host.canvas_size();
-        let on_camera = host.stream_on_camera(0);
-        let target = on_camera.as_ref().map(|c| c.0.clone());
-        let size = on_camera.as_ref().and_then(|c| match (c.1, c.2) {
-            (Some(w), Some(h)) if w > 0 && h > 0 => Some((w, h)),
-            _ => None,
-        });
+        let (target, size) = main_stream(host);
         if target != self.target {
             self.target = target.clone();
             let mut hub = self.shared.hub();
@@ -1082,10 +1063,7 @@ impl StereoPlugin {
         self.wake_clock();
         self.follow_preview(host);
         self.sync_headset();
-        let mut props = self.card_props(Some(host));
-        if let (Value::Object(all), Value::Object(headset)) = (&mut props, self.headset_props()) {
-            all.extend(headset);
-        }
+        let props = with_props(self.card_props(Some(host)), self.headset_props());
         host.set_ui_props("card", &props);
     }
 

@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with four additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with six additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -32,3 +32,12 @@ What it does: until a picture has been drawn an animation is at most 16 ms along
 skip ahead. After 3 seconds without a picture it counts from the click again. A Slint Timer doesn't wait with it, so what has to happen after an animation follows an animation too (Gone in the kit).
 On a Slint update: every place that sets start_time from the current tick or a dirty_time also sets first_picture, and draw_contents ends with picture_drawn.
 app/tests/smooth_motion.rs fails when any of it is lost.
+
+Fifth addition, in item_tree.rs (search for "Telescope patch"): ItemRc::is_accessible is false for an item whose accessible-role is none. The compiler leaves out an element that says `none` itself,
+but not one whose component's root says it, so every icon was an "unknown" with no name to a screen reader, a third of everything in the main window. Drop it when 1.x leaves those out by itself:
+app/tests/accessibility.rs says so.
+
+Sixth addition, in window.rs (search for "Telescope patch"): WindowInner::close_popup leaves the focus alone when another popup is open above the one that goes. A dialog opened from a
+right-click menu came up with the focus, then the menu faded out and gave the focus back to the control under the dialog, so keys went to a window nobody could see. A popup that
+goes also leaves the focus where it is once it has moved on to a control outside it. Drop it when upstream
+does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu in crates/shell/tests/window_ui.rs says so.

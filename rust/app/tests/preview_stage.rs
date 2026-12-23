@@ -881,7 +881,7 @@ fn camera_tip(s: &Stage, text: &str) -> bool {
     s.send(WindowEvent::PointerMoved { position: LogicalPosition::new(p.x + size.width / 2.0, p.y + size.height / 2.0) });
     // Just after a change tips wait longer (Tips.quiet-factor)
     s.r.skip(1400);
-    let shown = s.says(text);
+    let shown = ElementHandle::find_by_element_id(&s.r.w.ui, "TipBody::more").next().is_some() && s.text("camera-tip") == text;
     s.send(WindowEvent::PointerMoved { position: LogicalPosition::new(600.0, 200.0) });
     s.r.skip(20);
     shown

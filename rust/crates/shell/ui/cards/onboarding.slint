@@ -1,6 +1,6 @@
 // The setup checklist on the video stage: virtual camera, phone app, connect the phone, start streaming, pick Telescope in an app.
 
-import { Theme, Icons, Card, Button, LinkText, Tip, TipBody, CommandWell, QrCode } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Announce, Card, Button, LinkText, Tip, TipBody, CommandWell, QrCode } from "@ui-kit/ui-kit.slint";
 
 export struct Step {
     title: string,
@@ -56,11 +56,13 @@ component StepRow inherits HorizontalLayout {
             border-color: step.done ? Theme.fill : Theme.line-strong;
             Text {
                 text: step.done ? "✓" : number;
+                accessible-role: none;
                 font-family: Theme.font;
                 font-size: Theme.body;
                 font-weight: 700;
                 color: step.done ? Theme.on-fill : Theme.accent-soft;
             }
+            Announce { says: step.text; }
             // Measures the button's words, out of the way
             button-words := Text { text: step.button; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; visible: false; accessible-role: none; }
         }
@@ -78,6 +80,7 @@ component StepRow inherits HorizontalLayout {
                 alignment: start;
                 title := Text {
                     text: step.title;
+                    accessible-label: number + ". " + step.title + (step.done ? ", " + @tr("Done") : "");
                     wrap: word-wrap;
                     line-height-factor: Theme.line-factor(self.font-size);
                     font-family: Theme.font;

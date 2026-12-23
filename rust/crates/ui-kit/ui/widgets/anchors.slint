@@ -70,8 +70,7 @@ export component AnchorFrame inherits Rectangle {
     background: enabled ? Theme.trough : Theme.trough.mix(Theme.card, 0.4);
     border-width: Theme.outline-w;
     border-color: enabled ? Theme.outline : Theme.dis-outline;
-    accessible-role: tab-list;
-    accessible-label: label;
+    accessible-role: radio-group;
     TouchRing { setting: root.setting; width: parent.width; height: parent.height; radius: Theme.r-ctl; }
     // The picture the anchors are places on: its outline, so the dots are positions on something
     Rectangle {
@@ -97,10 +96,13 @@ export component AnchorFrame inherits Rectangle {
         y: max(0px, min(cy - hit / 2, root.height - hit));
         width: hit;
         height: hit;
-        accessible-role: tab;
+        accessible-role: radio-button;
         accessible-label: label + ": " + item;
         accessible-checkable: true;
         accessible-checked: on;
+        accessible-enabled: root.enabled;
+        accessible-item-index: i;
+        accessible-item-count: items.length;
         accessible-action-default => { pick(i); }
         property <int> asked: arrows;
         changed asked => {
@@ -113,6 +115,8 @@ export component AnchorFrame inherits Rectangle {
         changed live => { if (!live) { zone-focus.clear-focus(); } }
         zone-focus := FocusScope {
             enabled: root.enabled;
+            // Tab stops once in the frame, on the picked anchor or the first
+            focus-on-tab-navigation: i == (root.shown >= 0 && root.shown < items.length ? root.shown : 0);
             focus-gained(reason) => {
                 if (reason == FocusReason.tab-navigation) {
                     Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height);

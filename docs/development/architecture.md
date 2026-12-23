@@ -84,7 +84,7 @@ On first launch the top card is **Connect to your computer** with one button, **
 
 ### Servers
 
-A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
+A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/audio.udp`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
 
 A second responder, `SessionServer` on port 7480, runs independently so the desktop can reach the phone while it is idle. It answers `/v1/hello`, `/v1/ping`, `/v1/session` (start or stop the camera) and `/v1/unpair`. That's why the desktop's Start button is the only one that has to be pressed and why a stream can be stopped and restarted from the desktop after the phone's screen went dark.
 

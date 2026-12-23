@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
+use telescope_core::host::HostShell;
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
 use telescope_core::services::Services;
@@ -894,6 +895,29 @@ fn drive(w: &std::rc::Rc<telescope_shell::window::Window>, session: u64, calls: 
     w.process();
 }
 
+/// The window right after a shortcut that could do nothing, streaming or not.
+fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
+    let said = if live { tr("This lens has no flash to use as a torch") } else { tr("Not streaming") };
+    Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            if live {
+                start_stream(w, "phone:a", None);
+                w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+                w.process();
+                telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            }
+            let mut state = w.state.borrow_mut();
+            telescope_shell::host::Ctx { state: &mut state, me: "shortcuts".into() }.tell(&format!("{}: {said}", tr("Torch")));
+            drop(state);
+            w.process();
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
+    }
+}
+
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
@@ -1536,6 +1560,10 @@ pub fn all() -> Vec<Scene> {
     }
     // The controls an AI app changes get an outline for a moment
     scenes.push(Scene::new("mcp-outline", || mcp_scene(Mcp::Changing, Page::Card { plugin: "colour_grading".into() }, CARD_WIDTH)));
+    // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
+    for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
+        scenes.push(Scene::new(id, move || refused_key(live, size)));
+    }
     // The Webcam card for a DSLR, a webcam, and a narrow card (where the strip of tiles wraps)
     for (id, camera, width) in [("webcam-dslr", Webcam::Dslr, CARD_WIDTH), ("webcam-dslr-narrow", Webcam::Dslr, 350.0), ("webcam-usb", Webcam::Usb, CARD_WIDTH),
                                 ("webcam-usb-narrow", Webcam::Usb, 350.0)] {
@@ -2191,11 +2219,13 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut width) = (Vec::new(), Vec::new(), false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
+        } else if w == "--check" {
+            check = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2220,12 +2250,29 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if let Some(width) = width {
         scenes = scenes.into_iter().map(|s| resized(s, width, None)).collect();
     }
+    if check {
+        return check_scenes(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.
+fn check_scenes(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let mut wrong = 0;
+    for (id, walk) in telescope_shell::scenes::check(scenes)? {
+        std::fs::write(out.join(format!("{id}.txt")), walk.stops.join("\n")).map_err(|e| e.to_string())?;
+        for trouble in &walk.troubles {
+            println!("{id}: {trouble}");
+        }
+        wrong += walk.troubles.len();
+    }
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} things that can't be used with a keyboard or a screen reader")) }
 }
 
 fn browser_camera() -> telescope_core::event::SourceName {
@@ -2279,7 +2326,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
                 page: Page::Settings("sources".into()),
                 then: Some(Box::new(move |w| {
                     w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
-                    w.emit(telescope_core::Event::FoundSources { sources: vec![
+                    w.emit(telescope_core::Event::FoundKindSources { kind: "found".into(), sources: vec![
                         telescope_core::event::FoundSource { id: "found:pixel".into(), name: "Pixel 8".into(), kind: "Phone with Telescope".into(), address: "192.168.50.20".into(), icon: String::new() }] });
                     telescope_shell::settings::open(w, "sources");
                 })),

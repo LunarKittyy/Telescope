@@ -206,6 +206,39 @@ pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page,
     Ok((w, setup.page, (setup.width, setup.height)))
 }
 
+thread_local! {
+    /// With `scenes --check`: what walk.rs found wrong in each window, and how many times Tab stops in it.
+    static WALKS: std::cell::RefCell<Option<Vec<crate::walk::Walk>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Goes through every scene's window from the keyboard and as a screen reader hears it. Each scene's id with what is wrong in it and what Tab stops at.
+pub fn check(scenes: &[Scene]) -> Result<Vec<(String, crate::walk::Walk)>, String> {
+    if !crate::offscreen::install() {
+        return Err("a window system was already set up".into());
+    }
+    crate::offscreen::only_lay_out();
+    let mut found = Vec::new();
+    for scene in scenes {
+        WALKS.with(|w| *w.borrow_mut() = Some(Vec::new()));
+        let drawn = render_one(scene, 1.0);
+        let walk = WALKS.with(|w| w.borrow_mut().take()).and_then(|mut w| w.pop()).ok_or_else(|| format!("{}: {}", scene.id, drawn.err().unwrap_or_default()))?;
+        found.push((scene.id.clone(), walk));
+    }
+    Ok(found)
+}
+
+/// The controls of a scene's window, which is walked through too when that was asked for.
+fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
+    let controls = crate::controls::of(ui.window());
+    WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() {
+        // What is still opening gets there first and nothing moves after that, so a quick computer and a slow one find the same
+        (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
+        let _still = crate::offscreen::freeze_clock();
+        walks.push(crate::walk::walk(ui));
+    });
+    controls
+}
+
 /// What a scene is drawn as, and where its top left is in the window it was cut out of, in pixels.
 struct Cut {
     picture: crate::offscreen::Picture,
@@ -257,7 +290,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 settle(&w);
             }
             let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(shown.window()));
+            elsewhere = Some(looked_at(&shown));
             picture
         }
         Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
@@ -318,7 +351,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
                 .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
@@ -330,7 +363,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             let _ = settings.ui.invoke("query-changed", &[typed]);
             settle(&w);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
@@ -338,15 +371,14 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             // Opened as the window opens it, so its sections hear "shown" and look at the system
             crate::settings::open(&w, tab);
             let settings = crate::settings::current().ok_or("no settings window")?;
-            let _ = settings.ui.invoke("focus-search", &[]);
             settle(&w);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
     };
-    let controls = elsewhere.unwrap_or_else(|| crate::controls::of(w.ui.window()));
+    let controls = elsewhere.unwrap_or_else(|| looked_at(&w.ui));
     w.shut_down();
     window::forget();
     picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())

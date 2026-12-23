@@ -2,7 +2,7 @@
 //! the phone takes a short burst of photos. Nothing is saved until something sets it off, and only photos, never video.
 
 use crate::stills::{FocusPoll, build_options, default_folder, defaults, focus_now, offered, add_shot, move_shot_focus, pick_shot, shot_focus_marks, shot_choice, shot_control_props, ShotChoice, StillCaps};
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, PreviewLayer, RequestId, Shape};
@@ -387,7 +387,7 @@ impl PhototrapPlugin {
         let night_offered = self.night_offered();
         let preview = host.has_plugin("preview");
         let here = self.on_armed_source(host);
-        let mut props = json!({
+        let props = json!({
             "active": self.paired.on(), "armed": self.armed && here, "status": status, "status-kind": kind, "tally": self.tally(host),
             "zone-count": self.zones.len(), "draw-enabled": self.zones.len() < MAX_ZONES && preview && here, "clear-enabled": !self.zones.is_empty(),
             "draw-tip": tr(if !preview { DRAW_OFF_TIP } else if !here { DRAW_ELSEWHERE_TIP } else { DRAW_TIP }),
@@ -401,18 +401,11 @@ impl PhototrapPlugin {
             "reset-shown": self.reset_shown(), "customize-open": self.customize_open,
             "shot-focus-marks": shot_focus_marks(self.caps.as_ref(), focus_now(host)),
         });
-        if let (Some(all), Value::Object(more)) = (props.as_object_mut(), shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered)) {
-            all.extend(more);
-        }
-        props
+        with_props(props, shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered))
     }
 
     fn all_props(&self, host: &dyn Host) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props(host)) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props(host))
     }
 
     fn show(&self, host: &mut dyn Host) {

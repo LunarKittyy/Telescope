@@ -51,4 +51,20 @@ class PairedComputerListTest {
         assertFalse(PairedComputerList().withAdded(pc("a", "ta")).offersRemoveAll)
         assertTrue(PairedComputerList().withAdded(pc("a", "ta")).withAdded(pc("b", "tb")).offersRemoveAll)
     }
+
+    // What each release wrote into telescope_pairing.xml: an update that can't read it unpairs every computer
+    @Test
+    fun `pairings older releases saved are still there after an update`() {
+        val saved = mapOf(
+            "5.0.0" to """[{"id":"pc-1","name":"Studio","token":"fake-token-1","pairedAtMs":1793000000000},{"id":"pc-2","name":"Laptop","token":"fake-token-2","pairedAtMs":1793000001000}]""",
+            "5.4.1" to """[{"id":"pc-1","name":"Studio","token":"fake-token-1","pairedAtMs":1793000000000,"addresses":[{"ip":"192.168.1.10","interface":"Wi-Fi","kind":"lan"}],"desktopVersion":"5.4.1","presence":true},""" +
+                """{"id":"pc-2","name":"Laptop","token":"fake-token-2","pairedAtMs":1793000001000,"addresses":[],"desktopVersion":null,"presence":null}]""",
+        )
+        for ((release, text) in saved) {
+            val list = PairedComputerList.decode(text)
+            assertEquals(listOf("pc-1" to "Studio", "pc-2" to "Laptop"), list.computers.map { it.id to it.name }, release)
+            assertEquals("pc-1", list.matchToken("fake-token-1")?.id, release)
+            assertEquals("pc-2", PairedComputerList.decode(list.encode()).matchToken("fake-token-2")?.id, release)
+        }
+    }
 }

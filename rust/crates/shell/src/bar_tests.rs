@@ -335,3 +335,16 @@ fn the_pin_being_dragged_is_never_folded_away_under_the_pointer() {
     let v = b.view();
     assert!((0..5).any(|i| row(&v, &format!("r{i}")).state == State::Folded), "once let go it is folded like any other when it does not fit");
 }
+
+#[test]
+fn an_arrow_key_moves_a_pin_one_place_and_over_to_the_other_side() {
+    let mut b = bar(600.0);
+    let start = b.persisted();
+    assert!(b.nudge(CAMERA, true));
+    assert_eq!((b.persisted().0.len(), b.persisted().1[0].as_str()), (0, CAMERA), "past the end of its side");
+    assert!(b.nudge(CAMERA, true));
+    assert_eq!(b.persisted().1[1], CAMERA);
+    assert!(b.nudge(CAMERA, false) && b.nudge(CAMERA, false));
+    assert_eq!(b.persisted(), start);
+    assert!(!b.nudge(CAMERA, false), "nowhere further left to go");
+}

@@ -217,7 +217,7 @@ fn shots_of_a_card_folding() {
     .unwrap();
     ui.set_global_property("Folds", "version", Value::Number(1.0)).unwrap();
     let mut frames = vec![offscreen::draw(ui.window(), 300.0, 220.0, 1.5).unwrap()];
-    let title = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&ui, "Colour").find(|e| e.accessible_checkable() == Some(true)).unwrap();
+    let title = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&ui, "Colour").find(|e| e.accessible_expandable() == Some(true)).unwrap();
     let (p, s) = (title.absolute_position(), title.size());
     press(&ui, p.x + s.width / 2.0, p.y + s.height / 2.0);
     release(&ui, p.x + s.width / 2.0, p.y + s.height / 2.0);

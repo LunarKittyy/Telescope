@@ -8,12 +8,13 @@ import { WindowBox } from "window-box.slint";
 import { TipLayer } from "tip.slint";
 import { Motion, Fade, Pop, Gone } from "motion.slint";
 import { Grip } from "fine.slint";
+import { Announce } from "spoken.slint";
 export { WindowBox }
 
 // A dialog that sets `dismissable` goes by its x and y in a pop-up covering the whole window (WindowBox.cover-w and cover-h),
 // and a press on the window beside it calls `dismissed`, to do what Cancel does. A pop-up swallows every press outside itself,
 // so it has to be the window's size for the dialog to see them. A press that starts inside the dialog never gets there, so a
-// slider dragged or text selected out past the edge leaves it open.
+// slider dragged or text selected out past the edge leaves it open. Escape does the same as that press.
 
 // The dialog's button row, last in the frame: right-aligned, the card's gap between buttons, one Button row tall. Give it Buttons with
 // `dialog: true` (an even floor on their width); the primary action goes last.
@@ -30,6 +31,13 @@ export component DialogFrame inherits Rectangle {
     in property <bool> dismissable;
     // True: a press beside the dialog does nothing (it stays up); `dismiss()` still closes it
     in property <bool> keep-open;
+    // Off where a text box in it takes the focus itself when it opens
+    in property <bool> takes-focus: true;
+    // What happens while it is up (a step done, a problem), for a screen reader
+    in property <string> says;
+    in property <bool> urgent;
+    // For a dialog drawn in the window itself, where no pop-up keeps Tab in: past either end the focus is back on the dialog
+    in property <bool> holds-tab;
     // A dialog of several steps: an arrow before the title that goes back one
     in property <bool> back-shown;
     callback back();
@@ -44,7 +52,12 @@ export component DialogFrame inherits Rectangle {
     property <bool> leaving;
     property <bool> from-outside;
     out property <float> presence: fade.value;
-    init => { arrived = true; }
+    init => {
+        arrived = true;
+        if (takes-focus) { words.focus(); }
+    }
+    // The dialog itself has the focus when it opens: its title is read, and Tab goes to its first control
+    public function take-focus() { words.focus(); }
     public function leave() {
         if (leaving) { return; }
         sync();
@@ -104,11 +117,21 @@ export component DialogFrame inherits Rectangle {
     if dismissable: TouchArea { }
     // From the top: a layout left to fill a popup that's still the old size would spread its rows
     // Keys meant for a control in a dialog that is fading away go nowhere, so the first decision (Cancel, Save) stands
-    FocusScope {
-        enabled: false;
+    if holds-tab: FocusScope { width: 0px; height: 0px; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
+    words := FocusScope {
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        accessible-description: root.subtitle;
         width: parent.width;
         height: parent.height;
         capture-key-pressed(e) => { if (root.leaving) { accept } else { reject } }
+        // Escape is the press beside it: whatever Cancel does
+        key-pressed(e) => {
+            if (e.text == Key.Escape && root.dismissable) { root.dismiss(); return accept; }
+            reject
+        }
         capture-key-released(e) => { if (root.leaving) { accept } else { reject } }
     // One line of the title's own size, to hold the arrow level with the first line
     first-line := Text {
@@ -154,6 +177,7 @@ export component DialogFrame inherits Rectangle {
                     horizontal-stretch: 1;
                     Text {
                         text: title;
+                        accessible-role: none;
                         font-family: Theme.font;
                         font-size: 19px; // 14pt is 18.67px, drawn at 19
                         font-weight: 600;
@@ -164,6 +188,7 @@ export component DialogFrame inherits Rectangle {
             }
             if subtitle != "": Text {
                 text: subtitle;
+                accessible-role: none;
                 font-family: Theme.font;
                 font-size: Theme.body;
                 color: Theme.ink2;
@@ -174,6 +199,7 @@ export component DialogFrame inherits Rectangle {
         @children
     }
     }
+    if holds-tab: FocusScope { width: 0px; height: 0px; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
     // A dialog that is fading away takes no more presses: the first decision stands
     if leaving: TouchArea {
         x: -5000px;
@@ -181,6 +207,7 @@ export component DialogFrame inherits Rectangle {
         width: 10000px;
         height: 10000px;
     }
+    Announce { says: root.says; urgent: root.urgent; }
     // A tooltip of a control in the dialog: the pop-up covers the window's own layer
     TipLayer { }
 }

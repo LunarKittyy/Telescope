@@ -55,6 +55,7 @@ pub mod pose;
 pub mod powershell;
 pub mod preview;
 pub mod priority;
+pub mod py;
 pub mod qr;
 pub mod redact;
 pub mod services;

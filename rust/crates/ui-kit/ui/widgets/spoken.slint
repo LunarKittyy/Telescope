@@ -1,0 +1,59 @@
+// What a screen reader says of a control after its name: the words of its tooltip, without the name again.
+
+export global Spoken {
+    pure function and(first: string, then: string) -> string {
+        return first == "" ? then : then == "" ? first : first + (first.ends-with(".") || first.ends-with("?") || first.ends-with("!") ? " " : ". ") + then;
+    }
+    public pure function more(name: string, tip: string, detail: string, hint: string) -> string {
+        return and(and(tip == name ? "" : tip, detail), hint);
+    }
+    // What was said last, for the Voice of each window: two places, so a second thing doesn't take the place of the first
+    out property <[string]> said: ["", ""];
+    out property <[string]> said-at-once: ["", ""];
+    property <int> next;
+    // Has a screen reader say this wherever the focus is; at once in place of waiting for what is being read when something went wrong
+    public function say(text: string, urgent: bool) {
+        if (text == "" || text == said[0] || text == said[1] || text == said-at-once[0] || text == said-at-once[1]) { return; }
+        next = 1 - next;
+        if (urgent) { said-at-once[next] = text; } else { said[next] = text; }
+    }
+    public function hush() { said[0] = ""; said[1] = ""; said-at-once[0] = ""; said-at-once[1] = ""; }
+}
+
+// Kind "helper". Where a window keeps what Spoken.say was given, one in each window and none in its pop-ups. What was said goes after a
+// moment, so nobody finds it later among the cards.
+export component Voice inherits Rectangle {
+    out property <string> control-kind: "helper";
+    x: 0px;
+    y: 0px;
+    width: 0px;
+    height: 0px;
+    Timer {
+        interval: 3s;
+        running: Spoken.said[0] != "" || Spoken.said[1] != "" || Spoken.said-at-once[0] != "" || Spoken.said-at-once[1] != "";
+        triggered => { Spoken.hush(); }
+    }
+    for text in Spoken.said: Text { width: 0px; height: 0px; accessible-label: text; accessible-live-region: polite; }
+    for text in Spoken.said-at-once: Text { width: 0px; height: 0px; accessible-label: text; accessible-live-region: assertive; }
+}
+
+// Kind "helper". Nothing to see: a screen reader says `says` each time it changes. For what comes up by itself, in a card or a dialog.
+// A download's percentage is said once and then "Done" when it has gone, not at every step.
+export component Announce inherits Rectangle {
+    in property <string> says;
+    // Something went wrong
+    in property <bool> urgent;
+    out property <string> control-kind: "helper";
+    property <bool> counting;
+    width: 0px;
+    height: 0px;
+    changed says => {
+        if (says.ends-with("%") || says.ends-with("%…")) {
+            if (!counting) { Spoken.say(says, urgent); }
+            counting = true;
+        } else {
+            Spoken.say(says == "" && counting ? @tr("Done") : says, urgent);
+            counting = counting && says.ends-with("…");
+        }
+    }
+}

@@ -10,7 +10,7 @@ use crate::cpu::Rgb;
 use crate::fun_effects::{self as fx, Clones, Effect, Inputs, Look, PlateMask};
 use crate::imgops::Gray;
 use crate::mosh::{Mosh, MosherFactory};
-use crate::shared::{mask_of, Paired};
+use crate::shared::{mask_of, with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
@@ -906,10 +906,7 @@ impl Plugin for FunPackPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = FunPackPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props(None)) {
-            p.extend(all);
-        }
+        let props = with_props(FunPackPlugin::fixed_props(), self.all_props(None));
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "FunPackCard".into(), props }, region: "right".into() })
     }
 
@@ -951,6 +948,31 @@ impl Plugin for FunPackPlugin {
             button("fun_pack.clean", tr("Clean up the datamosh")),
             actions::slider_action(&spec, self.sliders[4] as f64),
         ]
+    }
+
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if !self.paired.on() {
+            return self.paired.why();
+        }
+        let wants: &[&str] = match id {
+            "fun_pack.plate" => &fx::PLATE,
+            "fun_pack.clone" => &["clones"],
+            "fun_pack.clean" | "fun_pack.smear" => &["mosh"],
+            _ => return None,
+        };
+        if !wants.contains(&self.effect) {
+            let names: Vec<String> = EFFECTS.iter().filter(|(k, _)| wants.contains(k)).map(|(_, t)| tr(t)).collect();
+            return Some(actions::pick_first(&names.iter().map(String::as_str).collect::<Vec<_>>()));
+        }
+        // The button that counts down says so itself
+        let props = self.all_props(Some(host));
+        let said = |key: &str| props[key].as_str().filter(|t| !t.is_empty()).map(String::from);
+        match self.counting {
+            Some(Grab::Plate) => said("plate-text"),
+            Some(Grab::Clone) => said("clone-text"),
+            None if self.effect == "mosh" => said("problem"),
+            None => (id == "fun_pack.clone" && props["clone-enabled"] == false).then(|| tr("There's no room for another clone. Clear them to start again.")),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

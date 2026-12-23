@@ -1,5 +1,6 @@
 // On and off: the switch, and the icon tile that holds one.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -82,6 +83,7 @@ export component Switch inherits Rectangle {
     animate background, border-width, border-color { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
     accessible-role: switch;
     accessible-label: label;
+    accessible-enabled: enabled;
     accessible-checkable: true;
     accessible-checked: shown;
     accessible-action-default => { quick = true; change(); }
@@ -290,7 +292,8 @@ export component ToggleTile inherits Rectangle {
     background: (held ? Theme.held(hue) : Theme.tint(hue)).mix(at-rest, lit);
     accessible-role: switch;
     accessible-label: name;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-description: Spoken.more(name != "" ? name : text, tip, tip-detail, "");
+    accessible-enabled: enabled;
     accessible-checkable: true;
     accessible-checked: shown;
     accessible-action-default => { quick = true; change(); }

@@ -482,7 +482,7 @@ fn dragging_the_zoom_sticks_to_a_lens_but_keys_dont() {
             break;
         }
     }
-    assert_eq!(moved.borrow().first(), Some(&3.69), "{:?}", moved.borrow());
+    assert_eq!(moved.borrow().first(), Some(&3.6), "{:?}", moved.borrow());
     // Well clear of the mark, a drag doesn't stick to it
     moved.borrow_mut().clear();
     window.dispatch_event(WindowEvent::PointerPressed { position: point(at(3.69), y), button });

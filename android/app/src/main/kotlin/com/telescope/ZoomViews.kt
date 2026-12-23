@@ -47,6 +47,12 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
     private var lastX = 0f
     private var dragging = false
 
+    init {
+        speaksAsSlider({ reading?.let { dial.zoom(it.ratio) } ?: "" }, { isEnabled && reading != null }) { by ->
+            reading?.let { r -> zoomStep(r, by).also(onStop) }?.let(dial::zoom)
+        }
+    }
+
     val wantedWidth get() = ((reading?.stops?.size ?: 0) * STOP + 2 * PAD) * ink.d
 
     // The stop shown as current: the longest lens at or below the zoom
@@ -61,11 +67,12 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
     override fun onDraw(canvas: Canvas) {
         val r = reading ?: return
         val d = ink.d
-        rect.set(0f, 0f, width.toFloat(), height.toFloat())
-        bg.color = ink.overlay
-        canvas.drawRoundRect(rect, height / 2f, height / 2f, bg)
-        val now = current(r)
         val cy = height / 2f
+        val half = HEIGHT / 2f * d
+        rect.set(0f, cy - half, width.toFloat(), cy + half)
+        bg.color = ink.overlay
+        canvas.drawRoundRect(rect, half, half, bg)
+        val now = current(r)
         r.stops.forEachIndexed { i, s ->
             val x = stopX(i)
             if (i == now) {
@@ -126,9 +133,18 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
     override fun performClick(): Boolean = super.performClick()
 
     companion object {
+        // A tenth closer or further, stopping at each lens on the way
+        fun zoomStep(r: ZoomReading, by: Int): Float {
+            val to = (if (by > 0) r.ratio * 1.1f else r.ratio / 1.1f).coerceIn(r.min, r.max)
+            val passed = r.stops.map { it.zoom }.filter { if (by > 0) it > r.ratio + 0.01f && it < to else it < r.ratio - 0.01f && it > to }
+            return (if (by > 0) passed.minOrNull() else passed.maxOrNull()) ?: to
+        }
+
         const val STOP = 44f
         const val PAD = 4f
         const val HEIGHT = 40f
+        // What a tap can hit, a little taller than what's drawn
+        const val TOUCH_HEIGHT = 48f
     }
 }
 
@@ -350,6 +366,7 @@ internal class TorchButton(context: Context, private val ink: Ink) : View(contex
     init {
         isClickable = true
         isFocusable = true
+        speaksAsButton { on }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -403,6 +420,7 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
     init {
         isClickable = true
         isFocusable = true
+        speaksAsButton()
     }
 
     // Stops any in-flight hold and clears the ring without flipping.

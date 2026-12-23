@@ -7,7 +7,7 @@ use crate::{banners::COPY_SCHEME, profiles};
 use serde_json::Value;
 use std::sync::Arc;
 use telescope_core::event::Event;
-use telescope_core::frame::{Frame, StreamFrame};
+use telescope_core::frame::Frame;
 use telescope_core::host::*;
 use telescope_core::source::{RouteSpec, StreamSource};
 use telescope_core::ui::{ActionSpec, Issue, TrayAction, Until};
@@ -59,20 +59,6 @@ impl Ctx<'_> {
                 self.state.saved_in_call.push(i);
             }
         }
-    }
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
     }
 }
 
@@ -149,6 +135,9 @@ impl HostSettings for Ctx<'_> {
     }
     fn has_device_settings(&self, name: &str) -> bool {
         profiles::has_device_settings(&self.state.file.load(), name)
+    }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        profiles::source_ids(&self.state.file.load(), prefix)
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
@@ -401,6 +390,12 @@ impl HostShell for Ctx<'_> {
         }
         let i = self.state.index(plugin)?;
         self.state.call(i, |p, host| p.why_not(host, id, params)).flatten()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.state.builtins.iter().find(|b| b.name == name && !self.has_plugin(name)).map(|b| telescope_core::i18n::tr(&b.title))
+    }
+    fn tell(&mut self, text: &str) {
+        self.state.effects.push(Effect::Tell(text.into()));
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         if plugin == self.me {

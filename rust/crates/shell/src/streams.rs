@@ -3,7 +3,7 @@
 
 use telescope_core::i18n::Fields;
 use crate::session::{Source, SourceRef, Worker};
-use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, truthy, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
+use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
 use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, MAX_SLOTS};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
@@ -20,6 +20,7 @@ use telescope_core::colour::Baked;
 use telescope_core::event::Event;
 use telescope_core::i18n::tr;
 use telescope_core::media::FrameSlot;
+use telescope_core::py::truthy;
 use telescope_core::source::{RouteSpec, StreamSource};
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
@@ -1326,6 +1327,8 @@ impl Window {
         if let Some((timer, _, _)) = self.streams.reconnecting.borrow().as_ref() {
             timer.stop();
         }
+        // The Connection card says how far connecting has got
+        self.set("spoken-status", if kind == "dim" { String::new() } else { msg.to_string() });
         let kind = match kind { "warn" => "status_warn", "err" => "status_err", _ => "status_dim" };
         self.set("status", msg.to_string());
         self.set("status-kind", kind);
@@ -1341,6 +1344,7 @@ impl Window {
             w.set("status", format!("{base}{}", ".".repeat(dots as usize)));
         };
         render(self, base, 1);
+        self.set("spoken-status", base.to_string());
         let timer = slint::Timer::default();
         let weak = Rc::downgrade(self);
         timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
@@ -1867,7 +1871,7 @@ impl Window {
         // A phone leaves codecs out when it's only MJPEG
         let no_h264 = state.get("cameras").is_some()
             && !state.get("codecs").and_then(Value::as_array).is_some_and(|c| c.iter().any(|x| x == "h264"));
-        if !no_h264 && !truthy(state, "codec_error_code") {
+        if !no_h264 && !truthy(state.get("codec_error_code")) {
             return false;
         }
         let cfg = self.state.borrow().file.load();

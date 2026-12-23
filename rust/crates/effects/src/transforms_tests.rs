@@ -687,6 +687,7 @@ fn scrolling_does_nothing_while_something_else_moves_the_view() {
     assert_eq!(why(&mut r, "transforms.rotation"), None, "still the person's to turn");
     r.event(Event::ViewTaken { owner: String::new() });
     assert_eq!(why(&mut r, "transforms.zoom"), None);
+    assert_eq!(why(&mut r, "transforms.pan_x"), None, "zoomed in, so there is room to pan");
     assert_eq!(r.shown("zoom-free"), json!(true));
 }
 

@@ -53,7 +53,7 @@ SCRATCH = Path.home() / ".cache" / "telescope-scratch"
 CACHE = SCRATCH / "stock" / "derived"
 AUDIO_RATE = 48000
 STILL_JPEG = Path(__file__).with_name("fake_phone_still.jpg")
-AUDIO_CHUNK_MS = 20
+AUDIO_CHUNK_MS = 10
 
 
 def access_units(data: bytes) -> list:
@@ -781,6 +781,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return self._video()
             if path == "/v1/video" and phone.streaming and phone.jpegs:
                 return self._mjpeg()
+            if path == "/v1/audio.udp":
+                return self._json({"error": "UDP needs Wi-Fi"}, 409)  # like a phone over USB: the desktop takes /v1/audio
             if path == "/v1/audio":
                 if phone.audio is None:
                     return self._json({"error": "No microphone", "code": "mic_none"}, 404)
@@ -885,12 +887,12 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
 
         def _audio(self):
             self.send_response(200)
-            self.send_header("Content-Type", "audio/L16")
+            self.send_header("Content-Type", "application/x-telescope-audio")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
-            # Real time, in chunks of 20 ms, looping the signal
+            # Real time, in numbered chunks of 10 ms, looping the signal
             chunk = AUDIO_RATE * 2 * AUDIO_CHUNK_MS // 1000
             data, start, n = phone.audio, time.monotonic(), 0
             try:
@@ -899,7 +901,7 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                     piece = data[at:at + chunk]
                     if len(piece) < chunk:
                         piece += data[:chunk - len(piece)]
-                    self.wfile.write(piece)
+                    self.wfile.write(struct.pack(">I", n) + piece)
                     self.wfile.flush()
                     n += 1
                     wait = start + n * AUDIO_CHUNK_MS / 1000 - time.monotonic()

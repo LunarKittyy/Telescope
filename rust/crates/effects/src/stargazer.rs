@@ -3,7 +3,7 @@
 //! every few seconds. The frames come from the video or, for the live stack and the trails, from photos the camera takes one after the other.
 //! All stacking happens on a worker thread of its own; the frame step only hands pictures over and a photo's file is decoded there too.
 
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use crate::stargazer_photos::{self as photos, Plan};
 use crate::stills::{self, default_folder, ShotChoice, StillCaps};
 use serde_json::{json, Value};
@@ -1255,7 +1255,7 @@ impl StargazerPlugin {
         let idle = self.phase == Phase::Idle;
         let name = Path::new(&self.last).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let saved = if name.is_empty() { String::new() } else { tr("Saved {name}").field("name", name) };
-        let mut props = json!({
+        let props = json!({
             "active": self.paired.on(), "mode-index": self.mode.index(), "input-index": self.input.index(), "running": self.phase != Phase::Idle,
             "frames": self.frames, "frames-text": trn("{n} frame", "{n} frames", i64::from(self.frames)),
             "keep": self.keep, "keep-text": format!("{} %", self.keep),
@@ -1270,18 +1270,11 @@ impl StargazerPlugin {
             "status": status, "status-kind": kind, "tally": self.tally(), "limit": self.limit, "focus-text": self.focus_text(host),
             "camera": self.camera, "use-zoom": self.use_zoom, "saved": saved, "open-enabled": !self.last.is_empty(),
         });
-        if let (Some(all), Value::Object(shot)) = (props.as_object_mut(), self.shot_props(host)) {
-            all.extend(shot);
-        }
-        props
+        with_props(props, self.shot_props(host))
     }
 
     fn all_props(&self, host: &dyn Host) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props(host)) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props(host))
     }
 
     fn show(&self, host: &mut dyn Host) {

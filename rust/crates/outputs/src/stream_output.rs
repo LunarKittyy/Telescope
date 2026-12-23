@@ -6,6 +6,7 @@ use self::trim::Trim;
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use telescope_core::actions;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, OutputChange};
 use telescope_core::i18n::{n_, tr};
@@ -766,7 +767,8 @@ impl StreamOutputPlugin {
 
     fn send_fps(&self, host: &mut dyn Host, keep_camera: bool) {
         let fps = self.fps();
-        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, None);
+        // By its id: the panels may be on another camera by the time this is done
+        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, self.stream.as_deref());
         self.send(host, &json!({"action": "fps_target", "value": fps}));
     }
 
@@ -1159,6 +1161,22 @@ impl Plugin for StreamOutputPlugin {
             out.push(Self::choice_spec("stream.phone_quality", tr("Quality"), qualities, true));
         }
         out
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        let light = self.stream_format() == FORMAT_H264;
+        match id {
+            "stream.aspect_ratio" | "stream.resolution" if !self.sizes.enabled => Some(tr("Not streaming")),
+            "stream.format" | "stream.quality" | "stream.bitrate" if self.own.is_some() => Some(tr("Phone only")),
+            "stream.format" if params["option"] == "Light" && !self.h264_offered() => Some(self.light_tip()),
+            "stream.quality" if light => Some(actions::pick_first(&[&tr("Heavy")])),
+            "stream.bitrate" if !light => Some(actions::pick_first(&[&tr("Light")])),
+            "stream.fps" if self.own.is_none() => {
+                let asked = params["option"].as_str().and_then(|o| o.strip_suffix(" fps")?.parse::<u32>().ok());
+                asked.filter(|f| self.camera_max_fps != 0 && *f > self.camera_max_fps).map(|_| tr("This lens goes up to {n} fps").field("n", self.camera_max_fps))
+            }
+            _ => None,
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

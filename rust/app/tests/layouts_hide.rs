@@ -386,6 +386,22 @@ fn another_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide() 
     nothing_gets_out_before_its_turn(1);
 }
 
+/// A slow computer takes longer to hide a picture than the camera waits for a new layout: that one is still waited for.
+#[test]
+fn a_long_wait_for_its_turn_to_hide_never_flashes_dark() {
+    let Some(mut rig) = Rig::new(false) else { return };
+    for round in 0..6 {
+        rig.stalls[0].store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(100 + round * 7));
+        let then = rig.hide_later(0, Duration::from_millis(700));
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(rig.cameras[0].clear_after(0, then).0, 0, "round {round}: a clear picture after hiding was asked for");
+        assert!(rig.cameras[0].went_dark_after(then).is_none(), "round {round}: it flashed dark");
+        rig.stalls[0].store(false, Ordering::SeqCst);
+        rig.show(0, false);
+    }
+}
+
 /// An app opens a camera nobody read right after hiding came on: what the camera holds is hidden or dark by then, and stays so.
 fn an_unread_camera_holds_nothing_clear(camera: usize, i: usize, waiting: bool) {
     let Some(mut rig) = Rig::new(waiting) else { return };

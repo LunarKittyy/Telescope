@@ -3033,12 +3033,6 @@ impl Plugin for ConnectionPlugin {
                 self.remembered = sources.clone();
                 self.refresh_sources(host);
             }
-            Event::FoundSources { sources } => {
-                // A kind's own finds stay: they come and go with FoundKindSources
-                self.found.retain(|f| self.kinds.keys().any(|k| of_kind(&f.id, k)));
-                self.found.extend(sources.iter().cloned());
-                self.show_found(host);
-            }
             Event::FoundKindSources { kind, sources } => {
                 self.found.retain(|f| !of_kind(&f.id, kind));
                 self.found.extend(sources.iter().filter(|f| of_kind(&f.id, kind)).cloned());
@@ -3193,6 +3187,10 @@ impl Plugin for ConnectionPlugin {
             });
         }
         actions
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.pick_options().is_empty().then(|| tr("Add a phone to stream from."))
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -4545,13 +4543,13 @@ mod tests {
         let found = |id: &str| FoundSource { id: id.into(), name: id.into(), kind: "Camera".into(), address: String::new(), icon: String::new() };
         let ids = |e: &mut Env| e.props("sources")["found"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
         e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer: SourceKindOffer { id: "cam".into(), ..Default::default() } });
-        e.plugin.on_event(&mut e.host, &Event::FoundSources { sources: vec![found("phone-a")] });
+        e.plugin.on_event(&mut e.host, &Event::FoundKindSources { kind: "lens".into(), sources: vec![found("lens:a")] });
         e.plugin.on_event(&mut e.host, &Event::FoundKindSources { kind: "cam".into(), sources: vec![found("cam:1")] });
-        assert_eq!(ids(&mut e), ["phone-a", "cam:1"]);
-        e.plugin.on_event(&mut e.host, &Event::FoundSources { sources: vec![found("phone-b")] });
-        assert_eq!(ids(&mut e), ["cam:1", "phone-b"]);
+        assert_eq!(ids(&mut e), ["lens:a", "cam:1"]);
+        e.plugin.on_event(&mut e.host, &Event::FoundKindSources { kind: "lens".into(), sources: vec![found("lens:b")] });
+        assert_eq!(ids(&mut e), ["cam:1", "lens:b"]);
         e.plugin.on_event(&mut e.host, &Event::SourceKindRemoved { kind: "cam".into() });
-        assert_eq!(ids(&mut e), ["phone-b"]);
+        assert_eq!(ids(&mut e), ["lens:b"]);
     }
 
     #[test]
@@ -5648,7 +5646,7 @@ mod tests {
         let mut e = env();
         assert_eq!(e.props("sources")["found"], json!([]));
         let found = telescope_core::event::FoundSource { id: "lens:1".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.50.77".into(), icon: String::new() };
-        e.plugin.on_event(&mut e.host, &Event::FoundSources { sources: vec![found] });
+        e.plugin.on_event(&mut e.host, &Event::FoundKindSources { kind: "lens".into(), sources: vec![found] });
         let rows = e.props("sources")["found"].clone();
         assert_eq!((&rows[0]["name"], &rows[0]["sub"]), (&json!("iPad"), &json!("iPhone with LensLink · 192.168.50.77")));
         e.ui("sources", "add-found", vec![json!("lens:1")]);

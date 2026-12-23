@@ -4,7 +4,7 @@ use super::*;
 use crate::composite::{bgr, Tile, DEFAULT_BACKGROUND};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{PixelFormat, StreamFrame};
 use telescope_core::testing::FakeHost;
 
 const SECOND: u64 = 1_000_000_000;
@@ -393,6 +393,8 @@ fn settings_and_presets_bring_the_picture_back() {
 fn a_key_picks_a_saved_layout() {
     let mut r = rig();
     r.two_streams(0.0);
+    assert!(r.plugin.run_action(&mut r.host, "composite.layout", &json!({"op": "next"})).is_none());
+    assert_eq!(r.plugin.why_not(&mut r.host, "composite.layout", &json!({})).as_deref(), Some("There are no saved layouts yet"));
     r.plugin.save_layout(&mut r.host, "Two");
     r.plugin.set_layout(&mut r.host, Layout::named("One", vec![Tile::new("a")]));
     r.plugin.save_layout(&mut r.host, "One");

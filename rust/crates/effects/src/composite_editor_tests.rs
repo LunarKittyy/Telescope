@@ -482,48 +482,16 @@ fn typing_a_size_follows_the_shape_lock_that_dragging_follows() {
 }
 
 #[test]
-fn up_and_down_in_the_list_move_the_pick_and_the_list_follows_the_preview() {
+fn the_list_shows_the_pick_made_on_the_preview() {
     let mut r = open();
     r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
     // rows: b (front) then a
     r.ui("stream-picked", json!([0]));
     assert_eq!(r.props()["streams"][0]["picked"], json!(true));
-    r.ui("stream-step", json!([1]));
-    assert_eq!((r.props()["selected"].clone(), r.props()["streams"][1]["picked"].clone()), (json!(0), json!(true)));
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0), "nothing past the last row");
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(1));
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(1), "nothing above the first row");
     // a click on the picture picks the stream under it and the list shows that
     r.pointer("down", (0.1, 0.1), false, NO_KEYS);
     r.pointer("up", (0.1, 0.1), false, NO_KEYS);
     assert_eq!((r.props()["selected"].clone(), r.props()["streams"][1]["picked"].clone(), r.props()["streams"][0]["picked"].clone()), (json!(0), json!(true), json!(false)));
-}
-
-#[test]
-fn the_list_pick_skips_a_stream_with_no_tile_and_copes_with_the_picked_one_going() {
-    let mut r = open();
-    // b is streaming but has no tile: it is a row the pick passes over
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0)]);
-    let rows = r.props()["streams"].clone();
-    assert_eq!((rows[0]["layer"].clone(), rows[1]["layer"].clone()), (json!(true), json!(false)));
-    r.ui("stream-picked", json!([0]));
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0), "nothing below a but a stream without a tile");
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(0));
-    // the picked stream leaves the picture while it is picked: the next step starts from the top
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
-    r.ui("stream-picked", json!([0]));
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0)]);
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0));
-    // no tiles at all
-    r.picture(Vec::new());
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(-1));
 }
 
 #[test]
