@@ -4879,9 +4879,6 @@ msgstr "Отклонено (только чтение): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Зарегистрировать заново как «{name}»."
 
-msgid "Registering (admin access required)..."
-msgstr "Регистрация (требуются права администратора)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Регистрация не удалась (отменено или запрещено?)"
 
@@ -7632,6 +7629,10 @@ msgstr "Температура, при которой телефон счита�
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Обе картинки сняты с разницей менее чем в полкадра."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Обновление не удалось."
 
@@ -8551,6 +8552,9 @@ msgstr "Ожидание браузера"
 msgid "Waiting for a phone that can take photos"
 msgstr "Ожидание телефона, который умеет делать снимки"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Ожидание камеры"
 
@@ -8756,9 +8760,6 @@ msgstr "Вывод на {camera} начнется, как только тран�
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Брандмауэр Windows блокирует телефоны здесь"
-
-msgid "Windows asks for admin access."
-msgstr "Windows запросит права администратора."
 
 msgid "Windows asks for permission."
 msgstr "Windows запросит разрешение."
@@ -11545,6 +11546,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Зарегистрировать снова как «{name}»"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Регистрация (требуются права администратора)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Убрать «{name}»? Это удалит настройки его камеры на этом компьютере и отменит сопряжение на телефоне, если Telescope сможет связаться с ним."
@@ -12484,6 +12488,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Расширяет кадр, чтобы в него попадали и руки."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows запросит права администратора."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Когда микрофон телефона включен, выключается только камера."

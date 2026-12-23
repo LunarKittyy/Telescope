@@ -4861,9 +4861,6 @@ msgstr "拒否（読み取り専用）: {what}"
 msgid "Register it again as “{name}”."
 msgstr "「{name}」として再登録します。"
 
-msgid "Registering (admin access required)..."
-msgstr "登録中（管理者権限が必要）..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "登録に失敗しました（キャンセルまたは拒否された可能性があります）"
 
@@ -7596,6 +7593,10 @@ msgstr "高温とみなす温度です。"
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "2つの映像は互いに半フレーム以内の差で撮影されています。"
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "アップデートに失敗しました。"
 
@@ -8515,6 +8516,9 @@ msgstr "ブラウザーを待機中"
 msgid "Waiting for a phone that can take photos"
 msgstr "写真を撮れるスマートフォンを待っています"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "カメラを待機中"
 
@@ -8720,9 +8724,6 @@ msgstr "該当のストリームから映像が送信されると、{camera}に�
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows Defender ファイアウォールがスマートフォンをブロック"
-
-msgid "Windows asks for admin access."
-msgstr "Windowsが管理者権限を求めます。"
 
 msgid "Windows asks for permission."
 msgstr "Windowsから許可を求められます。"
@@ -11491,6 +11492,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "「{name}」として再登録"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "登録中（管理者権限が必要）..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "「{name}」を削除しますか？このコンピューター上のカメラ設定が削除され、通信可能な場合はスマートフォン側のペアリングも解除されます。"
@@ -12428,6 +12432,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "手も映るように表示範囲を広げます。"
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windowsが管理者権限を求めます。"
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "スマートフォン マイクがオンの場合、カメラのみがオフになります。"

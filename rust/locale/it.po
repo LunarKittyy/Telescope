@@ -4870,9 +4870,6 @@ msgstr "Rifiutato (sola lettura): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Registrala di nuovo come “{name}”."
 
-msgid "Registering (admin access required)..."
-msgstr "Registrazione in corso (richiesto accesso amministratore)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Registrazione non riuscita (annullata o rifiutata?)"
 
@@ -7614,6 +7611,10 @@ msgstr "La temperatura considerata troppo calda."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Le due immagini sono state acquisite a meno di mezzo fotogramma di distanza l'una dall'altra."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "L'aggiornamento non è riuscito."
 
@@ -8533,6 +8534,9 @@ msgstr "In attesa di un browser"
 msgid "Waiting for a phone that can take photos"
 msgstr "In attesa di un telefono che possa scattare foto"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "In attesa della fotocamera"
 
@@ -8738,9 +8742,6 @@ msgstr "Trasmetterà su {camera} non appena lo streaming invierà un'immagine."
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Il Firewall di Windows blocca i telefoni qui"
-
-msgid "Windows asks for admin access."
-msgstr "Windows chiede i permessi di amministratore."
 
 msgid "Windows asks for permission."
 msgstr "Windows richiederà l'autorizzazione."
@@ -11518,6 +11519,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Registrala di nuovo come “{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Registrazione in corso (richiesto accesso amministratore)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Vuoi rimuovere \"{name}\"? Questo elimina le sue impostazioni della fotocamera su questo computer e la dissocia anche dal telefono, se Telescope può raggiungerlo."
@@ -12456,6 +12460,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Allarga l'inquadratura per includere anche le mani."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows chiede i permessi di amministratore."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Con il microfono del telefono attivo, si disattiva solo la fotocamera."
