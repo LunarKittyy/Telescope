@@ -1,0 +1,34 @@
+[package]
+name = "try-compiled"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+popout = []
+window = []
+all = []
+interpreter = ["dep:slint-interpreter"]
+languages = []
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
+slint-interpreter = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "internal"], optional = true }
+serde_json = { version = "1", features = ["preserve_order"] }
+png = "0.18"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+regex = "1"
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+strip = true
+
+# The generated window alone at a level the compiler can afford
+[profile.quick]
+inherits = "release"
+opt-level = 1
+codegen-units = 256

@@ -174,7 +174,7 @@ pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page,
     std::fs::write(&path, serde_json::to_vec_pretty(&setup.config).unwrap_or_default()).map_err(|e| e.to_string())?;
     let services = setup.services.clone();
     let own = setup.plugins;
-    EVERY_OPTIONAL.with(|e| e.set(setup.every_optional));
+    EVERY_OPTIONAL.with(|e| e.set(setup.every_optional && std::env::var_os("SCENES_FEWER").is_none()));
     let w = window::build(ConfigFile::at(path), |bus| {
         if let Some(own) = own {
             return own(bus);
@@ -224,7 +224,14 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     // The controls of a window other than the main one, read before it closes
     let mut elsewhere = None;
     let picture = match &page {
-        Page::Window => grown(&w, width, height, scale).map(Cut::from),
+        Page::Window => {
+            let picture = grown(&w, width, height, scale);
+            if let (Some(p), Some(dir)) = (&picture, std::env::var_os("SLINT_DUMP")) {
+                let state = dump_state(&w, (p.width as f32 / scale, p.height as f32 / scale));
+                std::fs::write(Path::new(&dir).join(format!("{}.json", scene.id)), serde_json::to_vec(&state).unwrap_or_default()).map_err(|e| e.to_string())?;
+            }
+            picture.map(Cut::from)
+        }
         Page::WindowTop => crate::offscreen::draw(w.ui.window(), width, height, scale).map(Cut::from),
         Page::Card { plugin } => {
             if !w.only_card(plugin) {
@@ -541,4 +548,37 @@ pub fn switch_plugin_off(w: &std::rc::Rc<window::Window>, name: &str) {
     if let Some(settings) = crate::settings::current() {
         let _ = settings.ui.invoke("plugin-switched", &[V::String(name.into()), V::Bool(false)]);
     }
+}
+
+/// A value with what JSON can't say: colours, pictures and enums.
+fn dumped(value: &slint_interpreter::Value) -> Value {
+    use slint_interpreter::Value as V;
+    match value {
+        V::Bool(b) => json!(b),
+        V::Number(n) => json!(n),
+        V::String(s) => json!(s.as_str()),
+        V::Model(m) => m.iter().map(|v| dumped(&v)).collect(),
+        V::Struct(s) => Value::Object(s.iter().map(|(k, v)| (k.to_string(), dumped(v))).collect()),
+        V::EnumerationValue(e, v) => json!({"$enum": [e, v]}),
+        V::Brush(b) => {
+            let c = b.color();
+            json!({"$brush": format!("#{:02x}{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue(), c.alpha())})
+        }
+        V::Image(_) => json!({"$image": true}),
+        _ => Value::Null,
+    }
+}
+
+/// Everything that can be set on the window and is off what a new one has, with where its switches and buttons are.
+pub fn dump_state(w: &window::Window, size: (f32, f32)) -> Value {
+    let ui = &w.ui;
+    let fresh = ui.definition().create().expect("another window");
+    let moved = |name: &str, now: Option<Value>, new: Option<Value>| (now != new && now.as_ref().is_some_and(|v| !v.is_null())).then(|| (name.to_string(), now.unwrap()));
+    let properties: serde_json::Map<String, Value> = ui.definition().properties().filter_map(|(n, _)| moved(&n, ui.get_property(&n).ok().map(|v| dumped(&v)), fresh.get_property(&n).ok().map(|v| dumped(&v)))).collect();
+    let globals: serde_json::Map<String, Value> = ui.definition().globals().map(|g| {
+        let all: serde_json::Map<String, Value> = ui.definition().global_properties(&g).into_iter().flatten()
+            .filter_map(|(n, _)| moved(&n, ui.get_global_property(&g, &n).ok().map(|v| dumped(&v)), fresh.get_global_property(&g, &n).ok().map(|v| dumped(&v)))).collect();
+        (g, Value::Object(all))
+    }).collect();
+    json!({"size": [size.0, size.1], "language": telescope_core::i18n::language(), "properties": properties, "globals": globals})
 }

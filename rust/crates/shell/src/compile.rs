@@ -146,8 +146,19 @@ fn build(name: &str, doc: &str, known: Rc<HashMap<PathBuf, String>>, component: 
     }
     // Slint reads whatever an import names when this loader says nothing, so every refusal is an answer (Some(Err))
     let reach = reach(doc);
+    let dump = std::env::var_os("SLINT_DUMP").map(|d| PathBuf::from(d).join(name.trim_end_matches(".slint")));
+    let write = move |path: &Path, text: &str| {
+        let Some(dump) = &dump else { return };
+        let to = dump.join(path.strip_prefix(ROOT).unwrap_or(path.strip_prefix(telescope_ui_kit::library_path()).map(|p| Path::new("ui-kit").join(p)).as_deref().unwrap_or(path)));
+        let _ = std::fs::create_dir_all(to.parent().unwrap());
+        let _ = std::fs::write(to, text);
+    };
+    write(Path::new(name), doc);
     compiler.set_file_loader(move |path: &Path| {
         let found = load(&known, &reach, path, if english { str::to_string } else { translate });
+        if let Some(Ok(text)) = &found {
+            write(&normalise(path), text);
+        }
         Box::pin(async move { found })
     });
     let path = Path::new(ROOT).join(name);

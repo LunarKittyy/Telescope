@@ -1,0 +1,49 @@
+name: Try compiled windows
+
+# Only for the branch this experiment lives on
+on:
+  push:
+    branches: [meow3/try-compiled-window]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-compiled
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: popout, features: popout, windows: popout, profile: quick, dir: quick }
+    defaults:
+      run:
+        working-directory: rust/try-compiled
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang pkg-config libfontconfig1-dev libxkbcommon-dev fonts-inter fonts-noto-core fonts-noto-cjk python3-numpy python3-pil time
+      - name: Build what doesn't change with the window
+        run: cargo build --locked --profile ${{ matrix.profile }} --features interpreter
+      - name: Build the window
+        run: |
+          free -m; nproc
+          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features interpreter,${{ matrix.features }} --timings 2> build.txt || { tail -60 build.txt; exit 1; }
+          grep -E "slint to Rust|Maximum resident|Elapsed" build.txt
+          ls -la target/${{ matrix.dir }}/try-compiled
+      - name: Draw and compare
+        run: /usr/bin/python3 compare.py target/${{ matrix.dir }}/try-compiled out ${{ matrix.windows }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: try-compiled-${{ matrix.name }}
+          path: |
+            rust/try-compiled/out
+            rust/try-compiled/target/cargo-timings/cargo-timing.html
