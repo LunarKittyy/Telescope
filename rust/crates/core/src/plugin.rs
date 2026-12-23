@@ -148,7 +148,7 @@ pub struct PresetOption {
 pub trait Plugin: Send {
     fn info(&self) -> PluginInfo;
 
-    /// Its card as a table of controls. With one, the hooks below that a card needs already do their work: a plugin that writes its own on_event,
+    /// Its card and Settings sections as a table of controls. With one, the hooks below that a card needs already do their work: a plugin that writes its own on_event,
     /// on_ui, run_action or release_action passes the call to the same method of its Controls first.
     fn card_controls_mut(&mut self) -> Option<&mut Controls> {
         None
@@ -184,14 +184,14 @@ pub trait Plugin: Send {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        self.card_controls().map(Controls::card)
+        self.card_controls().and_then(Controls::card)
     }
     fn header_widget(&mut self) -> Option<UiSpec> {
         None
     }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {
-        Vec::new()
+        self.card_controls().map(Controls::settings_sections).unwrap_or_default()
     }
     /// Asked for once at startup; kept up to date with HostUi::update_tray_action.
     fn tray_actions(&mut self) -> Vec<TrayAction> {

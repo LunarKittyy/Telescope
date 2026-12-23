@@ -194,7 +194,7 @@ fn nothing_blurs_with_the_switch_off() {
 
 #[test]
 fn blur_now_can_be_clicked_while_the_switch_is_off() {
-    let card = Rig::new().plugin.controls.markup();
+    let card = Rig::new().plugin.controls.markup(0);
     let button = card.lines().find(|l| l.contains("Button {")).unwrap();
     assert!(button.contains("enabled: active;"), "{button}");
 }
@@ -507,7 +507,7 @@ fn the_automatic_blur_keeps_frames_running_so_nobody_walks_in_unseen() {
 #[test]
 fn reset_puts_the_mode_back_and_keeps_the_switch() {
     let mut rig = Rig::new();
-    let reset_shown = |rig: &Rig| rig.plugin.controls.props()["reset-shown"] == json!(true);
+    let reset_shown = |rig: &Rig| rig.plugin.controls.card().unwrap().ui.props["reset-shown"] == json!(true);
     rig.switch_on();
     rig.set_mode("wait");
     assert!(reset_shown(&rig));

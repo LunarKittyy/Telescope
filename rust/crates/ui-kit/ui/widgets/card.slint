@@ -590,6 +590,8 @@ export component SwitchRow inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> changed;
     in property <string> shortcut;
+    // The id of the setting it is, as on Switch
+    in property <string> setting;
     in-out property <bool> checked;
     // Something is wrong with what this switch needs (a missing library): a round red "!" before the switch, so the switch stays where
     // every other one is. `problem-title` and `problem` are its tooltip's name and body; blank `problem` shows no mark. Not a status dot.
@@ -647,6 +649,7 @@ export component SwitchRow inherits Rectangle {
                     tip: root.tip;
                     tip-detail: root.tip-detail; tip-hint: root.tip-hint;
                     shortcut: root.shortcut;
+                    setting: root.setting;
                     hue: root.hue;
                     enabled: root.enabled;
                     checked: root.checked;

@@ -137,3 +137,30 @@ export component VisionStatus inherits Unfolding {
         }
     }
 }
+
+// A line of status that unfolds in and out with its words (never `if status != ""`), and keeps its last words while it shuts. Put it in an
+// UnfoldGroup after the row it hangs from.
+export component StatusUnfold inherits Unfolding {
+    in property <string> text;
+    in property <string> kind: "status_dim";
+    in property <string> detail;
+    property <string> held-text;
+    property <string> held-kind;
+    property <string> held-detail;
+    function keep() {
+        if (root.text != "") {
+            held-text = root.text;
+            held-kind = root.kind;
+            held-detail = root.detail;
+        }
+    }
+    open: text != "";
+    init => { keep(); }
+    changed text => { keep(); }
+    changed kind => { keep(); }
+    changed detail => { keep(); }
+    RailRow {
+        has-icon: false;
+        StatusLine { text: held-text; kind: held-kind; detail: held-detail; }
+    }
+}

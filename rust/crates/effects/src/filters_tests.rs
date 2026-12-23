@@ -1097,13 +1097,13 @@ fn reset_puts_the_sliders_back_and_keeps_the_switch() {
     let ui = |p: &mut FiltersPlugin, host: &mut FakeHost, cb: &str, args: Vec<Value>| p.on_ui(host, &UiEvent { ui: "card".into(), callback: cb.into(), args });
     ui(&mut p, &mut host, "control", vec![json!("on"), json!(0)]);
     ui(&mut p, &mut host, "control", vec![json!("denoise"), json!(60)]);
-    assert_eq!(p.controls.props()["reset-shown"], json!(true));
+    assert_eq!(p.controls.card().unwrap().ui.props["reset-shown"], json!(true));
     ui(&mut p, &mut host, "reset-clicked", vec![]);
     assert!(!p.is_on(), "the switch stays");
     let mut want = FiltersPlugin::new().get_config();
     want["on"] = json!(false);
     assert_eq!(p.get_config(), want);
-    assert_eq!(p.controls.props()["reset-shown"], json!(false));
+    assert_eq!(p.controls.card().unwrap().ui.props["reset-shown"], json!(false));
     assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
     assert!(host.calls.iter().any(|c| c == "schedule_save"));
 }

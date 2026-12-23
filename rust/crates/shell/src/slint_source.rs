@@ -1,6 +1,7 @@
 //! Reading a plugin's .slint before the window is built from it: its texts in the current language, the properties and
 //! callbacks its exported component declares, and plugin data (JSON) to and from Slint values.
 
+pub use telescope_core::controls::quote;
 use serde_json::{Map, Value as Json};
 use slint::{Model, ModelRc, SharedString, VecModel};
 use i_slint_compiler::langtype::{ConstantExpression, Struct as StructType, Type};
@@ -73,21 +74,6 @@ fn string_literal(s: &str) -> Option<(String, usize)> {
         }
     }
     None
-}
-
-/// Text as a Slint string literal. A `{` stays as it is, since `\{` starts an expression.
-pub fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }
 
 /// Source with comments and string contents blanked (same length), so a scan doesn't trip over braces in them.
