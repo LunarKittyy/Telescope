@@ -300,7 +300,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 ### Settings, keyboard and folding
 
-<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/boundary.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
+<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/boundary.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/system/src/closed_windows_tests.rs rust/crates/setup/** -->
 
 - [ ] The Plugins tab lists Sources first and Streaming and Extras hold what they should. Cards in the main window keep the colours and order of the last release.
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
