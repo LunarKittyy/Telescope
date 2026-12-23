@@ -48,6 +48,15 @@ Compiling is most of a start. `saved.rs` stores up to 8 compiled windows in `win
 
 Reading and writing Slint's compiled document is in `vendor/slint-interpreter/saved.rs`. The steps for a Slint update are in `vendor/slint-interpreter/PATCH.txt`.
 
+## A hidden window
+
+`asleep.rs` runs ten seconds after the window went into the tray. It drops the window's elements, its compiled document and, once nothing streams, the graphics card. `State` holds no Slint types and plugins, streams and sound carry on without the window. A click reads the saved document and rebuilds the window with the same values, scrolling and typed text.
+
+- Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. Don't use `invoke` for work that has to happen in the tray, it does nothing during that time.
+- The document and the elements are allocated in `core::zone`. In the normal heap their memory would stay in the process after the drop, held by small blocks between the freed ones.
+- The main window isn't dropped while a Settings window, pop-out or plugin window is open.
+- For testing, `TELESCOPE_PUT_AWAY` takes a wait in milliseconds, `off` or `keep-card` (everything but the graphics card is dropped). The log has a line for each drop and the time each click took.
+
 ## Drawing scenes
 
 ```bash

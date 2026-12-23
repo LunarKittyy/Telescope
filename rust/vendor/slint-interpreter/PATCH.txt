@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with ten changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with twelve changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -139,3 +139,14 @@ On a Slint update:
 Short of time? Take telescope_shell::saved::use_usual_folder() out of app/src/main.rs and let ComponentDefinition::save return None. Every window is then compiled like before.
 
 Drop it when Slint can save a compiled document itself.
+
+Eleventh change, hibernate.rs and in api.rs (search for "Telescope patch"): a ComponentInstance can let go of its elements while its window is hidden (sleep) and build
+them again (wake). The handle the program holds is a Slot around the instance. Asleep it answers get_property and set_property from what it kept, and wake puts back what was
+set, scrolled to and typed. crates/shell/src/asleep.rs decides when. A callback set from Rust is kept and set again. Anything asked of a sleeping window with invoke is
+logged and gives nothing. It needs Property::telescope_is_free in vendor/i-slint-core.
+
+On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
+version's elements.
+
+Twelfth change, in eval.rs (search for "Telescope patch"): a font file is registered once per thread. All windows share the fonts, and a window built again loaded each file
+once more, 0.8 MB every time.
