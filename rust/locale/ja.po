@@ -868,6 +868,10 @@ msgstr "USB経由で{phone}に接続できません"
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "Wi-Fi経由で{phone}に接続できません"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "キャンセル"
 

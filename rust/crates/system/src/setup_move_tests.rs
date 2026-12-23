@@ -661,6 +661,7 @@ fn the_admin_setup_keeps_the_mode_and_folder_and_restarts_telescope() {
     let args = admin_setup_args(Path::new(r"C:\Program Files\Telescope Desktop"));
     assert!(args.contains("/VERYSILENT") && args.contains("/ALLUSERS") && args.contains("/RELAUNCH=1"));
     assert!(args.ends_with(r#"/DIR="C:\Program Files\Telescope Desktop""#), "{args}");
+    assert!(!args.contains("/SUPPRESSMSGBOXES"), "nothing else is left to say that the update failed: {args}");
 }
 
 /// What update_as_admin did: the program and arguments it started.

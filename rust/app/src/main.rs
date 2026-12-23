@@ -191,6 +191,9 @@ impl Machine {
 /// The phone links, for what quitting leaves to finish once the window is gone.
 static LINK: std::sync::Mutex<Option<Arc<telescope_link::LinkService>>> = std::sync::Mutex::new(None);
 
+/// How long the window gets to quit when the system ends Telescope, which leaves a moment for the adb forwards.
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
+
 /// tray: the window's run, which shows the tray icon.
 fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions, tray: bool) -> Arc<Services> {
     let desktop_version = telescope_system::version::display_version();
@@ -201,7 +204,10 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
     }
     let ending = link.clone();
-    telescope_system::update_guard::before_terminate(move || ending.remove_forwards_now());
+    telescope_system::update_guard::before_terminate(move || {
+        telescope_shell::window::quit_and_wait(QUIT_WAIT);
+        ending.remove_forwards_now();
+    });
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();

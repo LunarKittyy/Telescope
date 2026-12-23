@@ -229,12 +229,12 @@ impl Updates<'_> {
         let partial = dest_dir.join(format!("{}.part", asset.name));
         let failed = || UpdateError(tr("The download failed. Check the internet connection and try again."));
         let fetched = (|| -> Result<u64> {
-            std::fs::create_dir_all(dest_dir).map_err(|_| failed())?;
+            std::fs::create_dir_all(dest_dir).map_err(|e| not_saved(&e))?;
             let mut reply = self.opener.open(&asset.url).map_err(|_| failed())?;
             if reply.status >= 400 {
                 return Err(failed());
             }
-            let mut file = std::fs::File::create(&partial).map_err(|_| failed())?;
+            let mut file = std::fs::File::create(&partial).map_err(|e| not_saved(&e))?;
             let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
             let mut buf = vec![0u8; CHUNK];
             let mut done = 0u64;
@@ -255,7 +255,7 @@ impl Updates<'_> {
                     return err("The download is bigger than it should be.");
                 }
                 digest.update(&buf[..n]);
-                file.write_all(&buf[..n]).map_err(|_| failed())?;
+                file.write_all(&buf[..n]).map_err(|e| not_saved(&e))?;
                 progress(done, asset.size);
             }
             if done < asset.size {
@@ -271,9 +271,9 @@ impl Updates<'_> {
             let _ = std::fs::remove_file(&partial);
             return Err(e);
         }
-        std::fs::rename(&partial, &final_path).map_err(|_| {
+        std::fs::rename(&partial, &final_path).map_err(|e| {
             let _ = std::fs::remove_file(&partial);
-            failed()
+            not_saved(&e)
         })?;
         Ok(final_path)
     }
@@ -457,6 +457,11 @@ pub struct InstallResult {
     pub relaunch: Vec<String>,
     /// Files in use that kept their old version.
     pub skipped: Vec<String>,
+}
+
+/// The download arrived but this computer couldn't keep it (a full disk, no rights to the temp folder), with the system's reason.
+pub(crate) fn not_saved(e: &io::Error) -> UpdateError {
+    UpdateError(tr("Can't save to the temp folder: {error}").field("error", strerror(e)))
 }
 
 /// io::Error's text without Rust's "(os error N)", like Python's strerror.
@@ -967,6 +972,19 @@ mod tests {
             assert!(e.0.contains(message), "{e}");
             assert!(listing(&dir).is_empty());
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_is_named_and_not_blamed_on_the_internet() {
+        let dir = tmp("full");
+        let asset = asset_for(b"abc", None);
+        // Every write to /dev/full fails the way one to a full disk does
+        std::os::unix::fs::symlink("/dev/full", dir.join(format!("{}.part", asset.name))).unwrap();
+        let fake = Fake::new(&[(&asset.url, 200, b"abc")]);
+        let e = updates(&fake, &dir).download(&asset, &dir, &mut |_, _| {}, &|| false).unwrap_err();
+        assert!(e.0.contains("No space left on device") && !e.0.contains("internet"), "{e}");
+        assert!(listing(&dir).is_empty());
     }
 
     #[test]
