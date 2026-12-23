@@ -107,6 +107,8 @@ Only the stream the panels show gets new steps. Background hands out a step even
 
 Several cameras in one picture answers `composes` for the stream it draws in and describes the picture as plain data (`core::compose`). `media` draws it from the pictures the streams already have on the card, with the same whole number sums as the processor's `compositor.rs`. `app/tests/layouts_on_card.rs` compares the two byte by byte. The processor still draws what the card can't: cut-outs, the Iris and Dissolve transitions, Windows for now, and everything once a card fails.
 
+Hiding something in one stream has to show in every layout it is part of. While the hidden picture is being made, the stream hands out a dark one (`FrameSlot::withhold`) and a layout waits a moment for the real one. Each layout also carries how many times something had begun hiding when it was made (`Frame::set_layout_at`) and one from before the last time isn't sent to a camera. `app/tests/layouts_hide.rs` checks it with two running streams.
+
 A step that only passes the finished picture on, like Spout send, takes it in `CpuStep::finished` and reads its pixels on a thread of its own once a program wants them. All readers of one picture share one readback.
 
 ## Pausing while the camera isn't watched
