@@ -50,6 +50,14 @@ Set **White balance**{{ <button_icon name="thermometer" /> }} on the **Camera** 
 {{ <picture src="steps/white-balance-auto.webp" alt="The Camera card with Auto outlined in the White balance row" /> }}
 {% </pictures> %}
 
+{% <upcoming version="5.5.0"> %}
+If only one app shows them wrong:
+
+- **OBS on Windows:** open the camera's properties in OBS and set **Color Space** to **Default**.
+- **OBS on Linux:** close other apps that read the camera. With a browser open too, the colours are right in the browser and a little off in OBS.
+- **Firefox on Windows:** its greens come out a little too bright. Chrome and Edge show them right.
+{% </upcoming> %}
+
 ## A webcam or capture card shows black {#capture}
 
 Set the camera's HDMI output to a resolution the capture card accepts and pick the same one on the **Webcam** card. [Capture cards](@/guides/webcam-capture-card-dslr.md#capture-card) has the camera's other settings.

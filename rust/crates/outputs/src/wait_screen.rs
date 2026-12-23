@@ -234,9 +234,10 @@ const NAME_ROOM: f32 = 1000.0;
 
 /// (Y, interleaved UV) as the camera's frames are converted.
 fn nv12(rgb: &[u8], width: u32, height: u32) -> (Vec<u8>, Vec<u8>) {
-    let frame = rgb_to_i420(rgb, width, height, 3, false);
+    let mut planes = Vec::new();
+    crate::bt709::planes_into(&rgb_to_i420(rgb, width, height, 3, false), &mut planes);
     let mut out = vec![0; (width * height * 3 / 2) as usize];
-    crate::convert::write_nv12(&frame, &mut out);
+    crate::convert::write_nv12(&Frame::new(width, height, PixelFormat::I420, planes), &mut out);
     let uv = out.split_off((width * height) as usize);
     (out, uv)
 }

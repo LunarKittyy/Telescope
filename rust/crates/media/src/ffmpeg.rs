@@ -847,11 +847,23 @@ impl Codec {
         }
     }
 
+    /// A stream that doesn't say its matrix is read as BT.709 from HD up, as every player reads it, and as BT.601 below.
+    unsafe fn guess_matrix(&mut self) {
+        // SAFETY: self.frame is this decoder's own frame, holding the picture it just made; the matrix is read and written as a plain integer
+        unsafe {
+            let matrix = ptr::addr_of_mut!((*self.frame).colorspace).cast::<i32>();
+            if !self.jpeg && matrix.read() == ff::AVColorSpace::AVCOL_SPC_UNSPECIFIED as i32 && ((*self.frame).width >= 1280 || (*self.frame).height > 576) {
+                matrix.write(ff::AVColorSpace::AVCOL_SPC_BT709 as i32);
+            }
+        }
+    }
+
     /// The decoded picture as one packed I420 frame (NV12 from the card is split into U and V), and the pts its packet had.
     ///
     /// # Safety
     /// self.frame holds a decoded picture.
     unsafe fn take_picture(&mut self) -> Result<(Frame, Option<i64>), Fault> {
+        self.guess_matrix();
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
         let pts = Some((*self.frame).pts).filter(|&p| p != ff::AV_NOPTS_VALUE);
         #[cfg(surfaces)]
@@ -1357,7 +1369,11 @@ mod colour_tests {
     }
 
     fn h264(yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
-        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, 64, 48, matrix, range)?;
+        h264_at((64, 48), yuv, matrix, range)
+    }
+
+    fn h264_at((w, h): (u32, u32), yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
+        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, w, h, matrix, range)?;
         let mut codec = Codec::h264(None).unwrap();
         let mut out = None;
         for p in &packets {
@@ -1390,6 +1406,14 @@ mod colour_tests {
         // Y 81, U 90, V 240 is BGR [0, 23, 255] in BT.709, where BT.601 would give [0, 0, 253]
         let Some(f) = h264((81, 90, 240), "bt709", "tv") else { return };
         near(level(&f), (93, 84, 231));
+    }
+
+    #[test]
+    fn a_stream_that_names_no_matrix_is_bt709_from_hd_up() {
+        let Some(hd) = h264_at((1280, 720), (81, 90, 240), "unspecified", "tv") else { return };
+        near(level(&hd), (93, 84, 231));
+        near(level(&h264((81, 90, 240), "unspecified", "tv").unwrap()), (81, 90, 240));
+        near(level(&h264_at((1280, 720), (81, 90, 240), "smpte170m", "tv").unwrap()), (81, 90, 240));
     }
 
     #[test]
