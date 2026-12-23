@@ -746,21 +746,22 @@ pub(crate) mod tests {
         // A phone that can't be reached: the open only gives up at its timeout, then hands back a connection
         let (opening, feed) = (Arc::new(AtomicBool::new(false)), Silent::default());
         let (o2, f2) = (opening.clone(), feed.clone());
+        let (give_up, timeout) = std::sync::mpsc::channel::<()>();
+        let timeout = Mutex::new(timeout);
         let sink = Sink::default();
         let (mut w, _) = worker("https://phone/v1/audio", Arc::new(move |_| {
             o2.store(true, Ordering::SeqCst);
-            std::thread::sleep(Duration::from_secs(2));
+            let _ = timeout.lock().unwrap().recv(); // until `give_up` goes
             Ok(Box::new(f2.clone()) as Box<dyn AudioFeed>)
         }), sink_opener(&sink));
         w.start();
         // The write thread starts on its own schedule: the mic is only held once it has opened it
         assert!(until(|| opening.load(Ordering::SeqCst) && sink.opened.load(Ordering::SeqCst), 3.0));
-        let started = Instant::now();
-        w.stop();
-        assert!(started.elapsed() < Duration::from_millis(500), "stop waited {:?} for the open", started.elapsed());
+        w.stop(); // never returns if it waits for the open
         assert!(sink.closed.load(Ordering::SeqCst), "the virtual mic is let go of at once");
         // The connection the open gives back later is let go of without being read
-        std::thread::sleep(Duration::from_millis(2200));
+        drop((give_up, w));
+        assert!(until(|| Arc::strong_count(&feed.reading) == 1, 20.0));
         assert!(!feed.reading.load(Ordering::SeqCst));
     }
 

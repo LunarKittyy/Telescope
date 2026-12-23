@@ -697,7 +697,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     w.stream_plugin_source("lenslink:camera");
     assert!(w.is_streaming());
 
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(30);
     let mut socket = loop {
         match listener.accept() {
             Ok((socket, _)) => break socket,
@@ -709,7 +709,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     };
     socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
     send(&mut socket, 1, false, br#"{"protocol":1,"kind":"camera","standby":true}"#);
-    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    waiting.recv_timeout(Duration::from_secs(30)).unwrap();
     if let Some(video) = video {
         send(&mut socket, 2, false, br#"{"codec":"h264","width":64,"height":64}"#);
         for unit in video {

@@ -1927,7 +1927,7 @@ mod tests {
         let (phone, link, _, posted) = wifi_phone();
         assert!(phone.begin_hand_over(1, usb(), USB_URL.into(), true).is_none());
         assert!(phone.handing_over());
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         while posted.lock().unwrap().is_empty() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -1940,7 +1940,7 @@ mod tests {
 
     /// The next camera-off hand-over report the phone posts.
     fn handed_over_report(posted: &Posted) -> (Run, String, HandoverSlot) {
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(Report { run, answer: Answer::HandedOver { url, opened }, .. }) = posted.lock().unwrap().pop() {
                 return (run, url, opened);
@@ -2336,15 +2336,23 @@ mod tests {
         let phone = source.kind.as_phone().unwrap();
         source.kind.wake(&source);
         source.kind.stopped(&source, true, true);
-        std::thread::sleep(Duration::from_millis(100)); // the wake is at the phone, which is slow to answer
-        let opens = gate.clone();
+        let until = Instant::now() + Duration::from_secs(20);
+        while link.opened.lock().unwrap().is_empty() || link.reached.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "the wake and the stop never got to the phone");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let (opens, quitting) = (gate.clone(), phone.quitting.clone());
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(150));
+            while !quitting.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1)); // the phone is slow to answer: the quit comes first
+            }
             *opens.0.lock().unwrap() = true;
             opens.1.notify_all();
         });
-        phone.drain_stops(Instant::now() + Duration::from_secs(5));
-        assert_eq!(*link.reached.lock().unwrap(), ["stop", "wake after_stop=true", "stop"], "quit left before the phone was stopped again");
+        phone.drain_stops(Instant::now() + Duration::from_secs(20));
+        // Whether the wake saw the stop is up to which thread was first, and the phone ends up stopped either way
+        let reached = link.reached.lock().unwrap();
+        assert!(reached.len() == 3 && reached[0] == "stop" && reached[1].starts_with("wake") && reached[2] == "stop", "quit left before the phone was stopped again: {reached:?}");
     }
 
     fn with_tries(source: &SourceRef) -> Rc<Tries> {

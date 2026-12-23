@@ -6496,11 +6496,17 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().len() > 3);
         cams.reads.lock().unwrap().clone().unwrap()(false);
         std::thread::sleep(Duration::from_millis(2600));
-        wait_for(|| cams.sent_at.lock().unwrap().last().is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(100)));
-        let asked = Instant::now();
+        // Right after a picture, so the next one isn't due for UNREAD_EVERY
+        let sent = cams.sent_at.lock().unwrap().len();
+        wait_for(|| cams.sent_at.lock().unwrap().len() > sent);
         w.set_steps(privacy_step());
-        wait_for(|| cams.sent_at.lock().unwrap().iter().any(|(y, _)| *y == 7));
-        assert!(asked.elapsed() < Duration::from_millis(500), "the hidden picture took {:?}", asked.elapsed());
+        let hidden = || cams.sent_at.lock().unwrap().iter().position(|(y, _)| *y == 7);
+        wait_for(|| hidden().is_some());
+        let at = hidden().unwrap();
+        let sent = cams.sent_at.lock().unwrap();
+        let gap = sent[at].1 - sent[at - 1].1;
+        assert!(gap < UNREAD_EVERY, "the hidden picture only came when the next one was due, after {gap:?}");
+        drop(sent);
         w.stop();
     }
 
