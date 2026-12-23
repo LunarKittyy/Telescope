@@ -20,6 +20,8 @@ pub const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 pub const HOOK_LIMIT: Duration = Duration::from_secs(3);
 /// The same for running main.lua the first time.
 pub const LOAD_LIMIT: Duration = Duration::from_secs(5);
+/// The clock is looked at after this many Lua steps: one step can copy a text of tens of megabytes, which takes milliseconds.
+const LOOK_EVERY: u32 = 500;
 
 /// The globals a plugin's Lua code gets beyond Lua's own table, string, math, utf8 and coroutine libraries. Frozen in tests/plugin_api.txt.
 pub const GLOBALS: &[&str] = &["host", "tr", "trn", "N_", "files.read", "log.debug", "log.info", "log.warn", "log.error", "print", "json.encode",
@@ -345,7 +347,7 @@ impl LuaGuest {
         lua.set_memory_limit(MEMORY_LIMIT)?;
         let deadline = Arc::clone(deadline);
         // A global hook, so coroutines the plugin creates are held to the deadline too (a hook on this thread alone isn't inherited)
-        lua.set_global_hook(HookTriggers::new().every_nth_instruction(10_000), move |_, _| time_is_up(&deadline).map(|()| VmState::Continue))?;
+        lua.set_global_hook(HookTriggers::new().every_nth_instruction(LOOK_EVERY), move |_, _| time_is_up(&deadline).map(|()| VmState::Continue))?;
         Ok(())
     }
 

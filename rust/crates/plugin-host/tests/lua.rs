@@ -1058,6 +1058,12 @@ fn stopped_soon(name: &str, body: &str) -> Result<Value, String> {
 }
 
 #[test]
+fn copying_big_texts_is_held_to_the_time_limit() {
+    let err = stopped_soon("copies", "local big = string.rep('x', 20000000) while true do local s = big .. 'y' end").unwrap_err();
+    assert!(err.contains("took too long"), "{err}");
+}
+
+#[test]
 fn a_coroutine_is_held_to_the_time_limit() {
     for (name, body) in [
         ("co_resume", "coroutine.resume(coroutine.create(function() while true do end end))"),
