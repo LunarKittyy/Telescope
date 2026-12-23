@@ -2,4 +2,4 @@ accesskit_unix 0.22.1 from crates.io with one change (search for "Telescope patc
 
 Why: a closed window left every node it had registered on the bus, about 170 objects and 0.2 MB for Telescope's main window. On Wayland a window is closed each time it's hidden. 0.24.2 does the same.
 
-The test is crates/system/src/closed_windows_test.rs. For an update, copy the new version here and make the same change again. Drop the folder and its line under [patch.crates-io] in rust/Cargo.toml when upstream unregisters the nodes of a dropped adapter and the test passes without it.
+The test is crates/system/src/closed_windows_tests.rs. For an update, copy the new version here and make the same change again. Drop the folder and its line under [patch.crates-io] in rust/Cargo.toml when upstream unregisters the nodes of a dropped adapter and the test passes without it.

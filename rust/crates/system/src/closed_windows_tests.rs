@@ -93,7 +93,7 @@ fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
         };
         // accesskit reads the bus from the environment, which the other tests of this process share
         let done = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "closed_windows_test::a_closed_window_leaves_nothing_for_screen_readers_behind", "--nocapture"])
+            .args(["--exact", "closed_windows_tests::a_closed_window_leaves_nothing_for_screen_readers_behind", "--nocapture"])
             .envs([(HERE, "1"), ("DBUS_SESSION_BUS_ADDRESS", &bus.1), ("AT_SPI_BUS_ADDRESS", &bus.1)]).output().unwrap();
         assert!(done.status.success(), "{}{}", String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
         return;
