@@ -1852,7 +1852,7 @@ impl WindowInner {
         let post_render = |renderer: &mut dyn crate::item_rendering::ItemRenderer| {
             self.render_drag_image_overlay(renderer);
         };
-        Some(self.pinned_fields.as_ref().project_ref().redraw_tracker.evaluate_as_dependency_root(
+        let drawn = self.pinned_fields.as_ref().project_ref().redraw_tracker.evaluate_as_dependency_root(
             || {
                 if !self
                     .active_popups
@@ -1877,7 +1877,11 @@ impl WindowInner {
                     render_components(&item_trees, &post_render)
                 }
             },
-        ))
+        );
+        // Telescope patch: animations begun since the last picture count from here (see PATCH.txt)
+        let now = crate::animations::Instant::now(self.context());
+        crate::animations::CURRENT_ANIMATION_DRIVER.with(|driver| driver.picture_drawn(now));
+        Some(drawn)
     }
 
     /// Draws the source `DragArea`'s `drag-image` under the cursor when a drag is in flight.

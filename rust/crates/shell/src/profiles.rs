@@ -3,6 +3,7 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
+use crate::plugins::presets;
 use telescope_core::config::CONFIG_VERSION;
 use telescope_core::source::is_phone_id;
 
@@ -38,6 +39,29 @@ pub fn device_plugin_configs(cfg: &Value, id: Option<&str>) -> Map<String, Value
 
 pub fn has_device_settings(cfg: &Value, id: &str) -> bool {
     !device_plugin_configs(cfg, Some(id)).is_empty()
+}
+
+/// Every text or key in the settings that starts with prefix, once each: the ids of one kind of source, wherever they are used. A
+/// remembered virtual camera doesn't count, since every source that ever streamed has one.
+pub fn source_ids(cfg: &Value, prefix: &str) -> Vec<String> {
+    fn look(value: &Value, prefix: &str, found: &mut BTreeSet<String>) {
+        match value {
+            Value::String(text) if text.starts_with(prefix) => drop(found.insert(text.clone())),
+            Value::Array(items) => items.iter().for_each(|v| look(v, prefix, found)),
+            Value::Object(map) => map.iter().for_each(|(key, v)| {
+                if key.starts_with(prefix) {
+                    found.insert(key.clone());
+                }
+                look(v, prefix, found);
+            }),
+            _ => {}
+        }
+    }
+    let mut found = BTreeSet::new();
+    for (_, section) in cfg.as_object().into_iter().flatten().filter(|(key, _)| *key != "output_slots") {
+        look(section, prefix, &mut found);
+    }
+    found.into_iter().collect()
 }
 
 fn escape(key: &str) -> String {
@@ -210,11 +234,26 @@ pub fn copy_device(cfg: &mut Value, old: &str, new: &str) {
     if cfg.get("selected_device").and_then(Value::as_str) == Some(old) {
         cfg["selected_device"] = json!(new);
     }
+    // The other phones' presets can have it in a picture too, and the Presets plugin only holds the shown phone's
+    for device in cfg.get_mut("devices").and_then(Value::as_object_mut).into_iter().flat_map(|d| d.values_mut()) {
+        if let Some(saved) = device.pointer_mut(&format!("/plugin_configs/{}", presets::NAME)) {
+            presets::follow_source(saved, old, new);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_is_found_wherever_the_settings_name_it() {
+        let cfg = json!({
+            "devices": {"browser:own": {}, "phone": {}}, "output_slots": {"browser:named": 1, "browser:once": 2},
+            "plugin_configs": {"composite": {"layouts": [{"tiles": [{"source_id": "browser:tile", "name": "browser"}]}]}, "connection": {"source_names": {"browser:named": "Tablet"}}},
+        });
+        assert_eq!(source_ids(&cfg, "browser:"), ["browser:named", "browser:own", "browser:tile"]);
+    }
 
     #[test]
     fn settings_once_kept_for_the_whole_app_go_to_every_phone() {
@@ -278,6 +317,15 @@ mod tests {
         assert_eq!(cfg["selected_device"], "new");
         forget_device(&mut cfg, "old");
         assert_eq!(cfg["output_slots"], json!({"new": 2}));
+    }
+
+    #[test]
+    fn another_phones_presets_keep_a_phone_that_is_back_with_a_new_id() {
+        let saved = |id: &str| json!({"presets": {"presets": [{"name": "Desk", "composite": {"layout": {"tiles": [{"source_id": id}, {"source_id": "other"}]}}}]}});
+        let mut cfg = json!({"devices": {"old": {"plugin_configs": saved("old")}, "other": {"plugin_configs": saved("old")}, "odd": 3}});
+        copy_device(&mut cfg, "old", "new");
+        assert_eq!(cfg["devices"]["other"]["plugin_configs"], saved("new"));
+        assert_eq!(cfg["devices"]["new"]["plugin_configs"], saved("new"));
     }
 
     #[test]

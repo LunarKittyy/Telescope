@@ -107,10 +107,11 @@ pub struct PhotosPlugin {
     camera_picks: [Option<String>; 2],
     /// The stream the card last showed, which the picks above were made on.
     source: Option<String>,
-    busy: bool,
     last_saved: Vec<String>,
     /// The photos being taken (one per phone, each with its own end) and the folder dialog being shown.
     taking: Vec<RequestId>,
+    /// The photo whose picture of the press is saved already, which its progress leaves on the card.
+    at_once: Option<RequestId>,
     asked: Option<RequestId>,
     /// The brackets being taken that are to be merged: the request, what to save, the JPEG quality and what kind of merge.
     merges: Vec<(RequestId, String, u8, crate::bracket_merge::Kind, usize, crate::bracket_merge::Reservation)>,
@@ -145,9 +146,9 @@ impl PhotosPlugin {
             caps_raw: None,
             camera_picks: [None, None],
             source: None,
-            busy: false,
             last_saved: Vec::new(),
             taking: Vec::new(),
+            at_once: None,
             asked: None,
             merges: Vec::new(),
             latest_take: None,
@@ -406,20 +407,18 @@ impl PhotosPlugin {
         self.tile_list().iter().map(|t| json!({"key": t.key, "options": t.options})).collect()
     }
 
+    /// Why there's no taking a photo, as the button's tooltip says it. None once the phone can.
+    fn take_why(&self, host: &dyn Host) -> Option<String> {
+        self.caps.is_none().then(|| if host.is_streaming() { tr("This phone can't take photos from Telescope yet. Update the app on the phone.") } else { tr("Start streaming to take photos.") })
+    }
+
     /// The Take photo button, the note under it and Open folder (_refresh).
     fn state_props(&self, host: &dyn Host) -> Value {
         // Not streaming yet is no news: the button is just off, and its tip says why
-        let waiting = self.caps.is_none() && !host.is_streaming();
-        let tip = if waiting {
-            tr("Start streaming to take photos.")
-        } else if self.caps.is_none() {
-            tr("This phone can't take photos from Telescope yet. Update the app on the phone.")
-        } else {
-            tr(TAKE_TIP)
-        };
+        let tip = self.take_why(host).unwrap_or_else(|| tr(TAKE_TIP));
         json!({
             "active": self.paired.on(), "shown": self.card_shown(),
-            "take-enabled": self.caps.is_some() && !self.busy, "take-tip": tip, "open-enabled": !self.last_saved.is_empty(),
+            "take-enabled": self.caps.is_some(), "take-tip": tip, "open-enabled": !self.last_saved.is_empty(),
             "focus-live": focus_now(host).is_some(), "focus-live-pos": Self::live_pos(&self.effective_caps(), focus_now(host)).unwrap_or(0.0),
             "shot-focus-marks": shot_focus_marks(self.caps.as_ref(), focus_now(host)),
         })
@@ -458,7 +457,7 @@ impl PhotosPlugin {
         host.set_ui_props("card", &props);
     }
 
-    /// Brings the card up to date with the shown stream's lens and whether a photo is being taken.
+    /// Brings the card up to date with the shown stream's lens.
     fn refresh(&mut self, host: &mut dyn Host) {
         // What was picked for the next photo is the camera's it was picked on: another camera starts clean, whatever its lists say
         let mut other_camera = false;
@@ -480,7 +479,6 @@ impl PhotosPlugin {
             self.settle_camera_picks();
             self.show_choices(host);
         }
-        self.busy = host.still_busy(None);
         host.set_ui_props("card", &self.state_props(host));
     }
 
@@ -705,9 +703,6 @@ impl PhotosPlugin {
 
     fn take(&mut self, host: &mut dyn Host) {
         let Some(raw) = host.still_caps(None) else { return };
-        if host.still_busy(None) {
-            return;
-        }
         let caps: StillCaps = serde_json::from_value(raw).unwrap_or_default();
         let mut options = build_options(&caps, &self.choices, Self::rotation(host));
         if !caps.camera {
@@ -730,6 +725,7 @@ impl PhotosPlugin {
         } else {
             None
         };
+        options["at_once"] = json!(true);
         match host.take_still(&options, &self.folder, None) {
             Some(id) => {
                 if let Some((mode, reservation)) = merge {
@@ -762,6 +758,15 @@ impl PhotosPlugin {
         self.show_status(host, text, "status_dim");
     }
 
+    /// The picture of the press is in the folder already, with the full photo on its way.
+    fn saved_at_once(&mut self, host: &mut dyn Host, request: RequestId, data: &Value) {
+        let Some(path) = data.get("file").and_then(Value::as_str) else { return };
+        self.at_once = Some(request);
+        self.last_saved = vec![path.into()];
+        self.show_status(host, tr("Saved. The full photo is on its way…"), "status_ok");
+        self.refresh(host);
+    }
+
     fn done(&mut self, host: &mut dyn Host, result: &Value) {
         let files: Vec<String> = result.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();
         self.last_saved = files.clone();
@@ -780,6 +785,9 @@ impl PhotosPlugin {
             }
         } else {
             let error = result.get("error").and_then(Value::as_str).filter(|e| !e.is_empty()).map_or_else(|| self.camera_words(CAMERA_FAILED, "The phone couldn't take the photo."), String::from);
+            // The line is cut at the card's edge, and what there is matters more than why
+            let only_the_video = result.get("at_once") == Some(&json!(true)) && result.get("kept").is_none_or(Value::is_null);
+            let error = if only_the_video { tr("Only the video's picture was saved. {error}").field("error", error) } else { error };
             self.show_status(host, error, "status_err");
         }
         self.refresh(host);
@@ -884,9 +892,20 @@ impl Plugin for PhotosPlugin {
             }
             // A photo that came after its request had ended (a very long exposure): the camera saved it and says so
             Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") => self.late(host, data),
-            Event::RequestProgress { request, data } if self.taking.contains(request) => self.progress(host, data),
+            Event::RequestProgress { request, data } if self.taking.contains(request) => {
+                let int = |key: &str| data.get(key).and_then(Value::as_i64).unwrap_or(0);
+                if data.get("state").and_then(Value::as_str) == Some("at_once") {
+                    self.saved_at_once(host, *request, data);
+                } else if self.at_once.is_none() || int("shots") > 1 {
+                    // A newer press's picture stays on the card while an older photo comes over
+                    self.progress(host, data);
+                }
+            }
             Event::RequestDone { request, data, .. } if self.taking.contains(request) => {
                 self.taking.retain(|r| r != request);
+                if self.at_once == Some(*request) {
+                    self.at_once = None;
+                }
                 self.done(host, data);
                 if let Some(at) = self.merges.iter().position(|(r, ..)| r == request) {
                     let (_, mode, quality, kind, expected, reservation) = self.merges.remove(at);
@@ -1013,6 +1032,10 @@ impl Plugin for PhotosPlugin {
         vec![take, mode, timer]
     }
 
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        self.take_why(host).filter(|_| id == "photos.take")
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // The card is out of use until a phone is paired, or a camera of its own is the source
@@ -1021,9 +1044,7 @@ impl Plugin for PhotosPlugin {
         }
         match id {
             "photos.take" => {
-                if self.caps.is_none() || self.busy {
-                    return None;
-                }
+                self.caps.as_ref()?;
                 self.take(host);
                 Some(tr("Take photo"))
             }

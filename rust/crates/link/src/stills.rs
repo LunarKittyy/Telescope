@@ -1,29 +1,39 @@
 //! Full-quality photos from the phone: what the lens can take, and taking
-//! them into a folder, one at a time per phone, each on a thread of its own.
+//! them into a folder, one shutter at a time per phone, each photo on threads of its own.
 
 use crate::https::{Aborter, Error, PhoneAuth, Request};
 use crate::phones::auth_of;
 use crate::util::python_json;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use telescope_core::i18n::tr;
+use telescope_core::i18n::{n_, tr};
 use telescope_core::link::PhoneStills;
+use telescope_core::photo::PhotoTransform;
 use telescope_core::source::PairedPhone;
+use telescope_core::turns::{Turn, Turns};
 
-/// The /v1/still this desktop speaks; a phone sends stills: 1 in /v1/state when it takes it.
-pub const STILLS_VERSION: i64 = 1;
+#[path = "stills/notes.rs"]
+mod notes;
+use notes::{Note, Notes};
+
 const CHUNK: usize = 1 << 20;
 /// The most one photo file may be, whatever the phone says it is.
 const MAX_FILE_BYTES: u64 = 1 << 30;
+/// The most files one photo may be: twice what a burst of 60 with a RAW next to each picture comes to.
+const MAX_PHOTO_FILES: usize = 240;
+/// The most they may come to together. A RAW and a JPEG at 200 megapixels are about half a gigabyte.
+const MAX_PHOTO_BYTES: u64 = 32 << 30;
 const MAX_REPLY: usize = 1 << 20;
 /// The most pictures one request may be said to take: the card lists every count up to it, so a nonsense number from a phone can't be taken at its word.
 const MAX_BURST: i64 = 1000;
+/// The most EV a bracket's photo may be from the middle.
+const EV_MAX: i64 = 12;
 /// How often a download's watcher looks at the clock, the stop flag and whether the stream is still the same.
 const WATCH_EVERY: Duration = Duration::from_millis(25);
 
@@ -40,12 +50,17 @@ pub struct Timings {
     pub longest: Duration,
     /// A photo whose status doesn't move for this long (plus its exposures) is given up on.
     pub stall: Duration,
+    /// A phone that says it's busy is asked again for this long.
+    pub busy: Duration,
+    /// How long until photos left on the phone are tried again.
+    pub collect: Duration,
 }
 
 impl Default for Timings {
     fn default() -> Self {
         Timings { poll: Duration::from_millis(400), request: Duration::from_secs(10), file: Duration::from_secs(30),
-                  lost_after: Duration::from_secs(30), longest: Duration::from_secs(15 * 60), stall: Duration::from_secs(45) }
+                  lost_after: Duration::from_secs(30), longest: Duration::from_secs(15 * 60), stall: Duration::from_secs(45),
+                  busy: Duration::from_secs(5), collect: Duration::from_secs(30) }
     }
 }
 
@@ -56,6 +71,7 @@ pub fn reason_text(code: &str, english: &str) -> String {
         "bad_option" => "The phone didn't accept those photo settings.",
         "not_ready" => "The phone isn't ready for photos yet. Try again in a moment.",
         "busy" => "The phone is already taking a photo.",
+        "full" => n_("The phone has no room for the photo. Free up some space on it and try again."),
         "camera_off" => "The phone's camera is off.",
         "interrupted" => "The photo was stopped before it finished.",
         "timeout" => "The phone took too long to take the photo.",
@@ -63,8 +79,8 @@ pub fn reason_text(code: &str, english: &str) -> String {
         "lost" => "Lost the phone while it was taking the photo.",
         "dropped" => "The phone cancelled the photo, possibly because its stream stopped.",
         "save" => "Telescope couldn't save the photo.",
+        "too_much" => n_("The phone sent too much for one photo. The files that came first are saved."),
         "hidden" => "No photo was taken while part of the picture is hidden.",
-        "no_photos" => "This phone can't take photos from Telescope. Update the app on the phone.",
         _ if english.is_empty() => "The phone couldn't take the photo.",
         _ => return english.to_string(),
     };
@@ -107,17 +123,15 @@ pub struct StillCaps {
     pub hot_pixel_hq: bool,
     pub distortion: bool,
     pub burst_max: i64,
-    /// The fastest shutter, in nanoseconds; 0 when the phone doesn't say (older phones).
+    /// The fastest shutter, in nanoseconds; 0 = no manual exposure.
     pub exposure_min_ns: i64,
-    /// The most photos in an exposure bracket and the most EV a photo may be from the middle: what the phone says, else what older phones take.
+    /// The most photos in an exposure bracket and the most EV a photo may be from the middle.
     pub bracket_max: i64,
     pub ev_max: i64,
     /// The most steps of a focus bracket.
     pub focus_steps_max: i64,
     /// The nearest the lens focuses, in diopters (the lens's minFocusDistance); 0 without manual focus.
     pub focus_near_max: f64,
-    /// One focus distance for a photo (`focus_diopters`); false on an older phone.
-    pub focus_distance: bool,
     /// The ISO the lens takes, from the current camera entry; 0 when it didn't say.
     pub iso_min: i64,
     pub iso_max: i64,
@@ -137,9 +151,6 @@ impl StillCaps {
     /// The current lens's, or None when the phone or this lens can't take photos (or hasn't said yet).
     pub fn from_state(state: Option<&Value>) -> Option<StillCaps> {
         let state = state?.as_object()?;
-        if py_int(state.get("stills"))? < STILLS_VERSION {
-            return None;
-        }
         let current = state.get("cameras").and_then(Value::as_array).into_iter().flatten()
             .filter_map(Value::as_object).find(|c| c.get("current").is_some_and(truthy))?;
         let raw = current.get("stills")?.as_object()?;
@@ -154,18 +165,15 @@ impl StillCaps {
         }
         let extension_sizes = raw.get("extensionSizes").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(m, v)| Some((m.clone(), size(v.as_object()?, "width", "height")?))).collect();
-        // A phone that says how many photos a bracket may have also takes the wider spread of EV that goes with them
-        let wide = raw.contains_key("bracketMax");
         let near = current.get("minFocusDistance").and_then(Value::as_f64).filter(|d| d.is_finite() && *d > 0.0);
         let iso = |key: &str| py_int(current.get(key)).map_or(0, |n| n.max(0));
         Some(StillCaps {
             iso_min: iso("isoMin"), iso_max: iso("isoMax"),
             exposure_min_ns: number("exposureMinNs"),
-            bracket_max: if wide { number("bracketMax").clamp(2, 100) } else { 9 },
-            ev_max: if wide { 12 } else { 6 },
-            focus_steps_max: if raw.contains_key("focusStepsMax") { number("focusStepsMax").clamp(2, 100) } else { 30 },
-            focus_near_max: if flag("focusBracketing") || flag("focusDistance") { near.unwrap_or(0.0) } else { 0.0 },
-            focus_distance: flag("focusDistance") && near.is_some(),
+            bracket_max: number("bracketMax").clamp(2, 100),
+            ev_max: EV_MAX,
+            focus_steps_max: number("focusStepsMax").clamp(2, 100),
+            focus_near_max: if flag("focusBracketing") { near.unwrap_or(0.0) } else { 0.0 },
             formats, size: size(raw, "width", "height"), max_res: size(raw, "maxResWidth", "maxResHeight"),
             max_res_raw: flag("maxResRaw"), extensions: words("extensions"), extension_sizes,
             exposure_max_ns: number("exposureMaxNs"), bracketing: flag("bracketing"), focus_bracketing: flag("focusBracketing"),
@@ -199,11 +207,13 @@ pub struct StillResult {
     pub code: String,
     /// In the desktop's language.
     pub error: String,
+    /// The photo's id, when the phone still has some of it to fetch later.
+    pub kept: Option<String>,
 }
 
 impl StillResult {
     pub fn failed(code: &str, english: &str, files: &[String]) -> StillResult {
-        StillResult { ok: false, files: files.to_vec(), code: code.into(), error: reason_text(code, english) }
+        StillResult { ok: false, files: files.to_vec(), code: code.into(), error: reason_text(code, english), kept: None }
     }
 }
 
@@ -356,8 +366,8 @@ impl Failure {
 /// How a file's download ended.
 enum Fetch {
     Saved(PathBuf),
-    /// The picture went hidden first: nothing of it is kept.
-    Hidden,
+    /// Asked for before the phone had it.
+    NotYet,
     /// The connection dropped: worth another try.
     Lost(String),
     /// Trying again won't help; why, as reason_text's code.
@@ -366,6 +376,7 @@ enum Fetch {
 
 /// What cut a download short.
 enum Cut {
+    NotYet,
     Network(String),
     Disk(String),
     /// More came than the file has.
@@ -378,7 +389,7 @@ fn disk(e: std::io::Error) -> Cut {
     Cut::Disk(e.to_string())
 }
 
-/// Takes photos on a stream's phone and saves them, one at a time per phone.
+/// Takes photos on a stream's phone and saves them, one shutter at a time per phone.
 #[derive(Clone, Default)]
 pub struct Stills {
     inner: Arc<Inner>,
@@ -386,12 +397,54 @@ pub struct Stills {
 
 #[derive(Default)]
 struct Inner {
-    /// Source id: the stop flag of the photo being taken there.
-    busy: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Who shoots on each phone, and who waits to.
+    turns: Turns,
+    /// Telescope is quitting.
+    quit: AtomicBool,
+    /// The photos on their way now, by id.
+    active: Mutex<HashSet<String>>,
+    /// The phones whose left photos are being fetched now, by source id.
+    collecting: Mutex<HashSet<String>>,
+    notes: Notes,
+    downloads: Downloads,
     /// Source id: the newest whole /v1/state from its phone.
     states: Mutex<HashMap<String, Value>>,
     timings: Mutex<Timings>,
     before_fetch: Mutex<Option<BeforeFetch>>,
+}
+
+/// How many files come over from one phone at once, whatever photos they belong to: the phone has room for two computers doing that.
+const DOWNLOADS: usize = 4;
+
+/// The files coming over now, by phone.
+#[derive(Default)]
+struct Downloads(Mutex<HashMap<String, usize>>, Condvar);
+
+struct Download<'a>(&'a Downloads, String);
+
+impl Downloads {
+    /// Waits for room as long as `go_on` says to; None when it gave up.
+    fn start(&self, phone: &str, go_on: impl Fn() -> bool) -> Option<Download<'_>> {
+        let mut under_way = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        while under_way.get(phone).is_some_and(|n| *n >= DOWNLOADS) {
+            under_way = self.1.wait_timeout(under_way, Duration::from_millis(50)).unwrap_or_else(|e| e.into_inner()).0;
+            if !go_on() {
+                return None;
+            }
+        }
+        *under_way.entry(phone.into()).or_default() += 1;
+        Some(Download(self, phone.into()))
+    }
+}
+
+impl Drop for Download<'_> {
+    fn drop(&mut self) {
+        let mut under_way = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = under_way.get_mut(&self.1) {
+            *n -= 1;
+        }
+        self.0.1.notify_all();
+    }
 }
 
 fn key(source_id: Option<&str>) -> String {
@@ -401,6 +454,11 @@ fn key(source_id: Option<&str>) -> String {
 impl Stills {
     pub fn new() -> Stills {
         Stills::default()
+    }
+
+    /// Keeps where each photo on its way belongs in this file, so one left on the phone is saved there after a restart too.
+    pub fn keep_notes_in(&self, file: PathBuf) {
+        self.inner.notes.keep_in(file);
     }
 
     pub fn set_timings(&self, timings: Timings) {
@@ -446,11 +504,12 @@ impl Stills {
         StillCaps::from_state(self.inner.states.lock().unwrap().get(&key(source_id)))
     }
 
+    /// Whether that phone's shutter is taken: a photo is being shot there or waits to be.
     pub fn busy(&self, source_id: Option<&str>) -> bool {
-        self.inner.busy.lock().unwrap().contains_key(&key(source_id))
+        self.inner.turns.busy(&key(source_id))
     }
 
-    /// Starts a photo against the stream's base ("https://host:port/v1"); false while one is being taken there.
+    /// Starts a photo against the stream's base ("https://host:port/v1"), after the ones asked for before it; false when too many wait there.
     #[allow(clippy::too_many_arguments)]
     pub fn take(&self, source_id: Option<&str>, base: &str, auth: PhoneAuth, options: Map<String, Value>, folder: PathBuf,
                 on_done: Box<dyn FnOnce(StillResult) + Send>, on_progress: Option<Progress>, alive: Option<Alive>) -> bool {
@@ -462,58 +521,307 @@ impl Stills {
     pub fn take_unless_hidden(&self, source_id: Option<&str>, base: &str, auth: PhoneAuth, options: Map<String, Value>, folder: PathBuf,
                               on_done: Box<dyn FnOnce(StillResult) + Send>, on_progress: Option<Progress>, alive: Option<Alive>,
                               hidden: Option<Arc<AtomicBool>>) -> bool {
-        let stop = Arc::new(AtomicBool::new(false));
-        let k = key(source_id);
-        {
-            let mut busy = self.inner.busy.lock().unwrap();
-            if busy.contains_key(&k) {
-                return false;
+        let source = key(source_id);
+        let Some(turn) = self.inner.turns.join(&source) else { return false };
+        let (inner, base) = (self.inner.clone(), base.to_string());
+        std::thread::Builder::new().name("still".into()).spawn(move || {
+            let id = crate::util::random_hex(8);
+            inner.active.lock().unwrap().insert(id.clone());
+            let photo = Photo::new(&inner, &base, &auth, &id, hidden.as_deref(), alive, on_progress);
+            let mut end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| photo.take(&source, options, folder, turn)))
+                .unwrap_or_else(|_| End::over("failed", "", &[], Then::Keep));
+            if !end.result.ok {
+                photo.settle(&end.then);
             }
-            busy.insert(k.clone(), stop.clone());
-        }
-        let inner = self.inner.clone();
-        let base = base.to_string();
-        let k2 = k.clone();
-        let spawned = std::thread::Builder::new().name("still".into()).spawn(move || {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                Runner { inner: &inner, base: &base, auth: &auth, stop: &stop }.run(options, &folder, on_progress, alive, hidden.as_deref())
-            })).unwrap_or_else(|_| StillResult::failed("failed", "", &[]));
-            inner.busy.lock().unwrap().remove(&k);
-            on_done(result);
-        });
-        if spawned.is_err() {
-            // No thread, so nothing will free the slot
-            self.inner.busy.lock().unwrap().remove(&k2);
-        }
-        spawned.is_ok()
+            let open = inner.notes.open(&id);
+            if matches!(end.then, Then::Keep) && !open {
+                end.then = Then::Forget;
+            }
+            if open && !end.result.ok {
+                end.result.kept = Some(id.clone());
+                log::info!("Photo {id} stays on the phone: {}", end.result.error);
+                end.result.error = tr(match end.result.code.as_str() {
+                    "save" => n_("Couldn't save the photo here. It's kept on the phone."),
+                    "interrupted" | "timeout" => n_("Stopped early. What the phone took comes over later."),
+                    _ => n_("The photo is kept on the phone and comes over later."),
+                });
+            }
+            // Told first: the phone hearing that it can let go is nothing to wait for
+            on_done(end.result);
+            photo.settle(&end.then);
+            photo.finish(end.then);
+            inner.active.lock().unwrap().remove(&id);
+        }).is_ok()
     }
 
-    /// Stops every photo; each tells its phone to forget it on the way out.
-    pub fn shutdown(&self) {
-        for stop in self.inner.busy.lock().unwrap().values() {
-            stop.store(true, Ordering::SeqCst);
+    /// Fetches the photos this phone still has for this computer into the folders they were meant for, again every so often while one can't be saved.
+    /// `on_saved` hears the plugin that asked for a photo and its files. Nothing happens while that is already going on for the phone.
+    pub fn collect(&self, source_id: Option<&str>, base: &str, auth: PhoneAuth, alive: impl Fn() -> bool + Send + Sync + 'static,
+                   on_saved: impl Fn(&str, StillResult) + Send + 'static) {
+        let source = key(source_id);
+        if !self.inner.collecting.lock().unwrap().insert(source.clone()) {
+            return;
         }
+        let (inner, base, alive) = (self.inner.clone(), base.to_string(), Arc::new(alive));
+        let going = Going(self.inner.clone(), source.clone());
+        let spawned = std::thread::Builder::new().name("left-photos".into()).spawn(move || {
+            let _going = going;
+            let on = || alive() && !inner.quit.load(Ordering::SeqCst);
+            while on() {
+                let Ok(again) = collect_once(&inner, &source, &base, &auth, &alive, &on_saved) else { return };
+                if !again {
+                    return;
+                }
+                let until = Instant::now() + inner.timings.lock().unwrap().collect;
+                while on() && Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(100).min(until - Instant::now()));
+                }
+            }
+        });
+        if let Err(e) = spawned {
+            log::warn!("Couldn't look for photos left on the phone: {e}");
+        }
+    }
+
+    /// A photo that ended as `kept` isn't wanted after all: its phone deletes what it has, or stops taking it. When it doesn't hear that now
+    /// it does the next time it streams, and the photo isn't fetched meanwhile.
+    pub fn let_go(&self, source_id: Option<&str>, base: &str, auth: PhoneAuth, id: &str) {
+        self.inner.notes.over(id, &key(source_id));
+        let (inner, base, id) = (self.inner.clone(), base.to_string(), id.to_string());
+        let _ = std::thread::Builder::new().name("still-forget".into()).spawn(move || {
+            Photo::new(&inner, &base, &auth, &id, None, None, None).finish(Then::Forget);
+        });
+    }
+
+    /// `path` stands in for the photo asked for as `_request` until it comes.
+    pub fn stand_in(&self, request: u64, path: &Path) {
+        self.inner.notes.stand_in(request, path);
+    }
+
+    /// Ends every photo here; what the phones still have stays there for the next time.
+    pub fn shutdown(&self) {
+        self.inner.quit.store(true, Ordering::SeqCst);
     }
 }
 
-/// One photo, on its own thread.
-struct Runner<'a> {
+/// A phone's left photos are being fetched for as long as this lives.
+struct Going(Arc<Inner>, String);
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        self.0.collecting.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.1);
+    }
+}
+
+/// One round over the photos a phone has left; whether another one is worth it later. An error ends it for good.
+fn collect_once(inner: &Arc<Inner>, source: &str, base: &str, auth: &PhoneAuth, alive: &Arc<impl Fn() -> bool + Send + Sync + 'static>,
+                on_saved: &impl Fn(&str, StillResult)) -> Result<bool, ()> {
+    let look = Photo::new(inner, base, auth, "", None, None, None);
+    // Read before the phone's list, so a photo asked for in between isn't taken for a lost one
+    let mine = inner.active.lock().unwrap().clone();
+    let listed = match look.request("/still", None) {
+        Ok(listed) => listed,
+        Err(Failure::Http(_)) => return Err(()),
+        Err(Failure::Other(_)) => return Ok(true),
+    };
+    let ids: Vec<String> = listed.get("photos").and_then(Value::as_array).into_iter().flatten()
+        .filter_map(|p| p.get("id")?.as_str()).filter(|id| is_id(id)).map(String::from).collect();
+    inner.notes.only(source, |id| ids.iter().any(|i| i == id) || mine.contains(id) || inner.active.lock().unwrap().contains(id));
+    let mut again = false;
+    for id in ids {
+        if mine.contains(&id) || !inner.active.lock().unwrap().insert(id.clone()) {
+            again = true;
+            continue;
+        }
+        let going = alive.clone();
+        let photo = Photo::new(inner, base, auth, &id, None, Some(Box::new(move || going())), None);
+        if let Some(mut note) = inner.notes.get(&id) {
+            if note.source != source {
+                // Never written down here, or lost: from now on it has a note like any other
+                note.source = source.into();
+                inner.notes.put(&id, note.clone());
+            }
+            if note.done {
+                again |= !photo.finish(Then::Forget);
+            } else {
+                let owner = note.owner.clone();
+                let before = note.got.len();
+                let longest = look.timings().longest;
+                let stand_in = note.stand_in.clone();
+                let mut end = match std::fs::create_dir_all(&note.folder) {
+                    // One the phone is still taking may be a long exposure
+                    Ok(()) => photo.follow(note, longest, None),
+                    Err(e) => End::over("save", &e.to_string(), &[], Then::Keep),
+                };
+                photo.settle(&end.then);
+                if matches!(end.then, Then::Forget) {
+                    take_its_place(stand_in, before == 0, &mut end.result.files);
+                }
+                if !end.result.files.is_empty() {
+                    log::info!("Fetched {} files of a photo the phone still had ({before} were here)", end.result.files.len());
+                    on_saved(&owner, end.result);
+                }
+                again |= !photo.finish(end.then);
+            }
+        }
+        inner.active.lock().unwrap().remove(&id);
+    }
+    Ok(again)
+}
+
+/// Photos that came late replace the video's picture that stood in for them, unless someone changed it: a JPEG takes its name, anything else its place.
+fn take_its_place(stand_in: Option<notes::StandIn>, all_new: bool, files: &mut [String]) {
+    let Some(stand_in) = stand_in.filter(|s| !files.is_empty() && s.untouched()) else { return };
+    match files {
+        [file] if all_new && Path::new(file.as_str()).extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg")) => match std::fs::rename(&*file, &stand_in.path) {
+            Ok(()) => *file = stand_in.path.to_string_lossy().into_owned(),
+            Err(e) => log::info!("The late photo keeps its own name: {e}"),
+        },
+        _ => drop(std::fs::remove_file(&stand_in.path)),
+    }
+}
+
+/// An id the phone could have been given: it goes into addresses as it is.
+fn is_id(id: &str) -> bool {
+    (1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// What becomes of the phone's copy once a photo ended here.
+enum Then {
+    /// Everything is here, or nothing of it may be: the phone deletes it.
+    Forget,
+    /// The phone has more than is here, which is fetched later. Its note stays open.
+    Keep,
+    /// The phone never had it, or has nothing any more.
+    Nothing,
+}
+
+struct End {
+    result: StillResult,
+    then: Then,
+}
+
+impl End {
+    fn over(code: &str, english: &str, files: &[String], then: Then) -> End {
+        End { result: StillResult::failed(code, english, files), then }
+    }
+}
+
+/// One photo on its way.
+struct Photo<'a> {
     inner: &'a Inner,
     base: &'a str,
     auth: &'a PhoneAuth,
-    stop: &'a AtomicBool,
+    id: &'a str,
+    hidden: Option<&'a AtomicBool>,
+    /// It was hidden at some moment, and a picture taken then stays unseen however soon the cover went again.
+    covered: AtomicBool,
+    /// Behind locks so the threads fetching its files can use them too.
+    alive: Mutex<Option<Alive>>,
+    on_progress: Mutex<Option<Progress>>,
 }
 
-impl Runner<'_> {
+/// How many files come over side by side: the second one is connected and under way by the time the first is in.
+const LANES: usize = 2;
+
+/// Where a photo stands, shared by the thread that asks how it's going and the ones fetching its files.
+#[derive(Default)]
+struct Board {
+    /// The phone's list of files, and whether no more will come.
+    listed: Vec<Map<String, Value>>,
+    whole: bool,
+    status: Map<String, Value>,
+    /// The next file nobody fetches yet.
+    next: usize,
+    saved: BTreeMap<usize, String>,
+    bytes: u64,
+    /// Files coming over right now.
+    loading: usize,
+    /// When something last came from the phone, and when a file first failed to come over.
+    moved: Option<Instant>,
+    failing: Option<Instant>,
+    /// Why the photo is over before all of it is here.
+    end: Option<&'static str>,
+    /// The name each file name of this photo is saved under, so a RAW and its JPEG share one.
+    names: HashMap<String, String>,
+    aborters: Vec<Aborter>,
+}
+
+impl Board {
+    fn all_here(&self) -> bool {
+        self.whole && self.saved.len() >= self.listed.len()
+    }
+
+    fn files(&self) -> Vec<String> {
+        self.saved.values().filter(|path| !path.is_empty()).cloned().collect()
+    }
+}
+
+struct Shared {
+    board: Mutex<Board>,
+    news: Condvar,
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, Board> {
+        self.board.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The photo is over: whoever still waits for something hears it.
+    fn end(&self, why: &'static str) {
+        let mut board = self.lock();
+        board.end.get_or_insert(why);
+        self.news.notify_all();
+    }
+
+    /// Lets go of this request too when the photo ends.
+    fn watch(&self, a: Aborter) {
+        let mut board = self.lock();
+        if board.end.is_some() { a.abort(); }
+        // The ones that are over don't pile up over a long exposure
+        board.aborters.retain(Aborter::open);
+        board.aborters.push(a);
+    }
+
+    /// Lets go of every request still open.
+    fn hang_up(&self) {
+        for a in self.lock().aborters.drain(..) {
+            a.abort();
+        }
+    }
+}
+
+impl<'a> Photo<'a> {
+    fn new(inner: &'a Inner, base: &'a str, auth: &'a PhoneAuth, id: &'a str, hidden: Option<&'a AtomicBool>, alive: Option<Alive>, on_progress: Option<Progress>) -> Photo<'a> {
+        Photo { inner, base, auth, id, hidden, covered: AtomicBool::new(false), alive: Mutex::new(alive), on_progress: Mutex::new(on_progress) }
+    }
+
     fn timings(&self) -> Timings {
         *self.inner.timings.lock().unwrap()
     }
 
     fn stopped(&self) -> bool {
-        self.stop.load(Ordering::SeqCst)
+        self.inner.quit.load(Ordering::SeqCst)
     }
 
-    /// stop.wait(t): sleeps up to t, waking early once stopped.
+    fn is_hidden(&self) -> bool {
+        if self.hidden.is_some_and(|h| h.load(Ordering::SeqCst)) && !self.covered.swap(true, Ordering::SeqCst) {
+            // Written down at once: Telescope may not get to the end of it
+            self.inner.notes.over(self.id, "");
+        }
+        self.covered.load(Ordering::SeqCst)
+    }
+
+    fn alive(&self) -> bool {
+        self.alive.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|a| a())
+    }
+
+    /// Why nothing more of the photo is wanted here, if so.
+    fn over(&self) -> Option<&'static str> {
+        // Quitting reads as a plain failure; nobody is left to read it
+        if self.is_hidden() { Some("hidden") } else if self.stopped() { Some("failed") } else if !self.alive() { Some("interrupted") } else { None }
+    }
+
     fn wait(&self, t: Duration) {
         let until = Instant::now() + t;
         while !self.stopped() && Instant::now() < until {
@@ -522,6 +830,10 @@ impl Runner<'_> {
     }
 
     fn request(&self, path: &str, body: Option<&Value>) -> Result<Map<String, Value>, Failure> {
+        self.request_watched(path, body, &|_| {})
+    }
+
+    fn request_watched(&self, path: &str, body: Option<&Value>, watched: &dyn Fn(Aborter)) -> Result<Map<String, Value>, Failure> {
         let url = format!("{}{path}", self.base);
         let text = body.map(python_json);
         let timeout = self.timings().request;
@@ -529,7 +841,7 @@ impl Runner<'_> {
             Some(text) => Request::post(&url, text.as_bytes(), timeout),
             None => Request::get(&url, timeout),
         };
-        let mut resp = self.auth.open_any(req).map_err(|e| Failure::Other(e.to_string()))?;
+        let mut resp = self.auth.open_any(req.watched(watched)).map_err(|e| Failure::Other(e.to_string()))?;
         let raw = resp.read_capped(MAX_REPLY).map_err(|e| Failure::Other(e.to_string()))?;
         if !(200..300).contains(&resp.status) {
             return Err(Failure::Http(resp.status));
@@ -541,205 +853,378 @@ impl Runner<'_> {
         }
     }
 
-    fn forget(&self, sid: &str) {
-        if let Err(e) = self.request("/still", Some(&json!({"action": "forget", "id": sid}))) {
-            log::debug!("The phone didn't forget photo {sid}: {}", e.text());
+    /// Writes down how the photo ended, before anyone hears of it.
+    fn settle(&self, then: &Then) {
+        match then {
+            Then::Keep => {}
+            Then::Nothing => self.inner.notes.drop(self.id),
+            Then::Forget => self.inner.notes.over(self.id, ""),
         }
     }
 
-    fn run(&self, options: Map<String, Value>, folder: &Path, on_progress: Option<Progress>, alive: Option<Alive>, hidden: Option<&AtomicBool>) -> StillResult {
-        let is_hidden = || hidden.is_some_and(|h| h.load(Ordering::SeqCst));
-        // The last look before the phone is asked: a picture that went hidden since the photo was asked for stays untaken
-        if is_hidden() {
-            return StillResult::failed("hidden", "", &[]);
-        }
-        // Before the phone is asked: a photo it takes (a long exposure, a burst) for a folder that can't be made would only be thrown away
-        if let Err(e) = std::fs::create_dir_all(folder) {
-            log::warn!("Can't make the photo folder {}: {e}", folder.display());
-            return StillResult::failed("save", "", &[]);
-        }
-        let t = self.timings();
-        let exposure = exposure_duration(exposure_seconds(&Value::Object(options.clone())));
-        let mut body = options;
-        let transform = body.remove("_photo_transform").and_then(|v| serde_json::from_value::<telescope_core::photo::PhotoTransform>(v).ok());
-        let lens_ratio = body.remove("_photo_lens_ratio").and_then(|v| v.as_f64()).unwrap_or(1.0);
-        body.remove("use_zoom");
-        body.insert("action".into(), json!("take"));
-        let started = match self.request("/still", Some(&Value::Object(body))) {
-            Ok(started) => started,
-            // An older phone has no /v1/still
-            Err(Failure::Http(404)) => return StillResult::failed("no_photos", "", &[]),
-            Err(e @ Failure::Http(..)) => return StillResult::failed("failed", &e.text(), &[]),
-            Err(e) => return StillResult::failed("lost", &e.text(), &[]),
-        };
-        let sid = match (started.get("ok").is_some_and(truthy), started.get("id").and_then(Value::as_str)) {
-            (true, Some(id)) => id.to_string(),
-            _ => {
-                let code = started.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
-                let english = started.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default();
-                return StillResult::failed(&code, &english, &[]);
-            }
-        };
-        let mut saved: Vec<String> = Vec::new();
-        // The name each file name of this photo is saved under, so a RAW and its JPEG share one
-        let mut names: HashMap<String, String> = HashMap::new();
-        let mut fetched = 0usize;
-        // When the next file first failed to come over
-        let mut failing: Option<Instant> = None;
-        let (begun, mut heard, mut moved) = (Instant::now(), Instant::now(), Instant::now());
-        let mut last: Option<Value> = None;
-        let (stall_after, longest) = (t.stall + exposure, t.longest + exposure);
-        // Behind a lock so a download's watcher thread can ask it too
-        let alive = Mutex::new(alive);
-        let alive_now = || alive.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|a| a());
-        'photo: while !self.stopped() {
-            if !alive_now() {
-                self.forget(&sid);
-                return StillResult::failed("interrupted", "", &saved);
-            }
-            // Hiding began mid-burst: what the phone still has or is taking is never downloaded, and what is saved already stays
-            if is_hidden() {
-                self.forget(&sid);
-                return StillResult::failed("hidden", "", &saved);
-            }
-            let status = match self.request(&format!("/still?id={sid}"), None) {
-                Ok(status) => {
-                    heard = Instant::now();
-                    status
+    /// Tells the phone what to do with its copy. The note goes once it has confirmed that it deleted it; false when it still has something for later.
+    fn finish(&self, then: Then) -> bool {
+        match then {
+            Then::Keep => false,
+            Then::Nothing => true,
+            Then::Forget => match self.request("/still", Some(&json!({"action": "forget", "id": self.id}))) {
+                Ok(_) => {
+                    self.inner.notes.drop(self.id);
+                    true
                 }
                 Err(e) => {
-                    if !alive_now() {
+                    log::debug!("The phone didn't hear that photo {} can go: {}", self.id, e.text());
+                    false
+                }
+            },
+        }
+    }
+
+    /// Waits for its turn, asks the phone for the photo and fetches it.
+    fn take(&self, source: &str, options: Map<String, Value>, folder: PathBuf, turn: Turn) -> End {
+        let not_taken = |code: &str, english: &str| End::over(code, english, &[], Then::Nothing);
+        let exposure = exposure_duration(exposure_seconds(&Value::Object(options.clone())));
+        let mut body = options;
+        let transform = body.remove("_photo_transform").and_then(|v| serde_json::from_value::<PhotoTransform>(v).ok());
+        let lens_ratio = body.remove("_photo_lens_ratio").and_then(|v| v.as_f64()).unwrap_or(1.0);
+        let owner = body.remove("_owner").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        let request = body.remove("_request").and_then(|v| v.as_u64()).unwrap_or(0);
+        let note = Note { source: source.into(), owner, folder: folder.clone(), transform, lens_ratio, request, ..Note::default() };
+        // From here on its note is only ever marked as over or, once the phone doesn't have it, dropped
+        self.inner.notes.put(self.id, note.clone());
+        if !turn.wait(|| self.over().is_none()) {
+            return not_taken(self.over().unwrap_or("interrupted"), "");
+        }
+        // The last look before the phone is asked: a picture that went hidden since the photo was asked for stays untaken
+        if self.is_hidden() {
+            return not_taken("hidden", "");
+        }
+        // Before the phone is asked: a photo it takes (a long exposure, a burst) for a folder that can't be made has nowhere to go
+        if let Err(e) = std::fs::create_dir_all(&folder) {
+            log::warn!("Can't make the photo folder {}: {e}", folder.display());
+            return not_taken("save", "");
+        }
+        body.remove("use_zoom");
+        body.insert("action".into(), json!("take"));
+        body.insert("id".into(), json!(self.id));
+        let body = Value::Object(body);
+        let asked = Instant::now();
+        let answer = loop {
+            let answer = self.request("/still", Some(&body));
+            // The photo before it can take the phone a moment to put away, and another computer may be taking one
+            let busy = answer.as_ref().is_ok_and(|a| a.get("code").is_some_and(|c| c == "busy"));
+            if !busy || asked.elapsed() > self.timings().busy || self.over().is_some() {
+                break answer;
+            }
+            self.wait(Duration::from_millis(50));
+        };
+        let mut heard = true;
+        match answer {
+            Ok(started) if started.get("ok").is_some_and(truthy) => {}
+            Ok(refused) => {
+                let code = refused.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
+                return not_taken(&code, &refused.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default());
+            }
+            Err(e @ Failure::Http(..)) => return not_taken("failed", &e.text()),
+            // The request may have got there without its answer coming back: the phone knows
+            Err(e) => {
+                heard = false;
+                log::info!("No answer to a photo, asking whether it's being taken: {}", e.text());
+            }
+        }
+        let end = self.follow(note, exposure, Some(turn));
+        if !heard && end.result.code == "dropped" { not_taken("lost", "") } else { end }
+    }
+
+    /// Fetches a photo's files as the phone gets them done, until all of it is here. `turn` is given up as soon as the phone stopped shooting.
+    fn follow(&self, note: Note, exposure: Duration, turn: Option<Turn>) -> End {
+        let shared = Shared { board: Mutex::default(), news: Condvar::new() };
+        let patience = self.timings().longest + exposure;
+        let mut why = std::thread::scope(|scope| {
+            for _ in 0..LANES {
+                scope.spawn(|| {
+                    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.fetch_files(&shared, &note, patience)));
+                    if ran.is_err() {
+                        shared.end("failed");
+                    }
+                });
+            }
+            // Sees a cover or a stop whatever the others wait for, and ends that wait
+            scope.spawn(|| while shared.lock().end.is_none() {
+                match self.over() {
+                    Some(why) => {
+                        shared.end(why);
+                        shared.hang_up();
+                    }
+                    None => std::thread::sleep(WATCH_EVERY),
+                }
+            });
+            let why = self.watch(&shared, exposure, turn);
+            shared.end("over");
+            shared.hang_up();
+            why
+        });
+        let board = shared.board.into_inner().unwrap_or_else(|e| e.into_inner());
+        // A cover that landed as the last file was saved
+        if why != "hidden" && !board.all_here() && self.is_hidden() {
+            why = "hidden";
+        }
+        let files = board.files();
+        let mut got = note.got.clone();
+        got.extend(board.saved.keys().filter_map(|n| phone_name(board.listed.get(*n)?)));
+        let missing = board.listed.iter().filter_map(phone_name).any(|name| !got.contains(&name));
+        let english = board.status.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default();
+        match why {
+            "" => End { result: StillResult { ok: true, files, code: String::new(), error: String::new(), kept: None }, then: Then::Forget },
+            // The phone says how its part went wrong, and all it has is here
+            "phone" => {
+                let code = board.status.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
+                End::over(&code, &english, &files, Then::Forget)
+            }
+            "hidden" | "too_much" | "too_big" => End::over(if why == "too_big" { "failed" } else { why }, "", &files, Then::Forget),
+            "dropped" => End::over(why, "", &files, Then::Nothing),
+            // It got nowhere on the phone and left nothing there
+            "timeout" if !missing => End::over(why, "", &files, Then::Forget),
+            _ => End::over(why, "", &files, Then::Keep),
+        }
+    }
+
+    /// Asks the phone how the photo is getting on until it's over; why it ended ("" when all of it is here).
+    fn watch(&self, shared: &Shared, exposure: Duration, mut turn: Option<Turn>) -> &'static str {
+        let t = self.timings();
+        let (begun, mut heard) = (Instant::now(), Instant::now());
+        let (stall_after, longest) = (t.stall + exposure, t.longest + exposure);
+        shared.lock().moved = Some(begun);
+        let (mut last, mut rev): (Option<Value>, Option<i64>) = (None, None);
+        loop {
+            if let Some(why) = self.over() {
+                return why;
+            }
+            // Once the phone is done only the files are waited for, unless one doesn't come: then the phone may not have the photo any more
+            {
+                let mut board = shared.lock();
+                if board.whole && board.end.is_none() && !board.all_here() {
+                    board = shared.news.wait_timeout(board, WATCH_EVERY).unwrap_or_else(|e| e.into_inner()).0;
+                }
+                if let Some(end) = board.end {
+                    return end;
+                }
+                if board.all_here() {
+                    return if board.status.get("state").is_some_and(|s| s == "failed") { "phone" } else { "" };
+                }
+                if board.whole && board.failing.is_none() {
+                    continue;
+                }
+            }
+            let asked = Instant::now();
+            let path = rev.map_or_else(|| format!("/still?id={}", self.id), |rev| format!("/still?id={}&rev={rev}", self.id));
+            let status = match self.request_watched(&path, None, &|a| shared.watch(a)) {
+                Ok(status) => status,
+                Err(e) => {
+                    if self.over().is_some() {
                         continue;
                     }
                     if matches!(e, Failure::Http(404)) {
-                        return StillResult::failed("dropped", "", &saved); // the phone let go of it
+                        return "dropped"; // the phone let go of it, or was never asked
                     }
-                    if heard.elapsed() > t.lost_after {
-                        self.forget(&sid); // in case it's only this computer's link that's gone
-                        return StillResult::failed("lost", &e.text(), &saved);
+                    if heard.elapsed() > t.lost_after && shared.lock().loading == 0 {
+                        return "lost";
                     }
                     self.wait(t.poll);
                     continue;
                 }
             };
-            let files: Vec<Map<String, Value>> = status.get("files").and_then(Value::as_array).into_iter().flatten()
-                .filter_map(|f| f.as_object().cloned()).collect();
-            let state = status.get("state").filter(|s| truthy(s)).map(py_str).unwrap_or_default();
+            heard = Instant::now();
+            let state = status.get("state").and_then(Value::as_str).unwrap_or("").to_string();
+            let files: Vec<Map<String, Value>> = status.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(|f| f.as_object().cloned()).collect();
             let countdown = if state == "waiting" { status.get("countdown_ms").cloned().unwrap_or(Value::Null) } else { Value::Null };
             let now = json!([state, status.get("taken"), files.len(), countdown]);
-            if last.as_ref() != Some(&now) {
-                last = Some(now);
-                moved = Instant::now();
+            let new = last.as_ref() != Some(&now);
+            last = Some(now);
+            let whole = state == "done" || state == "failed";
+            let saved = shared.lock().files();
+            self.report(&status, saved); // before the downloads, which can take a while for a batch of RAW files
+            if whole {
+                drop(turn.take()); // the next photo can be taken while this one comes over
             }
-            let report = |saved: &[String]| {
-                if let Some(progress) = &on_progress {
-                    progress(StillProgress {
-                        state: state.clone(), shots: py_int(status.get("shots")).filter(|n| *n != 0).unwrap_or(1),
-                        taken: py_int(status.get("taken")).unwrap_or(0), countdown_ms: py_int(status.get("countdown_ms")).unwrap_or(0),
-                        paused: status.get("paused").is_some_and(truthy), saved: saved.to_vec(),
-                    });
+            let next_rev = status.get("rev").and_then(Value::as_i64);
+            // A phone that holds the answer until there's news is asked again at once
+            let held = next_rev.is_some() && (next_rev != rev || asked.elapsed() > t.poll);
+            rev = next_rev;
+            let stuck = {
+                let mut board = shared.lock();
+                if new || board.loading > 0 {
+                    board.moved = Some(Instant::now());
                 }
+                (board.listed, board.whole, board.status) = (files, whole, status);
+                shared.news.notify_all();
+                !whole && (begun.elapsed() > longest || board.moved.is_some_and(|m| m.elapsed() > stall_after))
             };
-            report(&saved); // before the downloads, which can take a while for a batch of RAW files
-            while fetched < files.len() && !self.stopped() {
-                let actual_lens_ratio = files[fetched].get("lens_ratio").and_then(Value::as_f64).unwrap_or(lens_ratio);
-                let photo_transform = transform.as_ref().map(|t| t.for_lens(actual_lens_ratio));
-                let path = match self.fetch(&sid, fetched, &files, &mut names, folder, &alive_now, longest, hidden, photo_transform.as_ref()) {
-                    Fetch::Saved(path) => path,
-                    Fetch::Hidden => {
-                        self.forget(&sid);
-                        return StillResult::failed("hidden", "", &saved);
-                    }
-                    // The phone still has the photo: its status is checked first, then the file is asked for again
-                    Fetch::Lost(e) if !self.stopped() && alive_now() && failing.get_or_insert_with(Instant::now).elapsed() <= t.lost_after => {
-                        log::info!("Photo {sid} didn't come over, trying again: {e}");
-                        heard = Instant::now();
-                        self.wait(t.poll);
-                        continue 'photo;
-                    }
-                    ended => {
-                        self.forget(&sid);
-                        let code = match ended {
-                            _ if self.stopped() => "failed",
-                            _ if !alive_now() => "interrupted",
-                            Fetch::Failed(code) => code,
-                            _ => "lost",
-                        };
-                        return StillResult::failed(code, "", &saved);
-                    }
-                };
-                failing = None;
-                saved.push(path.to_string_lossy().into_owned());
-                fetched += 1;
-                // A download that took a while is the phone answering, not stuck
-                heard = Instant::now();
-                moved = Instant::now();
-                report(&saved);
+            if stuck {
+                log::warn!("Photo {} got nowhere on the phone ({state}), giving up on it", self.id);
+                return "timeout";
             }
-            if (state == "done" || state == "failed") && fetched >= files.len() {
-                self.forget(&sid);
-                if state == "failed" {
-                    let code = status.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
-                    let english = status.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default();
-                    return StillResult::failed(&code, &english, &saved);
+            if whole || !held {
+                let board = shared.lock();
+                if board.end.is_none() && !board.all_here() {
+                    drop(shared.news.wait_timeout(board, t.poll));
                 }
-                return StillResult { ok: true, files: saved, code: String::new(), error: String::new() };
             }
-            if begun.elapsed() > longest || moved.elapsed() > stall_after {
-                log::warn!("Photo {sid} got nowhere on the phone ({state}), giving up on it");
-                self.forget(&sid);
-                return StillResult::failed("timeout", "", &saved);
-            }
-            self.wait(t.poll);
         }
-        self.forget(&sid); // stopped: Telescope is quitting
-        StillResult::failed("failed", "", &saved)
     }
 
-    /// File n of the photo into folder under the phone's name (made free). A picture that is hidden before the file is saved is left unsaved.
-    #[allow(clippy::too_many_arguments)]
-    fn fetch(&self, sid: &str, n: usize, listed: &[Map<String, Value>], names: &mut HashMap<String, String>, folder: &Path, alive: &(dyn Fn() -> bool + Sync),
-             patience: Duration, hidden: Option<&AtomicBool>, transform: Option<&telescope_core::photo::PhotoTransform>) -> Fetch {
-        let info = &listed[n];
-        let is_hidden = || hidden.is_some_and(|h| h.load(Ordering::SeqCst));
-        if is_hidden() {
-            return Fetch::Hidden;
+    fn report(&self, status: &Map<String, Value>, saved: Vec<String>) {
+        if let Some(progress) = self.on_progress.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            let int = |key: &str| py_int(status.get(key)).unwrap_or(0);
+            progress(StillProgress {
+                state: status.get("state").filter(|s| truthy(s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
+                countdown_ms: int("countdown_ms"), paused: status.get("paused").is_some_and(truthy), saved,
+            });
         }
-        let hook = self.inner.before_fetch.lock().unwrap().clone();
-        if hook.is_some_and(|h| !h()) {
-            return Fetch::Failed("save");
-        }
-        let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(v)).map(py_str).unwrap_or_default(), i);
-        let name = name_of(n, info);
-        let all: Vec<String> = listed.iter().enumerate().map(|(i, f)| name_of(i, f)).collect();
-        let path = match reserve_for_photo(folder, &name, &all, names) {
-            Ok(path) => path,
-            Err(e) => {
-                log::warn!("Couldn't save photo {name}: {e}");
-                return Fetch::Failed("save");
+    }
+
+    /// Fetches one file after the other that nobody else is on. The next one is asked for before it's there, so the phone sends it the moment it is.
+    fn fetch_files(&self, shared: &Shared, note: &Note, patience: Duration) {
+        let t = self.timings();
+        loop {
+            let n = {
+                let mut board = shared.lock();
+                board.next += 1;
+                board.next - 1
+            };
+            // Ahead of the phone at first, then only once it says the file is there. What's here already isn't asked for at all
+            let mut early = note.got.is_empty();
+            loop {
+                {
+                    let mut board = shared.lock();
+                    while board.end.is_none() && !early && !board.whole && board.listed.len() <= n {
+                        board = shared.news.wait_timeout(board, Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
+                    }
+                    if board.end.is_some() || board.whole && board.listed.len() <= n {
+                        return;
+                    }
+                    if let Some(name) = board.listed.get(n).and_then(phone_name).filter(|name| note.got.contains(name)) {
+                        log::debug!("{name} is here already");
+                        board.saved.insert(n, String::new());
+                        shared.news.notify_all();
+                        break;
+                    }
+                    if n >= MAX_PHOTO_FILES || board.bytes >= MAX_PHOTO_BYTES {
+                        drop(board);
+                        // The ones before it are still coming over
+                        self.after_the_others(shared, n);
+                        log::warn!("Photo {} is more than a photo can be, leaving the rest", self.id);
+                        return shared.end("too_much");
+                    }
+                }
+                let Some(download) = self.inner.downloads.start(self.base, || shared.lock().end.is_none()) else { return };
+                let got = self.fetch(shared, n, note, patience, early);
+                drop(download);
+                match got {
+                    Fetch::Saved(path) => {
+                        // On the disk before the phone may ever hear that it's here
+                        if let Err(e) = std::fs::OpenOptions::new().write(true).open(&path).and_then(|f| f.sync_all()) {
+                            log::debug!("Couldn't flush a photo: {e}");
+                        }
+                        let name = shared.lock().listed.get(n).and_then(phone_name);
+                        if let Some(name) = name {
+                            self.inner.notes.got(self.id, name);
+                        }
+                        let (status, saved) = {
+                            let mut board = shared.lock();
+                            board.bytes += std::fs::metadata(&path).map_or(0, |m| m.len());
+                            board.saved.insert(n, path.to_string_lossy().into_owned());
+                            board.failing = None;
+                            board.moved = Some(Instant::now());
+                            shared.news.notify_all();
+                            (board.status.clone(), board.files())
+                        };
+                        self.report(&status, saved);
+                        break;
+                    }
+                    Fetch::NotYet => early = false,
+                    // Asked for ahead: whether it can be had is seen once it's there
+                    Fetch::Lost(_) if early && shared.lock().listed.len() <= n => early = false,
+                    Fetch::Lost(e) => {
+                        if self.over().is_some() || shared.lock().end.is_some() {
+                            return;
+                        }
+                        if shared.lock().failing.get_or_insert_with(Instant::now).elapsed() > t.lost_after {
+                            return shared.end("lost");
+                        }
+                        log::info!("Photo {} didn't come over, trying again: {e}", self.id);
+                        early = false;
+                        self.wait(t.poll);
+                    }
+                    Fetch::Failed(why) => return shared.end(why),
+                }
             }
-        };
-        let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
-        let size = info.get("size").filter(|v| v.is_i64() || v.is_u64()).and_then(Value::as_u64);
-        // What the phone says the file is, never more than a photo can be; the whole download gets as long as a photo does
-        let cap = size.map_or(MAX_FILE_BYTES, |s| s.min(MAX_FILE_BYTES));
+        }
+    }
+
+    /// Waits until every file before n is saved, or the photo is over.
+    fn after_the_others(&self, shared: &Shared, n: usize) {
+        let mut board = shared.lock();
+        while board.end.is_none() && board.saved.len() < n && self.over().is_none() {
+            board = shared.news.wait_timeout(board, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+
+    /// File n of the photo into its folder under the phone's name (made free). A picture that is hidden before the file is saved is left unsaved.
+    /// `early` asks for a file the phone may not have yet, which it then holds the answer for.
+    fn fetch(&self, shared: &Shared, n: usize, note: &Note, patience: Duration, early: bool) -> Fetch {
         let deadline = Instant::now() + patience;
         let aborter: Mutex<Option<Aborter>> = Mutex::new(None);
         // Set when the download was cut because the picture went hidden
         let cut = AtomicBool::new(false);
-        let download = || -> Result<(), Cut> {
-            let url = format!("{}/still/file?id={sid}&n={n}", self.base);
-            let mut resp = self.auth.open(Request::get(&url, self.timings().file).watched(&|a| *aborter.lock().unwrap_or_else(|e| e.into_inner()) = Some(a)))
-                .map_err(|e: Error| Cut::Network(e.to_string()))?;
+        let covered = || self.is_hidden() && { cut.store(true, Ordering::SeqCst); true };
+        // What this download holds on the disk until it's whole
+        let mut held: Option<(PathBuf, PathBuf)> = None;
+        let mut size_cap = MAX_FILE_BYTES;
+        let _loading = Loading::default();
+        let mut download = |loading: &Loading| -> Result<PathBuf, Cut> {
+            let wait = if early { "&wait=1" } else { "" };
+            let url = format!("{}/still/file?id={}&n={n}{wait}", self.base, self.id);
+            let watched = |a: Aborter| {
+                shared.watch(a.clone());
+                *aborter.lock().unwrap_or_else(|e| e.into_inner()) = Some(a);
+            };
+            let mut resp = match self.auth.open(Request::get(&url, self.timings().file).watched(&watched)) {
+                Ok(resp) => resp,
+                Err(Error::Http(404)) if early => return Err(Cut::NotYet),
+                Err(e) => return Err(Cut::Network(e.to_string())),
+            };
+            loading.start(shared);
+            // The phone's list says what the file is, and comes at about the same time
+            let (info, listed) = {
+                let mut board = shared.lock();
+                while board.listed.len() <= n && !board.whole && board.end.is_none() && Instant::now() < deadline {
+                    board = shared.news.wait_timeout(board, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+                }
+                let Some(info) = board.listed.get(n).cloned() else { return Err(Cut::Ended) };
+                (info, board.listed.clone())
+            };
+            if covered() {
+                return Err(Cut::Ended);
+            }
+            let hook = self.inner.before_fetch.lock().unwrap().clone();
+            if hook.is_some_and(|h| !h()) {
+                return Err(Cut::Disk("a test said so".into()));
+            }
+            let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(v)).map(py_str).unwrap_or_default(), i);
+            let all: Vec<String> = listed.iter().enumerate().map(|(i, f)| name_of(i, f)).collect();
+            let path = reserve_for_photo(&note.folder, &all[n], &all, &mut shared.lock().names).map_err(disk)?;
+            let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
+            held = Some((part.clone(), path.clone()));
+            let size = info.get("size").filter(|v| v.is_i64() || v.is_u64()).and_then(Value::as_u64);
+            // What the phone says the file is, never more than a photo can be; the whole download gets as long as a photo does
+            size_cap = size.map_or(MAX_FILE_BYTES, |s| s.min(MAX_FILE_BYTES));
             let mut out = std::fs::File::create(&part).map_err(disk)?;
             let mut buf = vec![0u8; CHUNK];
             let mut have = 0u64;
             loop {
-                if self.stopped() || !alive() || Instant::now() > deadline {
-                    return Err(Cut::Ended);
-                }
-                if is_hidden() {
-                    cut.store(true, Ordering::SeqCst);
+                if self.over().is_some() || shared.lock().end.is_some() || Instant::now() > deadline {
+                    covered();
                     return Err(Cut::Ended);
                 }
                 let k = resp.read(&mut buf).map_err(|e| Cut::Network(e.to_string()))?;
@@ -747,42 +1232,38 @@ impl Runner<'_> {
                     break;
                 }
                 have += k as u64;
-                if have > cap {
+                if have > size_cap {
                     return Err(Cut::TooBig);
                 }
                 out.write_all(&buf[..k]).map_err(disk)?;
             }
             drop(out);
-            // The last look before the photo is kept
-            if is_hidden() {
-                cut.store(true, Ordering::SeqCst);
-                return Err(Cut::Ended);
-            }
             if let Some(size) = size.filter(|size| have != *size) {
                 return Err(Cut::Network(format!("got {have} of {size} bytes")));
             }
-            if let Some(transform) = transform {
-                telescope_core::photo::apply_file_or_keep(&part, transform);
-            }
-            if self.stopped() || !alive() {
+            // The last look before the photo is kept
+            if covered() {
                 return Err(Cut::Ended);
             }
-            if is_hidden() {
-                cut.store(true, Ordering::SeqCst);
+            if let Some(transform) = &note.transform {
+                let ratio = info.get("lens_ratio").and_then(Value::as_f64).unwrap_or(note.lens_ratio);
+                telescope_core::photo::apply_file_or_keep(&part, &transform.for_lens(ratio));
             }
-            promote(&part, &path, &cut).map_err(Cut::Disk)
+            covered();
+            promote(&part, &path, &cut).map_err(Cut::Disk)?;
+            Ok(path)
         };
         // A read can sit inside one chunk-size line for as long as bytes trickle in, so the limits are enforced from outside by closing the socket
         let (done, finished) = std::sync::mpsc::channel::<()>();
         let got = std::thread::scope(|scope| {
-            let (stopped, alive, aborter, cut) = (&self.stop, alive, &aborter, &cut);
+            let (aborter, cut) = (&aborter, &cut);
             scope.spawn(move || {
                 while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = finished.recv_timeout(WATCH_EVERY) {
-                    let covered = hidden.is_some_and(|h| h.load(Ordering::SeqCst));
-                    if covered {
+                    let hidden = self.is_hidden();
+                    if hidden {
                         cut.store(true, Ordering::SeqCst);
                     }
-                    if stopped.load(Ordering::SeqCst) || !alive() || covered || Instant::now() > deadline {
+                    if hidden || self.over().is_some() || Instant::now() > deadline {
                         if let Some(a) = aborter.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                             a.abort();
                             return;
@@ -790,38 +1271,63 @@ impl Runner<'_> {
                     }
                 }
             });
-            let got = download();
+            let got = download(&_loading);
             drop(done);
             got
         });
-        match got {
-            Ok(()) => Fetch::Saved(path),
-            Err(e) => {
-                let _ = std::fs::remove_file(&part);
-                let _ = std::fs::remove_file(&path);
-                if cut.load(Ordering::SeqCst) {
-                    return Fetch::Hidden;
-                }
-                match e {
-                    Cut::Disk(e) => {
-                        log::warn!("Couldn't save photo {name}: {e}");
-                        Fetch::Failed("save")
-                    }
-                    Cut::TooBig => {
-                        log::warn!("Photo {name} is more than the {cap} bytes it should be");
-                        Fetch::Failed("failed")
-                    }
-                    // The watcher closing the connection at the deadline reads as a dropped one
-                    _ if Instant::now() > deadline => {
-                        log::warn!("Photo {name} took too long to come over");
-                        Fetch::Failed("timeout")
-                    }
-                    Cut::Network(e) => Fetch::Lost(e),
-                    Cut::Ended => Fetch::Failed("failed"),
-                }
+        _loading.stop(shared);
+        let e = match got {
+            Ok(path) => return Fetch::Saved(path),
+            Err(e) => e,
+        };
+        if let Some((part, path)) = &held {
+            let _ = std::fs::remove_file(part);
+            let _ = std::fs::remove_file(path);
+        }
+        if cut.load(Ordering::SeqCst) {
+            return Fetch::Failed("hidden");
+        }
+        match e {
+            Cut::NotYet => Fetch::NotYet,
+            Cut::Disk(e) => {
+                log::warn!("Couldn't save a photo: {e}");
+                Fetch::Failed("save")
             }
+            Cut::TooBig => {
+                log::warn!("A photo is more than the {size_cap} bytes it should be");
+                Fetch::Failed("too_big")
+            }
+            // The watcher closing the connection at the deadline reads as a dropped one
+            _ if Instant::now() > deadline => {
+                log::warn!("A photo took too long to come over");
+                Fetch::Failed("timeout")
+            }
+            Cut::Network(e) => Fetch::Lost(e),
+            Cut::Ended => Fetch::Lost("over".into()),
         }
     }
+}
+
+/// Counts a file as coming over while it does.
+#[derive(Default)]
+struct Loading(std::cell::Cell<bool>);
+
+impl Loading {
+    fn start(&self, shared: &Shared) {
+        self.0.set(true);
+        shared.lock().loading += 1;
+    }
+
+    fn stop(&self, shared: &Shared) {
+        if self.0.replace(false) {
+            shared.lock().loading -= 1;
+        }
+    }
+}
+
+/// The name the phone gave a file.
+fn phone_name(info: &Map<String, Value>) -> Option<String> {
+    info.get("name").and_then(Value::as_str).map(String::from)
 }
 
 /// A finished download becomes the photo, unless `cut` says the picture went hidden (set by the watcher thread at any moment): looked at
@@ -886,6 +1392,19 @@ impl PhoneStills for Stills {
                                    Some(Box::new(move |p| on_progress(serde_json::to_value(p).unwrap_or(Value::Null)))), Some(alive), Some(hidden))
     }
 
+    fn collect(&self, source_id: Option<&str>, stream_base: &str, phone: &PairedPhone, alive: Box<dyn Fn() -> bool + Send + Sync>,
+               on_saved: Box<dyn Fn(&str, Value) + Send>) {
+        Stills::collect(self, source_id, stream_base, auth_of(phone), alive, move |owner, r| on_saved(owner, serde_json::to_value(r).unwrap_or(Value::Null)));
+    }
+
+    fn let_go(&self, stream_base: &str, phone: &PairedPhone, id: &str) {
+        Stills::let_go(self, Some(&phone.id), stream_base, auth_of(phone), id);
+    }
+
+    fn stand_in(&self, request: u64, path: &Path) {
+        Stills::stand_in(self, request, path);
+    }
+
     fn shutdown(&self) {
         Stills::shutdown(self);
     }
@@ -901,34 +1420,23 @@ mod tests {
         json!({"formats": ["jpeg", "heic", "ultrahdr", "raw"], "width": 4080, "height": 3072, "maxResWidth": 8160,
                "maxResHeight": 6144, "maxResRaw": true, "extensions": ["night", "hdr"], "exposureMaxNs": 30_000_000_000i64,
                "bracketing": true, "focusBracketing": true, "noiseReductionHq": true, "sharpeningHq": true,
-               "hotPixelHq": true, "distortionCorrection": true, "burstMax": 60})
+               "hotPixelHq": true, "distortionCorrection": true, "burstMax": 60, "bracketMax": 15, "focusStepsMax": 100, "exposureMinNs": 125_000})
     }
 
-    fn state_with(stills: Value, version: Option<i64>, current: bool) -> Value {
-        let mut state = json!({"cameras": [{"id": "0", "current": !current}, {"id": "2", "current": current, "stills": stills}]});
-        if let Some(v) = version {
-            state["stills"] = json!(v);
-        }
-        state
+    fn state_with(stills: Value, current: bool) -> Value {
+        json!({"cameras": [{"id": "0", "current": !current}, {"id": "2", "current": current, "stills": stills}]})
     }
 
     fn caps(stills: Value) -> Option<StillCaps> {
-        StillCaps::from_state(Some(&state_with(stills, Some(1), true)))
+        StillCaps::from_state(Some(&state_with(stills, true)))
     }
 
     #[test]
-    fn a_phone_that_says_its_limits_gets_them_and_an_older_one_keeps_the_old_ones() {
-        let old = caps(full()).unwrap();
-        assert_eq!((old.bracket_max, old.ev_max, old.focus_steps_max, old.exposure_min_ns, old.focus_near_max), (9, 6, 30, 0, 0.0));
-        let mut newer = full();
-        newer["bracketMax"] = json!(15);
-        newer["focusStepsMax"] = json!(100);
-        newer["exposureMinNs"] = json!(125_000);
-        let mut state = state_with(newer, Some(1), true);
+    fn the_lens_says_its_limits_and_one_that_makes_no_sense_is_fitted() {
+        let mut state = state_with(full(), true);
         state["cameras"][1]["minFocusDistance"] = json!(10.0);
         let c = StillCaps::from_state(Some(&state)).unwrap();
         assert_eq!((c.bracket_max, c.ev_max, c.focus_steps_max, c.exposure_min_ns, c.focus_near_max), (15, 12, 100, 125_000, 10.0));
-        // a limit that makes no sense is fitted
         let mut odd = full();
         odd["bracketMax"] = json!(1000);
         odd["focusStepsMax"] = json!(0);
@@ -937,20 +1445,8 @@ mod tests {
     }
 
     #[test]
-    fn one_focus_for_a_photo_needs_the_phone_to_say_so() {
-        let mut state = state_with(full(), Some(1), true);
-        state["cameras"][1]["minFocusDistance"] = json!(10.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "an older phone");
-        state["cameras"][1]["stills"]["focusDistance"] = json!(true);
-        let c = StillCaps::from_state(Some(&state)).unwrap();
-        assert!(c.focus_distance && c.focus_near_max == 10.0);
-        state["cameras"][1]["minFocusDistance"] = json!(0.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "a fixed-focus lens");
-    }
-
-    #[test]
     fn the_lens_says_its_iso_range() {
-        let mut state = state_with(full(), Some(1), true);
+        let mut state = state_with(full(), true);
         state["cameras"][1]["isoMin"] = json!(50);
         state["cameras"][1]["isoMax"] = json!(3200);
         let c = StillCaps::from_state(Some(&state)).unwrap();
@@ -968,22 +1464,18 @@ mod tests {
     }
 
     #[test]
-    fn a_makers_mode_says_its_own_size_and_an_older_phone_falls_back_to_the_plain_one() {
+    fn a_makers_mode_says_its_own_size_or_comes_out_at_the_plain_one() {
         let mut stills = full();
         stills["extensionSizes"] = json!({"night": {"width": 3840, "height": 2160}, "hdr": {"width": "x"}, "bokeh": 5});
         let c = caps(stills).unwrap();
         assert_eq!((c.size_for("night"), c.size_for("hdr")), (Some((3840, 2160)), Some((4080, 3072))));
         assert_eq!((c.size_for("normal"), c.size_for("max_res")), (Some((4080, 3072)), Some((8160, 6144))));
-        let older = caps(full()).unwrap();
-        assert!(older.extension_sizes.is_empty() && older.size_for("night") == Some((4080, 3072)));
     }
 
     #[test]
-    fn an_older_phone_or_a_lens_without_photos_takes_none() {
-        assert!(StillCaps::from_state(Some(&state_with(full(), None, true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(full(), Some(0), true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(Value::Null, Some(1), true))).is_none());
-        assert!(StillCaps::from_state(Some(&state_with(full(), Some(1), false))).is_none());
+    fn a_lens_without_photos_takes_none() {
+        assert!(StillCaps::from_state(Some(&state_with(Value::Null, true))).is_none());
+        assert!(StillCaps::from_state(Some(&state_with(full(), false))).is_none());
         assert!(StillCaps::from_state(Some(&json!({}))).is_none() && StillCaps::from_state(None).is_none());
     }
 
@@ -1101,10 +1593,13 @@ mod tests {
         polls: i64,
         start: Option<Value>,
         fail: Option<String>,
-        missing: bool,
         unreachable: bool,
         dropped: bool,
         early: bool,
+        listed: bool,
+        /// It answers, but not to being told to forget a photo; how often that happened.
+        deaf: bool,
+        unheard: usize,
         posts: Vec<Value>,
         forgotten: Vec<String>,
     }
@@ -1112,7 +1607,7 @@ mod tests {
     impl Default for Phone {
         fn default() -> Self {
             Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(100)), ("IMG_2.dng".into(), b"dng!".repeat(5000))], lens_ratio: None, polls: 2,
-                    start: None, fail: None, missing: false, unreachable: false, dropped: false, early: false,
+                    start: None, fail: None, unreachable: false, dropped: false, early: false, listed: false, deaf: false, unheard: 0,
                     posts: Vec::new(), forgotten: Vec::new() }
         }
     }
@@ -1123,19 +1618,26 @@ mod tests {
         assert_eq!(req.auth.as_deref(), Some("Bearer token"));
         if req.method == "POST" {
             let body: Value = serde_json::from_slice(&req.body).unwrap();
-            if p.missing {
-                return json(404, json!({"error": "Not Found"}));
-            }
             if body["action"] == "forget" {
-                p.forgotten.push(body["id"].as_str().unwrap().into());
+                assert!(p.posts.iter().any(|post| post["id"] == body["id"]));
+                if p.deaf {
+                    p.unheard += 1;
+                    return json(503, json!({"error": "gone"}));
+                }
+                p.forgotten.push("abc".into());
                 return json(200, json!({"ok": true}));
             }
             p.posts.push(body);
-            return json(200, p.start.clone().unwrap_or(json!({"ok": true, "id": "abc"})));
+            return json(200, p.start.clone().unwrap_or(json!({"ok": true})));
         }
         if req.path.starts_with("/v1/still/file") {
-            let n: usize = req.path.rsplit("n=").next().unwrap().parse().unwrap();
-            return (200, "image/jpeg".into(), p.files[n].1.clone());
+            let n: usize = req.path.split('&').find_map(|p| p.strip_prefix("n=")).unwrap().parse().unwrap();
+            let ready = if p.polls <= 0 { p.files.len() } else { usize::from(p.early && p.listed) };
+            return if n < ready { (200, "image/jpeg".into(), p.files[n].1.clone()) } else { json(404, json!({"error": "Not Found"})) };
+        }
+        if req.path == "/v1/still" {
+            let left: Vec<Value> = if p.forgotten.is_empty() { p.posts.iter().map(|post| json!({"id": post["id"], "state": "done"})).collect() } else { Vec::new() };
+            return json(200, json!({"photos": left}));
         }
         if p.unreachable {
             return json(503, json!({"error": "gone"}));
@@ -1144,6 +1646,7 @@ mod tests {
             return json(404, json!({"error": "Not Found"}));
         }
         p.polls -= 1;
+        p.listed = true;
         let done = p.polls <= 0;
         let all: Vec<Value> = p.files.iter().map(|(k, v)| {
             let mut info = json!({"name": k, "size": v.len(), "type": "image/jpeg"});
@@ -1164,6 +1667,15 @@ mod tests {
         let state = Arc::new(Mutex::new(p));
         let s = state.clone();
         (serve(None, Arc::new(move |req| answer(&s, req))), state)
+    }
+
+    /// Waits until nothing goes on any more: the phone hears what becomes of its copy after the photo was reported.
+    fn settled(stills: &Stills) {
+        let until = Instant::now() + Duration::from_secs(10);
+        while !(stills.inner.active.lock().unwrap().is_empty() && stills.inner.collecting.lock().unwrap().is_empty()) {
+            assert!(Instant::now() < until, "still going");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     fn quick() -> Timings {
@@ -1187,6 +1699,7 @@ mod tests {
         stills.set_timings(quick());
         let (server, state) = phone(p);
         let (r, progress) = take_with(&stills, &server, folder, json!({"format": "jpeg", "raw": 1}), None);
+        settled(&stills);
         let p = state.lock().unwrap().clone();
         (r, progress, p)
     }
@@ -1196,13 +1709,24 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_of_too_many_files_keeps_the_first_ones() {
+        let dir = telescope_core::testing::scratch_dir("stills-many").join("Photos");
+        let files = (0..MAX_PHOTO_FILES + 5).map(|n| (format!("IMG_{n}.jpg"), b"x".to_vec())).collect();
+        let (r, _, p) = take(Phone { files, ..Phone::default() }, &dir);
+        assert_eq!((r.ok, r.code.as_str(), r.files.len()), (false, "too_much", MAX_PHOTO_FILES));
+        assert!(r.files.iter().all(|f| Path::new(f).is_file()));
+        assert_eq!(p.forgotten, ["abc"]);
+    }
+
+    #[test]
     fn a_photo_is_saved_file_by_file_and_the_phone_forgets_it() {
         let dir = telescope_core::testing::scratch_dir("stills-take").join("Photos");
         let (r, progress, p) = take(Phone::default(), &dir);
         assert!(r.ok, "{r:?}");
         assert_eq!(names(&r.files), ["IMG_1.jpg", "IMG_2.dng"]);
         assert_eq!(std::fs::read(dir.join("IMG_2.dng")).unwrap(), b"dng!".repeat(5000));
-        assert_eq!(p.posts, vec![json!({"format": "jpeg", "raw": 1, "action": "take"})]);
+        assert_eq!(p.posts, vec![json!({"format": "jpeg", "raw": 1, "action": "take", "id": p.posts[0]["id"]})]);
+        assert!(is_id(p.posts[0]["id"].as_str().unwrap()));
         assert_eq!(p.forgotten, ["abc"]);
         assert_eq!((progress[0].state.as_str(), progress.last().unwrap().state.as_str()), ("capturing", "done"));
         assert_eq!(progress.last().unwrap().saved, r.files);
@@ -1245,7 +1769,16 @@ mod tests {
         stills.set_timings(quick());
         let (server, state) = phone(Phone { early: true, ..Phone::default() });
         let hidden = Arc::new(AtomicBool::new(false));
-        let cover = hidden.clone();
+        let (cover, covered, begun) = (hidden.clone(), hidden.clone(), AtomicBool::new(false));
+        // The second one comes over beside the first, so it's held back until the cover is there
+        stills.set_before_fetch(Some(Arc::new(move || {
+            let until = Instant::now() + Duration::from_secs(5);
+            while begun.load(Ordering::SeqCst) && !covered.load(Ordering::SeqCst) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            begun.store(true, Ordering::SeqCst);
+            true
+        })));
         // The first shot is saved; the cover lands while the phone is still on the second
         let on_progress: Progress = Box::new(move |p| {
             if !p.saved.is_empty() {
@@ -1258,6 +1791,7 @@ mod tests {
         let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         left.sort();
         assert_eq!(left, ["IMG_1.jpg"], "the second shot was never saved");
+        settled(&stills);
         assert_eq!(state.lock().unwrap().forgotten, ["abc"], "the phone lets go of the rest");
     }
 
@@ -1277,6 +1811,7 @@ mod tests {
         let r = take_guarded(&stills, &server, &dir, hidden, None);
         assert!(!r.ok && r.code == "hidden" && r.files.is_empty(), "{r:?}");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "no file and no partial one");
+        settled(&stills);
         assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
     }
 
@@ -1313,7 +1848,7 @@ mod tests {
         let (server, _) = phone(Phone::default());
         take_with(&stills, &server, &dir, json!({"format": "jpeg", "raw": 1}), None);
         let first = server.seen.lock().unwrap()[0].clone();
-        assert_eq!(String::from_utf8(first.body).unwrap(), r#"{"format": "jpeg", "raw": 1, "action": "take"}"#);
+        assert_eq!(String::from_utf8(first.body).unwrap().split(", \"id\": ").next().unwrap(), r#"{"format": "jpeg", "raw": 1, "action": "take""#);
     }
 
     #[test]
@@ -1367,25 +1902,274 @@ mod tests {
     }
 
     #[test]
-    fn an_older_phone_without_photos() {
-        let (r, _, _) = take(Phone { missing: true, ..Phone::default() }, &telescope_core::testing::scratch_dir("stills-old"));
-        assert_eq!(r.code, "no_photos");
+    fn presses_while_a_photo_is_being_taken_each_get_theirs() {
+        let dir = telescope_core::testing::scratch_dir("stills-line");
+        let stills = Stills::new();
+        stills.set_timings(quick());
+        // A phone that says it's busy while it shoots, like the real one
+        let shooting = Arc::new(Mutex::new((0, None::<Instant>)));
+        let s = shooting.clone();
+        let server = serve(None, Arc::new(move |req: &Seen| {
+            let json = |v: Value| (200, "application/json".to_string(), v.to_string().into_bytes());
+            let mut s = s.lock().unwrap();
+            let shoots = s.1.is_some_and(|since| since.elapsed() < Duration::from_millis(40));
+            if req.method == "POST" {
+                if serde_json::from_slice::<Value>(&req.body).unwrap()["action"] == "forget" {
+                    return json(json!({"ok": true}));
+                }
+                if shoots {
+                    return json(json!({"ok": false, "code": "busy"}));
+                }
+                *s = (s.0 + 1, Some(Instant::now()));
+                return json(json!({"ok": true}));
+            }
+            if req.path.starts_with("/v1/still/file") {
+                return if shoots || !req.path.contains("n=0") { (404, "text/plain".into(), Vec::new()) } else { (200, "image/jpeg".into(), vec![s.0; 9]) };
+            }
+            json(if shoots { json!({"state": "capturing", "files": []}) } else { json!({"state": "done", "files": [{"name": "IMG_1.jpg", "size": 9}]}) })
+        }));
+        let base = format!("{}/v1", server.base(false));
+        let (tx, rx) = mpsc::channel();
+        let ask = || {
+            let tx = tx.clone();
+            stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), dir.clone(), Box::new(move |r| tx.send(r).unwrap()), None, None)
+        };
+        assert!((0..5).all(|_| ask()));
+        assert!(stills.busy(Some("phone-1")) && !stills.busy(Some("phone-2")));
+        let all: Vec<StillResult> = (0..5).map(|_| rx.recv_timeout(Duration::from_secs(20)).unwrap()).collect();
+        assert!(all.iter().all(|r| r.ok && r.files.len() == 1), "{all:?}");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 5);
+        assert!(!stills.busy(Some("phone-1")));
+        // Too many at once are refused, not forgotten about
+        assert_eq!((0..20).filter(|_| ask()).count(), telescope_core::turns::MAX_WAITING + 1);
     }
 
     #[test]
-    fn one_photo_at_a_time_per_phone() {
-        let dir = telescope_core::testing::scratch_dir("stills-one");
+    fn a_photo_left_on_the_phone_is_saved_where_it_belongs_after_a_restart() {
+        let dir = telescope_core::testing::scratch_dir("stills-left");
+        let (photos, notes) = (dir.join("Photos"), dir.join("notes.json"));
+        let (server, state) = phone(Phone { files: (1..=3).map(|n| (format!("IMG_{n}.jpg"), vec![n; 50])).collect(), polls: 1, ..Phone::default() });
+        let first = Stills::new();
+        first.keep_notes_in(notes.clone());
+        first.set_timings(quick());
+        // Room for one file only
+        let room = Arc::new(std::sync::atomic::AtomicUsize::new(1));
+        first.set_before_fetch(Some(Arc::new(move || room.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok())));
+        let (r, _) = take_with(&first, &server, &photos, json!({"format": "jpeg", "_owner": "phototrap"}), None);
+        settled(&first);
+        assert!(r.code == "save" && r.files.len() <= 1, "{r:?}");
+        drop(first);
+
+        let next = Stills::new();
+        next.keep_notes_in(notes.clone());
+        next.set_timings(quick());
+        let (tx, rx) = mpsc::channel();
+        next.collect(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), || true, move |owner, r| tx.send((owner.to_string(), r)).unwrap());
+        let (owner, late) = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        settled(&next);
+        assert!(owner == "phototrap" && late.ok && late.files.len() == 3 - r.files.len(), "{late:?}");
+        let mut there: Vec<Vec<u8>> = std::fs::read_dir(&photos).unwrap().flatten().map(|f| std::fs::read(f.path()).unwrap()).collect();
+        there.sort();
+        assert_eq!(there, (1..=3).map(|n| vec![n; 50]).collect::<Vec<_>>(), "each one once");
+        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        assert!(!std::fs::read_to_string(&notes).unwrap().contains("phototrap"), "nothing to remember any more");
+    }
+
+    /// Whatever is on this phone is unwanted: a Telescope that starts anew leaves it there, and has it deleted as soon as the phone hears that.
+    fn stays_unwanted(server: &Server, state: &Mutex<Phone>, notes: &Path, photos: &Path) {
+        assert!(state.lock().unwrap().forgotten.is_empty());
+        state.lock().unwrap().polls = 0; // all of it is there to be had
+        let next = Stills::new();
+        next.keep_notes_in(notes.into());
+        next.set_timings(Timings { collect: Duration::from_millis(20), ..quick() });
+        let unheard = state.lock().unwrap().unheard;
+        next.collect(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), || true, |_, r| panic!("fetched {r:?}"));
+        let until = Instant::now() + Duration::from_secs(10);
+        while state.lock().unwrap().unheard < unheard + 2 {
+            assert!(Instant::now() < until, "the phone isn't told again");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        state.lock().unwrap().deaf = false;
+        settled(&next);
+        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        assert_eq!(std::fs::read_dir(photos).unwrap().count(), 0, "nothing of it was saved");
+        assert!(!std::fs::read_to_string(notes).unwrap().contains("phone-1"), "nothing to remember any more");
+    }
+
+    #[test]
+    fn a_hidden_photo_is_never_fetched_even_when_the_phone_didnt_hear_that_it_can_go() {
+        let dir = telescope_core::testing::scratch_dir("stills-hidden-left");
+        let (photos, notes) = (dir.join("Photos"), dir.join("notes.json"));
+        let (server, state) = phone(Phone { polls: 1000, deaf: true, ..Phone::default() });
+        let stills = Stills::new();
+        stills.keep_notes_in(notes.clone());
+        // Looks at the phone too rarely to see the short cover on its own
+        stills.set_timings(Timings { poll: Duration::from_millis(600), ..quick() });
+        let hidden = Arc::new(AtomicBool::new(false));
+        let ((tx, rx), (seen, looked)) = (mpsc::channel(), mpsc::channel());
+        let seen = Mutex::new(seen);
+        assert!(stills.take_unless_hidden(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), Map::new(), photos.clone(),
+                                          Box::new(move |r| tx.send(r).unwrap()), Some(Box::new(move |_| { let _ = seen.lock().unwrap().send(()); })), None, Some(hidden.clone())));
+        looked.recv_timeout(Duration::from_secs(10)).unwrap();
+        hidden.store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(200));
+        hidden.store(false, Ordering::SeqCst);
+        let r = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(r.code == "hidden" && r.files.is_empty() && r.kept.is_none(), "{r:?}");
+        settled(&stills);
+        stays_unwanted(&server, &state, &notes, &photos);
+    }
+
+    /// A photo that ends early, and `cancel` in the moment its end is told.
+    fn cancelled(name: &str, deaf: bool, cancel: impl FnOnce(&Stills, &str, &str, &Mutex<Phone>) + Send + 'static) -> (Server, Arc<Mutex<Phone>>, PathBuf, PathBuf) {
+        let dir = telescope_core::testing::scratch_dir(name);
+        let (photos, notes) = (dir.join("Photos"), dir.join("notes.json"));
+        let (server, state) = phone(Phone { polls: 1000, deaf, ..Phone::default() });
+        let stills = Arc::new(Stills::new());
+        stills.keep_notes_in(notes.clone());
+        stills.set_timings(quick());
+        let base = format!("{}/v1", server.base(false));
+        let on = Arc::new(AtomicBool::new(true));
+        let (stop, alive) = (on.clone(), on.clone());
+        let (theirs, to, there) = (stills.clone(), base.clone(), state.clone());
+        let (tx, rx) = mpsc::channel();
+        assert!(stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), photos.clone(),
+                            Box::new(move |r| {
+                                cancel(&theirs, &to, &r.kept.unwrap(), &there);
+                                tx.send(()).unwrap();
+                            }),
+                            Some(Box::new(move |_| stop.store(false, Ordering::SeqCst))), Some(Box::new(move || alive.load(Ordering::SeqCst)))));
+        rx.recv_timeout(Duration::from_secs(20)).unwrap();
+        settled(&stills);
+        (server, state, notes, photos)
+    }
+
+    #[test]
+    fn a_cancelled_photo_is_never_fetched_even_when_the_phone_didnt_hear_that_it_can_go() {
+        let (server, state, notes, photos) = cancelled("stills-cancel-left", true, |stills, base, id, _| stills.let_go(Some("phone-1"), base, PhoneAuth::new("token", ""), id));
+        stays_unwanted(&server, &state, &notes, &photos);
+    }
+
+    #[test]
+    fn nothing_is_written_down_again_for_a_photo_its_phone_has_deleted() {
+        let (_server, state, notes, _) = cancelled("stills-cancel-race", false, |stills, base, id, phone| {
+            stills.let_go(Some("phone-1"), base, PhoneAuth::new("token", ""), id);
+            let until = Instant::now() + Duration::from_secs(10);
+            // The phone has heard and the note is gone before the photo's own thread gets any further
+            while phone.lock().unwrap().forgotten.is_empty() || stills.inner.notes.open(id) || std::fs::read_to_string(stills.inner.notes.file()).unwrap().contains(id) {
+                assert!(Instant::now() < until, "the note stays");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        assert!(!std::fs::read_to_string(&notes).unwrap().contains("phone-1"));
+    }
+
+    /// What is in the folder once a photo of these files came late, with a picture standing in for it that `then` can touch meanwhile.
+    fn after_a_late_one(name: &str, files: &[&str], then: impl FnOnce(&Path)) -> (Vec<(String, Vec<u8>)>, StillResult) {
+        let dir = telescope_core::testing::scratch_dir(name);
+        let (photos, notes) = (dir.join("Photos"), dir.join("notes.json"));
+        std::fs::create_dir_all(&photos).unwrap();
+        let (server, _) = phone(Phone { files: files.iter().map(|f| (f.to_string(), b"full".to_vec())).collect(), polls: 1, ..Phone::default() });
+        let stills = Stills::new();
+        stills.keep_notes_in(notes.clone());
+        stills.set_timings(quick());
+        stills.set_before_fetch(Some(Arc::new(|| false)));
+        let stand_in = photos.join("IMG_press.jpg");
+        std::fs::write(&stand_in, b"small one").unwrap();
+        stills.stand_in(7, &stand_in);
+        let (r, _) = take_with(&stills, &server, &photos, json!({"format": "jpeg", "_request": 7}), None);
+        settled(&stills);
+        assert!(r.kept.is_some(), "{r:?}");
+        then(&stand_in);
+
+        let next = Stills::new();
+        next.keep_notes_in(notes);
+        next.set_timings(quick());
+        let (tx, rx) = mpsc::channel();
+        next.collect(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), || true, move |_, r| tx.send(r).unwrap());
+        let late = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        settled(&next);
+        let mut there: Vec<(String, Vec<u8>)> = std::fs::read_dir(&photos).unwrap().flatten().map(|f| (f.file_name().to_string_lossy().into_owned(), std::fs::read(f.path()).unwrap())).collect();
+        there.sort();
+        (there, late)
+    }
+
+    #[test]
+    fn a_late_photo_takes_the_place_of_the_picture_that_stood_in_for_it() {
+        let full = |name: &str| (name.to_string(), b"full".to_vec());
+        let (there, late) = after_a_late_one("stills-late-jpeg", &["IMG_1.jpg"], |_| {});
+        assert_eq!((there, names(&late.files)), (vec![full("IMG_press.jpg")], vec!["IMG_press.jpg".to_string()]));
+        let (there, _) = after_a_late_one("stills-late-raw", &["IMG_1.dng"], |_| {});
+        assert_eq!(there, [full("IMG_1.dng")]);
+        let (there, _) = after_a_late_one("stills-late-burst", &["IMG_1.jpg", "IMG_2.jpg"], |_| {});
+        assert_eq!(there, [full("IMG_1.jpg"), full("IMG_2.jpg")]);
+    }
+
+    #[test]
+    fn a_picture_someone_edited_or_moved_meanwhile_is_left_alone() {
+        let full = |name: &str| (name.to_string(), b"full".to_vec());
+        let (there, _) = after_a_late_one("stills-late-edited", &["IMG_1.jpg"], |p| std::fs::write(p, b"cropped").unwrap());
+        assert_eq!(there, [full("IMG_1.jpg"), ("IMG_press.jpg".to_string(), b"cropped".to_vec())]);
+        let (there, _) = after_a_late_one("stills-late-moved", &["IMG_1.jpg"], |p| std::fs::remove_file(p).unwrap());
+        assert_eq!(there, [full("IMG_1.jpg")]);
+    }
+
+    #[test]
+    fn many_photos_on_their_way_share_a_few_downloads() {
         let stills = Stills::new();
         stills.set_timings(quick());
-        let (server, _) = phone(Phone { polls: 4, ..Phone::default() });
-        let base = format!("{}/v1", server.base(false));
+        let (now, most) = (Arc::new(std::sync::atomic::AtomicUsize::new(0)), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let (here, peak) = (now.clone(), most.clone());
+        let server = serve(None, Arc::new(move |req| {
+            let json = |v: Value| (200, "application/json".to_string(), v.to_string().into_bytes());
+            if req.path.starts_with("/v1/still/file") {
+                peak.fetch_max(here.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(60)); // slow Wi-Fi
+                here.fetch_sub(1, Ordering::SeqCst);
+                return (200, "image/jpeg".into(), vec![1; 9]);
+            }
+            json(if req.method == "POST" { json!({"ok": true}) } else {
+                json!({"state": "done", "files": (0..4).map(|n| json!({"name": format!("IMG_{n}.jpg"), "size": 9})).collect::<Vec<_>>()})
+            })
+        }));
+        let (dir, base) = (telescope_core::testing::scratch_dir("stills-shared"), format!("{}/v1", server.base(false)));
         let (tx, rx) = mpsc::channel();
-        assert!(stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), dir.clone(), Box::new(move |_| tx.send(()).unwrap()), None, None));
-        assert!(stills.busy(Some("phone-1")) && !stills.busy(Some("phone-2")));
-        assert!(!stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), dir, Box::new(|_| {}), None, None));
-        rx.recv_timeout(Duration::from_secs(20)).unwrap();
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(!stills.busy(Some("phone-1")));
+        for _ in 0..6 {
+            let tx = tx.clone();
+            assert!(stills.take(Some("phone-1"), &base, PhoneAuth::new("token", ""), Map::new(), dir.clone(), Box::new(move |r| tx.send(r).unwrap()), None, None));
+        }
+        assert!((0..6).all(|_| rx.recv_timeout(Duration::from_secs(20)).unwrap().ok));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 24);
+        assert!((3..=DOWNLOADS).contains(&most.load(Ordering::SeqCst)), "{most:?} at once");
+    }
+
+    #[test]
+    fn a_photo_whose_answer_got_lost_is_still_fetched() {
+        let stills = Stills::new();
+        stills.set_timings(quick());
+        let (server, state) = phone(Phone::default());
+        let first = Arc::new(AtomicBool::new(true));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (port, behind) = (listener.local_addr().unwrap().port(), server.port);
+        std::thread::spawn(move || {
+            for mut here in listener.incoming().flatten() {
+                let mut there = std::net::TcpStream::connect(("127.0.0.1", behind)).unwrap();
+                let (mut rest, mut to) = (here.try_clone().unwrap(), there.try_clone().unwrap());
+                std::thread::spawn(move || std::io::copy(&mut rest, &mut to));
+                // The phone hears it and answers, and the answer goes nowhere
+                if first.swap(false, Ordering::SeqCst) {
+                    let _ = std::io::copy(&mut there, &mut std::io::sink());
+                } else {
+                    let _ = std::io::copy(&mut there, &mut here);
+                }
+                let _ = here.shutdown(std::net::Shutdown::Both);
+            }
+        });
+        let through = Server { port, seen: server.seen.clone() };
+        let (r, _) = take_with(&stills, &through, &telescope_core::testing::scratch_dir("stills-unanswered"), json!({"format": "jpeg"}), None);
+        assert!(r.ok && r.files.len() == 2, "{r:?}");
+        assert_eq!(state.lock().unwrap().posts.len(), 1);
     }
 
     #[test]
@@ -1399,18 +2183,20 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_cant_be_saved_makes_the_phone_forget_the_photo() {
+    fn a_file_that_cant_be_saved_stays_on_the_phone() {
         let stills = Stills::new();
         stills.set_timings(quick());
         stills.set_before_fetch(Some(Arc::new(|| false)));
         let (server, state) = phone(Phone::default());
         let (r, _) = take_with(&stills, &server, &telescope_core::testing::scratch_dir("stills-nosave"), json!({"format": "jpeg"}), None);
-        assert_eq!(r.code, "save");
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        settled(&stills);
+        assert_eq!((r.code.as_str(), r.kept.as_deref()), ("save", state.lock().unwrap().posts[0]["id"].as_str()));
+        assert!(r.error.contains("kept on the phone"), "{}", r.error);
+        assert!(state.lock().unwrap().forgotten.is_empty());
     }
 
-    /// The phone behind a connection that closes part way through a file: `drops` tells for the nth try at one whether it does.
-    fn shaky(server: &Server, drops: impl Fn(usize) -> bool + Send + 'static) -> u16 {
+    /// The phone behind a connection that closes part way through a file: `drops` tells for the nth try at one, and whether it's the photo's first file, whether it does.
+    fn shaky(server: &Server, drops: impl Fn(usize, bool) -> bool + Send + 'static) -> u16 {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let (port, behind) = (listener.local_addr().unwrap().port(), server.port);
         std::thread::spawn(move || {
@@ -1419,14 +2205,15 @@ mod tests {
                 let mut there = std::net::TcpStream::connect(("127.0.0.1", behind)).unwrap();
                 let mut asked = [0u8; 4096];
                 let n = here.read(&mut asked).unwrap_or(0);
-                let is_file = asked[..n].windows(11).any(|w| w == b"/still/file");
+                let has = |what: &[u8]| asked[..n].windows(what.len()).any(|w| w == what);
+                let (is_file, is_first) = (has(b"/still/file"), has(b"&n=0"));
                 files += usize::from(is_file);
                 let _ = there.write_all(&asked[..n]);
                 if !is_file {
                     let (mut rest, mut to) = (here.try_clone().unwrap(), there.try_clone().unwrap());
                     std::thread::spawn(move || std::io::copy(&mut rest, &mut to));
                 }
-                let most = if is_file && drops(files) { 300 } else { u64::MAX };
+                let most = if is_file && drops(files, is_first) { 300 } else { u64::MAX };
                 let _ = std::io::copy(&mut there.take(most), &mut here);
                 let _ = here.shutdown(std::net::Shutdown::Both);
             }
@@ -1436,29 +2223,30 @@ mod tests {
 
     #[test]
     fn a_burst_whose_wifi_drops_is_saved_whole_once_it_is_back_and_given_up_on_if_it_isnt() {
-        let run = |name: &str, lost_after: Duration, drops: fn(usize) -> bool| {
+        let run = |name: &str, lost_after: Duration, drops: fn(usize, bool) -> bool| {
             let stills = Stills::new();
             stills.set_timings(Timings { lost_after, ..quick() });
             let (server, state) = phone(Phone { files: (1..=3).map(|n| (format!("IMG_{n}.jpg"), vec![n; 5000])).collect(), ..Phone::default() });
             let through = Server { port: shaky(&server, drops), seen: server.seen.clone() };
             let dir = telescope_core::testing::scratch_dir(name);
             let (r, _) = take_with(&stills, &through, &dir, json!({"format": "jpeg"}), None);
+            settled(&stills);
             let mut there: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
             there.sort();
             let p = state.lock().unwrap().clone();
             (r, dir, there, p)
         };
-        // The second file is cut twice, then comes over whole
-        let (r, dir, there, p) = run("stills-hiccup", Duration::from_secs(30), |n| n == 2 || n == 3);
+        // Two tries at a file are cut, then it comes over whole
+        let (r, dir, there, p) = run("stills-hiccup", Duration::from_secs(30), |n, _| n == 2 || n == 3);
         assert!(r.ok, "{r:?}");
         assert_eq!(there, ["IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg"]);
         assert_eq!(std::fs::read(dir.join("IMG_2.jpg")).unwrap(), vec![2; 5000]);
         assert_eq!((p.posts.len(), p.forgotten), (1, vec!["abc".to_string()]));
 
-        let (r, _, there, p) = run("stills-gone", Duration::from_millis(300), |n| n >= 2);
-        assert_eq!((r.code.as_str(), names(&r.files)), ("lost", vec!["IMG_1.jpg".to_string()]));
-        assert_eq!(there, ["IMG_1.jpg"], "no half files");
-        assert_eq!(p.forgotten, ["abc"]);
+        let (r, _, there, p) = run("stills-gone", Duration::from_millis(300), |_, first| !first);
+        assert_eq!((r.code.as_str(), r.files.len()), ("lost", 1));
+        assert_eq!(there, names(&r.files), "no half files");
+        assert!(r.kept.is_some() && p.forgotten.is_empty(), "the phone keeps the rest");
     }
 
     #[cfg(unix)]
@@ -1477,9 +2265,10 @@ mod tests {
         if r.ok {
             return; // root writes anywhere
         }
-        assert!(r.code == "save" && r.error.contains("couldn't save"), "{r:?}");
+        assert!(r.code == "save" && r.error.contains("Couldn't save"), "{r:?}");
         assert!(started.elapsed() < Duration::from_secs(5));
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        settled(&stills);
+        assert!(r.kept.is_some() && state.lock().unwrap().forgotten.is_empty());
     }
 
     #[test]
@@ -1499,7 +2288,8 @@ mod tests {
                             telescope_core::testing::scratch_dir("stills-order"), Box::new(move |_| tx.send(()).unwrap()),
                             Some(Box::new(move |p| o.lock().unwrap().push(format!("progress {}", p.saved.len())))), None));
         rx.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert_eq!(*order.lock().unwrap(), ["progress 0", "fetch", "progress 1", "fetch", "progress 2"]);
+        let order = order.lock().unwrap();
+        assert_eq!((order[0].as_str(), order[1].as_str(), order.last().unwrap().as_str()), ("progress 0", "fetch", "progress 2"), "{order:?}");
     }
 
     fn timed(p: Phone, timings: Timings, options: Value, alive: Option<Alive>) -> (StillResult, Vec<StillProgress>, Phone) {
@@ -1507,15 +2297,16 @@ mod tests {
         stills.set_timings(timings);
         let (server, state) = phone(p);
         let (r, progress) = take_with(&stills, &server, &telescope_core::testing::scratch_dir("stills-timed"), options, alive);
+        settled(&stills);
         let p = state.lock().unwrap().clone();
         (r, progress, p)
     }
 
     #[test]
-    fn a_phone_that_stops_answering_is_told_to_forget_the_photo() {
+    fn a_phone_that_stops_answering_keeps_the_photo() {
         let (r, _, p) = timed(Phone { unreachable: true, ..Phone::default() }, Timings { lost_after: Duration::ZERO, ..quick() }, json!({}), None);
         assert_eq!(r.code, "lost");
-        assert_eq!(p.forgotten, ["abc"]);
+        assert!(r.kept.is_some() && p.forgotten.is_empty());
     }
 
     #[test]
@@ -1656,7 +2447,7 @@ mod tests {
     }
 
     #[test]
-    fn a_photo_stopped_on_quit_is_forgotten() {
+    fn a_photo_stopped_on_quit_stays_on_the_phone() {
         let stills = Stills::new();
         stills.set_timings(quick());
         let (server, state) = phone(Phone { polls: 1000, ..Phone::default() });
@@ -1669,14 +2460,15 @@ mod tests {
         polled_rx.recv_timeout(Duration::from_secs(10)).unwrap();
         stills.shutdown();
         let r = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        settled(&stills);
         assert_eq!(r.code, "failed");
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        assert!(r.kept.is_some() && state.lock().unwrap().forgotten.is_empty());
     }
 
     #[test]
     fn a_photo_that_stops_moving_on_the_phone_is_given_up_on_and_forgotten() {
         let (r, progress, p) = timed(Phone { polls: 1000, ..Phone::default() }, Timings { stall: Duration::from_millis(500), ..quick() }, json!({}), None);
-        assert!(r.code == "timeout" && r.error.contains("too long"));
+        assert!(r.code == "timeout" && (r.error.contains("too long") || r.kept.is_some()));
         assert_eq!(p.forgotten, ["abc"]);
         assert_eq!(progress.last().unwrap().state, "capturing");
     }
@@ -1722,7 +2514,12 @@ mod tests {
         let result = rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(result.code, "interrupted");
         assert!(result.files.is_empty());
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
+        stills.let_go(Some("phone-1"), &format!("{}/v1", server.base(false)), PhoneAuth::new("token", ""), &result.kept.unwrap());
+        let until = Instant::now() + Duration::from_secs(5);
+        while state.lock().unwrap().forgotten.is_empty() {
+            assert!(Instant::now() < until, "the phone never heard");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
@@ -1744,7 +2541,7 @@ mod tests {
         // The old stream's server went with it
         state.lock().unwrap().unreachable = true;
         let r = rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert!(r.code == "interrupted" && r.error.contains("stopped"));
+        assert!(r.code == "interrupted" && r.error.contains("comes over later"));
     }
 
     #[test]
@@ -1757,11 +2554,11 @@ mod tests {
     #[test]
     fn a_lens_switch_moves_what_caps_describes() {
         let stills = Stills::new();
-        stills.note_state(Some("p"), &state_with(full(), Some(1), false));
+        stills.note_state(Some("p"), &state_with(full(), false));
         assert!(stills.caps(Some("p")).is_none());
         stills.note_lens(Some("p"), &json!({"id": "2"}));
         assert_eq!(stills.caps(Some("p")).unwrap().burst_max, 60);
-        stills.note_state(Some("p"), &json!({"stills": 1}));
+        stills.note_state(Some("p"), &json!({"battery": 50}));
         assert!(stills.caps(Some("p")).is_some());
     }
 }

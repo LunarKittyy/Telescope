@@ -164,8 +164,14 @@ pub(crate) struct Eyes {
 /// says its step is running, which is a frame of its own now whatever it published.
 fn eye_list(store: &dyn FrameStore, target: Option<&str>, in_step: bool, now: u64) -> Vec<(String, Option<Frame>)> {
     let mut eyes: Vec<(String, Option<Frame>)> = Vec::new();
-    for sf in store.stream_frames() {
+    // Asked before the pictures are taken, or a stream that sends its hidden one in between would have its clear one pass
+    let owing = store.streams_owing_hiding();
+    for mut sf in store.stream_frames() {
         let own = Some(sf.source_id.as_str()) == target;
+        // From before a Blur now or the like: one eye never goes out clear next to the other's hidden one
+        if !own && owing.contains(&sf.source_id) && !crate::whole_blur::blur_whole(&mut sf.frame) {
+            continue;
+        }
         if sf.age(now) < STALE_NS || (own && in_step) {
             eyes.push((sf.source_id, if own { None } else { Some(sf.frame) }));
         }
@@ -869,6 +875,11 @@ impl StereoPlugin {
         let want = self.on && self.headset && self.web.is_some() && !self.shared.hub().shut;
         if want && self.headset_server.is_none() && self.headset_problem.is_empty() {
             self.start_headset();
+        } else if self.headset_server.is_some() && want {
+            // The network may have changed since the page started. With none at the moment, the one picked is kept
+            if !self.headset_addresses().is_empty() {
+                self.fill_headset_address();
+            }
         } else if !want {
             self.stop_headset();
             self.headset_problem.clear();
@@ -980,7 +991,7 @@ impl StereoPlugin {
             Some((SyncStatus::NotSynced, _)) => (
                 tr("Not synced"),
                 "status_warn",
-                tr("Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."),
+                tr("Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."),
             ),
         }
     }

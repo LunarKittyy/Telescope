@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import http.client
-import json
 import socket
 import threading
 import unittest
@@ -54,21 +53,12 @@ class FakePresenceTest(unittest.TestCase):
             responder.stop()
         self.assertFalse(responder.thread.is_alive())
 
-    def test_legacy_capability_is_optional(self):
+    def test_requests_say_the_desktops_version_and_addresses(self):
         self.assertIsNone(self.phone.desktop_version)
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(self.phone))
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
-            for capable in (True, False):
-                self.phone.presence = capable
-                for path in ("/v1/hello", "/v1/ping"):
-                    client = http.client.HTTPConnection(*server.server_address, timeout=1)
-                    client.request("GET", path, headers={"Authorization": "Bearer " + self.phone.token})
-                    body = json.loads(client.getresponse().read())
-                    client.close()
-                    self.assertEqual(capable, body.get("presence") == 1)
-            self.assertEqual("", self.phone.desktop_version)
             client = http.client.HTTPConnection(*server.server_address, timeout=1)
             client.request("GET", "/v1/ping", headers={"Authorization": "Bearer " + self.phone.token,
                            "X-Telescope-Version": "1.2.4", "X-Telescope-Addresses": "127.0.0.1,192.168.1.3"})

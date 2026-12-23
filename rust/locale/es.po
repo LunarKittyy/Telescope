@@ -219,9 +219,6 @@ msgstr "Agrega efectos divertidos como clones, una capa de invisibilidad, pintur
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Agrega fuentes, elige una y conecta un teléfono por Wi-Fi o USB."
 
-msgid "Add your phone"
-msgstr "Agregar tu teléfono"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "Agregar {name}"
@@ -300,6 +297,9 @@ msgstr "Permite la depuración por USB en el teléfono."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Permite que los efectos pesados, como Fondo y Encuadre automático, se apliquen con menos frecuencia cuando los fotogramas llegan tarde. La calidad completa vuelve cuando hay margen."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Permite el acceso al micrófono en Telescope en el teléfono"
@@ -791,6 +791,9 @@ msgstr "Cámara"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "El acceso a la cámara está desactivado en Windows (Configuración > Privacidad y seguridad > Cámara). Actívalo e intenta de nuevo"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Velocidad de fotogramas de la cámara"
 
@@ -1197,11 +1200,26 @@ msgstr "Computadora"
 msgid "Confirmation required"
 msgstr "Se requiere confirmación"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Conectar por"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Conectado"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Conectando"
@@ -1434,6 +1452,9 @@ msgstr "No se pudo reiniciar"
 
 msgid "Couldn't restore the camera settings."
 msgstr "No se pudieron restaurar los ajustes de la cámara."
+
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
 
 msgid "Couldn't save the picture"
 msgstr "No se pudo guardar la imagen"
@@ -2481,6 +2502,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "Aceleración por hardware"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "La aceleración por hardware se configura allí."
 
@@ -2765,9 +2789,6 @@ msgstr "En Telescope: {status}"
 msgid "In sync"
 msgstr "Sincronizado"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "En la app del teléfono, toca Vincular una computadora"
-
 msgid "In the picture"
 msgstr "En la imagen"
 
@@ -2818,6 +2839,9 @@ msgstr "Instalar controlador"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Instala nuevas versiones de los complementos que activaste y vuelve a activarlos."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Instalar por USB"
 
@@ -2847,6 +2871,9 @@ msgstr "Instalado"
 
 msgid "Installed."
 msgstr "Instalada."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Instalada. Abre Telescope en el teléfono para el siguiente paso."
@@ -2901,6 +2928,9 @@ msgstr "Sigue en tus fuentes y vuelve a aparecer en el selector."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Sigue en tus fuentes, pero sale del selector."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3043,8 +3073,8 @@ msgstr "Un rango menor ofrece pasos más precisos. Un rango mayor ayuda a un tel
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "Deja que Dinámico baje la tasa de bits y la velocidad de fotogramas cuando la conexión sea lenta. Esto solo se aplica mientras Tasa de bits esté en Dinámico."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "Deja que Telescope pida al teléfono una imagen más pequeña cuando los fotogramas lleguen tarde y la cámara virtual no pueda usar todo el tamaño elegido."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Permite que una aplicación de IA lea y cambie la configuración de Telescope."
@@ -3135,6 +3165,9 @@ msgstr "Efectos más ligeros"
 
 msgid "Lighter effects when saving power"
 msgstr "Efectos más ligeros al ahorrar energía"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "Igual que la cámara"
@@ -3291,6 +3324,10 @@ msgstr "Bajar en"
 
 msgid "Lower frame rate"
 msgstr "Bajar velocidad de fotogramas"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Los números más bajos abren más el lente y dejan pasar más luz."
@@ -3805,11 +3842,17 @@ msgstr "No confirmado en el diálogo del entorno de escritorio"
 msgid "Not connected yet"
 msgstr "Aún sin conectar"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "No se encontró. La vinculación y la instalación por USB requieren adb; por Wi-Fi no."
 
 msgid "Not going out"
 msgstr "Sin salida"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Fuera de la imagen"
@@ -3840,9 +3883,6 @@ msgstr "Todavía no en macOS"
 
 msgid "Not on the phone yet"
 msgstr "Aún no está en el teléfono"
-
-msgid "Not paired"
-msgstr "No vinculado"
 
 msgid "Not plugged in"
 msgstr "No conectada"
@@ -3928,6 +3968,9 @@ msgstr "Notificar cuando se ejecute uno"
 
 msgid "Now"
 msgstr "Ahora"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4043,9 +4086,6 @@ msgstr "Se requiere una descarga única (alrededor de {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Se requiere una descarga única (alrededor de {mb} MB). Hasta entonces se usa el recorte normal."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Solo el recorte de alta calidad funciona en el procesador de esta computadora."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Solo un teléfono puede desactivar su cámara y seguir transmitiendo su micrófono."
 
@@ -4054,6 +4094,10 @@ msgstr "Solo hace falta cuando el estado no es Listo."
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Solo quien ha iniciado sesión en esta computadora puede usar un teléfono por USB. Inicia sesión allí e inténtalo de nuevo."
+
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
 
 msgid "Only used in Auto exposure."
 msgstr "Solo se usa en exposición automática."
@@ -4082,8 +4126,8 @@ msgstr "Abre LensLink en el iPhone."
 msgid "Open Telescope on it."
 msgstr "Abre Telescope en él."
 
-msgid "Open Telescope on the phone first."
-msgstr "Abre Telescope en el teléfono primero."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Abre Telescope en el teléfono una vez y luego intenta de nuevo"
@@ -4141,9 +4185,6 @@ msgstr "Abre la configuración de En el aire."
 msgid "Open the Telescope page in the browser again."
 msgstr "Abre de nuevo la página de Telescope en el navegador."
 
-msgid "Open the app on the phone first."
-msgstr "Abre primero la app en el teléfono."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -4174,14 +4215,17 @@ msgstr "Abre la vista previa en una ventana separada."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Abre el letrero en un navegador en una tableta, teléfono u otra computadora"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Opción"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "O conecta el teléfono por USB. Esto necesita depuración por USB."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Otras apps ven a Telescope como una cámara web mediante este controlador. Instalarlo requiere permisos de administrador."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4243,9 +4287,6 @@ msgstr "Se vinculó, pero Telescope no pudo conectarse. Comprueba que la depurac
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Se vinculó, pero el teléfono no apareció. Comprueba que el teléfono y esta computadora estén en la misma red Wi-Fi y que la depuración inalámbrica siga activada. Luego intenta de nuevo."
-
-msgid "Paired."
-msgstr "Vinculado."
 
 msgid "Pairing address"
 msgstr "Dirección de vinculación"
@@ -4340,14 +4381,8 @@ msgstr "El teléfono solo acepta USB"
 msgid "Phone app"
 msgstr "App del teléfono"
 
-msgid "Phone app is out of date"
-msgstr "La app del teléfono está desactualizada"
-
 msgid "Phone app needs an update"
 msgstr "La app del teléfono necesita una actualización"
-
-msgid "Phone app update required"
-msgstr "Se requiere actualizar la app del teléfono"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "App del teléfono actualizada. Abre Telescope en el teléfono."
@@ -4417,6 +4452,10 @@ msgstr "Fotos"
 
 msgid "Photos per trigger"
 msgstr "Fotos por disparo"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "Fotos a tomar"
@@ -4719,6 +4758,9 @@ msgstr "Código QR encontrado"
 
 msgid "QR code reader"
 msgstr "Lector de códigos QR"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "Código QR para descargar la app del teléfono"
@@ -5274,6 +5316,9 @@ msgstr[1] "Se guardaron {name} y {n} más"
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "Se guardó {name} a partir de {used} de {frames} fotos. Las fotos siguen guardadas."
 
+msgid "Saved. The full photo is on its way…"
+msgstr ""
+
 msgid "Scale"
 msgstr "Escalar"
 
@@ -5288,6 +5333,9 @@ msgstr "Escanea el código para abrir el letrero en otro dispositivo"
 
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Escanea el código con un teléfono o escribe el enlace en el navegador del visor."
+
+msgid "Scan this in the phone app"
+msgstr ""
 
 msgid "Scan to download"
 msgstr "Escanea para descargar"
@@ -5412,6 +5460,9 @@ msgstr "Emisor no en ejecución"
 
 msgid "Sending…"
 msgstr "Enviando…"
+
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Envía el tamaño que elegiste hasta que cierres Telescope, aunque los fotogramas lleguen tarde."
@@ -5765,6 +5816,9 @@ msgstr "Mostrar manos"
 msgid "Show in the picker"
 msgstr "Mostrar en el selector"
 
+msgid "Show me how"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Mostrar solo la persona, con el Fondo o el Chroma key de esta transmisión"
 
@@ -5899,6 +5953,10 @@ msgstr "Una obturación más lenta aclara la imagen, pero desenfoca el movimient
 
 msgid "Small"
 msgstr "Pequeño"
+
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
 
 msgid "Smaller stream size"
 msgstr "Transmisión más pequeña"
@@ -6269,6 +6327,9 @@ msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "Se detuvo antes de tiempo y apiló {n} fotograma, el más nítido que tenía"
 msgstr[1] "Se detuvo antes de tiempo y apiló los {n} fotogramas más nítidos que tenía"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Se detuvo la transmisión para dejar que el teléfono se enfríe."
 
@@ -6288,8 +6349,8 @@ msgstr "El encuadre automático deja de seguir tu cara para ahorrar esfuerzo, ha
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Dinámico deja de bajar la tasa de bits o la velocidad de fotogramas, hasta que lo vuelvas a activar en Video, en Configuración."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "Telescope deja de pedir al teléfono una imagen más pequeña cuando los fotogramas llegan tarde, hasta que lo vuelvas a activar en Video, en Configuración."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Telescope deja de aligerar los efectos cuando los fotogramas llegan tarde, hasta que lo vuelvas a activar en Video, en Configuración."
@@ -6678,11 +6739,11 @@ msgstr "Telescope puede usar el cable USB sin adb."
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope no encuentra adb. Cierra esta ventana y usa Obtener adb de la tarjeta."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "Telescope no puede hacer coincidir las imágenes según cuándo se tomaron (ambos teléfonos necesitan la versión más reciente de la app del teléfono). Se usa la más nueva de cada uno."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope no puede abrir ese archivo."
+
+msgid "Telescope can't read that file as an image"
+msgstr ""
 
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope no puede leer la imagen de este emisor. Prueba con otro emisor o revisa la configuración de salida del emisor."
@@ -6698,6 +6759,9 @@ msgstr ""
 "Telescope no puede iniciarse desde el interior del archivo zip.\n"
 "\n"
 "Haz clic derecho en el zip, elige Extraer todo y abre Telescope desde la carpeta extraída."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope no puede actualizarse porque la carpeta que contiene este AppImage no tiene permisos de escritura."
@@ -6746,6 +6810,10 @@ msgstr "Telescope no pudo guardar el LUT allí."
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescope no pudo guardar el cambio: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope no pudo guardar la foto."
@@ -6904,6 +6972,12 @@ msgstr "La regla USB de Telescope no está en esta computadora."
 msgid "Telescope's mic is live"
 msgstr "El micrófono de Telescope está activo"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Los efectos propios de Telescope están usando la mayor parte de la computadora."
 
@@ -6934,6 +7008,10 @@ msgstr "Avisarme cuando se detenga una transmisión"
 msgid "Temperature"
 msgstr "Temperatura"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "La temperatura es de {temp} °C."
@@ -6963,6 +7041,9 @@ msgstr "Esa fuente ya no está disponible."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Ese punto casi no tiene color. Haz clic en la pantalla misma."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Las apps de IA conectadas en este momento"
@@ -7225,8 +7306,8 @@ msgstr "El valor exacto a establecer"
 msgid "The file type photos are saved as."
 msgstr "El tipo de archivo con el que se guardan las fotos."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "La primera transmisión la activa y te pedirá la contraseña."
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "La carpeta debe tener el mismo nombre que el complemento, usando solo letras minúsculas, números y _ (comenzando con una letra)."
@@ -7248,6 +7329,9 @@ msgstr "La altura del recuadro de la transmisión en píxeles."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "El recorte de alta calidad no se cargó en esta computadora. En su lugar se usa el normal."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
@@ -7297,8 +7381,8 @@ msgstr ""
 msgid "The phone already has a newer Telescope app."
 msgstr "El teléfono ya tiene una app de Telescope más reciente."
 
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "La app del teléfono es demasiado antigua para Dinámico y usa Automático hasta que la app se actualice."
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "La app del teléfono que transmite la cámara a esta computadora"
@@ -7330,6 +7414,9 @@ msgstr ""
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "El teléfono se calentó y redujo la velocidad de fotogramas a {fps} fps."
+
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
 
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
@@ -7413,6 +7500,9 @@ msgstr "El teléfono envía la imagen más pequeña que aún llena la cámara vi
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "El teléfono envió datos que esta versión no puede leer. Actualiza ambas apps a la misma versión."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "El teléfono dejó de transmitir"
 
@@ -7453,12 +7543,18 @@ msgstr ""
 "\n"
 "Revisa si hay una solicitud de permisos o un error en el teléfono."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "El micrófono del teléfono está en uso"
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "La foto llegó tarde. Se guardó {name}"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "La foto es demasiado grande para apilarla con la memoria disponible"
@@ -7491,6 +7587,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "La imagen cambió. Captura la habitación vacía de nuevo."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
@@ -7714,6 +7816,9 @@ msgstr "Aún no hay recorte de alta calidad para esta computadora. En su lugar s
 msgid "There's no nightly release yet."
 msgstr "Aún no hay una versión nightly disponible."
 
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
+
 msgid "There's no stable release yet."
 msgstr "Aún no hay una versión disponible en el canal estable."
 
@@ -7722,6 +7827,10 @@ msgstr "Aún no hay una descarga de visión para esta computadora."
 
 msgid "There's no vision pack for this computer."
 msgstr "No hay paquete de visión para esta computadora."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -7787,8 +7896,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "Esta computadora ya deja que Telescope use el cable USB sin adb, sin nada que configurar."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Esta computadora todavía no puede acceder a {phone}. Desbloquéalo, toca la notificación de USB, elige Transferencia de archivos e inténtalo de nuevo."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -7809,6 +7925,9 @@ msgstr "Esta computadora no está conectada a una red. Conéctala a la misma red
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Esta computadora no está conectada a una red. Vuelve a conectarla o conecta el teléfono con un cable USB."
+
+msgid "This computer isn't on a network"
+msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Esta computadora no está conectada a una red en este momento. Vincula por USB."
@@ -7905,20 +8024,11 @@ msgstr "Este teléfono no puede definir {what} para una foto."
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "Este teléfono aún no puede tomar fotos desde Telescope. Actualiza la app en el teléfono."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "Este teléfono no puede tomar fotos desde Telescope. Actualiza la app en el teléfono."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "Este teléfono aún no puede desactivar su cámara"
-
 msgid "This phone has no H.264 encoder."
 msgstr "Este teléfono no tiene codificador H.264."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "Este teléfono no tiene sensor de movimiento para el nivel."
-
-msgid "This phone's app is too old for low light"
-msgstr "La app de este teléfono es demasiado antigua para poca luz"
 
 msgid "This phone's camera can't take that photo."
 msgstr "La cámara de este teléfono no puede tomar esa foto."
@@ -8273,17 +8383,8 @@ msgstr "Actualizar"
 msgid "Update Telescope on the phone to add it"
 msgstr "Actualiza Telescope en el teléfono para agregarlo"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "Actualiza Telescope en el teléfono para mostrar un guion allí."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "Actualiza Telescope en el teléfono para transmitir el micrófono con la cámara desactivada."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "Actualiza Telescope en el teléfono para poder desactivar su cámara mientras transmite."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "Actualiza Telescope en el teléfono para usar el nivel."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "Actualizar y reiniciar"
@@ -8295,15 +8396,8 @@ msgid "Update ready"
 msgstr "Actualización lista"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "Actualiza la app de Telescope en {phone} para conectarte"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "Actualiza la app de Telescope en {phone} para vincular por la red."
-
-msgid "Update the phone app"
-msgstr "Actualiza la app del teléfono"
 
 msgid "Update this app"
 msgstr "Actualizar esta app"
@@ -8344,6 +8438,9 @@ msgstr "De cabeza"
 
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Usa USB o Wi-Fi, o deja que Telescope elija."
+
+msgid "Use a cable"
+msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Usar una tasa de bits fija"
@@ -8406,6 +8503,9 @@ msgstr "Usar el tamaño que elegí"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -8752,6 +8852,9 @@ msgstr "El Firewall de Windows bloquea los teléfonos aquí"
 msgid "Windows asks for permission."
 msgstr "Windows solicitará permiso."
 
+msgid "Windows asks once if it may be installed"
+msgstr ""
+
 msgid "Windows can't use this key everywhere"
 msgstr "Windows no puede usar esta tecla en todas partes"
 
@@ -8934,9 +9037,6 @@ msgstr "Sí, {level}"
 
 msgid "You"
 msgstr "Tú"
-
-msgid "You can start streaming now."
-msgstr "Ya puedes iniciar la transmisión."
 
 msgid "You have the latest version."
 msgstr "Tienes la última versión."
@@ -9572,8 +9672,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "estable nightly beta version canal compilaciones pruebas testing stable release track builds"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "tamaño de transmisión resolución 4k 1080p 720p más pequeño bajar decodificar lento fotogramas tarde stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -9778,6 +9878,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "La suma de verificación de {file} no coincide - no se registrará"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} debe incluir el nombre de la carpeta como \"name\"."
 
@@ -9788,6 +9892,10 @@ msgstr "{file} debe devolver la tabla del complemento al final."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} ya está allí. ¿Quieres reemplazarlo?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -10063,6 +10171,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} está conectado por el cable"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} está transmitiendo por el cable. Detén la transmisión e inténtalo de nuevo."
 
@@ -10151,6 +10263,10 @@ msgstr "{problem}. Se sigue usando la pantalla de espera actual."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10243,6 +10359,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Agregar teléfono"
+
+#~ msgid "Add your phone"
+#~ msgstr "Agregar tu teléfono"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Agrega, cambia el nombre o quita los teléfonos que vinculaste."
@@ -10802,6 +10921,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Si la tarjeta falla, el procesador se hace cargo hasta que reinicies Telescope."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "En la app del teléfono, toca Vincular una computadora"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Instalado, pero no se carga"
 
@@ -10990,6 +11112,9 @@ msgstr "∞"
 
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "La cámara LensLink ya no aparece en el selector de dispositivos."
+
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "Deja que Telescope pida al teléfono una imagen más pequeña cuando los fotogramas lleguen tarde y la cámara virtual no pueda usar todo el tamaño elegido."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Deja pasar el siguiente fotograma clave para que vuelva la imagen"
@@ -11210,6 +11335,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "No es necesario: elegiste una cámara que no es un teléfono."
 
+#~ msgid "Not paired"
+#~ msgstr "No vinculado"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11298,6 +11426,9 @@ msgstr "∞"
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Una vez que la instalación de VB-Cable indique que ha finalizado, reinicia la computadora, luego desactiva y activa esto."
 
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Solo el recorte de alta calidad funciona en el procesador de esta computadora."
+
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Solo la transmisión de un teléfono tiene el video que esto necesita."
 
@@ -11306,6 +11437,9 @@ msgstr "∞"
 
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Solo la app empaquetada puede actualizarse sola."
+
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Abre Telescope en el teléfono primero."
 
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Abre Telescope en el teléfono para ver las notas."
@@ -11325,6 +11459,9 @@ msgstr "∞"
 
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Vuelve a abrir la página de Telescope en él."
+
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Abre primero la app en el teléfono."
 
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Abre el registro completo. Se guarda en la carpeta temporal, que el sistema vacía."
@@ -11350,6 +11487,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Orden"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Otras apps ven a Telescope como una cámara web mediante este controlador. Instalarlo requiere permisos de administrador."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Otros usuarios en esta computadora podrían modificarlo, por lo que no se cargó."
 
@@ -11371,6 +11511,9 @@ msgstr "∞"
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Vincula teléfonos, elige un dispositivo y conéctate por Wi-Fi o USB."
 
+#~ msgid "Paired."
+#~ msgstr "Vinculado."
+
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Vinculación de teléfonos, selección y conexión a través de Wi-Fi o USB."
 
@@ -11384,6 +11527,12 @@ msgstr "∞"
 
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "Pega el diagnóstico en el reporte."
+
+#~ msgid "Phone app is out of date"
+#~ msgstr "La app del teléfono está desactualizada"
+
+#~ msgid "Phone app update required"
+#~ msgstr "Se requiere actualizar la app del teléfono"
 
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "Teléfono conectado. Permite la Depuración por USB en el aviso del teléfono."
@@ -11790,6 +11939,9 @@ msgstr "∞"
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Se detuvo la transmisión para dejar que se enfríe."
 
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope deja de pedir al teléfono una imagen más pequeña cuando los fotogramas llegan tarde, hasta que lo vuelvas a activar en Video, en Configuración."
+
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Enderezar la hoja que marcaste"
 
@@ -11915,6 +12067,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope puede descargarlo de Google (alrededor de {size}) y guardarlo para tu usuario. Es software de Google, por lo que se aplica su Licencia del SDK de Android: <a href=\"{url}\">léela aquí</a>.<br><br>Wi-Fi funciona sin esto."
+
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "Telescope no puede hacer coincidir las imágenes según cuándo se tomaron (ambos teléfonos necesitan la versión más reciente de la app del teléfono). Se usa la más nueva de cada uno."
 
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope no puede abrir esa imagen."
@@ -12070,6 +12225,9 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "La compilación existente ya no funciona. Recompílala contra el FFmpeg de tu sistema."
 
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "La primera transmisión la activa y te pedirá la contraseña."
+
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "El registro completo, en la carpeta temporal (el sistema la borra)."
 
@@ -12123,6 +12281,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "La app del teléfono debe coincidir. Una app del teléfono más reciente podría no conectarse a {version}. Android no instalará una app más antigua sobre una más nueva. Desinstala Telescope en el teléfono, instala Telescope.apk del lanzamiento de {version} y vincula de nuevo."
+
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "La app del teléfono es demasiado antigua para Dinámico y usa Automático hasta que la app se actualice."
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -12287,8 +12448,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "Esto necesita adb. Instala las herramientas de plataforma de Android, o en Windows obtén adb en Agregar fuente."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "Este teléfono no puede tomar fotos desde Telescope. Actualiza la app en el teléfono."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "Este teléfono aún no puede desactivar su cámara"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "La app de este teléfono es demasiado antigua para Dinámico y usa Automático hasta que se actualice."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "La app de este teléfono es demasiado antigua para poca luz"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Las configuraciones guardadas de cámara, salida, transformación, encuadre y fondo de este teléfono"
@@ -12341,8 +12511,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "Hacia arriba gira un tono hacia el siguiente, hacia abajo hacia el anterior."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "Actualiza Telescope en el teléfono para mostrar un guion allí."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "Actualiza Telescope en el teléfono para mostrar las notas allí."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "Actualiza Telescope en el teléfono para transmitir el micrófono con la cámara desactivada."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "Actualiza Telescope en el teléfono para poder desactivar su cámara mientras transmite."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "Actualiza Telescope en el teléfono para usar el nivel."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "Actualiza la app de Telescope en {phone} para conectarte"
+
+#~ msgid "Update the phone app"
+#~ msgstr "Actualiza la app del teléfono"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "Actualiza esta carpeta descomprimida en su lugar en vez de instalar Telescope para tu usuario."
@@ -12584,6 +12773,9 @@ msgstr "∞"
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Amarillo: el limitador contiene los picos. Rojo: se saturó."
 
+#~ msgid "You can start streaming now."
+#~ msgstr "Ya puedes iniciar la transmisión."
+
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."
 #~ msgstr "Perderás las novedades introducidas desde entonces. Los complementos escritos en Lua no se ejecutan en {version} y se ignora la configuración que no existía en ese momento."
@@ -12708,6 +12900,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "reducida a {n} por el enlace"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "tamaño de transmisión resolución 4k 1080p 720p más pequeño bajar decodificar lento fotogramas tarde stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin carga este, así que siempre está activo"

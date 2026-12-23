@@ -258,7 +258,7 @@ fn camera_state(camera: Value, more: Value) -> Value {
         "supportsFlash": true, "hwLevel": "FULL",
     });
     lens.as_object_mut().unwrap().extend(camera.as_object().unwrap().clone());
-    let mut state = json!({"cameras": [lens], "codecs": ["mjpeg", "h264"], "camera_toggle": true});
+    let mut state = json!({"cameras": [lens], "codecs": ["mjpeg", "h264"]});
     state.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     state_with(state)
 }
@@ -534,7 +534,7 @@ fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the
         fields["revs"] = json!({"zoom": rev});
         fields["origin"] = json!({"zoom": origin});
         camera_state(
-            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "previewCrop": true, "freeformCrop": true, "cropZoomMax": 4.0}),
+            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "freeformCrop": true, "cropZoomMax": 4.0}),
             fields,
         )
     };
@@ -543,7 +543,7 @@ fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the
     r.pump();
     forget_sent(&r, "pixel");
     let poll = |state| {
-        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(state));
         r.pump();
         let s = r.w.state.borrow();
         (s.view.zoom, s.vc.shown(&s.view).zoom)
@@ -586,7 +586,7 @@ fn a_phone_change_from_before_a_lens_was_picked_here_doesnt_take_the_pick_back()
     r.pump();
     ui(&r, "camera_control", "card", "lens-picked", vec![json!(1)]);
     let poll = |state| {
-        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(state));
         r.pump();
     };
     // Pinched on the first lens, and read before the phone got the pick
@@ -619,7 +619,7 @@ fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back
     r.pump();
     forget_sent(&r, "pixel");
     r.forget_heard();
-    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: two_lenses(1, 1, "phone") });
+    r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(two_lenses(1, 1, "phone")));
     r.pump();
     assert!(r.did_hear("panel camera switched 2"), "{:?}", r.heard());
     assert!(r.did_hear("panel polled pixel true"));
@@ -647,6 +647,8 @@ impl FrameContext for Watched {
 /// Cut out on and off again for the camera behind the panels, whose steps run here.
 fn cut_out_behind_the_panels(name: &str, place: Place) {
     let r = with(name, vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
+    // The vision service's mask is the High quality cutout's: the normal one looks for the person in the picture itself
+    r.configure("background", json!({"high_quality": true}));
     r.start();
     second(&r);
     assert_eq!(r.shown().as_deref(), Some("oneplus"));
@@ -683,9 +685,61 @@ fn cut_out_behind_the_panels(name: &str, place: Place) {
     r.pump();
 }
 
+/// The app's own drawn portrait moved `by` pixels to the side, with which of its pixels are the person's (255) and the room's (0).
+fn drawn_person(by: usize) -> (Frame, Vec<u8>) {
+    let (w, h) = (1920, 1080);
+    let (scene, mask) = telescope_effects::peek::sample_scene(w, h);
+    let from = |i: usize| i / w * w + (i % w).saturating_sub(by);
+    let rgb: Vec<u8> = (0..w * h).flat_map(|i| scene.data[from(i) * 3..][..3].to_vec()).collect();
+    let mut data = vec![0; PixelFormat::I420.size(w as u32, h as u32)];
+    telescope_core::image::rgb_to_420(&rgb, w, h, &mut data, false);
+    let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+    frame.time_ns = telescope_core::time::monotonic_ns();
+    (frame, (0..w * h).map(|i| mask.data[from(i)]).collect())
+}
+
+/// The normal cutout, which looks for the person itself: they are there and their room isn't, from the first frame on.
+fn normal_cut_out_behind_the_panels(name: &str, place: Place) {
+    let r = with(name, vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
+    r.start();
+    second(&r);
+    let tiles = vec![Tile { cut_out: true, ..Tile::boxed("pixel", "Pixel", 0.0, 0.0, 1.0, 1.0) }, Tile::boxed("oneplus", "OnePlus", 0.9, 0.9, 0.1, 0.1)];
+    r.configure("composite", json!({"on": false, "layout": layout_dict(&Layout { background: "#000000".into(), ..Layout::of(tiles) })}));
+    ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(true)]);
+    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+    pipeline.set_steps(std::mem::take(&mut *r.worker(0).staged.lock().unwrap()));
+    for number in 0..6 {
+        let (frame, mask) = drawn_person(number * 48);
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        r.worker(1).slot().publish(frame.clone());
+        let picture = pipeline.process(frame.clone(), &Watched(false));
+        assert_eq!((picture.width as usize, picture.height as usize), (w, h));
+        // A grid of points, each EDGE pixels away from the outline, and clear of the small tile in the corner
+        const GRID: usize = 16;
+        const EDGE: usize = 32;
+        let all = |x: usize, y: usize, of: u8| (y - EDGE..=y + EDGE).step_by(GRID).all(|y| (x - EDGE..=x + EDGE).step_by(GRID).all(|x| mask[y * w + x] == of));
+        let (mut person, mut lost, mut room, mut shown) = (0, 0, 0, 0);
+        for (x, y) in (EDGE..h * 17 / 20).step_by(GRID).flat_map(|y| (EDGE..w - EDGE).step_by(GRID).map(move |x| (x, y))) {
+            let (now, before) = (picture.data[y * w + x], frame.data[y * w + x]);
+            if all(x, y, 255) {
+                person += 1;
+                lost += usize::from(now.abs_diff(before) > 3);
+            } else if all(x, y, 0) {
+                room += 1;
+                shown += usize::from(now != 16);
+            }
+        }
+        assert!(person > 500 && room > 500, "{person} {room}");
+        assert_eq!((lost, shown), (0, 0), "frame {number}: {lost} of {person} of the person gone, {shown} of {room} of the room there");
+    }
+    r.w.stop_all_streams();
+    r.pump();
+}
+
 #[test]
 fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
     cut_out_behind_the_panels("cut-out-behind", Place::Cpu);
+    normal_cut_out_behind_the_panels("normal-cut-out-behind", Place::Cpu);
 }
 
 #[test]
@@ -693,5 +747,6 @@ fn cut_out_works_on_the_card_for_a_camera_behind_the_panels_and_never_shows_its_
     let card = telescope_media::gpu::Gpu::shared().is_some();
     let before = telescope_media::transfers::totals().up;
     cut_out_behind_the_panels("cut-out-behind-card", Place::Card);
+    normal_cut_out_behind_the_panels("normal-cut-out-behind-card", Place::Card);
     assert_eq!(telescope_media::transfers::totals().up > before, card, "the blur ran on the card where there is one");
 }

@@ -6,8 +6,23 @@ use image::{ImageFormat, ImageReader, Limits};
 use std::io::Cursor;
 use telescope_core::frame::{Frame, PixelFormat};
 
-/// The most pixels OpenCV reads from one file (CV_IO_MAX_IMAGE_PIXELS).
-pub(crate) const MAX_PIXELS: u64 = 1 << 30;
+/// The most pixels read from one file, a gigabyte as RGBA: phones take photos of 200 megapixels.
+pub(crate) const MAX_PIXELS: u64 = 1 << 28;
+/// The longest side read from one file.
+const MAX_SIDE: u32 = 1 << 15;
+
+/// Whether the size a file says it has is one Telescope reads, before anything of that size is made.
+pub(crate) fn size_allowed(bytes: &[u8]) -> bool {
+    let size = match kind(bytes) {
+        Some(Kind::Jpeg) => crate::jpeg_guard::jpeg_size(bytes),
+        Some(Kind::Png) => ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png).into_dimensions().ok(),
+        Some(Kind::Webp) => ImageReader::with_format(Cursor::new(bytes), ImageFormat::WebP).into_dimensions().ok(),
+        Some(Kind::Bmp) => ImageReader::with_format(Cursor::new(bytes), ImageFormat::Bmp).into_dimensions().ok(),
+        None => None,
+    };
+    // One whose size can't be read is left to the decoder to refuse
+    size.is_none_or(|(w, h)| w <= MAX_SIDE && h <= MAX_SIDE && u64::from(w) * u64::from(h) <= MAX_PIXELS)
+}
 
 /// The kinds of file the picture plugins take, told apart by their first bytes as cv2.imdecode does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -224,5 +239,20 @@ pub(crate) mod tests {
             });
             assert!(outcome.is_ok(), "panicked on {file:02x?}");
         }
+    }
+
+    #[test]
+    fn a_file_that_says_it_is_huge_is_refused_before_anything_that_size_is_made() {
+        let jpeg = |w: u16, h: u16| [&[0xff, 0xd8, 0xff, 0xc0, 0, 17, 8][..], &h.to_be_bytes(), &w.to_be_bytes(), &[3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]].concat();
+        let bmp = |w: i32, h: i32| {
+            let mut head = [&b"BM"[..], &[0; 8], &54u32.to_le_bytes(), &40u32.to_le_bytes(), &w.to_le_bytes(), &h.to_le_bytes(), &1u16.to_le_bytes(), &24u16.to_le_bytes()].concat();
+            head.resize(54, 0);
+            head
+        };
+        // A phone's 200 megapixels are fine
+        assert!(size_allowed(&jpeg(16320, 12240)) && size_allowed(&bmp(16320, 12240)));
+        assert!(!size_allowed(&jpeg(60000, 1)) && !size_allowed(&jpeg(30000, 30000)));
+        assert!(!size_allowed(&bmp(1, 60000)) && !size_allowed(&bmp(30000, 30000)));
+        assert!(crate::read_picture(&bmp(30000, 30000), false).unwrap_err().contains("too big"));
     }
 }

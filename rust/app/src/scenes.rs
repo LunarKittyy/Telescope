@@ -167,8 +167,8 @@ impl Link for SceneLink {
     }
     fn usb_hello(&self, _serial: &str) -> Option<telescope_core::link::UsbHello> {
         self.aoa.map(|scene| telescope_core::link::UsbHello {
-            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32), outdated: false, accessory: true,
-            pairs_over_cable: scene != CableScene::OldApp, protocol: telescope_link::session_client::SESSION_PROTOCOL,
+            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32),
+            protocol: telescope_link::session_client::SESSION_PROTOCOL - i64::from(scene == CableScene::OldApp),
         })
     }
     fn ask_over_cable(&self, _serial: &str, _hello: &telescope_core::link::UsbHello, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
@@ -947,6 +947,19 @@ fn turned_off(names: &[&str]) -> Setup {
     Setup { every_optional: false, ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 900.0) }
 }
 
+/// A computer that can't hold the 1080p60 picked and gets 720p30.
+fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    let sent = Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
+    start_stream(w, "phone-1", None);
+    w.emit(sent);
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
 /// What a stream that dropped a few frames over a Wi-Fi link looks like to the Stats card.
 fn example_stats() -> telescope_core::stats::Snapshot {
     use telescope_core::stats::{DropReason, Hub};
@@ -1079,7 +1092,8 @@ fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
-    let mut config = main_window_config(false);
+    // The very first phone closes the dialog, so one that pairs here is the second
+    let mut config = main_window_config(pairs);
     config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
     let link = phone_link(adb, network, pairs);
@@ -1315,6 +1329,31 @@ fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, stream
     }
 }
 
+/// The Get set up card with the code a phone scans to connect.
+fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
+    let changes = Changes { vcam_ready: true, firewall, ..Changes::default() };
+    let mut config = main_window_config(false);
+    config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    Setup {
+        then: Some(Box::new(|w| wait(w, 2600))),
+        ..Setup::window(Some(services_with(SceneLink { found, ..phone_link(false, true, false) }, changes)), config, WIDTH_THREE_COL, 900.0)
+    }
+}
+
+/// A phone connected and nothing streamed yet: the step points at Start streaming, which glows.
+fn first_start(width: f32) -> Setup {
+    let changes = Changes { vcam_ready: true, ..Changes::default() };
+    Setup {
+        then: Some(Box::new(|w| {
+            // The glow as it stands once its breaths are over
+            telescope_shell::motion::set(&w.ui, telescope_shell::motion::Motion::Reduced);
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(phone_link(false, true, false), changes)), main_window_config(true), width, 900.0)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1339,6 +1378,15 @@ pub fn all() -> Vec<Scene> {
             install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
         }), false), "light")),
         Scene::new("checklist-pick-app", || checklist(None, true)),
+        // A first start with the code to scan: alone, with the phone found nearby and with a firewall in the way
+        Scene::new("checklist-connect", || connecting(None, SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-light", || with_look(connecting(None, SceneFirewall::Nothing), "light")),
+        Scene::new("checklist-start", || first_start(WIDTH_THREE_COL)),
+        Scene::new("checklist-start-light", || with_look(first_start(WIDTH_THREE_COL), "light")),
+        Scene::new("checklist-start-oled", || with_look(first_start(WIDTH_THREE_COL), "oled")),
+        Scene::new("checklist-start-narrow", || first_start(620.0)),
+        Scene::new("checklist-connect-nearby", || connecting(Some("Pixel 8"), SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-firewall", || connecting(None, SceneFirewall::Firewalld)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false) }),
@@ -1389,6 +1437,19 @@ pub fn all() -> Vec<Scene> {
                 telescope_shell::scenes::hold_still(w);
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
+        // The phone sends less than was picked, said once in a banner and kept in the Adjusting list
+        Scene::new("lighter-stream", || Setup {
+            then: Some(Box::new(lighter_stream)),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
+        Scene::new("lighter-stream-list", || Setup {
+            then: Some(Box::new(|w| {
+                lighter_stream(w);
+                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
@@ -1454,7 +1515,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "takes_stats": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });

@@ -203,6 +203,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let link = Arc::new(link.with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     if let Some(folder) = telescope_core::config::config_path().parent() {
+        link.keep_photo_notes_in(folder);
         telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
     }
     let ending = link.clone();
@@ -391,6 +392,22 @@ impl telescope_shell::preview::TexturePainter for GpuPreview {
 
     fn restart(&mut self) {
         self.0.restart();
+    }
+}
+
+/// What --help and --version print; None for any other word.
+fn about(word: &str) -> Option<String> {
+    match word {
+        "--version" | "-V" => Some(format!("Telescope {}", telescope_system::version::version())),
+        "--help" | "-h" => Some([
+            "telescope                                Open Telescope, or show it if it's running",
+            "telescope --minimized                    Start in the tray",
+            "telescope --list-actions                 List what the running Telescope can do",
+            "telescope --action ID [NAME=VALUE ...]   Do one of them, like microphone.mute mode=toggle",
+            "telescope mcp                            Connect an MCP app to the running Telescope",
+            "telescope --version                      Print the version",
+        ].join("\n")),
+        _ => None,
     }
 }
 
@@ -624,6 +641,10 @@ fn main() {
     if words.first().map(String::as_str) == Some("mcp") {
         use_own_profile();
         std::process::exit(telescope_system::mcp_bridge::run_stdio());
+    }
+    if let Some(answer) = words.first().and_then(|w| about(w)) {
+        println!("{answer}");
+        return;
     }
     // --action takes every word after it
     let action = words.iter().position(|w| w == "--action").map(|i| words.split_off(i).split_off(1));
@@ -878,6 +899,13 @@ fn settle_start(guard: impl FnOnce() -> bool, left_its_folder: impl FnOnce() -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_and_version_are_answered_and_other_words_are_not() {
+        assert!(super::about("--help").unwrap().contains("--list-actions"));
+        assert!(super::about("--version").unwrap().contains(&telescope_system::version::version().to_string()));
+        assert!(super::about("pair").is_none() && super::about("--minimized").is_none());
+    }
 
     #[test]
     fn a_cut_short_update_is_settled_before_the_missing_ui_kit_is_held_against_the_folder() {

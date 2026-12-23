@@ -43,7 +43,7 @@ class FakeControlsTest(unittest.TestCase):
         self.assertEqual(set(state["origin"].values()), {"computer"})
         self.assertNotIn("locked", state)
         self.assertEqual((state["ae_lock"], state["awb_lock"], state["af_lock"]), (False, False, False))
-        self.assertEqual((state["wb_mode"], state["zoom_ratio"], state["phone_controls"]), ("auto", 1.0, True))
+        self.assertEqual((state["wb_mode"], state["zoom_ratio"]), ("auto", 1.0))
 
     def test_a_control_raises_its_groups_revision_and_exposure_sets_both_values(self):
         self.assertEqual(self.control(action="exposure", iso=400, shutter=8000000), {"ok": True})

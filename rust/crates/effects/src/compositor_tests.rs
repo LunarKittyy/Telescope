@@ -1301,3 +1301,25 @@ fn scaled_plane_buffers_return_to_the_pool_only_after_the_last_owner_releases_th
         assert_ne!(first.as_ptr(), second.as_ptr());
     });
 }
+
+/// A gradient made for a web page: scaled whole before it's cut it would need 183 MB for this small canvas.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_thin_strip_as_background_needs_no_giant_picture() {
+    let peak_kb = || std::fs::read_to_string("/proc/self/status").unwrap().lines().find_map(|l| l.strip_prefix("VmHWM:")).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap();
+    for (w, h) in [(1, 270), (480, 1), (3, 5000), (5000, 3)] {
+        let before = peak_kb();
+        let out = cover(&Rgb::filled(w, h, [10, 20, 30]), 480, 270);
+        assert_eq!((out.w, out.h, &out.data[..3]), (480, 270, &[10, 20, 30][..]));
+        let grew = (peak_kb() - before) / 1000;
+        assert!(grew < 40, "{w} x {h} needed {grew} MB");
+    }
+}
+
+#[test]
+fn a_strip_shows_its_middle() {
+    let mut strip = Rgb::filled(4, 401, [0, 0, 0]);
+    strip.data[200 * 4 * 3..201 * 4 * 3].fill(200);
+    let out = cover(&strip, 64, 16);
+    assert_eq!(out.data[(8 * 64 + 32) * 3], 200);
+}

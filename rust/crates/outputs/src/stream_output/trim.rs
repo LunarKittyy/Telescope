@@ -8,10 +8,11 @@ pub const RESTORE_GRACE_NS: u64 = 20_000_000_000;
 /// A crop on this computer above this much wants the whole picture (zoom 1 with a hair of rounding).
 pub const CROP_ABOVE: f64 = 1.02;
 
-/// The size picked while a smaller one is sent.
+/// The size picked while a smaller one is sent, and what the camera can use of it (the pick itself where that is all of it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Trim {
     pub picked: (u32, u32),
+    pub enough: (u32, u32),
 }
 
 /// The smallest of `listed` (the sizes with the picture's shape) that still gives a camera of `fit` all the pixels it can use from a

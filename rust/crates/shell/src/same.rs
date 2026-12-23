@@ -33,6 +33,14 @@ pub fn set(ui: &ComponentInstance, name: &str, value: Value) -> Result<bool, sli
     ui.set_property(name, value).map(|()| true)
 }
 
+/// A property a plugin set on something of its own. A name that isn't there is a mistake in the plugin: tests and builds from source stop at it.
+pub fn set_for(ui: &ComponentInstance, name: &str, value: Value, plugin: &str, id: &str) {
+    if let Err(e) = set(ui, name, value) {
+        log::error!("{plugin} set {name} on its {id}: {e:?}");
+        debug_assert!(false, "{plugin} set {name} on its {id}: {e:?}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

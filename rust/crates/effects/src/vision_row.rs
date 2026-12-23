@@ -1,9 +1,8 @@
-//! The status row on cards that use vision, for ui/vision_status.slint: why nothing's happening yet, with a Download button when that's why.
+//! The status row on cards that use vision, for the kit's VisionStatus: why nothing's happening yet, with a Download button when that's why.
 
 use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::Host;
-use telescope_core::i18n::tr;
 use telescope_core::vision::{matting_text, status_text};
 
 /// The row's properties. active: the card is switched to something that needs vision; problem: the card's own reason, shown first.
@@ -15,21 +14,6 @@ pub fn props(host: &dyn Host, active: bool, problem: &str) -> Value {
 pub fn props_for(host: &dyn Host, active: bool, problem: &str, optional: bool) -> Value {
     let (text, download) = status_text(active, problem, optional, &host.vision_state(), &host.vision_pack());
     json!({"vision-text": text, "vision-download": download})
-}
-
-/// Why nothing that needs vision happens now ("" when it does), and whether a download would help.
-pub fn status(host: &dyn Host, problem: &str) -> (String, bool) {
-    status_text(true, problem, false, &host.vision_state(), &host.vision_pack())
-}
-
-/// Whether only the high quality cutout runs on this computer: a processor MediaPipe doesn't run on can still use it, which needs nothing from it.
-pub fn only_cutout(host: &dyn Host) -> bool {
-    !host.vision_pack().available && host.matting_pack().available
-}
-
-/// Background's own reason for the row.
-pub fn background_problem(host: &dyn Host) -> String {
-    if only_cutout(host) { tr("Only High quality cutout works on this computer's processor.") } else { String::new() }
 }
 
 /// The note under Background's High quality cutout switch: why the cutout isn't used yet, with a Download button when that's why.

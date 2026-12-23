@@ -82,6 +82,11 @@ pub(crate) fn frame(up: u32, down: u32) {
     DOWN.fetch_add(down as u64, Ordering::Relaxed);
 }
 
+/// A picture went up for a layout, outside the frame's own count.
+pub(crate) fn frame_up() {
+    UP.fetch_add(1, Ordering::Relaxed);
+}
+
 pub(crate) fn landed() {
     DOWN.fetch_add(1, Ordering::Relaxed);
 }

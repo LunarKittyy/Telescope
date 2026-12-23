@@ -448,25 +448,6 @@ thread_local! {
     static READINESS_WAITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// Waits until a datagram can be read from the (non-blocking) socket, or `limit` passes; whether one can.
-#[cfg(unix)]
-fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
-    use std::os::fd::AsRawFd;
-    let mut fd = libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-    // SAFETY: fd is one valid pollfd and the count says so
-    let ready = unsafe { libc::poll(&mut fd, 1, limit.as_millis() as libc::c_int) };
-    ready > 0
-}
-
-#[cfg(not(unix))]
-fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
-    let _ = sock.set_nonblocking(false);
-    let _ = sock.set_read_timeout(Some(limit));
-    let ready = sock.peek_from(&mut [0u8; 1]).is_ok();
-    let _ = sock.set_nonblocking(true);
-    ready
-}
-
 /// The session over UDP while it lasts.
 struct Udp {
     sock: UdpSocket,
@@ -527,7 +508,7 @@ impl Udp {
                     waited = true;
                     #[cfg(test)]
                     READINESS_WAITS.with(|n| n.set(n.get() + 1));
-                    if !wait_readable(&self.sock, self.patience()) {
+                    if !crate::net::wait_readable(&self.sock, self.patience()) {
                         break;
                     }
                     continue;
@@ -719,7 +700,7 @@ impl VideoFeed for UdpFeed {
     }
 
     fn request_keyframe(&mut self) -> bool {
-        let Some(udp) = self.udp.as_mut() else { return false };
+        let Some(udp) = self.udp.as_mut() else { return self.tcp.as_mut().is_some_and(|tcp| tcp.request_keyframe()) };
         let now = clock(self.origin);
         // Shares the chase's pacing, so the two together never ask more often than KEY_ASK_S
         if due(now, udp.last_key_ask, KEY_ASK_S) {
@@ -1049,7 +1030,7 @@ mod tests {
             rnd = rnd.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             ((rnd >> 33) as f64 / (1u64 << 31) as f64) < how.loss
         };
-        sock.set_read_timeout(Some(Duration::from_millis(2))).unwrap();
+        sock.set_nonblocking(true).unwrap();
         let end = Instant::now() + Duration::from_secs_f64(how.slow_start);
         while Instant::now() < end {
             // A keyframe too big for the link: pieces arrive, it never completes
@@ -1071,7 +1052,7 @@ mod tests {
             let end = Instant::now() + Duration::from_secs_f64(1.0 / 30.0);
             let mut buf = [0u8; 2048];
             while Instant::now() < end {
-                let Ok((n, _)) = sock.recv_from(&mut buf) else { continue };
+                let Ok((n, _)) = crate::net::recv_within(&sock, &mut buf, Duration::from_millis(2)) else { continue };
                 let Some(plain) = back.open(&buf[..n]) else { continue };
                 match plain.first() {
                     Some(&REPORT) => reports.lock().unwrap().push(plain.clone()),
@@ -1199,18 +1180,17 @@ mod tests {
         forget_failures();
         let (mut feed, _phone) = quiet_feed();
         let listener = UdpSocket::bind("127.0.0.1:0").unwrap();
-        listener.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+        listener.set_nonblocking(true).unwrap();
         feed.udp.as_mut().unwrap().phone = listener.local_addr().unwrap();
         assert!(feed.request_keyframe());
         assert!(feed.request_keyframe());
         let mut asks = 0;
         let mut buf = [0u8; 64];
         let mut seal = Seal::new(&KEY, TO_PHONE).unwrap();
-        while let Ok((n, _)) = listener.recv_from(&mut buf) {
+        while let Ok((n, _)) = crate::net::recv_within(&listener, &mut buf, Duration::from_millis(500)) {
             if seal.open(&buf[..n]).as_deref() == Some(&[KEYFRAME][..]) {
                 asks += 1;
             }
-            listener.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
         }
         assert_eq!(asks, 1);
         feed.udp = None;
@@ -1250,8 +1230,8 @@ mod tests {
         let phone = fake_phone(frames(3), Behaviour { refused: true, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(feed.fell_back);
-        // Slices of a byte stream now, which a reader can't drop up to a keyframe, and no keyframe to ask for
-        assert!(!feed.packetized() && !feed.request_keyframe());
+        // Slices of a byte stream now, which a reader cuts itself, and the phone's controls to ask for a keyframe
+        assert!(!feed.packetized() && feed.request_keyframe());
         assert!(!read_all(&mut feed, 10).is_empty());
     }
 

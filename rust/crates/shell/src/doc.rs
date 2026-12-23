@@ -140,7 +140,8 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             .map(|h| format!("                {} := {}C {{ y: (parent.height - self.height) / 2; }}\n", h.piece.id, h.piece.id))
             .collect()
     };
-    out.push_str(&HEADER.field("margin_left", MARGIN).field("left", header(false)).field("right", header(true)));
+    let glow = cards.iter().find(|c| c.fold_key.starts_with("onboarding/")).map_or("false".into(), |c| format!("root.{}-start-next", c.piece.id));
+    out.push_str(&HEADER.field("margin_left", MARGIN).field("glow", glow).field("left", header(false)).field("right", header(true)));
 
     // The body: cards placed by their column in the current mode
     out.push_str(&BODY_TOP.field("margin_left", MARGIN).field("margin_right", MARGIN_RIGHT));
@@ -150,6 +151,9 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     order.extend(rest);
     for i in order {
         out.push_str(&card_element(i, &cards[i], cards, &cols));
+    }
+    if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
+        out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
     }
     out.push_str(BODY_BOTTOM);
     out
@@ -337,6 +341,8 @@ export component TelescopeWindow inherits Window {
     in property <bool> add-enabled: true;
     in property <[AddChoice]> add-choices;
     in property <[BannerData]> banners;
+    // The ones that lie over the preview (PICTURE_BANNERS)
+    in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
     in property <string> status;
     in property <string> status-kind: "status_dim";
@@ -542,6 +548,7 @@ const HEADER: &str = r#"
                     streaming: root.streaming;
                     shortcut: "streaming.start_stop";
                     enabled: start-enabled;
+                    glow: {glow};
                     clicked => { root.start-clicked(); }
                 }
             }
@@ -593,6 +600,22 @@ const BODY_TOP: &str = r#"
                     root.scroll0 = clamp(root.s0 - e.delta-y, 0px, max(0px, root.col0-full - root.view-h));
                 }
                 accept
+            }
+"#;
+
+/// Over the top edge of the preview's card and after every card, so opening one moves nothing under the mouse.
+const PICTURE_BANNERS: &str = r#"            picture-banner-area := BannerArea {
+                margin-left: Theme.u(4);
+                margin-right: Theme.u(4);
+                x: {preview}.x;
+                y: {preview}.y;
+                width: {preview}.width;
+                height: self.preferred-height;
+                visible: {preview}.visible;
+                banners: root.picture-banners;
+                action(key, i) => { root.banner-action(key, i); }
+                dismissed(key) => { root.banner-dismissed(key); }
+                closed(key) => { root.banner-closed(key); }
             }
 "#;
 
@@ -668,6 +691,33 @@ export component Hinted inherits Card {
     Text { text: "x"; height: 50px; }
 }
 "#;
+
+    #[test]
+    fn a_plugins_own_words_never_become_part_of_the_document() {
+        i_slint_backend_testing::init_no_event_loop();
+        let info = telescope_core::plugin::PluginInfo { name: "one".into(), title: "One".into(), ..Default::default() };
+        let mut wrong = Vec::new();
+        for title in ["{ 1 + 1 }", "{ nonsense", "}", "a \\\\ b"] {
+            let source = STAGE.replace("title: \"Stage\"", &format!("title: \"{title}\""));
+            let ui = telescope_core::ui::UiSpec { source: telescope_core::ui::SlintSource::Text(source), component: "Stage".into(), props: serde_json::json!({}) };
+            let (place, file) = crate::window::card_place(&info, &telescope_core::ui::CardSpec { ui, region: "right".into() }, "p0");
+            let mut panels = Panels::default();
+            panels.place(Region::Right, 0, false, "sound");
+            let doc = window(&[place], &panels, &[]);
+            let built = crate::compile::compile("window.slint", &doc, vec![file], "TelescopeWindow").map(|_| ());
+            if built.is_err() || !doc.contains(&format!("\"one/{title}\"")) {
+                wrong.push(format!("title {title:?}: {built:?}"));
+            }
+        }
+        for group in ["{ 1 + 1 }", "a\\{b", "\u{202e}", "\0"] {
+            let (piece, file) = piece("s0", "plugins/one/settings-a.slint", "Stage", STAGE);
+            let doc = settings(1, None, None, &[SectionPlace { piece, tab: 0, footer: None, hue: Some(group.into()) }]);
+            if let Err(e) = crate::compile::compile("settings.slint", &doc, vec![file], "TelescopeSettings") {
+                wrong.push(format!("section colour {group:?}: {e}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 
     #[test]
     fn every_card_takes_its_plugins_group_colour() {
@@ -927,7 +977,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
         out.push_str(&format!(
             "    page{t} := ScrollPage {{\n        x: 260px;\n        y: 53px;\n        width: root.width - 276px;\n        height: root.height - 69px - {footer_h};\n        visible: !root.searching && root.current == {t};\n        index: {t};\n"));
         for s in sections.iter().filter(|s| s.tab == t) {
-            let hue = s.hue.as_ref().map(|c| format!("hue: Theme.plugin-hue({c:?}); ")).unwrap_or_default();
+            let hue = s.hue.as_ref().map(|c| format!("hue: Theme.plugin-hue({}); ", quote(c))).unwrap_or_default();
             out.push_str(&format!("        {} := {}C {{ {hue}}}\n", s.piece.id, s.piece.id));
         }
         if Some(t) == plugins_tab {

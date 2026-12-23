@@ -27,6 +27,8 @@ pub trait MicBackend: Send + Sync {
     fn install(&self) -> String {
         String::new()
     }
+    /// Telescope is closing: a setup still being fetched is dropped and isn't opened any more.
+    fn closing(&self) {}
 }
 
 pub fn default_backend() -> Arc<dyn MicBackend> {
@@ -124,6 +126,7 @@ pub type Opener = Box<dyn Fn(&std::path::Path) -> String + Send + Sync>;
 pub struct WindowsMic {
     /// The setup was opened once: closed without installing, it can be opened again.
     pub setup_opened: AtomicBool,
+    closing: Arc<AtomicBool>,
     /// Every output device with its channels.
     devices: Devices,
     download: Installer,
@@ -132,11 +135,7 @@ pub struct WindowsMic {
 
 impl Default for WindowsMic {
     fn default() -> Self {
-        WindowsMic::new(
-            Box::new(system_devices),
-            Box::new(|| crate::vb_cable::download_vb_cable(None, &std::env::temp_dir(), &crate::vb_cable::web, &Default::default())),
-            Box::new(|setup| crate::vb_cable::run_vb_cable_setup(setup, &crate::vb_cable::start_as_admin, &Default::default())),
-        )
+        WindowsMic::fetching(std::env::temp_dir(), Arc::new(crate::vb_cable::web))
     }
 }
 
@@ -151,8 +150,20 @@ fn system_devices() -> Vec<(String, u32)> {
 }
 
 impl WindowsMic {
+    /// One that fetches VB-Cable's setup into a folder in temp, and stops when Telescope closes.
+    pub fn fetching(temp: std::path::PathBuf, fetch: crate::vb_cable::Fetch) -> WindowsMic {
+        let closing = Arc::new(AtomicBool::new(false));
+        let stop = closing.clone();
+        let mic = WindowsMic::new(
+            Box::new(system_devices),
+            Box::new(move || crate::vb_cable::download_vb_cable(None, &temp, fetch.clone(), &Default::default(), &stop)),
+            Box::new(|setup| crate::vb_cable::run_vb_cable_setup(setup, &crate::vb_cable::start_as_admin, &Default::default())),
+        );
+        WindowsMic { closing, ..mic }
+    }
+
     pub fn new(devices: Devices, download: Installer, run_setup: Opener) -> WindowsMic {
-        WindowsMic { setup_opened: AtomicBool::new(false), devices, download, run_setup }
+        WindowsMic { setup_opened: AtomicBool::new(false), closing: Arc::default(), devices, download, run_setup }
     }
 }
 
@@ -174,11 +185,16 @@ impl MicBackend for WindowsMic {
 
     fn install(&self) -> String {
         let err = match (self.download)() {
+            _ if self.closing.load(Ordering::SeqCst) => return String::new(),
             Ok(setup) => (self.run_setup)(&setup),
             Err(e) => e,
         };
         self.setup_opened.store(err.is_empty(), Ordering::SeqCst);
         err
+    }
+
+    fn closing(&self) {
+        self.closing.store(true, Ordering::SeqCst);
     }
 
     fn prepare(&self) -> String {

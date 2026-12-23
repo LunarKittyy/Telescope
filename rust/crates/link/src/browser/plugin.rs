@@ -155,6 +155,7 @@ pub trait BrowserHost {
     fn stream_count(&self) -> u32;
     fn focused_source_id(&self) -> Option<String>;
     fn has_device_settings(&self, source_id: &str) -> bool;
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String>;
     fn forget_device_settings(&mut self, source_id: &str);
     fn show_issue(&mut self, key: &str, issue: Issue, until: Until);
     fn clear_issue(&mut self, key: &str);
@@ -196,6 +197,9 @@ impl BrowserHost for Hosted<'_> {
     }
     fn has_device_settings(&self, source_id: &str) -> bool {
         self.0.has_device_settings(source_id)
+    }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        self.0.saved_source_ids(prefix)
     }
     fn forget_device_settings(&mut self, source_id: &str) {
         self.0.forget_device_settings(source_id)
@@ -511,6 +515,8 @@ pub struct BrowserCameraPlugin {
     cutting: bool,
     /// Browsers an earlier version remembered, until they've become cameras.
     pub known: Vec<(String, Seen)>,
+    /// A version from before added cameras saved the settings.
+    from_older: bool,
     server: Option<Box<dyn Serving>>,
     /// Why the server isn't running.
     problem: String,
@@ -539,7 +545,7 @@ impl BrowserCameraPlugin {
         BrowserCameraPlugin {
             make_server, clock: Box::new(unix_now), addresses: Box::new(addresses), names: Box::new(NoNames), links: Links::default(),
             hub, shared, room, cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
-            known: Vec::new(), server: None, problem: String::new(), selected_id: String::new(), size: DEFAULT_SIZE.into(),
+            known: Vec::new(), from_older: false, server: None, problem: String::new(), selected_id: String::new(), size: DEFAULT_SIZE.into(),
             fps: DEFAULT_FPS, address: String::new(), picked: String::new(), candidates: Vec::new(),
         }
     }
@@ -591,22 +597,33 @@ impl BrowserCameraPlugin {
         self.render(h);
     }
 
-    /// An earlier version's remembered browsers with settings become cameras of their own, under the same id.
+    /// An earlier version's remembered browsers with settings, and any others the settings still name (in a layout, say), become
+    /// cameras of their own under the same id.
     fn adopt_known(&mut self, h: &mut dyn BrowserHost) {
         let cutoff = (self.clock)() - REMEMBER_DAYS * 86400.0;
         let mut known = std::mem::take(&mut self.known);
-        if known.is_empty() {
+        let named = if std::mem::take(&mut self.from_older) { h.saved_source_ids(BROWSER_PREFIX) } else { Vec::new() };
+        if known.is_empty() && named.is_empty() {
             return;
         }
         known.sort_by(|a, b| b.1.seen.total_cmp(&a.1.seen));
+        let mut done = Vec::new();
         for (bid, seen) in known {
             let sid = format!("{BROWSER_PREFIX}{bid}");
             let entry = Entry::read(&json!({"id": sid, "name": seen.name}));
-            let keep = seen.seen >= cutoff && h.has_device_settings(&sid); // however many: their settings mustn't vanish
+            let keep = seen.seen >= cutoff && (named.contains(&sid) || h.has_device_settings(&sid)); // however many: their settings mustn't vanish
             match entry.filter(|_| keep && self.camera(&sid).is_none()) {
                 Some(entry) => self.push_camera(entry),
                 None if self.camera(&sid).is_none() => h.forget_device_settings(&sid),
                 None => {}
+            }
+            done.push(sid);
+        }
+        // Forgotten by the earlier version, or by one in between that didn't know the cameras list
+        for sid in named.into_iter().filter(|sid| !done.contains(sid)) {
+            let number = 1 + self.cameras.iter().map(|c| c.number).max().unwrap_or(1);
+            if let Some(entry) = Entry::read(&json!({"id": sid, "number": number})).filter(|_| self.camera(&sid).is_none()) {
+                self.push_camera(entry);
             }
         }
         h.schedule_save();
@@ -1253,6 +1270,7 @@ impl BrowserCameraPlugin {
         self.shared.fps.store(self.fps, Ordering::SeqCst);
         self.picked = cfg.get("address").and_then(Value::as_str).unwrap_or("").into();
         self.address = self.picked.clone();
+        self.from_older = cfg.get("cameras").is_none();
         for value in cfg.get("cameras").and_then(Value::as_array).into_iter().flatten() {
             if let Some(entry) = Entry::read(value).filter(|e| self.camera(&e.id).is_none()) {
                 self.push_camera(entry);
@@ -1442,6 +1460,12 @@ impl Plugin for BrowserCameraPlugin {
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.load(cfg);
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.render(&mut Hosted(host));
         Ok(())
     }
 

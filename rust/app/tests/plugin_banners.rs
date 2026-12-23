@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use telescope_core::plugin::Plugin;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_setup::monitoring::{MonitoringPlugin, POLL_MS};
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 
 fn with(name: &str, plugin: Box<dyn Plugin>) -> Rig {
     Rig::with(name, move |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, plugin])
@@ -44,7 +44,7 @@ fn reads(level: u32, charging: bool, temp: f64) -> Value {
 
 /// A poll's answer about a stream behind the panels.
 fn polled_behind(r: &Rig, id: &str, state: Value) {
-    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: id.into(), session_id: r.session_id(id), state });
+    r.answers(id, Run::Stream(r.session_id(id)), Answer::Polled(state));
 }
 
 fn press_first_button(r: &Rig, key: &str) {
@@ -94,7 +94,7 @@ fn monitoring_drops_a_reading_from_a_stream_that_ended() {
     r.pump();
     assert_ne!(r.session_id("pixel"), old);
     // Read before the restart, landed after
-    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id: old, state: reads(3, false, 25.0) });
+    r.answers("pixel", Run::Stream(old), Answer::State(reads(3, false, 25.0)));
     r.pump();
     assert_eq!(battery(&r), "-");
     assert_eq!(notes(&r), 0);
@@ -201,7 +201,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     assert_eq!(format(), "h264");
 
     r.phone_says("oneplus", state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true})));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true})));
     r.until("the stop", |r| r.streaming() == ["pixel"]);
     assert_eq!(starts(&r, "oneplus"), 1, "the stopped phone isn't started again on its own");
     let banner = r.banner("encoder").expect("a banner");

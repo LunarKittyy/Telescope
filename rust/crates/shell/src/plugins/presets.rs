@@ -53,6 +53,24 @@ pub fn clean_presets(raw: Option<&Value>) -> Vec<Preset> {
     out
 }
 
+/// A phone paired again under a new id is in everything these presets saved under that id. A list that has the new one already keeps its old entry, as a stream is in a picture once. How many places changed.
+pub fn follow_source(saved: &mut Value, old: &str, new: &str) -> usize {
+    match saved {
+        Value::Array(items) => {
+            let there = items.iter().any(|i| i["source_id"] == new);
+            items.iter_mut().filter(|i| !there || i["source_id"] != old).map(|i| follow_source(i, old, new)).sum()
+        }
+        Value::Object(map) => map.iter_mut().map(|(key, value)| {
+            if key == "source_id" && *value == old {
+                *value = json!(new);
+                return 1;
+            }
+            follow_source(value, old, new)
+        }).sum(),
+        _ => 0,
+    }
+}
+
 /// What the header's question is about, while one is open.
 #[derive(Clone, Debug, PartialEq)]
 enum Asking {
@@ -146,6 +164,9 @@ impl PresetsPlugin {
         }
         let at = self.index(old).unwrap_or(at);
         self.presets[at].insert("name".into(), Value::String(new.clone()));
+        if self.last.as_deref() == Some(old) {
+            self.last = Some(new.clone()); // Next goes on from it
+        }
         self.changed(host);
         // Shortcuts for it hold its name, so they're told where it went
         host.emit(Event::Custom { name: telescope_core::event::PRESET_RENAMED.into(), data: json!({"old": old, "new": new}) });
@@ -316,8 +337,18 @@ impl Plugin for PresetsPlugin {
         self.catch_up(host);
     }
 
-    fn on_event(&mut self, host: &mut dyn Host, _event: &Event) {
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         self.catch_up(host);
+        if let Event::Custom { name, data } = event {
+            if name != telescope_core::event::SOURCE_MOVED {
+                return;
+            }
+            let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
+            let changed: usize = self.presets.iter_mut().flat_map(|p| p.values_mut()).map(|section| follow_source(section, old, new)).sum();
+            if changed > 0 {
+                host.schedule_save();
+            }
+        }
     }
 
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {

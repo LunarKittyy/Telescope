@@ -82,8 +82,6 @@ dependencies = [
 [[package]]
 name = "accesskit_unix"
 version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03e156ed3802e35eefe894ef2671bc6c889303d8a7e110b5e1b48f504b91362f"
 dependencies = [
  "accesskit",
  "accesskit_atspi_common",
@@ -5901,11 +5899,13 @@ dependencies = [
  "log",
  "nix",
  "objc2-foundation 0.3.2",
+ "polling",
  "qrcode",
  "regex",
  "serde",
  "serde_json",
  "skrifa",
+ "socket2",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -6023,6 +6023,7 @@ dependencies = [
  "serde",
  "serde_json",
  "telescope-core",
+ "telescope-ui-kit",
  "unicode-normalization",
  "ureq",
  "zip",
@@ -6074,14 +6075,11 @@ name = "telescope-streams"
 version = "0.1.0"
 dependencies = [
  "base64",
- "libc",
  "mdns-sd",
- "polling",
  "ring",
  "roxmltree",
  "serde",
  "serde_json",
- "socket2",
  "telescope-core",
  "telescope-media",
  "ureq",
@@ -6091,6 +6089,8 @@ dependencies = [
 name = "telescope-system"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_unix",
  "flate2",
  "i-slint-backend-testing",
  "libc",

@@ -168,6 +168,8 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What why_not answers for an action id.
+    pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
     pub action_effects: HashMap<String, (String, Value)>,
     /// How often toggle_window ran: it shows, then hides.
@@ -241,7 +243,7 @@ pub struct FakeHost {
     pub sensor_reading: Arc<Mutex<Option<Value>>>,
     /// What still_caps() answers: the lens's photo options as JSON, or None for a stream that can't take photos.
     pub still_caps: Option<Value>,
-    /// What still_busy() answers.
+    /// What still_busy() answers; take_still() then refuses, as it does for a camera that went.
     pub still_busy: bool,
     /// The photos asked for, as (options, folder) in order.
     pub stills_taken: Vec<(Value, String)>,
@@ -458,8 +460,8 @@ impl HostStreams for FakeHost {
     fn make_main(&mut self, _source_id: &str) -> bool {
         false
     }
-    fn update_stream_output(&mut self, change: OutputChange, _source_id: Option<&str>) {
-        self.note(format!("update_stream_output {change:?}"));
+    fn update_stream_output(&mut self, change: OutputChange, source_id: Option<&str>) {
+        self.note(format!("update_stream_output {change:?} for {}", source_id.unwrap_or("the shown stream")));
     }
     fn canvas_size(&self) -> (Option<u32>, Option<u32>) {
         self.canvas
@@ -571,6 +573,9 @@ impl HostShell for FakeHost {
             return answer.clone();
         }
         self.actions.iter().any(|(p, a)| p == plugin && a.id == id).then(|| format!("{id} ran"))
+    }
+    fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
+        self.action_reasons.get(id).cloned()
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));

@@ -3,7 +3,7 @@
 import { Theme } from "../theme.slint";
 import { WindowBox } from "dialog.slint";
 import { TipLayer } from "tip.slint";
-import { Motion, Pop, Fade } from "motion.slint";
+import { Motion, Pop, Fade, Gone } from "motion.slint";
 import { Grip } from "fine.slint";
 
 // Where a bubble goes, in window coordinates. Pure, so a test can ask without drawing anything.
@@ -199,10 +199,9 @@ export component Bubble inherits Rectangle {
             }
         }
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: leaving;
-        triggered => { close-now(); }
+    Gone {
+        leaving: root.leaving;
+        done => { close-now(); }
     }
     // Outside the pop-up so it can be read: the pop-up's own content is made again each time it opens
     fade-state := Fade { shown: popup.is-open && !leaving; }

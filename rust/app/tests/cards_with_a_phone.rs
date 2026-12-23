@@ -110,6 +110,9 @@ fn every_optional_card_is_there_and_works_with_a_phone() {
     r.pump();
     assert!(r.w.is_streaming());
     check(&r, "streaming", &mut wrong);
+    let picked = ElementHandle::find_by_accessible_label(&r.w.ui, "Now pick Telescope as the camera in your call").next().expect("the first stream says what's next");
+    let (preview, at) = (r.w.card_rect("preview").unwrap(), picked.absolute_position());
+    assert!((preview.0..preview.0 + preview.2).contains(&at.x) && (preview.1..preview.1 + preview.3).contains(&at.y), "over the picture, where it moves no card");
     r.add("oneplus");
     check(&r, "with two phones streaming", &mut wrong);
     r.stop(Some("oneplus"));

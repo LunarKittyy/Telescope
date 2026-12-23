@@ -67,7 +67,7 @@ class UdpVideoTest {
     }
 
     @Test
-    fun `the desktop's reports reach Dynamic, and an older desktop's silence counts as nothing measured`() {
+    fun `the desktop's reports reach Dynamic, and nothing counts as measured before the first one`() {
         fun report(received: Int, highest: Int) = ByteBuffer.allocate(UdpReport.SIZE).put(UdpWire.REPORT)
             .putInt(received).putInt(highest).putInt(0).putInt(0).putInt(-1).putShort(0).putShort(0).array()
         Session().use { session ->

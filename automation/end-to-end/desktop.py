@@ -153,6 +153,15 @@ class Desktop:
         """The first text in the window that has what in it, from the start of a word: "Already" isn't "Ready"."""
         return next((name for name in self.texts() if re.search(r"\b" + re.escape(what), name, re.I)), "")
 
+    def place(self, what: str) -> tuple:
+        """Where on the screen the first thing with what in its name is: (x, y, width, height)."""
+        from gi.repository import Atspi
+        for _, name, node in self.nodes():
+            if what.lower() in name.lower():
+                box = node.get_extents(Atspi.CoordType.WINDOW)
+                return box.x, box.y, box.width, box.height
+        raise Trouble(f"there's no '{what}' on the desktop")
+
     def click(self, what: str, seconds: float = 30) -> None:
         """Presses the button with this name, or one that starts with it when it ends in *."""
         def pressed():

@@ -9,7 +9,7 @@ use telescope_core::host::{HostShell, Pick, PickKind, PreviewMessage, View};
 use telescope_core::plugin::{load_config_tolerantly, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::SourceAbout;
 use telescope_core::testing::{scratch_dir, FakeHost};
-use telescope_core::ui::{added_issue_key, SlintSource, UiEvent};
+use telescope_core::ui::{added_issue_key, UiEvent};
 use telescope_core::Event;
 use telescope_plugin_host::guest::{Guest, GuestPlugin, HostCalls, PluginContext, HOOKS, HOST_API};
 use telescope_plugin_host::lua::GLOBALS;
@@ -512,6 +512,68 @@ fn the_matcher_agrees_with_luas_on_made_up_patterns() {
     eprintln!("{} made-up patterns on {} subjects, {compared} results compared", patterns.len(), subjects.len());
 }
 
+/// Scripts using the table functions and string.rep, short and long, right and wrong.
+const TABLE_SCRIPTS: &[&str] = &[
+    "table.insert(t, 4) table.insert(t, 1, 0) table.insert(t, #t + 1, 5) return show(t)",
+    "local n = {} for i = 1, 3000 do n[i] = i end table.insert(n, 2, 'x') return show(n)",
+    "local n = {} for i = 1, 3000 do n[i] = i end return table.remove(n, 2), table.remove(n), show(n)",
+    "return table.remove(t), table.remove(t, 1), table.remove(t, 2), show(t), table.remove({}), table.remove({}, 0), table.remove({}, 1)",
+    "return show(table.move(t, 1, 3, 2)), show(table.move(t, 2, 3, 1)), show(table.move(t, 1, 3, 3, {})), show(table.move(t, 3, 1, 9))",
+    "local n = {} for i = 1, 3000 do n[i] = i end return show(table.move(n, 1, 3000, 11)), show(table.move(n, 11, 3010, 1)), show(table.move(n, 1, 3000, 5, {}))",
+    "return table.concat(t), table.concat(t, ', '), table.concat(t, 0, 2), table.concat(t, '-', 2, 2), table.concat(t, '-', 3, 2), table.concat({}, 'x'), table.concat({ 1.5, 2^53 }, ' ')",
+    "local n = {} for i = 1, 3000 do n[i] = i end return table.concat(n, ';'), table.concat(n, ';', 5, 2004), table.concat(n)",
+    "return table.unpack(t), (table.unpack(t)), table.unpack(t, 2), table.unpack(t, 2, 5), table.unpack(t, 3, 1), table.unpack(t, '2', 2.0)",
+    "local n = {} for i = 1, 3000 do n[i] = i end return select('#', table.unpack(n)), (select(3000, table.unpack(n)))",
+    "local n = {} for i = 1, 90 do n[i] = i * 37 % 91 end table.sort(n) return show(n)",
+    "local n = {} for i = 1, 3000 do n[i] = i * 1237 % 3001 end table.sort(n) table.sort(n, function(a, b) return a > b end) return show(n)",
+    "local n = { 'b', 'a', 'c' } table.sort(n, nil) return show(n)",
+    // Through a metatable
+    "local log = {} local p = setmetatable({}, { __index = function(_, k) log[#log + 1] = 'r' .. k return t[k] end, __newindex = function(_, k, v) log[#log + 1] = 'w' .. k t[k] = v end, __len = function() return #t end }) table.insert(p, 9) table.insert(p, 2, 8) local gone = table.remove(p, 1) table.move(p, 1, 2, 2) return gone, table.concat(p, ' '), table.unpack(p), show(t), show(log)",
+    "local p = setmetatable({}, { __index = function(_, k) return -k end, __newindex = rawset, __len = function() return 4 end }) return table.concat(p, ' '), (table.unpack(p)), show(table.move(p, 1, 4, 1, {}))",
+    "return table.concat(setmetatable({}, { __len = function() return 'x' end }))",
+    "table.sort(setmetatable({}, { __len = function() return 2^31 end }))",
+    // Wrong arguments
+    "table.insert(t)", "table.insert(t, 1, 2, 3)", "table.insert(t, 9, 1)", "table.insert(t, 0, 1)", "table.insert(t, 'x', 1)", "table.insert(t, 1.5, 1)", "table.insert(nil, 1)", "table.insert()",
+    "table.remove(t, 9)", "table.remove(t, 'x')", "table.remove(t, {})", "table.remove(7)", "table.remove()",
+    "table.move(t, 1, 2)", "table.move(t, 1, {}, 3)", "table.move(1, 1, 2, 3)", "table.move(t, 1, 2, 3, 4)", "table.move(t, 0, math.maxinteger, 2)", "table.move(t, 1, math.maxinteger, 2)",
+    "table.concat({ 1, {}, 3 })", "table.concat({ 1, nil, 3 }, ',', 1, 3)", "table.concat(t, {})", "table.concat(t, '', 'x')", "table.concat(t, '', 1, 'x')", "table.concat()", "table.concat('x')",
+    "return table.concat({ {} }, ',')",
+    "local n = {} for i = 1, 3000 do n[i] = i end n[2500] = true table.concat(n)",
+    "table.unpack(t, 1, 1e7)", "table.unpack(t, 'x')", "table.unpack(t, 1, {})",
+    "table.sort({ 3, 'x', 1 })", "table.sort({ {}, {} })", "table.sort(t, 1)", "table.sort(5)", "table.sort({ 3, 1, 2, 5, 4 }, function() return true end)", "table.sort({ 2, 1 }, function() error('mine') end)",
+    "local n = {} for i = 1, 3000 do n[i] = i end n[1500] = {} table.sort(n)",
+    // string.rep
+    "return ('ab'):rep(3), ('ab'):rep(3, '-'), ('ab'):rep(1, '-'), ('ab'):rep(0), ('ab'):rep(-1), string.rep(5, 2, 0), (''):rep(5), (''):rep(3, ','), ('x'):rep('3'), ('x'):rep(2.0), ('x'):rep(2, nil)",
+    "('ab'):rep()", "('ab'):rep({})", "('ab'):rep(1.5)", "('ab'):rep(2, {})", "string.rep()", "string.rep({}, 2)", "('ab'):rep(math.maxinteger)",
+];
+
+#[test]
+fn the_table_functions_give_the_results_of_luas_own() {
+    use mlua::{Lua, LuaOptions, StdLib};
+    let run = |own: bool| -> Vec<String> {
+        let lua = Lua::new_with(StdLib::STRING | StdLib::TABLE | StdLib::MATH, LuaOptions::default()).unwrap();
+        if own {
+            telescope_plugin_host::lua_pattern::install(&lua, &lua.globals().get("string").unwrap()).unwrap();
+            telescope_plugin_host::lua_table::install(&lua).unwrap();
+        }
+        let runner: mlua::Function = lua.load(r##"
+            local code = ...
+            function show(t) local o = {} for i = 1, 3100 do if t[i] == nil then break end o[i] = tostring(t[i]) end return table.concat(o, " ") end
+            t = { 1, 2, 3 }
+            local function text(...)
+                local o = {}
+                for i = 1, select("#", ...) do o[i] = tostring((select(i, ...))) end
+                return table.concat(o, "|")
+            end
+            return text(pcall(assert(load(code, "=script"))))
+        "##).into_function().unwrap();
+        TABLE_SCRIPTS.iter().map(|code| runner.call::<String>(*code).unwrap()).collect()
+    };
+    let different: Vec<String> = TABLE_SCRIPTS.iter().zip(run(false).iter().zip(&run(true))).filter(|(_, (a, b))| a != b)
+        .map(|(code, (a, b))| format!("{code}\n   lua:  {}\n   ours: {}", a.chars().take(300).collect::<String>(), b.chars().take(300).collect::<String>())).collect();
+    assert!(different.is_empty(), "{}", different.join("\n"));
+}
+
 #[test]
 fn everyday_patterns_still_work_on_long_texts() {
     let got = answer_soon("everyday", r#"
@@ -651,30 +713,28 @@ fn a_table_that_shares_itself_into_billions_of_nodes_is_refused() {
 #[test]
 fn black_and_white_has_a_card_a_setting_and_a_shader() {
     let mut t = PluginTest::open(example("black_and_white")).unwrap();
-    t.setup();
     let card = t.card().unwrap();
-    assert_eq!((card.region.as_str(), card.ui.component.as_str()), ("right", "BlackAndWhiteCard"));
-    assert_eq!(card.ui.props, json!({"on": false, "strength": 100}));
-    assert!(matches!(&card.ui.source, SlintSource::File(path) if path.ends_with("card.slint")));
+    t.setup();
+    assert_eq!(card.region, "right");
+    assert_eq!((&card.ui.props["value-on"], &card.ui.props["value-strength"], &card.ui.props["text-strength"]), (&json!(false), &json!(100), &json!("100 %")));
     assert!(t.shader().is_none(), "off: frames pass untouched");
 
-    t.ui("card", "toggled", vec![json!(true)]);
-    assert_eq!(t.take_calls(), ["refresh_frame_step", "schedule_save"]);
+    t.ui("card", "control", vec![json!("on"), json!(1)]);
+    let calls = t.take_calls();
+    assert!(calls.contains(&"refresh_frame_step".to_string()) && calls.contains(&"schedule_save".to_string()), "{calls:?}");
     let step = t.shader().unwrap();
     assert_eq!(step.uniforms, json!({"strength": 1.0}));
     validate_shader(&step, "shaders/grey.wgsl").unwrap();
-    t.ui("card", "strength-moved", vec![json!(42.4)]);
-    assert_eq!(t.take_calls(), ["refresh_frame_step", "schedule_save"]);
+    t.ui("card", "control", vec![json!("strength"), json!(42.4)]);
     assert_eq!(t.shader().unwrap().uniforms, json!({"strength": 0.42}));
     assert_eq!(t.config(), json!({"on": true, "strength": 42}));
 
     t.set_config(json!({"on": false, "strength": "lots"})).unwrap();
     assert_eq!(t.config(), json!({"on": false, "strength": 100}), "a value from an older version or a hand edit falls back");
+    t.take_calls();
     t.event(Event::StreamStopped);
     let calls = t.take_calls();
-    assert_eq!(calls.len(), 2, "done once a hook has the host: {calls:?}");
-    let props: Value = serde_json::from_str(calls[0].strip_prefix("set_ui_props card ").unwrap()).unwrap();
-    assert_eq!((props, calls[1].as_str()), (json!({"on": false, "strength": 100}), "refresh_frame_step"));
+    assert!(calls.len() == 1 && calls[0].contains("\"value-on\":false"), "the card hears it once a hook has the host: {calls:?}");
 }
 
 #[test]
@@ -744,6 +804,14 @@ fn a_broken_plugin_gets_each_problem_with_where_it_is() {
     assert!(text.contains("JSON"), "settings that can't be saved say why: {text}");
     // Only the plugin's own places, none of the checker's
     assert!(![".rs:", "check-plugin", "stack traceback"].iter().any(|ours| text.contains(ours)), "{text}");
+}
+
+#[test]
+fn an_icon_that_isnt_there_is_named() {
+    let folder = plugin("typo", "return { controls = function() return { controls = { { key = 'width', slider = 'Width', icon = 'strenght' } } } end }\n", json!({}));
+    let (code, out) = checker(&folder);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("width: there's no icon called \"strenght\""), "{out}");
 }
 
 #[test]
@@ -832,6 +900,7 @@ fn hooks_called() -> Vec<(String, usize, bool)> {
     p.run_action(&mut host, "a", h);
     p.release_action(&mut host, "a", h);
     p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "c".into(), args: Vec::new() });
+    p.on_control(&mut host, "c");
     p.on_issue_action(&mut host, &added_issue_key("recorder", "k"), "i");
     p.on_stream_starting(&mut host);
     p.on_stream_start(&mut host, &stream);
@@ -1058,6 +1127,12 @@ fn stopped_soon(name: &str, body: &str) -> Result<Value, String> {
 }
 
 #[test]
+fn copying_big_texts_is_held_to_the_time_limit() {
+    let err = stopped_soon("copies", "local big = string.rep('x', 20000000) while true do local s = big .. 'y' end").unwrap_err();
+    assert!(err.contains("took too long"), "{err}");
+}
+
+#[test]
 fn a_coroutine_is_held_to_the_time_limit() {
     for (name, body) in [
         ("co_resume", "coroutine.resume(coroutine.create(function() while true do end end))"),
@@ -1067,6 +1142,25 @@ fn a_coroutine_is_held_to_the_time_limit() {
         let err = stopped_soon(name, body).unwrap_err();
         assert!(err.contains("took too long"), "{name}: {err}");
     }
+}
+
+#[test]
+fn long_work_in_the_table_functions_is_held_to_the_time_limit() {
+    // `long` claims a huge length and gives its values without running any Lua code
+    let long = "local long = setmetatable({}, { __len = function() return 2^31 - 2 end, __index = type, __newindex = type }) ";
+    for (name, body) in [
+        ("move", "table.move({}, 1, 2^62, 1, {})"),
+        ("move_back", "table.move({}, 1, 2^61, 2)"),
+        ("insert", "table.insert(long, 1, 1)"),
+        ("remove", "table.remove(long, 1)"),
+        ("sort", "table.sort(long)"),
+        ("concat", "local none = setmetatable({}, { __index = table.concat }) table.concat(setmetatable({}, { __index = none }), '', 1, 2^62)"),
+        ("unpack", "local wide = setmetatable({}, { __index = function() return 1 end }) while true do local _ = table.unpack(wide, 1, 1000) end"),
+    ] {
+        let err = stopped_soon(&format!("long_{name}"), &format!("{long}{body}")).unwrap_err();
+        assert!(err.contains("took too long"), "{name}: {err}");
+    }
+    assert_eq!(stopped_soon("long_rep", "return #string.rep('', math.maxinteger)").unwrap(), json!(0));
 }
 
 #[test]

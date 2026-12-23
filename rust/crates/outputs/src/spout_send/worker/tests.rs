@@ -1,6 +1,6 @@
 use super::*;
 use std::sync::atomic::AtomicUsize;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{Frame, PixelFormat};
 
 #[derive(Default)]
 pub struct Log {
@@ -98,7 +98,7 @@ fn spawn_keeping(log: &Arc<Log>, idle: Duration, keep: bool) -> (Worker, Arc<Mut
 fn the_first_picture_opens_a_sender_at_its_size_and_goes_out_opaque() {
     let log = Arc::new(Log::default());
     let (worker, told) = spawn(&log, Duration::from_secs(5));
-    assert!(worker.put(picture(2, 2, 7)));
+    assert!(worker.put(picture(2, 2, 7), true, Box::new(|| true)));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     assert_eq!(*log.opened.lock().unwrap(), [("Telescope - Pixel".to_string(), 2, 2)]);
     assert_eq!(log.sent.lock().unwrap()[0], [7, 7, 7, 255].repeat(4));
@@ -109,9 +109,9 @@ fn the_first_picture_opens_a_sender_at_its_size_and_goes_out_opaque() {
 fn another_size_opens_a_new_sender_and_closes_the_old_one() {
     let log = Arc::new(Log::default());
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
-    worker.put(picture(4, 2, 2));
+    worker.put(picture(4, 2, 2), true, Box::new(|| true));
     wait_for("the second", || log.sent.lock().unwrap().len() == 2);
     assert_eq!(log.opened.lock().unwrap().iter().map(|(_, w, h)| (*w, *h)).collect::<Vec<_>>(), [(2, 2), (4, 2)]);
     assert_eq!(log.closed.load(Ordering::SeqCst), 1);
@@ -121,10 +121,10 @@ fn another_size_opens_a_new_sender_and_closes_the_old_one() {
 fn pictures_that_stop_take_the_sender_down_and_end_the_thread() {
     let log = Arc::new(Log::default());
     let (worker, told) = spawn(&log, Duration::from_millis(50));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the sender to go", || log.closed.load(Ordering::SeqCst) == 1 && !worker.alive() && told.lock().unwrap().last() == Some(&State::Idle));
     assert_eq!(told.lock().unwrap().last(), Some(&State::Idle));
-    assert!(!worker.put(picture(2, 2, 1)), "a thread that ended takes nothing");
+    assert!(!worker.put(picture(2, 2, 1), true, Box::new(|| true)), "a thread that ended takes nothing");
 }
 
 #[test]
@@ -132,11 +132,11 @@ fn a_sender_that_wont_open_says_why_and_tries_again_with_the_next_picture() {
     let log = Arc::new(Log::default());
     log.fail_open.store(true, Ordering::SeqCst);
     let (worker, told) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the failure", || told.lock().unwrap().contains(&State::Failed(Problem::Open)));
     log.fail_open.store(false, Ordering::SeqCst);
     wait_for("a retry", || {
-        worker.put(picture(2, 2, 1));
+        worker.put(picture(2, 2, 1), true, Box::new(|| true));
         !log.sent.lock().unwrap().is_empty()
     });
 }
@@ -145,14 +145,14 @@ fn a_sender_that_wont_open_says_why_and_tries_again_with_the_next_picture() {
 fn a_send_that_fails_closes_the_sender_and_a_later_picture_opens_another() {
     let log = Arc::new(Log::default());
     let (worker, told) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
     log.fail_send.store(true, Ordering::SeqCst);
-    worker.put(picture(2, 2, 2));
+    worker.put(picture(2, 2, 2), true, Box::new(|| true));
     wait_for("the failure", || told.lock().unwrap().contains(&State::Failed(Problem::Send)));
     log.fail_send.store(false, Ordering::SeqCst);
     wait_for("a new sender", || {
-        worker.put(picture(2, 2, 3));
+        worker.put(picture(2, 2, 3), true, Box::new(|| true));
         log.opened.lock().unwrap().len() == 2 && log.sent.lock().unwrap().len() >= 2
     });
 }
@@ -161,7 +161,7 @@ fn a_send_that_fails_closes_the_sender_and_a_later_picture_opens_another() {
 fn dropping_the_worker_closes_its_sender() {
     let log = Arc::new(Log::default());
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     drop(worker);
     assert_eq!(log.closed.load(Ordering::SeqCst), 1);
@@ -172,9 +172,9 @@ fn a_sender_that_can_change_size_keeps_its_place() {
     let log = Arc::new(Log::default());
     log.resizable.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
-    worker.put(picture(4, 2, 2));
+    worker.put(picture(4, 2, 2), true, Box::new(|| true));
     wait_for("the second", || log.sent.lock().unwrap().len() == 2);
     assert_eq!(*log.resized.lock().unwrap(), [(4, 2)]);
     assert_eq!(log.opened.lock().unwrap().len(), 1, "no new sender");
@@ -186,12 +186,12 @@ fn a_sender_that_can_change_size_keeps_its_place() {
 fn a_kept_sender_stays_through_a_pause_and_says_idle() {
     let log = Arc::new(Log::default());
     let (worker, told) = spawn_keeping(&log, Duration::from_millis(40), true);
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     wait_for("idle", || told.lock().unwrap().last() == Some(&State::Idle));
     assert!(worker.alive());
     assert_eq!(log.closed.load(Ordering::SeqCst), 0);
-    worker.put(picture(2, 2, 2));
+    worker.put(picture(2, 2, 2), true, Box::new(|| true));
     wait_for("the next picture", || log.sent.lock().unwrap().len() == 2);
     assert_eq!(log.opened.lock().unwrap().len(), 1);
 }
@@ -201,7 +201,7 @@ fn a_thread_that_panics_is_no_longer_alive() {
     let log = Arc::new(Log::default());
     log.panic_open.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the thread to end", || !worker.alive());
 }
 
@@ -210,7 +210,7 @@ fn a_picture_taken_before_sharing_was_switched_off_is_not_sent_when_the_open_fin
     let log = Arc::new(Log::default());
     log.hold_open.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the sender to be asked for", || log.open_asked.load(Ordering::SeqCst) == 1);
     // Stop doesn't wait for a sender that is still opening for longer than this
     drop(worker);
@@ -224,10 +224,10 @@ fn a_reader_that_holds_the_sender_while_it_changes_size_does_not_cost_the_sender
     let log = Arc::new(Log::default());
     log.resizable.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
     log.resize_busy.store(true, Ordering::SeqCst);
-    worker.put(picture(4, 2, 2));
+    worker.put(picture(4, 2, 2), true, Box::new(|| true));
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(log.closed.load(Ordering::SeqCst), 0, "the sender was taken down for a busy reader");
     assert_eq!(log.opened.lock().unwrap().len(), 1);
@@ -244,12 +244,12 @@ fn a_picture_that_waits_for_a_busy_reader_gives_way_to_a_newer_one() {
     let log = Arc::new(Log::default());
     log.resizable.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_secs(5));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
     log.resize_busy.store(true, Ordering::SeqCst);
-    worker.put(picture(4, 2, 2));
+    worker.put(picture(4, 2, 2), true, Box::new(|| true));
     std::thread::sleep(Duration::from_millis(50));
-    worker.put(picture(4, 2, 9));
+    worker.put(picture(4, 2, 9), true, Box::new(|| true));
     log.resize_busy.store(false, Ordering::SeqCst);
     wait_for("the newest", || log.sent.lock().unwrap().len() >= 2);
     assert_eq!(log.sent.lock().unwrap()[1][0], 9, "the picture that was waiting went out over a newer one");
@@ -260,10 +260,10 @@ fn a_picture_that_waits_for_a_busy_reader_past_the_idle_time_is_dropped_and_the_
     let log = Arc::new(Log::default());
     log.resizable.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_millis(300));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the first", || log.sent.lock().unwrap().len() == 1);
     log.resize_busy.store(true, Ordering::SeqCst);
-    worker.put(picture(4, 2, 2));
+    worker.put(picture(4, 2, 2), true, Box::new(|| true));
     wait_for("the thread to end", || !worker.alive());
     log.resize_busy.store(false, Ordering::SeqCst);
     assert_eq!(log.sent.lock().unwrap().len(), 1, "a stale picture went out after the stream stopped");
@@ -275,14 +275,32 @@ fn a_picture_that_waited_for_a_slow_thread_is_still_sent() {
     let log = Arc::new(Log::default());
     log.hold_open.store(true, Ordering::SeqCst);
     let (worker, _) = spawn(&log, Duration::from_millis(50));
-    worker.put(picture(2, 2, 1));
+    worker.put(picture(2, 2, 1), true, Box::new(|| true));
     wait_for("the sender to be asked for", || log.open_asked.load(Ordering::SeqCst) == 1);
     // The thread is busy for longer than the idle time, and this picture waits that long untouched
-    assert!(worker.put(picture(2, 2, 2)));
+    assert!(worker.put(picture(2, 2, 2), true, Box::new(|| true)));
     std::thread::sleep(Duration::from_millis(150));
     log.hold_open.store(false, Ordering::SeqCst);
     wait_for("both pictures", || log.sent.lock().unwrap().len() == 2);
     assert_eq!(log.sent.lock().unwrap()[1][0], 2);
+}
+
+#[test]
+fn a_picture_that_waited_while_something_began_hiding_is_never_sent() {
+    let log = Arc::new(Log::default());
+    log.hold_open.store(true, Ordering::SeqCst);
+    let (worker, _) = spawn(&log, Duration::from_secs(5));
+    let hides = Arc::new(AtomicBool::new(false));
+    let seen = hides.clone();
+    worker.put(picture(2, 2, 1), true, Box::new(move || !seen.load(Ordering::SeqCst)));
+    wait_for("the sender to be asked for", || log.open_asked.load(Ordering::SeqCst) == 1);
+    hides.store(true, Ordering::SeqCst);
+    log.hold_open.store(false, Ordering::SeqCst);
+    wait_for("the sender", || log.opened.lock().unwrap().len() == 1);
+    std::thread::sleep(Duration::from_millis(50));
+    worker.put(picture(2, 2, 2), true, Box::new(|| true));
+    wait_for("the hidden picture", || !log.sent.lock().unwrap().is_empty());
+    assert_eq!(log.sent.lock().unwrap().iter().map(|p| p[0]).collect::<Vec<_>>(), [2]);
 }
 
 fn slot() -> Slot {
@@ -292,7 +310,7 @@ fn slot() -> Slot {
 #[test]
 fn a_picture_that_lands_as_the_thread_ends_keeps_it_going() {
     let slot = slot();
-    *slot.latest.lock().unwrap() = Some((picture(2, 2, 1), None));
+    *slot.latest.lock().unwrap() = Some((Offer { picture: picture(2, 2, 1).into(), transparent: true, may_go: Box::new(|| true) }, None));
     assert!(!retire(&slot), "a fresh picture is waiting");
     assert!(slot.alive.load(Ordering::SeqCst));
     slot.latest.lock().unwrap().take();

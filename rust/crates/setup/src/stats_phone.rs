@@ -1,11 +1,11 @@
 //! The phone's side of the Stats card: what its /v1/state says about its Wi-Fi, heat and encoder. The Wi-Fi band and signal, the battery
 //! temperature and the camera's rate are always in the state; the encoder's times, the send queue and Android's thermal status come in
-//! `stats`, which a phone only fills while this card asks for it (the `stats` control). An older phone has no `stats` and shows the rest.
+//! `stats`, which a phone only fills while this card asks for it (the `stats` control).
 
 use crate::py;
 use crate::stats::Row;
 use serde_json::Value;
-use telescope_core::i18n::{number, tr, Fields};
+use telescope_core::i18n::{number, tr, tr_ctx, Fields};
 
 /// Seconds the phone's reading keeps being asked for while the card is up (its own lease is longer, so one missed ask costs nothing).
 pub const ASK_MS: u64 = 3_000;
@@ -25,8 +25,6 @@ const THROTTLING_FROM: i64 = 3;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PhoneReading {
-    /// The phone takes the `stats` control (an older one doesn't, and the desktop never sends it).
-    pub takes_stats: bool,
     pub wifi_band: Option<String>,
     pub wifi_rssi: Option<i64>,
     pub wifi_mbps: Option<i64>,
@@ -54,7 +52,6 @@ impl PhoneReading {
         let stats = state.get("stats").filter(|s| s.is_object());
         let in_stats = |key: &str| stats.and_then(|s| s.get(key));
         let reading = PhoneReading {
-            takes_stats: state.get("takes_stats").and_then(Value::as_bool).unwrap_or(false),
             wifi_band: state.get("wifi_band").and_then(Value::as_str).filter(|b| !b.is_empty()).map(String::from),
             wifi_rssi: whole(state.get("wifi_rssi")),
             wifi_mbps: whole(state.get("wifi_mbps")).filter(|n| *n > 0),
@@ -123,10 +120,8 @@ pub fn rows(p: &PhoneReading, nerd: bool, delay: &[f32], period_ms: f32) -> Vec<
         };
         let slow = total as f32 > period_ms;
         out.push(Row::line(&tr("Delay on the phone"), ms(total)).note(note).kind(if slow { "status_warn" } else { "" }).graph(delay, period_ms).pin(PIN_DELAY));
-    } else if p.takes_stats {
-        out.push(Row::line(&tr("Delay on the phone"), tr("Measuring")).kind("status_dim"));
     } else {
-        out.push(Row::line(&tr("Delay on the phone"), tr("Phone app update required")).kind("status_dim"));
+        out.push(Row::line(&tr("Delay on the phone"), tr("Measuring")).kind("status_dim"));
     }
     if let Some(rssi) = p.wifi_rssi {
         let value = match &p.wifi_band {
@@ -139,7 +134,7 @@ pub fn rows(p: &PhoneReading, nerd: bool, delay: &[f32], period_ms: f32) -> Vec<
         out.push(Row::line(&tr("Phone's Wi-Fi"), tr("{band} GHz").field("band", band.clone())).pin(PIN_WIFI));
     }
     if let Some(t) = p.battery_temp_c {
-        out.push(Row::line(&tr("Temperature"), tr("{n} °C").field("n", number(t, 1, false))).pin(PIN_TEMPERATURE));
+        out.push(Row::line(&tr_ctx("phone", "Temperature"), tr("{n} °C").field("n", number(t, 1, false))).pin(PIN_TEMPERATURE));
     }
     match p.thermal {
         Some(status) => {

@@ -6,7 +6,7 @@ import { Motion, Fade, Pop } from "motion.slint";
 import { Grip } from "fine.slint";
 
 // Kind "menu": a raised surface with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
-// fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until `Motion.fade-out` + 40 ms later).
+// fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until a `Gone` says it has gone).
 export component MenuSurface inherits Rectangle {
     out property <string> control-kind: "menu";
     // Going: the menu fades and shrinks back
@@ -43,6 +43,8 @@ export component MenuItem inherits Rectangle {
     out property <string> control-kind: "menu";
     in property <string> title;
     in property <bool> separator;
+    // The room a title has before it goes on to another line; 0 keeps it on one
+    in property <length> wrap-at;
     in property <bool> enabled: true;
     in property <bool> current;
     callback hovered;
@@ -51,7 +53,8 @@ export component MenuItem inherits Rectangle {
     property <duration> opened;
     property <bool> had-press;
     init => { opened = animation-tick(); }
-    height: separator ? Theme.u(4.5) : Theme.u(13);
+    height: separator ? Theme.u(4.5) : wrap-at > 0px ? max(Theme.u(13), lines.preferred-height + Theme.u(3)) : Theme.u(13);
+    lines := Text { visible: false; width: wrap-at; text: title; font-family: Theme.font; font-size: Theme.body; wrap: word-wrap; accessible-role: none; }
     if separator: Rectangle {
         y: Theme.u(2);
         height: Theme.stroke / 2;
@@ -95,6 +98,7 @@ export component MenuItem inherits Rectangle {
             font-size: Theme.body;
             color: root.enabled ? Theme.ink : Theme.dis;
             vertical-alignment: center;
+            wrap: root.wrap-at > 0px ? word-wrap : no-wrap;
             overflow: elide;
             accessible-role: none;
         }

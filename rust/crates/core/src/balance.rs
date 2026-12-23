@@ -30,6 +30,10 @@ const TRIAL_EVERY: u64 = 500 * MS;
 /// How long every trial has to come back clear before frames return, at first and at most.
 const CLEAR_FOR: u64 = 8_000 * MS;
 const CLEAR_FOR_MOST: u64 = 120_000 * MS;
+/// The same at most for work that is much heavier on the card than a trial (set_heavy), which says a card too slow for it is clear.
+const CLEAR_FOR_HEAVY: u64 = 1_800_000 * MS;
+/// A stream whose frames are this much further apart than before asks the card again at once (percent).
+const SLOWED: u64 = 110;
 /// What a trial that failed counts as: far from clear.
 const TRIAL_FAILED: u64 = u64::MAX;
 /// A stay on the card at least this long counts as having worked.
@@ -98,6 +102,16 @@ struct Seen {
     late: bool,
 }
 
+/// A trial on its way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Trial {
+    ticket: u64,
+    /// Whether it may say what it saw (not one sent before a setting held frames on the card).
+    counts: bool,
+    /// Whether it has all of a frame's work in it, the person model too.
+    whole: bool,
+}
+
 /// One stream's decision, with time passed in.
 struct Watch {
     place: Place,
@@ -123,16 +137,20 @@ struct Watch {
     stayed: u64,
     frame_at: Option<u64>,
     next_trial: u64,
-    /// The trial out, and whether it may say what it saw (not one sent before a setting held frames on the card); how many were sent.
-    trial: Option<(u64, bool)>,
+    /// The trial out; how many were sent.
+    trial: Option<Trial>,
     trials: u64,
+    /// The work is much heavier than a trial, so frames only come back once a whole one, beside the frames, was in time as well.
+    heavy: bool,
+    /// Why frames would come back, while the whole trial for it is still to come.
+    asking: Option<Why>,
 }
 
 impl Watch {
     fn new(interval: u64) -> Watch {
         let mut w = Watch {
             place: Place::Card, interval, recent: [Seen::default(); LOOKED_AT], next: 0, cpu: [0; LOOKED_AT], cpu_seen: 0, cpu_at: 0, cpu_kept: CPU_KEPT,
-            late_when_left: 0, clear_since: None, no_worse_since: None, trial_back: None, clear_for: CLEAR_FOR, stayed: STAYED, frame_at: None, next_trial: 0, trial: None, trials: 0,
+            late_when_left: 0, clear_since: None, no_worse_since: None, trial_back: None, clear_for: CLEAR_FOR, stayed: STAYED, frame_at: None, next_trial: 0, trial: None, trials: 0, heavy: false, asking: None,
         };
         w.late_when_left = w.late();
         w
@@ -146,6 +164,40 @@ impl Watch {
     /// A trial under this counts as clear: well under the line, or, for a stream that slowed since frames left, under its new line.
     fn clear(&self) -> u64 {
         if self.late() > self.late_when_left { self.late() } else { self.late() * CLEAR_SHARE.0 / CLEAR_SHARE.1 }
+    }
+
+    /// How long every trial has to come back clear at most.
+    fn clear_for_most(&self) -> u64 {
+        if self.heavy { CLEAR_FOR_HEAVY } else { CLEAR_FOR_MOST }
+    }
+
+    /// How long the card has to have been no worse than a CPU that is late too.
+    fn no_worse_for(&self) -> u64 {
+        if self.heavy && self.clear_for > CLEAR_FOR { self.clear_for } else { NO_WORSE_FOR * (self.clear_for / CLEAR_FOR) }
+    }
+
+    /// The work got easier for the card: what was learnt no longer holds, and heavy work asks it at once.
+    fn ask_again(&mut self) {
+        self.clear_for = CLEAR_FOR;
+        if self.place == Place::Cpu {
+            self.start_over();
+            self.next_trial = 0;
+            self.asking = self.heavy.then_some(Why::CardClear);
+        }
+    }
+
+    fn set_heavy(&mut self, heavy: bool) {
+        if std::mem::replace(&mut self.heavy, heavy) && !heavy {
+            self.ask_again();
+        }
+    }
+
+    fn set_interval(&mut self, interval: u64) {
+        let slowed = interval * 100 > self.interval * SLOWED;
+        self.interval = interval;
+        if slowed {
+            self.ask_again();
+        }
     }
 
     /// How long without a trial means frames stopped coming.
@@ -194,7 +246,7 @@ impl Watch {
             return None;
         }
         // Coming back didn't last, so the next time has to wait longer, and a long stay starts over
-        self.clear_for = if self.stayed < STAYED { (self.clear_for * 2).min(CLEAR_FOR_MOST) } else { CLEAR_FOR };
+        self.clear_for = if self.stayed < STAYED { (self.clear_for * 2).min(self.clear_for_most()) } else { CLEAR_FOR };
         if known.is_some() {
             self.cpu_kept = CPU_KEPT;
         }
@@ -208,7 +260,7 @@ impl Watch {
     }
 
     /// What a trial of the card waited, while frames are off it.
-    fn note_trial(&mut self, wait: u64, now: u64) -> Option<Move> {
+    fn note_trial(&mut self, wait: u64, whole: bool, now: u64) -> Option<Move> {
         if self.place != Place::Cpu {
             return None;
         }
@@ -219,11 +271,22 @@ impl Watch {
         // The CPU is late too and the card about as quick, so the card is better: it costs the CPU nothing. This way back waits longer each
         // time coming back didn't last, as the clear one does
         let known = self.cpu_cost(now);
+        if let Some(why) = self.asking.filter(|_| whole) {
+            self.asking = None;
+            let good = if why == Why::CpuSlower { known.is_some_and(|cpu| !self.cpu_better(cpu, wait)) } else { wait <= self.clear() };
+            if good {
+                return self.moved(Place::Card, now, why, wait, known);
+            }
+            // Too slow for all of it: no frame had to find that out, and the next one waits longer
+            self.clear_for = (self.clear_for * 2).min(self.clear_for_most());
+            self.start_over();
+            return None;
+        }
         match known {
             Some(cpu) if cpu >= self.late() && !self.cpu_better(cpu, wait) => {
-                if now.saturating_sub(*self.no_worse_since.get_or_insert(now)) >= NO_WORSE_FOR * (self.clear_for / CLEAR_FOR) {
+                if now.saturating_sub(*self.no_worse_since.get_or_insert(now)) >= self.no_worse_for() {
                     self.cpu_kept = (self.cpu_kept * 2).min(CPU_KEPT_MOST);
-                    return self.moved(Place::Card, now, Why::CpuSlower, wait, known);
+                    return self.back(now, Why::CpuSlower, wait, known);
                 }
             }
             _ => self.no_worse_since = None,
@@ -235,7 +298,16 @@ impl Watch {
         if now.saturating_sub(*self.clear_since.get_or_insert(now)) < self.clear_for {
             return None;
         }
-        self.moved(Place::Card, now, Why::CardClear, wait, known)
+        self.back(now, Why::CardClear, wait, known)
+    }
+
+    /// Frames go back to the card, or with heavy work the next trial has all of it and decides.
+    fn back(&mut self, now: u64, why: Why, wait: u64, known: Option<u64>) -> Option<Move> {
+        if self.heavy {
+            self.asking = Some(why);
+            return None;
+        }
+        self.moved(Place::Card, now, why, wait, known)
     }
 
     /// The trials' stretches start again.
@@ -258,13 +330,14 @@ impl Watch {
         self.start_over();
         self.cpu_seen = 0;
         // One still out stays out, so the next isn't sent while it runs, but what it saw was before the setting
-        if let Some((_, counts)) = &mut self.trial {
-            *counts = false;
+        if let Some(trial) = &mut self.trial {
+            trial.counts = false;
         }
     }
 
     fn moved(&mut self, place: Place, now: u64, why: Why, wait_ns: u64, cpu: Option<u64>) -> Option<Move> {
         self.place = place;
+        self.asking = None;
         (self.stayed, self.frame_at) = (0, None);
         let cpu = cpu.map_or(String::from("not measured yet"), |ns| format!("{:.1} ms", ns as f64 / 1e6));
         log::info!("A stream's frame steps moved to the {} ({why:?}) after a {:.1} ms wait (late past {:.1} ms; the CPU's cost: {cpu})",
@@ -272,37 +345,38 @@ impl Watch {
         Some(Move { at_ns: now, to: place, why, wait_ns: wait_ns.min(10_000 * MS) })
     }
 
-    /// The ticket of a trial that should run now, which has to end with trial_done. Only one is out at a time.
-    fn trial_due(&mut self, now: u64) -> (Option<u64>, Option<Move>) {
+    /// The ticket of a trial that should run now and whether it's a whole one, which has to end with trial_done. Only one is out at a time.
+    fn trial_due(&mut self, now: u64) -> (Option<(u64, bool)>, Option<Move>) {
         if self.place != Place::Cpu || now < self.next_trial {
             return (None, None);
         }
         self.next_trial = now + TRIAL_EVERY;
         match self.trial {
             // Still out when the next was due, so the card isn't clear; a stuck card gets no second one
-            Some((_, true)) => return (None, self.note_trial(TRIAL_FAILED, now)),
-            Some((_, false)) => return (None, None),
+            Some(Trial { counts: true, whole, .. }) => return (None, self.note_trial(TRIAL_FAILED, whole, now)),
+            Some(_) => return (None, None),
             None => {}
         }
         self.trials += 1;
-        self.trial = Some((self.trials, true));
-        (Some(self.trials), None)
+        let whole = self.asking.is_some();
+        self.trial = Some(Trial { ticket: self.trials, counts: true, whole });
+        (Some((self.trials, whole)), None)
     }
 
     /// A trial came back, in one go so nothing comes between it being in and what it saw. One that isn't the trial out (sent before a
     /// setting held frames on the card) has nothing to say.
     fn trial_done(&mut self, ticket: u64, wait: Option<u64>, now: u64) -> Option<Move> {
         match self.trial {
-            Some((out, counts)) if out == ticket => {
+            Some(out) if out.ticket == ticket => {
                 self.trial = None;
-                counts.then(|| self.note_trial(wait.unwrap_or(TRIAL_FAILED), now)).flatten()
+                out.counts.then(|| self.note_trial(wait.unwrap_or(TRIAL_FAILED), out.whole, now)).flatten()
             }
             _ => None,
         }
     }
 
     fn trial_called_off(&mut self, ticket: u64) {
-        if self.trial.is_some_and(|(out, _)| out == ticket) {
+        if self.trial.is_some_and(|out| out.ticket == ticket) {
             self.trial = None;
         }
     }
@@ -440,7 +514,7 @@ impl Balance {
         }
     }
 
-    fn trial_due_for(&self, id: u64) -> Option<u64> {
+    fn trial_due_for(&self, id: u64) -> Option<(u64, bool)> {
         if !self.free_now() {
             return None;
         }
@@ -474,7 +548,7 @@ impl Balance {
 
     /// That trial came back: what it waited, or None when it failed.
     pub fn trial_done(&self, wait_ns: Option<u64>) {
-        let ticket = self.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).trial.map(|(ticket, _)| ticket);
+        let ticket = self.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).trial.map(|out| out.ticket);
         if let Some(ticket) = ticket {
             self.trial_done_for(NO_STREAM, ticket, wait_ns);
         }
@@ -546,7 +620,7 @@ impl Lane {
     /// The time between this stream's frames, which says how long one may wait for the card before it is late.
     pub fn set_interval(&self, interval_ns: u64) {
         if interval_ns > 0 {
-            self.with(|w| w.interval = interval_ns);
+            self.with(|w| w.set_interval(interval_ns));
         }
     }
 
@@ -555,13 +629,23 @@ impl Lane {
         self.with(|w| w.cpu_seen = 0);
     }
 
+    /// Whether this stream's work is much heavier on the card than a trial, so that one with all of it goes before frames come back.
+    pub fn set_heavy(&self, heavy: bool) {
+        self.with(|w| w.set_heavy(heavy));
+    }
+
+    /// The pictures got smaller: the card is asked again without the wait that trying in vain had added up. (One of longer gaps between frames does this itself, and another card comes with another stream.)
+    pub fn ask_again(&self) {
+        self.with(Watch::ask_again);
+    }
+
     /// Frames come again after a pause.
     pub fn resumed(&self) {
         self.with(Watch::resumed);
     }
 
-    /// The ticket of a trial this stream should run now, which has to end with trial_done or trial_called_off. Only one is out at a time.
-    pub fn trial_due(&self) -> Option<u64> {
+    /// The ticket of a trial this stream should run now and whether it has to have all of a frame's work in it. It has to end with trial_done or trial_called_off. Only one is out at a time.
+    pub fn trial_due(&self) -> Option<(u64, bool)> {
         self.0.balance.trial_due_for(self.0.id)
     }
 
@@ -627,7 +711,7 @@ mod tests {
         }
 
         fn trial(&mut self, wait: u64, t: u64) {
-            self.moves.extend(self.w.note_trial(wait, t));
+            self.moves.extend(self.w.note_trial(wait, false, t));
         }
 
         /// Frames off the card that each cost the CPU cost, at 30 a second, with a trial of the card waiting wait every TRIAL_EVERY; returns the time after them.
@@ -729,13 +813,111 @@ mod tests {
         assert_eq!(s.w.clear_for, CLEAR_FOR);
     }
 
+    /// Trials as the pipeline sends them, back at once, for heavy work: one with all of it waits whole, the others 2 ms. Gives the times of the whole ones until end or a move.
+    fn heavy_trials(s: &mut Sim, t: &mut u64, end: u64, whole: u64) -> Vec<u64> {
+        let mut asked = Vec::new();
+        while *t < end && s.place() == Place::Cpu {
+            let (sent, moved) = s.w.trial_due(*t);
+            s.moves.extend(moved);
+            if let Some((ticket, all)) = sent {
+                s.w.set_heavy(true);
+                asked.extend(all.then_some(*t));
+                s.moves.extend(s.w.trial_done(ticket, Some(if all { whole } else { 2 * MS }), *t));
+            }
+            *t += FRAME;
+        }
+        asked
+    }
+
+    #[test]
+    fn a_card_too_slow_for_heavy_work_is_asked_less_and_less_and_gets_no_frame() {
+        let mut s = Sim::new();
+        let mut t = s.frames(LATER, 4, 40 * MS);
+        let end = t + 4 * CLEAR_FOR_HEAVY;
+        let asked = heavy_trials(&mut s, &mut t, end, 40 * MS);
+        assert_eq!((s.place(), s.moves.len()), (Place::Cpu, 1), "only the move off it");
+        let apart: Vec<u64> = asked.windows(2).map(|w| (w[1] - w[0]) / CLEAR_FOR).collect();
+        assert_eq!(apart[..7], [2, 4, 8, 16, 32, 64, 128]);
+        assert!(apart[7..].iter().all(|a| *a == CLEAR_FOR_HEAVY / CLEAR_FOR), "{apart:?}");
+        // It isn't slow any more
+        let end = t + 2 * CLEAR_FOR_HEAVY;
+        heavy_trials(&mut s, &mut t, end, 5 * MS);
+        assert_eq!((s.place(), s.moves[1].why), (Place::Card, Why::CardClear));
+    }
+
+    #[test]
+    fn a_slow_cpu_asks_a_card_too_slow_for_heavy_work_less_and_less_too() {
+        let mut s = Sim::new();
+        let mut t = s.frames(LATER, 4, 90 * MS);
+        let mut asked = Vec::new();
+        for _ in 0..200_000 {
+            s.w.note_cpu(30 * MS, t);
+            let to = t + FRAME;
+            asked.extend(heavy_trials(&mut s, &mut t, to, 90 * MS));
+        }
+        assert_eq!(s.place(), Place::Cpu);
+        assert!((5..12).contains(&asked.len()), "{} in {} minutes", asked.len(), 200_000 * FRAME / (60_000 * MS));
+        while s.place() == Place::Cpu {
+            s.w.note_cpu(30 * MS, t);
+            let to = t + FRAME;
+            heavy_trials(&mut s, &mut t, to, 35 * MS);
+        }
+        assert_eq!(s.moves[1].why, Why::CpuSlower, "no quicker than the card, which costs it nothing");
+    }
+
+    #[test]
+    fn easier_work_asks_the_card_again_at_once() {
+        let slow = || {
+            let mut s = Sim::at(AT_60);
+            let mut t = s.frames(LATER, 4, 20 * MS);
+            let end = t + CLEAR_FOR_HEAVY;
+            heavy_trials(&mut s, &mut t, end, 20 * MS);
+            assert!(s.w.clear_for > 60 * CLEAR_FOR);
+            (s, t)
+        };
+        let (mut s, mut t) = slow();
+        s.w.set_interval(AT_60);
+        s.w.set_interval(AT_60 / 2);
+        assert!(s.w.clear_for > 60 * CLEAR_FOR, "the same rate or a higher one is no easier");
+        s.w.set_interval(INTERVAL);
+        let end = t + TRIAL_EVERY;
+        assert_eq!(heavy_trials(&mut s, &mut t, end, 12 * MS).len(), 1);
+        assert_eq!(s.place(), Place::Card, "a lower rate");
+        let (mut s, mut t) = slow();
+        s.w.ask_again();
+        let end = t + TRIAL_EVERY;
+        heavy_trials(&mut s, &mut t, end, 5 * MS);
+        assert_eq!(s.place(), Place::Card, "a smaller picture");
+        let (mut s, mut t) = slow();
+        s.w.set_heavy(false);
+        for _ in 0..=CLEAR_FOR / TRIAL_EVERY {
+            s.trial(2 * MS, t);
+            t += TRIAL_EVERY;
+        }
+        assert_eq!(s.place(), Place::Card, "the heavy step went");
+    }
+
+    #[test]
+    fn a_whole_trial_that_never_ends_counts_once_and_brings_nothing_back() {
+        let mut s = Sim::new();
+        let t = s.frames(LATER, 4, 40 * MS);
+        s.w.set_heavy(true);
+        s.w.ask_again();
+        let (ticket, whole) = s.w.trial_due(t).0.unwrap();
+        assert!(whole);
+        (1..50).for_each(|i| assert_eq!(s.w.trial_due(t + i * TRIAL_EVERY).0, None));
+        assert_eq!(s.w.clear_for, 2 * CLEAR_FOR);
+        s.moves.extend(s.w.trial_done(ticket, Some(2 * MS), t + 50 * TRIAL_EVERY));
+        assert_eq!(s.place(), Place::Cpu, "in the end it says no more than any other");
+    }
+
     #[test]
     fn trials_come_at_their_pace_and_only_off_the_card() {
         let mut s = Sim::new();
         assert_eq!(s.w.trial_due(0).0, None);
         let t = s.frames(0, 4, 40 * MS);
         assert_eq!(s.w.trial_due(t).0, None);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap().0;
         assert_eq!(s.w.trial_due(t + TRIAL_EVERY + MS).0, None);
         s.w.trial_done(ticket, Some(2 * MS), t + TRIAL_EVERY + MS);
         assert!(s.w.trial_due(t + 2 * TRIAL_EVERY).0.is_some());
@@ -745,7 +927,7 @@ mod tests {
     fn a_trial_that_doesnt_finish_is_the_only_one_and_counts_as_failed() {
         let mut s = Sim::new();
         let t = s.frames(0, 4, 40 * MS);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap().0;
         s.w.clear_since = Some(t);
         for i in 2..1000 {
             assert_eq!(s.w.trial_due(t + i * TRIAL_EVERY).0, None, "one at a time");
@@ -778,7 +960,7 @@ mod tests {
     fn a_trial_back_after_frames_returned_isnt_taken_for_a_frame() {
         let mut s = Sim::new();
         let t = s.frames(0, 4, 40 * MS);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap().0;
         // Frames went back to the card while this trial was still on its way
         s.w.place = Place::Card;
         s.w.trial_done(ticket, Some(50 * MS), t + TRIAL_EVERY + MS);
@@ -792,7 +974,7 @@ mod tests {
         let lane = b.lane();
         (0..4).for_each(|_| lane.note_wait(40 * MS));
         lane.with(|w| w.next_trial = 0);
-        let ticket = lane.trial_due().unwrap();
+        let ticket = lane.trial_due().unwrap().0;
         b.keep_on_card(true);
         b.keep_on_card(false);
         (0..4).for_each(|_| lane.note_wait(40 * MS));

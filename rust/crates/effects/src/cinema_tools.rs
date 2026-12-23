@@ -70,9 +70,8 @@ pub fn guide_lines(guide: &str) -> Option<Vec<f64>> {
 }
 
 /// Why the level guide can't show, by the sensors' reasons.
-pub const LEVEL_PROBLEMS: [(&str, &str); 5] = [
+pub const LEVEL_PROBLEMS: [(&str, &str); 4] = [
     ("not_phone", n_("The level needs a phone's motion sensors.")),
-    ("old_phone", n_("Update Telescope on the phone to use the level.")),
     ("none", n_("This phone has no motion sensor for the level.")),
     ("camera", n_("The level works with the phone's own cameras, not an external one.")),
     ("failed", n_("Can't reach the phone's motion sensors.")),

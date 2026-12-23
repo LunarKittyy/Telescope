@@ -5,7 +5,6 @@ class FakeCameraControls(
     private val manualSensor: Boolean = true,
     private val manualWb: Boolean = true,
     private val manualFocus: Boolean = true,
-    override var available: Boolean = true,
     override val canFlip: Boolean = true,
     override val canTorch: Boolean = false,
 ) : CameraControls {

@@ -8,7 +8,7 @@ import { FlickBar } from "scroll.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Tip } from "tip.slint";
 import { SearchWords } from "setting.slint";
-import { Motion, Worm, WormFill, Fade } from "motion.slint";
+import { Motion, Worm, WormFill, Fade, Gone } from "motion.slint";
 import { Icons } from "../icons.slint";
 
 // Kind "segmented": equal raised segments side by side. The picked one has a thick border in the card's colour and a muted inside,
@@ -192,7 +192,7 @@ export component Segmented inherits Rectangle {
                 }
             }
             FocusRing { shown: seg-focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-            usage := Tip { says: tips[i]; detail: tip-details.length > i ? tip-details[i] : ""; hover: seg-touch.has-hover; focused: seg-focus.has-focus && KeyFocus.keyboard; }
+            usage := Tip { says: tips[i]; detail: tip-details.length > i ? tip-details[i] : ""; cut: bold-width.preferred-width > seg.width - (has-icons[i] ? Theme.icon-small + Theme.u(3) : 0px) + 0.5px ? item : ""; hover: seg-touch.has-hover; focused: seg-focus.has-focus && KeyFocus.keyboard; }
             seg-touch := TouchArea {
                 mouse-cursor: off ? default : pointer;
                 scroll-event(e) => { usage.wheel(); reject }
@@ -638,10 +638,9 @@ export component ChoiceField inherits Rectangle {
             close-now();
         }
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: closing;
-        triggered => { close-now(); }
+    Gone {
+        leaving: closing;
+        done => { close-now(); }
     }
     // Open it, or take it back from the fade-out it is in the middle of (a click on the field while it is going turns it round)
     function open-list() {
@@ -719,7 +718,20 @@ export component ChoiceField inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
+    // The value and the caption as they are drawn below, measured out of the way for the tooltip of a field that cuts them short
+    property <string> value: shown < 0 ? placeholder : items[shown];
+    property <length> text-room: root.width - (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) - (!plain && centered ? side : Theme.u(13)) + 0.5px;
+    property <bool> value-cut: value-size.preferred-width > text-room;
+    property <bool> caption-cut: !plain && caption-size.preferred-width > text-room;
+    Rectangle {
+        x: 0px;
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        value-size := Text { text: root.value; font-family: Theme.font; font-size: Theme.body; font-weight: shown < 0 ? Theme.w-label : Theme.w-value; accessible-role: none; }
+        caption-size := Text { text: caption; font-family: Theme.font; font-size: Theme.tiny; accessible-role: none; }
+    }
+    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: caption-cut ? (value-cut ? caption + ": " + root.value : caption) : value-cut ? root.value : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;

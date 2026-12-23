@@ -152,6 +152,43 @@ fn a_lut_baked_after_the_panels_moved_on_reaches_the_stream_left_behind() {
     assert!(!r.worker(1).did("colour 1"));
 }
 
+#[test]
+fn the_telescope_cameras_stream_hides_after_the_ones_its_combined_picture_is_made_of() {
+    let r = Rig::new("two-hide-order");
+    r.link.pair("third", "Third");
+    let r = two_of(r);
+    r.add("third");
+    r.until("three streams", |r| r.workers_made() == 3);
+    r.pump();
+    focus(&r, "oneplus"); // pixel, on the Telescope camera, and third are behind
+    r.w.hide_behind();
+    let hid = |i: usize| r.worker(i).hid_at.load(Ordering::SeqCst);
+    let shown = r.worker(1).steps_at.load(Ordering::SeqCst);
+    assert!(0 < hid(2) && hid(2) < shown && shown < hid(0), "third {}, shown {shown}, pixel {}", hid(2), hid(0));
+}
+
+#[test]
+fn a_name_given_in_settings_shows_on_the_tile_while_it_streams_and_in_add_camera() {
+    let r = Rig::new("two-renamed");
+    r.offer(rig::FakeSource::new("webcam:desk"));
+    r.offer(rig::FakeSource::new("webcam:unused"));
+    r.start();
+    let choices = |r: &Rig| r.rows("add-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>();
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Browser camera", "Browser camera"]);
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Desk cam".into());
+    r.link.hidden.lock().unwrap().push("webcam:unused".into());
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Desk cam"], "the hidden one stays out");
+    r.add("webcam:desk");
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Desk cam");
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Top view".into());
+    r.emit(telescope_core::event::Event::PhonesChanged { count: 2 }); // what Connection says when its list changes
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Top view");
+}
+
 fn press_tile_stop(r: &Rig, id: &str) {
     r.w.ui.invoke("tile-stop", &[SValue::String(id.into())]).unwrap();
     r.pump();
@@ -378,6 +415,30 @@ fn re_pairing_a_phone_while_another_starts_restarts_it_after() {
 }
 
 #[test]
+fn a_canvas_change_waits_while_a_second_camera_starts_or_waits_to_join() {
+    let refused = |r: &Rig| r.heard().iter().any(|l| l.starts_with("panel done false Stop all but one camera first"));
+    let r = Rig::new("two-canvas-waking");
+    r.start();
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    r.link.hold_wakes(false);
+    r.until("both stream", |r| r.workers_made() == 2);
+    drop(r);
+
+    let r = Rig::new("two-canvas-waiting");
+    r.offer(rig::FakeSource { waits: true, ..rig::FakeSource::new("browser") });
+    r.start();
+    r.w.with_flow(|flow, host| flow.add_stream(host, "browser"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    assert_eq!(r.streaming(), ["pixel"]);
+}
+
+#[test]
 fn a_canvas_change_waits_for_one_camera() {
     let r = two_streams("two-canvas");
     r.w.restart_canvas("panel", RequestId(1), true);
@@ -484,7 +545,7 @@ fn another_cameras_start_working_keeps_a_stopped_ones_banner() {
 fn a_camera_that_connects_leaves_the_other_ones_banners() {
     let r = two_streams("two-other-banners");
     r.show_issue("heat:pixel", "About Pixel", Until::CameraStops("pixel".into()));
-    r.show_issue("camera_taken:pixel", "About Pixel", Until::CameraConnectsOrStops("pixel".into()));
+    r.show_issue("camera_gone:pixel", "About Pixel", Until::CameraConnectsOrStops("pixel".into()));
     r.worker(1).says("ok", "Stream reconnected");
     r.pump();
     assert_eq!(r.banners_up().len(), 2, "{:?}", r.banners_up());
@@ -545,7 +606,7 @@ fn a_codec_error_while_another_start_prepares_waits_for_it() {
     r.link.hold_wakes(true);
     r.w.with_flow(|flow, host| flow.add_stream(host, "third"));
     r.until("the wake", |r| r.link.logged("wake third") == 1);
-    r.phone_says("pixel", state_with(json!({"codec_error": "Encoder stopped", "camera_toggle": true})));
+    r.phone_says("pixel", state_with(json!({"codec_error_code": "encoder_stopped"})));
     r.pump();
     assert_eq!(r.shown().as_deref(), Some("third"), "the panels stay on the start, so it opens with its own settings");
     r.link.hold_wakes(false);
@@ -577,6 +638,22 @@ fn an_extra_camera_that_isnt_set_up_asks_first() {
     r.pump();
     assert!(r.w.slots_question().is_none());
     assert_eq!(r.workers_made(), 1, "the answer was no");
+}
+
+#[test]
+fn a_banners_action_goes_with_the_no_to_extra_cameras() {
+    let r = one_camera("extra-banner-no");
+    answer(&r, false);
+    r.pump();
+    press_start_again(&r, "oneplus");
+    r.pump();
+    answer(&r, false);
+    r.pump();
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    r.forget_heard();
+    r.add("oneplus");
+    r.pump();
+    assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "a plain Add camera: {:?}", r.heard());
 }
 
 #[test]
@@ -645,7 +722,7 @@ fn with_output(name: &str) -> Rig {
 
 fn too_big() -> serde_json::Value {
     state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_unsupported": true,
-                      "codec_error": "H.264 isn't available at 4096x3072 on this phone", "camera_toggle": true}))
+                      "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072}))
 }
 
 #[test]
@@ -653,7 +730,7 @@ fn a_background_phone_without_h264_falls_back_to_mjpeg() {
     let r = two_of(with_output("codec-fallback"));
     assert!(r.link.formats.lock().unwrap().last().unwrap().h264);
     let session = r.session_id("pixel");
-    r.phone_says("pixel", state_with(json!({"codecs": ["mjpeg"], "camera_toggle": true})));
+    r.phone_says("pixel", state_with(json!({"codecs": ["mjpeg"]})));
     r.until("it restarted on the MJPEG route", |r| r.source("pixel").session().is_some_and(|s| s.id != session));
     assert_eq!(r.shown().as_deref(), Some("pixel"));
     assert!(!r.link.formats.lock().unwrap().last().unwrap().h264);
