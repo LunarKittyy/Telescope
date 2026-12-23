@@ -933,3 +933,47 @@ fn a_layout_from_settings_or_a_preset_with_cut_outs_asks_for_them() {
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();
     assert!(r.plugin.layout().tiles[1].cut_out);
 }
+
+impl Rig {
+    /// Half seconds of the director from `from` to `to`, with hands on stream b while `hands`.
+    fn direct_with_hands(&mut self, from: f64, to: f64, hands: bool) {
+        let mut t = from;
+        while t < to {
+            let now = monotonic_ns();
+            let frame = |id: &str, number| stream(id, id, numbered(solid([0, 0, 0], (90, 160)), number, now));
+            *self.store.frames.lock().unwrap() = vec![frame("a", 1), frame("b", 2)];
+            self.plugin.director.hear(t, "b", hands);
+            self.plugin.direct(&mut self.host, t);
+            t += 0.5;
+        }
+    }
+}
+
+#[test]
+fn the_director_comes_home_to_the_picture_as_it_was_edited() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let mut edited = r.plugin.layout().clone();
+    edited.tiles[1].y = 0.6;
+    r.plugin.set_layout(&mut r.host, edited);
+    let shown = |r: &Rig| (r.plugin.layout().name.clone(), r.plugin.layout().tiles[1].y);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    let saved = r.plugin.get_config()["layout"].clone();
+    assert_eq!((saved["name"].clone(), saved["tiles"][1]["y"].clone()), (json!("A big"), json!(0.6)), "what's saved while away");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+    // Switched off while away, it comes home to the same
+    r.direct_with_hands(40.0, 50.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+}

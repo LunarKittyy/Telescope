@@ -328,6 +328,8 @@ pub struct CompositePlugin {
     /// The Auto director's switch, and what it has seen while it's on.
     director_on: bool,
     director: director::Director,
+    /// The picture as it was when the director left its home layout, with edits that aren't in the saved one.
+    left: Option<Layout>,
 }
 
 impl Default for CompositePlugin {
@@ -353,7 +355,7 @@ impl CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
-            director: director::Director::new(),
+            director: director::Director::new(), left: None,
         };
         plugin.prepare();
         plugin
@@ -484,6 +486,7 @@ impl CompositePlugin {
     pub fn pick(&mut self, host: &mut dyn Host, name: &str) -> bool {
         let Some(layout) = self.layouts.iter().find(|l| l.name == name).cloned() else { return false };
         self.switch_layout(host, layout);
+        self.left = None;
         // a layout picked by hand is home for the director
         self.director.picked(monotonic_ns() as f64 / 1e9, name);
         true
@@ -510,6 +513,12 @@ impl CompositePlugin {
         layout.tiles.iter().filter(|t| fresh.contains(&t.source_id)).count() >= 2
     }
 
+    /// The layout to come home to, as it was left.
+    fn home_layout(&self) -> Option<&Layout> {
+        let home = self.director.home();
+        self.left.iter().chain(&self.layouts).find(|l| l.name == home)
+    }
+
     /// Asks for people on every stream and the half second clock while it's working, gives them back when it isn't.
     fn sync_director(&mut self, host: &mut dyn Host) {
         let working = self.directing();
@@ -526,8 +535,9 @@ impl CompositePlugin {
         } else {
             host.cancel_schedule(Self::DIRECTOR_TIMER);
             // a cut that is on is put back to the layout picked by hand, and the next time it starts from what is shown then
-            let home = self.director.is_away().then(|| self.layouts.iter().find(|l| l.name == self.director.home()).cloned()).flatten();
+            let home = self.home_layout().filter(|_| self.director.is_away()).cloned();
             self.director.reset();
+            self.left = None;
             if let Some(layout) = home {
                 self.switch_layout(host, layout);
             }
@@ -542,10 +552,13 @@ impl CompositePlugin {
         }
         let fresh = self.fresh_streams();
         self.director.retain(&fresh);
-        if let Some(name) = self.director.decide(now, &self.layouts, &|l| Self::drawable(l, &fresh)) {
-            if let Some(layout) = self.layouts.iter().find(|l| l.name == name).cloned() {
-                self.switch_layout(host, layout);
-            }
+        let was_away = self.director.is_away();
+        let Some(name) = self.director.decide(now, &self.layouts, &|l| Self::drawable(l, &fresh)) else { return };
+        let layout = if self.director.is_away() { self.layouts.iter().find(|l| l.name == name) } else { self.home_layout() }.cloned();
+        // Held until it's home again, or picks another one
+        self.left = if !self.director.is_away() { None } else if was_away { self.left.take() } else { Some(self.layout.clone()) };
+        if let Some(layout) = layout {
+            self.switch_layout(host, layout);
         }
     }
 
@@ -587,6 +600,7 @@ impl CompositePlugin {
         let layout = Layout { name: name.clone(), ..self.layout.clone() };
         if let Some(at) = self.layouts.iter().position(|l| l.name == name) {
             self.layouts[at] = layout.clone();
+            self.left.take_if(|l| l.name == name);
         } else if self.layouts.len() < MAX_LAYOUTS {
             self.layouts.push(layout.clone());
         } else {
@@ -603,7 +617,7 @@ impl CompositePlugin {
             return;
         }
         self.layouts.retain(|l| l.name != new);
-        for l in &mut self.layouts {
+        for l in self.layouts.iter_mut().chain(&mut self.left) {
             if l.name == old {
                 l.name = new.clone();
             }
@@ -624,6 +638,7 @@ impl CompositePlugin {
         // the home layout is gone: the next one picked, or the one shown when it's looked at again, is home
         if self.director.home() == name {
             self.director.reset();
+            self.left = None;
         }
         self.show(host);
         host.refresh_actions();
@@ -848,6 +863,7 @@ impl CompositePlugin {
         self.director_on = cfg.get("director") == Some(&Value::Bool(true));
         // another picture is home from here on
         self.director.reset();
+        self.left = None;
         if !(keep_transition && cfg.get("transition").is_none()) {
             self.transition = Spec::clean(cfg.get("transition"));
         }
@@ -1062,7 +1078,7 @@ impl Plugin for CompositePlugin {
 
     fn get_config(&self) -> Value {
         // a layout the director cut to isn't what's saved: the one picked by hand is
-        let manual = if self.director.is_away() { self.layouts.iter().find(|l| l.name == self.director.home()).unwrap_or(&self.layout) } else { &self.layout };
+        let manual = self.home_layout().filter(|_| self.director.is_away()).unwrap_or(&self.layout);
         let mut cfg = json!({"on": self.on, "layout": layout_dict(manual), "layouts": self.layouts.iter().map(layout_dict).collect::<Vec<_>>(), "transition": self.transition.dict()});
         // only written while it's on, so settings that never used it read as they always did
         if self.director_on {
