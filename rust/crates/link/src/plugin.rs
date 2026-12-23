@@ -6078,7 +6078,7 @@ mod tests {
         e.add("id-a", "Pixel"); // added last, so it's the one picked
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(wifi());
-        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, dynamic: false }); // the other phone started last
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true }); // the other phone started last
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
         assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
