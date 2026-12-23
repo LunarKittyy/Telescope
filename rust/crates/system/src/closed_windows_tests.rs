@@ -68,11 +68,11 @@ fn paths(reader: &Connection, app: &str) -> usize {
     text.matches("<node name=").count() - 1
 }
 
-/// The names of the windows a screen reader is told about.
+/// The names of the windows a screen reader is told about, empty for one that is listed but not on the bus yet, or just gone.
 fn windows(reader: &Connection, app: &str) -> Vec<String> {
     let children: Vec<(String, OwnedObjectPath)> =
         reader.call_method(Some(app), format!("{NODES}/root"), Some("org.a11y.atspi.Accessible"), "GetChildren", &()).unwrap().body().deserialize().unwrap();
-    children.iter().map(|(_, path)| zbus::blocking::Proxy::new(reader, app, path, "org.a11y.atspi.Accessible").unwrap().get_property("Name").unwrap()).collect()
+    children.iter().map(|(_, path)| zbus::blocking::Proxy::new(reader, app, path, "org.a11y.atspi.Accessible").unwrap().get_property("Name").unwrap_or_default()).collect()
 }
 
 fn wait_for<T: PartialEq + std::fmt::Debug>(what: &str, wanted: T, now: impl Fn() -> T) {
@@ -111,9 +111,11 @@ fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
     drop(first);
     wait_for("paths after one window", 0, || paths(&reader, &app));
 
-    for _ in 0..50 {
-        let window = open("Telescope");
-        wait_for("the open window is announced", vec!["Telescope".to_string()], || windows(&reader, &app));
+    for n in 0..50 {
+        // A name of its own, or the one before could be taken for it while it goes
+        let name = format!("Window {n}");
+        let window = open(name.clone().leak());
+        wait_for("the open window is announced", vec![name], || windows(&reader, &app));
         drop(window);
         // Closed before anyone could look at it
         drop(open("Gone"));
