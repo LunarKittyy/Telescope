@@ -43,4 +43,17 @@ class StopForComputerTest {
     fun `no service means nothing to stop`() {
         assertFalse(stopForComputer(null, b))
     }
+
+    @Test
+    fun `a stop is answered once it ran, not while it still waits its turn`() {
+        val stopped = java.util.concurrent.atomic.AtomicBoolean()
+        val busy = { step: Runnable -> Thread { Thread.sleep(200); step.run() }.start(); true }
+        runAndWait(5_000, busy) { stopped.set(true) }
+        assertTrue(stopped.get())
+    }
+
+    @Test
+    fun `a stop that never gets its turn is answered all the same`() {
+        runAndWait(50, { true }) { error("not run") }
+    }
 }

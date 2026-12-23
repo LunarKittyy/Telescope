@@ -92,6 +92,12 @@ internal fun stopForComputer(service: StopTarget?, computer: PairedComputer?): B
     return true
 }
 
+// Runs [step] where [post] puts it and waits until it's done, though no longer than [timeoutMs].
+internal fun runAndWait(timeoutMs: Long, post: (Runnable) -> Boolean, step: () -> Unit) {
+    val done = java.util.concurrent.CountDownLatch(1)
+    if (post(Runnable { try { step() } finally { done.countDown() } })) done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+}
+
 // Counts the app screens on show: the first one up and the last one gone are the only changes anyone needs to hear of.
 class VisibleScreens(private val onFirst: () -> Unit, private val onNone: () -> Unit) {
     private var count = 0
@@ -354,6 +360,9 @@ open class StartWindow(private val clock: () -> Long) {
 
 object SessionStartWindow : StartWindow({ android.os.SystemClock.elapsedRealtime() })
 
+// Well inside the 3 s a computer waits for an answer
+private const val STOP_WAIT_MS = 1_500L
+
 // Holds app Context only: socket thread may outlive component that acquired endpoint.
 private class ServiceSessionCommands(private val context: Context) : SessionCommands {
 
@@ -382,8 +391,9 @@ private class ServiceSessionCommands(private val context: Context) : SessionComm
         // A start still queued (no instance yet, or one before onStartCommand) must not open the camera after this stop
         SessionStartWindow.abort(computer?.id)
         if (service == null) return ControlResult(ok = true)
-        // On the main thread like every other stop, not this socket thread racing them, and checked again there.
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
+        // On the main thread like every other stop, not this socket thread racing them, and checked again there. Answered once it
+        // ran: the computer may start again right after, and a start that still found this stream would be told it's on
+        runAndWait(STOP_WAIT_MS, android.os.Handler(android.os.Looper.getMainLooper())::post) {
             val live = CameraStreamService.instance
             stopForComputer(live?.let { svc ->
                 object : StopTarget {
