@@ -27,6 +27,8 @@ pub trait MicBackend: Send + Sync {
     fn install(&self) -> String {
         String::new()
     }
+    /// Telescope is closing: a setup still being fetched isn't opened any more.
+    fn closing(&self) {}
 }
 
 pub fn default_backend() -> Arc<dyn MicBackend> {
@@ -124,6 +126,7 @@ pub type Opener = Box<dyn Fn(&std::path::Path) -> String + Send + Sync>;
 pub struct WindowsMic {
     /// The setup was opened once: closed without installing, it can be opened again.
     pub setup_opened: AtomicBool,
+    closing: AtomicBool,
     /// Every output device with its channels.
     devices: Devices,
     download: Installer,
@@ -152,7 +155,7 @@ fn system_devices() -> Vec<(String, u32)> {
 
 impl WindowsMic {
     pub fn new(devices: Devices, download: Installer, run_setup: Opener) -> WindowsMic {
-        WindowsMic { setup_opened: AtomicBool::new(false), devices, download, run_setup }
+        WindowsMic { setup_opened: AtomicBool::new(false), closing: AtomicBool::new(false), devices, download, run_setup }
     }
 }
 
@@ -174,11 +177,16 @@ impl MicBackend for WindowsMic {
 
     fn install(&self) -> String {
         let err = match (self.download)() {
+            Ok(_) if self.closing.load(Ordering::SeqCst) => return String::new(),
             Ok(setup) => (self.run_setup)(&setup),
             Err(e) => e,
         };
         self.setup_opened.store(err.is_empty(), Ordering::SeqCst);
         err
+    }
+
+    fn closing(&self) {
+        self.closing.store(true, Ordering::SeqCst);
     }
 
     fn prepare(&self) -> String {

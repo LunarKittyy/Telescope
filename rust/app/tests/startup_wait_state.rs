@@ -214,18 +214,25 @@ fn a_picked_image_is_kept_and_saved_and_the_page_shows_it() {
     let cameras = Arc::new(Cameras::default());
     let folder = path.parent().unwrap().to_path_buf();
     let mut s = state(&file, vec![Box::new(WaitScreenPlugin::new(cameras.clone()).keeping_in(move || folder.clone()))]);
-    let source = scratch_dir("startup-wait-state-source").join("logo.png");
-    std::fs::write(&source, b"png").unwrap();
+    let source = scratch_dir("startup-wait-state-source").join("logo.ppm");
+    let picture = b"P3\n1 1\n255\n10 200 30\n";
+    std::fs::write(&source, picture).unwrap();
     // The page's Choose image… asks for a file, and the answer comes back as the request's event
     s.ui_event("wait_screen", UiEvent { ui: "wait-screen".into(), callback: "choose-clicked".into(), args: vec![] });
     let request = s.effects.iter().find_map(|e| match e { Effect::PickFile { request, .. } => Some(*request), _ => None });
     // The shell only shows the dialog on Linux; elsewhere nothing is asked and nothing is waiting
     if let Some(request) = request {
         s.deliver_to("wait_screen", &Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": source.to_str(), "filter": ""}) });
+        // It's read on a thread first
+        let started = std::time::Instant::now();
+        while s.plugin_config("wait_screen").unwrap()["image"].is_null() && started.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            s.deliver_events();
+        }
         let saved = s.plugin_config("wait_screen").unwrap();
         let kept = saved["image"].as_str().expect("a kept copy");
         assert!(std::path::Path::new(kept).file_name().unwrap().to_string_lossy().starts_with("wait_screen-"));
-        assert_eq!(std::fs::read(kept).unwrap(), b"png");
+        assert_eq!(std::fs::read(kept).unwrap(), picture);
         assert!(cameras.shown.lock().unwrap().iter().any(|c| c.2.as_deref() == Some(kept)));
         assert!(s.save_now());
         assert_eq!(file.load()["plugin_configs"]["wait_screen"]["image"], kept);

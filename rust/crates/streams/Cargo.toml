@@ -13,13 +13,8 @@ base64.workspace = true
 # MJPEG over HTTP and HTTPS
 ureq = { workspace = true, features = ["platform-verifier"] }
 mdns-sd.workspace = true
-socket2.workspace = true
-polling.workspace = true
 # usbmuxd answers in XML property lists
 roxmltree.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
 
 [lints]
 workspace = true

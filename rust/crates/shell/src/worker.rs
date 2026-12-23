@@ -1397,9 +1397,11 @@ impl Shared {
         }
         if let (true, Some(seen)) = (motion_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
-            let upright = feed.upright.lock().unwrap().for_frame(seen.width, seen.height);
+            let motion = feed.motion.as_ref().expect("a watch");
+            let shown = *feed.upright.lock().unwrap();
+            let upright = motion.upright_of(&self.source_id, shown).for_frame(seen.width, seen.height);
             let upright = telescope_core::vision::Upright { sent: phone_crop.unwrap_or(upright.sent), ..upright };
-            feed.motion.as_ref().expect("a watch").feed(seen, &self.source_id, Some(&upright), now_s);
+            motion.feed(seen, &self.source_id, Some(&upright), now_s);
         }
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
         let entered = self.slot.epoch();

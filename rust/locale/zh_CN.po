@@ -4034,9 +4034,6 @@ msgstr "需要一次性下载（约 {mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "需要一次性下载（约 {mb} MB）。在此之前将使用标准抠图。"
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "这台电脑的处理器只支持“高质量抠图”。"
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
@@ -4164,6 +4161,9 @@ msgstr "在独立窗口中打开预览。"
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "在平板电脑、手机或另一台电脑上的浏览器中打开提示牌"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "选项"
@@ -6668,6 +6668,9 @@ msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要�
 msgid "Telescope can't open that file."
 msgstr "Telescope 无法打开此文件。"
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope 无法读取此发送端的画面。请尝试其他发送端，或检查发送端的输出设置。"
 
@@ -6917,6 +6920,10 @@ msgstr "停止串流时通知我"
 msgid "Temperature"
 msgstr "色温"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "温度为 {temp}°C。"
@@ -6946,6 +6953,9 @@ msgstr "所选音频源已不可用。"
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "所选位置几乎没有色彩。请直接点击幕布。"
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "当前已连接的 AI 应用"
@@ -7229,6 +7239,9 @@ msgstr "串流框的高度，单位为像素。"
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "高质量抠图无法在这台电脑上加载，已改用标准抠图。"
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "安装程序已停止（代码 {code}）。此 Telescope 副本未做任何更改。"
@@ -7392,6 +7405,9 @@ msgstr "手机发送的是仍能填满虚拟相机的最小画面，这样电脑
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "手机发送了此版本无法读取的数据。请将两端的应用更新到同一版本。"
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "手机已停止串流"
@@ -7701,6 +7717,10 @@ msgstr "尚无适用于这台电脑的视觉组件下载。"
 
 msgid "There's no vision pack for this computer."
 msgstr "没有适用于这台电脑的视觉包。"
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9756,6 +9776,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} 校验和验证失败 - 未注册"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} 必须将文件夹名称指定为 \"name\"。"
 
@@ -9766,6 +9790,10 @@ msgstr "{file} 结尾必须返回插件的表。"
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} 已存在。要替换吗？"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11267,6 +11295,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable 安装程序显示完成后，请重启电脑，然后关闭再开启此项。"
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "这台电脑的处理器只支持“高质量抠图”。"
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "仅手机串流包含此功能所需的视频。"

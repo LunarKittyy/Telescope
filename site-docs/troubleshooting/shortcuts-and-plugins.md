@@ -28,6 +28,10 @@ Its plugin is switched off. Click the settings button{{ <button_icon name="slide
 
 Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute**{{ <button_icon name="mic" /> }} while the mic is off.
 
+{% <upcoming version="5.5.0"> %}
+**Mute** is the exception: it mutes the live mic whichever camera is on screen.
+{% </upcoming> %}
+
 To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
 
 ## "Another app already uses this key" (Windows) {#key-taken}
@@ -53,6 +57,10 @@ Other desktops
 ## A plugin shows a download prompt or the download fails {#download}
 
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
+
+{% <upcoming version="5.5.0"> %}
+Background doesn't need the download any more. It also works on processors without AVX and AES.
+{% </upcoming> %}
 
 If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
 

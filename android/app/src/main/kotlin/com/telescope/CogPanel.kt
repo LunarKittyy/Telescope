@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -151,9 +150,11 @@ internal class CogPanel(
             }
         }
         fun choice(text: Int, labels: List<String>, pick: Int, onPick: (Int) -> Unit) {
+            // At a large font the choices go under their label
+            val stacked = resources.configuration.fontScale >= LARGE_FONT
             val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
             }
             val label = TextView(context).apply {
                 setText(text)
@@ -161,15 +162,17 @@ internal class CogPanel(
                 setTextColor(ink.ink)
                 typeface = ink.medium
                 includeFontPadding = false
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }
             choiceLabels += label
-            row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(LookSegmented(context).apply {
+            row.addView(label, if (stacked) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val choices = LookSegmented(context).apply {
                 setChoices(labels, pick)
                 this.onPicked = onPick
-            }, LinearLayout.LayoutParams(px(132), ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            // The picked word is a little bolder, so there's a little room for another pick
+            val wide = maxOf(px(132), choices.sideBySide() + px(8))
+            row.addView(choices, LinearLayout.LayoutParams(if (stacked) ViewGroup.LayoutParams.MATCH_PARENT else wide, ViewGroup.LayoutParams.WRAP_CONTENT))
             tail += row
         }
 
@@ -184,7 +187,8 @@ internal class CogPanel(
             }
             // Its buttons span the panel, so the title starts at the edge with them instead of under the toggles' labels
             label.setPaddingRelative(px(4), 0, px(8), 0)
-            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(28)).apply { topMargin = px(4) })
+            label.minHeight = px(28)
+            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
             box.addView(LookSegmented(context).apply {
                 setChoices(listOf(R.string.preview_turn_auto, R.string.preview_turn_portrait, R.string.preview_turn_left, R.string.preview_turn_right).map(context::getString),
                     options.turn.ordinal, listOf(R.drawable.ic_turn_auto, R.drawable.ic_turn_portrait, R.drawable.ic_turn_left, R.drawable.ic_turn_right))
@@ -268,12 +272,15 @@ internal class CogPanel(
         // Tightened, a switch row goes from 48 to 40 dp, still a full row wide to hit; the choices keep their size
         val toggleH = px(if (compact) 40 else 48)
         val subH = px(if (compact) 34 else 40)
-        guideRows.forEach { it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, subH) }
+        // Heights are the least a row takes: a large font or a long translation gets the lines it needs
+        fun full() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        fun View.atLeast(tall: Int) { minimumHeight = tall; (this as? TextView)?.minHeight = tall }
+        guideRows.forEach { it.atLeast(subH); it.layoutParams = full() }
         fun LinearLayout.rowsOf(views: List<View>, tall: Int) = views.forEach {
-            val h = when { it is Reveal -> LinearLayout.LayoutParams.WRAP_CONTENT; it === turnBox -> px(TURN_H); else -> tall }
-            addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h))
+            if (it !is Reveal) it.atLeast(if (it === turnBox) px(TURN_H) else tall)
+            addView(it, full())
         }
-        val closeParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48))
+        val closeParams = full()
         // Beside the switches, the choices' labels need no room for icons; in one column they line up with the switches' text
         choiceLabels.forEach { it.setPaddingRelative(px(if (wide || toggles.isEmpty()) 4 else 32), 0, px(8), 0) }
         if (!wide) {

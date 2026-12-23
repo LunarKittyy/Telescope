@@ -347,6 +347,7 @@ component LayerRow inherits Rectangle {
         clicked => { if (root.layer && !was-dragged && self.mouse-x < root.width - root.grip-w - root.inset) { root.pick-clicked(); } }
     }
     Tip { says: root.status; hover: touch.has-hover && touch.mouse-x < Theme.u(18) && !root.any-held; }
+    Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && touch.mouse-x >= Theme.u(18) && !root.any-held; }
     HorizontalLayout {
         // one rhythm: the same inset from the row's edge on the left, top and bottom, and the same gap between the parts
         padding-left: root.inset;
@@ -369,7 +370,7 @@ component LayerRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-        Text {
+        title-text := Text {
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -525,11 +526,13 @@ export component CompositeEditor inherits Window {
     in property <color> background-swatch;
     in property <string> picture-name;
     in property <bool> has-picture;
+    in property <string> picture-problem;
     in property <string> colour-target;
     in property <[int]> channels: [0, 0, 0];
     in property <bool> asking-name;
     in property <string> ask-title;
     in property <string> ask-start;
+    in property <string> ask-problem;
     in property <bool> confirming;
     in property <string> confirm-text;
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
@@ -954,6 +957,7 @@ export component CompositeEditor inherits Window {
                             Button { y: Theme.u(1); text: @tr("Picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
                             if has-picture: IconButton { raised: true; y: Theme.u(1.5); icon: Icons.x; label: @tr("No picture"); clicked => { root.no-picture(); } }
                         }
+                        if picture-problem != "": Status { text: picture-problem; kind: "err"; }
                     }
                 }
                 }
@@ -992,6 +996,7 @@ export component CompositeEditor inherits Window {
                     // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
                     init => { self.text = root.ask-start; self.focus(); }
                 }
+                if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
                 HorizontalLayout {
                     spacing: Theme.u(4);
                     alignment: end;

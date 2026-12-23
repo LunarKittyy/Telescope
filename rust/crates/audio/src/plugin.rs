@@ -36,6 +36,8 @@ pub const METER_MS: u64 = 33;
 pub const GAIN_MIN_DB: i32 = -24;
 /// Until Advanced says otherwise (max_gain_changed).
 pub const GAIN_MAX_DB: i32 = 12;
+/// The highest Max mic gain Advanced offers.
+const GAIN_TOP_DB: i32 = 48;
 const T_METER: &str = "meter";
 const P_PREPARED: &str = "prepared";
 const P_INSTALLED: &str = "installed";
@@ -309,6 +311,8 @@ pub struct MicrophonePlugin {
     poster: Option<Arc<dyn Poster>>,
     meter: LevelMeter,
     max_gain_db: i32,
+    /// Setup has said the Max mic gain, which at a start comes after this card's settings.
+    max_gain_told: bool,
     limit: bool,
     picked: String,
     phones: u32,
@@ -375,6 +379,7 @@ impl MicrophonePlugin {
             poster: None,
             meter: LevelMeter::default(),
             max_gain_db: GAIN_MAX_DB,
+            max_gain_told: false,
             limit: true,
             picked: String::new(),
             phones: 0,
@@ -472,8 +477,14 @@ impl MicrophonePlugin {
     }
 
     fn reshow(&mut self, h: &mut dyn MicHost) {
-        let (text, kind, action) = self.said.clone();
-        self.show(h, &text, &kind, action);
+        let said = self.said.clone();
+        if self.mic_of().is_none() {
+            // About the camera on screen: what was said about the mic's own stream comes back with it
+            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.said = said;
+        } else {
+            self.show(h, &said.0, &said.1, said.2);
+        }
     }
 
     fn here(&self) -> bool {
@@ -550,6 +561,7 @@ impl MicrophonePlugin {
 
     fn on_max_gain(&mut self, h: &mut dyn MicHost, db: i32) {
         self.max_gain_db = db;
+        self.max_gain_told = true;
         if self.gain_db > db {
             self.set_gain(h, db); // a gain past the new end comes down to it
         }
@@ -613,7 +625,7 @@ impl MicrophonePlugin {
     fn refresh(&mut self, h: &mut dyn MicHost) {
         self.show_mute(h);
         if self.mic_of().is_none() {
-            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.reshow(h);
             return;
         }
         if !self.enabled {
@@ -627,6 +639,8 @@ impl MicrophonePlugin {
             self.show(h, &text, "warn", action);
         } else if self.worker.is_none() && !self.preparing {
             self.show(h, "", "dim", None);
+        } else {
+            self.reshow(h);
         }
     }
 
@@ -1071,9 +1085,6 @@ impl MicrophonePlugin {
         }
     }
 
-    fn control_ready_mute(&self) -> bool {
-        self.here()
-    }
 
     fn run(&mut self, h: &mut dyn MicHost, id: &str, params: &Value) -> Option<String> {
         let group_label = |label: String, value: String| tr("{label}: {value}").field("label", &label).field("value", &value);
@@ -1097,7 +1108,8 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Phone mic input"), self.inputs[i].1.clone()))
             }
             "microphone.mute" => {
-                if !self.control_ready_mute() {
+                // The live mic, whichever camera the panels show
+                if !self.enabled {
                     return None;
                 }
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
@@ -1160,15 +1172,17 @@ impl MicrophonePlugin {
         match id {
             "microphone.mute" => {
                 if let Some(before) = self.held_from.take() {
-                    if self.muted != before && self.control_ready_mute() {
+                    if self.muted != before {
                         self.set_muted(h, before);
                     }
                 }
             }
             "microphone.on" => {
                 if let Some(before) = self.held_on_from.take() {
-                    if self.here() != before {
-                        self.on_toggled(h, before);
+                    // The mic the key was held for, even if the panels show another camera by now
+                    if self.enabled != before {
+                        self.set_enabled(h, before);
+                        self.show_toggle(h);
                     }
                 }
             }
@@ -1228,6 +1242,7 @@ impl Plugin for MicrophonePlugin {
         // Quitting may wait: the virtual mic has to be gone before the app is.
         self.gen += 1;
         let worker = self.worker.take();
+        self.backend.closing();
         if let Some(jobs) = &self.jobs {
             jobs.shutdown();
         }
@@ -1361,8 +1376,8 @@ impl Plugin for MicrophonePlugin {
             Some(Value::Bool(b)) => *b as i32,
             _ => 0,
         };
-        // the slider holds it inside the range
-        self.gain_db = gain.clamp(GAIN_MIN_DB, self.max_gain_db);
+        // the slider holds it inside the range, once that is known
+        self.gain_db = gain.clamp(GAIN_MIN_DB, if self.max_gain_told { self.max_gain_db } else { GAIN_TOP_DB });
         let truthy = |k: &str| match cfg.get(k) {
             Some(Value::Bool(b)) => *b,
             Some(Value::Number(n)) => n.as_f64() != Some(0.0),

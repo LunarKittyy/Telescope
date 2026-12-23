@@ -327,7 +327,7 @@ impl PluginContext {
         let Ok(found) = crate::package::files(&self.folder, true) else { return };
         let mut modules = std::collections::BTreeMap::new();
         for rel in found.iter().filter(|r| r.extension().is_some_and(|e| ["lua", "wgsl"].iter().any(|want| if cfg!(windows) { e.eq_ignore_ascii_case(want) } else { e == *want }))) {
-            let Ok(text) = std::fs::read_to_string(self.folder.join(rel)) else { return };
+            let Ok(text) = crate::package::read_plain_text(&self.folder.join(rel)) else { return };
             modules.insert(rel.to_string_lossy().replace('\\', "/"), text);
         }
         self.modules = Some(modules);
@@ -341,7 +341,7 @@ impl PluginContext {
     }
 
     pub fn read_text(&self, relative: &str) -> Result<String, String> {
-        std::fs::read_to_string(self.resolve(relative)?).map_err(|e| format!("couldn't read {relative}: {e}"))
+        crate::package::read_plain_text(&self.resolve(relative)?).map_err(|e| format!("couldn't read {relative}: {e}"))
     }
 
     /// The one door from a guest into the host: method from HOST_API with its arguments by name.

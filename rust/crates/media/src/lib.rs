@@ -177,6 +177,9 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
 
 /// A picture file as RGBA, through FFmpeg when `ffmpeg` says it can be called. A photo past `netfeed::MAX_ALLOC` is read without it.
 fn read_picture(bytes: &[u8], ffmpeg: bool) -> Result<Frame, String> {
+    if !picture::size_allowed(bytes) {
+        return Err("that picture is too big".into());
+    }
     #[cfg(ffmpeg)]
     if ffmpeg {
         return ffmpeg::decode_picture(bytes).or_else(|why| picture::decode(bytes).map_err(|_| why));

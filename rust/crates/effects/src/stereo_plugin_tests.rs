@@ -2008,3 +2008,18 @@ fn swapping_the_eyes_hands_each_phone_its_own_tilt() {
     let cfg = r.plugin.get_config();
     assert_eq!((cfg["tilt-left"].clone(), cfg["tilt-right"].clone()), (json!(1.5), json!(-2.0)));
 }
+
+#[test]
+fn the_headset_link_follows_a_network_change() {
+    let (mut r, web) = headset_rig();
+    r.card("switch-toggled-by-hand", json!(true));
+    r.card("headset-toggled", json!(true));
+    let was = r.plugin.headset_url();
+    let mut on_network = |addresses: Vec<String>| {
+        *web.addresses.lock().unwrap() = addresses;
+        r.plugin.on_event(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: STATUS_TIMER.into() });
+        r.plugin.headset_url()
+    };
+    assert_eq!(on_network(vec![]), was, "off the network for a moment");
+    assert!(on_network(vec!["10.0.0.7".into()]).starts_with("https://10.0.0.7:"));
+}

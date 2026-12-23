@@ -463,7 +463,15 @@ export component Slider inherits HorizontalLayout {
             text: root.peek-text;
             changed open => { root.peek-changed(self.open); }
         }
-        usage := Tip { says: root.tip != "" ? root.tip : root.has-default ? root.label : ""; detail: root.tip-detail; hint: root.hint-line; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover || readout-over; inert: !root.enabled; focused: slider-focus.has-focus && KeyFocus.keyboard; }
+        // Measures the readout, out of the way
+        Rectangle {
+            x: 0px;
+            width: 0px;
+            height: 0px;
+            opacity: 0;
+            readout-size := Text { text: readout; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+        }
+        usage := Tip { says: root.tip != "" ? root.tip : root.has-default ? root.label : ""; detail: root.tip-detail; hint: root.hint-line; cut: (has-readout || in-bar) && readout-size.preferred-width > (in-bar ? Theme.u(24) : readout-width) + 0.5px ? readout : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover || readout-over; inert: !root.enabled; focused: slider-focus.has-focus && KeyFocus.keyboard; }
         touch := TouchArea {
             property <Hold> grip;
             enabled: root.enabled;
@@ -565,6 +573,7 @@ export component Slider inherits HorizontalLayout {
             changed has-hover => { readout-over = self.has-hover; }
             clicked => { start-typing(false); }
         }
+        if !can-type: TouchArea { changed has-hover => { readout-over = self.has-hover; } }
         if !is-typing: Text {
             width: parent.width;
             height: parent.height;

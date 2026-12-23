@@ -4042,9 +4042,6 @@ msgstr "Engångsnedladdning krävs (cirka {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Engångsnedladdning krävs (cirka {mb} MB). Tills dess används den vanliga utklippningen."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Bara Högkvalitativ utklippning fungerar på den här datorns processor."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrofonen."
 
@@ -4172,6 +4169,9 @@ msgstr "Öppna förhandsvisningen i ett separat fönster."
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Öppna skylten i en webbläsare på en surfplatta, en telefon eller en annan dator"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "Alternativ"
@@ -6683,6 +6683,9 @@ msgstr "Telescope kan inte matcha bilderna efter när de togs (båda telefonerna
 msgid "Telescope can't open that file."
 msgstr "Telescope kan inte öppna den filen."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kan inte läsa den här sändarens bild. Prova en annan sändare eller kontrollera sändarens utmatningsinställningar."
 
@@ -6933,6 +6936,10 @@ msgstr "Säg till när den stoppar en ström"
 msgid "Temperature"
 msgstr "Färgtemperatur"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Temperaturen är {temp} °C."
@@ -6962,6 +6969,9 @@ msgstr "Den källan är inte tillgänglig längre."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Den punkten har knappt någon färg. Klicka på själva skärmen."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "AI-apparna som är anslutna just nu"
@@ -7245,6 +7255,9 @@ msgstr "Höjden på strömmens ruta i pixlar."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Den högkvalitativa friläggningen kunde inte läsas in på den här datorn. Den vanliga används i stället."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Installationsprogrammet avbröts (kod {code}). Den här kopian av Telescope ändrades inte."
@@ -7408,6 +7421,9 @@ msgstr "Telefonen skickar den minsta bild som ändå fyller den virtuella kamera
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefonen skickade data som den här versionen inte kan läsa. Uppdatera båda apparna till samma version."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Telefonen slutade strömma"
@@ -7718,6 +7734,10 @@ msgstr "Det finns ingen vision-nedladdning för den här datorn än."
 
 msgid "There's no vision pack for this computer."
 msgstr "Det finns inget Vision-paket för den här datorn."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9774,6 +9794,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "Kontrollsumman för {file} stämde inte - registrerar inte"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} måste ange mappens namn som \"name\"."
 
@@ -9784,6 +9808,10 @@ msgstr "{file} måste returnera tilläggets tabell i slutet."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} finns redan där. Vill du ersätta den?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11290,6 +11318,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "När VB-Cables installation säger att den är klar: starta om datorn och stäng sedan av och slå på det här igen."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Bara Högkvalitativ utklippning fungerar på den här datorns processor."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Bara strömmen från en telefon har videon som behövs."

@@ -1,0 +1,367 @@
+//! The person cut out of a picture on the card (shaders/person.wgsl): core::person_net's layers and the fit to the picture's own edges, recorded with the frame's other work, so nothing comes down and the mask is this frame's own.
+
+use super::{chroma, Gpu};
+use std::sync::{Arc, OnceLock};
+use telescope_core::frame::PersonCut;
+use telescope_core::person_net::{padding, Act, Kind, Net, Runner, HEIGHT, WIDTH};
+
+const SHADER: &str = include_str!("shaders/person.wgsl");
+const PIXELS: usize = WIDTH * HEIGHT;
+/// Pictures' worth of room the shader works in after the layers' own.
+const WORK: usize = 7;
+const NONE: u32 = u32::MAX;
+/// A card that takes longer than this for one mask leaves the finding to the processor.
+const SLOWEST: std::time::Duration = std::time::Duration::from_millis(10);
+/// How far the card's answer (0 to 1 for each pixel) may be from the processor's on average.
+const FARTHEST: f32 = 0.01;
+/// A last frame older than this isn't the same moment any more.
+const FOLLOWS_NS: u64 = 250_000_000;
+
+/// The kit's state on one card.
+pub(super) enum Kit {
+    /// This card can't, or got it wrong: the CPU half finds people.
+    Refused,
+    Ready(PersonKit),
+}
+
+/// What every stream on the card shares.
+pub(super) struct PersonKit {
+    /// The layers in order: pipeline, where its settings start, and how many groups to run.
+    layers: Vec<(wgpu::ComputePipeline, u32, [u32; 3])>,
+    before: wgpu::ComputePipeline,
+    after: Vec<wgpu::ComputePipeline>,
+    net_group: wgpu::BindGroup,
+    picture_layout: wgpu::BindGroupLayout,
+    data: wgpu::Buffer,
+    /// What one picture took when the kit was checked.
+    took: std::time::Duration,
+}
+
+/// One stream's: the last frame's mask, and what the composite and the blur read.
+pub(super) struct PersonState {
+    kept: wgpu::Buffer,
+    settings: wgpu::Buffer,
+    pub(super) fit: wgpu::TextureView,
+    pub(super) room: wgpu::TextureView,
+    turn: u32,
+    last: Option<(u64, (u32, u32))>,
+    /// Whether the model left the last picture out.
+    skipped: bool,
+}
+
+fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only }, has_dynamic_offset: false, min_binding_size: None },
+        count: None,
+    }
+}
+
+fn settings_entry(binding: u32, has_dynamic_offset: bool) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset, min_binding_size: None },
+        count: None,
+    }
+}
+
+fn target_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: wgpu::TextureFormat::Rgba16Float, view_dimension: wgpu::TextureViewDimension::D2 },
+        count: None,
+    }
+}
+
+fn for_compute(entry: wgpu::BindGroupLayoutEntry) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry { visibility: wgpu::ShaderStages::COMPUTE, ..entry }
+}
+
+fn bytes(values: &[u32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+/// Whether the device was opened with what the shader needs.
+fn able(limits: &wgpu::Limits, net: &Net) -> bool {
+    limits.max_storage_buffers_per_shader_stage >= 3 && limits.max_storage_textures_per_shader_stage >= 2 && limits.max_compute_invocations_per_workgroup >= 64
+        && limits.max_compute_workgroup_size_x >= 64 && limits.max_compute_workgroup_size_y >= 8 && limits.max_compute_workgroup_storage_size >= 2048
+        && limits.max_storage_buffer_binding_size as usize >= (net.room + WORK * PIXELS) * 16
+}
+
+impl PersonKit {
+    fn build(gpu: &Gpu) -> Result<PersonKit, String> {
+        let (net, device) = (Net::shared(), &gpu.device);
+        if gpu.is_software() || !able(&device.limits(), net) {
+            return Err("the card has no room for it".into());
+        }
+        let net_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("person net"), entries: &[storage_entry(0, false), storage_entry(1, true), settings_entry(2, true)] });
+        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("person picture"),
+            entries: &[for_compute(super::tex_entry(0)), for_compute(super::tex_entry(1)), for_compute(super::tex_entry(2)), for_compute(super::sampler_entry(3)), storage_entry(4, false), settings_entry(5, false), target_entry(6), target_entry(7)],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("person"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("person"), bind_group_layouts: &[Some(&net_layout), Some(&picture_layout)], immediate_size: 0 });
+        let make = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: Some(&layout),
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
+            cache: None,
+        });
+        let (first, point, deep, squeeze, merge, last) = (make("first"), make("point"), make("deep"), make("squeeze"), make("merge"), make("last"));
+        let apart = device.limits().min_uniform_buffer_offset_alignment.max(64);
+        let mut settings = Vec::new();
+        let layers = net.layers.iter().map(|l| {
+            let at = settings.len() as u32;
+            let (ins, outs) = ((l.ins / 4) as u32, (l.outs / 4) as u32);
+            let (pipeline, gain, more, act, size, stride, mid) = match l.kind {
+                Kind::First => (&first, None, None, Act::HardSwish, 3, 2, 0),
+                Kind::Point { gain, add, act } => (&point, gain, add, act, 1, 1, 0),
+                Kind::Deep { size, stride, act, add_self } => (&deep, None, add_self.then_some(1), act, size, stride, 0),
+                Kind::Squeeze { plus, mid } => (&squeeze, None, plus, Act::None, 1, 1, mid / 4),
+                Kind::Merge { gain, low } => (&merge, Some(gain), Some(low), Act::Relu, 1, 1, 0),
+                Kind::Last => (&last, None, None, Act::None, 1, 1, 0),
+            };
+            let place = |at: Option<usize>| at.map_or(NONE, |at| at as u32);
+            settings.extend(bytes(&[l.from as u32, l.to as u32, l.weights as u32, place(gain), place(more), act as u32, size as u32, stride as u32, l.w as u32, l.h as u32, ins, outs, mid as u32, padding(size, stride) as u32, 0, 0]));
+            settings.resize(settings.len().next_multiple_of(apart as usize), 0);
+            let groups = if matches!(l.kind, Kind::Squeeze { .. }) { [1, 1, 1] } else { [((l.w / stride) as u32).div_ceil(8), ((l.h / stride) as u32).div_ceil(8), if l.kind == Kind::Last { 1 } else { outs }] };
+            (pipeline.clone(), at, groups)
+        }).collect();
+        let filled = |label, usage, data: &[u8]| {
+            let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: data.len() as u64, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: true });
+            buffer.slice(..).get_mapped_range_mut().expect("it was made mapped").copy_from_slice(data);
+            buffer.unmap();
+            buffer
+        };
+        let weights: Vec<u8> = net.weights.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+        let (weights, settings) = (filled("person weights", wgpu::BufferUsages::STORAGE, &weights), filled("person layers", wgpu::BufferUsages::UNIFORM, &settings));
+        let data = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("person data"),
+            size: ((net.room + WORK * PIXELS) * 16) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let net_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("person net"),
+            layout: &net_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: data.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: weights.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &settings, offset: 0, size: std::num::NonZeroU64::new(64) }) },
+            ],
+        });
+        let after = ["firm_across", "firm_down", "pull_in", "means_across", "lines", "lines_across", "lines_down"].map(make).into();
+        Ok(PersonKit { layers, before: make("shrink"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
+    }
+
+    pub(super) fn state(&self, gpu: &Gpu) -> PersonState {
+        let target = |label| gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d { width: WIDTH as u32, height: HEIGHT as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        }).create_view(&Default::default());
+        let buffer = |label, size, usage| gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
+        PersonState {
+            kept: buffer("person kept", (2 * PIXELS * 16) as u64, wgpu::BufferUsages::STORAGE),
+            settings: buffer("person frame", 48, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST),
+            fit: target("person fit"),
+            room: target("person room"),
+            turn: 0,
+            last: None,
+            skipped: false,
+        }
+    }
+
+    /// Records the finding for an I420 picture's planes; the state's textures hold the answer once this has run. `effort` is FrameContext's.
+    pub(super) fn find(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &mut PersonState, planes: &[wgpu::Texture; 3], (w, h): (u32, u32), time_ns: u64, (cut, effort): (&PersonCut, u8)) {
+        let age = state.last.filter(|(_, size)| *size == (w, h)).and_then(|(at, _)| time_ns.checked_sub(at)).filter(|age| *age < FOLLOWS_NS);
+        // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
+        let dear = age.is_some_and(|age| effort > 0 || self.took.as_nanos() as u64 * 4 > age);
+        state.skipped = dear && !state.skipped;
+        let follows = u32::from(age.is_some()) + u32::from(state.skipped);
+        state.last = Some((time_ns, (w, h)));
+        state.turn ^= 1;
+        // A tap reads two pixels a side, so half as many as there are pixels to cover
+        let taps = |from: u32| from.div_ceil(2 * WIDTH as u32).clamp(1, 8);
+        let half = |of: u32| of as f32 / (2 * chroma(of)) as f32;
+        let mut settings = bytes(&[state.turn, follows, taps(w), taps(chroma(w)), Net::shared().answer as u32, Net::shared().room as u32]);
+        settings.extend([cut.soft, cut.pull_in, half(w), half(h), cut.ramp.0, cut.ramp.1].iter().flat_map(|v| v.to_le_bytes()));
+        gpu.queue.write_buffer(&state.settings, 0, &settings);
+        let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
+        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("person picture"),
+            layout: &self.picture_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&views[0]) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&views[1]) },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&views[2]) },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&gpu.linear) },
+                wgpu::BindGroupEntry { binding: 4, resource: state.kept.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 5, resource: state.settings.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&state.fit) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&state.room) },
+            ],
+        });
+        let whole = [WIDTH as u32 / 8, HEIGHT as u32 / 8];
+        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("person"), timestamp_writes: None });
+        pass.set_bind_group(0, &self.net_group, &[0]);
+        pass.set_bind_group(1, &group, &[]);
+        pass.set_pipeline(&self.before);
+        pass.dispatch_workgroups(whole[0], whole[1], 1);
+        for (pipeline, at, [x, y, z]) in self.layers.iter().filter(|_| !state.skipped) {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.net_group, &[*at]);
+            pass.dispatch_workgroups(*x, *y, *z);
+        }
+        for pipeline in self.after.iter().skip(usize::from(state.skipped)) {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(whole[0], whole[1], 1);
+        }
+    }
+
+    /// Runs a made up picture on the card and on the processor: an odd driver must not decide what is shown of a room.
+    fn check(&self, gpu: &Gpu) -> Result<std::time::Duration, String> {
+        let (w, h) = (WIDTH as u32, HEIGHT as u32);
+        let (luma, blue, red) = check_picture();
+        let planes = [(&luma, w, h), (&blue, w / 2, h / 2), (&red, w / 2, h / 2)].map(|(data, w, h)| {
+            let texture = gpu.texture(w, h, wgpu::TextureFormat::R8Unorm);
+            gpu.write_plane(&texture, data, w);
+            texture
+        });
+        let mut state = self.state(gpu);
+        let size = (PIXELS * 4) as u64;
+        let read = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("person check"), size, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let mut best = std::time::Duration::MAX;
+        for _ in 0..4 {
+            let mut enc = gpu.device.create_command_encoder(&Default::default());
+            self.find(gpu, &mut enc, &mut state, &planes, (w, h), 0, (&PersonCut::default(), 0));
+            enc.copy_buffer_to_buffer(&self.data, (Net::shared().answer * 16) as u64, &read, 0, size);
+            let began = std::time::Instant::now();
+            let index = gpu.queue.submit([enc.finish()]);
+            gpu.wait_for(index, &|| false)?;
+            best = best.min(began.elapsed());
+        }
+        gpu.give_back(planes);
+        read.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        let given: Vec<f32> = read.slice(..).get_mapped_range().map_err(|e| e.to_string())?.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+        let mut runner = Runner::default();
+        runner.run(&check_colours(&luma, &blue, &red));
+        let wanted = runner.answer();
+        let sure = |v: f32| 1.0 / (1.0 + (-v).exp());
+        let off = given.iter().zip(wanted).map(|(a, b)| (sure(*a) - sure(*b)).abs()).sum::<f32>() / PIXELS as f32;
+        if off.is_nan() || off > FARTHEST {
+            return Err(format!("the card's answer is {off} off"));
+        }
+        Ok(best)
+    }
+}
+
+/// Soft blobs of colour, so every layer has something to do.
+fn check_picture() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let wave = |w: usize, h: usize, a: f32, b: f32, reach: f32| (0..w * h).map(|i| {
+        let (x, y) = ((i % w) as f32 / w as f32, (i / w) as f32 / h as f32);
+        (128.0 + reach * ((x * a).sin() * (y * b).cos())) as u8
+    }).collect::<Vec<u8>>();
+    (wave(WIDTH, HEIGHT, 9.0, 7.0, 90.0), wave(WIDTH / 2, HEIGHT / 2, 5.0, 3.0, 30.0), wave(WIDTH / 2, HEIGHT / 2, 4.0, 6.0, 30.0))
+}
+
+/// The same picture as the processor gets it: chroma read between its samples as the card does.
+fn check_colours(luma: &[u8], blue: &[u8], red: &[u8]) -> Vec<u8> {
+    let up = |plane: &[u8]| telescope_core::image::resize_linear_fixed(plane, WIDTH / 2, HEIGHT / 2, 1, WIDTH, HEIGHT);
+    let (blue, red) = (up(blue), up(red));
+    luma.iter().zip(blue.iter().zip(&red)).flat_map(|(&y, (&u, &v))| {
+        let (c, u, v) = (1.164383 * (f32::from(y) - 16.0), f32::from(u) - 128.0, f32::from(v) - 128.0);
+        [c + 1.596027 * v, c - 0.391762 * u - 0.812968 * v, c + 2.017232 * u].map(|v| v.round().clamp(0.0, 255.0) as u8)
+    }).collect()
+}
+
+/// The card's kit, made on a thread of its own the first time it is asked for: None while that goes on.
+pub(super) fn kit(gpu: &Arc<Gpu>) -> Option<&Kit> {
+    static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    if let Some(kit) = gpu.person_kit.get() {
+        return Some(kit);
+    }
+    // Once a card: a lost one is another card with another number
+    if ASKED.swap(gpu.serial + 1, std::sync::atomic::Ordering::SeqCst) != gpu.serial + 1 {
+        let making = gpu.clone();
+        let made = std::thread::Builder::new().name("person-kit".into()).spawn(move || drop(making.person_kit.set(make(&making))));
+        if made.is_err() {
+            let _ = gpu.person_kit.set(Kit::Refused);
+        }
+    }
+    gpu.person_kit.get()
+}
+
+fn make(gpu: &Gpu) -> Kit {
+    let began = std::time::Instant::now();
+    match gpu.guarded("building the person cutout", || checked(gpu)) {
+        Ok((kit, took)) => {
+            log::info!("People are found on the graphics card, {:.1} ms a picture (ready after {} ms)", took.as_secs_f64() * 1e3, began.elapsed().as_millis());
+            Kit::Ready(kit)
+        }
+        Err(why) => {
+            log::info!("People are found on the processor: {why}");
+            Kit::Refused
+        }
+    }
+}
+
+/// The kit and how long it takes for one picture, once it has shown that it gets it right.
+fn checked(gpu: &Gpu) -> Result<(PersonKit, std::time::Duration), String> {
+    let mut kit = gpu.scoped(|| PersonKit::build(gpu))??;
+    let took = gpu.scoped(|| kit.check(gpu))??;
+    if took > SLOWEST {
+        return Err(format!("the card needs {:.1} ms a picture", took.as_secs_f64() * 1e3));
+    }
+    kit.took = took;
+    Ok((kit, took))
+}
+
+pub(super) type KitCell = OnceLock<Kit>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_card_that_can_run_it_says_what_the_processor_says() {
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software() && able(&gpu.device.limits(), Net::shared())) else {
+            eprintln!("no graphics card here that finds people: skipped");
+            return;
+        };
+        let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
+        let took = gpu.scoped(|| kit.check(&gpu)).unwrap().unwrap();
+        eprintln!("{}: {:.2} ms a picture", gpu.adapter_name, took.as_secs_f64() * 1e3);
+    }
+
+    #[test]
+    fn a_slow_card_or_a_late_app_lets_the_model_leave_every_second_picture_out() {
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software() && able(&gpu.device.limits(), Net::shared())) else {
+            eprintln!("no graphics card here that finds people: skipped");
+            return;
+        };
+        let mut kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
+        let planes = [(64, 36), (32, 18), (32, 18)].map(|(w, h)| gpu.texture(w, h, wgpu::TextureFormat::R8Unorm));
+        for (took, apart, effort, wanted) in [(5, 33, 0, [false; 4]), (5, 16, 0, [false, true, false, true]), (1, 33, 1, [false, true, false, true]), (9, 300, 1, [false; 4])] {
+            kit.took = std::time::Duration::from_millis(took);
+            let mut state = kit.state(&gpu);
+            let skipped = [1, 2, 3, 4].map(|n| {
+                let mut enc = gpu.device.create_command_encoder(&Default::default());
+                kit.find(&gpu, &mut enc, &mut state, &planes, (64, 36), n * apart * 1_000_000, (&PersonCut::default(), effort));
+                state.skipped
+            });
+            assert_eq!(skipped, wanted, "{took} ms a picture, {apart} ms apart, effort {effort}");
+        }
+    }
+}

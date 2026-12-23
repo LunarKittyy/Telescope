@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 use telescope_core::balance::{Balance, Lane, Place};
 use telescope_core::image::SparePool;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Moves, PixelFormat, Touch};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Moves, PersonCut, PixelFormat, Touch};
 use crate::surface_fit::{self, SurfacePicture};
 use telescope_core::media::{unpack_camera_fit, FramePipeline, PipelineFrame, StagedStep};
 use telescope_core::stats::{SourceStats, Timer};
@@ -1118,7 +1118,10 @@ impl Pipeline {
             return self.off_the_card(i, "the graphics card was lost", frame, chain, ctx);
         }
         // A step with a CPU half may have pictures for its shader that it works out on the frame, so that comes first
-        let textures = self.card_textures(i, frame, chain, ctx);
+        let (cut, textures) = match self.card_person(i, frame, ctx, &gpu) {
+            Some((cut, textures)) => (cut, Some(textures)),
+            None => (None, self.card_textures(i, frame, chain, ctx)),
+        };
         // Bringing the picture down for that failed: this frame goes on the CPU from here, with no second wait on the card
         if self.card_lost {
             return self.off_the_card(i, "the graphics card failed a frame", frame, chain, ctx);
@@ -1147,6 +1150,7 @@ impl Pipeline {
             entry.fails = STEP_FAILS_BEFORE_SKIP;
             return self.withhold_if_hiding(i, frame, chain, ctx);
         }
+        slot.set_person(cut.map(|cut| (cut, ctx.effort())));
         if let Some(textures) = textures {
             if let Err(why) = slot.set_textures(&gpu, &textures) {
                 // The shader never draws with a picture of the last frame's in place of this one's
@@ -1226,6 +1230,21 @@ impl Pipeline {
             self.run_cpu(i, frame, chain, ctx);
         } else {
             self.shader_failed(i, why, frame, chain, ctx);
+        }
+    }
+
+    /// How the card itself cuts the person out for this step, and the step's other pictures. No cut in it while the card is still getting ready, which leaves the whole picture as the room. None where the CPU half has to find the person.
+    fn card_person(&mut self, i: usize, frame: &Frame, ctx: &dyn FrameContext, gpu: &Arc<Gpu>) -> Option<(Option<PersonCut>, Vec<(String, Frame)>)> {
+        // Only an I420 picture is laid over its room by planes, which the cutout is made for
+        if !vision_on_card() || frame.format != PixelFormat::I420 || frame.width < 2 || frame.height < 2 {
+            return None;
+        }
+        let Kind::Either(_, cpu) = &mut self.steps[i].kind else { return None };
+        let (cut, textures) = catch_unwind(AssertUnwindSafe(|| cpu.card_person(frame, ctx))).ok().flatten()?;
+        match gpu.finds_people() {
+            Some(true) => Some((Some(cut), textures)),
+            Some(false) => None,
+            None => Some((None, textures)),
         }
     }
 
@@ -1499,6 +1518,9 @@ impl FrameContext for SmallVision<'_> {
     }
     fn background_mask_at(&self, _frame: &Frame, w: usize, h: usize, high_quality: bool) -> Option<Arc<Vec<u8>>> {
         self.inner.background_mask_at(self.small, w, h, high_quality)
+    }
+    fn small_picture(&self) -> Option<&Frame> {
+        Some(self.small)
     }
     fn colour_preview(&self, frame: &Frame) -> Frame {
         self.inner.colour_preview(frame)

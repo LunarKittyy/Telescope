@@ -33,7 +33,9 @@ class ManageActivity : LookActivity() {
             setText(R.string.remove_all)
             setOnClickListener { confirmRemoveAll() }
         }
-        findViewById<CardHeader>(R.id.headerComputers).setAction(btnRemoveAll)
+        // At a large font it goes under the list, where it leaves the card's title its width
+        if (resources.configuration.fontScale < LARGE_FONT) findViewById<CardHeader>(R.id.headerComputers).setAction(btnRemoveAll)
+        else (btnPairNew.parent as LinearLayout).addView(btnRemoveAll, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         // Pairing lives on Main: it closes this screen and asks for the scanner
         btnPairNew.setOnClickListener {
             setResult(RESULT_PAIR_NEW)

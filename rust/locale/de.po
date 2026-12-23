@@ -4043,9 +4043,6 @@ msgstr "Einmaliger Download erforderlich (ca. {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Einmaliger Download erforderlich (ca. {mb} MB). Bis dahin wird die normale Freistellung verwendet."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Nur „Hochwertiges Freistellen“ funktioniert auf dem Prozessor dieses Computers."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Nur ein Smartphone kann seine Kamera ausschalten und das Mikrofon weiter streamen."
 
@@ -4173,6 +4170,9 @@ msgstr "Die Vorschau in einem eigenen Fenster öffnen."
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Das Schild in einem Browser auf einem Tablet, Smartphone oder anderen Computer öffnen"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "Option"
@@ -6684,6 +6684,9 @@ msgstr "Telescope kann die Bilder nicht anhand ihres Aufnahmezeitpunkts abgleich
 msgid "Telescope can't open that file."
 msgstr "Telescope kann diese Datei nicht öffnen."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kann das Bild dieses Senders nicht lesen. Versuche einen anderen Sender oder prüfe die Ausgabeeinstellungen des Senders."
 
@@ -6934,6 +6937,10 @@ msgstr "Benachrichtigen, wenn es einen Stream stoppt"
 msgid "Temperature"
 msgstr "Farbtemperatur"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Temperatur beträgt {temp} °C."
@@ -6963,6 +6970,9 @@ msgstr "Diese Quelle ist nicht mehr verfügbar."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Dieser Punkt hat kaum Farbe. Klicke direkt auf den Screen."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Die aktuell verbundenen KI-Apps"
@@ -7246,6 +7256,9 @@ msgstr "Höhe des Stream-Rahmens in Pixeln."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Die hochwertige Freistellung konnte auf diesem Computer nicht geladen werden. Stattdessen wird die normale verwendet."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Das Installationsprogramm wurde abgebrochen (Code {code}). Diese Installation von Telescope wurde nicht geändert."
@@ -7409,6 +7422,9 @@ msgstr "Das Smartphone sendet das kleinste Bild, das die virtuelle Kamera noch a
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Das Smartphone hat Daten gesendet, die diese Version nicht lesen kann. Aktualisiere beide Apps auf dieselbe Version."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Das Smartphone hat das Streaming gestoppt"
@@ -7719,6 +7735,10 @@ msgstr "Für diesen Computer ist noch kein Vision-Download verfügbar."
 
 msgid "There's no vision pack for this computer."
 msgstr "Für diesen Computer gibt es kein Vision-Paket."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9775,6 +9795,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "Prüfsummenprüfung für {file} fehlgeschlagen - wird nicht registriert"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} muss den Namen des Ordners als \"name\" angeben."
 
@@ -9785,6 +9809,10 @@ msgstr "{file} muss am Ende die Tabelle des Plugins zurückgeben."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} existiert bereits. Ersetzen?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11294,6 +11322,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Sobald die Installation von VB-Cable abgeschlossen ist, starte den Computer neu und schalte dies dann aus und wieder ein."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Nur „Hochwertiges Freistellen“ funktioniert auf dem Prozessor dieses Computers."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Nur der Stream eines Smartphones liefert das dafür benötigte Video."

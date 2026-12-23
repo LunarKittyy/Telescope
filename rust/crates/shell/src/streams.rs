@@ -2035,6 +2035,9 @@ impl FlowHost for Host<'_> {
     fn save_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().save_profile(source_id, plugins);
     }
+    fn let_go(&mut self) {
+        self.w.state.borrow_mut().let_go();
+    }
     fn apply_device_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().apply_profile(source_id, plugins);
         // set_config has no host to refresh its frame step, so the shown stream takes every step again

@@ -66,6 +66,10 @@ High quality cutout
 
 It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
 
+{% <upcoming version="5.5.0"> %}
+Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one.
+{% </upcoming> %}
+
 {% <fold title="What it looks like while it catches up"> %}
 The previous outline is used until a new one is ready, which avoids a black picture. Right after you switch it on, everything is blurred or replaced for a moment, you included. Pale clothes, chair backs and other large faint areas next to you are drawn solid, with soft thin edges and loose hair.
 {% </fold> %}
