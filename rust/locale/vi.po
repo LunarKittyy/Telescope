@@ -219,9 +219,6 @@ msgstr "Thêm các hiệu ứng vui nhộn như nhân bản, áo tàng hình, v�
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Thêm nguồn, chọn một nguồn và kết nối với điện thoại qua Wi-Fi hoặc USB."
 
-msgid "Add your phone"
-msgstr "Thêm điện thoại của bạn"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "Thêm {name}"
@@ -300,6 +297,9 @@ msgstr "Cho phép gỡ lỗi USB trên điện thoại."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Cho phép các hiệu ứng nặng như Nền và Căn khung tự động hoạt động ít thường xuyên hơn khi khung hình bị trễ. Chất lượng đầy đủ sẽ trở lại khi máy đã rảnh."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Cho phép sử dụng micrô trong Telescope trên điện thoại"
@@ -1199,11 +1199,26 @@ msgstr "Máy tính"
 msgid "Confirmation required"
 msgstr "Cần xác nhận"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Kết nối qua"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Đã kết nối"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Đang kết nối"
@@ -2768,9 +2783,6 @@ msgstr "Trong Telescope: {status}"
 msgid "In sync"
 msgstr "Đã đồng bộ"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "Trong ứng dụng điện thoại, chạm vào Ghép nối một máy tính"
-
 msgid "In the picture"
 msgstr "Có trong hình"
 
@@ -2821,6 +2833,9 @@ msgstr "Cài đặt trình điều khiển"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Cài đặt các phiên bản mới của các tiện ích bổ sung bạn đã bật và bật lại chúng."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Cài đặt qua USB"
 
@@ -2850,6 +2865,9 @@ msgstr "Đã cài đặt"
 
 msgid "Installed."
 msgstr "Đã cài đặt."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Đã cài đặt. Mở Telescope trên điện thoại để chuyển sang bước tiếp theo."
@@ -2901,6 +2919,9 @@ msgstr "Nguồn vẫn nằm trong danh sách nguồn của bạn và hiện lạ
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Nguồn vẫn nằm trong danh sách nguồn của bạn nhưng không còn trong danh sách chọn."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3809,11 +3830,17 @@ msgstr "Chưa được xác nhận trong hộp thoại của hệ thống"
 msgid "Not connected yet"
 msgstr "Chưa kết nối"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Không tìm thấy. Việc ghép nối và cài đặt qua USB cần có adb; Wi-Fi thì không."
 
 msgid "Not going out"
 msgstr "Không xuất ra"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Không có trong hình"
@@ -3844,9 +3871,6 @@ msgstr "Chưa có trên macOS"
 
 msgid "Not on the phone yet"
 msgstr "Chưa có trên điện thoại"
-
-msgid "Not paired"
-msgstr "Chưa ghép nối"
 
 msgid "Not plugged in"
 msgstr "Chưa cắm"
@@ -3932,6 +3956,9 @@ msgstr "Thông báo khi phím tắt hoạt động"
 
 msgid "Now"
 msgstr "Hiện tại"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4083,8 +4110,8 @@ msgstr "Mở LensLink trên iPhone."
 msgid "Open Telescope on it."
 msgstr "Mở Telescope trên thiết bị."
 
-msgid "Open Telescope on the phone first."
-msgstr "Trước tiên hãy mở Telescope trên điện thoại."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Mở Telescope trên điện thoại một lần rồi thử lại"
@@ -4184,8 +4211,8 @@ msgstr "Tùy chọn"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Hoặc cắm điện thoại qua USB. Cần bật gỡ lỗi USB."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4247,9 +4274,6 @@ msgstr "Đã ghép nối nhưng Telescope chưa kết nối được. Kiểm tra
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Đã ghép nối nhưng chưa thấy điện thoại. Kiểm tra điện thoại và máy tính này có cùng mạng Wi-Fi không, và Gỡ lỗi qua Wi-Fi vẫn đang bật. Sau đó thử lại."
-
-msgid "Paired."
-msgstr "Đã ghép nối."
 
 msgid "Pairing address"
 msgstr "Địa chỉ ghép nối"
@@ -4723,6 +4747,9 @@ msgstr "Đã tìm thấy mã QR"
 
 msgid "QR code reader"
 msgstr "Trình đọc mã QR"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "Mã QR để tải về ứng dụng điện thoại"
@@ -5290,6 +5317,9 @@ msgstr "Quét mã để mở biển báo trên một thiết bị khác"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Quét mã bằng điện thoại, hoặc nhập liên kết vào trình duyệt của tai nghe."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "Quét để tải về"
 
@@ -5768,6 +5798,9 @@ msgstr "Hiện bàn tay"
 
 msgid "Show in the picker"
 msgstr "Hiện trong danh sách chọn"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Chỉ hiển thị người, dùng Nền hoặc Chroma key của luồng này"
@@ -7241,9 +7274,6 @@ msgstr "Giá trị chính xác cần đặt"
 msgid "The file type photos are saved as."
 msgstr "Loại tệp dùng để lưu ảnh."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "Luồng phát đầu tiên sẽ bật camera ảo, việc này cần mật khẩu của bạn."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Thư mục phải có cùng tên với tiện ích bổ sung, chỉ sử dụng chữ thường, chữ số và _ (bắt đầu bằng một chữ cái)."
 
@@ -7315,6 +7345,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Điện thoại đã có ứng dụng Telescope mới hơn."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "Ứng dụng điện thoại đã quá cũ để dùng Linh hoạt và sẽ dùng Tự động cho đến khi ứng dụng được cập nhật."
@@ -7851,6 +7884,9 @@ msgstr "Máy tính này chưa kết nối mạng. Hãy kết nối vào cùng m�
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Máy tính này chưa kết nối mạng. Hãy kết nối lại, hoặc cắm điện thoại bằng cáp USB."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Hiện tại máy tính này không kết nối mạng. Hãy ghép nối qua USB."
 
@@ -8386,6 +8422,9 @@ msgstr "Lộn ngược"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Dùng USB hoặc Wi-Fi, hoặc để Telescope tự chọn."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "Dùng tốc độ bit cố định"
 
@@ -8795,6 +8834,9 @@ msgstr "Tường lửa Windows đang chặn điện thoại ở đây"
 
 msgid "Windows asks for permission."
 msgstr "Windows yêu cầu cấp quyền."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows không thể sử dụng phím này ở mọi nơi"
@@ -10109,6 +10151,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} đang kết nối qua cáp"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} đang truyền phát qua cáp. Dừng truyền phát rồi thử lại."
 
@@ -10290,6 +10336,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Thêm điện thoại"
+
+#~ msgid "Add your phone"
+#~ msgstr "Thêm điện thoại của bạn"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Thêm, đổi tên hoặc gỡ bỏ các điện thoại bạn đã ghép đôi."
@@ -10849,6 +10898,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Nếu card đồ họa gặp sự cố, bộ xử lý sẽ tiếp quản cho đến khi bạn khởi động lại Telescope."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "Trong ứng dụng điện thoại, chạm vào Ghép nối một máy tính"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Đã cài đặt, nhưng không thể nạp"
 
@@ -11260,6 +11312,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Không cần thiết: bạn đã chọn camera không phải là điện thoại."
 
+#~ msgid "Not paired"
+#~ msgstr "Chưa ghép nối"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11360,6 +11415,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Chỉ ứng dụng dạng gói cài đặt mới có thể tự cập nhật."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Trước tiên hãy mở Telescope trên điện thoại."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Mở Telescope trên điện thoại để xem ghi chú."
 
@@ -11403,6 +11461,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Thứ tự"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Người dùng khác trên máy tính này có thể thay đổi tệp, nên tiện ích không được nạp."
 
@@ -11423,6 +11484,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối qua Wi-Fi hoặc USB."
+
+#~ msgid "Paired."
+#~ msgstr "Đã ghép nối."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Ghép đôi điện thoại, chọn một thiết bị và kết nối qua Wi-Fi hoặc USB."
@@ -12124,6 +12188,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Bản dựng hiện có không còn hoạt động nữa. Hãy biên dịch lại tương thích với FFmpeg của hệ thống."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "Luồng phát đầu tiên sẽ bật camera ảo, việc này cần mật khẩu của bạn."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Toàn bộ nhật ký, trong thư mục tạm (hệ thống sẽ tự động dọn dẹp)."

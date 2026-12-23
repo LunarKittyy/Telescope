@@ -53,7 +53,6 @@
     <string name="allow">अनुमति दें</string>
     <string name="open_settings">सेटिंग्स खोलें</string>
     <string name="pairing_title">पेयरिंग</string>
-    <string name="pair_intro">अपने कंप्यूटर पर Telescope के साथ पेयर करें ताकि वह इस फ़ोन के कैमरे का इस्तेमाल कर सके.</string>
     <string name="pair_a_computer">एक कंप्यूटर पेयर करें</string>
     <string name="manage">मैनेज करें</string>
     <plurals name="computers_paired">
@@ -73,7 +72,6 @@
     <string name="remove_all_title">सभी कंप्यूटर हटाएं?</string>
     <string name="remove_all_message">जब तक आप इन्हें फिर से पेयर नहीं करते, इनमें से कोई भी इस फ़ोन के कैमरे का उपयोग नहीं कर पाएगा.</string>
     <string name="scan_prompt">कैमरे को अपने कंप्यूटर पर दिख रहे पेयरिंग कोड की तरफ़ करें</string>
-    <string name="scan_download_link">यह कोड ऐप डाउनलोड करता है. पेयर करने के लिए वाला कोड कंप्यूटर पर स्रोत जोड़ें, Android, Telescope ऐप में है.</string>
     <string name="scan_not_pairing_code">वह Telescope पेयरिंग कोड नहीं है.</string>
     <string name="scan_other_version">यह कोड Telescope के किसी दूसरे वर्शन का है. अपने कंप्यूटर के ऐप और इस ऐप को एक ही वर्शन पर अपडेट करें, फिर कोशिश करें.</string>
     <string name="default_computer_name">कंप्यूटर</string>

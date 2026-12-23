@@ -219,9 +219,6 @@ msgstr "분신, 투명 망토, 라이트 페인팅, 레트로 분위기, 데이�
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "소스를 추가하고 하나를 고른 다음, Wi-Fi 또는 USB로 휴대폰에 연결하세요."
 
-msgid "Add your phone"
-msgstr "휴대폰 추가"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "{name} 추가"
@@ -300,6 +297,9 @@ msgstr "휴대폰에서 USB 디버깅을 허용하세요."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "프레임이 늦어질 때 배경, 자동 프레이밍 같은 무거운 효과를 덜 자주 처리하도록 허용해요. 여유가 생기면 원래 품질로 돌아가요."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "휴대폰의 Telescope에서 마이크를 허용하세요"
@@ -1199,11 +1199,26 @@ msgstr "컴퓨터"
 msgid "Confirmation required"
 msgstr "확인 필요"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "연결 방법"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "연결됨"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "연결 중"
@@ -2768,9 +2783,6 @@ msgstr "Telescope 내에서: {status}"
 msgid "In sync"
 msgstr "동기화됨"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "휴대폰 앱에서 '컴퓨터 페어링'을 누르세요"
-
 msgid "In the picture"
 msgstr "화면 안"
 
@@ -2821,6 +2833,9 @@ msgstr "드라이버 설치"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "켜 두었던 플러그인의 새 버전을 설치하고 다시 켜세요."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "USB로 설치"
 
@@ -2850,6 +2865,9 @@ msgstr "설치됨"
 
 msgid "Installed."
 msgstr "설치됨."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "설치되었어요. 다음 단계를 위해 휴대폰에서 Telescope를 여세요."
@@ -2901,6 +2919,9 @@ msgstr "내 소스에 남아 있고 선택 목록에 다시 표시돼요."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "내 소스에는 남지만 선택 목록에서는 빠져요."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3809,11 +3830,17 @@ msgstr "데스크톱 대화상자에서 확인되지 않음"
 msgid "Not connected yet"
 msgstr "아직 연결되지 않음"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "찾을 수 없어요. USB를 통한 페어링 및 설치에는 adb가 필요하지만, Wi-Fi는 필요하지 않아요."
 
 msgid "Not going out"
 msgstr "송출 안 함"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "화면 밖"
@@ -3844,9 +3871,6 @@ msgstr "macOS에서는 아직 지원하지 않음"
 
 msgid "Not on the phone yet"
 msgstr "아직 휴대폰에 없음"
-
-msgid "Not paired"
-msgstr "페어링되지 않음"
 
 msgid "Not plugged in"
 msgstr "연결되지 않음"
@@ -3932,6 +3956,9 @@ msgstr "단축키 실행 시 알림"
 
 msgid "Now"
 msgstr "현재 상태"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4083,8 +4110,8 @@ msgstr "iPhone에서 LensLink를 여세요."
 msgid "Open Telescope on it."
 msgstr "휴대폰에서 Telescope를 여세요."
 
-msgid "Open Telescope on the phone first."
-msgstr "먼저 휴대폰에서 Telescope를 여세요."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "휴대폰에서 Telescope를 한 번 연 다음 다시 시도해 보세요"
@@ -4184,8 +4211,8 @@ msgstr "옵션"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "또는 휴대폰을 USB로 연결해 주세요. USB 디버깅이 필요해요."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "다른 앱은 이 드라이버를 통해 Telescope를 웹캠으로 인식해요. 설치하려면 관리자 권한이 필요해요."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4247,9 +4274,6 @@ msgstr "페어링은 됐지만 연결하지 못했어요. 무선 디버깅이 �
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "페어링은 됐지만 휴대폰이 나타나지 않았어요. 휴대폰과 이 컴퓨터가 같은 Wi-Fi에 연결돼 있는지, 무선 디버깅이 계속 켜져 있는지 확인한 뒤 다시 시도하세요."
-
-msgid "Paired."
-msgstr "페어링됨."
 
 msgid "Pairing address"
 msgstr "페어링 주소"
@@ -4723,6 +4747,9 @@ msgstr "QR 코드 찾음"
 
 msgid "QR code reader"
 msgstr "QR 코드 리더"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "휴대폰 앱을 다운로드하는 QR 코드"
@@ -5290,6 +5317,9 @@ msgstr "다른 기기에서 표시를 열려면 코드를 스캔하세요"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "휴대폰으로 코드를 스캔하거나, 헤드셋의 브라우저에 링크를 입력하세요."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "스캔하여 다운로드"
 
@@ -5768,6 +5798,9 @@ msgstr "손 표시"
 
 msgid "Show in the picker"
 msgstr "선택 목록에 표시"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "이 스트림의 배경 또는 크로마키를 사용해서 사람만 보여 줘요"
@@ -7241,9 +7274,6 @@ msgstr "설정할 정확한 값"
 msgid "The file type photos are saved as."
 msgstr "사진이 저장되는 파일 형식이에요."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "첫 스트리밍을 시작하면 가상 카메라가 켜지고, 이때 비밀번호를 물어봐요."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "폴더 이름은 영문 소문자, 숫자, _만 사용하고(문자로 시작해야 함) 플러그인과 동일한 이름이어야 해요."
 
@@ -7315,6 +7345,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "휴대폰에 이미 더 최신 버전의 Telescope 앱이 있어요."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "휴대폰 앱 버전이 너무 낮아 동적 형식을 지원하지 않으므로 앱을 업데이트할 때까지 자동을 사용해요."
@@ -7851,6 +7884,9 @@ msgstr "이 컴퓨터가 네트워크에 연결돼 있지 않아요. {phone}과 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "이 컴퓨터가 네트워크에 연결돼 있지 않아요. 다시 연결하거나, USB 케이블로 휴대폰을 연결하세요."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "이 컴퓨터가 현재 네트워크에 연결되어 있지 않아요. USB로 페어링하세요."
 
@@ -8386,6 +8422,9 @@ msgstr "상하 반전"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB나 Wi-Fi를 사용하거나 Telescope가 선택하게 해요."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "고정 비트레이트 사용"
 
@@ -8795,6 +8834,9 @@ msgstr "Windows 방화벽이 휴대폰을 막음"
 
 msgid "Windows asks for permission."
 msgstr "Windows에서 권한을 요청해요."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows에서는 이 키를 모든 위치에서 사용할 수 없어요"
@@ -10109,6 +10151,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone}이(가) 케이블로 연결되어 있어요"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone}이(가) 케이블로 스트리밍 중이에요. 스트림을 중지하고 다시 시도해 주세요."
 
@@ -10289,6 +10335,9 @@ msgstr "∞"
 #~ msgstr "기기 추가"
 
 #~ msgid "Add phone"
+#~ msgstr "휴대폰 추가"
+
+#~ msgid "Add your phone"
 #~ msgstr "휴대폰 추가"
 
 #~ msgid "Add, rename or remove the phones you've paired."
@@ -10849,6 +10898,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "카드에 오류가 발생하면 Telescope를 다시 시작할 때까지 프로세서가 대신 처리해요."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "휴대폰 앱에서 '컴퓨터 페어링'을 누르세요"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "설치되었지만 로드되지 않음"
 
@@ -11260,6 +11312,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "필요 없음: 휴대폰이 아닌 카메라를 선택했어요."
 
+#~ msgid "Not paired"
+#~ msgstr "페어링되지 않음"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11360,6 +11415,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "패키징된 앱만 자체 업데이트할 수 있어요."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "먼저 휴대폰에서 Telescope를 여세요."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "노트를 보려면 휴대폰에서 Telescope를 여세요."
 
@@ -11403,6 +11461,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "순서"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "다른 앱은 이 드라이버를 통해 Telescope를 웹캠으로 인식해요. 설치하려면 관리자 권한이 필요해요."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "이 컴퓨터의 다른 사용자가 수정할 수 있어 로드되지 않았어요."
 
@@ -11423,6 +11484,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "휴대폰을 페어링하고, 기기를 선택해 Wi-Fi나 USB로 연결해요."
+
+#~ msgid "Paired."
+#~ msgstr "페어링됨."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "휴대폰을 페어링하고 선택하여 Wi-Fi 또는 USB로 연결해요."
@@ -12124,6 +12188,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "기존 빌드가 더 이상 작동하지 않아요. 시스템의 FFmpeg에 맞춰 다시 빌드하세요."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "첫 스트리밍을 시작하면 가상 카메라가 켜지고, 이때 비밀번호를 물어봐요."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "임시 폴더에 있는 전체 로그예요(시스템에서 자동으로 정리해요)."

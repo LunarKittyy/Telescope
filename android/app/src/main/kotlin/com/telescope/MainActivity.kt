@@ -106,6 +106,12 @@ class MainActivity : LookActivity() {
         if (result.resultCode == ManageActivity.RESULT_PAIR_NEW) launchScan()
     }
 
+    // The first connection: what it needs from Android is asked for in one go, then the scanner opens
+    private fun connect() {
+        val missing = setupSteps().filter { !it.done && it.permission in CONNECT_PERMISSIONS }.mapNotNull { it.permission }
+        if (missing.isEmpty()) launchScan() else ask(missing, RC_CONNECT)
+    }
+
     private fun launchScan() {
         val opts = ScanOptions().apply {
             setPrompt(getString(R.string.scan_prompt))
@@ -147,7 +153,7 @@ class MainActivity : LookActivity() {
         tvPairingLine              = findViewById(R.id.tvPairingLine)
         btnPairFirst               = findViewById(R.id.btnPairFirst)
         rowPairedButtons           = findViewById(R.id.rowPairedButtons)
-        btnPairFirst.setOnClickListener { launchScan() }
+        btnPairFirst.setOnClickListener { connect() }
         findViewById<View>(R.id.btnPairNew).setOnClickListener { launchScan() }
         findViewById<View>(R.id.btnManage).setOnClickListener { manageLauncher.launch(Intent(this, ManageActivity::class.java)) }
         btnPreview                 = findViewById(R.id.btnPreview)
@@ -415,7 +421,10 @@ class MainActivity : LookActivity() {
                 pairedAtMs = System.currentTimeMillis(),
                 addresses = mergeComputerAddresses(computer.addresses, emptyList()),
             ))
-            runOnUiThread { Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show() }
+            runOnUiThread {
+                Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show()
+                askForCamera()
+            }
         }
         when (answer) {
             PairRequests.Answer.WaitingForComputer -> Toast.makeText(this, getString(R.string.pair_request_finish, name), Toast.LENGTH_LONG).show()
@@ -427,12 +436,7 @@ class MainActivity : LookActivity() {
 
     private fun handleQrScan(data: String) {
         when (val parsed = parsePairingOffer(data)) {
-            is PairingParse.Invalid ->
-                Toast.makeText(
-                    this,
-                    if (isDownloadLink(data)) R.string.scan_download_link else R.string.scan_not_pairing_code,
-                    Toast.LENGTH_LONG,
-                ).show()
+            is PairingParse.Invalid -> Toast.makeText(this, R.string.scan_not_pairing_code, Toast.LENGTH_LONG).show()
             is PairingParse.UnsupportedVersion ->
                 Toast.makeText(
                     this,
@@ -509,10 +513,11 @@ class MainActivity : LookActivity() {
                         else getString(R.string.paired_with, offer.computerName),
                         Toast.LENGTH_LONG,
                     ).show()
+                    askForCamera()
                 } else {
                     // Show in dialog for readability (too long for toast).
                     if (!isFinishing && !isDestroyed) {
-                        showPairingFailure(pairingFailureMessage(failures, strings(), untried))
+                        showPairingFailure(offer, failures, untried, wifi != null)
                     }
                 }
             }
@@ -558,12 +563,19 @@ class MainActivity : LookActivity() {
         }
     }
 
-    private fun showPairingFailure(message: String) {
-        lookDialog()
-            .setTitle(R.string.pairing_failed)
-            .setMessage(message)
-            .setPositiveButton(R.string.ok, null)
-            .showLook()
+    private fun showPairingFailure(offer: PairingOffer, failures: List<PairingAttemptFailure>, untried: Int, onWifi: Boolean) {
+        val dialog = lookDialog()
+            .setTitle(if (onWifi) R.string.pairing_failed else R.string.pairing_no_wifi_title)
+            .setMessage(if (onWifi) pairingFailureMessage(failures, strings(), untried) else getString(R.string.pairing_no_wifi))
+            .setPositiveButton(R.string.try_again) { _, _ -> startPairing(offer) }
+            .setNegativeButton(R.string.cancel, null)
+        if (!onWifi) dialog.setNeutralButton(R.string.wifi_settings) { _, _ -> openSettings(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+        dialog.showLook()
+    }
+
+    // Start streaming comes next, and a phone that paired without scanning hasn't allowed the camera yet
+    private fun askForCamera() {
+        if (!cameraGranted() && !isFinishing && !isDestroyed) ask(listOf(Manifest.permission.CAMERA), RC_PERMS)
     }
 
     // Connected Wi-Fi network (not validated/internet-filtered; uses NOT_VPN to exclude VPN)
@@ -578,7 +590,7 @@ class MainActivity : LookActivity() {
         }
     } catch (_: Exception) { null }
 
-    private val pairingListener: () -> Unit = { runOnUiThread { renderPairing(); renderComputerVersion() } }
+    private val pairingListener: () -> Unit = { runOnUiThread { renderPairing(); checkPermissions(); renderComputerVersion(); updateStatusText() } }
 
     private fun renderComputerVersion() {
         val lines = PairedComputers.list(this).computers.mapNotNull { computer ->
@@ -645,12 +657,13 @@ class MainActivity : LookActivity() {
         installUpdate(manifest) { pendingUpdate = it }
     }
 
-    // The pairing card: what pairing is and one button while nothing is paired, otherwise how many are and two buttons
+    // The pairing card: how to connect and one button while nothing is paired, otherwise how many are and two buttons
     private fun renderPairing() {
         val count = PairedComputers.list(this).computers.size
+        findViewById<CardHeader>(R.id.headerPairing).title.setText(if (count == 0) R.string.connect_title else R.string.pairing_title)
         btnPairFirst.visibility = if (count == 0) View.VISIBLE else View.GONE
         rowPairedButtons.visibility = if (count == 0) View.GONE else View.VISIBLE
-        tvPairingLine.text = if (count == 0) getString(R.string.pair_intro) else resources.getQuantityString(R.plurals.computers_paired, count, count)
+        tvPairingLine.text = if (count == 0) getString(R.string.connect_intro) else resources.getQuantityString(R.plurals.computers_paired, count, count)
     }
 
     // One step of the setup card. permission == null is the battery exemption, which has no prompt of
@@ -694,12 +707,14 @@ class MainActivity : LookActivity() {
         return steps
     }
 
-    // Nothing is asked for on its own: each step waits for its button, in order, with its reason next to it.
+    // Each step waits for its button, in order, with its reason next to it. Before the first computer only Scan the code shows,
+    // which asks for what it needs itself; one refused there brings the card up.
     private fun checkPermissions() {
         val steps = setupSteps()
         val current = SetupSteps.current(steps.map { it.done })
         layoutPermissionsContainer.removeAllViews()
-        if (current < 0) {
+        val refused = steps.any { !it.done && it.permission != null && askedBefore(it.permission) }
+        if (current < 0 || (!refused && PairedComputers.list(this).computers.isEmpty())) {
             cardPermissions.visibility = View.GONE
         } else {
             cardPermissions.visibility = View.VISIBLE
@@ -713,9 +728,12 @@ class MainActivity : LookActivity() {
 
     private var askedAtMs = 0L
 
-    private fun ask(permission: String) {
+    private fun askedBefore(permission: String): Boolean = setupPrefs().getBoolean(permission, false)
+
+    private fun ask(permissions: List<String>, code: Int) {
+        setupPrefs().edit().apply { permissions.forEach { putBoolean(it, true) } }.apply()
         askedAtMs = IntervalClock.nowMs()
-        ActivityCompat.requestPermissions(this, arrayOf(permission), RC_PERMS)
+        ActivityCompat.requestPermissions(this, permissions.toTypedArray(), code)
     }
 
     private fun buildStepRow(step: SetupStep, primary: Boolean, last: Boolean): View {
@@ -765,7 +783,7 @@ class MainActivity : LookActivity() {
             setRole(if (primary) LookButton.Role.PRIMARY else LookButton.Role.PLAIN, attrColor(R.attr.tsAccent))
             setText(R.string.allow)
             setOnClickListener {
-                if (perm != null) ask(perm)
+                if (perm != null) ask(listOf(perm), RC_PERMS)
                 else openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                     .apply { data = Uri.parse("package:$packageName") })
             }
@@ -801,15 +819,17 @@ class MainActivity : LookActivity() {
         requestCode: Int, permissions: Array<String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != RC_PERMS) return
-        val asked = permissions.firstOrNull()
-        if (asked != null && SetupSteps.needsSettings(
-                granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
-                showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, asked),
+        if (requestCode != RC_PERMS && requestCode != RC_CONNECT) return
+        val scan = requestCode == RC_CONNECT && cameraGranted()
+        val refused = permissions.filterIndexed { i, _ -> grantResults.getOrNull(i) != PackageManager.PERMISSION_GRANTED }.firstOrNull()
+        if (!scan && refused != null && SetupSteps.needsSettings(
+                granted = false,
+                showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, refused),
                 answeredInMs = IntervalClock.nowMs() - askedAtMs,
             )
         ) openAppSettings()
         checkPermissions()
+        if (scan) launchScan()
         // Android's question leaves the app on screen, so onStart doesn't run: waiting picks up the camera or mic now
         syncWaitForComputer()
     }
@@ -897,7 +917,8 @@ class MainActivity : LookActivity() {
         } else {
             tvStatus.show(getString(if (busy) R.string.status_starting else R.string.status_not_streaming))
             tvStatus.setTextColor(attrColor(R.attr.tsInk2))
-            showStatusDetail(emptyList(), R.attr.tsInk2)
+            val next = if (!busy && PairedComputers.list(this).computers.isNotEmpty()) listOf(getString(R.string.status_start_on_computer)) else emptyList()
+            showStatusDetail(next, R.attr.tsInk2)
         }
         blackScreen.showStatus()
         if (::cardUpdate.isInitialized && cardUpdate.visibility == View.VISIBLE) renderUpdate()
@@ -952,6 +973,8 @@ class MainActivity : LookActivity() {
         // Process-wide, since a run outlives the screen that started it
         private val pairingRuns = PairingRuns()
         private const val RC_PERMS = 100
+        private const val RC_CONNECT = 101
+        private val CONNECT_PERMISSIONS = setOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
         private const val KEY_BLACK = "black"
         // The header without its two texts (activity_main.xml): margins, logo, three buttons
         private const val HEADER_REST_DP = 218

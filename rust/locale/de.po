@@ -219,9 +219,6 @@ msgstr "Witzige Effekte wie Klone, einen Tarnumhang, Lightpainting, Retro-Looks 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Füge Quellen hinzu, wähle eine aus und verbinde ein Smartphone per Wi-Fi oder USB."
 
-msgid "Add your phone"
-msgstr "Dein Gerät hinzufügen"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "{name} hinzufügen"
@@ -300,6 +297,9 @@ msgstr "Erlaube USB-Debugging auf dem Smartphone."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Aufwendige Effekte wie Hintergrund und Automatischer Bildausschnitt dürfen seltener berechnet werden, wenn Bilder hinterherhinken. Die volle Qualität kehrt zurück, sobald wieder Platz ist."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Mikrofon in Telescope auf dem Smartphone erlauben"
@@ -1200,11 +1200,26 @@ msgstr "Computer"
 msgid "Confirmation required"
 msgstr "Bestätigung erforderlich"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Verbinden über"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Verbunden"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Verbindet"
@@ -2771,9 +2786,6 @@ msgstr "In Telescope: {status}"
 msgid "In sync"
 msgstr "Synchron"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "Tippe in der Smartphone-App auf Computer koppeln"
-
 msgid "In the picture"
 msgstr "Im Bild"
 
@@ -2824,6 +2836,9 @@ msgstr "Treiber installieren"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Neue Versionen der eingeschalteten Plugins installieren und sie wieder einschalten."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Über USB installieren"
 
@@ -2853,6 +2868,9 @@ msgstr "Installiert"
 
 msgid "Installed."
 msgstr "Installiert."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Installiert. Öffne Telescope auf dem Smartphone für den nächsten Schritt."
@@ -2907,6 +2925,9 @@ msgstr "Sie bleibt in deinen Quellen und erscheint wieder in der Quellenauswahl.
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Sie bleibt in deinen Quellen, verschwindet aber aus der Quellenauswahl."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3818,11 +3839,17 @@ msgstr "Im Dialog der Desktop-Umgebung nicht bestätigt"
 msgid "Not connected yet"
 msgstr "Noch nicht verbunden"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Nicht gefunden. Kopplung und Installation über USB benötigen adb; Wi-Fi nicht."
 
 msgid "Not going out"
 msgstr "Nicht auf Sendung"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Nicht im Bild"
@@ -3853,9 +3880,6 @@ msgstr "Unter macOS noch nicht"
 
 msgid "Not on the phone yet"
 msgstr "Noch nicht auf dem Smartphone"
-
-msgid "Not paired"
-msgstr "Nicht gekoppelt"
 
 msgid "Not plugged in"
 msgstr "Nicht angeschlossen"
@@ -3941,6 +3965,9 @@ msgstr "Benachrichtigen bei Ausführung"
 
 msgid "Now"
 msgstr "Aktuell"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4092,8 +4119,8 @@ msgstr "Öffne LensLink auf dem iPhone."
 msgid "Open Telescope on it."
 msgstr "Öffne Telescope darauf."
 
-msgid "Open Telescope on the phone first."
-msgstr "Öffne zuerst Telescope auf dem Smartphone."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Öffne Telescope einmal auf dem Smartphone und versuche es erneut"
@@ -4193,8 +4220,8 @@ msgstr "Option"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Oder steck das Telefon über USB ein. Dafür ist USB-Debugging nötig."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Andere Apps erkennen Telescope über den Treiber als Webcam. Die Installation erfordert Administratorrechte."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4256,9 +4283,6 @@ msgstr "Gekoppelt, aber Telescope konnte keine Verbindung herstellen. Prüfe, ob
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Gekoppelt, aber das Smartphone taucht nicht auf. Prüfe, ob Smartphone und Computer im selben Wi-Fi sind und Debugging über WLAN an bleibt. Versuch es dann noch mal."
-
-msgid "Paired."
-msgstr "Gekoppelt."
 
 msgid "Pairing address"
 msgstr "Kopplungsadresse"
@@ -4732,6 +4756,9 @@ msgstr "QR-Code gefunden"
 
 msgid "QR code reader"
 msgstr "QR-Code-Scanner"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "QR-Code zum Herunterladen der Smartphone-App"
@@ -5302,6 +5329,9 @@ msgstr "Code scannen, um das Schild auf einem anderen Gerät zu öffnen"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Scanne den Code mit einem Smartphone oder gib den Link im Browser des Headsets ein."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "Zum Herunterladen scannen"
 
@@ -5780,6 +5810,9 @@ msgstr "Hände zeigen"
 
 msgid "Show in the picker"
 msgstr "In der Quellenauswahl anzeigen"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Nur die Person zeigen, mit Hintergrund oder Chroma-Key dieses Streams"
@@ -7258,9 +7291,6 @@ msgstr "Der genaue einzustellende Wert"
 msgid "The file type photos are saved as."
 msgstr "Das Dateiformat, in dem Fotos gespeichert werden."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "Der erste Stream schaltet sie ein, dazu wird dein Passwort abgefragt."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Der Ordner muss denselben Namen wie das Plugin tragen und darf nur Kleinbuchstaben, Ziffern und _ enthalten (muss mit einem Buchstaben beginnen)."
 
@@ -7332,6 +7362,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Auf dem Smartphone ist bereits eine neuere Telescope-App vorhanden."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "Die Smartphone-App ist zu alt für Dynamisch und verwendet Auto, bis die App aktualisiert wird."
@@ -7869,6 +7902,9 @@ msgstr "Dieser Computer ist nicht mit einem Netzwerk verbunden. Verbinde ihn mit
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Dieser Computer ist nicht mit einem Netzwerk verbunden. Verbinde ihn erneut oder schließe das Smartphone per USB-Kabel an."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Dieser Computer befindet sich derzeit in keinem Netzwerk. Kopple über USB."
 
@@ -8404,6 +8440,9 @@ msgstr "Auf dem Kopf"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB oder Wi-Fi nutzen oder Telescope wählen lassen."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "Feste Bitrate verwenden"
 
@@ -8813,6 +8852,9 @@ msgstr "Windows-Firewall blockiert hier Smartphones"
 
 msgid "Windows asks for permission."
 msgstr "Windows bittet um Erlaubnis."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows kann diese Taste nicht überall verwenden"
@@ -10133,6 +10175,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} ist über das Kabel verbunden"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} streamt über das Kabel. Beende den Stream und versuche es erneut."
 
@@ -10317,6 +10363,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Gerät hinzufügen"
+
+#~ msgid "Add your phone"
+#~ msgstr "Dein Gerät hinzufügen"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Gekoppelte Smartphones hinzufügen, umbenennen oder entfernen."
@@ -10876,6 +10925,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Wenn die Karte ausfällt, übernimmt der Prozessor, bis du Telescope neu startest."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "Tippe in der Smartphone-App auf Computer koppeln"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Installiert, lässt sich aber nicht laden"
 
@@ -11287,6 +11339,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Nicht nötig: Du hast eine Kamera gewählt, die kein Smartphone ist."
 
+#~ msgid "Not paired"
+#~ msgstr "Nicht gekoppelt"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11387,6 +11442,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Nur die paketierte App kann sich selbst aktualisieren."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Öffne zuerst Telescope auf dem Smartphone."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Öffne Telescope auf dem Smartphone, um die Notizen zu sehen."
 
@@ -11430,6 +11488,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Reihenfolge"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Andere Apps erkennen Telescope über den Treiber als Webcam. Die Installation erfordert Administratorrechte."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Andere Benutzer auf diesem Computer könnten es ändern, daher wird es nicht geladen."
 
@@ -11450,6 +11511,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Smartphones koppeln, ein Gerät auswählen und über Wi-Fi oder USB verbinden."
+
+#~ msgid "Paired."
+#~ msgstr "Gekoppelt."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Smartphones koppeln, eines auswählen und über Wi-Fi oder USB verbinden."
@@ -12152,6 +12216,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Der vorhandene Build funktioniert nicht mehr. Baue ihn mit dem FFmpeg deines Systems neu."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "Der erste Stream schaltet sie ein, dazu wird dein Passwort abgefragt."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Das vollständige Protokoll im temporären Ordner (das System leert ihn von Zeit zu Zeit)."

@@ -1092,7 +1092,8 @@ fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
-    let mut config = main_window_config(false);
+    // The very first phone closes the dialog, so one that pairs here is the second
+    let mut config = main_window_config(pairs);
     config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
     let link = phone_link(adb, network, pairs);
@@ -1328,6 +1329,31 @@ fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, stream
     }
 }
 
+/// The Get set up card with the code a phone scans to connect.
+fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
+    let changes = Changes { vcam_ready: true, firewall, ..Changes::default() };
+    let mut config = main_window_config(false);
+    config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    Setup {
+        then: Some(Box::new(|w| wait(w, 2600))),
+        ..Setup::window(Some(services_with(SceneLink { found, ..phone_link(false, true, false) }, changes)), config, WIDTH_THREE_COL, 900.0)
+    }
+}
+
+/// A phone connected and nothing streamed yet: the step points at Start streaming, which glows.
+fn first_start(width: f32) -> Setup {
+    let changes = Changes { vcam_ready: true, ..Changes::default() };
+    Setup {
+        then: Some(Box::new(|w| {
+            // The glow as it stands once its breaths are over
+            telescope_shell::motion::set(&w.ui, telescope_shell::motion::Motion::Reduced);
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(phone_link(false, true, false), changes)), main_window_config(true), width, 900.0)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1352,6 +1378,15 @@ pub fn all() -> Vec<Scene> {
             install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
         }), false), "light")),
         Scene::new("checklist-pick-app", || checklist(None, true)),
+        // A first start with the code to scan: alone, with the phone found nearby and with a firewall in the way
+        Scene::new("checklist-connect", || connecting(None, SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-light", || with_look(connecting(None, SceneFirewall::Nothing), "light")),
+        Scene::new("checklist-start", || first_start(WIDTH_THREE_COL)),
+        Scene::new("checklist-start-light", || with_look(first_start(WIDTH_THREE_COL), "light")),
+        Scene::new("checklist-start-oled", || with_look(first_start(WIDTH_THREE_COL), "oled")),
+        Scene::new("checklist-start-narrow", || first_start(620.0)),
+        Scene::new("checklist-connect-nearby", || connecting(Some("Pixel 8"), SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-firewall", || connecting(None, SceneFirewall::Firewalld)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false) }),
