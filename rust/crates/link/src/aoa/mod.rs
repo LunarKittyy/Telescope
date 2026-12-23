@@ -1137,7 +1137,7 @@ mod tests {
                 return Err(Fail::Other("not sent".into()));
             }
             self.0.switches.fetch_add(1, Ordering::SeqCst);
-            if self.0.pulled_in_switch.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+            if self.0.pulled_in_switch.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
                 self.0.seat.fetch_add(1, Ordering::SeqCst);
                 return Ok(());
             }
