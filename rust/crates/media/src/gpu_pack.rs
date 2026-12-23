@@ -2,7 +2,8 @@
 //! writes it from the memory the card put it in. No copy of the picture is made in between. The preview draws from the card's own copy.
 
 use super::*;
-use telescope_core::frame::{DecodedSurface, Moves};
+use telescope_core::frame::DecodedSurface;
+use telescope_core::orientation::Orientation;
 
 /// Bit of the convert shader's mode: the target takes the whole NV12 picture as tight I420, a byte a pixel.
 const PACK: u32 = 256;
@@ -19,20 +20,8 @@ pub(super) struct Kit {
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     module: wgpu::ShaderModule,
-    /// One for each way a picture is moved and each encoding, made when first needed.
-    pipelines: Mutex<HashMap<(Moves, u32), wgpu::ComputePipeline>>,
-}
-
-/// The shader's number for where a picture goes.
-fn view_of(moves: Moves) -> u32 {
-    match moves {
-        Moves::Stays => 0,
-        Moves::Quarter => 1,
-        Moves::QuarterBack => 2,
-        Moves::Mirror => 3,
-        Moves::UpsideDown => 4,
-        Moves::Half => 5,
-    }
+    /// One for each way a picture is turned and each encoding, made when first needed.
+    pipelines: Mutex<HashMap<(Orientation, u32), wgpu::ComputePipeline>>,
 }
 
 /// Where the card put a picture's bytes, mapped for as long as anyone holds this.
@@ -207,12 +196,12 @@ impl Gpu {
             && PixelFormat::I420.size(w, h) as u64 <= self.device.limits().max_storage_buffer_binding_size
     }
 
-    /// The pass that lays the decoder's picture out in `buffer`.
-    fn lay_out(&self, enc: &mut wgpu::CommandEncoder, views: &[wgpu::TextureView; 3], buffer: &wgpu::Buffer, (w, h): (u32, u32), moves: Moves, colour: u32) {
+    /// The pass that lays the decoder's picture out in `buffer`, w x h once it's read `way`.
+    fn lay_out(&self, enc: &mut wgpu::CommandEncoder, views: &[wgpu::TextureView; 3], buffer: &wgpu::Buffer, (w, h): (u32, u32), way: Orientation, colour: u32) {
         let kit = self.pack_kit();
-        let pipeline = kit.pipelines.lock().unwrap_or_else(|e| e.into_inner()).entry((moves, colour)).or_insert_with(|| self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = kit.pipelines.lock().unwrap_or_else(|e| e.into_inner()).entry((way, colour)).or_insert_with(|| self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("pack"), layout: Some(&kit.pipeline_layout), module: &kit.module, entry_point: Some("pack_main"),
-            compilation_options: wgpu::PipelineCompilationOptions { constants: &[("view", view_of(moves) as f64), ("colour", colour as f64)], ..Default::default() }, cache: None,
+            compilation_options: wgpu::PipelineCompilationOptions { constants: &[("way", way.bits() as f64), ("colour", colour as f64)], ..Default::default() }, cache: None,
         })).clone();
         let mut settings: [u32; 12] = [colour, 0, w, h, 0, 0, 0, 0, 0, 0, 0, 0];
         let encoding = crate::yuv::Encoding { matrix: if colour & 16 != 0 { 1 } else { 5 }, full_range: colour & 32 != 0 };
@@ -228,15 +217,14 @@ impl Gpu {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("pack"), timestamp_writes: None });
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &bind, &[]);
-        let (w, h) = moves.size((w, h));
         pass.dispatch_workgroups(w.div_ceil(64), h.div_ceil(8), 1);
     }
 
     /// The decoder's picture as I420 in memory the camera can write from, made and brought down in one submission.
-    pub(crate) fn pack(self: &Arc<Self>, frame: &Frame, moves: Moves, cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
-        let direct = self.lays_out(moves.size((frame.width, frame.height)));
+    pub(crate) fn pack(self: &Arc<Self>, frame: &Frame, cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
+        let direct = self.lays_out((frame.width, frame.height));
         let taken_in = std::cell::Cell::new(false);
-        let packed = self.guarded("packing a picture", || self.pack_unguarded(frame, moves, cancel, &taken_in));
+        let packed = self.guarded("packing a picture", || self.pack_unguarded(frame, cancel, &taken_in));
         // A picture the card couldn't take in at all says nothing about the pass
         if let (true, true, false, Err(why)) = (direct, taken_in.get(), cancel(), &packed) {
             if !self.pack_refused.swap(true, Ordering::Relaxed) {
@@ -246,18 +234,16 @@ impl Gpu {
         packed
     }
 
-    fn pack_unguarded(self: &Arc<Self>, frame: &Frame, moves: Moves, cancel: &dyn Fn() -> bool, taken_in: &std::cell::Cell<bool>) -> Result<Packed, String> {
-        let source = frame.surface().ok_or("not a decoder's picture")?.clone();
+    fn pack_unguarded(self: &Arc<Self>, frame: &Frame, cancel: &dyn Fn() -> bool, taken_in: &std::cell::Cell<bool>) -> Result<Packed, String> {
+        let (source, way) = unturned(frame.surface().ok_or("not a decoder's picture")?);
+        let source = source.clone();
         let surface = source.as_any().downcast_ref::<crate::vaapi_import::Surface>().ok_or("not a VA-API picture")?;
         let (w, h) = (frame.width, frame.height);
+        let read = FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT;
         // Rows of a multiple of 256 leave no gaps in the buffer
         let across = w.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let down = (PixelFormat::I420.size(w, h) as u32).div_ceil(across);
-        let to = moves.size((w, h));
-        let direct = self.lays_out(to);
-        if !direct && moves != Moves::Stays {
-            return Err("the card can't turn a picture of this size on the way".into());
-        }
+        let direct = self.lays_out((w, h));
         let size = if direct { PixelFormat::I420.size(w, h) as u64 } else { across as u64 * down as u64 };
         let usage = if direct { wgpu::BufferUsages::STORAGE } else { wgpu::BufferUsages::COPY_DST } | wgpu::BufferUsages::MAP_READ;
         let planes = surface.import(&self.device, &self.import_capabilities).inspect_err(|why| surface.disable(why))?;
@@ -282,16 +268,16 @@ impl Gpu {
             let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
             let mut enc = self.device.create_command_encoder(&Default::default());
             let texture = if direct {
-                self.lay_out(&mut enc, &views, &buffer, (w, h), moves, surface.colour());
+                self.lay_out(&mut enc, &views, &buffer, (w, h), way, surface.colour());
                 None
             } else {
                 let texture = self.texture(across, down, wgpu::TextureFormat::R8Unorm);
-                self.convert_pass_encoded(&mut enc, &views, Mode::ToY, &texture, across, (w, h), false, PACK | FROM_NV12 | surface.colour());
+                self.convert_pass_encoded(&mut enc, &views, Mode::ToY, &texture, across, (w, h), false, PACK | read);
                 Some(texture)
             };
-            let i420 = previewed.then(|| [to, (chroma(to.0), chroma(to.1)), (chroma(to.0), chroma(to.1))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm)));
+            let i420 = previewed.then(|| [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm)));
             for (plane, mode) in i420.iter().flatten().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
-                self.convert_pass_encoded(&mut enc, &views, mode, plane, 1 + view_of(moves), (w, h), false, FROM_NV12 | surface.colour());
+                self.convert_pass_encoded(&mut enc, &views, mode, plane, 1, (w, h), false, read);
             }
             if let Some(texture) = &texture {
                 enc.copy_texture_to_buffer(texture.as_image_copy(), wgpu::TexelCopyBufferInfo {
@@ -318,7 +304,7 @@ impl Gpu {
         span("gpu_wait", began);
         transfers::landed();
         let waited_ns = monotonic_ns().saturating_sub(began);
-        Ok(Packed { bytes: Arc::new(Bytes { gpu: self.clone(), buffer: Some(buffer), size: to, ram: OnceLock::new() }), texture, planes: i420, waited_ns })
+        Ok(Packed { bytes: Arc::new(Bytes { gpu: self.clone(), buffer: Some(buffer), size: (w, h), ram: OnceLock::new() }), texture, planes: i420, waited_ns })
     }
 }
 
@@ -326,7 +312,7 @@ impl Gpu {
 mod tests {
     use super::*;
 
-    /// A measurement: PACK_MOVES (Stays, Quarter), PACK_COLOUR (0, 16, 32), PACK_ROUNDS; prints what one 1080p picture takes laid out in one go and the way before it.
+    /// A measurement: PACK_QUARTERS (0 to 3), PACK_COLOUR (0, 16, 32), PACK_ROUNDS; prints what one 1080p picture takes laid out in one go and the way before it.
     /// cargo test -p telescope-media --lib -- --ignored --nocapture laying_a_picture_out
     #[test]
     #[ignore = "a measurement"]
@@ -336,7 +322,7 @@ mod tests {
         let (w, h) = (1920u32, 1080u32);
         let colour: u32 = env("PACK_COLOUR", "0").parse().unwrap();
         let rounds: usize = env("PACK_ROUNDS", "300").parse().unwrap();
-        let moves = if env("PACK_MOVES", "Stays") == "Quarter" { Moves::Quarter } else { Moves::Stays };
+        let way = Orientation::turned(env("PACK_QUARTERS", "0").parse().unwrap());
         println!("card {:?}, one go {}", gpu.adapter_name, gpu.lays_out((w, h)));
         let plane = |w: u32, h: u32, format, bytes: u32| {
             let t = gpu.device.create_texture(&wgpu::TextureDescriptor { label: None, size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1,
@@ -356,7 +342,7 @@ mod tests {
             for _ in 0..rounds {
                 let mut enc = gpu.device.create_command_encoder(&Default::default());
                 if direct {
-                    gpu.lay_out(&mut enc, &views, &buffer, (w, h), moves, colour);
+                    gpu.lay_out(&mut enc, &views, &buffer, way.size((w, h)), way, colour);
                 } else {
                     let texture = gpu.texture(across, down, wgpu::TextureFormat::R8Unorm);
                     gpu.convert_pass_encoded(&mut enc, &views, Mode::ToY, &texture, across, (w, h), false, PACK | FROM_NV12 | colour);

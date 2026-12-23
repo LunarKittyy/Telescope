@@ -39,6 +39,7 @@ pub mod models;
 pub mod monitor;
 pub mod motion;
 pub mod names;
+pub mod orientation;
 pub mod output;
 pub mod pace;
 pub mod perf;
