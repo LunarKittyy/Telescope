@@ -545,7 +545,7 @@ fn another_cameras_start_working_keeps_a_stopped_ones_banner() {
 fn a_camera_that_connects_leaves_the_other_ones_banners() {
     let r = two_streams("two-other-banners");
     r.show_issue("heat:pixel", "About Pixel", Until::CameraStops("pixel".into()));
-    r.show_issue("camera_taken:pixel", "About Pixel", Until::CameraConnectsOrStops("pixel".into()));
+    r.show_issue("camera_gone:pixel", "About Pixel", Until::CameraConnectsOrStops("pixel".into()));
     r.worker(1).says("ok", "Stream reconnected");
     r.pump();
     assert_eq!(r.banners_up().len(), 2, "{:?}", r.banners_up());

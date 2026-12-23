@@ -7,7 +7,6 @@
     <string name="black_screen_description">Погасити екран, не зупиняючи трансляцію</string>
     <string name="black_screen_hint">Двічі торкніться, щоб розбудити</string>
     <string name="port_busy_title">Порт Telescope зайнятий іншим додатком</string>
-    <string name="port_busy_text">Ваш комп\'ютер не може підключитися до цього телефона, бо інший додаток використовує порт, який потрібен Telescope. Найімовірніше, це інша збірка Telescope, наприклад Telescope (dev). Закрийте її, потім знову відкрийте цей додаток.</string>
     <string name="old_computer_title">Застосунок на комп\'ютері застарів</string>
     <string name="old_computer_text">Оновіть Telescope на %1$s, щоб і надалі використовувати з ним цей телефон</string>
     <string name="old_computer_text_unnamed">Оновіть Telescope на комп\'ютері, щоб і надалі використовувати з ним цей телефон</string>
@@ -54,7 +53,6 @@
     <string name="allow">Дозволити</string>
     <string name="open_settings">Відкрити налаштування</string>
     <string name="pairing_title">Підключення</string>
-    <string name="pair_intro">Підключіться до Telescope на комп\'ютері, щоб він міг використовувати камеру цього телефону.</string>
     <string name="pair_a_computer">Підключити комп\'ютер</string>
     <string name="manage">Керувати</string>
     <plurals name="computers_paired">
@@ -76,7 +74,6 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не підключите їх.</string>
     <string name="scan_prompt">Наведіть камеру на код підключення на комп\'ютері</string>
-    <string name="scan_download_link">Цей код завантажує додаток. Той, що для підключення, є на комп\'ютері в розділі Додати джерело, Android, Додаток Telescope.</string>
     <string name="scan_not_pairing_code">Це не код підключення Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>

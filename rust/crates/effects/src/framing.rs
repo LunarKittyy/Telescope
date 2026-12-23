@@ -19,7 +19,7 @@ use telescope_core::vision::{turned, Turn};
 
 pub const NAME: &str = "framing";
 const TITLE: &str = n_("Auto framing");
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/framing.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/framing.slint"));
 
 /// Framing runs through these, from 0 to len - 1, and anywhere in between.
 // Translators: keep these short, they sit in the slider's narrow readout column

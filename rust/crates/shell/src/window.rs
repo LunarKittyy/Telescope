@@ -132,6 +132,9 @@ pub struct Window {
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
     banner_rows: Rc<VecModel<SValue>>,
+    /// The same for the banners that lie over the preview.
+    picture_banner_view: RefCell<crate::banners::View>,
+    picture_banner_rows: Rc<VecModel<SValue>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
 }
@@ -609,6 +612,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         bar_rows: Rc::new(VecModel::default()),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
+        picture_banner_view: RefCell::default(),
+        picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
@@ -823,6 +828,7 @@ impl Window {
     fn wire_bar(self: &Rc<Self>) {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
+        let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -1360,8 +1366,11 @@ impl Window {
         if again && !resized && !ready && !(tints && self.passes.borrow().tint_newer(source)) {
             return;
         }
-        // Half the frames on the card unless Smooth is on; what it skips only changes what's painted here, and a resized stage paints at once
-        let due = again || self.cadence.borrow_mut().due(number, popout_seen || on("smooth-on"), self.painted.get() == 0 || self.painted_stage.get() != stage);
+        // Half the frames on the card unless Smooth is on, about ten a second while the stream is too much for the computer; what it skips only changes
+        // what's painted here, and a resized stage paints at once
+        let sparse = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
+        let every = if popout_seen { 1 } else { sparse.max(if on("smooth-on") { 1 } else { 2 }) };
+        let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
             crate::preview::Step::Skip => return,
@@ -1883,9 +1892,7 @@ impl Window {
 
     fn set_window_props(ui: &ComponentInstance, plugin: &str, id: &str, props: &Value) {
         for (k, v) in props.as_object().into_iter().flatten() {
-            if let Err(e) = crate::same::set(ui, k, to_property(ui, k, v)) {
-                log::warn!("{plugin} set {k} on its window {id}: {e:?}");
-            }
+            crate::same::set_for(ui, k, to_property(ui, k, v), plugin, id);
         }
     }
 
@@ -1902,9 +1909,7 @@ impl Window {
         };
         for (k, v) in props.as_object().into_iter().flatten() {
             let name = format!("{}-{k}", r.id);
-            if let Err(e) = crate::same::set(&self.ui, &name, to_property(&self.ui, &name, v)) {
-                log::warn!("{plugin} set {k} on its {ui}: {e:?}");
-            }
+            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
         }
     }
 
@@ -2150,12 +2155,16 @@ impl Window {
     }
 
     pub fn show_banners(&self) {
-        let edits = self.banner_view.borrow_mut().sync(self.state.borrow().banners.all());
-        let view = self.banner_view.borrow();
-        for edit in edits {
-            match edit {
-                crate::banners::Edit::Insert(i) => self.banner_rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
-                crate::banners::Edit::Set(i) => self.banner_rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+        let preview = self.pieces.iter().any(|p| p.plugin == "preview" && p.ui == "card");
+        let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
+        for (view, rows, over) in [(&self.banner_view, &self.banner_rows, false), (&self.picture_banner_view, &self.picture_banner_rows, true)] {
+            let edits = view.borrow_mut().sync_where(self.state.borrow().banners.all(), |key| over_picture(key) == over);
+            let view = view.borrow();
+            for edit in edits {
+                match edit {
+                    crate::banners::Edit::Insert(i) => rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                    crate::banners::Edit::Set(i) => rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                }
             }
         }
     }
@@ -2171,9 +2180,11 @@ impl Window {
 
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
-        let at = self.banner_view.borrow_mut().remove_shut(key);
-        if let Some(i) = at {
-            self.banner_rows.remove(i);
+        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows)] {
+            let at = view.borrow_mut().remove_shut(key);
+            if let Some(i) = at {
+                rows.remove(i);
+            }
         }
     }
 

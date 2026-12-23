@@ -303,6 +303,12 @@ impl Plugin for NameTagPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let state = if self.shows() { format!("on ({}, {})", self.spec.style, self.spec.size) } else { "off".into() };
         vec![("Name tag".into(), state)]

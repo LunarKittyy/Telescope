@@ -98,6 +98,44 @@ impl Upright {
     }
 }
 
+/// How each stream's frames are turned: the one the panels show as the window's view says, one behind them the way it was when they left it.
+#[derive(Debug, Default)]
+pub struct Uprights {
+    shown: Upright,
+    behind: std::collections::HashMap<String, Upright>,
+}
+
+impl Uprights {
+    /// How this stream's frames are turned.
+    pub fn of(&self, source_id: &str) -> Upright {
+        self.behind.get(source_id).copied().unwrap_or(self.shown)
+    }
+
+    /// How the shown view turns them.
+    pub fn shown(&self) -> Upright {
+        self.shown
+    }
+
+    /// The window's view is this now; what it was.
+    pub fn show(&mut self, upright: Upright) -> Upright {
+        std::mem::replace(&mut self.shown, upright)
+    }
+
+    /// The panels leave a stream, whose frames keep the turn they have.
+    pub fn leave(&mut self, source_id: &str) {
+        self.behind.insert(source_id.to_string(), self.shown);
+    }
+
+    /// The panels are on this stream again, or it ended: the way it was turned behind them.
+    pub fn back(&mut self, source_id: &str) -> Option<Upright> {
+        self.behind.remove(source_id)
+    }
+
+    pub fn is_behind(&self, source_id: &str) -> bool {
+        self.behind.contains_key(source_id)
+    }
+}
+
 /// Where the vision pack's download is (VisionDownload), for the cards' status rows.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct VisionPack {
@@ -208,11 +246,11 @@ pub trait VisionService: Send + Sync {
         }
         Some(Arc::new(crate::image::resize_area(&mask, fw, fh, 1, w, h)))
     }
-    /// How many times the view has turned (0 for a service that doesn't count). A frame's picture is of the view it went through, so a step asking for its mask says which count that was (person_mask_in).
-    fn view_epoch(&self) -> u64 {
+    /// How many times the stream's view has turned (0 for a service that doesn't count). A frame's picture is of the view it went through, so a step asking for its mask says which count that was (person_mask_in).
+    fn view_epoch(&self, _source_id: &str) -> u64 {
         0
     }
-    /// person_mask_at for a frame whose picture was made under view_epoch() == epoch: None once the view has turned since, as a mask of the old way round isn't the new picture's. The default doesn't know of turns.
+    /// person_mask_at for a frame whose picture was made under view_epoch(source_id) == epoch: None once the view has turned since, as a mask of the old way round isn't the new picture's. The default doesn't know of turns.
     fn person_mask_in(&self, source_id: &str, frame: &Frame, w: usize, h: usize, _epoch: u64) -> Option<Arc<Vec<u8>>> {
         // At the frame's own size it's person_mask as it was, not shrunk through person_mask_at
         if (w, h) == (frame.width as usize, frame.height as usize) {
@@ -237,8 +275,8 @@ pub trait VisionService: Send + Sync {
     fn feed_raw(&self, source_id: &str, frame: &Frame, upright: Upright);
     /// (Track records, how many people) on source_id's stream as the last people_tracked said; ([], 0) when stale.
     fn tracked_people(&self, source_id: &str) -> (Vec<Value>, u32);
-    /// The view was flipped or turned: everyone tracked moves with it and keeps their id.
-    fn view_turned(&self, old: Turn, new: Turn);
+    /// A stream's view was flipped or turned: everyone tracked on it moves along and keeps their id.
+    fn view_turned(&self, source_id: &str, old: Turn, new: Turn);
     /// A stream ended: its models close, its people thread ends and its people are forgotten.
     fn drop_stream(&self, source_id: &str);
     /// Power-saving effects (Settings > Video): the models run less often.

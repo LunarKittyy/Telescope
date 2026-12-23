@@ -15,13 +15,13 @@ Plugins are written in Lua, with GPU shaders for whatever changes the picture. T
 - [Ground rules](#ground-rules)
 - [Sharing it](#sharing-it)
 
-A plugin is a folder. It needs a `plugin.json` describing it and a `main.lua` with its code. Most plugins also add a `card.slint` for their card in the window and a `.wgsl` shader or two. You don't need to know Rust or how Telescope works inside to write one. With a little Lua, JavaScript or Python behind you, you'll recognise most of it.
+A plugin is a folder. It needs a `plugin.json` describing it and a `main.lua` with its code. Plugins that change the picture also add a `.wgsl` shader or two. You don't need to know Rust or how Telescope works inside to write one. With a little Lua, JavaScript or Python behind you, you'll recognise most of it.
 
 ## Start from an example
 
 Two small plugins live in [`rust/crates/plugin-host/example-plugins`](../../rust/crates/plugin-host/example-plugins):
 
-- **black_and_white** has a card with a switch and a slider, saves both and turns the picture grey with a shader. Each phone remembers its own setting.
+- **black_and_white** has a card with a switch and a slider and turns the picture grey with a shader. Each phone remembers its own setting.
 - **stream_alerts** has no card. It listens for a stream dropping and coming back and shows a desktop notification each time. It also adds a keyboard shortcut action.
 
 Copy whichever is closer to what you want, rename the folder and change `name` in `plugin.json` to match. The folder name and `name` have to be the same.
@@ -101,21 +101,22 @@ return plugin
 |---|---|
 | `setup()` | Once, after every plugin is loaded |
 | `on_plugins_ready()` | Every plugin is set up and the saved settings are in |
-| `card()` | Your card in the window (see below) |
+| `controls()` or `card()` | Your card in the window (see [The card](#the-card)) |
+| `on_control(key)` | A control on a card from `controls()` changed |
 | `header_widget()`, `settings_sections()` | A small control in the header bar, or blocks of your own on a Settings tab |
-| `on_ui(event)` | Something happened on your card: `event.ui`, `event.callback` and `event.args` |
+| `on_ui(event)` | Something happened on a card from `card()`: `event.ui`, `event.callback` and `event.args` |
 | `actions()`, `run_action(id, params)` | Things people can bind keyboard shortcuts to, and doing one (return a short text to show, like `"Torch: on"`) |
 | `tray_actions()`, `on_tray_action(id)` | Entries in the tray menu |
 | `on_stream_start(stream)`, `on_stream_stop()` | A stream really started or ended. `stream.source_id` names it |
 | `on_focus_gained(stream)`, `on_focus_lost()` | With several phones, the window moved to or away from a stream that keeps running. Without these you get `on_stream_start` and `on_stream_stop` |
 | `on_phone_state(state)` | The phone sent its state, with its lenses, battery and so on |
-| `frame_step()` | Your shader and its settings, or `nil` to leave the picture alone |
+| `frame_step(values)` | Your shader and its settings, or `nil` to leave the picture alone |
 | `get_config()`, `set_config(cfg)` | Saving and loading your settings |
 | `apply_preset(cfg)` | A preset is applied (calls `set_config` if you don't have it) |
 | `diagnostics()` | A few `{ "Label", "value" }` pairs for Copy diagnostics, with no names, addresses or tokens |
 | `shutdown()` | Telescope is quitting |
 
-`get_config()` returns a plain table of what you want remembered and `set_config()` gets it back on the next start. It can also get a table saved by an older version of your plugin or edited by hand. Check each value the way the example checks `cfg.on == true`. Raising an error in `set_config()` turns those settings down and Telescope uses the values that do load on their own, with your defaults for the rest. Call `host.schedule_save()` after something changes and Telescope saves a moment later along with the rest.
+A plugin with `controls()` needs neither `get_config()` nor `set_config()`. For the others `get_config()` returns a plain table of what you want remembered and `set_config()` gets it back on the next start. It can also get a table saved by an older version of your plugin or edited by hand. Check each value the way the example checks `cfg.on == true`. Raising an error in `set_config()` turns those settings down and Telescope uses the values that do load on their own, with your defaults for the rest. Call `host.schedule_save()` after something changes and Telescope saves a moment later along with the rest.
 
 Set `in_presets` when your settings shape the picture or how the plugin behaves. A preset like "Studio" then restores them all. Folders, paths, devices, accounts and tokens are left out of a preset because they belong to one computer or one person. A preset saved before your plugin took part has no section for it and leaves it alone. Recalling a preset gives the saved settings to your `set_config(cfg)`. A key missing from them gets its default, as in a settings file. A plugin's preset is its whole `get_config()`. Make sure `set_config` never starts what a person starts by hand. Built-in plugins that opt out are listed with a reason in `rust/app/tests/plugin_removal.rs`.
 
@@ -130,7 +131,37 @@ Lua's own `table`, `string`, `math`, `utf8` and `coroutine` libraries are there,
 
 ## The card
 
-`card()` returns where your card's `.slint` file is, the component to build from it and the values it starts with:
+`controls()` returns your card as a list of what's on it:
+
+```lua
+function plugin.controls()
+  return {
+    title = tr("Black and white"),
+    icon = "colour",
+    controls = {
+      { key = "on", switch = tr("Black and white picture"), header = true },
+      { key = "strength", slider = tr("Strength"), icon = "strength", default = 100, unit = " %", needs = "on" },
+    },
+  }
+end
+```
+
+Telescope draws the card from it and saves the values. A saved value that doesn't fit falls back to its default. `frame_step(values)` gets the values by key. If you want to do something else when one changes, add `plugin.on_control(key)` (`key` is `"*"` when several changed at once). The card can also have a `tip`, a `region` (`left`, `right` or `center`) and a `reset`, which is the tooltip of a Reset button.
+
+Each control has a `key` and its text under what kind it is:
+
+| Control | What it is | Value |
+|---|---|---|
+| `switch = "text"` | A switch. `header = true` puts it in the card's title bar | `true` or `false` |
+| `slider = "text"` | A slider in whole steps with `min` (0), `max` (100), `default` and `unit` | A number |
+| `choice = "text"` | A list to pick from, with `options = { { "value", tr("Text") }, ... }` | The picked option's value |
+| `button = "text"` | A button that stays lit while it's on. It's off at every start | `true` or `false` |
+
+They all take a `tip`, an `icon`, a `section` (a heading above the control), a `shortcut` (its name in the keyboard shortcuts list), a `needs` (the key of a switch that has to be on) and an `under` (the key of a slider it only shows below while that isn't 0).
+
+### A card of your own design
+
+For anything else write the card in [Slint](https://slint.dev/), the toolkit the window is built with. `card()` returns where the `.slint` file is, the component to build from it and the values it starts with:
 
 ```lua
 function plugin.card()
@@ -143,16 +174,14 @@ function plugin.card()
 end
 ```
 
-`component` is only the component's name (letters, digits, `_` and `-`). `region` is the column the card goes in (`left`, `right` or `center`). The `.slint` file is written in [Slint](https://slint.dev/), the toolkit the window is built with. It can use the same widgets as Telescope's own cards:
+`component` is only the component's name (letters, digits, `_` and `-`). The file can use the same widgets as Telescope's own cards:
 
 ```slint
-import { Card, RailRow, Icons, Slider, SwitchTile } from "@ui-kit/ui-kit.slint";
+import { Card, Icons, SwitchTile } from "@ui-kit/ui-kit.slint";
 
 export component BlackAndWhiteCard inherits Card {
     in-out property <bool> on;
-    in-out property <float> strength: 100;
     callback toggled(bool);
-    callback strength-moved(float);
 
     title: @tr("Black and white");
     icon: Icons.colour;
@@ -164,11 +193,10 @@ export component BlackAndWhiteCard inherits Card {
         checked <=> root.on;
         toggled(value) => { root.toggled(value); }
     }
-    ...
 }
 ```
 
-Inherit `Card` and give it a `title` and an `icon` from the kit's `Icons`, the way the example does. Telescope sets the card's colour from your plugin's group and makes it foldable. A control's `label` is only what screen readers announce. Name a row with a `RailRow` (its `icon` and `label`, the label showing as the icon's tooltip) or use a `SwitchTile`. Each `callback` your component declares reaches `on_ui()` with the callback's name and its arguments, written with `_` instead of `-` (`strength-moved` arrives as `strength_moved`). To change what the card shows later, set its properties with `host.set_ui_props("card", { on = true })`.
+Inherit `Card` and give it a `title` and an `icon` from the kit's `Icons`, the way the example does. Telescope sets the card's colour from your plugin's group and makes it foldable. A control's `label` is only what screen readers announce. Name a row with a `RailRow` (its `icon` and `label`, the label showing as the icon's tooltip) or use a `SwitchTile`. Each `callback` your component declares reaches `on_ui()` with the callback's name and its arguments, written with `_` instead of `-` (`strength-moved` arrives as `strength_moved`). To change what the card shows later, set its properties with `host.set_ui_props("card", { on = true })`. A card like this saves its own settings with `get_config()` and `set_config()`.
 
 A `.slint` file can only use files in your plugin's folder and the kit. `Platform.open-url` and a text field's `paste()` aren't available to it either and a card that uses them doesn't load. To open a web page, show a banner with a link button (`host.show_issue`). People can still paste into your text fields with their keyboard.
 
@@ -176,14 +204,14 @@ A `.slint` file can only use files in your plugin's folder and the kit. `Platfor
 
 ## Changing the picture
 
-Plugins change the picture with a shader written in [WGSL](https://www.w3.org/TR/WGSL/), the GPU language that runs everywhere Telescope does. Your Lua code doesn't touch pixels. It hands Telescope the shader and its values from `frame_step()` and calls `host.refresh_frame_step()` whenever they change:
+Plugins change the picture with a shader written in [WGSL](https://www.w3.org/TR/WGSL/), the GPU language that runs everywhere Telescope does. Your Lua code doesn't touch pixels. It hands Telescope the shader and its values from `frame_step()`, which is called again after a control changes. A card from `card()` calls `host.refresh_frame_step()` for that:
 
 ```lua
-function plugin.frame_step()
-  if not on then
+function plugin.frame_step(values)
+  if not values.on then
     return nil
   end
-  return { shader = "shaders/grey.wgsl", uniforms = { strength = strength / 100 } }
+  return { shader = "shaders/grey.wgsl", uniforms = { strength = values.strength / 100 } }
 end
 ```
 
@@ -333,7 +361,6 @@ black_and_white.zip
 └── black_and_white/
     ├── plugin.json
     ├── main.lua
-    ├── card.slint
     └── shaders/
         └── grey.wgsl
 ```

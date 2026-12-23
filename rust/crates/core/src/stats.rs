@@ -576,6 +576,23 @@ impl SourceSnapshot {
         self.shed_share(4).is_some_and(|share| share > SHED_BEHIND) || self.decoder_is_slow()
     }
 
+    /// Whether the stream is too much for this computer and lighter effects can't help: they are as light as they go, or the decoder is the slow part.
+    pub fn out_of_room(&self, effort: &EffortSnapshot) -> bool {
+        self.decoder_is_slow() || (effort.at_the_limit() && self.computer_is_slow())
+    }
+
+    /// The share of the last second the busiest of this stream's threads was at work, or the processor's cores together if that is more, 0 to 1.
+    pub fn busy_share(&self, cores: usize) -> f32 {
+        let stage = |name: &str| self.stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32 / 1000.0);
+        let decoder = match self.series.decoder_busy.last() {
+            Some(&busy) if busy > 0.0 => busy,
+            // Pictures decoded side by side
+            _ => stage("decode") / cores.max(1) as f32,
+        };
+        let (steps, camera) = (stage("pipeline"), stage("camera"));
+        ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
+    }
+
     /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
     pub fn decoder_is_slow(&self) -> bool {
         let (busy, fps) = (&self.series.decoder_busy, &self.series.decoded_fps);

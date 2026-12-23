@@ -918,6 +918,35 @@ fn quitting_while_vb_cable_downloads_doesnt_open_its_setup() {
 }
 
 #[test]
+fn quitting_stops_a_vb_cable_download_at_once_and_leaves_nothing_of_it() {
+    /// Part of a pack, then a connection that hangs.
+    struct Hangs(bool);
+    impl std::io::Read for Hangs {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+            }
+            buf[..3].copy_from_slice(b"PK\x03");
+            Ok(3)
+        }
+    }
+    let temp = crate::vb_cable::tests::scratch("quit");
+    let backend = Arc::new(WindowsMic::fetching(temp.clone(), Arc::new(|_, _| Ok(Box::new(Hangs(false))))));
+    let mut p = MicrophonePlugin::new(backend.clone(), None);
+    p.jobs.as_ref().unwrap().run(Box::new(move || drop(backend.install())));
+    let started = std::time::Instant::now();
+    let half = || std::fs::read_dir(&temp).unwrap().flatten().next().and_then(|d| std::fs::metadata(d.path().join("VBCABLE_Driver_Pack.zip")).ok()).is_some_and(|f| f.len() > 0);
+    while !half() {
+        assert!(started.elapsed().as_secs() < 10, "the download never began");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let quit = std::time::Instant::now();
+    p.shutdown(&mut telescope_core::testing::FakeHost::new());
+    assert!(quit.elapsed().as_secs() < 3, "{:?}", quit.elapsed());
+    assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
+}
+
+#[test]
 fn a_failed_install_falls_back_to_the_link() {
     let calls: Shared<Vec<String>> = Default::default();
     let backend = windows_mic(Err("Couldn't download VB-Cable: offline".into()), "", &calls);

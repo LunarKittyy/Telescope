@@ -912,6 +912,12 @@ impl Plugin for UpdatesPlugin {
         self.last_check = cfg.get("last_check").and_then(Value::as_f64).unwrap_or(0.0);
         Ok(())
     }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.refresh(host);
+        Ok(())
+    }
 }
 
 #[cfg(test)]

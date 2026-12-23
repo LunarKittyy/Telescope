@@ -7,7 +7,6 @@
     <string name="black_screen_description">Oscura lo schermo senza interrompere lo streaming</string>
     <string name="black_screen_hint">Tocca due volte per riattivare</string>
     <string name="port_busy_title">Un\'altra app sta usando la porta di Telescope</string>
-    <string name="port_busy_text">Il computer non riesce a raggiungere questo telefono perché un\'altra app sta usando la porta di cui ha bisogno Telescope. Probabilmente è un\'altra versione di Telescope, come Telescope (dev). Chiudila, poi riapri questa app.</string>
     <string name="old_computer_title">L\'app del computer non è aggiornata</string>
     <string name="old_computer_text">Aggiorna Telescope su %1$s per continuare a usare questo telefono</string>
     <string name="old_computer_text_unnamed">Aggiorna Telescope sul computer per continuare a usare questo telefono</string>
@@ -54,7 +53,6 @@
     <string name="allow">Consenti</string>
     <string name="open_settings">Apri impostazioni</string>
     <string name="pairing_title">Accoppiamento</string>
-    <string name="pair_intro">Accoppia questo telefono a Telescope sul computer per consentirgli di usare la fotocamera.</string>
     <string name="pair_a_computer">Accoppia un computer</string>
     <string name="manage">Gestisci</string>
     <plurals name="computers_paired">
@@ -74,7 +72,6 @@
     <string name="remove_all_title">Vuoi rimuovere tutti i computer?</string>
     <string name="remove_all_message">Nessuno di essi potrà usare la fotocamera di questo telefono finché non li accoppi di nuovo.</string>
     <string name="scan_prompt">Inquadra con la fotocamera il codice di accoppiamento sul tuo computer</string>
-    <string name="scan_download_link">Questo codice scarica l\'app. Quello per accoppiare è sul computer, in Aggiungi sorgente, Android, App Telescope.</string>
     <string name="scan_not_pairing_code">Questo non è un codice di accoppiamento di Telescope.</string>
     <string name="scan_other_version">Questo codice appartiene a una versione diversa di Telescope. Aggiorna l\'app sul computer e questa app alla stessa versione, poi riprova.</string>
     <string name="default_computer_name">Computer</string>
