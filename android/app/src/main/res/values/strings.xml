@@ -167,6 +167,8 @@
     <string name="status_mic_only">Streaming the mic, camera off</string>
     <string name="status_too_hot">The phone is too hot. The stream is paused until it has cooled down.</string>
     <string name="status_camera_taken">Another app is using the camera. Streaming goes on when it\'s free.</string>
+    <string name="status_camera_access_off">Camera access is switched off on this phone. Switch it on and the picture returns.</string>
+    <string name="status_camera_failed">The phone\'s camera stopped working. Telescope keeps trying to open it again.</string>
     <string name="streaming_started_remotely">Streaming started from your computer</string>
 
     <!-- Settings screen, opened from the gear in the main screen's top bar -->
