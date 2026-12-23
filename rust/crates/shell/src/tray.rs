@@ -60,8 +60,9 @@ pub fn tooltip(streaming: bool, camera_on: bool, mic: (bool, bool)) -> String {
 }
 
 impl Window {
+    /// Whether the desktop shows the tray icon right now, which can change while Telescope runs.
     pub(crate) fn has_tray(&self) -> bool {
-        self.services.as_ref().is_some_and(|s| s.tray.is_some())
+        self.services.as_ref().and_then(|s| s.tray.as_ref()).is_some_and(|tray| tray.lock().unwrap().shown())
     }
 
     fn with_tray(&self, f: impl FnOnce(&mut dyn telescope_core::system::Tray)) {

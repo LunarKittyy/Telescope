@@ -2493,7 +2493,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.ui.window().on_close_requested(move || weak.upgrade().map_or(slint::CloseRequestResponse::HideWindow, |w| w.close_requested()));
     window.refresh_tray_menu();
     let tray_timer = slint::Timer::default();
-    if window.has_tray() && !window.watch_tray() {
+    if services.tray.is_some() && !window.watch_tray() {
         let weak = Rc::downgrade(&window);
         tray_timer.start(slint::TimerMode::Repeated, Duration::from_millis(200), move || {
             if let Some(w) = weak.upgrade() {
