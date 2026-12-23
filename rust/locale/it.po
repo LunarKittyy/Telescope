@@ -7801,7 +7801,7 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "Questo computer permette già a Telescope di usare il cavo USB senza adb, senza nulla da configurare."
 
 #, python-brace-format
-msgid "This computer can't keep up with the {picked} you picked. Telescope returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
 #, python-brace-format

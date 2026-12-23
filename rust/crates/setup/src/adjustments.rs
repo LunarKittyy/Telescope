@@ -348,7 +348,7 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
 
 /// The one time the person is told that the stream was made lighter.
 fn lighter_issue(sent: Sent, card_off: bool) -> Issue {
-    let mut text = tr("This computer can't keep up with the {picked} you picked. Telescope returns to it once there is room. Use what I picked switches to it now, even if the video stutters.")
+    let mut text = tr("This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters.")
         .field("picked", Sent::text(sent.picked, sent.picked_fps));
     let mut actions = vec![IssueAction { label: tr("Use what I picked"), does: IssueDoes::Plugin { id: A_PICKED.into() } }];
     if card_off {
