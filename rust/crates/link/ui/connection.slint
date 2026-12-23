@@ -1627,8 +1627,14 @@ export component SourcesTab inherits VerticalLayout {
                     property <string> kept: root.computer-name;
                     text: root.computer-name;
                     label: @tr("Name");
+                    // Shows what the computer is called, whatever was typed: a blank name isn't taken and spaces round one go
+                    property <string> called: root.computer-name;
+                    changed called => { if (!self.has-focus) { self.text = self.called; } }
                     changed has-focus => {
-                        if (!self.has-focus && self.text != root.computer-name) { root.rename-computer(self.text); }
+                        if (!self.has-focus && self.text != root.computer-name) {
+                            root.rename-computer(self.text);
+                            self.text = root.computer-name;
+                        }
                     }
                     edited(text) => {
                         if (text.character-count > 64) {
@@ -1637,7 +1643,7 @@ export component SourcesTab inherits VerticalLayout {
                         }
                         self.kept = self.text;
                     }
-                    accepted => { root.rename-computer(self.text); self.let-go(); }
+                    accepted => { self.let-go(); }
                 }
             }
         }
