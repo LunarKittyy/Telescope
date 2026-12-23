@@ -50,31 +50,43 @@ pub const MAX_HELD_BYTES: usize = 64 * 1024 * 1024;
 const RECEIVE_BUFFER: usize = 4 << 20;
 
 /// Phones UDP didn't get through from, and when.
-static UDP_FAILED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+pub(crate) struct Failed(Mutex<Option<HashMap<String, Instant>>>);
+
+/// The video's and the sound's are apart: a bad moment as one starts says nothing about the other, and a link too thin for the video still
+/// has room for the sound.
+static VIDEO_FAILED: Failed = Failed(Mutex::new(None));
+pub(crate) static SOUND_FAILED: Failed = Failed(Mutex::new(None));
 
 /// How long a phone UDP didn't get through from is left on TCP. A firewall stays, so the wait for a first datagram isn't paid on every
 /// reconnect, but a Wi-Fi hiccup or a roam in a stream's first seconds mustn't switch UDP off until the app restarts.
 const FAILED_FOR: Duration = Duration::from_secs(600);
 
+impl Failed {
+    pub(crate) fn has(&self, host: &str) -> bool {
+        self.has_at(host, Instant::now())
+    }
+
+    fn has_at(&self, host: &str, now: Instant) -> bool {
+        self.0.lock().unwrap().as_ref().and_then(|s| s.get(host)).is_some_and(|at| now.saturating_duration_since(*at) < FAILED_FOR)
+    }
+
+    pub(crate) fn mark(&self, host: &str) {
+        self.mark_at(host, Instant::now());
+    }
+
+    fn mark_at(&self, host: &str, at: Instant) {
+        self.0.lock().unwrap().get_or_insert_with(HashMap::new).insert(host.to_string(), at);
+    }
+}
+
+/// Whether this phone's video is left on TCP for now.
 pub fn udp_failed(host: &str) -> bool {
-    udp_failed_at(host, Instant::now())
-}
-
-fn udp_failed_at(host: &str, now: Instant) -> bool {
-    UDP_FAILED.lock().unwrap().as_ref().and_then(|s| s.get(host)).is_some_and(|at| now.saturating_duration_since(*at) < FAILED_FOR)
-}
-
-pub(crate) fn mark_failed(host: &str) {
-    mark_failed_at(host, Instant::now());
-}
-
-fn mark_failed_at(host: &str, at: Instant) {
-    UDP_FAILED.lock().unwrap().get_or_insert_with(HashMap::new).insert(host.to_string(), at);
+    VIDEO_FAILED.has(host)
 }
 
 #[cfg(test)]
 fn forget_failures() {
-    *UDP_FAILED.lock().unwrap() = None;
+    *VIDEO_FAILED.0.lock().unwrap() = None;
 }
 
 /// The frame header as the phone packs it.
@@ -685,9 +697,9 @@ impl VideoFeed for UdpFeed {
             let limit = if udp.received > 0 { self.first_decode_s } else { FIRST_FRAME_S };
             if !udp.decoded_any.load(Ordering::SeqCst) && now - udp.opened_at > limit {
                 // Likely a firewall: don't wait for it again
-                mark_failed(&udp.phone.ip().to_string());
+                VIDEO_FAILED.mark(&udp.phone.ip().to_string());
                 if let Some(host) = Url::hostname(&self.url) {
-                    mark_failed(&host);
+                    VIDEO_FAILED.mark(&host);
                 }
                 self.fall_back().map_err(FeedEnd::Error)?;
                 return self.read();
@@ -1147,10 +1159,11 @@ mod tests {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
         let at = Instant::now();
-        mark_failed_at("10.1.2.3", at);
-        assert!(udp_failed_at("10.1.2.3", at + Duration::from_secs(60)), "a firewall isn't waited on again at every reconnect");
-        assert!(!udp_failed_at("10.1.2.3", at + FAILED_FOR + Duration::from_secs(1)), "a hiccup at the start isn't held against it for the whole run");
-        assert!(!udp_failed_at("10.9.9.9", at), "another phone is unaffected");
+        VIDEO_FAILED.mark_at("10.1.2.3", at);
+        assert!(VIDEO_FAILED.has_at("10.1.2.3", at + Duration::from_secs(60)), "a firewall isn't waited on again at every reconnect");
+        assert!(!VIDEO_FAILED.has_at("10.1.2.3", at + FAILED_FOR + Duration::from_secs(1)), "a hiccup at the start isn't held against it for the whole run");
+        assert!(!VIDEO_FAILED.has_at("10.9.9.9", at), "another phone is unaffected");
+        assert!(!SOUND_FAILED.has_at("10.1.2.3", at), "a link too thin for the video still has room for the sound");
         forget_failures();
     }
 
@@ -1297,10 +1310,10 @@ mod tests {
         forget_failures();
         let phone = fake_phone(vec![], Behaviour { silent: true, ..Default::default() });
         let open = || UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        mark_failed("127.0.0.1");
+        VIDEO_FAILED.mark("127.0.0.1");
         assert!(open().fell_back, "a recent failure goes straight to TCP");
         let Some(long_ago) = Instant::now().checked_sub(FAILED_FOR + Duration::from_secs(1)) else { return };
-        mark_failed_at("127.0.0.1", long_ago);
+        VIDEO_FAILED.mark_at("127.0.0.1", long_ago);
         assert!(!open().fell_back, "an old one is forgotten and UDP is tried again");
         forget_failures();
     }

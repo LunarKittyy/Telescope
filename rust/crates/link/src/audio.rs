@@ -4,7 +4,7 @@
 
 use crate::feeds::StopHandle;
 use crate::https::{Aborter, PhoneAuth, Request, Response, Url};
-use crate::udp::{mark_failed, open_session, udp_failed, wait_readable, Session, HELLO, HELLO_S, NACK};
+use crate::udp::{open_session, wait_readable, Session, HELLO, HELLO_S, NACK, SOUND_FAILED};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::time::{Duration, Instant};
@@ -190,7 +190,7 @@ impl AudioFeed for AudioStream {
                 return Err(FeedEnd::Closed);
             }
             log::info!("The phone's microphone doesn't get here over UDP; using the connection");
-            mark_failed(&Url::hostname(&self.url).unwrap_or_default());
+            SOUND_FAILED.mark(&Url::hostname(&self.url).unwrap_or_default());
             self.way = Way::Connection(AudioStream::connection(&self.url, &self.auth, &self.stop).map_err(FeedEnd::Error)?);
         }
         let Way::Connection(resp) = &mut self.way else { return Err(FeedEnd::Closed) };
@@ -214,7 +214,7 @@ pub fn open_audio(url: &str, auth: &PhoneAuth) -> Result<AudioStream, String> {
     let host = Url::hostname(url).unwrap_or_default();
     // Over USB the phone is a port on this computer: UDP can't get there and there's nothing to lose on the way
     let here = host == "localhost" || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
-    let udp = (!here && !udp_failed(&host)).then(|| Udp::open(url, auth, &stop));
+    let udp = (!here && !SOUND_FAILED.has(&host)).then(|| Udp::open(url, auth, &stop));
     let way = match udp {
         Some(Ok(udp)) => Way::Udp(Box::new(udp)),
         // A phone that won't give its microphone says why over the connection
@@ -253,7 +253,7 @@ pub fn phone_mic_reason(code: Option<&str>, english: &str) -> String {
 mod tests {
     use super::*;
     use crate::https::testing::*;
-    use crate::udp::{Seal, TO_DESKTOP, TO_PHONE};
+    use crate::udp::{udp_failed, Seal, TO_DESKTOP, TO_PHONE};
     use base64::Engine;
     use std::io::Write;
     use std::sync::{Arc, Mutex};
@@ -412,7 +412,7 @@ mod tests {
         let (url, _told) = udp_phone(true);
         let mut feed = over_udp(&url);
         assert_eq!(numbers(&[feed.read().unwrap(), feed.read().unwrap()]), [1, 2]);
-        assert!(udp_failed("127.0.0.1"), "the next one goes over the connection at once");
+        assert!(SOUND_FAILED.has("127.0.0.1") && !udp_failed("127.0.0.1"), "the video still goes over UDP");
     }
 
     #[test]
