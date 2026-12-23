@@ -482,6 +482,8 @@ struct Shared {
     wanted: Mutex<Vec<std::sync::mpsc::Sender<Frame>>>,
     /// The frame steps, and the newest packet number that made it out (one frame at a time, never an older one).
     publish: Mutex<(Box<dyn FramePipeline>, u64)>,
+    /// Hand-overs from the window waiting for `publish`: they go before the next frame.
+    window_waits: AtomicU64,
     next_steps: Mutex<Option<(Vec<StagedStep>, u64, u64)>>,
     /// The hiding (FrameSlot::hiding_epoch) the steps in the pipeline were handed over after: a frame that goes through them owes any later one.
     hides_up_to: AtomicU64,
@@ -687,7 +689,7 @@ impl StreamWorker {
             fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
-            photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
+            photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), window_waits: AtomicU64::new(0), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
@@ -1076,6 +1078,10 @@ impl Shared {
     /// Resize and run the plugin steps on frame, then make it the frame the camera sends. One frame at a time, and
     /// never one older than what's already out. Whether it went out: a frame that breaks on the way is dropped.
     fn publish(&self, seq: u64, frame: Frame) -> bool {
+        // Steps too slow for the stream would take the lock again and again while the window stands still for it
+        while self.window_waits.load(Ordering::SeqCst) > 0 && !self.stopped() {
+            std::thread::sleep(Duration::from_micros(100));
+        }
         let mut publish = self.publish.lock().unwrap();
         if seq <= publish.1 {
             self.stats.dropped(DropReason::Late, 1);
@@ -1180,7 +1186,10 @@ impl Shared {
         if install && self.next_steps.lock().unwrap().is_some() {
             self.handed.fetch_add(1, Ordering::SeqCst);
         }
-        let mut publish = self.publish.lock().unwrap();
+        self.window_waits.fetch_add(1, Ordering::SeqCst);
+        let publish = self.publish.lock();
+        self.window_waits.fetch_sub(1, Ordering::SeqCst);
+        let mut publish = publish.unwrap();
         if !install {
             self.hides_up_to.fetch_max(asked, Ordering::SeqCst);
         }
@@ -6883,6 +6892,53 @@ mod tests {
         fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
             Ok(Box::new(SlowSteps))
         }
+    }
+
+    /// Steps too slow for the pictures that come in, as on a computer with no graphics card.
+    struct OverloadedSteps;
+
+    impl FramePipeline for OverloadedSteps {
+        fn set_steps(&mut self, _steps: Vec<StagedStep>) {}
+        fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
+            std::thread::sleep(Duration::from_millis(40));
+            frame
+        }
+        fn is_empty(&self) -> bool {
+            false
+        }
+    }
+
+    struct OverloadedMedia;
+
+    impl Media for OverloadedMedia {
+        fn decoder(&self, codec: Codec, options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
+            FakeMedia.decoder(codec, options)
+        }
+        fn scaler(&self) -> Box<dyn Scaler> {
+            FakeMedia.scaler()
+        }
+        fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
+            Ok(Box::new(OverloadedSteps))
+        }
+    }
+
+    #[test]
+    fn a_setting_changed_while_the_steps_cant_keep_up_waits_for_a_frame_not_the_stream() {
+        let steps: Vec<Step> = (0..400u32).flat_map(|i| [Step::Frame(10 + (i % 200) as u8), Step::Pause(Duration::from_millis(5))]).collect();
+        let (opener, _opens) = scripted(vec![Some(steps)]);
+        let events: Events = Arc::new(|_| {});
+        let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "overloaded-test".into(), url: "https://127.0.0.1:40007/v1/video".into(), ..setup(opener) }, Arc::new(OverloadedMedia), Arc::new(FakeOutputs(Arc::default())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
+        wait_for(|| w.shared.stats.totals().received >= 20);
+        let waits: Vec<u128> = (0..12).map(|_| {
+            let asked = Instant::now();
+            w.set_steps(Vec::new());
+            let waited = asked.elapsed().as_millis();
+            std::thread::sleep(Duration::from_millis(3));
+            waited
+        }).collect();
+        w.stop();
+        // A frame takes 40 ms and the pictures come in for 2 s
+        assert!(waits.iter().all(|w| *w < 1000), "the window stood still for {waits:?} ms");
     }
 
     #[test]
