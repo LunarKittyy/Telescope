@@ -34,10 +34,10 @@ component StatLine inherits Rectangle {
         alignment: start;
         HorizontalLayout {
             spacing: Theme.u(4);
-            min-height: Theme.u(14);
-            Text {
-                horizontal-stretch: 1;
-                min-width: 1px;
+            // Said outright from texts whose widths are known: a wrapped name or value is measured as one line otherwise, and its row runs into the next one
+            height: max(Theme.u(14), max(name.preferred-height, value.preferred-height) + Theme.u(4));
+            name := Text {
+                width: root.width - Theme.u(30 + 60 + 14 + 3 * 4);
                 text: line.label;
                 font-family: Theme.font;
                 font-size: Theme.body;
@@ -63,7 +63,7 @@ component StatLine inherits Rectangle {
                     stroke-width: Theme.stroke;
                 }
             }
-            Text {
+            value := Text {
                 width: Theme.u(60);
                 text: line.value;
                 font-family: Theme.font;
@@ -93,14 +93,15 @@ component StatLine inherits Rectangle {
         // The note ends where the value does, not under the star
         if line.note != "": HorizontalLayout {
             padding-right: Theme.u(18);
-            Text {
+            height: max(Theme.u(8), note.preferred-height);
+            note := Text {
+                width: root.width - Theme.u(18);
                 text: line.note;
                 font-family: Theme.font;
                 font-size: Theme.small;
                 color: Theme.faint;
                 horizontal-alignment: right;
                 vertical-alignment: center;
-                min-height: Theme.u(8);
                 wrap: word-wrap;
                 accessible-role: none;
             }
