@@ -10,7 +10,7 @@
 use telescope_core::i18n::Fields;
 use crate::composite::{clean_layout, clean_layouts, clean_name, layout_dict, same_arrangement, Layout, Tile, MAX_LAYOUTS, STALE_S};
 use crate::compositor::{make_background, Compositor, Frames};
-use crate::shared::{no_pictures, PictureReader};
+use crate::shared::{main_stream, no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -20,8 +20,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions::{self, Choice};
 use telescope_core::event::Event;
-use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, StreamFrame, Touch};
-use telescope_core::host::{FrameStore, Host};
+use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
+use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::PipelineFrame;
 use telescope_core::output::Outputs;
@@ -101,20 +101,6 @@ pub(crate) struct Shared {
     fed_at: AtomicU64,
     wake: Condvar,
     store: Mutex<Arc<dyn FrameStore>>,
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
 }
 
 impl Shared {
@@ -531,12 +517,7 @@ impl CompositePlugin {
 
     fn follow_camera(&mut self, host: &mut dyn Host) {
         self.canvas = host.canvas_size();
-        let on_camera = host.stream_on_camera(0);
-        let target = on_camera.as_ref().map(|c| c.0.clone());
-        let size = on_camera.as_ref().and_then(|c| match (c.1, c.2) {
-            (Some(w), Some(h)) if w > 0 && h > 0 => Some((w, h)),
-            _ => None,
-        });
+        let (target, size) = main_stream(host);
         if target != self.target {
             self.target = target.clone();
             let mut hub = self.shared.hub();

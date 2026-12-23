@@ -3,7 +3,7 @@
 //! with the phone. What the card knows about the phone's lenses comes from the view_status events and the phone's state.
 
 use telescope_core::i18n::Fields;
-use crate::shared::{number_in, Paired};
+use crate::shared::{number_in, with_props, Paired};
 use serde_json::{json, Map, Value};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::event::Event;
@@ -11,6 +11,7 @@ use telescope_core::host::{Host, ViewChange};
 use telescope_core::i18n::{n_, number, percent, tr, tr_ctx};
 use telescope_core::lens::{lens_name, lens_label};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, StreamsBehind};
+use telescope_core::py;
 use telescope_core::settings::SettingSpec;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -44,7 +45,7 @@ const LENS_TIP: &str = n_("Straighten the curved lines of a wide lens (right) or
 
 /// A hand-edited or damaged config value becomes the default instead of breaking every frame.
 fn number_of(value: Option<&Value>, default: f64, lo: f64, hi: f64) -> f64 {
-    match value.and_then(crate::shared::py_float) {
+    match value.and_then(py::float) {
         Some(v) if v.is_finite() => v.clamp(lo, hi),
         _ => default,
     }
@@ -928,10 +929,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = TransformsPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(TransformsPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "TransformsCard".into(), props }, region: "left".into() })
     }
 
@@ -1212,16 +1210,8 @@ impl Plugin for TransformsPlugin {
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
-        let truthy = |k: &str| match cfg.get(k) {
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-            Some(Value::String(s)) => !s.is_empty(),
-            Some(Value::Array(a)) => !a.is_empty(),
-            Some(Value::Object(o)) => !o.is_empty(),
-            _ => false,
-        };
-        self.flip_h = truthy("flip_h");
-        self.flip_v = truthy("flip_v");
+        self.flip_h = py::truthy(cfg.get("flip_h"));
+        self.flip_v = py::truthy(cfg.get("flip_v"));
         if let Some(rot) = cfg.get("rotation").and_then(Value::as_str).filter(|r| !r.is_empty()) {
             // a name that isn't one of the choices leaves the rotation as it is
             if let Some(r) = view::rotation_named(rot) {

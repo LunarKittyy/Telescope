@@ -2,7 +2,7 @@
 //! temperature and the camera's rate are always in the state; the encoder's times, the send queue and Android's thermal status come in
 //! `stats`, which a phone only fills while this card asks for it (the `stats` control).
 
-use crate::py;
+use telescope_core::py;
 use crate::stats::Row;
 use serde_json::Value;
 use telescope_core::i18n::{number, tr, tr_ctx, Fields};

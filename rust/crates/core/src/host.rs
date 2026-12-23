@@ -242,6 +242,21 @@ pub trait FrameStore: Send + Sync {
     }
 }
 
+/// No streams at all.
+pub struct NoFrames;
+
+impl FrameStore for NoFrames {
+    fn stream_frames(&self) -> Vec<StreamFrame> {
+        Vec::new()
+    }
+    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
+        None
+    }
+    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
+        false
+    }
+}
+
 /// Changes a stream's H.264 access units before they're decoded (HostPackets); one per stream, on its thread.
 pub trait PacketStep: Send {
     /// The units to decode in place of this one ([] drops it).

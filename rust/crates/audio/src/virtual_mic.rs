@@ -1,7 +1,7 @@
 //! The virtual microphone other apps record from.
 //!
-//! Linux: a PulseAudio / PipeWire pipe source named "Telescope Microphone", fed through a FIFO. It's an input only, so
-//! it never shows up as a speaker. Needs only pactl, and it's gone after a reboot (or when the mic is switched off).
+//! Linux: a source named "Telescope Microphone", right in PipeWire where that plays the sound (telescope_core::audio::MicDevices), else a
+//! PulseAudio pipe source fed through a FIFO. It's an input only, so it never shows up as a speaker, and it's gone when the mic is switched off.
 //! Windows: VB-Audio Virtual Cable, installed separately (vb_cable.rs); Telescope plays into "CABLE Input" and apps
 //! record from "CABLE Output".
 
@@ -184,6 +184,12 @@ pub fn modules_loaded(ids: &[u32], run: Run) -> bool {
 
 fn strings(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|s| s.to_string()).collect()
+}
+
+/// Whether PipeWire is what answers as this computer's sound server.
+pub fn on_pipewire(run: Run) -> bool {
+    let (ok, out) = run(&strings(&["pactl", "info"]));
+    ok && out.contains("PipeWire")
 }
 
 /// Unloads a source a crashed run left behind. Quiet when there is no sound server or no pactl.

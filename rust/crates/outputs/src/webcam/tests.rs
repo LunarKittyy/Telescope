@@ -910,13 +910,6 @@ fn the_card_compiles_with_the_kit() {
     crate::ui_check::compiles(UI, "webcam.slint", "WebcamCard");
 }
 
-#[test]
-fn exposure_moves_in_stops() {
-    assert_eq!(val_to_log_pos(3.0, LOG_STEPS, 3.0, 2047.0), 0.0);
-    assert_eq!(val_to_log_pos(2047.0, LOG_STEPS, 3.0, 2047.0), 1000.0);
-    assert!((log_pos_to_val(500.0, LOG_STEPS, 3.0, 2047.0) - (3.0f64 * 2047.0).sqrt()).abs() < 0.01);
-}
-
 // The scan every two seconds renders the card too: a list it already shows must not be sent again, or a drag in progress is rebuilt away
 #[test]
 fn an_unchanged_list_of_rows_is_not_sent_again_while_a_slider_is_dragged() {

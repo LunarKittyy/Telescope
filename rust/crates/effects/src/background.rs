@@ -4,7 +4,7 @@ use crate::compositor::cover;
 use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
-use crate::shared::{no_pictures, thumb_of, Paired, PictureReader, Wanted};
+use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -17,7 +17,6 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
-use telescope_core::person_net;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
@@ -603,7 +602,8 @@ impl Step {
             Backdrop::Blur => {
                 let (sw, sh) = ((w / BLUR_SMALL).max(1), (h / BLUR_SMALL).max(1));
                 finder.small_rgb(frame, sw, sh).map(|small| {
-                    let person = Gray { w: person_net::WIDTH, h: person_net::HEIGHT, data: finder.person() }.shrink(sw, sh);
+                    let (person, (pw, ph)) = finder.person();
+                    let person = Gray { w: pw, h: ph, data: person }.shrink(sw, sh);
                     let blurred = blurred_small(&Rgb { w: sw, h: sh, data: small }, self.settings.blur, Some(&person));
                     let planes = rgb_planes(&blurred.data);
                     finder.lay_behind(frame, &[(0, (w, h)), (1, half), (2, half)].map(|(i, size)| Behind::Small(Enlarged::new(&planes[i], (sw, sh), size))));
@@ -995,10 +995,7 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = BackgroundPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(BackgroundPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "BackgroundCard".into(), props }, region: "right".into() })
     }
 

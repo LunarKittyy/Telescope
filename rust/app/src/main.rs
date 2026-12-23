@@ -63,6 +63,12 @@ fn pick_graphics_card() {
     telescope_core::gpu_pick::set_dx12_first(telescope_core::gpu_pick::dx12_first_for(video["graphics_mode"].as_str().unwrap_or_default()));
 }
 
+/// The same without a window: cards the start guard skipped stay skipped, and nothing is marked.
+fn pick_unmarked_card() {
+    pick_graphics_card();
+    telescope_core::gpu_marker::load_skipped(&telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default());
+}
+
 /// The language picked in Settings > General ("" for the system's), read before any window exists.
 fn chosen_language() -> String {
     let cfg = telescope_core::config::ConfigFile::default().load();
@@ -152,6 +158,15 @@ impl Machine {
     /// Quiet system and plugin settings, as the Python window left them.
     fn quiet() -> Machine {
         Machine { outputs: Arc::new(cli::NoCameras), web: Arc::new(cli::NoServers), quiet: true }
+    }
+
+    /// What adds microphones to PipeWire; without it the Microphone card uses the slower pipe source.
+    fn microphones(&self) -> Option<Arc<dyn telescope_core::audio::MicDevices>> {
+        #[cfg(target_os = "linux")]
+        if !self.quiet {
+            return Some(Arc::new(telescope_outputs::pipewire::Microphones));
+        }
+        None
     }
 
     fn webcam(&self) -> telescope_outputs::webcam::WebcamPlugin {
@@ -246,7 +261,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let cables = telescope_streams::Cables::default();
             let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink).with_cables(cables.clone());
             let scrcpy = machine.scrcpy();
-            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
+            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone(), machine.microphones()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
             let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
             microphone = microphone.with_source_audio(streams.mics());
@@ -784,13 +799,14 @@ fn main() {
         #[cfg(target_os = "linux")]
         Some("camera-check") => camera_check::run(&words[1..], args.device.clone(), args.seconds, &services(Machine::real(args.device.clone()), remote, false)),
         Some("pair") => cli::pair(&args, &services(Machine::real(None), remote, false)),
-        Some("stream") => cli::stream(&args, &services(Machine::real(args.device.clone()), remote, false)),
+        Some("stream") => {
+            pick_unmarked_card();
+            cli::stream(&args, &services(Machine::real(args.device.clone()), remote, false))
+        }
         Some("control") => cli::control(&args, &services(Machine::real(None), remote, false), words.get(1).map(String::as_str).unwrap_or("{}")),
         Some("snapshot") => {
             let out = words.get(1).cloned().unwrap_or_else(|| "snapshot.ppm".into());
-            pick_graphics_card();
-            // Cards the start guard skipped stay skipped here too, and nothing is marked
-            telescope_core::gpu_marker::load_skipped(&telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default());
+            pick_unmarked_card();
             telescope_shell::run(services(Machine::real(args.device.clone()), remote, false), args.window(Some(out), false, None))
         }
         Some(other) => Err(format!("Unknown command {other}")),

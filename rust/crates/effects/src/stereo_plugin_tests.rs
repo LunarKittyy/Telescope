@@ -5,7 +5,7 @@ use crate::stereo::HISTORY_FRAMES;
 use crate::stereo_headset::Message;
 use std::collections::BTreeMap;
 use telescope_core::clock::ClockSync;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{PixelFormat, StreamFrame};
 use telescope_core::testing::{scratch_dir, FakeHost, FakeWeb};
 
 const MS: u64 = 1_000_000;
