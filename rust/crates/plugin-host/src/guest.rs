@@ -830,7 +830,7 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
 
     fn card(&mut self) -> Option<CardSpec> {
         if let Some(c) = &self.controls {
-            return Some(c.card());
+            return c.card();
         }
         let v = self.hook(None, "card", vec![])?;
         let ui = self.ui_or_log("card", &v)?;

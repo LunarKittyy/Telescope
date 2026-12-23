@@ -142,9 +142,9 @@ fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both
     assert_eq!((p.get_config()["power"].clone(), p.get_config()["effects"].clone()), (json!(false), json!(true)));
     assert!(host.calls.contains(&"set_effects_follow_power false".to_string()) && host.calls.contains(&"schedule_save".to_string()));
     // Settings moves it back
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "power-toggled".into(), args: vec![json!(true)] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "control".into(), args: vec![json!("power"), json!(1)] });
     assert_eq!(p.get_config()["power"], true);
-    assert!(host.calls.last().is_some_and(|c| c.starts_with("set_ui_props adjustments")));
+    assert!(host.calls.iter().rev().find(|c| c.starts_with("set_ui_props adjustments")).is_some_and(|c| c.contains("\"power\":true")));
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn the_switches_are_applied_at_the_start_and_reset_puts_them_back_on() {
         assert!(host.calls.contains(&call.to_string()), "{call}: {:?}", host.calls);
     }
     assert_eq!(host.events, [Event::FixedBitrateRequested { on: true }, Event::StreamSizeHeld { on: true }]);
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "reset-clicked".into(), args: vec![] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "reset-clicked".into(), args: vec![] });
     assert_eq!(p.get_config(), json!({"effects": true, "heads": true, "balance": true, "dynamic": true, "power": true, "stream_size": true}));
     assert!(host.calls.contains(&"set_effects_follow_power true".to_string()));
     assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads true"));
@@ -464,16 +464,6 @@ fn the_banner_asks_to_hear_about_its_dismissal() {
 }
 
 #[test]
-fn every_switch_in_settings_is_one_the_plugin_has() {
-    let ui = include_str!("../ui/adjustments.slint");
-    assert_eq!(ui.matches("SwitchRow {").count(), 6);
-    for switch in ["effects", "heads", "balance", "dynamic", "power", "stream-size"] {
-        assert!(ui.contains(&format!("root.{switch}-toggled(on)")), "{switch}");
-    }
-    assert!(!ui.contains("enabled: false"));
-}
-
-#[test]
 fn following_faces_is_its_own_item_for_the_same_reason_as_the_lighter_effects() {
     let saving = Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() };
     let list = items(&saving);
@@ -508,7 +498,7 @@ fn following_faces_can_be_kept_off_for_this_run_or_switched_off() {
     assert!(host.calls.contains(&"allow_heads true".to_string()));
     // The switch in Settings
     let (mut p, mut host) = plugin();
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "heads-toggled".into(), args: vec![json!(false)] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "control".into(), args: vec![json!("heads"), json!(0)] });
     assert_eq!(p.get_config()["heads"], false);
     assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads false"));
 }
