@@ -241,7 +241,9 @@ impl HostStreams for Ctx<'_> {
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         let st = &self.state.streams;
         let id = source_id.unwrap_or("");
-        let takes = st.ids.iter().any(|s| s == id) || (st.ids.len() > 1 && !st.waking && !st.preparing);
+        // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
+        let shown = if st.waking { &st.waking_id } else { &st.source_id };
+        let takes = st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }
@@ -285,8 +287,12 @@ impl HostStreams for Ctx<'_> {
     fn phone_control(&mut self, source_id: Option<&str>, body: &Value) {
         self.state.effects.push(Effect::PhoneControl { source_id: source_id.map(String::from), body: body.clone() });
     }
-    fn phone_state(&self, _source_id: Option<&str>) -> Option<Value> {
-        self.state.streams.phone_state.clone()
+    fn phone_state(&self, source_id: Option<&str>) -> Option<Value> {
+        let st = &self.state.streams;
+        match source_id.filter(|id| Some(*id) != st.source_id.as_deref()) {
+            Some(id) => st.behind_states.get(id).cloned(),
+            None => st.phone_state.clone(),
+        }
     }
     fn request_phone_state(&mut self, source_id: Option<&str>) {
         self.state.effects.push(Effect::RequestPhoneState { source_id: source_id.map(String::from) });

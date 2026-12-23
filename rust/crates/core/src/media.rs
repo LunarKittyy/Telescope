@@ -662,6 +662,10 @@ pub trait FrameSlot: Send + Sync {
     }
     /// Something began hiding and the picture out is from before it: whoever asks for the stream's pictures gets a dark one until the next is published, or until this is taken back.
     fn withhold(&self, _on: bool) {}
+    /// Something began hiding a moment ago and the hidden picture isn't out yet: a layout with this stream waits for it (FrameStore::wait_for_hidden).
+    fn hidden_soon(&self) -> bool {
+        false
+    }
     /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
     fn began_hiding(&self) {}
     /// FrameStore::hidings as this slot sees it.
@@ -698,6 +702,18 @@ pub trait FrameSlot: Send + Sync {
     /// every stream (FrameStore::pipeline_epoch), so one that went out before a Blur came on is never handed to a plugin that puts stream
     /// frames together afterwards, and frames published from now on are told from the ones before.
     fn forget_history(&self) {}
+    /// Pictures whose steps began under an epoch before `epoch` owe a hiding that has begun since (StreamFrames::hiding_began).
+    fn hide_from(&self, _epoch: u64) {}
+    /// Whether the picture made under `entered`, None for the newest, is one of those.
+    fn owes_hiding(&self, _entered: Option<u64>) -> bool {
+        false
+    }
+    /// The epoch last given to hide_from, 0 before any.
+    fn hiding_epoch(&self) -> u64 {
+        0
+    }
+    /// The steps found nothing to hide on the newest picture in a run that began under `entered`, so it owes nothing that began before.
+    fn hiding_done(&self, _entered: u64) {}
 }
 
 /// The FrameStore plugins read, plus what the window tells it (Frames.set_streams).
@@ -709,6 +725,8 @@ pub trait StreamFrames: FrameStore {
     /// How many of each stream's newest frames are kept for FrameStore::stream_frame_near; 0, the default, keeps none (the stream's newest
     /// frame is the only one held). Takes effect from the next frame each stream publishes.
     fn set_history(&self, _frames: usize) {}
+    /// A plugin began hiding something on source_id's stream, None for every stream: pictures from before this owe it (FrameStore::owes_hiding).
+    fn hiding_began(&self, _source_id: Option<&str>) {}
 }
 
 /// What Setup's saved settings say about decoding on the graphics card: Some for a choice made there, None for one never made. Older

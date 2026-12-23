@@ -264,6 +264,16 @@ impl Rig {
         Instant::now()
     }
 
+    /// Hiding is asked for on stream i, whose own turn to hide its picture comes `later`; when it was asked for.
+    fn hide_later(&mut self, i: usize, later: Duration) -> Instant {
+        self.cues[i].store(true, Ordering::SeqCst);
+        self.store.hiding_began(Some(["a", "b"][i]));
+        let asked = Instant::now();
+        std::thread::sleep(later);
+        self.workers[i].hide_behind();
+        asked
+    }
+
     fn show(&mut self, i: usize, waiting: bool) {
         self.cues[i].store(false, Ordering::SeqCst);
         if waiting {
@@ -337,6 +347,43 @@ fn hiding_another_stream_shows_in_every_layout_after_it() {
 #[test]
 fn hiding_another_stream_whose_picture_waits_on_the_card_shows_in_every_layout_after_it() {
     nothing_gets_out(1, true);
+}
+
+/// The window hides the streams one after another: from the moment hiding is asked for, no camera is sent stream i's clear picture while that one waits its turn.
+fn nothing_gets_out_before_its_turn(i: usize) {
+    let Some(mut rig) = Rig::new(false) else { return };
+    for (glides, stalled) in [(false, None), (true, None), (false, Some(0)), (false, Some(1))] {
+        for round in 0..ROUNDS {
+            if glides {
+                rig.plugin.switch_layout(&mut rig.host, if round % 2 == 0 { inset() } else { beside() });
+                std::thread::sleep(Duration::from_millis(40 + round * 17 % 200));
+            }
+            if let Some(s) = stalled {
+                rig.stalls[s].store(true, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            std::thread::sleep(Duration::from_millis(round * 7 % 33));
+            let then = rig.hide_later(i, Duration::from_millis(60));
+            std::thread::sleep(Duration::from_millis(120));
+            for camera in [0, i] {
+                let (n, last) = rig.cameras[camera].clear_after(i, then);
+                assert_eq!(n, 0, "camera {camera}, stream {i}, gliding {glides}, stalled {stalled:?}, round {round}: clear pictures up to {last:?} after hiding was asked for");
+                assert!(rig.cameras[camera].went_dark_after(then).is_none(), "camera {camera}, stream {i}, gliding {glides}, stalled {stalled:?}, round {round}: it flashed dark");
+            }
+            rig.stalls.iter().for_each(|s| s.store(false, Ordering::SeqCst));
+            rig.show(i, false);
+        }
+    }
+}
+
+#[test]
+fn the_main_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide() {
+    nothing_gets_out_before_its_turn(0);
+}
+
+#[test]
+fn another_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide() {
+    nothing_gets_out_before_its_turn(1);
 }
 
 /// An app opens a camera nobody read right after hiding came on: what the camera holds is hidden or dark by then, and stays so.

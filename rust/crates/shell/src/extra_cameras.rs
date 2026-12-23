@@ -135,11 +135,18 @@ impl Window {
         *self.streams.slots.question.borrow_mut() = Some(ui);
     }
 
+    /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
+    fn slots_refused(&self) {
+        for id in self.streams.slots.finish() {
+            self.streams.flow.borrow_mut().forget_before(&id);
+        }
+    }
+
     fn slots_answered(self: &Rc<Self>, yes: bool) {
         let Some(question) = self.streams.slots.question.borrow_mut().take() else { return };
         let _ = question.hide();
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()).filter(|_| yes) else {
-            return self.streams.slots.cancel();
+            return self.slots_refused();
         };
         self.set_status(&tr("Setting up more virtual cameras…"), "dim");
         std::thread::spawn(move || {
@@ -154,16 +161,17 @@ impl Window {
     }
 
     fn on_slots_ready(self: &Rc<Self>, result: SetupResult) {
-        let waiting = self.streams.slots.finish();
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         if let Some(focus) = focus {
             self.show_status(&focus);
         }
         if result.ok {
+            let waiting = self.streams.slots.finish();
             self.state.borrow_mut().banners.clear(Some("vcam"), None);
             self.with_flow(move |flow, host| flow.slots_ready(host, waiting));
             return;
         }
+        self.slots_refused();
         if result.message != SETUP_CANCELLED {
             let command = result.command.unwrap_or_default();
             let actions = (!command.is_empty()).then(|| IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: crate::host::copy_url(&command) } });

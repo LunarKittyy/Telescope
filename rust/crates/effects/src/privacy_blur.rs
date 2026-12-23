@@ -1,6 +1,5 @@
 //! The Privacy blur plugin: when more than one person is in the picture, blurs all of it or puts the wait screen up instead. Kept as small as it can be, so anything it gets wrong is the people detection's doing.
 
-use crate::cpu::Rgb;
 use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -11,8 +10,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr};
-use telescope_core::image::{planes_up_to_420, rgb_planes, small_rgb, spare_bytes, with_spares};
-use telescope_core::frame::PixelFormat;
+use telescope_core::image::with_spares;
 use telescope_core::people;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::pose::Person;
@@ -30,8 +28,6 @@ pub const MODES: [(&str, &str); 2] = [("blur", n_("Blur the whole picture")), ("
 const GONE: [&str; 2] = ["Blur the others", "Blur all but me"];
 /// Blurring stops once there's been one person (or nobody) in every update for this long, in seconds. People are counted raw, so a second person the model loses for a moment shouldn't end it, and four seconds still feels quick once they've gone.
 pub const OFF_S: f64 = 4.0;
-/// The blur is worked out at a sixteenth of the size.
-const SMALL: usize = 16;
 
 /// When to blur, from how many people the latest update found: on at the first update that says two or more, off once it has said one or none for OFF_S.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -65,26 +61,6 @@ pub fn found_in(people: &[Value]) -> u32 {
     people.iter().filter_map(Person::from_value).filter(|p| people::box_of(p).is_some()).count() as u32
 }
 
-/// frame blurred past recognising anyone, at a sixteenth of the size and scaled back up.
-pub fn blurred(frame: &Rgb) -> Rgb {
-    frame.shrink((frame.w / SMALL).max(1), (frame.h / SMALL).max(1)).blur(2.0).linear_exact(frame.w, frame.h)
-}
-
-/// `blurred` for a frame in I420, done on its planes: the frame is shrunk and blurred small as a picture and its planes scaled back up into the new frame, so no RGB picture is made at the frame's size. False for a frame in another format, which the caller blurs as RGB.
-fn blur_planes(frame: &mut Frame) -> bool {
-    let (w, h) = (frame.width as usize, frame.height as usize);
-    if frame.format != PixelFormat::I420 || w < 2 || h < 2 || frame.i420_planes().is_none() {
-        return false;
-    }
-    let (sw, sh) = ((w / SMALL).max(1), (h / SMALL).max(1));
-    let Some(small) = small_rgb(frame, sw, sh, false) else { return false };
-    let small = Rgb { w: sw, h: sh, data: small }.blur(2.0);
-    let mut out = spare_bytes(frame.data.len());
-    planes_up_to_420(&rgb_planes(&small.data), (sw, sh), &mut out, (w, h));
-    frame.replace_data(out);
-    true
-}
-
 /// The step every stream gets: what it was handed out with stays when the panels move away, and a stream left behind blurs whenever the shown one does.
 struct Step {
     active: bool,
@@ -109,14 +85,7 @@ impl CpuStep for Step {
             return;
         }
         let mut spares = std::mem::take(&mut self.spares);
-        with_spares(&mut spares, || {
-            if blur_planes(frame) {
-                return;
-            }
-            if let Some(rgb) = Rgb::from_frame(frame) {
-                blurred(&rgb).write_to(frame);
-            }
-        });
+        with_spares(&mut spares, || crate::whole_blur::blur_whole(frame));
         self.spares = spares;
     }
 }
@@ -201,7 +170,8 @@ impl PrivacyBlurPlugin {
         }
         let before = (self.active, self.covered && self.wants_cover());
         self.work_out();
-        self.shown_blurs.store(self.active, Ordering::Relaxed);
+        let blurred_before = self.shown_blurs.swap(self.active, Ordering::Relaxed);
+        let starts = self.active && !blurred_before;
         // Only blurring or covering hides anything: the step it always hands out does nothing the rest of the time
         // A stream with its own answer is read by it; the every-stream one ("") is for the others, and says blurring while any stream still is
         let sid = host.focused_source_id().unwrap_or_default();
@@ -210,6 +180,11 @@ impl PrivacyBlurPlugin {
             host.set_hiding(NAME, Some(sid.as_str()), self.active);
         }
         let any = self.active || self.told_hiding.iter().any(|(id, on)| !id.is_empty() && *on);
+        // Every stream starts blurring with the shown one, also the ones that weren't when a stream behind was blurred already
+        if starts && self.told_hiding.get("") == Some(&true) {
+            host.set_hiding(NAME, None, false);
+            self.told_hiding.remove("");
+        }
         if self.told_hiding.get("") != Some(&any) {
             self.told_hiding.insert(String::new(), any);
             host.set_hiding(NAME, None, any);
@@ -354,6 +329,9 @@ impl Plugin for PrivacyBlurPlugin {
         self.behind.remove(&host.focused_source_id().unwrap_or_default());
         if !host.is_streaming() {
             self.behind.clear();
+        }
+        if host.is_restarting() {
+            return; // back in a moment, and still hidden from its first frame if someone was there
         }
         self.set_trigger(host, Trigger::default());
     }

@@ -146,6 +146,9 @@ impl PresetsPlugin {
         }
         let at = self.index(old).unwrap_or(at);
         self.presets[at].insert("name".into(), Value::String(new.clone()));
+        if self.last.as_deref() == Some(old) {
+            self.last = Some(new.clone()); // Next goes on from it
+        }
         self.changed(host);
         // Shortcuts for it hold its name, so they're told where it went
         host.emit(Event::Custom { name: telescope_core::event::PRESET_RENAMED.into(), data: json!({"old": old, "new": new}) });
