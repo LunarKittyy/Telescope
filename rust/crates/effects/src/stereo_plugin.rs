@@ -27,8 +27,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions;
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, StreamFrame, Touch};
-use telescope_core::host::{FrameStore, Host};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
+use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
@@ -137,20 +137,6 @@ pub(crate) struct Shared {
     store: Mutex<Arc<dyn FrameStore>>,
     /// The pictures for the headsets watching.
     pub(crate) headset: Arc<Feed>,
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
 }
 
 /// The two eyes' newest frames and the streams they come from, left first.

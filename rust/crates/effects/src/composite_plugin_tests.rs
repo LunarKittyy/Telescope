@@ -4,7 +4,7 @@ use super::*;
 use crate::composite::{bgr, Tile, DEFAULT_BACKGROUND};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{PixelFormat, StreamFrame};
 use telescope_core::testing::FakeHost;
 
 const SECOND: u64 = 1_000_000_000;

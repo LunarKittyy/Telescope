@@ -7,7 +7,7 @@ use crate::{banners::COPY_SCHEME, profiles};
 use serde_json::Value;
 use std::sync::Arc;
 use telescope_core::event::Event;
-use telescope_core::frame::{Frame, StreamFrame};
+use telescope_core::frame::Frame;
 use telescope_core::host::*;
 use telescope_core::source::{RouteSpec, StreamSource};
 use telescope_core::ui::{ActionSpec, Issue, TrayAction, Until};
@@ -59,20 +59,6 @@ impl Ctx<'_> {
                 self.state.saved_in_call.push(i);
             }
         }
-    }
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
     }
 }
 

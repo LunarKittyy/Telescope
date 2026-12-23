@@ -75,20 +75,6 @@ macro_rules! shares {
     };
 }
 
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
-}
-
 /// The frames FakeHost::stream_frames holds.
 struct HeldFrames(Vec<StreamFrame>);
 
@@ -101,12 +87,6 @@ impl FrameStore for HeldFrames {
     }
     fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
         false
-    }
-}
-
-impl SensorReader for NoFrames {
-    fn reading(&self, _source_id: Option<&str>) -> Option<Value> {
-        None
     }
 }
 

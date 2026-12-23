@@ -20,8 +20,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions::{self, Choice};
 use telescope_core::event::Event;
-use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, StreamFrame, Touch};
-use telescope_core::host::{FrameStore, Host};
+use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
+use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::PipelineFrame;
 use telescope_core::output::Outputs;
@@ -101,20 +101,6 @@ pub(crate) struct Shared {
     fed_at: AtomicU64,
     wake: Condvar,
     store: Mutex<Arc<dyn FrameStore>>,
-}
-
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
 }
 
 impl Shared {
