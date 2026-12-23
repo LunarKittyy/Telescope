@@ -181,6 +181,15 @@ impl BrowserFeed {
         }
     }
 
+    /// The browser sends another codec than it did, so the next open is for that one and needs a keyframe.
+    fn note_switch(&self, gen: u64, codec: Codec) {
+        let mut s = self.lock();
+        if gen == s.gen {
+            s.codec = if codec == Codec::Vp8 { "VP8" } else { "H264" }.into();
+            self.ask_keyframe();
+        }
+    }
+
     /// A keyframe, soon: the stream lost its place.
     pub fn ask_keyframe(&self) {
         self.keyframe.store(true, Ordering::SeqCst);
@@ -587,6 +596,11 @@ impl VideoFeed for BrowserVideo {
             }
             // In short waits, so a stop is noticed soon
             if let Some(frame) = self.feed.next_frame(self.gen, Duration::from_millis(200)) {
+                // A browser may change codec mid-stream. This decoder can't take it, so the feed ends and opens again
+                if frame.codec != self.codec {
+                    self.feed.note_switch(self.gen, frame.codec);
+                    return Err(FeedEnd::Closed);
+                }
                 self.show_at = Some(self.pace.due(frame.made_ns, frame.arrived_ns));
                 if self.pace.hold_ns() > 0 && !std::mem::replace(&mut self.told, true) {
                     log::info!("Browser camera: frames come in bursts, holding them back a little to even them out");
@@ -688,6 +702,11 @@ mod tests {
         assert!(video.is_keyframe(&[0x10, 0, 0]) && !video.is_keyframe(&[0x11, 0, 0]));
         assert!(!feed.take_keyframe_wish());
         assert!(video.request_keyframe());
+        assert!(feed.take_keyframe_wish());
+        // The browser changes codec mid-stream: the feed ends, and the next one is for the new codec
+        feed.put_video(gen, Codec::H264, h264(true, 0), 0, 0);
+        assert_eq!(video.read().unwrap_err(), FeedEnd::Closed);
+        assert_eq!(BrowserVideo::open(feed.clone()).unwrap().0, Codec::H264);
         assert!(feed.take_keyframe_wish());
     }
 
