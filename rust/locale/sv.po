@@ -475,6 +475,9 @@ msgstr[1] "Aktiverad och bevakar {n} zoner"
 msgid "Arrived too late"
 msgstr "Kom fram för sent"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Piltangenterna flyttar den valda bilden lite, Shift med en piltangent flyttar den längre."
 
@@ -1153,9 +1156,6 @@ msgstr "Kod"
 msgid "Codes match"
 msgstr "Koderna stämmer"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Hopfälld. Tryck på Blanksteg eller Enter för att fälla ut."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "Samlar in bildruta {done} av {total}"
@@ -1681,6 +1681,9 @@ msgstr "Radera den här layouten."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Radera det här tilläggets mapp från tilläggsmappen."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Brusreducering"
 
@@ -1966,6 +1969,9 @@ msgstr "Ange ett portnummer från 1024 till 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Ange först en adress som börjar med http:// eller https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Skriv in adressen och den sexsiffriga koden som telefonen visar."
 
@@ -2029,9 +2035,6 @@ msgstr "Överallt: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Befintlig v4l2loopback-konfiguration hittades i {paths} - ta bort den först"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Utfälld. Tryck på Blanksteg eller Enter för att fälla ihop."
 
 msgid "Experimental"
 msgstr "Experimentellt"
@@ -3044,6 +3047,12 @@ msgstr "Behåll layouten"
 
 msgid "Left"
 msgstr "Vänster"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "Vänsterkolumn"
@@ -4645,6 +4654,9 @@ msgstr "Tillägg…"
 
 msgid "Point focus"
 msgstr "Punktfokus"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7135,6 +7147,9 @@ msgstr "Programmet"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Appen skickar en bild på {width}×{height}, vilket är större än vad Telescope tar emot. Sänk upplösningen i appens inställningar."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
@@ -10627,6 +10642,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klicka för att lägga till en punkt och dra den. Dubbelklicka på en punkt för att ta bort den, eller på kurvan för att återställa."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Hopfälld. Tryck på Blanksteg eller Enter för att fälla ut."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Färglägg bilden efter hur ljus den är"
 
@@ -10772,6 +10790,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Med Överallt kan {keys} inte längre skrivas i andra appar. Det är säkrare att lägga till Ctrl, Alt eller {meta}."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Utfälld. Tryck på Blanksteg eller Enter för att fälla ihop."
 
 #~ msgid "Export grade…"
 #~ msgstr "Exportera gradering…"

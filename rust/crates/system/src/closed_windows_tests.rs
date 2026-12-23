@@ -1,4 +1,5 @@
-//! A closed window takes everything it had for screen readers with it (vendor/accesskit_unix, see its PATCH.txt).
+//! What Linux screen readers get over the bus from the vendored AccessKit crates: a closed window takes everything with it (vendor/accesskit_unix), and
+//! values in words and open or shut come across (vendor/accesskit_atspi_common). Their PATCH.txt says why.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -43,9 +44,11 @@ impl ActivationHandler for Window {
         let mut button = Node::new(Role::Button);
         button.set_label("Stop");
         button.add_action(Action::Click);
+        button.set_disabled();
         let mut slider = Node::new(Role::Slider);
         slider.set_label("Zoom");
-        slider.set_numeric_value(1.0);
+        slider.set_value("30%");
+        slider.set_expanded(true);
         Some(TreeUpdate { nodes: vec![(NodeId(0), root), (NodeId(1), button), (NodeId(2), slider)], tree: Some(Tree::new(NodeId(0))), tree_id: TreeId::ROOT, focus: NodeId(0) })
     }
 }
@@ -83,26 +86,67 @@ fn wait_for<T: PartialEq + std::fmt::Debug>(what: &str, wanted: T, now: impl Fn(
     assert_eq!(now(), wanted, "{what}");
 }
 
-#[test]
-fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
-    if std::env::var_os(HERE).is_none() {
-        let Some(bus) = Bus::start() else {
-            assert!(std::env::var_os("CI").is_none(), "needs dbus-daemon");
-            eprintln!("needs dbus-daemon");
-            return;
-        };
-        // accesskit reads the bus from the environment, which the other tests of this process share
-        let done = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "closed_windows_tests::a_closed_window_leaves_nothing_for_screen_readers_behind", "--nocapture"])
-            .envs([(HERE, "1"), ("DBUS_SESSION_BUS_ADDRESS", &bus.1), ("AT_SPI_BUS_ADDRESS", &bus.1)]).output().unwrap();
-        assert!(done.status.success(), "{}{}", String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
-        return;
+/// Runs the test again in a process of its own with a bus of its own, since accesskit reads the bus from the environment. True: this is that process.
+fn alone(test: &str) -> bool {
+    if std::env::var_os(HERE).is_some() {
+        return true;
     }
+    let Some(bus) = Bus::start() else {
+        assert!(std::env::var_os("CI").is_none(), "needs dbus-daemon");
+        eprintln!("needs dbus-daemon");
+        return false;
+    };
+    let done = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("closed_windows_tests::{test}"), "--nocapture"])
+        .envs([(HERE, "1"), ("DBUS_SESSION_BUS_ADDRESS", &bus.1), ("AT_SPI_BUS_ADDRESS", &bus.1)]).output().unwrap();
+    assert!(done.status.success(), "{}{}", String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
+    false
+}
+
+/// The screen reader's side of the bus, and where the app's name turns up.
+fn reader() -> (Connection, Arc<Mutex<Option<String>>>) {
     let app = Arc::new(Mutex::new(None));
     let reader = zbus::blocking::connection::Builder::session().unwrap().serve_at("/org/a11y/bus", Switch).unwrap()
         .serve_at(format!("{NODES}/root"), Registry(app.clone())).unwrap()
         .name("org.a11y.Bus").unwrap().name("org.a11y.atspi.Registry").unwrap().build().unwrap();
+    (reader, app)
+}
 
+#[test]
+fn a_value_in_words_and_open_or_shut_reach_a_screen_reader() {
+    if !alone("a_value_in_words_and_open_or_shut_reach_a_screen_reader") {
+        return;
+    }
+    let (reader, app) = reader();
+    let _window = open("Telescope");
+    wait_for("the app says hello", true, || app.lock().unwrap().is_some());
+    let app = app.lock().unwrap().clone().unwrap();
+    wait_for("the window's paths", 4, || paths(&reader, &app));
+    let inside = |path: &str| -> Vec<OwnedObjectPath> {
+        let children: Vec<(String, OwnedObjectPath)> =
+            reader.call_method(Some(app.as_str()), path, Some("org.a11y.atspi.Accessible"), "GetChildren", &()).unwrap().body().deserialize().unwrap();
+        children.into_iter().map(|(_, path)| path).collect()
+    };
+    let controls = inside(&inside(&format!("{NODES}/root"))[0]);
+    // The bits of AT-SPI's states: enabled 8, expandable 9, expanded 10, sensitive 24
+    let states = |path: &OwnedObjectPath| -> Vec<u32> {
+        let words: Vec<u32> = reader.call_method(Some(app.as_str()), path, Some("org.a11y.atspi.Accessible"), "GetState", &()).unwrap().body().deserialize().unwrap();
+        [8, 9, 10, 24].into_iter().filter(|bit| words[0] & (1 << bit) != 0).collect()
+    };
+    assert_eq!((states(&controls[0]), states(&controls[1])), (vec![], vec![8, 9, 10, 24]), "the button is off, the slider is on and open");
+    let said: std::collections::HashMap<String, String> =
+        reader.call_method(Some(app.as_str()), &controls[1], Some("org.a11y.atspi.Accessible"), "GetAttributes", &()).unwrap().body().deserialize().unwrap();
+    assert_eq!(said.get("valuetext").map(String::as_str), Some("30%"));
+    let number: f64 = zbus::blocking::Proxy::new(&reader, app.as_str(), &controls[1], "org.a11y.atspi.Value").unwrap().get_property("CurrentValue").unwrap();
+    assert_eq!(number, 30.0);
+}
+
+#[test]
+fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
+    if !alone("a_closed_window_leaves_nothing_for_screen_readers_behind") {
+        return;
+    }
+    let (reader, app) = reader();
     let first = open("First");
     wait_for("the app says hello", true, || app.lock().unwrap().is_some());
     let app = app.lock().unwrap().clone().unwrap();

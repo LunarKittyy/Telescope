@@ -96,12 +96,15 @@ export component StatusLine inherits Rectangle {
     in property <string> text;
     in property <string> kind: "status_dim";
     in property <string> detail;
+    // See Status
+    in property <string> live: text;
     in property <string> horizontal: "start";
     height: Theme.row;
     horizontal-stretch: 1;
     Status {
         width: parent.width;
         text: root.text;
+        live: root.live;
         detail: root.detail;
         horizontal: root.horizontal;
         kind: root.kind == "status_ok" ? "ok" : root.kind == "status_warn" ? "warn" : root.kind == "status_err" ? "err" : "";
@@ -135,6 +138,8 @@ export component VisionStatus inherits Unfolding {
             spacing: Theme.u(4);
             StatusLine {
                 text: root.held-download ? root.short : root.held-text;
+                // Announced with the reason, which is otherwise only the description
+                live: root.text != "" && root.download ? root.short + ". " + root.text : root.text;
                 kind: "status_warn";
                 detail: root.held-download ? root.held-text : "";
             }
@@ -167,6 +172,6 @@ export component StatusUnfold inherits Unfolding {
     changed detail => { keep(); }
     RailRow {
         has-icon: false;
-        StatusLine { text: held-text; kind: held-kind; detail: held-detail; horizontal: root.horizontal; }
+        StatusLine { live: root.text; text: held-text; kind: held-kind; detail: held-detail; horizontal: root.horizontal; }
     }
 }

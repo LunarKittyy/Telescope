@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.util.TypedValue
 import android.view.Gravity
@@ -122,6 +123,8 @@ internal class CogPanel(
         buildRows()
         arrange(wide = false)
         applyProgress()
+        speaksAsButton(::shownBox) { isOpen }
+        buttonWhile(shut = true)
     }
 
     private fun px(dp: Int) = (dp * d).roundToInt()
@@ -353,6 +356,7 @@ internal class CogPanel(
         if (progress.target == goal) return
         progress.target = goal
         onOpenChanged(open)
+        buttonWhile(shut = !open)
         if (animate && Motion.on() && isAttachedToWindow) frames.start() else {
             progress.snap(goal)
             applyProgress()
@@ -413,17 +417,40 @@ internal class CogPanel(
         return surface.contains(x, y)
     }
 
+    // The room it takes is the open panel's, so a shut one tells TalkBack where the cog is
+    private fun shownBox(): Rect {
+        surfaceAt(if (isOpen) 1f else 0f)
+        return Rect().also(surface::roundOut)
+    }
+
+    // Exploring by touch finds the cog on the cog only
+    override fun dispatchHoverEvent(ev: MotionEvent): Boolean =
+        (ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || hits(ev.x, ev.y)) && super.dispatchHoverEvent(ev)
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN && !hits(ev.x, ev.y)) return false
         // Closed (or closing), the whole thing is the cog button
         if (!isOpen) {
-            if (ev.actionMasked == MotionEvent.ACTION_UP && hits(ev.x, ev.y)) { performClick(); open(true) }
+            if (ev.actionMasked == MotionEvent.ACTION_UP && hits(ev.x, ev.y)) performClick()
             return true
         }
         return super.dispatchTouchEvent(ev)
     }
 
-    override fun performClick(): Boolean = super.performClick()
+    override fun performClick(): Boolean {
+        val handled = super.performClick()
+        if (!isOpen) open(true)
+        return handled
+    }
+
+    // Shut it is one button; open, the keyboard and TalkBack go on to what's in it
+    private fun buttonWhile(shut: Boolean) {
+        val focused = hasFocus()
+        isClickable = shut
+        isFocusable = shut
+        if (!focused) return
+        if (shut) requestFocus() else post { rows.requestFocus() }
+    }
 
     /** Holds [inner] at [fraction] of its height, fading with it, so rows can slide in under the one above. */
     private class Reveal(context: Context, private val inner: View) : ViewGroup(context) {

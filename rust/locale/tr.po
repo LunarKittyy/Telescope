@@ -476,6 +476,9 @@ msgstr[1] "Etkin, {n} bölgeyi izliyor"
 msgid "Arrived too late"
 msgstr "Çok geç ulaştı"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Ok tuşları seçilen görüntüyü biraz taşır, Shift ile ok tuşu daha uzağa taşır."
 
@@ -1154,9 +1157,6 @@ msgstr "Kod"
 msgid "Codes match"
 msgstr "Kodlar eşleşiyor"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Daraltıldı. Genişletmek için Boşluk veya Enter tuşuna bas."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "{done} / {total} kare toplanıyor"
@@ -1682,6 +1682,9 @@ msgstr "Bu yerleşimi sil."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Bu eklentinin klasörünü eklentiler klasöründen sil."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Gürültü azaltma"
 
@@ -1967,6 +1970,9 @@ msgstr "1024 ile 65535 arasında bir bağlantı noktası numarası gir."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Telefonun gösterdiği adresi ve altı haneli kodu gir."
 
@@ -2030,9 +2036,6 @@ msgstr "Her yerde: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths} içinde mevcut v4l2loopback yapılandırması bulundu - önce bunu kaldır"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Genişletildi. Daraltmak için Boşluk veya Enter tuşuna bas."
 
 msgid "Experimental"
 msgstr "Deneysel"
@@ -3045,6 +3048,12 @@ msgstr "Düzeni koru"
 
 msgid "Left"
 msgstr "Sol"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "Sol ray"
@@ -4646,6 +4655,9 @@ msgstr "Eklentiler…"
 
 msgid "Point focus"
 msgstr "Nokta odak"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7136,6 +7148,9 @@ msgstr "Uygulama"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Uygulama {width}×{height} boyutunda bir görüntü gönderiyor. Bu, Telescope'un kabul ettiğinden büyük. Ayarlarında çözünürlüğü düşür."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Şarj olurken seviye düşmeye devam ediyorsa bile düşük sayılan pil seviyesi."
@@ -10628,6 +10643,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Nokta eklemek için tıkla ve sürükle. Bir noktayı kaldırmak için üzerine, sıfırlamak için eğriye çift tıkla."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Daraltıldı. Genişletmek için Boşluk veya Enter tuşuna bas."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Görüntüyü parlaklığına göre renklendir"
 
@@ -10773,6 +10791,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Her yerde kullanıldığında, {keys} diğer uygulamalarda bu tuşun yazılmasını engeller. Ctrl, Alt veya {meta} eklemek daha güvenlidir."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Genişletildi. Daraltmak için Boşluk veya Enter tuşuna bas."
 
 #~ msgid "Export grade…"
 #~ msgstr "Derecelendirmeyi dışa aktar…"

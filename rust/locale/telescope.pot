@@ -467,6 +467,9 @@ msgstr[1] ""
 msgid "Arrived too late"
 msgstr ""
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr ""
 
@@ -1145,9 +1148,6 @@ msgstr ""
 msgid "Codes match"
 msgstr ""
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr ""
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr ""
@@ -1673,6 +1673,9 @@ msgstr ""
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr ""
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr ""
 
@@ -1958,6 +1961,9 @@ msgstr ""
 msgid "Enter an address starting with http:// or https:// first."
 msgstr ""
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr ""
 
@@ -2020,9 +2026,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
-msgstr ""
-
-msgid "Expanded. Press Space or Enter to collapse."
 msgstr ""
 
 msgid "Experimental"
@@ -3035,6 +3038,12 @@ msgid "Leave the layout"
 msgstr ""
 
 msgid "Left"
+msgstr ""
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
 msgstr ""
 
 msgid "Left rail"
@@ -4636,6 +4645,9 @@ msgid "Plugins…"
 msgstr ""
 
 msgid "Point focus"
+msgstr ""
+
+msgid "Point on the picture"
 msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
@@ -7113,6 +7125,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
+
+msgid "The arrow keys move it"
 msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."

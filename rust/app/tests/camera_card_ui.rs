@@ -46,6 +46,6 @@ fn compensation_snaps_and_all_three_reset_on_a_double_click() {
         let slider = ElementHandle::find_by_accessible_label(&ui, label).find(|e| e.accessible_value_maximum().is_some()).expect("the slider");
         double_click(ui.window(), &slider);
         assert_eq!(moved.borrow().last(), Some(&(callback, value)), "{label}");
-        assert!(slider.accessible_description().is_some_and(|tip| tip.ends_with("Double-click to reset")), "{label}");
+        assert!(slider.accessible_description().is_some_and(|tip| tip.ends_with("Delete to reset")), "{label}");
     }
 }

@@ -52,7 +52,7 @@ fn a_step_of_a_moving_window_works_out_little() {
     r.w.ui.show().unwrap();
     r.w.process();
     while step(&r).is_some() {}
-    let title = ElementHandle::find_by_accessible_label(&r.w.ui, "Transforms").find(|e| e.accessible_checkable() == Some(true)).expect("a card that folds");
+    let title = ElementHandle::find_by_accessible_label(&r.w.ui, "Transforms").find(|e| e.accessible_expandable() == Some(true)).expect("a card that folds");
     for way in ["folding", "unfolding"] {
         title.invoke_accessible_default_action();
         let cost = dearest_step(&r);

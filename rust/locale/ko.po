@@ -475,6 +475,9 @@ msgstr[0] "{n}개 영역을 감시하는 중"
 msgid "Arrived too late"
 msgstr "너무 늦게 도착함"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "화살표 키로 선택한 화면을 조금씩 이동하고, Shift와 화살표 키를 함께 누르면 더 많이 이동해요."
 
@@ -1153,9 +1156,6 @@ msgstr "코드"
 msgid "Codes match"
 msgstr "코드 일치"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "축소됨. 확장하려면 스페이스바 또는 Enter를 누르세요."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "프레임 {done}/{total} 수집 중"
@@ -1679,6 +1679,9 @@ msgstr "이 레이아웃을 삭제해요."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "플러그인 폴더에서 이 플러그인의 폴더를 삭제해요."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "노이즈 감소"
 
@@ -1964,6 +1967,9 @@ msgstr "1024부터 65535까지의 포트 번호를 입력하세요."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "휴대폰에 표시된 주소와 6자리 코드를 입력하세요."
 
@@ -2027,9 +2033,6 @@ msgstr "모든 위치: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths}에서 기존 v4l2loopback 설정을 찾았음 - 먼저 제거하세요"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "확장됨. 축소하려면 스페이스바 또는 Enter를 누르세요."
 
 msgid "Experimental"
 msgstr "실험적"
@@ -3039,6 +3042,12 @@ msgstr "레이아웃 유지"
 
 msgid "Left"
 msgstr "왼쪽"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "왼쪽 레일"
@@ -4637,6 +4646,9 @@ msgstr "플러그인…"
 
 msgid "Point focus"
 msgstr "포인트 초점"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7119,6 +7131,9 @@ msgstr "앱"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "앱이 {width}×{height} 화면을 보내고 있어요. Telescope가 받을 수 있는 크기보다 커요. 앱 설정에서 해상도를 낮추세요."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "배터리 부족으로 간주할 잔량이에요. 충전 중에도 잔량이 계속 줄어들면 적용돼요."
@@ -10601,6 +10616,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "점을 추가하려면 클릭하고 드래그하세요. 점을 제거하려면 더블 클릭하고, 곡선을 초기화하려면 곡선을 더블 클릭하세요."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "축소됨. 확장하려면 스페이스바 또는 Enter를 누르세요."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "밝기에 따라 화면에 색을 입혀요"
 
@@ -10746,6 +10764,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "'모든 위치'로 설정하면 다른 앱에서 {keys} 입력이 차단될 수 있어요. Ctrl, Alt 또는 {meta} 키를 함께 추가하는 것이 안전해요."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "확장됨. 축소하려면 스페이스바 또는 Enter를 누르세요."
 
 #~ msgid "Export grade…"
 #~ msgstr "그레이딩 내보내기…"

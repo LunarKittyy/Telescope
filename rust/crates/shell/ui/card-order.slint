@@ -96,176 +96,170 @@ export component CardOrderDialog inherits Rectangle {
         y: 0px;
         width: root.width;
         height: root.height;
-        FocusScope {
-            init => { self.focus(); }
-            key-pressed(e) => {
-                if (e.text == Key.Escape) { frame.leave(); return accept; }
-                reject
-            }
-            frame := DialogFrame {
-                width: min(root.width - Theme.u(16), Theme.u(220));
-                height: min(self.preferred-height, root.height - Theme.u(16));
-                x: (root.width - self.width) / 2;
-                // By its height without the restart bar, so the bar opening doesn't move the dialog
-                y: max(Theme.u(8), (root.height - min(self.preferred-height - bar-space.height - bottom.spacing, root.height - Theme.u(16))) / 2);
-                dismissable: true;
-                title: @tr("Card order");
-                left => { popup.close(); }
-                scroller := Rectangle {
-                    min-height: Theme.u(40);
-                    preferred-height: min(root.total, root.cap);
-                    vertical-stretch: 1;
-                    clip: true;
-                    property <bool> scrolls: root.total > self.height;
-                    property <length> list-w: self.width - (scrolls ? Theme.u(7) : 0px);
-                    changed height => { flick.viewport-y = max(flick.viewport-y, min(0px, self.height - root.total)); }
-                    flick := Flickable {
-                        interactive: false;
-                        viewport-height: root.total;
-                        FlickWheel { width: parent.width; height: root.total; content: root.total; viewport: scroller.height; position <=> flick.viewport-y; }
+        frame := DialogFrame {
+            width: min(root.width - Theme.u(16), Theme.u(220));
+            height: min(self.preferred-height, root.height - Theme.u(16));
+            x: (root.width - self.width) / 2;
+            // By its height without the restart bar, so the bar opening doesn't move the dialog
+            y: max(Theme.u(8), (root.height - min(self.preferred-height - bar-space.height - bottom.spacing, root.height - Theme.u(16))) / 2);
+            dismissable: true;
+            title: @tr("Card order");
+            left => { popup.close(); }
+            scroller := Rectangle {
+                min-height: Theme.u(40);
+                preferred-height: min(root.total, root.cap);
+                vertical-stretch: 1;
+                clip: true;
+                property <bool> scrolls: root.total > self.height;
+                property <length> list-w: self.width - (scrolls ? Theme.u(7) : 0px);
+                changed height => { flick.viewport-y = max(flick.viewport-y, min(0px, self.height - root.total)); }
+                flick := Flickable {
+                    interactive: false;
+                    viewport-height: root.total;
+                    FlickWheel { width: parent.width; height: root.total; content: root.total; viewport: scroller.height; position <=> flick.viewport-y; }
+                    Text {
+                        x: 0px;
+                        y: Theme.u(4);
+                        width: scroller.list-w;
+                        height: root.head-h - Theme.u(4);
+                        text: @tr("Left rail");
+                        font-family: Theme.font;
+                        font-size: Theme.small;
+                        font-weight: Theme.w-value;
+                        color: Theme.ink2;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    right-head := Settle { to: root.right-head-t / 1px; }
+                    Text {
+                        x: 0px;
+                        y: right-head.value * 1px + Theme.u(4);
+                        width: scroller.list-w;
+                        height: root.head-h - Theme.u(4);
+                        text: @tr("Right rail");
+                        font-family: Theme.font;
+                        font-size: Theme.small;
+                        font-weight: Theme.w-value;
+                        color: Theme.ink2;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    // An empty group still takes a drop
+                    if root.others(0) == 0: Well {
+                        x: 0px;
+                        y: root.left-top;
+                        width: scroller.list-w;
+                        height: root.row-h;
                         Text {
-                            x: 0px;
-                            y: Theme.u(4);
-                            width: scroller.list-w;
-                            height: root.head-h - Theme.u(4);
-                            text: @tr("Left rail");
+                            text: @tr("Drop a card here");
                             font-family: Theme.font;
-                            font-size: Theme.small;
-                            font-weight: Theme.w-value;
-                            color: Theme.ink2;
+                            font-size: Theme.body;
+                            color: Theme.faint;
+                            horizontal-alignment: center;
                             vertical-alignment: center;
                             accessible-role: none;
                         }
-                        right-head := Settle { to: root.right-head-t / 1px; }
+                    }
+                    if root.others(1) == 0: Well {
+                        x: 0px;
+                        y: right-head.value * 1px + root.head-h;
+                        width: scroller.list-w;
+                        height: root.row-h;
                         Text {
-                            x: 0px;
-                            y: right-head.value * 1px + Theme.u(4);
-                            width: scroller.list-w;
-                            height: root.head-h - Theme.u(4);
-                            text: @tr("Right rail");
+                            text: @tr("Drop a card here");
                             font-family: Theme.font;
-                            font-size: Theme.small;
-                            font-weight: Theme.w-value;
-                            color: Theme.ink2;
+                            font-size: Theme.body;
+                            color: Theme.faint;
+                            horizontal-alignment: center;
                             vertical-alignment: center;
                             accessible-role: none;
                         }
-                        // An empty group still takes a drop
-                        if root.others(0) == 0: Well {
-                            x: 0px;
-                            y: root.left-top;
-                            width: scroller.list-w;
-                            height: root.row-h;
-                            Text {
-                                text: @tr("Drop a card here");
-                                font-family: Theme.font;
-                                font-size: Theme.body;
-                                color: Theme.faint;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                accessible-role: none;
-                            }
-                        }
-                        if root.others(1) == 0: Well {
-                            x: 0px;
-                            y: right-head.value * 1px + root.head-h;
-                            width: scroller.list-w;
-                            height: root.row-h;
-                            Text {
-                                text: @tr("Drop a card here");
-                                font-family: Theme.font;
-                                font-size: Theme.body;
-                                color: Theme.faint;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                accessible-role: none;
-                            }
-                        }
-                        for r in root.rows: DragRow {
-                            title: r.title;
-                            detail: r.side == 0 ? @tr("Left rail") : @tr("Right rail");
-                            icon: r.icon;
-                            hue: Theme.plugin-hue(r.category);
-                            x: 0px;
-                            width: scroller.list-w;
-                            height: root.row-h;
-                            to: root.slot-y(r);
-                            held: root.held-name == r.name;
-                            held-y: root.held-y;
-                            any-held: root.holding;
-                            drag-started(top) => {
-                                root.held-name = r.name;
-                                root.held-side = r.side;
-                                root.held-at = r.at;
-                                root.drop-side = r.side;
-                                root.drop-at = r.at;
-                                root.held-y = top;
-                            }
-                            drag-moved(top, grab) => {
-                                root.grab-off = grab;
-                                root.hold-at(top);
-                            }
-                            drag-ended => {
-                                let name = root.held-name;
-                                let side = root.drop-side;
-                                let at = root.drop-at;
-                                if (side != root.held-side || at != root.held-at) { root.moved(name, side, at); }
-                                root.held-name = "";
-                            }
-                            nudge(dx, dy) => { root.nudge(r, dx, dy); }
-                        }
                     }
-                    // Near the top or bottom edge, a held row takes the list with it
-                    Timer {
-                        interval: 16ms;
-                        running: root.holding && scroller.scrolls;
-                        triggered => {
-                            let pointer = root.held-y + root.grab-off + flick.viewport-y;
-                            let edge = Theme.u(12);
-                            let step = Theme.u(4);
-                            let before = flick.viewport-y;
-                            if (pointer < edge) {
-                                flick.viewport-y = min(0px, flick.viewport-y + step);
-                            } else if (pointer > scroller.height - edge) {
-                                flick.viewport-y = max(min(0px, scroller.height - root.total), flick.viewport-y - step);
-                            }
-                            if (flick.viewport-y != before) {
-                                root.hold-at(pointer - flick.viewport-y - root.grab-off);
-                            }
+                    for r in root.rows: DragRow {
+                        title: r.title;
+                        detail: r.side == 0 ? @tr("Left rail") : @tr("Right rail");
+                        spot: self.detail + ", " + (r.at + 1) + "/" + (r.side == 0 ? root.left-count : root.right-count);
+                        icon: r.icon;
+                        hue: Theme.plugin-hue(r.category);
+                        x: 0px;
+                        width: scroller.list-w;
+                        height: root.row-h;
+                        to: root.slot-y(r);
+                        held: root.held-name == r.name;
+                        held-y: root.held-y;
+                        any-held: root.holding;
+                        drag-started(top) => {
+                            root.held-name = r.name;
+                            root.held-side = r.side;
+                            root.held-at = r.at;
+                            root.drop-side = r.side;
+                            root.drop-at = r.at;
+                            root.held-y = top;
                         }
-                    }
-                    if scrolls: FlickBar {
-                        x: parent.width - self.width;
-                        width: Theme.u(3);
-                        height: flick.height;
-                        content: flick.viewport-height;
-                        viewport: flick.height;
-                        position <=> flick.viewport-y;
-                        least-thumb: Theme.u(12);
-                        thumb-radius: Theme.u(1.5);
-                        pages: false;
+                        drag-moved(top, grab) => {
+                            root.grab-off = grab;
+                            root.hold-at(top);
+                        }
+                        drag-ended => {
+                            let name = root.held-name;
+                            let side = root.drop-side;
+                            let at = root.drop-at;
+                            if (side != root.held-side || at != root.held-at) { root.moved(name, side, at); }
+                            root.held-name = "";
+                        }
+                        nudge(dx, dy) => { root.nudge(r, dx, dy); }
                     }
                 }
-                bottom := VerticalLayout {
-                    spacing: root.bar-room * Theme.u(7);
-                    DialogButtons {
-                        Button { text: @tr("Reset order"); dialog: true; clicked => { root.reset(); } }
-                        Rectangle { horizontal-stretch: 1; }
-                        Button { text: @tr("Done"); dialog: true; role: "primary"; clicked => { frame.leave(); } }
-                    }
-                    bar-space := Rectangle {
-                        height: root.bar-room * bar.height;
-                        clip: true;
-                        bar := RestartBar {
-                            width: parent.width;
-                            amount: root.bar-room;
-                            open: root.pending;
-                            note: root.note;
-                            revert-tip: @tr("Restore the order the cards have in the running app without needing a restart.");
-                            restart-text: root.confirming ? @tr("Restart") : @tr("Restart now");
-                            restart => { root.restart(); }
-                            revert => { root.revert(); }
+                // Near the top or bottom edge, a held row takes the list with it
+                Timer {
+                    interval: 16ms;
+                    running: root.holding && scroller.scrolls;
+                    triggered => {
+                        let pointer = root.held-y + root.grab-off + flick.viewport-y;
+                        let edge = Theme.u(12);
+                        let step = Theme.u(4);
+                        let before = flick.viewport-y;
+                        if (pointer < edge) {
+                            flick.viewport-y = min(0px, flick.viewport-y + step);
+                        } else if (pointer > scroller.height - edge) {
+                            flick.viewport-y = max(min(0px, scroller.height - root.total), flick.viewport-y - step);
                         }
+                        if (flick.viewport-y != before) {
+                            root.hold-at(pointer - flick.viewport-y - root.grab-off);
+                        }
+                    }
+                }
+                if scrolls: FlickBar {
+                    x: parent.width - self.width;
+                    width: Theme.u(3);
+                    height: flick.height;
+                    content: flick.viewport-height;
+                    viewport: flick.height;
+                    position <=> flick.viewport-y;
+                    least-thumb: Theme.u(12);
+                    thumb-radius: Theme.u(1.5);
+                    pages: false;
+                }
+            }
+            bottom := VerticalLayout {
+                spacing: root.bar-room * Theme.u(7);
+                DialogButtons {
+                    Button { text: @tr("Reset order"); dialog: true; clicked => { root.reset(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: @tr("Done"); dialog: true; role: "primary"; clicked => { frame.leave(); } }
+                }
+                bar-space := Rectangle {
+                    height: root.bar-room * bar.height;
+                    clip: true;
+                    bar := RestartBar {
+                        width: parent.width;
+                        amount: root.bar-room;
+                        open: root.pending;
+                        note: root.note;
+                        revert-tip: @tr("Restore the order the cards have in the running app without needing a restart.");
+                        restart-text: root.confirming ? @tr("Restart") : @tr("Restart now");
+                        restart => { root.restart(); }
+                        revert => { root.revert(); }
                     }
                 }
             }
