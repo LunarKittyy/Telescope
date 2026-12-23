@@ -49,6 +49,11 @@ impl Platform for Offscreen {
         elapsed + Duration::from_millis(SKIPPED_MS.load(Ordering::SeqCst))
     }
 
+    /// A text cursor that never blinks, so a picture doesn't depend on when it was drawn.
+    fn cursor_flash_cycle(&self) -> Duration {
+        Duration::ZERO
+    }
+
     fn set_clipboard_text(&self, text: &str, clipboard: slint::platform::Clipboard) {
         if clipboard == slint::platform::Clipboard::DefaultClipboard {
             CLIPBOARD.with(|c| *c.borrow_mut() = Some(text.to_string()));

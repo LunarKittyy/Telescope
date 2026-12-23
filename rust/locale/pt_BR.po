@@ -1574,6 +1574,9 @@ msgstr "Corte"
 msgid "Cut out"
 msgstr "Recortar"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Recorte seu cabelo e as bordas com mais nitidez, usando cerca de 40 % de um núcleo de CPU."
 
@@ -2920,8 +2923,8 @@ msgstr "Ela continua nas suas fontes, mas sai da lista de fontes."
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Usa o recorte da pessoa feito pelo Fundo ou pelo Chroma key. Para a transmissão que você está vendo, o Fundo passa a ser Desfoque enquanto nenhuma outra usa o recorte. Outra transmissão só tem fundo transparente enquanto o Fundo ou o Chroma key estiver ligado para ela."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Suas configurações são salvas para quando você ligá-lo novamente."
@@ -9776,6 +9779,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} já existe e não é um dispositivo v4l2loopback."
 
@@ -10945,6 +10952,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Assume o controle assim que duas das suas transmissões estiverem ativas."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Usa o recorte da pessoa feito pelo Fundo ou pelo Chroma key. Para a transmissão que você está vendo, o Fundo passa a ser Desfoque enquanto nenhuma outra usa o recorte. Outra transmissão só tem fundo transparente enquanto o Fundo ou o Chroma key estiver ligado para ela."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

@@ -831,6 +831,7 @@ fn another_apps_phone_has_an_anti_flicker_shortcut_and_a_spot_for_the_white_bala
     r.event(Event::StreamState { source_id: "lenslink:1".into(), state: theirs.clone() });
     r.state(theirs);
     assert!(listed(&mut r) && r.props()["has-wb-point"] == true);
+    assert!(telescope_core::testing::is_phone_action("camera_control", &r.cam.actions(), "camera.anti_flicker"));
     r.clear();
     assert!(r.cam.run_action(&mut r.host, "camera.anti_flicker", &json!({"op": "set", "option": "50"})).is_some());
     r.event(Event::WbPoint { x: 0.25, y: 0.75 });

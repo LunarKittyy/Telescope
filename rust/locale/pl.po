@@ -1577,6 +1577,9 @@ msgstr "Cięcie"
 msgid "Cut out"
 msgstr "Wytnij"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Dokładniej wycina włosy i krawędzie, zużywając około 40 % rdzenia procesora."
 
@@ -2926,8 +2929,8 @@ msgstr "Zostaje w Twoich źródłach, ale znika z listy źródeł."
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Używa wycięcia sylwetki z Tła lub Chroma key. Dla strumienia, który oglądasz, zamienia Tło na Rozmycie, dopóki nic innego go nie używa. Inny strumień ma przezroczyste tło tylko wtedy, gdy Tło albo Chroma key jest dla niego włączone."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Jej ustawienia są zapisane na wypadek ponownego włączenia."
@@ -9795,6 +9798,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "Urządzenie {device} już istnieje i nie jest urządzeniem v4l2loopback."
 
@@ -10972,6 +10979,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Włącza się, gdy uruchomione są co najmniej dwa jego strumienie."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Używa wycięcia sylwetki z Tła lub Chroma key. Dla strumienia, który oglądasz, zamienia Tło na Rozmycie, dopóki nic innego go nie używa. Inny strumień ma przezroczyste tło tylko wtedy, gdy Tło albo Chroma key jest dla niego włączone."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

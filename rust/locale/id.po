@@ -1571,6 +1571,9 @@ msgstr "Potong"
 msgid "Cut out"
 msgstr "Potong orang"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Potong rambut dan tepi Anda lebih rapi, dengan penggunaan sekitar 40% core CPU."
 
@@ -2914,8 +2917,8 @@ msgstr "Tetap ada di sumber Anda, tetapi tidak muncul di daftar sumber."
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Menggunakan potongan orang dari Latar belakang atau Chroma key. Untuk stream yang sedang Anda lihat, Latar belakang diganti Buram selama tidak dipakai hal lain. Stream lain hanya punya latar belakang transparan saat Latar belakang atau Chroma key aktif untuknya."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Pengaturannya disimpan untuk saat Anda mengaktifkannya kembali."
@@ -9757,6 +9760,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} sudah ada dan bukan perangkat v4l2loopback."
 
@@ -10918,6 +10925,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Akan mengambil alih setelah dua stream berjalan."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Menggunakan potongan orang dari Latar belakang atau Chroma key. Untuk stream yang sedang Anda lihat, Latar belakang diganti Buram selama tidak dipakai hal lain. Stream lain hanya punya latar belakang transparan saat Latar belakang atau Chroma key aktif untuknya."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

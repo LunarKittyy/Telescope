@@ -1565,6 +1565,9 @@ msgstr ""
 msgid "Cut out"
 msgstr ""
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr ""
 
@@ -2911,7 +2914,7 @@ msgstr ""
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
@@ -9732,6 +9735,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
 msgstr ""
 
 #, python-brace-format

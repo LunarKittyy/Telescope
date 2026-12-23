@@ -1574,6 +1574,9 @@ msgstr "Taglio"
 msgid "Cut out"
 msgstr "Solo persona"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Ritaglia capelli e contorni con maggiore precisione, usando circa il 40 % di un core della CPU."
 
@@ -2920,8 +2923,8 @@ msgstr "Resta tra le tue sorgenti ma esce dall'elenco."
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Usa il ritaglio della persona di Sfondo o di Chroma key. Per lo streaming che stai guardando, Sfondo passa a Sfocatura finché nient'altro lo usa. Un altro streaming ha uno sfondo trasparente solo se Sfondo o Chroma key è attivo per lui."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Le relative impostazioni sono salvate per quando lo riattiverai."
@@ -9776,6 +9779,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} esiste già e non è un dispositivo v4l2loopback."
 
@@ -10945,6 +10952,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Si attiva quando due dei suoi flussi sono in streaming."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Usa il ritaglio della persona di Sfondo o di Chroma key. Per lo streaming che stai guardando, Sfondo passa a Sfocatura finché nient'altro lo usa. Un altro streaming ha uno sfondo trasparente solo se Sfondo o Chroma key è attivo per lui."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

@@ -1574,6 +1574,9 @@ msgstr "Kes"
 msgid "Cut out"
 msgstr "Kesip çıkar"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Yaklaşık %40 CPU çekirdeği kullanımıyla saçlarını ve kenarları daha temiz kırp."
 
@@ -2920,8 +2923,8 @@ msgstr "Kaynaklarında kalır ama listeden çıkar."
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Kişinin kesilmiş görüntüsünü Arka plan ya da Chroma key'den alır. Baktığın yayın için, başka hiçbir şey kullanmadığında Arka planı Bulanıklaştırma'ya çevirir. Başka bir yayında şeffaf arka plan, sadece o yayın için Arka plan veya Chroma key açıkken olur."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Ayarları, tekrar açtığın zaman için kaydedilir."
@@ -9776,6 +9779,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} zaten var ve bir v4l2loopback aygıtı değil."
 
@@ -10945,6 +10952,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Yayınlarından ikisi çalıştığında kontrolü devralır."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Kişinin kesilmiş görüntüsünü Arka plan ya da Chroma key'den alır. Baktığın yayın için, başka hiçbir şey kullanmadığında Arka planı Bulanıklaştırma'ya çevirir. Başka bir yayında şeffaf arka plan, sadece o yayın için Arka plan veya Chroma key açıkken olur."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."
