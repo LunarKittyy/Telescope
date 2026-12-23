@@ -347,6 +347,7 @@ component LayerRow inherits Rectangle {
         clicked => { if (root.layer && !was-dragged && self.mouse-x < root.width - root.grip-w - root.inset) { root.pick-clicked(); } }
     }
     Tip { says: root.status; hover: touch.has-hover && touch.mouse-x < Theme.u(18) && !root.any-held; }
+    Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && touch.mouse-x >= Theme.u(18) && !root.any-held; }
     HorizontalLayout {
         // one rhythm: the same inset from the row's edge on the left, top and bottom, and the same gap between the parts
         padding-left: root.inset;
@@ -369,7 +370,7 @@ component LayerRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-        Text {
+        title-text := Text {
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;

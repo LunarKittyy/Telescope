@@ -147,13 +147,14 @@ export component PresetsHeader inherits HorizontalLayout {
     property <length> sub-h: min(sub-content, room);
     // Level with the row that opened it, moved up as far as it takes to keep the whole list in the room
     property <length> sub-y: max(0px, min(Theme.u(2.5) + Theme.u(13) * names.length + (names.length > 0 ? Theme.u(4.5) : 0px) + Theme.u(13) * (root.sub == "rename" ? 1 : 2), room - sub-h));
-    // Wide enough for the longest command, as far as the window has room for both lists
-    property <length> main-w: clamp(save-words.preferred-width + Theme.u(14), Theme.u(95), max(Theme.u(95), WindowBox.width - Theme.u(105)));
+    // Wide enough for the longest command; in a small window the Rename and Delete list beside it gives way first
+    property <length> main-w: clamp(save-words.preferred-width + Theme.u(14), Theme.u(95), max(Theme.u(95), WindowBox.width - Theme.u(75)));
+    property <length> sub-w: WindowBox.width > 0px ? clamp(WindowBox.width - main-w - Theme.u(10), Theme.u(65), Theme.u(95)) : Theme.u(95);
     // One pop-up holds the menu and, beside it, the Rename or Delete list once that is asked for: a second pop-up would take the first one's place
     menu := PopupWindow {
         x: 0;
         y: root.below;
-        width: root.main-w + Theme.u(2) + Theme.u(95);
+        width: root.main-w + Theme.u(2) + root.sub-w;
         height: root.sub != "" ? max(root.main-h, root.sub-y + root.sub-h) : root.main-h;
         close-policy: close-on-click-outside;
         MenuSurface {
@@ -215,7 +216,7 @@ export component PresetsHeader inherits HorizontalLayout {
         if root.sub != "": MenuSurface {
             x: root.main-w + Theme.u(2);
             y: root.sub-y;
-            width: Theme.u(95);
+            width: root.sub-w;
             height: root.sub-h;
             leaving: root.leaving;
             Flickable {

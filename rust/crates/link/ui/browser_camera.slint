@@ -18,6 +18,7 @@ component LinkShown inherits Text {
     overflow: elide;
     vertical-alignment: center;
     horizontal-stretch: 1;
+    if root.preferred-width > root.width + 0.5px: Tip { says: root.text; inert: true; }
 }
 
 export component BrowserCameraCard inherits Card {

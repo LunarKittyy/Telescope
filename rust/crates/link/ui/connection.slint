@@ -308,8 +308,8 @@ component FoundLine inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: Theme.u(0.5);
-            Text { text: item.name; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; overflow: elide; accessible-role: none; }
-            Text { text: item.sub; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; }
+            name-text := Text { text: item.name; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; overflow: elide; accessible-role: none; if name-text.preferred-width > name-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; } }
+            sub-text := Text { text: item.sub; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; if sub-text.preferred-width > sub-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; } }
         }
         VerticalLayout {
             alignment: center;
@@ -1295,7 +1295,7 @@ component SourceLine inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: Theme.u(0.5);
-            Text {
+            name-text := Text {
                 text: item.name;
                 font-family: Theme.font;
                 font-size: Theme.body;
@@ -1303,14 +1303,16 @@ component SourceLine inherits Rectangle {
                 color: item.hidden ? Theme.ink2.mix(Theme.dis, 0.5) : Theme.ink;
                 overflow: elide;
                 accessible-role: none;
+                if name-text.preferred-width > name-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; }
             }
-            Text {
+            sub-text := Text {
                 text: item.sub;
                 font-family: Theme.font;
                 font-size: Theme.small;
                 color: item.hidden ? Theme.ink2.mix(Theme.dis, 0.5) : Theme.ink2;
                 overflow: elide;
                 accessible-role: none;
+                if sub-text.preferred-width > sub-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; }
             }
         }
         if item.status != "": Rectangle {
