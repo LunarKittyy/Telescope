@@ -7079,7 +7079,7 @@ msgstr "La app de Telescope en {phone} es más antigua que esta."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "La app de Telescope en {phone} es más antigua que esta. Actualízala en el teléfono."
 
-msgid "The USB connection keeps dropping. Telescope will try again soon. Try another cable or USB port if it keeps happening."
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
 msgstr ""
 
 msgid "The USB link is already set up"
