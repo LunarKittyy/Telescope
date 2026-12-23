@@ -44,7 +44,7 @@ A button or setting is gone
 ### Badges {#badges}
 
 Vision download required
-: On Auto framing, Background, Expose for my face and Privacy blur, which need a separate download the first time. **Remove download** next to the **People** heading deletes it. Privacy blur's **Blur now** works without it.
+: On plugins that need a separate download the first time, like Auto framing, Expose for my face and Privacy blur. **Remove download** next to the **People** heading deletes it. Privacy blur's **Blur now** works without it.
 
 Required
 : Devices and connection, Advanced settings and Updates can't be switched off.

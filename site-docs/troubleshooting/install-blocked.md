@@ -45,7 +45,7 @@ Windows shows an admin prompt
 {% </pictures> %}
 
 Windows blocks the file and there's no way past it
-: That's Smart App Control on Windows 11, or a policy at work. Smart App Control has no way to allow a single app. You can turn it off in **Windows Security** under **App & browser control**. Turning it on again later takes a reinstall of Windows.
+: That's Smart App Control on Windows 11, or a policy at work. Smart App Control has no way to allow a single app. You can turn it off in **Windows Security** under **App & browser control**. If Windows doesn't have the 2026 updates yet, turning it on again takes a reinstall.
 
 {% <pictures> %}
 {{ <picture src="steps/win-smart-app-control.webp" alt="The Smart App Control page in Windows Security with Off marked" /> }}

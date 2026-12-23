@@ -51,7 +51,7 @@ Switch on **Compare** to see the picture before and after, side by side. Only yo
 
 A LUT is a ready-made look in a `.cube` file. Go to **LUT**, pick your file and use **Strength** to tone it down.
 
-To take your look into video editing or other software, **Export grade…** saves all of it, LUT included, as a `.cube` file.
+To take your look into video editing or other software, **Export grade** saves all of it, LUT included, as a `.cube` file.
 
 ## Save the look {#save .step}
 

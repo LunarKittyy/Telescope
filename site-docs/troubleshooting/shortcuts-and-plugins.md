@@ -32,7 +32,7 @@ Its control is greyed out or hidden right now. That happens without a phone, wit
 **Mute** is the exception: it mutes the live mic whichever camera is on screen.
 {% </upcoming> %}
 
-To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
+Hover a greyed out control on the **Camera** card to see why.
 
 ## "Another app already uses this key" (Windows) {#key-taken}
 
@@ -59,7 +59,7 @@ Other desktops
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
 
 {% <upcoming version="5.5.0"> %}
-Background doesn't need the download any more. It also works on processors without AVX and AES.
+Background doesn't need the download any more.
 {% </upcoming> %}
 
 If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
@@ -67,6 +67,10 @@ If that fails, get the vision pack zip for your system from the [releases page](
 ## "This doesn't work on this computer's processor." {#processor}
 
 Plugins that find people need a 64-bit Intel or AMD processor. On Linux it also needs AVX and AES, which many Celeron, Pentium and Atom ones and most from before 2011 don't have. If `grep avx /proc/cpuinfo | grep aes` prints nothing, yours doesn't. Background still works there with **High quality cutout** on.
+
+{% <upcoming version="5.5.0"> %}
+Background works on any processor.
+{% </upcoming> %}
 
 ## "MediaPipe didn't load on this computer." {#mediapipe}
 

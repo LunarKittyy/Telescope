@@ -44,15 +44,15 @@ The phone won't join
 
 ## Arrange them {#arrange .step}
 
-Turn on the switch on the **One picture** card. **Start from** gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
+Turn on the switch on the **One picture** card and click **Edit picture**{{ <button_icon name="pencil" /> }}. **Start from** at the top gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
 
-Click **Edit picture…**{{ <button_icon name="pencil" /> }} to fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
+Then fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
 
 The combined picture goes out on the **Telescope** camera, the one your apps already use.
 
 ## Save layouts and switch between them {#layouts .step}
 
-Save a layout under a name on the card, then make another. Picking one plays a **Transition**, and you can choose which. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
+**Save as** in the same window saves the layout under a name. Make another, then switch between them on the card. Pick the **Transition** it plays there too. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
 
 With two saved layouts you can also turn on **Auto director**, which switches to your desk when it sees your hands there.
 

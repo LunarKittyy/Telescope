@@ -42,7 +42,7 @@ Android only runs Wi-Fi at full speed with the screen on. That's why the screen 
 
 ## Give it power and air {#power .step}
 
-A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and don't leave it in the sun. The **Phone** card on the computer warns you when the charger can't give enough power.
+A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and don't leave it in the sun. Telescope warns you if the battery is low and still dropping on the charger.
 
 ## Set alerts {#alerts .step}
 

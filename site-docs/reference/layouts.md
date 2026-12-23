@@ -41,7 +41,7 @@ Limits
 
 ## Several cameras in one picture {#several-cameras-in-one-picture}
 
-For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture…**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
+For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
 
 Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
@@ -77,7 +77,7 @@ Looks
 
 ### Layouts and transitions {#layouts}
 
-**Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. Save layouts under a name and pick them on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
+In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
@@ -89,7 +89,7 @@ Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3
 - **Cut** switches at once.
 {% </fold> %}
 
-With **Motion** set to Reduced under **Appearance**, every transition is a short crossfade. With motion off it's a cut. Changes made in the editor apply straight away.
+With **Motion** set to Reduced under **General** in Settings, every transition is a short crossfade. With motion off it's a cut. Changes made in the editor apply straight away.
 
 ### Auto director {#auto-director}
 

@@ -139,8 +139,12 @@ The corners are saved for each phone and presets save them too.
 
 Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope shows a prompt to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
 
+{% <upcoming version="5.5.0"> %}
+Background no longer needs it.
+{% </upcoming> %}
+
 It only works on 64-bit Intel and AMD computers for now.
 
 {% <fold title="Saving processor and battery"> %}
-Background and Auto framing work less while nothing moves. **Power-saving effects** under Video in Settings slows them while you move too. With Auto framing on Head or Chest it can follow your face instead of your body, which costs a fraction as much. A big move still gets a fresh outline at once.
+Effects that use the download work less while nothing moves. **Power-saving effects** under Video in Settings slows them while you move too. With Auto framing on Head or Chest it can follow your face instead of your body, which costs a fraction as much. A big move still gets a fresh outline at once.
 {% </fold> %}
