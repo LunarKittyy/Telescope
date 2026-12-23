@@ -1,13 +1,43 @@
 # Site media
 
-The tooling behind the clips on the website and in the README. It also makes how-to clips from a script plus two pages for looking through the app's screens.
+The tooling behind the pictures and clips on the website and in the README. It also makes two pages for looking through the app's screens.
 
-The site's clips (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture) are made by hand. None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures show a plush moth and a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
+## After a release
+
+```
+python pictures.py
+```
+
+This downloads the newest release and makes the pictures of the desktop app again: the guides' screenshots and drawings, the window on the home page, the README banner, the social preview and the how-to clips. It takes about ten minutes, or one with `--no-clips`. Files that look the same stay as they are.
+
+1. Open the page it names at the end. It has every changed picture before and after.
+2. Read what it lists above them: pictures that couldn't be made and hand-made ones whose part of the app has changed.
+3. If a changed picture has other words or buttons now, check its alt text and the steps around it.
+4. Commit `site/media`, `docs/assets` and `made-from.txt`.
+
+`made-from.txt` has the release the pictures show. `tools/docs_fresh.py` compares it with the newest tag, so the summary of the Docs check and the release checklist say when the pictures are old.
+
+Only a stable release can change files. `python pictures.py ../../rust/target/debug/telescope-rs` shows what your own build would change, without replacing anything. Names after it make only those pictures: `python pictures.py v5.5.0 mic-gain mcp`.
+
+`pictures_list.py` has a line for each picture:
+
+```python
+app("mic-gain", "mic", "Gain", margin=16, row=True)
+```
+
+That's the picture's name, the screen it's on, the button to outline and how to cut it. Buttons go by their English text, so a button that moves takes its picture along. If one was renamed or removed the command says so, leaves the old picture and `made-from.txt` alone and lists the names on that screen. Fix the line and run it again.
+
+A screen is a scene of the app (`telescope-rs scenes --list`) or one card with settings from the list. They're drawn without access to your home folder, computer name or network. Their pairing codes are made up and pair with nothing.
+
+## Clips made by hand
+
+The site's other clips (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture) are made by hand. None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures show a plush moth and a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
 
 ## You need
 
-- The desktop app built in `rust/` (`cargo build -p telescope-app`), or `TELESCOPE_RS=/path/to/telescope-rs`. Run the scenes headless, never as a window on your desktop.
-- Python 3 with `playwright`, `Pillow`, `numpy` and `opencv-python`, and a Chromium for Playwright (`playwright install chromium`, or `CHROMIUM=/path/to/chromium`).
+- For everything but `pictures.py`, the desktop app built in `rust/` (`cargo build -p telescope-app`), or `TELESCOPE_RS=/path/to/telescope-rs`. Run the scenes headless, never as a window on your desktop.
+- Linux with `bwrap` (bubblewrap) for `pictures.py`.
+- Python 3 with `playwright`, `Pillow`, `numpy`, `opencv-python` and `qrcode`, and a Chromium for Playwright (`playwright install chromium`, or `CHROMIUM=/path/to/chromium`).
 - ffmpeg with libx264, libwebp and libaom-av1.
 
 Run everything from this folder. Frames and other generated files go in `work/` (or `SITE_MEDIA_WORK`), which git ignores. Finished clips go to `site/media` under the same names as before: `NAME.mp4`, `NAME.webp`, `NAME-poster.webp`, plus `NAME.avif` for the README.
@@ -23,7 +53,7 @@ python howto.py howtos/pair-a-phone.txt --stills 0,3.5,11    # only these second
 python howto.py howtos/pair-a-phone.txt --plan               # only play it, to see that every step works
 ```
 
-It writes the mp4, webp, avif and poster to `work/NAME/out`. Smaller files for the website go to `work/NAME/out/site`. Make the wide and the vertical clip and copy the files of both `site` folders to `site/media/howto`. The scripts are in `howtos/`, one step on each line:
+It writes the mp4, webp, avif and poster to `work/NAME/out`. Smaller files for the website go to `work/NAME/out/site`, and `--site` makes only those. `pictures.py` makes both shapes from the released app and copies them to `site/media/howto`. A clip of your own build could show something that isn't out yet. The scripts are in `howtos/`, one step on each line:
 
 | Step | What it does |
 |---|---|
@@ -126,21 +156,13 @@ The scripts in `clips/` write `work/NAME/c%05d.png` directly. Skip `render.py` a
 
 Look at the frames before you encode them. An effect that does nothing looks like a fine clip until you compare it with the first frame.
 
-**The home page's window.** `site/media/hero` is the app with a hole where the live picture goes, plus the Camera card once for each lens:
-
-```
-python clips/states.py window > work/window-states.jsonl
-telescope-rs scenes work/window --site-window work/window-states.jsonl --scale 2
-python clips/window_build.py
-```
-
-**The README banner and the social preview.** Both come from `scenes/banner/index.html`:
+**The README banner and the social preview.** Both come from `scenes/banner/index.html` and `pictures.py` makes them. To try something on them:
 
 ```
 python banner.py work/banner
 ```
 
-It writes `banner.png` for the README (2560x1280 with round, see-through corners) and `social-preview.png` (1280x640). Copy the first one to `docs/assets/banner.png` and the second to `site/media/social-preview.png`, which link previews of the website use. Upload the second one under Social preview in the repo's settings on GitHub too (it has to be under 1 MB).
+It writes `banner.png` for the README (2560x1280 with round, see-through corners) and `social-preview.png` (1280x640). The first is `docs/assets/banner.png` and the second `site/media/social-preview.png`, which link previews of the website use. When it changes, upload the second one under Social preview in the repo's settings on GitHub too (it has to be under 1 MB).
 
 To change the picture in the app, replace `site/media/pictures/lens-23.webp`, or pass a 16:9 file with `--picture photo.jpg` to try it first. The window around it is `site/media/hero/app.webp`.
 
@@ -148,39 +170,32 @@ To change the picture in the app, replace `site/media/pictures/lens-23.webp`, or
 
 The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo. If it leaves some paper behind, or Auto framing doesn't find the moth, put a `clips.json` in the same folder with another `chroma_tolerance` or `framing_view` (left, top and width of the crop).
 
-## Pictures in the guides
+## Pictures of other programs and the phone
 
-`doc_pictures.py` cuts the small screenshots for the guides out of full captures and writes them to `site/media/steps`. `doc_pictures_list.py` has a line for each one with its capture, the crop and the box that gets outlined, in pixels of the capture. It also makes the drawings, which are the sections of `scenes/docs/index.html`.
+The guides also show Windows, Android, OBS and the phone app. Those are cut by hand from full captures with `doc_pictures.py`. `doc_pictures_list.py` has a line for each one with its capture, the crop and the box that gets outlined, in pixels of the capture. The drawings are the sections of `scenes/docs/index.html`.
 
 ```
-python doc_pictures.py CAPTURES                  # all of them
-python doc_pictures.py CAPTURES wifi-guest       # only this one
+python doc_pictures.py CAPTURES win-edge-keep phone-moon
 ```
 
 The captures aren't in the repo. `CAPTURES` is a folder with these in it:
 
 | Folder | What | How |
 |---|---|---|
-| `app`, `pairing` | Whole windows of the desktop app | `telescope-rs scenes OUT --scale 2` |
-| `card` | One card | `telescope-rs scenes OUT --card NAME --card-width 400 --config-lines STATES.jsonl --scale 2` |
-| `live` | Cards and banners that need a running stream | The desktop app in a hidden session with a stand-in phone, the way `rust/tools/stress/stress.py` starts it, at 2x |
+| `live` | Banners that need a running stream | The desktop app in a hidden session with a stand-in phone, the way `rust/tools/stress/stress.py` starts it, at 2x |
 | `phone` | The phone app and Android's questions | `adb exec-out screencap -p` on a 1440 pixel wide phone or emulator |
 | `windows` | Windows' own windows, the installer and OBS | A 1920x1200 screen at 150 % |
-| `site` | The two wide checklists from 5.3 | `checklist.webp` and `checklist-windows.webp` in `site/media/steps` |
-
-Some captures need a change before they're right for a guide:
-
-- The scenes pair on port 47000 and a real install uses 7479. Change the port in `rust/app/src/scenes.rs` before you capture `pairing`.
-- The checklist's code downloads the nightly phone app, in stable versions too. `code=` in the list swaps it for the stable one.
-- The Video settings name your graphics card. Crop that line out.
 
 If a capture comes out different, measure the crop again and change its line. Use two crops of the same height next to each other. Look for names, addresses, serial numbers and notifications before you add a picture.
+
+A hand-made picture that shows Telescope also has a line at the end of `pictures_list.py` with the code it depends on. `pictures.py` names the ones whose code changed since they were taken.
 
 ## What's in here
 
 - `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared photos in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
-- `doc_pictures.py`, `doc_pictures_list.py`: the pictures in the guides.
+- `pictures.py`, `pictures_list.py`: every picture of the desktop app, made from a release.
+- `doc_pictures.py`, `doc_pictures_list.py`: the pictures cut by hand and the drawings.
 - `howto.py`, `howtos/`, `phone.py` and `phone/` make the how-to clips with their page in `scenes/howto`.
 - `compare.py` and `gallery.py` make the two pages of screens from `scenes/studio`. `app.py` has what they share with `howto.py`.
 - `render.py`, `shoot.py`: frames of a page, `window.READY`, `seek(t)` and `DURATION` being what a page has to offer.

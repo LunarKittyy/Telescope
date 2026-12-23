@@ -1,5 +1,5 @@
 # python doc_pictures.py SOURCES [NAME...]: the cropped screens and drawings in the guides, written to site/media/steps
-import os, sys
+import io, os, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -58,7 +58,7 @@ def add(name, kind, source, *args, **kw):
 exec((HERE / "doc_pictures_list.py").read_text())
 
 
-def drawings(names):
+def drawings(names, out=OUT):
     """Drawings for what can't be photographed: sections of scenes/docs/index.html, by id"""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -72,14 +72,12 @@ def drawings(names):
             name = s.get_attribute("id")
             if names and name not in names:
                 continue
-            s.screenshot(path="/tmp/_drawing.png")
-            save(name, Image.open("/tmp/_drawing.png").convert("RGB"))
+            save(name, Image.open(io.BytesIO(s.screenshot())).convert("RGB"), out)
         b.close()
-    os.remove("/tmp/_drawing.png") if os.path.exists("/tmp/_drawing.png") else None
 
 
-def save(name, im):
-    f = OUT / f"{name}.webp"
+def save(name, im, out=OUT):
+    f = out / f"{name}.webp"
     for q in (86, 78, 70):
         im.save(f, quality=q, method=6)
         if f.stat().st_size < 40_000:
