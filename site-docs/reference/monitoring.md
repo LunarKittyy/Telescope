@@ -32,6 +32,23 @@ Sign on another device
 Webhook
 : Sends a request when you go on or off air, for Home Assistant, a smart plug and the like. POST sends what you put in **Going on air** or **Going off air** (`{"on_air": true}` if empty), GET adds it to the address. **Send a test** tries it at once.
 
+  {% <fold title="Turn a light on with Home Assistant"> %}
+  Make a new automation in Home Assistant, pick **Edit in YAML** from its menu and paste this. Change `light.desk` to your light and the webhook's name to something nobody would guess.
+
+  ```yaml
+  alias: On air light
+  triggers:
+    - trigger: webhook
+      webhook_id: on-air-4f9c2e71
+  actions:
+    - action: "light.turn_{% raw %}{{ 'on' if trigger.json.on_air else 'off' }}{% endraw %}"
+      target:
+        entity_id: light.desk
+  ```
+
+  In Telescope, set the webhook's address to `http://homeassistant.local:8123/api/webhook/on-air-4f9c2e71` with your own name at the end. Leave the method on POST and the two texts empty, then press **Send a test**.
+  {% </fold> %}
+
   {% <fold title="If the webhook stops answering"> %}
   You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first, also when you log out or shut the computer down.
   {% </fold> %}

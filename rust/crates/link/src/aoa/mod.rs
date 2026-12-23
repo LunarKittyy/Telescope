@@ -36,6 +36,10 @@ const QUIET_ATTEMPTS: u32 = 3;
 /// Short-lived links in a row before the next one is made to wait, twice as long each time after that.
 const SHORT_LINKS: u32 = 3;
 
+/// The same for links that ended with the phone off the bus. A loose plug does that a few times and is worth trying again at once,
+/// but a phone that keeps throwing itself off the bus looks the same from here.
+const LOOSE_LINKS: u32 = 8;
+
 /// Cooldowns after which the limit on tries lapses (8 minutes); also the longest the back-off gets.
 const LAPSE: u32 = 16;
 
@@ -48,6 +52,10 @@ struct Waits {
     healthy: Duration,
     /// A link that lasted this long clears the count of short-lived ones.
     stable: Duration,
+    /// How long the bus may take to show that the phone whose link ended has left it.
+    gone: Duration,
+    /// A phone asked to switch that's back in its usual mode for this long was plugged in again meanwhile, or doesn't do it.
+    back: Duration,
     /// A phone just asked to switch may be showing "Open Telescope?" and wait for a tap.
     prompt: Duration,
     /// The same for a phone somebody picked, who may have to find it, unlock it and read the question first.
@@ -67,7 +75,7 @@ struct Waits {
 impl Default for Waits {
     fn default() -> Waits {
         let secs = Duration::from_secs;
-        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
+        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), gone: secs(1), back: secs(2), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
                 claim: secs(2), switch: secs(10), reset: secs(20), rollback: secs(20) }
     }
 }
@@ -215,8 +223,12 @@ struct Phone {
     known: bool,
     /// The last link worked and ended.
     ended: bool,
-    /// Links in a row that ended before they counted as stable.
+    /// Links in a row that ended before they counted as stable, with the phone still on the bus.
     short: u32,
+    /// The same with the phone off the bus.
+    loose: u32,
+    /// When such a link ended and the seat it had, until it's clear which of the two it was.
+    fell: Option<(Instant, Option<Seat>)>,
     /// No try before this: the links keep falling over.
     not_before: Option<Instant>,
     /// What this user could open when the phone last refused it.
@@ -234,8 +246,29 @@ struct Phone {
 impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
-                ended: false, short: 0, not_before: None, denied: None, switched: false,
+                ended: false, short: 0, loose: 0, fell: None, not_before: None, denied: None, switched: false,
                 released: false, releasing: false, ports: Vec::new() }
+    }
+
+    /// How long the links that didn't last make the next one wait, twice as long each time.
+    fn rest(&self, waits: &Waits) -> Option<Instant> {
+        let over = self.short.checked_sub(SHORT_LINKS).max(self.loose.checked_sub(LOOSE_LINKS))?;
+        Some(Instant::now() + waits.cooldown * (1 << over.min(4)).min(LAPSE))
+    }
+
+    /// Sorts the last link that didn't last by where the phone is now: gone or in another seat, its cable was out.
+    fn sort_fall(&mut self, place: &Place, waits: &Waits) {
+        let Some((at, had)) = &self.fell else { return };
+        let left = match place {
+            Place::Absent => true,
+            Place::Accessory(seat) | Place::Normal(seat) => had.as_ref() != Some(seat),
+        };
+        if left {
+            (self.short, self.loose, self.fell) = (self.short.saturating_sub(1), self.loose + 1, None);
+            self.not_before = self.rest(waits);
+        } else if at.elapsed() >= waits.gone {
+            self.fell = None;
+        }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -337,7 +370,7 @@ impl Accessories {
         let shared = Arc::get_mut(&mut self.shared).unwrap();
         let ms = Duration::from_millis;
         shared.timing = Timing { beat: ms(30), dead_after: ms(200) };
-        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
+        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), gone: ms(0), back: ms(50), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
                                claim: ms(150), switch: ms(1000), reset: ms(1000), rollback: ms(3000) };
         self
     }
@@ -374,9 +407,11 @@ impl Accessories {
                 return;
             }
             // Gone from the bus, or a different seat than the last time: plugged in again
-            let (seat, usual) = match shared.bus.place(serial) {
+            let place = shared.bus.place(serial);
+            phone.sort_fall(&place, &shared.waits);
+            let (seat, usual) = match place {
                 Place::Absent => {
-                    *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, not_before: phone.not_before,
+                    *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, loose: phone.loose, not_before: phone.not_before,
                                      released: phone.released && phone.releasing, releasing: phone.releasing, ..Phone::new() };
                     return;
                 }
@@ -493,7 +528,8 @@ impl Accessories {
                     // A try of its own is under way, and may be all it takes
                     State::Up(..) | State::Linking => {}
                     State::Idle | State::Down => {
-                        (phone.attempts, phone.failed_at, phone.not_before, phone.denied, phone.short) = (1, None, None, None, 0);
+                        (phone.attempts, phone.failed_at, phone.not_before, phone.denied) = (1, None, None, None);
+                        (phone.short, phone.loose, phone.fell) = (0, 0, None);
                         phone.released = false;
                         phone.state = State::Linking;
                         break phone.ended;
@@ -590,6 +626,11 @@ impl Accessories {
         self.shared.phones.lock().unwrap().get(serial).is_some_and(|p| p.up().is_some())
     }
 
+    /// Whether the phone has no link and the last few didn't last.
+    pub fn keeps_dropping(&self, serial: &str) -> bool {
+        self.shared.phones.lock().unwrap().get(serial).is_some_and(|p| p.up().is_none() && p.short + p.loose >= SHORT_LINKS)
+    }
+
     /// Quitting: ends the links and sends each phone back to its usual USB mode, which leaves file transfer working. Switches
     /// under way are undone. Returns by `deadline` whatever is left (finish_rollbacks sees to that).
     pub fn shutdown(&self, deadline: Instant) {
@@ -666,7 +707,9 @@ fn finish(shared: &Shared, serial: &str, generation: u64, linked: Option<Arc<Lin
                 phone.state = State::Down;
             }
         }
-        if let Place::Accessory(seat) | Place::Normal(seat) = shared.bus.place(serial) {
+        let place = shared.bus.place(serial);
+        phone.sort_fall(&place, &shared.waits);
+        if let Place::Accessory(seat) | Place::Normal(seat) = place {
             phone.seat = Some(seat);
         }
         phone.up()?;
@@ -730,6 +773,10 @@ fn attempt(shared: &Arc<Shared>, serial: &str, ended: bool, ask: &Ask) -> Result
         e => {
             log::info!("USB accessory link to {serial} didn't come up: {e}");
             finish(shared, serial, generation, None);
+            // Tried again at once when it's back, up to the usual number of tries
+            if let (Fail::Absent, Some(phone)) = (e, shared.phones.lock().unwrap().get_mut(serial)) {
+                phone.failed_at = phone.failed_at.filter(|_| phone.attempts >= QUIET_ATTEMPTS);
+            }
         }
     }
     Err(failed)
@@ -767,7 +814,7 @@ fn claim(shared: &Shared, serial: &str) -> Result<Option<SwitchClaim>, Fail> {
     }
 }
 
-fn wait_for_place(shared: &Shared, within: Duration, serial: &str, there: impl Fn(Place) -> bool) -> bool {
+fn wait_for_place(shared: &Shared, within: Duration, serial: &str, mut there: impl FnMut(Place) -> bool) -> bool {
     let until = Instant::now() + within;
     while Instant::now() < until {
         if there(shared.bus.place(serial)) {
@@ -782,6 +829,10 @@ fn wait_for_place(shared: &Shared, within: Duration, serial: &str, there: impl F
 fn to_normal(shared: &Shared, serial: &str) -> Result<(), Fail> {
     // Quitting has stopped the streams, and the phone goes back whatever still holds a forward
     let _claim = if shared.quitting.load(Ordering::SeqCst) { None } else { claim(shared, serial)? };
+    // Its next seat is this reset's doing: a link that ended before it ended with the phone still there
+    if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial) {
+        phone.fell = None;
+    }
     shared.bus.reset(serial)?;
     // Quitting only has to send it back, not see it arrive
     let back = |p: Place| matches!(p, Place::Normal(_)) || shared.quitting.load(Ordering::SeqCst);
@@ -827,6 +878,7 @@ fn switch_and_link(shared: &Arc<Shared>, serial: &str, generation: u64, ask: &As
 
 fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mut Option<SwitchClaim>, ask: &Ask) -> Result<Link, Fail> {
     let over = || ask.over(shared);
+    let had = shared.bus.place(serial);
     let mut sent = false;
     let asked = shared.bus.switch(serial, ask.purpose, &mut || {
         sent = !over();
@@ -847,11 +899,20 @@ fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mu
         log::info!("Asking {serial} to switch ended in an error, waiting to see whether it did: {e}");
     }
     // Waited for even when quitting: it has to be there to be sent back
-    if !wait_for_place(shared, shared.waits.switch, serial, |p| matches!(p, Place::Accessory(_))) {
-        return Err(match shared.bus.place(serial) {
-            Place::Absent => Fail::Absent,
-            _ => Fail::Other("the phone didn't come back as an accessory".into()),
-        });
+    let mut back = None;
+    wait_for_place(shared, shared.waits.switch, serial, |p| {
+        match (&had, &p) {
+            (Place::Normal(old), Place::Normal(new)) if old != new => { back.get_or_insert_with(Instant::now); }
+            _ => back = None,
+        }
+        matches!(p, Place::Accessory(_)) || back.is_some_and(|at| at.elapsed() >= shared.waits.back)
+    });
+    match shared.bus.place(serial) {
+        Place::Accessory(_) => {}
+        // Out for a moment in the middle of it, and nobody's asking it to switch any more
+        Place::Absent => return Err(Fail::Absent),
+        Place::Normal(_) if back.is_some() => return Err(Fail::Absent),
+        Place::Normal(_) => return Err(Fail::Other("the phone didn't come back as an accessory".into())),
     }
     let until = Instant::now() + shared.waits.prompt.max(ask.prompt);
     let mut link = open_link(shared, serial, generation)?;
@@ -919,9 +980,13 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
             phone.failed_at = Some(Instant::now());
         }
         // One that keeps dying waits longer each time, however long each link just about lasted
-        phone.short = if lived >= shared.waits.stable { 0 } else { phone.short + 1 };
-        phone.not_before = (phone.short >= SHORT_LINKS)
-            .then(|| Instant::now() + shared.waits.cooldown * (1 << (phone.short - SHORT_LINKS).min(4)).min(LAPSE));
+        if lived >= shared.waits.stable {
+            (phone.short, phone.loose, phone.fell, phone.not_before) = (0, 0, None, None);
+        } else {
+            phone.short += 1;
+            phone.fell = Some((Instant::now(), phone.seat.clone()));
+            phone.not_before = phone.rest(&shared.waits);
+        }
         let ports = std::mem::take(&mut phone.ports);
         // Marked under this lock: whoever sees the new state finds the old forwards dead already
         if let Some(gate) = shared.gate.get() {
@@ -986,6 +1051,8 @@ mod tests {
         appears_held: AtomicBool,
         /// The request reaches the phone and the transfer still ends in an error.
         start_errors: AtomicBool,
+        /// Times more that the cable is out for a moment in the middle of a switch.
+        pulled_in_switch: AtomicU32,
         access: AtomicU32,
         reset_fails: AtomicBool,
         tethers: AtomicBool,
@@ -1003,8 +1070,8 @@ mod tests {
             Arc::new(FakePhone {
                 place: Mutex::new(place), seat: AtomicU32::new(1), app_attached: AtomicBool::new(attached), denied: AtomicBool::new(false),
                 attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(), speakers: Mutex::default(),
-                no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_held: AtomicBool::new(false), not_sent: AtomicU32::new(0),
-                reset_hangs: AtomicBool::new(false), reset_takes: AtomicU32::new(0), appears_after: AtomicU32::new(0), appears_held: AtomicBool::new(false), start_errors: AtomicBool::new(false),
+                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_held: AtomicBool::new(false), not_sent: AtomicU32::new(0),
+                 reset_hangs: AtomicBool::new(false), reset_takes: AtomicU32::new(0), appears_after: AtomicU32::new(0), appears_held: AtomicBool::new(false), start_errors: AtomicBool::new(false), pulled_in_switch: AtomicU32::new(0),
                 access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), debugging: AtomicBool::new(false), adb_state: Mutex::default(),
                 asked_for: Mutex::default(), on_stamp: Mutex::default(),
             })
@@ -1078,6 +1145,10 @@ mod tests {
                 return Err(Fail::Other("not sent".into()));
             }
             self.0.switches.fetch_add(1, Ordering::SeqCst);
+            if self.0.pulled_in_switch.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+                self.0.seat.fetch_add(1, Ordering::SeqCst);
+                return Ok(());
+            }
             let (phone, after) = (self.0.clone(), self.0.appears_after.load(Ordering::SeqCst));
             let appear = move || {
                 std::thread::sleep(Duration::from_millis(after.into()));
@@ -1853,6 +1924,82 @@ mod tests {
         settle();
         assert!(!aoa.linked("s"));
         assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "backing off");
+    }
+
+    /// One pull of the cable with the app fine, seen by an offer meanwhile or not, and the cable back in.
+    fn pull_and_plug(aoa: &Accessories, phone: &FakePhone, seen: bool) {
+        *phone.place.lock().unwrap() = "gone";
+        phone.kill_app();
+        wait_for("noticed", || !aoa.linked("s"));
+        if seen {
+            aoa.offer("s");
+        }
+        phone.seat.fetch_add(1, Ordering::SeqCst);
+        phone.app_attached.store(true, Ordering::SeqCst);
+        *phone.place.lock().unwrap() = "normal";
+    }
+
+    fn waits(aoa: &Accessories) -> bool {
+        aoa.shared.phones.lock().unwrap()["s"].not_before.is_some()
+    }
+
+    #[test]
+    fn a_loose_plug_is_linked_again_at_once() {
+        for seen in [true, false] {
+            let (aoa, phone) = rig("normal", true);
+            let aoa = aoa.waits(|w| (w.cooldown, w.stable) = (Duration::from_secs(60), Duration::from_secs(60)));
+            for _ in 0..LOOSE_LINKS {
+                aoa.offer("s");
+                wait_for("linked", || aoa.linked("s"));
+                pull_and_plug(&aoa, &phone, seen);
+            }
+            let tried = phone.switches.load(Ordering::SeqCst);
+            aoa.offer("s");
+            settle();
+            assert!(aoa.keeps_dropping("s"));
+            assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "one that never stops waits too");
+        }
+    }
+
+    #[test]
+    fn a_cable_pulled_during_a_switch_is_tried_again_at_once() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = aoa.waits(|w| (w.cooldown, w.switch) = (Duration::from_secs(60), Duration::from_secs(60)));
+        phone.pulled_in_switch.store(1, Ordering::SeqCst);
+        wait_for("linked", || {
+            aoa.offer("s");
+            aoa.linked("s")
+        });
+        assert_eq!(phone.switches.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_phone_that_never_switches_is_left_alone_after_three_tries() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = aoa.waits(|w| (w.cooldown, w.switch) = (Duration::from_secs(60), Duration::from_secs(60)));
+        phone.pulled_in_switch.store(u32::MAX, Ordering::SeqCst);
+        for _ in 0..40 {
+            aoa.offer("s");
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(phone.switches.load(Ordering::SeqCst), QUIET_ATTEMPTS);
+    }
+
+    #[test]
+    fn pulling_the_cable_doesnt_make_up_for_links_that_fell_over() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = aoa.waits(|w| (w.cooldown, w.stable) = (Duration::from_secs(60), Duration::from_secs(60)));
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        pull_and_plug(&aoa, &phone, true);
+        for n in 0..SHORT_LINKS {
+            assert!(!waits(&aoa), "after {n}");
+            aoa.offer("s");
+            wait_for("linked", || aoa.linked("s"));
+            phone.kill_app();
+            wait_for("noticed", || !aoa.linked("s"));
+        }
+        assert!(waits(&aoa));
     }
 
     #[test]

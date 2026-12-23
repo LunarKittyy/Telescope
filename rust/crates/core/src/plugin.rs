@@ -212,7 +212,7 @@ pub trait Plugin: Send {
     }
     /// Why run_action gave None, in the words the card's own tooltip has for it. None when the card gives no reason.
     fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
-        None
+        self.card_controls().and_then(Controls::why)
     }
     /// A key held for an ActionSpec with on_release came back up.
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {

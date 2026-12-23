@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
+use telescope_core::host::HostShell;
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
 use telescope_core::services::Services;
@@ -894,6 +895,29 @@ fn drive(w: &std::rc::Rc<telescope_shell::window::Window>, session: u64, calls: 
     w.process();
 }
 
+/// The window right after a shortcut that could do nothing, streaming or not.
+fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
+    let said = if live { tr("This lens has no flash to use as a torch") } else { tr("Not streaming") };
+    Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            if live {
+                start_stream(w, "phone:a", None);
+                w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+                w.process();
+                telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            }
+            let mut state = w.state.borrow_mut();
+            telescope_shell::host::Ctx { state: &mut state, me: "shortcuts".into() }.tell(&format!("{}: {said}", tr("Torch")));
+            drop(state);
+            w.process();
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
+    }
+}
+
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
@@ -1536,6 +1560,10 @@ pub fn all() -> Vec<Scene> {
     }
     // The controls an AI app changes get an outline for a moment
     scenes.push(Scene::new("mcp-outline", || mcp_scene(Mcp::Changing, Page::Card { plugin: "colour_grading".into() }, CARD_WIDTH)));
+    // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
+    for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
+        scenes.push(Scene::new(id, move || refused_key(live, size)));
+    }
     // The Webcam card for a DSLR, a webcam, and a narrow card (where the strip of tiles wraps)
     for (id, camera, width) in [("webcam-dslr", Webcam::Dslr, CARD_WIDTH), ("webcam-dslr-narrow", Webcam::Dslr, 350.0), ("webcam-usb", Webcam::Usb, CARD_WIDTH),
                                 ("webcam-usb-narrow", Webcam::Usb, 350.0)] {
@@ -2279,7 +2307,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
                 page: Page::Settings("sources".into()),
                 then: Some(Box::new(move |w| {
                     w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
-                    w.emit(telescope_core::Event::FoundSources { sources: vec![
+                    w.emit(telescope_core::Event::FoundKindSources { kind: "found".into(), sources: vec![
                         telescope_core::event::FoundSource { id: "found:pixel".into(), name: "Pixel 8".into(), kind: "Phone with Telescope".into(), address: "192.168.50.20".into(), icon: String::new() }] });
                     telescope_shell::settings::open(w, "sources");
                 })),

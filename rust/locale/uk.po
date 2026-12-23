@@ -3755,6 +3755,9 @@ msgstr "Немає відеокарти, яку може використову�
 msgid "No key set in the desktop's shortcut settings"
 msgstr "У налаштуваннях комбінацій клавіш графічного середовища не призначено клавішу"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Цей об'єктив не підтримує ручну експозицію. «Фіксовано» заморожує поточну експозицію."
 
@@ -4541,6 +4544,10 @@ msgstr "Виберіть свій телефон."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Виберіть {file} або архів platform-tools"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "Вибраний"
@@ -5457,6 +5464,9 @@ msgstr "Надсилати тишу в програми, не відключаю
 
 msgid "Send the request now to check that it works"
 msgstr "Надіслати запит зараз, щоб перевірити його роботу"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Передавати відео через Wi-Fi за допомогою UDP, який пропускає втрачені пакети замість того, щоб очікувати на них"
@@ -7096,6 +7106,9 @@ msgstr "Додаток Telescope на {phone} старіший за цей."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Додаток Telescope на {phone} старіший за цей. Оновіть його на телефоні."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB-з'єднання вже налаштовано"
 
@@ -7651,6 +7664,9 @@ msgstr "Папку плагіна ({folder}) видалено з папки пл
 msgid "The preset the shortcut applies"
 msgstr "Пресет, який застосовує комбінація клавіш"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Процесор"
 
@@ -7807,6 +7823,12 @@ msgstr "Тема, кольори, розміри, анімація та мова
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Оновлень для Mac ще немає. Нові версії можна завантажити на сайті Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Немає чого вилучати"
 
@@ -7831,6 +7853,9 @@ msgstr "Для цього комп'ютера ще немає високоякі
 msgid "There's no nightly release yet."
 msgstr "Релізу Nightly ще немає."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7842,6 +7867,9 @@ msgstr "Для цього комп'ютера ще немає завантаже
 
 msgid "There's no vision pack for this computer."
 msgstr "Для цього комп'ютера немає пакета Vision."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7893,6 +7921,9 @@ msgstr "Ця камера не може задати {what} для одного 
 
 msgid "This camera can't take that kind of photo."
 msgstr "Ця камера не може робити такі фотографії."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Мікрофон цієї камери не проходить через Telescope. Натомість виберіть його як мікрофон у програмі, яка використовує камеру."
@@ -7999,6 +8030,10 @@ msgstr "Цей об'єктив не може задати або зафіксу�
 
 msgid "This lens can't set or hold white balance."
 msgstr "Цей об'єктив не може задати або зафіксувати баланс білого."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Цей об'єктив не має нічного режиму"
@@ -8242,6 +8277,9 @@ msgstr "Вимкнути корекцію, щоб побачити початк�
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Поверніть картинку лівого ока, щоб вирівняти її з правою."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Увімкнути камеру телефону знову."
@@ -9131,6 +9169,9 @@ msgstr "Масштабування понад власний діапазон т
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Збільште масштаб для телефону з ширшим кутом огляду (правий понад 100 %, лівий менше), щоб обидва показували одне й те саме."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

@@ -4,7 +4,7 @@ use crate::compositor::cover;
 use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
-use crate::shared::{no_pictures, thumb_of, Paired, PictureReader, Wanted};
+use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -995,10 +995,7 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = BackgroundPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(BackgroundPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "BackgroundCard".into(), props }, region: "right".into() })
     }
 
@@ -1061,6 +1058,11 @@ impl Plugin for BackgroundPlugin {
         let modes: Vec<(&str, String)> = MODES.iter().map(|(k, t)| (*k, tr(t))).collect();
         let spec = SliderSpec { id: "background.blur", label: &tr("Background blur"), group: &group, keywords: "", minimum: 1.0, maximum: 10.0, step: 1.0, decimals: 0, suffix: "", has_default: true };
         vec![actions::choice_action("background.mode", &tr("Background"), &group, "", &modes), actions::slider_action(&spec, self.blur as f64)]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        let blur = (id == "background.blur" && self.mode_name() != "blur").then(|| actions::pick_first(&[&tr("Blur")]));
+        self.paired.why().or(blur)
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

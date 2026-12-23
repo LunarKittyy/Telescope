@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::PhoneStills;
 use telescope_core::photo::PhotoTransform;
+use telescope_core::py::truthy;
 use telescope_core::source::PairedPhone;
 use telescope_core::turns::{Turn, Turns};
 
@@ -181,10 +182,6 @@ impl StillCaps {
             distortion: flag("distortionCorrection"), burst_max: number("burstMax").clamp(1, MAX_BURST),
         })
     }
-}
-
-fn truthy(v: &Value) -> bool {
-    crate::session_client::truthy(Some(v))
 }
 
 /// How a photo is getting on: the phone's state ("waiting", "capturing", "done", "failed"), and what's saved.
@@ -922,8 +919,8 @@ impl<'a> Photo<'a> {
         match answer {
             Ok(started) if started.get("ok").is_some_and(truthy) => {}
             Ok(refused) => {
-                let code = refused.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
-                return not_taken(&code, &refused.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default());
+                let code = refused.get("code").filter(|c| truthy(*c)).map(py_str).unwrap_or_else(|| "failed".into());
+                return not_taken(&code, &refused.get("error").filter(|e| truthy(*e)).map(py_str).unwrap_or_default());
             }
             Err(e @ Failure::Http(..)) => return not_taken("failed", &e.text()),
             // The request may have got there without its answer coming back: the phone knows
@@ -973,12 +970,12 @@ impl<'a> Photo<'a> {
         let mut got = note.got.clone();
         got.extend(board.saved.keys().filter_map(|n| phone_name(board.listed.get(*n)?)));
         let missing = board.listed.iter().filter_map(phone_name).any(|name| !got.contains(&name));
-        let english = board.status.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default();
+        let english = board.status.get("error").filter(|e| truthy(*e)).map(py_str).unwrap_or_default();
         match why {
             "" => End { result: StillResult { ok: true, files, code: String::new(), error: String::new(), kept: None }, then: Then::Forget },
             // The phone says how its part went wrong, and all it has is here
             "phone" => {
-                let code = board.status.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
+                let code = board.status.get("code").filter(|c| truthy(*c)).map(py_str).unwrap_or_else(|| "failed".into());
                 End::over(&code, &english, &files, Then::Forget)
             }
             "hidden" | "too_much" | "too_big" => End::over(if why == "too_big" { "failed" } else { why }, "", &files, Then::Forget),
@@ -1078,7 +1075,7 @@ impl<'a> Photo<'a> {
             let (status, saved) = now();
             let int = |key: &str| py_int(status.get(key)).unwrap_or(0);
             progress(StillProgress {
-                state: status.get("state").filter(|s| truthy(s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
+                state: status.get("state").filter(|s| truthy(*s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
                 countdown_ms: int("countdown_ms"), paused: status.get("paused").is_some_and(truthy), saved,
             });
         }
@@ -1214,7 +1211,7 @@ impl<'a> Photo<'a> {
             if hook.is_some_and(|h| !h()) {
                 return Err(Cut::Disk("a test said so".into()));
             }
-            let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(v)).map(py_str).unwrap_or_default(), i);
+            let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(*v)).map(py_str).unwrap_or_default(), i);
             let all: Vec<String> = listed.iter().enumerate().map(|(i, f)| name_of(i, f)).collect();
             let path = reserve_for_photo(&note.folder, &all[n], &all, &mut shared.lock().names).map_err(disk)?;
             let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));

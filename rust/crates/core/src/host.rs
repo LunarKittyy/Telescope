@@ -242,6 +242,21 @@ pub trait FrameStore: Send + Sync {
     }
 }
 
+/// No streams at all.
+pub struct NoFrames;
+
+impl FrameStore for NoFrames {
+    fn stream_frames(&self) -> Vec<StreamFrame> {
+        Vec::new()
+    }
+    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
+        None
+    }
+    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
+        false
+    }
+}
+
 /// Changes a stream's H.264 access units before they're decoded (HostPackets); one per stream, on its thread.
 pub trait PacketStep: Send {
     /// The units to decode in place of this one ([] drops it).
@@ -627,6 +642,13 @@ pub trait HostShell {
     fn why_not(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
         None
     }
+    /// What a built-in plugin that is off is called, so an action of its can say so. None for one that runs, or that isn't built in.
+    fn plugin_off(&self, _name: &str) -> Option<String> {
+        None
+    }
+    /// Says why something the person asked for with a key didn't happen: in the window's status line, or as a notification
+    /// while no window of Telescope's is in front. Never over another program's full screen.
+    fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
     fn release_action(&mut self, _plugin: &str, _id: &str, _params: &Value) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).

@@ -3746,6 +3746,9 @@ msgstr "Keine von Telescope unterstützte Grafikkarte gefunden"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "In den Tastatureinstellungen der Desktop-Umgebung ist keine Taste festgelegt"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Dieses Objektiv unterstützt keine manuelle Belichtung. Halten friert die aktuelle Belichtung ein."
 
@@ -4532,6 +4535,10 @@ msgstr "Wähle dein Telefon."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file} oder platform-tools-ZIP auswählen"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "Ausgewählt"
@@ -5445,6 +5452,9 @@ msgstr "Stille an Apps senden, ohne das Mikrofon zu trennen."
 
 msgid "Send the request now to check that it works"
 msgstr "Anfrage jetzt senden, um die Funktion zu prüfen"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Das Video über Wi-Fi per UDP übertragen, wodurch verlorene Pakete übersprungen werden, statt auf sie zu warten"
@@ -7079,6 +7089,9 @@ msgstr "Die Telescope-App auf {phone} ist älter als diese."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Die Telescope-App auf {phone} ist älter als diese. Aktualisiere sie auf dem Smartphone."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "Die USB-Verbindung ist schon eingerichtet"
 
@@ -7633,6 +7646,9 @@ msgstr "Der Ordner des Plugins ({folder}) wird aus dem Plugins-Ordner gelöscht.
 msgid "The preset the shortcut applies"
 msgstr "Die Voreinstellung, die die Tastenkombination anwendet"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Der Prozessor"
 
@@ -7789,6 +7805,12 @@ msgstr "Design, Farben, Größen, Bewegung und Sprache."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Es gibt noch keine Updates für den Mac. Hol dir neue Versionen auf der Telescope-Website."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Es gibt keine zum Entfernen"
 
@@ -7813,6 +7835,9 @@ msgstr "Für diesen Computer gibt es noch keine hochwertige Freistellung. Stattd
 msgid "There's no nightly release yet."
 msgstr "Es gibt noch kein Nightly-Release."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7824,6 +7849,9 @@ msgstr "Für diesen Computer ist noch kein Vision-Download verfügbar."
 
 msgid "There's no vision pack for this computer."
 msgstr "Für diesen Computer gibt es kein Vision-Paket."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7875,6 +7903,9 @@ msgstr "Diese Kamera kann {what} für ein Foto nicht festlegen."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Diese Kamera kann diese Art von Foto nicht aufnehmen."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Das Mikrofon dieser Kamera läuft nicht über Telescope. Wähle es stattdessen in der App, die die Kamera verwendet, als Mikrofon aus."
@@ -7981,6 +8012,10 @@ msgstr "Dieses Objektiv kann den Fokus weder festlegen noch halten."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Dieses Objektiv kann den Weißabgleich weder festlegen noch halten."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Dieses Objektiv bietet keinen Nachtmodus"
@@ -8224,6 +8259,9 @@ msgstr "Schalte die Farbkorrektur aus, um die Originalfarben der Kamera zu sehen
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Drehe das Bild des linken Auges, um es am rechten auszurichten."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Die Kamera des Smartphones wieder einschalten."
@@ -9112,6 +9150,9 @@ msgstr "Zoom über den eigenen Bereich des Smartphones hinaus wird auf diesem Co
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Bei dem Smartphone mit dem weiteren Bildausschnitt hineinzoomen (beim rechten über 100 %, beim linken darunter), damit beide denselben Ausschnitt zeigen."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

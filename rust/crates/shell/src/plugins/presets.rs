@@ -400,6 +400,10 @@ impl Plugin for PresetsPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.presets.is_empty().then(|| tr("There are no presets yet"))
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         match id {

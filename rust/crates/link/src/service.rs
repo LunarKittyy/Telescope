@@ -62,8 +62,12 @@ impl PresenceSearch {
         self.last_udp.filter(|at| now - at < 120.0).and(Some(self.version.as_str())).filter(|v| !v.is_empty())
     }
 
+    fn heard_lately(&self, now: f64) -> bool {
+        self.last_udp.is_some_and(|at| now - at < 120.0)
+    }
+
     fn udp_recent(&self, now: f64) -> bool {
-        self.capable && self.last_udp.is_some_and(|at| now - at < 120.0)
+        self.capable && self.heard_lately(now)
     }
 
     fn recovery_due(&mut self, now: f64) -> bool {
@@ -211,7 +215,21 @@ impl LinkService {
             discover: Box::new(move |id| lan.lookup(id)),
             client: RouteResolver::real_client(),
             wifi_timeout: Duration::from_millis(1500),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_secs(5),
         }
+    }
+
+    /// The phone with the addresses it announced lately, and a resolver that waits longer for those.
+    fn with_what_was_heard(&self, phone: &PairedPhone) -> (PairedPhone, RouteResolver) {
+        let (mut hinted, mut resolver) = (phone.clone(), self.resolver());
+        if let Some(search) = self.searches.lock().unwrap().get(&phone.id).filter(|s| s.token == phone.token) {
+            for ip in search.addresses.iter().rev() {
+                if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
+            }
+            if search.heard_lately(self.shared.now()) { resolver.heard = search.addresses.clone(); }
+        }
+        (hinted, resolver)
     }
 
     /// Opens a session on route with this video path; controls is a running stream's, carried over.
@@ -322,6 +340,11 @@ impl Link for LinkService {
     fn presence_hint(&self) { self.presence.hint(); }
 
     fn network_up(&self) -> bool { crate::net::network_present() }
+
+    #[cfg(target_os = "linux")]
+    fn cable_keeps_dropping(&self, serial: &str) -> bool {
+        self.cable.as_ref().is_some_and(|c| c.keeps_dropping(serial))
+    }
 
     #[cfg(target_os = "linux")]
     fn cable_access(&self) -> Option<CableAccess> {
@@ -459,15 +482,8 @@ impl Link for LinkService {
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
-        let mut hinted = phone.clone();
-        if let Some(search) = self.searches.lock().unwrap().get(&phone.id) {
-            if search.token == phone.token {
-                for ip in search.addresses.iter().rev() {
-                    if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
-                }
-            }
-        }
-        let res = self.with_announced_version(phone, mark_offline(self.resolver().resolve(&hinted, preference), || self.network_up()));
+        let (hinted, resolver) = self.with_what_was_heard(phone);
+        let res = self.with_announced_version(phone, mark_offline(resolver.resolve(&hinted, preference), || self.network_up()));
         self.presence.checked(phone, res.status == PhoneStatus::Unreachable);
         self.checked_capability(phone, &res);
         res
@@ -988,6 +1004,24 @@ mod tests {
         // Not once the phone has been quiet for the presence timeout
         link.searches.lock().unwrap().get_mut("p").unwrap().last_udp = Some(link.shared.now() - 121.0);
         assert_eq!(link.with_announced_version(&phone, unreachable()).phone_version, "");
+    }
+
+    #[test]
+    fn a_check_waits_longer_for_a_phone_that_was_just_heard() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let phone = PairedPhone { id: "p".into(), name: "Phone".into(), token: "token".into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("desktop", "5.2.0", std::slice::from_ref(&phone));
+        assert!(link.with_what_was_heard(&phone).1.heard.is_empty());
+        link.apply_presence_events(vec![crate::presence::PresenceEvent::Reachable {
+            phone_id: "p".into(), address: "192.168.1.2".into(), addresses: vec![], version: "5.2.1".into(),
+        }]);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips, resolver.heard), (vec!["192.168.1.2".to_string()], vec!["192.168.1.2".to_string()]));
+        assert!(resolver.heard_timeout > resolver.wifi_timeout);
+        // Quiet for a while: the address is still tried, for as long as any other
+        link.searches.lock().unwrap().get_mut("p").unwrap().last_udp = Some(link.shared.now() - 121.0);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips.len(), resolver.heard.len()), (1, 0));
     }
 
     #[test]

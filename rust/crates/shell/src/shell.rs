@@ -127,6 +127,8 @@ pub enum Effect {
     /// Event::SettingsTouched: the controls showing these settings get an outline for a moment.
     TouchSettings { ids: Vec<String>, changed: bool },
     Notify { title: String, body: String, urgent: bool },
+    /// Host::tell.
+    Tell(String),
     Start { interactive: bool },
     StartAgain(Option<String>),
     Stop(Option<String>),

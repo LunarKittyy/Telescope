@@ -61,11 +61,12 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
     override fun onDraw(canvas: Canvas) {
         val r = reading ?: return
         val d = ink.d
-        rect.set(0f, 0f, width.toFloat(), height.toFloat())
-        bg.color = ink.overlay
-        canvas.drawRoundRect(rect, height / 2f, height / 2f, bg)
-        val now = current(r)
         val cy = height / 2f
+        val half = HEIGHT / 2f * d
+        rect.set(0f, cy - half, width.toFloat(), cy + half)
+        bg.color = ink.overlay
+        canvas.drawRoundRect(rect, half, half, bg)
+        val now = current(r)
         r.stops.forEachIndexed { i, s ->
             val x = stopX(i)
             if (i == now) {
@@ -129,6 +130,8 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
         const val STOP = 44f
         const val PAD = 4f
         const val HEIGHT = 40f
+        // What a tap can hit, a little taller than what's drawn
+        const val TOUCH_HEIGHT = 48f
     }
 }
 
