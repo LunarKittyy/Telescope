@@ -321,6 +321,8 @@ impl LuaGuest {
         string.set("dump", mlua::Value::Nil)?;
         // Lua's own pattern matcher can run for ages without a Lua instruction, which the deadline can't interrupt
         crate::lua_pattern::install(lua, &string)?;
+        // The table functions can loop as long
+        crate::lua_table::install(lua)?;
         let json = lua.create_table()?;
         json.set("encode", lua.create_function(|lua, v: mlua::Value| {
             serde_json::to_string(&from_lua(lua, v)?).map_err(lua_err)
