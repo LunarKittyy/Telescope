@@ -15,8 +15,8 @@ use telescope_core::event::Event;
 use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PersonCut, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
-use telescope_core::image::{keep_bytes, over_rows, planes_up_to_420, resize_area, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares};
-use telescope_core::person_cut::{PersonFinder, Yuv};
+use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
+use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
 use telescope_core::person_net;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
@@ -264,13 +264,10 @@ impl Derived {
 impl Quarter {
     /// The feathered mask scaled up to a frame of this size, None while nobody is in it.
     fn wide(&mut self, (w, h): (usize, usize)) -> Option<&Wide> {
-        if self.wide.is_some() {
-            return self.wide.as_ref();
-        }
         let (qw, qh) = self.size;
         let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
         let soft = self.soft.as_ref().map(|(_, g)| g).filter(|g| g.data.iter().any(|&v| v != 0))?;
-        Some(self.wide.insert(Wide { luma: resize_linear_fixed(&soft.data, qw, qh, 1, w, h), chroma: resize_linear_fixed(&soft.data, qw, qh, 1, cw, ch) }))
+        Some(self.wide.get_or_insert_with(|| Wide { luma: resize_linear_fixed(&soft.data, qw, qh, 1, w, h), chroma: resize_linear_fixed(&soft.data, qw, qh, 1, cw, ch) }))
     }
 
     /// The feathered mask as the frame's alpha plane: nobody in it is all zero.
@@ -592,15 +589,52 @@ impl Step {
         finder.find(picture, &cut, ctx.effort()).then_some(finder)
     }
 
-    /// The person found in a frame in YUV and cut out along the edges of its own planes.
-    fn found(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Quarter> {
+    /// Finds the person in a frame in YUV and puts the background in its own planes around them. False for a frame that can't be read.
+    fn run_found(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) -> bool {
         let (w, h) = (frame.width as usize, frame.height as usize);
-        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-        let finder = self.find(frame, ctx)?;
-        let luma = finder.share(Yuv { planes: frame.i420_planes()?, size: (w, h), chroma: (cw, ch) });
-        let chroma = resize_area(&luma, w, h, 1, cw, ch);
-        let rest = Gray { w: person_net::WIDTH, h: person_net::HEIGHT, data: finder.person() }.shrink((w / BLUR_SMALL).max(1), (h / BLUR_SMALL).max(1));
-        Some(Quarter { src: Arc::default(), size: (0, 0), full: (w, h), soft: None, rest: Some(rest), wide: Some(Wide { luma, chroma }), weights: None, alpha: None })
+        let half = (w.div_ceil(2), h.div_ceil(2));
+        let want = self.wants_cut_out(frame, ctx);
+        if self.find(frame, ctx).is_none() {
+            return false;
+        }
+        let Some((source, finder)) = self.finder.take() else { return false };
+        let alpha = want.then(|| frame.i420_planes().map(|planes| finder.share(Yuv { planes, size: (w, h), chroma: half }))).flatten();
+        let laid = match self.backdrop() {
+            Backdrop::Blur => {
+                let (sw, sh) = ((w / BLUR_SMALL).max(1), (h / BLUR_SMALL).max(1));
+                finder.small_rgb(frame, sw, sh).map(|small| {
+                    let person = Gray { w: person_net::WIDTH, h: person_net::HEIGHT, data: finder.person() }.shrink(sw, sh);
+                    let blurred = blurred_small(&Rgb { w: sw, h: sh, data: small }, self.settings.blur, Some(&person));
+                    let planes = rgb_planes(&blurred.data);
+                    finder.lay_behind(frame, &[(0, (w, h)), (1, half), (2, half)].map(|(i, size)| Behind::Small(Enlarged::new(&planes[i], (sw, sh), size))));
+                }).is_some()
+            }
+            Backdrop::Picture(picture) => {
+                let picture = self.covering_yuv(&picture, (w, h));
+                let (y, chroma) = picture.split_at(w * h);
+                let (u, v) = chroma.split_at(half.0 * half.1);
+                finder.lay_behind(frame, &[y, u, v].map(Behind::Whole));
+                true
+            }
+        };
+        self.finder = Some((source, finder));
+        if let Some(alpha) = alpha.filter(|_| laid) {
+            frame.set_alpha(background_alpha(w, h, alpha));
+        }
+        laid
+    }
+
+    /// The picture covering a w x h frame, as I420.
+    fn covering_yuv(&mut self, picture: &Rgb, (w, h): (usize, usize)) -> &[u8] {
+        if self.covered_yuv.as_ref().is_some_and(|(size, _)| *size != (w, h)) {
+            self.covered_yuv = None;
+        }
+        let (_, yuv) = self.covered_yuv.get_or_insert_with(|| {
+            let mut yuv = vec![0u8; PixelFormat::I420.size(w as u32, h as u32)];
+            rgb_to_420(&cover(picture, w, h).data, w, h, &mut yuv, false);
+            ((w, h), yuv)
+        });
+        yuv
     }
 
     /// What the quarter-size mask leads to for these settings: the cutout feathered, and for the blur the mask at an eighth. What was kept from the last frame is used where the mask is the same one.
@@ -638,11 +672,10 @@ impl Step {
         let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
         let (qw, qh) = ((w / 4).max(1), (h / 4).max(1));
         let better = self.better_mask_at(frame, ctx, (qw, qh));
-        let keep = better.is_some();
-        let mut quarter = match better {
-            Some(data) => Some(self.derive(Mask { data, shaping: (self.settings.edges, self.settings.cut_in) }, (w, h), blur)),
-            None => self.found(frame, ctx),
-        };
+        if better.is_none() && self.run_found(frame, ctx) {
+            return true;
+        }
+        let mut quarter = better.map(|data| self.derive(Mask { data, shaping: (self.settings.edges, self.settings.cut_in) }, (w, h), blur));
         let mut out = spare_bytes(frame.data.len());
         // the background goes down first, and the frame goes over it where the mask is
         if blur {
@@ -658,13 +691,7 @@ impl Step {
             let blurred = blurred_with(&Rgb { w: sw, h: sh, data: small }, strength, weights);
             planes_up_to_420(&rgb_planes(&blurred.data), (sw, sh), &mut out, (w, h));
         } else if let Some(picture) = picture {
-            if self.covered_yuv.as_ref().is_none_or(|(s, _)| *s != (w, h)) {
-                let covered = cover(&picture, w, h);
-                let mut yuv = vec![0u8; frame.data.len()];
-                rgb_to_420(&covered.data, w, h, &mut yuv, false);
-                self.covered_yuv = Some(((w, h), yuv));
-            }
-            out.copy_from_slice(&self.covered_yuv.as_ref().unwrap().1);
+            out.copy_from_slice(self.covering_yuv(&picture, (w, h)));
         }
         if let Some(q) = quarter.as_mut() {
             if let (Some(wide), Some((sy, su, sv))) = (q.wide((w, h)), frame.i420_planes()) {
@@ -684,13 +711,7 @@ impl Step {
             };
             frame.set_alpha(alpha);
         }
-        if keep {
-            self.quarter = quarter;
-        } else if let Some(Wide { luma, chroma }) = quarter.and_then(|q| q.wide) {
-            // Made anew with every frame, so the memory goes round
-            keep_bytes(luma);
-            keep_bytes(chroma);
-        }
+        self.quarter = quarter;
         true
     }
 

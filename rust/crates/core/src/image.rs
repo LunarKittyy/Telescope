@@ -604,6 +604,11 @@ pub fn small_yuv(frame: &Frame, w: usize, h: usize) -> Option<[Vec<u8>; 3]> {
     small_planes(frame, w, h).or_else(|| Some(yuv_of(&small_rgb(frame, w, h, false)?)))
 }
 
+/// Y, U and V planes of one size as R, G, B, with luma under black as it comes.
+pub fn yuv_to_rgb([y, u, v]: &[Vec<u8>; 3], w: usize, h: usize) -> Vec<u8> {
+    small_yuv_rgb(y, u, v, (w, h), (w, h), -16.0)
+}
+
 /// R, G, B as three planes of Y, U and V.
 fn yuv_of(rgb: &[u8]) -> [Vec<u8>; 3] {
     let plane = |offset: f32, by: [f32; 3]| rgb.as_chunks::<3>().0.iter().map(|p| (offset + by[0] * f32::from(p[0]) + by[1] * f32::from(p[1]) + by[2] * f32::from(p[2]) + 0.5) as u8).collect();
@@ -770,6 +775,57 @@ fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
 #[cfg(not(target_arch = "x86_64"))]
 fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
     blend_across(row, xs, 3, into);
+}
+
+/// A small plane shown at another size a piece at a time, scaled as resize_linear_into scales it, for a picture that isn't needed everywhere.
+pub struct Enlarged<'a> {
+    src: &'a [u8],
+    w: usize,
+    xs: Vec<Across>,
+    ys: Vec<Tap>,
+}
+
+/// One thread's place in an Enlarged: rows next to each other share what was blended across.
+pub struct EnlargedRows<'a> {
+    of: &'a Enlarged<'a>,
+    top: (usize, Vec<i16>),
+    bottom: (usize, Vec<i16>),
+    weights: (i16, i16),
+}
+
+impl<'a> Enlarged<'a> {
+    pub fn new(src: &'a [u8], (w, h): (usize, usize), (w2, h2): (usize, usize)) -> Enlarged<'a> {
+        assert!(w > 0 && h > 0 && src.len() >= w * h);
+        let xs = linear_taps(w, w2, false).iter().map(|t| Across { first: t.0 as u32, second: t.1 as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+        Enlarged { src, w, xs, ys: linear_taps(h, h2, true) }
+    }
+
+    pub fn rows(&'a self) -> EnlargedRows<'a> {
+        let none = || (usize::MAX, vec![0; self.xs.len()]);
+        EnlargedRows { of: self, top: none(), bottom: none(), weights: (0, 0) }
+    }
+}
+
+impl EnlargedRows<'_> {
+    /// Goes to row y; `write` gives pieces of it.
+    pub fn go_to(&mut self, y: usize) {
+        let (y0, y1, p, q) = self.of.ys[y];
+        self.weights = (p as i16, q as i16);
+        if self.bottom.0 == y0 {
+            std::mem::swap(&mut self.top, &mut self.bottom);
+        }
+        for (row, y) in [(&mut self.top, y0), (&mut self.bottom, y1)] {
+            if row.0 != y {
+                blend_across(&self.of.src[y * self.of.w..][..self.of.w], &self.of.xs, 1, &mut row.1);
+                row.0 = y;
+            }
+        }
+    }
+
+    /// The row from pixel `from` on, as much as fits `out`.
+    pub fn write(&self, from: usize, out: &mut [u8]) {
+        blend_down(&self.top.1[from..], &self.bottom.1[from..], self.weights.0, self.weights.1, out);
+    }
 }
 
 avx2_too! {

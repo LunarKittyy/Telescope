@@ -26,9 +26,13 @@ impl FrameContext for Alone {
 }
 
 fn pipeline(config: Value) -> Pipeline {
+    pipeline_on(Place::Card, config)
+}
+
+fn pipeline_on(place: Place, config: Value) -> Pipeline {
     let mut plugin = BackgroundPlugin::new();
     plugin.set_config(&config).unwrap();
-    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);
     pipeline
 }
@@ -172,11 +176,11 @@ fn cpu_seconds() -> f64 {
 fn a_clip_through_the_blur() {
     let clip = std::fs::read(std::env::var("TELESCOPE_PERSON_CLIP").unwrap()).unwrap();
     let config = std::env::var("TELESCOPE_PERSON_CONFIG").map_or(json!({"mode": "blur"}), |c| serde_json::from_str(&c).unwrap());
-    assert!(card_finds_people());
+    let place = if card_finds_people() { Place::Card } else { Place::Cpu };
     let (w, h) = (1920, 1080);
     let frames: Vec<Frame> = clip.chunks_exact(PixelFormat::I420.size(w, h)).map(|data| Frame::new(w, h, PixelFormat::I420, data.to_vec())).collect();
     for (what, config) in [("nothing", json!({"mode": "off"})), ("the blur", config)] {
-        let mut pipeline = pipeline(config);
+        let mut pipeline = pipeline_on(place, config);
         let mut out = Vec::new();
         let (mut began, mut cpu) = (std::time::Instant::now(), cpu_seconds());
         let runs = frames.len().max(300);

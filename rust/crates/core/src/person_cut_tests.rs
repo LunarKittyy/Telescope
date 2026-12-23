@@ -68,6 +68,36 @@ fn a_run_that_is_skipped_gives_what_working_it_out_gives() {
 }
 
 #[test]
+fn what_is_behind_goes_everywhere_but_over_the_person() {
+    for (w, h) in [(1280, 720), (321, 181)] {
+        let frame = figure(w, h, 0.0);
+        let finder = fitted(&frame, rough_mask(&frame, 1), &PersonCut::default());
+        let share = share(&finder, &frame);
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        let whole = vec![200; w * h];
+        let small = [vec![200; 32 * 18], vec![200; 32 * 18], vec![200; 32 * 18]];
+        let rooms = [[(); 3].map(|()| Behind::Whole(&whole)), [(0, (w, h)), (1, (cw, ch)), (2, (cw, ch))].map(|(i, size)| Behind::Small(Enlarged::new(&small[i], (32, 18), size)))];
+        for room in &rooms {
+            let mut out = frame.clone();
+            finder.lay_behind(&mut out, room);
+            for (i, (o, (own, s))) in out.data.iter().zip(frame.data.iter().zip(&share)).enumerate().take(w * h) {
+                let want = (f32::from(*own) * f32::from(*s) + 200.0 * f32::from(255 - s)) / 255.0;
+                assert!((f32::from(*o) - want).abs() <= 1.0, "luma {i}: {o} instead of {want}");
+            }
+            // Chroma where all four of its luma pixels are one or the other
+            for i in 0..cw * ch {
+                let at = i / cw * 2 * w + i % cw * 2;
+                if (i % cw * 2 + 3) < w && (i / cw * 2 + 3) < h && i % cw > 1 && i / cw > 1 {
+                    let near: Vec<u8> = (0..36).map(|k| share[at - 2 * w - 2 + k / 6 * w + k % 6]).collect();
+                    let want = if near.iter().all(|s| *s == 255) { frame.data[w * h + i] } else if near.iter().all(|s| *s == 0) { 200 } else { continue };
+                    assert_eq!(out.data[w * h + i], want, "chroma {i}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn any_size_of_picture_gets_a_share() {
     let mut finder = PersonFinder::default();
     for (w, h) in [(1920, 1080), (720, 1280), (200, 100), (2, 2), (101, 77)] {
@@ -115,6 +145,7 @@ fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised() {
         }).count()
     };
     assert_eq!((looks(0.01, 0), looks(0.01, 1), looks(0.01, 3)), (12, 6, 3));
+    assert_eq!(looks(0.0005, 0), 6, "someone who hardly moves");
     assert_eq!(looks(0.0, 0), 3);
 }
 
