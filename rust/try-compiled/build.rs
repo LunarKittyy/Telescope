@@ -48,34 +48,41 @@ fn languages(here: &Path, out: &Path) -> PathBuf {
 
 /// `set(ui, global, name, json)` over every public setter, and how each struct is read from JSON.
 fn glue(text: &str, component: &str) -> String {
+    // From a pattern's match to the brace that closes what it opens
     let block = |head: &str| -> Option<&str> {
-        let at = text.find(head)?;
-        let rest = &text[at..];
-        Some(&rest[..rest.find("\n}").or(rest.find("\n    }\n}")).unwrap_or(rest.len())])
+        let at = Regex::new(head).unwrap().find(text)?.start();
+        let open = at + text[at..].find('{')?;
+        let mut depth = 0;
+        for (i, b) in text[open..].bytes().enumerate() {
+            depth += (b == b'{') as i32 - (b == b'}') as i32;
+            if depth == 0 {
+                return Some(&text[open..open + i]);
+            }
+        }
+        None
     };
-    let setter = Regex::new(r"pub fn set_(\w+)\s*\(\s*&self\s*,").unwrap();
+    let setter = Regex::new(r"pub fn set_((?:r#)?\w+)\s*\(\s*&\s*self\s*,\s*value").unwrap();
     let mut out = String::from("use crate::json::FromJson;\n");
-    let mut arms = |head: &str, on: &str| -> String {
+    let arms = |head: &str, on: &str| -> String {
         let Some(body) = block(head) else { return String::new() };
         setter.captures_iter(body).map(|c| format!("\"{}\" => {on}.set_{}(FromJson::from_json(value)),\n", c[1].trim_start_matches("r#").replace('_', "-"), &c[1])).collect()
     };
-    let own = arms(&format!("impl {component}"), "ui");
+    let own = arms(&format!(r"impl\s+{component}\s*\{{"), "ui");
     let global = Regex::new(r"impl\s*<\s*'a\s*>\s*(?:slint\s*::\s*)?(\w+)\s*<\s*'a\s*>\s*\{").unwrap();
     let mut globals = String::new();
     for g in global.captures_iter(text).map(|c| (c[0].to_string(), c[1].to_string())).collect::<Vec<_>>() {
-        write!(globals, "\"{}\" => {{ let g = slint::ComponentHandle::global::<{0}>(ui); match name {{ {} _ => return false }} }}\n", g.1, arms(&g.0, "g")).unwrap();
+        write!(globals, "\"{}\" => {{ let g = slint::ComponentHandle::global::<{0}>(ui); match name {{ {} _ => return false }} }}\n", g.1, arms(&regex::escape(&g.0), "g")).unwrap();
     }
     write!(out, "pub fn set(ui: &{component}, global: &str, name: &str, value: &serde_json::Value) -> bool {{ match global {{ \"\" => match name {{ {own} _ => return false }}, {globals} _ => return false }}; true }}\n").unwrap();
-    let shape = Regex::new(r"pub struct (\w+)\s*\{([^{}]*)\}").unwrap();
-    let field = Regex::new(r"pub (\w+)\s*:").unwrap();
+    let shape = Regex::new(r"PartialEq\s*,\s*Debug\s*,\s*Clone\s*\)\s*\]\s*pub struct (\w+)\s*\{([^{}]*)\}").unwrap();
+    let field = Regex::new(r"pub ((?:r#)?\w+)\s*:").unwrap();
     let mut seen = Vec::new();
     for s in shape.captures_iter(text) {
-        // The generated insides have public structs of their own, whose fields aren't all public
-        if s[1].starts_with("Inner") || seen.contains(&s[1].to_string()) || !text.contains(&format!("{}", &s[1])) || s[2].contains("field_offset") || s[2].contains("sp ::") {
+        if seen.contains(&s[1].to_string()) {
             continue;
         }
         seen.push(s[1].to_string());
-        let fields: String = field.captures_iter(&s[2]).map(|f| format!("r#{}: FromJson::from_json(&v[\"{}\"]), ", &f[1], f[1].replace('_', "-"))).collect();
+        let fields: String = field.captures_iter(&s[2]).map(|f| format!("{}: FromJson::from_json(&v[\"{}\"]), ", &f[1], f[1].trim_start_matches("r#").replace('_', "-"))).collect();
         write!(out, "impl FromJson for {} {{ fn from_json(v: &serde_json::Value) -> Self {{ Self {{ {fields} }} }} }}\n", &s[1]).unwrap();
     }
     out
