@@ -598,6 +598,8 @@ pub struct State {
     // Plugin hooks running right now, and whether one asked for save_now
     calls: u32,
     pub(crate) save_after_call: bool,
+    /// The switches a key is held for that go with the shown camera, as (plugin, action, params).
+    pub(crate) held_switches: Vec<(String, String, Value)>,
     /// Counts how often a plugin's settings moved, so Host::setting_revision can tell later edits from earlier ones.
     pub(crate) setting_clock: u64,
     /// The plugins that asked for a save during the hook running now, whose settings are looked at when the hook ends.
@@ -684,7 +686,7 @@ impl State {
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
-            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, setting_clock: 0, saved_in_call: Vec::new(),
+            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
         }
     }
 
@@ -1344,6 +1346,15 @@ impl State {
         }
     }
 
+    /// The panels leave a camera: a switch still held for it goes back there, not on the next camera when the key comes up.
+    pub(crate) fn let_go(&mut self) {
+        for (plugin, id, params) in std::mem::take(&mut self.held_switches) {
+            if let Some(i) = self.index(&plugin) {
+                self.call(i, |p, host| p.release_action(host, &id, &params));
+            }
+        }
+    }
+
     /// _save_profile: the named plugins' device-local settings stored as id's.
     pub fn save_profile(&mut self, id: Option<&str>, names: &[String]) {
         let Some(id) = id.filter(|i| !i.is_empty()) else { return };
@@ -1393,6 +1404,12 @@ impl State {
             self.sync_preview_source();
         }
         if names.iter().any(|n| n == "view") {
+            match hook {
+                Hook::StreamStart(info) | Hook::FocusGained(info) => self.motion.left(&info.source_id, None),
+                // It streams on behind the panels with the turn it has now
+                Hook::FocusLost => self.motion.left(self.streams.source_id.as_deref().unwrap_or_default(), Some(*self.upright.lock().unwrap())),
+                _ => {}
+            }
             let (vc, view, now) = (&mut self.vc, &self.view, now_s());
             let said = match hook {
                 Hook::StreamStart(info) => vc.stream_start(view, &info.source_id, info.session, now),
@@ -1780,6 +1797,7 @@ impl State {
     /// on the new one (by the stream flow, from the effects). Streams stop first: stopping saves what the panels show
     /// under the stream that had it, and the new phone's settings would be filed there.
     pub fn switch_device(&mut self, prev: Option<&str>, new: Option<&str>) {
+        self.let_go();
         let loaded = self.file.load_strict();
         let sections = self.profile_sections(loaded.as_ref().unwrap_or(&json!({})), prev);
         let saved = loaded.is_ok_and(|mut cfg| {
@@ -2901,6 +2919,62 @@ mod tests {
         assert_eq!(devices["A"]["plugin_configs"]["transforms"]["zoom"], 6);
         assert_eq!(devices["B"]["plugin_configs"]["transforms"]["zoom"], 7);
         assert!(s.unsaved_profiles.is_empty());
+    }
+
+    /// A switch a key can hold.
+    struct Holds {
+        info: PluginInfo,
+        on: bool,
+        held: Option<bool>,
+    }
+
+    impl Plugin for Holds {
+        fn info(&self) -> PluginInfo {
+            self.info.clone()
+        }
+        fn get_config(&self) -> Value {
+            json!({"on": self.on})
+        }
+        fn set_config(&mut self, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
+            self.on = cfg["on"] == true;
+            Ok(())
+        }
+        fn run_action(&mut self, _host: &mut dyn telescope_core::host::Host, _id: &str, params: &Value) -> Option<String> {
+            self.on = telescope_core::actions::toggle_wanted(params, self.on, &mut self.held);
+            Some("done".into())
+        }
+        fn release_action(&mut self, _host: &mut dyn telescope_core::host::Host, _id: &str, params: &Value) {
+            if let Some(before) = telescope_core::actions::hold_released(params, &mut self.held) {
+                self.on = before;
+            }
+        }
+    }
+
+    #[test]
+    fn a_held_switch_goes_back_on_the_camera_it_was_pressed_for() {
+        use telescope_core::host::HostShell;
+        let mut s = state();
+        s.file.save(&mut json!({"devices": {"B": {"plugin_configs": {"name_tag": {"on": true}}}}}));
+        let holds = |name: &str, local: bool, follows: bool| Box::new(Holds { info: PluginInfo { name: name.into(), device_local: local, follows_focus: follows, ..Default::default() }, on: false, held: None });
+        s.register(holds("name_tag", true, true)).unwrap();
+        s.register(holds("privacy", false, true)).unwrap();
+        s.register(holds("mic", true, false)).unwrap();
+        s.selected = Some("A".into());
+        let hold = json!({"mode": "hold"});
+        let is_on = |s: &State, name: &str| s.plugin_config(name).unwrap()["on"].clone();
+        for name in ["name_tag", "privacy", "mic"] {
+            crate::host::Ctx { state: &mut s, me: "shortcuts".into() }.run_action(name, "x.on", &hold);
+            assert_eq!(is_on(&s, name), true);
+        }
+        s.switch_device(Some("A"), Some("B"));
+        assert_eq!(is_on(&s, "privacy"), true, "one for every camera stays while the key is held");
+        assert_eq!(is_on(&s, "name_tag"), true, "B's own");
+        for name in ["name_tag", "privacy", "mic"] {
+            crate::host::Ctx { state: &mut s, me: "shortcuts".into() }.release_action(name, "x.on", &hold);
+        }
+        assert_eq!(is_on(&s, "name_tag"), true, "B's is as it was");
+        assert_eq!(is_on(&s, "privacy"), false);
+        assert_eq!(s.file.load_strict().unwrap()["devices"]["A"]["plugin_configs"]["name_tag"]["on"], json!(false), "A's went back");
     }
 
     #[test]
@@ -4582,6 +4656,28 @@ mod tests {
         fn on_event(&mut self, _host: &mut dyn telescope_core::host::Host, event: &Event) {
             self.0.lock().unwrap().push(event.clone());
         }
+    }
+
+    #[test]
+    fn a_stream_behind_the_panels_is_watched_the_way_it_is_turned_itself() {
+        use crate::stream_flow::Hook;
+        use telescope_core::vision::Upright;
+        let mut s = state();
+        let view = ["view".to_string()];
+        let info = |id: &str| telescope_core::plugin::StreamInfo { source_id: id.into(), url: String::new(), session: 0 };
+        let turned = |s: &State, id: &str| s.motion.upright_of(id, *s.upright.lock().unwrap()).turn.rotation;
+        s.streams.source_id = Some("a".into());
+        s.view.rotation = Some(90);
+        s.follow_view_for_vision();
+        // The window's order: focus lost, the next phone's view, focus gained
+        s.call_hook(&view, &Hook::FocusLost);
+        s.view.rotation = None;
+        s.follow_view_for_vision();
+        s.call_hook(&view, &Hook::FocusGained(info("b")));
+        assert_eq!((turned(&s, "a"), turned(&s, "b")), (Some(90), None));
+        s.call_hook(&view, &Hook::FocusLost);
+        s.call_hook(&view, &Hook::FocusGained(info("a")));
+        assert_eq!(s.motion.upright_of("a", Upright::default()), Upright::default(), "it follows the shown view again");
     }
 
     #[test]

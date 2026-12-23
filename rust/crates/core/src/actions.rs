@@ -258,7 +258,8 @@ pub fn choice_target(params: &Value, options: &[Choice], current: Option<usize>,
     let n = options.len() as i64;
     let step: i64 = if op == "next" { 1 } else { -1 };
     let cur = current.map_or(-1, |c| c as i64);
-    let mut i = cur;
+    // With none of them on, "previous" comes round to the last one
+    let mut i = if current.is_none() && step < 0 && wrap { n } else { cur };
     for _ in 0..n {
         i += step;
         if !wrap && !(0..n).contains(&i) {
@@ -337,6 +338,7 @@ mod tests {
         assert_eq!(go(json!({"op": "next"}), Some(3), true), Some((0, true)));
         assert_eq!(go(json!({"op": "next"}), Some(3), false), Some((3, false)));
         assert_eq!(go(json!({"op": "previous"}), Some(0), true), Some((3, true)));
+        assert_eq!((go(json!({"op": "previous"}), None, true), go(json!({"op": "next"}), None, true)), (Some((3, true)), Some((0, true))));
         assert_eq!(go(json!({"op": "set", "option": "90 CW"}), Some(0), true), Some((1, true)));
         assert_eq!(go(json!({"op": "set", "option": "270\u{b0}"}), Some(3), true), Some((3, false)), "by what it shows too");
         assert_eq!(go(json!({"op": "set", "option": "180"}), Some(0), true), None);
