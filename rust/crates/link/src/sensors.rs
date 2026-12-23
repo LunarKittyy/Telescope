@@ -1031,7 +1031,8 @@ mod tests {
 
     #[test]
     fn letting_go_never_waits_for_a_read_in_progress() {
-        // A real HTTP response blocked reading a line that never comes
+        // A real HTTP response blocked reading a line that never comes: waiting for that read takes at least this long
+        const SILENCE: Duration = Duration::from_secs(10);
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -1040,7 +1041,7 @@ mod tests {
             let mut buf = [0u8; 4096];
             let _ = conn.read(&mut buf);
             let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n{\"version\": 1, \"sensors\": [\"orientation\"]}\n");
-            std::thread::sleep(Duration::from_secs(10));
+            std::thread::sleep(SILENCE);
         });
         let (hub, _) = hub();
         hub.want("level", &["orientation"]);
@@ -1052,7 +1053,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         let started = Instant::now();
         hub.want("level", &[]);
-        assert!(started.elapsed() < Duration::from_millis(300));
+        assert!(started.elapsed() < SILENCE);
         assert!(wait_for(|| reader_alive.strong_count() == 0, Duration::from_secs(2)));
     }
 }

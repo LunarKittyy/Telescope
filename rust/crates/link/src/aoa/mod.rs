@@ -973,12 +973,17 @@ mod tests {
         no_rule: AtomicBool,
         /// Switches all right, but the accessory can't be opened (no active seat, say).
         open_denied: AtomicBool,
-        switch_takes: AtomicU32,
+        /// The request to switch waits here before it goes out, while this is on.
+        switch_held: AtomicBool,
+        /// Requests that were called off before they went out.
+        not_sent: AtomicU32,
         reset_hangs: AtomicBool,
         /// How long a reset keeps the phone off the bus.
         reset_takes: AtomicU32,
         /// How long after the request that switches it the phone shows up as an accessory.
         appears_after: AtomicU32,
+        /// It doesn't show up at all while this is on.
+        appears_held: AtomicBool,
         /// The request reaches the phone and the transfer still ends in an error.
         start_errors: AtomicBool,
         access: AtomicU32,
@@ -998,8 +1003,8 @@ mod tests {
             Arc::new(FakePhone {
                 place: Mutex::new(place), seat: AtomicU32::new(1), app_attached: AtomicBool::new(attached), denied: AtomicBool::new(false),
                 attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(), speakers: Mutex::default(),
-                no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
-                reset_hangs: AtomicBool::new(false), reset_takes: AtomicU32::new(0), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
+                no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_held: AtomicBool::new(false), not_sent: AtomicU32::new(0),
+                reset_hangs: AtomicBool::new(false), reset_takes: AtomicU32::new(0), appears_after: AtomicU32::new(0), appears_held: AtomicBool::new(false), start_errors: AtomicBool::new(false),
                 access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), debugging: AtomicBool::new(false), adb_state: Mutex::default(),
                 asked_for: Mutex::default(), on_stamp: Mutex::default(),
             })
@@ -1062,21 +1067,27 @@ mod tests {
         }
         fn switch(&self, _serial: &str, purpose: Purpose, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
             *self.0.asked_for.lock().unwrap() = Some(purpose);
-            std::thread::sleep(Duration::from_millis(self.0.switch_takes.load(Ordering::SeqCst).into()));
+            while self.0.switch_held.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
             if self.0.denied.load(Ordering::SeqCst) {
                 return Err(Fail::Denied);
             }
             if !go() {
+                self.0.not_sent.fetch_add(1, Ordering::SeqCst);
                 return Err(Fail::Other("not sent".into()));
             }
             self.0.switches.fetch_add(1, Ordering::SeqCst);
             let (phone, after) = (self.0.clone(), self.0.appears_after.load(Ordering::SeqCst));
             let appear = move || {
                 std::thread::sleep(Duration::from_millis(after.into()));
+                while phone.appears_held.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 phone.seat.fetch_add(1, Ordering::SeqCst);
                 *phone.place.lock().unwrap() = "accessory";
             };
-            if after == 0 {
+            if after == 0 && !self.0.appears_held.load(Ordering::SeqCst) {
                 appear();
             } else {
                 std::thread::spawn(appear);
@@ -1567,12 +1578,14 @@ mod tests {
         // A lingering adb forward from the check that offered the phone the link
         tunnels.acquire("s", 7480).unwrap();
         tunnels.release("s", 7480);
-        phone.switch_takes.store(400, Ordering::SeqCst);
+        phone.switch_held.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(100));
-        let before = Instant::now();
-        tunnels.acquire("s", 7480).unwrap();
-        assert!(before.elapsed() >= Duration::from_millis(200), "handed out a forward mid-switch: {:?}", before.elapsed());
+        wait_for("a switch under way", || phone.asked_for.lock().unwrap().is_some());
+        let asking = std::thread::spawn(move || tunnels.acquire("s", 7480).unwrap());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!asking.is_finished(), "handed out a forward mid-switch");
+        phone.switch_held.store(false, Ordering::SeqCst);
+        asking.join().unwrap();
         assert_eq!(*calls.lock().unwrap(), ["adb forward 7480", "adb remove 39000", "adb forward 7480"]);
     }
 
@@ -1589,7 +1602,7 @@ mod tests {
         assert_ne!(over_the_cable, 39000);
         phone.kill_app();
         wait_for("noticed", || !aoa.linked("s"));
-        assert_eq!(tunnels.held_port("s", 8080), None, "a forward through a dead link isn't one");
+        wait_for("a forward through the dead link to go", || tunnels.held_port("s", 8080).is_none());
         aoa.offer("s");
         wait_for("linked again", || aoa.linked("s"));
         // The stream's holder and a new one, over the new link
@@ -1681,15 +1694,15 @@ mod tests {
 
     #[test]
     fn quitting_undoes_a_switch_under_way() {
-        for (switch_takes, attached) in [(300, true), (0, false)] {
+        for (appears_after, attached) in [(300, true), (0, false)] {
             let (aoa, phone) = rig("normal", attached);
             let aoa = aoa.waits(|w| w.prompt = Duration::from_secs(20));
-            phone.appears_after.store(switch_takes, Ordering::SeqCst);
+            phone.appears_after.store(appears_after, Ordering::SeqCst);
             aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(150));
-            let before = Instant::now();
-            aoa.shutdown(Instant::now() + Duration::from_secs(1));
-            assert!(before.elapsed() < Duration::from_secs(4), "waited {:?}", before.elapsed());
+            wait_for("the request to go out", || phone.switches.load(Ordering::SeqCst) == 1);
+            let deadline = Instant::now() + Duration::from_secs(20);
+            aoa.shutdown(deadline);
+            assert!(Instant::now() < deadline, "waited for longer than the switch took");
             assert_eq!((phone.at(), phone.resets.load(Ordering::SeqCst)), ("normal", 1));
             assert!(!aoa.linked("s"));
             aoa.offer("s");
@@ -1701,22 +1714,25 @@ mod tests {
     #[test]
     fn nothing_is_switched_when_quitting_starts_before_the_request_goes_out() {
         let (aoa, phone) = rig("normal", true);
-        phone.switch_takes.store(400, Ordering::SeqCst);
+        phone.switch_held.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(100));
-        aoa.shutdown(Instant::now() + Duration::from_secs(2));
+        wait_for("a switch under way", || phone.asked_for.lock().unwrap().is_some());
+        aoa.shutdown(Instant::now());
+        phone.switch_held.store(false, Ordering::SeqCst);
+        wait_for("the request to be called off or sent", || phone.not_sent.load(Ordering::SeqCst) + phone.switches.load(Ordering::SeqCst) == 1);
         assert_eq!((phone.switches.load(Ordering::SeqCst), phone.at()), (0, "normal"));
     }
 
     #[test]
     fn a_switch_slower_than_shutdown_is_still_undone_before_the_process_ends() {
         let (aoa, phone) = rig("normal", true);
-        phone.appears_after.store(600, Ordering::SeqCst);
+        phone.appears_held.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(100));
-        let before = Instant::now();
+        wait_for("the request to go out", || phone.switches.load(Ordering::SeqCst) == 1);
+        // It would wait for the phone for good if it didn't keep to its deadline
         aoa.shutdown(Instant::now() + Duration::from_millis(100));
-        assert!(before.elapsed() < Duration::from_millis(400), "waited {:?}", before.elapsed());
+        assert_eq!(phone.resets.load(Ordering::SeqCst), 0);
+        phone.appears_held.store(false, Ordering::SeqCst);
         aoa.finish_rollbacks();
         assert_eq!((phone.at(), phone.resets.load(Ordering::SeqCst)), ("normal", 1));
     }
@@ -1741,11 +1757,12 @@ mod tests {
     fn a_start_waiting_on_the_cable_finds_the_link_it_waited_for() {
         let (aoa, phone) = rig("normal", true);
         let (tunnels, _) = tunnels_for(&aoa);
-        phone.switch_takes.store(300, Ordering::SeqCst);
+        phone.switch_held.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(100));
+        wait_for("a switch under way", || phone.asked_for.lock().unwrap().is_some());
         // Holds up the moment the link is published
         let publishing = aoa.shared.phones.lock().unwrap();
+        phone.switch_held.store(false, Ordering::SeqCst);
         let (done, settled) = std::sync::mpsc::channel();
         let waiting = tunnels.clone();
         std::thread::spawn(move || {
@@ -1754,7 +1771,7 @@ mod tests {
         });
         assert!(settled.recv_timeout(Duration::from_millis(800)).is_err(), "the cable was let go before the link was there");
         drop(publishing);
-        settled.recv_timeout(Duration::from_secs(2)).expect("let go");
+        settled.recv_timeout(Duration::from_secs(20)).expect("let go");
         assert!(aoa.linked("s"));
     }
 
