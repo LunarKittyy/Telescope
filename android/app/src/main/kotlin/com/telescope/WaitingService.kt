@@ -37,7 +37,7 @@ class WaitingService : Service() {
         if (intent?.action == ACTION_STOP) {
             // "Stop waiting" on the notification: the same as switching it off in the app.
             StreamPrefs.setWaitForComputer(this, false)
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         try {
@@ -46,7 +46,14 @@ class WaitingService : Service() {
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Could not start waiting in the foreground", e)
             covering = false
-            stopSelf()
+            starts.arrived()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        starts.arrived()
+        // Switched off again while this was starting
+        if (!StreamPrefs.waitForComputer(this)) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         if (!holdsEndpoint) {
@@ -83,6 +90,8 @@ class WaitingService : Service() {
         const val CHANNEL_ID = "telescope_waiting"
         private const val NOTIF_ID = 2  // CameraStreamService uses 1; both can show at once
         private const val ACTION_STOP = "com.telescope.action.STOP_WAITING"
+
+        private val starts = ForegroundStarts()
 
         // True while this runs in the foreground with the camera type: a stream can then run under it.
         @Volatile
@@ -127,14 +136,12 @@ class WaitingService : Service() {
         fun start(context: Context) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
             try {
-                ContextCompat.startForegroundService(context, Intent(context, WaitingService::class.java))
+                starts.start { ContextCompat.startForegroundService(context, Intent(context, WaitingService::class.java)) }
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "Could not start waiting", e)
             }
         }
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, WaitingService::class.java))
-        }
+        fun stop(context: Context) = starts.stop { context.stopService(Intent(context, WaitingService::class.java)) }
     }
 }
