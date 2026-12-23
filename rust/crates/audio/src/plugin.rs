@@ -1242,6 +1242,7 @@ impl Plugin for MicrophonePlugin {
         // Quitting may wait: the virtual mic has to be gone before the app is.
         self.gen += 1;
         let worker = self.worker.take();
+        self.backend.closing();
         if let Some(jobs) = &self.jobs {
             jobs.shutdown();
         }

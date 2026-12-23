@@ -909,6 +909,15 @@ fn the_card_offers_the_install_and_asks_first() {
 }
 
 #[test]
+fn quitting_while_vb_cable_downloads_doesnt_open_its_setup() {
+    let calls: Shared<Vec<String>> = Default::default();
+    let backend = windows_mic(Ok("setup.exe".into()), "", &calls);
+    backend.closing();
+    assert_eq!(backend.install(), "");
+    assert_eq!(*calls.lock().unwrap(), ["download"]);
+}
+
+#[test]
 fn a_failed_install_falls_back_to_the_link() {
     let calls: Shared<Vec<String>> = Default::default();
     let backend = windows_mic(Err("Couldn't download VB-Cable: offline".into()), "", &calls);
