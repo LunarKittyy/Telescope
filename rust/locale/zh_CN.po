@@ -1452,6 +1452,9 @@ msgstr "无法重启"
 msgid "Couldn't restore the camera settings."
 msgstr "无法恢复相机设置。"
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "无法保存图片"
 
@@ -4083,6 +4086,10 @@ msgstr "仅在状态不是“就绪”时需要。"
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "只有在这台电脑上登录的用户才能通过 USB 使用手机。请在那里登录后再试一次。"
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "仅在自动曝光时使用。"
 
@@ -4442,6 +4449,10 @@ msgstr "照片"
 
 msgid "Photos per trigger"
 msgstr "每次触发拍摄的照片数"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "要拍摄的照片数"
@@ -5298,6 +5309,9 @@ msgstr[0] "已保存 {name} 和另外 {n} 张"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "已保存 {name}，使用了 {frames} 张照片中的 {used} 张。照片仍会保留。"
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "缩放"
@@ -6304,6 +6318,9 @@ msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "提前停止，并叠加了其中最清晰的 {n} 帧"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "已停止串流，以便手机降温。"
 
@@ -6783,6 +6800,10 @@ msgstr "Telescope 无法将 LUT 保存到所选位置。"
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescope 无法保存更改：{error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope 无法保存照片。"
@@ -7380,6 +7401,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "手机发热，已将帧率降至 {fps} fps。"
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7514,6 +7538,9 @@ msgstr "手机麦克风正在使用中"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "照片传输延迟。已保存 {name}"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "照片太大，当前内存不足以叠加"
@@ -7773,6 +7800,9 @@ msgstr "这台电脑暂无适用的高质量抠图，已改用标准抠图。"
 
 msgid "There's no nightly release yet."
 msgstr "暂无 Nightly 版本发布。"
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "暂无稳定版本发布。"

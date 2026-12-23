@@ -1452,6 +1452,9 @@ msgstr "다시 시작할 수 없음"
 msgid "Couldn't restore the camera settings."
 msgstr "카메라 설정을 복원할 수 없어요."
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "화면을 저장할 수 없어요"
 
@@ -4083,6 +4086,10 @@ msgstr "상태가 준비됨이 아닐 때만 필요해요."
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "이 컴퓨터에 로그인한 사용자만 USB로 휴대폰을 사용할 수 있어요. 그 사용자로 로그인한 뒤 다시 시도해 주세요."
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "자동 노출에서만 사용해요."
 
@@ -4442,6 +4449,10 @@ msgstr "사진"
 
 msgid "Photos per trigger"
 msgstr "트리거당 사진 수"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "찍을 사진 수"
@@ -5298,6 +5309,9 @@ msgstr[0] "{name} 외 {n}장 저장됨"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "사진 {frames}장 중 {used}장으로 {name}을(를) 저장했어요. 사진은 그대로 저장되어 있어요."
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "크기 조절"
@@ -6304,6 +6318,9 @@ msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "일찍 중지하고, 가진 프레임 중 가장 선명한 {n}개를 쌓았어요"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "휴대폰의 온도를 낮추기 위해 스트리밍을 중지했어요."
 
@@ -6783,6 +6800,10 @@ msgstr "Telescope에서 해당 위치에 LUT를 저장하지 못했어요."
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescope가 변경 사항을 저장하지 못했어요: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope가 사진을 저장하지 못했어요."
@@ -7380,6 +7401,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "휴대폰 발열로 인해 프레임 레이트가 {fps} fps로 낮아졌어요."
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7514,6 +7538,9 @@ msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "사진이 늦게 도착했어요. {name} 저장됨"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "사진이 쓸 수 있는 메모리에 쌓기에는 너무 커요"
@@ -7773,6 +7800,9 @@ msgstr "이 컴퓨터용 고화질 인물 분리가 아직 지원되지 않아�
 
 msgid "There's no nightly release yet."
 msgstr "아직 Nightly 릴리스가 없어요."
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "아직 안정 릴리스가 없어요."
