@@ -7301,6 +7301,9 @@ msgstr "要设置的具体数值"
 msgid "The file type photos are saved as."
 msgstr "照片保存的文件格式。"
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "文件夹名称必须与插件同名，且只能使用小写字母、数字和 _（必须以字母开头）。"
 

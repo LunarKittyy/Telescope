@@ -17,3 +17,5 @@ Real and made-up `telescope_config.json` files, each next to an `expected.json` 
 | `fresh-install` | No settings file at all |
 
 The real ones had their pairing tokens, certificate pins, ids, addresses, names and paths swapped for made-up ones.
+
+`../homes` has the settings files of whole releases, saved by the real programs with nearly every setting moved off its default. `app/tests/old_homes.rs` checks that an update from each one loses nothing. They have no expected files. `python tools/old_home.py <version>` in `rust/` adds one after a release.

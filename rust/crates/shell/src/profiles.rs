@@ -41,6 +41,29 @@ pub fn has_device_settings(cfg: &Value, id: &str) -> bool {
     !device_plugin_configs(cfg, Some(id)).is_empty()
 }
 
+/// Every text or key in the settings that starts with prefix, once each: the ids of one kind of source, wherever they are used. A
+/// remembered virtual camera doesn't count, since every source that ever streamed has one.
+pub fn source_ids(cfg: &Value, prefix: &str) -> Vec<String> {
+    fn look(value: &Value, prefix: &str, found: &mut BTreeSet<String>) {
+        match value {
+            Value::String(text) if text.starts_with(prefix) => drop(found.insert(text.clone())),
+            Value::Array(items) => items.iter().for_each(|v| look(v, prefix, found)),
+            Value::Object(map) => map.iter().for_each(|(key, v)| {
+                if key.starts_with(prefix) {
+                    found.insert(key.clone());
+                }
+                look(v, prefix, found);
+            }),
+            _ => {}
+        }
+    }
+    let mut found = BTreeSet::new();
+    for (_, section) in cfg.as_object().into_iter().flatten().filter(|(key, _)| *key != "output_slots") {
+        look(section, prefix, &mut found);
+    }
+    found.into_iter().collect()
+}
+
 fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
@@ -222,6 +245,15 @@ pub fn copy_device(cfg: &mut Value, old: &str, new: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_is_found_wherever_the_settings_name_it() {
+        let cfg = json!({
+            "devices": {"browser:own": {}, "phone": {}}, "output_slots": {"browser:named": 1, "browser:once": 2},
+            "plugin_configs": {"composite": {"layouts": [{"tiles": [{"source_id": "browser:tile", "name": "browser"}]}]}, "connection": {"source_names": {"browser:named": "Tablet"}}},
+        });
+        assert_eq!(source_ids(&cfg, "browser:"), ["browser:named", "browser:own", "browser:tile"]);
+    }
 
     #[test]
     fn settings_once_kept_for_the_whole_app_go_to_every_phone() {

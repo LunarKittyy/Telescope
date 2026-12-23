@@ -146,8 +146,8 @@ fn plugin_files(all: &[(String, PathBuf, String)]) -> Vec<&(String, PathBuf, Str
 
 /// Files with a plain socket of their own from before `telescope_core::socket`, each with its own time limits. The list only gets shorter.
 const PLAIN_SOCKETS: &[&str] = &[
-    "core/src/forwards.rs", "effects/src/stereo_headset.rs", "link/src/adb.rs", "link/src/aoa/mux.rs", "link/src/browser/mdns.rs",
-    "link/src/browser/names.rs", "link/src/browser/server.rs", "link/src/browser/ws.rs", "link/src/https.rs", "link/src/pairing.rs",
+    "core/src/forwards.rs", "effects/src/stereo_headset.rs", "link/src/adb.rs", "link/src/aoa/mux.rs",
+    "link/src/browser/server.rs", "link/src/browser/ws.rs", "link/src/https.rs", "link/src/pairing.rs",
     "link/src/phones.rs", "link/src/web.rs", "media/src/rtmp.rs", "streams/src/scrcpy/feed.rs", "system/src/single_instance.rs",
 ];
 

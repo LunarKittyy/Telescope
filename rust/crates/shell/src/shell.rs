@@ -1252,11 +1252,18 @@ impl State {
         }
         self.stop_unmet_needs();
         self.each(|p, host| p.on_plugins_ready(host));
-        if let Some(backup) = self.file.take_reset_notice() {
-            let where_ = if backup.is_empty() { String::new() } else { format!(" {}", tr("A copy of the old file is at {path}.").field("path", &backup)) };
+        if let Some(notice) = self.file.take_reset_notice() {
+            let where_ = if notice.copy.is_empty() { String::new() } else { format!(" {}", tr("A copy of the old file is at {path}.").field("path", &notice.copy)) };
+            let what = if notice.restored {
+                // The damaged file is still there: the next save puts these in its place
+                self.effects.push(Effect::SaveSoon);
+                tr("The file was damaged. A copy from an earlier start was loaded, including your paired phones.")
+            } else {
+                tr("Telescope started with its defaults and paired phones need pairing again.")
+            };
             self.banners.show("config", Issue {
                 title: tr("Your settings couldn't be read"),
-                text: tr("Telescope started with its defaults and paired phones need pairing again.") + &where_,
+                text: what + &where_,
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
             }, Until::Cleared);
         }
@@ -2371,6 +2378,17 @@ mod tests {
         s.apply_saved_config();
         let issue = s.banners.issue("config").expect("a banner");
         assert!(issue.title.contains("couldn't be read") && issue.text.contains(".invalid-"), "{issue:?}");
+        assert!(issue.text.contains("need pairing again") && !s.effects.contains(&Effect::SaveSoon), "{issue:?}");
+        // With a copy from an earlier start there is nothing to pair again, and it soon takes the damaged file's place
+        let mut s = state();
+        std::fs::create_dir_all(s.file.path().parent().unwrap()).unwrap();
+        std::fs::write(s.file.path(), "not valid json").unwrap();
+        std::fs::write(s.file.path().with_extension("json.good"), json!({"version": 3, "collapsed": ["notes/Notes"]}).to_string()).unwrap();
+        s.apply_saved_config();
+        let issue = s.banners.issue("config").expect("a banner");
+        assert!(issue.text.contains("earlier start was loaded") && issue.text.contains(".invalid-"), "{issue:?}");
+        assert!(s.effects.contains(&Effect::SaveSoon) && s.save_now());
+        assert!(!s.file.load()["collapsed"].as_array().unwrap().is_empty());
     }
 
     #[cfg(not(windows))]

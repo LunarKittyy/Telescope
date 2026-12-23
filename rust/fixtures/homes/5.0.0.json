@@ -1,0 +1,1841 @@
+{
+ "bar_pins": {
+  "left": [
+   "fps",
+   "camera"
+  ],
+  "right": [
+   "throughput"
+  ]
+ },
+ "card_layout": {
+  "left": [
+   "microphone",
+   "camera_control",
+   "transforms"
+  ],
+  "right": [
+   "stream_output",
+   "notes",
+   "composite"
+  ]
+ },
+ "collapsed": [
+  "camera_control/Camera",
+  "monitoring/Phone",
+  "notes/Notes",
+  "photos/Photos"
+ ],
+ "devices": {
+  "00000000-0000-4000-8000-000000000001": {
+   "active_ip": "192.168.1.21",
+   "mic_only": true,
+   "plugin_configs": {
+    "background": {
+     "blur": 7,
+     "edges": 4,
+     "mode": "picture",
+     "picture": "/home/sam/Pictures/café.jpg"
+    },
+    "camera_control": {
+     "ae_comp": 1,
+     "bll": true,
+     "edge_mode": 2,
+     "exp_manual": true,
+     "focus_diopters": 1.0,
+     "focus_manual": true,
+     "iso": 651.1545480563475,
+     "lens": "3",
+     "low_light": true,
+     "nr_mode": 2,
+     "ois": false,
+     "shutter_ns": 27542287.033381663,
+     "wb_kelvin": 3250,
+     "wb_manual": true,
+     "wb_tint": -28
+    },
+    "chroma_key": {
+     "background": "picture",
+     "colour": [
+      41,
+      35,
+      31
+     ],
+     "on": true,
+     "picked": [
+      40,
+      200,
+      60
+     ],
+     "picture": "/home/sam/Pictures/beach.gif",
+     "screen": "picked",
+     "softness": 31,
+     "spill": 61,
+     "tolerance": 41
+    },
+    "colour_grading": {
+     "contrast": 2.0,
+     "curves": {
+      "all": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "b": [
+       [
+        0.0,
+        0.15000000000000002
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "g": [
+       [
+        0.0,
+        0.1
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "r": [
+       [
+        0.0,
+        0.05
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ]
+     },
+     "highlights": 1.0,
+     "hue_hue": [
+      [
+       0.1,
+       0.55
+      ],
+      [
+       0.6,
+       0.45
+      ]
+     ],
+     "hue_sat": [
+      [
+       0.0,
+       0.6
+      ],
+      [
+       0.5,
+       0.4
+      ]
+     ],
+     "lut": "/home/sam/Documents/Warm Film.cube",
+     "lut_strength": 0.0,
+     "masters": {
+      "gain": 2.0,
+      "gamma": 1.0,
+      "lift": 0.1,
+      "offset": 0.1
+     },
+     "on": false,
+     "pivot": 0.87,
+     "saturation": 2.0,
+     "shadows": 1.0,
+     "temperature": 1.0,
+     "tint": 1.0,
+     "wheels": {
+      "gain": [
+       0.1,
+       0.1
+      ],
+      "gamma": [
+       0.1,
+       0.1
+      ],
+      "lift": [
+       0.1,
+       0.1
+      ],
+      "offset": [
+       0.1,
+       0.1
+      ]
+     }
+    },
+    "desk": {
+     "cleanup": "contrast",
+     "corners": [
+      [
+       0.2,
+       0.2
+      ],
+      [
+       0.8,
+       0.21
+      ],
+      [
+       0.82,
+       0.8
+      ],
+      [
+       0.18,
+       0.79
+      ]
+     ],
+     "on": true,
+     "shape": "a4",
+     "stretch": [
+      101,
+      101
+     ]
+    },
+    "face_exposure": {
+     "on": true
+    },
+    "framing": {
+     "framing": 2.0,
+     "hand": true,
+     "on": true,
+     "room": 3,
+     "speed": 6
+    },
+    "fun_pack": {
+     "across": true,
+     "brightness": 7,
+     "edges": 4,
+     "effect": "clones",
+     "fade": 6,
+     "smear": 1,
+     "spread": 21
+    },
+    "microphone": {
+     "auto_level": true,
+     "enabled": true,
+     "gain_db": 1,
+     "noise_reduction": true
+    },
+    "monitoring": {
+     "battery_alert": 21,
+     "battery_notify": false,
+     "battery_stop": true,
+     "temp_alert": 46,
+     "temp_notify": false,
+     "temp_stop": true
+    },
+    "name_tag": {
+     "name": "Sam",
+     "on": true,
+     "position": "bottom_centre",
+     "pronouns": "they/them",
+     "second": "Streaming tonight",
+     "size": "small",
+     "style": "pill"
+    },
+    "presets": {
+     "presets": [
+      {
+       "background": {
+        "blur": 7,
+        "edges": 4,
+        "mode": "picture",
+        "picture": "/home/sam/Pictures/café.jpg"
+       },
+       "camera": {
+        "ae_comp": 1,
+        "bll": true,
+        "edge_mode": 2,
+        "exp_manual": true,
+        "focus_diopters": 1.0,
+        "focus_manual": true,
+        "iso": 651.1545480563475,
+        "lens": "3",
+        "low_light": true,
+        "nr_mode": 2,
+        "ois": false,
+        "shutter_ns": 27542287.033381663,
+        "wb_kelvin": 3250,
+        "wb_manual": true,
+        "wb_tint": -28
+       },
+       "colour_grading": {
+        "contrast": 2.0,
+        "curves": {
+         "all": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "b": [
+          [
+           0.0,
+           0.15000000000000002
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "g": [
+          [
+           0.0,
+           0.1
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "r": [
+          [
+           0.0,
+           0.05
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ]
+        },
+        "highlights": 1.0,
+        "hue_hue": [
+         [
+          0.1,
+          0.55
+         ],
+         [
+          0.6,
+          0.45
+         ]
+        ],
+        "hue_sat": [
+         [
+          0.0,
+          0.6
+         ],
+         [
+          0.5,
+          0.4
+         ]
+        ],
+        "lut": "/home/sam/Documents/Warm Film.cube",
+        "lut_strength": 0.0,
+        "masters": {
+         "gain": 2.0,
+         "gamma": 1.0,
+         "lift": 0.1,
+         "offset": 0.1
+        },
+        "on": false,
+        "pivot": 0.87,
+        "saturation": 2.0,
+        "shadows": 1.0,
+        "temperature": 1.0,
+        "tint": 1.0,
+        "wheels": {
+         "gain": [
+          0.1,
+          0.1
+         ],
+         "gamma": [
+          0.1,
+          0.1
+         ],
+         "lift": [
+          0.1,
+          0.1
+         ],
+         "offset": [
+          0.1,
+          0.1
+         ]
+        }
+       },
+       "fun_pack": {
+        "across": true,
+        "brightness": 7,
+        "edges": 4,
+        "effect": "clones",
+        "fade": 6,
+        "smear": 1,
+        "spread": 21
+       },
+       "name": "Meetings",
+       "name_tag": {
+        "name": "Sam",
+        "on": true,
+        "position": "bottom_centre",
+        "pronouns": "they/them",
+        "second": "Streaming tonight",
+        "size": "small",
+        "style": "pill"
+       },
+       "stream": {
+        "bitrate_mbps": 20,
+        "format": "h264",
+        "fps": 60,
+        "jpeg_quality": 86,
+        "resolution": "1920 x 1080"
+       },
+       "transforms": {
+        "flip_h": true,
+        "flip_v": true,
+        "pan_x": 1.0,
+        "pan_y": 1.0,
+        "rotation": "90 CW",
+        "stretch_x": 2.0,
+        "stretch_y": 2.0,
+        "zoom": 2.0
+       }
+      },
+      {
+       "background": {
+        "blur": 7,
+        "edges": 4,
+        "mode": "picture",
+        "picture": "/home/sam/Pictures/café.jpg"
+       },
+       "camera": {
+        "ae_comp": 1,
+        "bll": true,
+        "edge_mode": 2,
+        "exp_manual": true,
+        "focus_diopters": 1.0,
+        "focus_manual": true,
+        "iso": 651.1545480563475,
+        "lens": "3",
+        "low_light": true,
+        "nr_mode": 2,
+        "ois": false,
+        "shutter_ns": 27542287.033381663,
+        "wb_kelvin": 3250,
+        "wb_manual": true,
+        "wb_tint": -28
+       },
+       "colour_grading": {
+        "contrast": 2.0,
+        "curves": {
+         "all": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "b": [
+          [
+           0.0,
+           0.15000000000000002
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "g": [
+          [
+           0.0,
+           0.1
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "r": [
+          [
+           0.0,
+           0.05
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ]
+        },
+        "highlights": 1.0,
+        "hue_hue": [
+         [
+          0.1,
+          0.55
+         ],
+         [
+          0.6,
+          0.45
+         ]
+        ],
+        "hue_sat": [
+         [
+          0.0,
+          0.6
+         ],
+         [
+          0.5,
+          0.4
+         ]
+        ],
+        "lut": "/home/sam/Documents/Warm Film.cube",
+        "lut_strength": 0.0,
+        "masters": {
+         "gain": 2.0,
+         "gamma": 1.0,
+         "lift": 0.1,
+         "offset": 0.1
+        },
+        "on": false,
+        "pivot": 0.87,
+        "saturation": 2.0,
+        "shadows": 1.0,
+        "temperature": 1.0,
+        "tint": 1.0,
+        "wheels": {
+         "gain": [
+          0.1,
+          0.1
+         ],
+         "gamma": [
+          0.1,
+          0.1
+         ],
+         "lift": [
+          0.1,
+          0.1
+         ],
+         "offset": [
+          0.1,
+          0.1
+         ]
+        }
+       },
+       "fun_pack": {
+        "across": true,
+        "brightness": 7,
+        "edges": 4,
+        "effect": "clones",
+        "fade": 6,
+        "smear": 1,
+        "spread": 21
+       },
+       "name": "Streaming",
+       "name_tag": {
+        "name": "Sam",
+        "on": true,
+        "position": "bottom_centre",
+        "pronouns": "they/them",
+        "second": "Streaming tonight",
+        "size": "small",
+        "style": "pill"
+       },
+       "stream": {
+        "bitrate_mbps": 20,
+        "format": "h264",
+        "fps": 60,
+        "jpeg_quality": 86,
+        "resolution": "1920 x 1080"
+       },
+       "transforms": {
+        "flip_h": true,
+        "flip_v": true,
+        "pan_x": 1.0,
+        "pan_y": 1.0,
+        "rotation": "90 CW",
+        "stretch_x": 2.0,
+        "stretch_y": 2.0,
+        "zoom": 2.0
+       }
+      }
+     ]
+    },
+    "stream_output": {
+     "bitrate_mbps": 20,
+     "format": "h264",
+     "fps": 60,
+     "jpeg_quality": 86,
+     "resolution": "1920 x 1080"
+    },
+    "transforms": {
+     "flip_h": true,
+     "flip_v": true,
+     "pan_x": 1.0,
+     "pan_y": 1.0,
+     "rotation": "90 CW",
+     "stretch_x": 2.0,
+     "stretch_y": 2.0,
+     "zoom": 2.0
+    }
+   }
+  },
+  "00000000-0000-4000-8000-000000000002": {
+   "plugin_configs": {
+    "background": {
+     "blur": 7,
+     "edges": 4,
+     "mode": "picture",
+     "picture": "/home/sam/Pictures/café.jpg"
+    },
+    "camera_control": {
+     "ae_comp": 1,
+     "bll": true,
+     "edge_mode": 2,
+     "exp_manual": true,
+     "focus_diopters": 1.0,
+     "focus_manual": true,
+     "iso": 651.1545480563475,
+     "lens": "3",
+     "low_light": true,
+     "nr_mode": 2,
+     "ois": false,
+     "shutter_ns": 27542287.033381663,
+     "wb_kelvin": 3250,
+     "wb_manual": true,
+     "wb_tint": -28
+    },
+    "chroma_key": {
+     "background": "picture",
+     "colour": [
+      41,
+      35,
+      31
+     ],
+     "on": true,
+     "picked": [
+      40,
+      200,
+      60
+     ],
+     "picture": "/home/sam/Pictures/beach.gif",
+     "screen": "picked",
+     "softness": 31,
+     "spill": 61,
+     "tolerance": 41
+    },
+    "colour_grading": {
+     "contrast": 2.0,
+     "curves": {
+      "all": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "b": [
+       [
+        0.0,
+        0.15000000000000002
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "g": [
+       [
+        0.0,
+        0.1
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ],
+      "r": [
+       [
+        0.0,
+        0.05
+       ],
+       [
+        0.4,
+        0.5
+       ],
+       [
+        1.0,
+        0.95
+       ]
+      ]
+     },
+     "highlights": 1.0,
+     "hue_hue": [
+      [
+       0.1,
+       0.55
+      ],
+      [
+       0.6,
+       0.45
+      ]
+     ],
+     "hue_sat": [
+      [
+       0.0,
+       0.6
+      ],
+      [
+       0.5,
+       0.4
+      ]
+     ],
+     "lut": "/home/sam/Documents/Warm Film.cube",
+     "lut_strength": 0.0,
+     "masters": {
+      "gain": 2.0,
+      "gamma": 1.0,
+      "lift": 0.1,
+      "offset": 0.1
+     },
+     "on": false,
+     "pivot": 0.87,
+     "saturation": 2.0,
+     "shadows": 1.0,
+     "temperature": 1.0,
+     "tint": 1.0,
+     "wheels": {
+      "gain": [
+       0.1,
+       0.1
+      ],
+      "gamma": [
+       0.1,
+       0.1
+      ],
+      "lift": [
+       0.1,
+       0.1
+      ],
+      "offset": [
+       0.1,
+       0.1
+      ]
+     }
+    },
+    "desk": {
+     "cleanup": "contrast",
+     "corners": [
+      [
+       0.2,
+       0.2
+      ],
+      [
+       0.8,
+       0.21
+      ],
+      [
+       0.82,
+       0.8
+      ],
+      [
+       0.18,
+       0.79
+      ]
+     ],
+     "on": true,
+     "shape": "a4",
+     "stretch": [
+      101,
+      101
+     ]
+    },
+    "face_exposure": {
+     "on": true
+    },
+    "framing": {
+     "framing": 2.0,
+     "hand": true,
+     "on": true,
+     "room": 3,
+     "speed": 6
+    },
+    "fun_pack": {
+     "across": true,
+     "brightness": 7,
+     "edges": 4,
+     "effect": "clones",
+     "fade": 6,
+     "smear": 1,
+     "spread": 21
+    },
+    "microphone": {
+     "auto_level": true,
+     "enabled": true,
+     "gain_db": 1,
+     "noise_reduction": true
+    },
+    "monitoring": {
+     "battery_alert": 21,
+     "battery_notify": false,
+     "battery_stop": true,
+     "temp_alert": 46,
+     "temp_notify": false,
+     "temp_stop": true
+    },
+    "name_tag": {
+     "name": "Sam",
+     "on": true,
+     "position": "bottom_centre",
+     "pronouns": "they/them",
+     "second": "Streaming tonight",
+     "size": "small",
+     "style": "pill"
+    },
+    "presets": {
+     "presets": [
+      {
+       "background": {
+        "blur": 7,
+        "edges": 4,
+        "mode": "picture",
+        "picture": "/home/sam/Pictures/café.jpg"
+       },
+       "camera": {
+        "ae_comp": 1,
+        "bll": true,
+        "edge_mode": 2,
+        "exp_manual": true,
+        "focus_diopters": 1.0,
+        "focus_manual": true,
+        "iso": 651.1545480563475,
+        "lens": "3",
+        "low_light": true,
+        "nr_mode": 2,
+        "ois": false,
+        "shutter_ns": 27542287.033381663,
+        "wb_kelvin": 3250,
+        "wb_manual": true,
+        "wb_tint": -28
+       },
+       "colour_grading": {
+        "contrast": 2.0,
+        "curves": {
+         "all": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "b": [
+          [
+           0.0,
+           0.15000000000000002
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "g": [
+          [
+           0.0,
+           0.1
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "r": [
+          [
+           0.0,
+           0.05
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ]
+        },
+        "highlights": 1.0,
+        "hue_hue": [
+         [
+          0.1,
+          0.55
+         ],
+         [
+          0.6,
+          0.45
+         ]
+        ],
+        "hue_sat": [
+         [
+          0.0,
+          0.6
+         ],
+         [
+          0.5,
+          0.4
+         ]
+        ],
+        "lut": "/home/sam/Documents/Warm Film.cube",
+        "lut_strength": 0.0,
+        "masters": {
+         "gain": 2.0,
+         "gamma": 1.0,
+         "lift": 0.1,
+         "offset": 0.1
+        },
+        "on": false,
+        "pivot": 0.87,
+        "saturation": 2.0,
+        "shadows": 1.0,
+        "temperature": 1.0,
+        "tint": 1.0,
+        "wheels": {
+         "gain": [
+          0.1,
+          0.1
+         ],
+         "gamma": [
+          0.1,
+          0.1
+         ],
+         "lift": [
+          0.1,
+          0.1
+         ],
+         "offset": [
+          0.1,
+          0.1
+         ]
+        }
+       },
+       "fun_pack": {
+        "across": true,
+        "brightness": 7,
+        "edges": 4,
+        "effect": "clones",
+        "fade": 6,
+        "smear": 1,
+        "spread": 21
+       },
+       "name": "Meetings",
+       "name_tag": {
+        "name": "Sam",
+        "on": true,
+        "position": "bottom_centre",
+        "pronouns": "they/them",
+        "second": "Streaming tonight",
+        "size": "small",
+        "style": "pill"
+       },
+       "stream": {
+        "bitrate_mbps": 20,
+        "format": "h264",
+        "fps": 60,
+        "jpeg_quality": 86,
+        "resolution": "1920 x 1080"
+       },
+       "transforms": {
+        "flip_h": true,
+        "flip_v": true,
+        "pan_x": 1.0,
+        "pan_y": 1.0,
+        "rotation": "90 CW",
+        "stretch_x": 2.0,
+        "stretch_y": 2.0,
+        "zoom": 2.0
+       }
+      },
+      {
+       "background": {
+        "blur": 7,
+        "edges": 4,
+        "mode": "picture",
+        "picture": "/home/sam/Pictures/café.jpg"
+       },
+       "camera": {
+        "ae_comp": 1,
+        "bll": true,
+        "edge_mode": 2,
+        "exp_manual": true,
+        "focus_diopters": 1.0,
+        "focus_manual": true,
+        "iso": 651.1545480563475,
+        "lens": "3",
+        "low_light": true,
+        "nr_mode": 2,
+        "ois": false,
+        "shutter_ns": 27542287.033381663,
+        "wb_kelvin": 3250,
+        "wb_manual": true,
+        "wb_tint": -28
+       },
+       "colour_grading": {
+        "contrast": 2.0,
+        "curves": {
+         "all": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "b": [
+          [
+           0.0,
+           0.15000000000000002
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "g": [
+          [
+           0.0,
+           0.1
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ],
+         "r": [
+          [
+           0.0,
+           0.05
+          ],
+          [
+           0.4,
+           0.5
+          ],
+          [
+           1.0,
+           0.95
+          ]
+         ]
+        },
+        "highlights": 1.0,
+        "hue_hue": [
+         [
+          0.1,
+          0.55
+         ],
+         [
+          0.6,
+          0.45
+         ]
+        ],
+        "hue_sat": [
+         [
+          0.0,
+          0.6
+         ],
+         [
+          0.5,
+          0.4
+         ]
+        ],
+        "lut": "/home/sam/Documents/Warm Film.cube",
+        "lut_strength": 0.0,
+        "masters": {
+         "gain": 2.0,
+         "gamma": 1.0,
+         "lift": 0.1,
+         "offset": 0.1
+        },
+        "on": false,
+        "pivot": 0.87,
+        "saturation": 2.0,
+        "shadows": 1.0,
+        "temperature": 1.0,
+        "tint": 1.0,
+        "wheels": {
+         "gain": [
+          0.1,
+          0.1
+         ],
+         "gamma": [
+          0.1,
+          0.1
+         ],
+         "lift": [
+          0.1,
+          0.1
+         ],
+         "offset": [
+          0.1,
+          0.1
+         ]
+        }
+       },
+       "fun_pack": {
+        "across": true,
+        "brightness": 7,
+        "edges": 4,
+        "effect": "clones",
+        "fade": 6,
+        "smear": 1,
+        "spread": 21
+       },
+       "name": "Streaming",
+       "name_tag": {
+        "name": "Sam",
+        "on": true,
+        "position": "bottom_centre",
+        "pronouns": "they/them",
+        "second": "Streaming tonight",
+        "size": "small",
+        "style": "pill"
+       },
+       "stream": {
+        "bitrate_mbps": 20,
+        "format": "h264",
+        "fps": 60,
+        "jpeg_quality": 86,
+        "resolution": "1920 x 1080"
+       },
+       "transforms": {
+        "flip_h": true,
+        "flip_v": true,
+        "pan_x": 1.0,
+        "pan_y": 1.0,
+        "rotation": "90 CW",
+        "stretch_x": 2.0,
+        "stretch_y": 2.0,
+        "zoom": 2.0
+       }
+      }
+     ]
+    },
+    "stream_output": {
+     "bitrate_mbps": 20,
+     "format": "h264",
+     "fps": 60,
+     "jpeg_quality": 86,
+     "resolution": "1920 x 1080"
+    },
+    "transforms": {
+     "flip_h": true,
+     "flip_v": true,
+     "pan_x": 1.0,
+     "pan_y": 1.0,
+     "rotation": "90 CW",
+     "stretch_x": 2.0,
+     "stretch_y": 2.0,
+     "zoom": 2.0
+    }
+   }
+  },
+  "00000000-0000-4000-8000-000000000003": {
+   "plugin_configs": {
+    "transforms": {
+     "flip_h": true,
+     "flip_v": true,
+     "pan_x": 1.0,
+     "pan_y": 1.0,
+     "rotation": "90 CW",
+     "stretch_x": 2.0,
+     "stretch_y": 2.0,
+     "zoom": 3.0
+    }
+   }
+  },
+  "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
+   "plugin_configs": {
+    "name_tag": {
+     "name": "Tablet",
+     "on": true,
+     "position": "bottom_centre",
+     "pronouns": "they/them",
+     "second": "Streaming tonight",
+     "size": "small",
+     "style": "pill"
+    }
+   }
+  },
+  "network:1": {
+   "plugin_configs": {
+    "name_tag": {
+     "name": "Garden",
+     "on": true,
+     "position": "bottom_centre",
+     "pronouns": "they/them",
+     "second": "Streaming tonight",
+     "size": "small",
+     "style": "pill"
+    }
+   }
+  },
+  "webcam:usb-046d:082d-FAKE0001": {
+   "plugin_configs": {
+    "transforms": {
+     "flip_h": true,
+     "flip_v": true,
+     "pan_x": 1.0,
+     "pan_y": 1.0,
+     "rotation": "90 CW",
+     "stretch_x": 2.0,
+     "stretch_y": 2.0,
+     "zoom": 2.0
+    }
+   }
+  }
+ },
+ "output_slots": {
+  "00000000-0000-4000-8000-000000000001": 0,
+  "00000000-0000-4000-8000-000000000002": 1,
+  "browser:aaaaaaaaaaaaaaaaaaaaaaaa": 3,
+  "webcam:usb-046d:082d-FAKE0001": 2
+ },
+ "plugin_configs": {
+  "browser_camera": {
+   "address": "192.168.1.10",
+   "fps": 15,
+   "known": {
+    "aaaaaaaaaaaaaaaaaaaaaaaa": {
+     "name": "Safari on iPad",
+     "seen": 1793000000.0
+    }
+   },
+   "size": "480p"
+  },
+  "cinema": {
+   "false_colour": true,
+   "guides": "thirds",
+   "level": true,
+   "peaking": true,
+   "peaking_colour": "green",
+   "peaking_level": 6,
+   "scope": "histogram",
+   "scope_size": "small",
+   "zebra_level": 96,
+   "zebras": true
+  },
+  "composite": {
+   "layout": {
+    "background": "#203040",
+    "name": "Desk and face",
+    "picture": "/home/sam/Pictures/wall.png",
+    "tiles": [
+     {
+      "border": 0,
+      "border_colour": "#ffffff",
+      "crop_b": 0.0,
+      "crop_l": 0.0,
+      "crop_r": 0.0,
+      "crop_t": 0.0,
+      "cx": 0.5,
+      "cy": 0.5,
+      "h": 1.0,
+      "name": "Kitchen phone",
+      "radius": 0,
+      "source_id": "00000000-0000-4000-8000-000000000001",
+      "stretch": false,
+      "w": 1.0,
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+     },
+     {
+      "border": 4,
+      "border_colour": "#ff8800",
+      "crop_b": 0.05,
+      "crop_l": 0.1,
+      "crop_r": 0.1,
+      "crop_t": 0.05,
+      "cx": 0.4,
+      "cy": 0.6,
+      "h": 0.25,
+      "name": "Old phone",
+      "radius": 20,
+      "source_id": "00000000-0000-4000-8000-000000000002",
+      "stretch": false,
+      "w": 0.25,
+      "x": 0.7,
+      "y": 0.7,
+      "zoom": 1.5
+     }
+    ]
+   },
+   "layouts": [
+    {
+     "background": "#203040",
+     "name": "Desk and face",
+     "picture": "/home/sam/Pictures/wall.png",
+     "tiles": [
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 1.0,
+       "name": "Kitchen phone",
+       "radius": 0,
+       "source_id": "00000000-0000-4000-8000-000000000001",
+       "stretch": false,
+       "w": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "zoom": 1.0
+      },
+      {
+       "border": 4,
+       "border_colour": "#ff8800",
+       "crop_b": 0.05,
+       "crop_l": 0.1,
+       "crop_r": 0.1,
+       "crop_t": 0.05,
+       "cx": 0.4,
+       "cy": 0.6,
+       "h": 0.25,
+       "name": "Old phone",
+       "radius": 20,
+       "source_id": "00000000-0000-4000-8000-000000000002",
+       "stretch": false,
+       "w": 0.25,
+       "x": 0.7,
+       "y": 0.7,
+       "zoom": 1.5
+      }
+     ]
+    },
+    {
+     "background": "#101010",
+     "name": "Four up",
+     "picture": "",
+     "tiles": [
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 0.5,
+       "name": "Kitchen phone",
+       "radius": 0,
+       "source_id": "00000000-0000-4000-8000-000000000001",
+       "stretch": false,
+       "w": 0.5,
+       "x": 0.0,
+       "y": 0.0,
+       "zoom": 1.0
+      },
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 0.5,
+       "name": "Old phone",
+       "radius": 0,
+       "source_id": "00000000-0000-4000-8000-000000000002",
+       "stretch": true,
+       "w": 0.5,
+       "x": 0.5,
+       "y": 0.0,
+       "zoom": 1.0
+      },
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 0.5,
+       "name": "Tablet",
+       "radius": 0,
+       "source_id": "browser:aaaaaaaaaaaaaaaaaaaaaaaa",
+       "stretch": false,
+       "w": 0.5,
+       "x": 0.0,
+       "y": 0.5,
+       "zoom": 1.0
+      },
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 0.5,
+       "name": "Desk webcam",
+       "radius": 0,
+       "source_id": "webcam:usb-046d:082d-FAKE0001",
+       "stretch": false,
+       "w": 0.5,
+       "x": 0.5,
+       "y": 0.5,
+       "zoom": 1.0
+      }
+     ]
+    },
+    {
+     "background": "#15151a",
+     "name": "Garden",
+     "picture": "",
+     "tiles": [
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 1.0,
+       "name": "Garden camera",
+       "radius": 0,
+       "source_id": "network:1",
+       "stretch": false,
+       "w": 1.0,
+       "x": 0.0,
+       "y": 0.0,
+       "zoom": 1.0
+      },
+      {
+       "border": 0,
+       "border_colour": "#ffffff",
+       "crop_b": 0.0,
+       "crop_l": 0.0,
+       "crop_r": 0.0,
+       "crop_t": 0.0,
+       "cx": 0.5,
+       "cy": 0.5,
+       "h": 0.3,
+       "name": "Sam's iPhone",
+       "radius": 8,
+       "source_id": "lenslink:1",
+       "stretch": false,
+       "w": 0.3,
+       "x": 0.05,
+       "y": 0.6,
+       "zoom": 1.0
+      }
+     ]
+    }
+   ],
+   "on": true
+  },
+  "connection": {
+   "computer_id": "00000000000000000000000000000008",
+   "computer_name": "Studio computer",
+   "phones": [
+    {
+     "active_ip": "192.168.1.21",
+     "cert_sha256": "0101010101010101010101010101010101010101010101010101010101010101",
+     "id": "00000000-0000-4000-8000-000000000001",
+     "ips": [
+      "192.168.1.21",
+      "100.64.0.7"
+     ],
+     "name": "Kitchen phone",
+     "token": "fake-pairing-token-01xxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "active_ip": "192.168.1.22",
+     "cert_sha256": "0202020202020202020202020202020202020202020202020202020202020202",
+     "id": "00000000-0000-4000-8000-000000000002",
+     "ips": [
+      "192.168.1.22"
+     ],
+     "name": "Old phone",
+     "token": "fake-pairing-token-02xxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "active_ip": "192.168.1.23",
+     "cert_sha256": "0303030303030303030303030303030303030303030303030303030303030303",
+     "id": "00000000-0000-4000-8000-000000000003",
+     "ips": [
+      "192.168.1.23"
+     ],
+     "name": "Work phone",
+     "token": "fake-pairing-token-03xxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ],
+   "route": "usb",
+   "selected_phone": "00000000-0000-4000-8000-000000000001",
+   "udp": true
+  },
+  "notes": {
+   "current": 1,
+   "scroll": "hand",
+   "sets": [
+    "Hello\nand welcome",
+    "Second set",
+    "Thanks for watching"
+   ],
+   "size": 45,
+   "speed": 4
+  },
+  "on_air": {
+   "address": "192.168.1.10",
+   "page": false,
+   "token": "fake-on-air-09xxxxxxxxxx",
+   "trigger": "camera_mic",
+   "webhook_method": "GET",
+   "webhook_off": "{\"on\":false}",
+   "webhook_on": "{\"on\":true}",
+   "webhook_url": "http://192.168.1.50/light"
+  },
+  "onboarding": {
+   "streamed": true
+  },
+  "photos": {
+   "best": false,
+   "bracket": "5x1",
+   "burst": 6,
+   "distortion": "off",
+   "exposure_s": 1,
+   "focus_steps": 6,
+   "folder": "/home/sam/Pictures/Telescope",
+   "format": "heic",
+   "mode": "night",
+   "quality": 96,
+   "shots": "burst",
+   "timer": 10
+  },
+  "preview": {
+   "lens_boxes": true,
+   "skeleton": false,
+   "smooth": true
+  },
+  "privacy_blur": {
+   "mode": "background",
+   "on": true
+  },
+  "qr_reader": {
+   "notify": false,
+   "on": true
+  },
+  "setup": {
+   "canvas_preset": "Custom",
+   "custom_canvas_h": 720,
+   "custom_canvas_w": 1280,
+   "hw_decode": true,
+   "language": "es",
+   "limiter": false,
+   "max_gain": 24,
+   "max_zoom": 11,
+   "plugin_hues": false,
+   "power_saving": true
+  },
+  "shortcuts": {
+   "bindings": [
+    {
+     "action": "microphone.mute",
+     "global": true,
+     "id": "b0",
+     "keys": "Ctrl+Alt+M",
+     "params": {
+      "mode": "toggle"
+     }
+    },
+    {
+     "action": "transforms.flip_horizontal",
+     "global": false,
+     "id": "b1",
+     "keys": "Ctrl+Alt+F",
+     "params": {
+      "mode": "toggle"
+     }
+    },
+    {
+     "action": "presets.apply",
+     "global": true,
+     "id": "b2",
+     "keys": "F9",
+     "params": {
+      "name": "Streaming"
+     }
+    },
+    {
+     "action": "composite.layout",
+     "global": true,
+     "id": "b3",
+     "keys": "F10",
+     "params": {
+      "name": "Four up"
+     }
+    },
+    {
+     "action": "camera.lens",
+     "global": false,
+     "id": "b4",
+     "keys": "Ctrl+1",
+     "params": {
+      "lens": "next"
+     }
+    },
+    {
+     "action": "camera.torch",
+     "global": false,
+     "id": "b5",
+     "keys": "Ctrl+2",
+     "params": {
+      "mode": "on"
+     }
+    },
+    {
+     "action": "photos.take",
+     "global": true,
+     "id": "b6",
+     "keys": "Ctrl+3",
+     "params": {}
+    },
+    {
+     "action": "streaming.start_stop",
+     "global": true,
+     "id": "b7",
+     "keys": "Ctrl+4",
+     "params": {}
+    },
+    {
+     "action": "window.show_hide",
+     "global": true,
+     "id": "b8",
+     "keys": "Ctrl+5",
+     "params": {}
+    },
+    {
+     "action": "fun_pack.effect",
+     "global": false,
+     "id": "b9",
+     "keys": "Ctrl+6",
+     "params": {
+      "op": "next"
+     }
+    },
+    {
+     "action": "presets.cycle",
+     "global": false,
+     "id": "b10",
+     "keys": "Ctrl+7",
+     "params": {
+      "op": "next"
+     }
+    },
+    {
+     "action": "privacy_blur.now",
+     "global": true,
+     "id": "b11",
+     "keys": "Ctrl+8",
+     "params": {
+      "mode": "toggle"
+     }
+    }
+   ],
+   "notify": true
+  },
+  "startup": {
+   "notify_stop": false,
+   "start_on": "ready",
+   "stop_delay_s": 16,
+   "stop_idle": "own"
+  },
+  "updates": {
+   "auto_check": false,
+   "channel": "nightly",
+   "keep_portable": true,
+   "last_check": 1793180000.0
+  },
+  "wait_screen": {
+   "image": "/home/sam/Pictures/waiting.gif",
+   "last_size": [
+    1280,
+    720
+   ],
+   "mirror": true
+  },
+  "webcam": {
+   "cameras": {
+    "usb-046d:082d-FAKE0001": {
+     "controls": {
+      "brightness": 140,
+      "contrast": 30
+     },
+     "fps": 60,
+     "size": [
+      1920,
+      1080
+     ]
+    }
+   }
+  }
+ },
+ "plugins": {
+  "added": {},
+  "noticed": [
+   "stats"
+  ],
+  "off": [
+   "qr_reader"
+  ],
+  "on": [
+   "setup",
+   "connection",
+   "camera_control",
+   "browser_camera",
+   "webcam",
+   "scrcpy",
+   "spout_send",
+   "lenslink",
+   "mobcam",
+   "network_stream",
+   "cinema",
+   "face_exposure",
+   "background",
+   "chroma_key",
+   "fun_pack",
+   "privacy_blur",
+   "photos",
+   "phototrap",
+   "stargazer",
+   "colour_grading",
+   "filters",
+   "stream_output",
+   "transforms",
+   "framing",
+   "desk",
+   "name_tag",
+   "notes",
+   "stereo",
+   "composite",
+   "microphone",
+   "presets",
+   "qr_reader",
+   "preview",
+   "onboarding",
+   "monitoring",
+   "stats",
+   "adjustments",
+   "updates",
+   "wait_screen",
+   "on_air",
+   "shortcuts",
+   "startup"
+  ]
+ },
+ "selected_device": "00000000-0000-4000-8000-000000000001",
+ "version": 3
+}

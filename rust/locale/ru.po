@@ -7335,6 +7335,9 @@ msgstr "Точное устанавливаемое значение"
 msgid "The file type photos are saved as."
 msgstr "Формат файла, в котором сохраняются фото."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Имя папки должно совпадать с именем плагина и содержать только строчные буквы, цифры и _ (начинаясь с буквы)."
 

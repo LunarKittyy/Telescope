@@ -7301,6 +7301,9 @@ msgstr "설정할 정확한 값"
 msgid "The file type photos are saved as."
 msgstr "사진이 저장되는 파일 형식이에요."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "폴더 이름은 영문 소문자, 숫자, _만 사용하고(문자로 시작해야 함) 플러그인과 동일한 이름이어야 해요."
 

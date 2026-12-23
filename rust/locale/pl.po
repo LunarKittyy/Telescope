@@ -7335,6 +7335,9 @@ msgstr "Dokładna wartość do ustawienia"
 msgid "The file type photos are saved as."
 msgstr "Format pliku, w jakim zapisywane są zdjęcia."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Folder musi mieć taką samą nazwę jak wtyczka i zawierać wyłącznie małe litery, cyfry oraz znak _ (zaczynając się od litery)."
 
