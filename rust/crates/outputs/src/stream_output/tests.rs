@@ -1120,14 +1120,14 @@ fn resolutions(host: &FakeHost) -> Vec<Value> {
 fn late_frames_and_a_smaller_camera_send_the_smaller_size_and_keep_the_pick() {
     let (mut p, host) = at_4k(true, (1920, 1080));
     assert_eq!(resolutions(&host), [json!({"action": "resolution", "width": 1920, "height": 1080})]);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.sizes.current(), Some((1920, 1080)), "the card shows what is sent");
     assert_eq!(p.get_config()["resolution"], "3840 x 2160", "the pick is what is saved");
     let mut host = host;
     p.on_stream_stop(&mut host);
     assert_eq!(p.get_config()["resolution"], "3840 x 2160");
     assert_eq!(p.opening()["width"], 3840, "the next start opens at the pick");
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
 }
 
 #[test]
@@ -1169,7 +1169,7 @@ fn zooming_in_after_a_trim_goes_back_to_the_pick() {
     p.trim_at = None; // the phone has settled
     p.on_event(&mut host, &Event::ViewStatus { status: json!({"desktop_zoom": 1.5}) });
     assert_eq!(resolutions(&host).last(), Some(&json!({"action": "resolution", "width": 3840, "height": 2160})));
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.trim, None);
 }
 
@@ -1180,7 +1180,7 @@ fn nothing_goes_down_right_after_a_change_and_a_new_pick_ends_the_trim() {
     assert_eq!(resolutions(&host).len(), 1, "the phone is still reopening its camera");
     pick_size(&mut p, &mut host, (1280, 720));
     assert_eq!(p.trim, None);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.get_config()["resolution"], "1280 x 720");
 }
 
@@ -1266,7 +1266,7 @@ fn moving_to_another_phone_gives_the_trimmed_one_its_pick_back() {
     p.on_focus_lost(&mut host);
     assert_eq!(resolutions(&host).last(), Some(&four_k()));
     assert_eq!(p.trim, None);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.get_config()["resolution"], "3840 x 2160");
 }
 
@@ -1293,6 +1293,87 @@ fn a_preset_with_the_size_that_is_being_sent_makes_it_the_pick() {
     assert!(host.events.iter().any(|e| matches!(e, Event::StreamSizeTrimmed { trimmed: false, .. })), "Adjustments stops listing it");
     p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
     assert_eq!(resolutions(&host).len(), 1, "nothing goes back up to 4K");
+}
+
+/// A second of a stream sent at `fps` of which `delivered` got through, with the decoder at work for `busy` of it.
+fn second(p: &mut StreamOutputPlugin, host: &mut FakeHost, fps: u32, delivered: f32, busy: f32) {
+    let series = telescope_core::stats::SourceSeries { delivered_fps: vec![delivered; 5], decoded_fps: vec![delivered; 5], decoder_busy: vec![busy; 5], ..Default::default() };
+    let source = telescope_core::stats::SourceSnapshot { source_id: "phone-a".into(), target_fps: fps, series, ..Default::default() };
+    p.on_event(host, &Event::StatsUpdated { snapshot: telescope_core::stats::Snapshot { sources: vec![source], ..Default::default() } });
+}
+
+/// The stream has run for a while, so readings count.
+fn long_running(p: &mut StreamOutputPlugin) {
+    p.pace.skip_the_start();
+}
+
+/// What the phone was last asked for: (size, rate).
+fn asked(host: &FakeHost) -> (Option<Value>, Option<Value>) {
+    let last = |action: &str| sent(host).into_iter().rev().find(|b| b["action"] == action);
+    (last("resolution").map(|b| json!([b["width"], b["height"]])), last("fps_target").map(|b| b["value"].clone()))
+}
+
+fn too_much() -> (StreamOutputPlugin, FakeHost) {
+    let (mut p, mut host) = phone_a();
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 60})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &on_lens(&FOUR_SIZES, 1920, 1080));
+    long_running(&mut p);
+    for _ in 0..8 {
+        second(&mut p, &mut host, 60, 18.0, 1.0);
+    }
+    (p, host)
+}
+
+#[test]
+fn a_computer_that_cant_hold_the_pick_gets_what_it_can_and_the_pick_stays_saved() {
+    let (mut p, mut host) = too_much();
+    // A third of 1080p60 gets through, which is room for 720p30
+    assert_eq!(asked(&host), (Some(json!([1280, 720])), Some(json!(30))));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true }), "{:?}", host.events);
+    assert_eq!((p.get_config()["resolution"].clone(), p.get_config()["fps"].clone()), (json!("1920 x 1080"), json!(60)));
+    p.on_stream_stop(&mut host);
+    assert_eq!((p.opening()["width"].clone(), p.opening()["fps"].clone()), (json!(1920), json!(60)), "the next start opens at the pick");
+}
+
+#[test]
+fn a_pick_a_hold_or_a_preset_ends_what_the_computer_was_sent() {
+    let over = |p: &StreamOutputPlugin, host: &FakeHost| (p.trim.is_none() && p.pace.level().is_none(), asked(host));
+    let (mut p, mut host) = too_much();
+    p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(60)))));
+    second(&mut p, &mut host, 60, 18.0, 1.0);
+    assert_eq!(asked(&host).1, Some(json!(60)), "held");
+    let (mut p, mut host) = too_much();
+    p.pick_fps(&mut host, 48);
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(48)))));
+    let (mut p, mut host) = too_much();
+    pick_size(&mut p, &mut host, (1920, 1080));
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(60)))));
+    let (mut p, mut host) = too_much();
+    p.apply_preset(&mut host, &json!({"resolution": "1920 x 1080", "fps": 30})).unwrap();
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(30)))));
+    assert!(matches!(host.events.iter().rev().find(|e| matches!(e, Event::StreamSizeTrimmed { .. })), Some(Event::StreamSizeTrimmed { trimmed: false, .. })));
+}
+
+#[test]
+fn only_a_lower_rate_is_told_too_and_a_photo_is_left_alone() {
+    let (mut p, mut host) = phone_a();
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 60})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &on_lens(&FOUR_SIZES, 1920, 1080));
+    p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: true });
+    long_running(&mut p);
+    for _ in 0..8 {
+        second(&mut p, &mut host, 60, 40.0, 1.0);
+    }
+    assert_eq!(asked(&host).1, None);
+    p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: false });
+    for _ in 0..8 {
+        second(&mut p, &mut host, 60, 40.0, 1.0);
+    }
+    assert_eq!(asked(&host), (None, Some(json!(30))));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true }));
 }
 
 /// The state of a source that runs its own format (LensLink), at (w, h) and `fps`.

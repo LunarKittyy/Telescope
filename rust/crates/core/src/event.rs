@@ -376,9 +376,9 @@ events! {
     "effort_changed" => EffortChanged { level: u8 },
     /// Adjustments asks Stream output to send at a fixed bitrate (Auto) in place of Dynamic for now (on), or to go back to what is set. Not saved by the one that hears it.
     "fixed_bitrate_requested" => FixedBitrateRequested { on: bool },
-    /// Stream output sends a smaller size than the one picked while frames run late (trimmed) or went back to the pick. The sizes are
-    /// the one sent now and the one picked.
-    "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32 },
+    /// Stream output sends a smaller size or a lower rate than the ones picked while frames run late (trimmed) or went back to the pick. The sizes and
+    /// rates are the ones sent now and the ones picked. slow says the computer couldn't hold the pick, not that the camera can't use all of it.
+    "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },

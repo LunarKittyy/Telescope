@@ -2478,6 +2478,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "硬件加速"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "硬件加速可在那里设置。"
 
@@ -3037,8 +3040,8 @@ msgstr "更小的范围可提供更精细的调节步进。更大的范围有助
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "连接较慢时，允许“动态”降低码率和帧率。仅在码率设为“动态”时生效。"
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "帧处理延迟时，如果虚拟相机无法使用所选的全部尺寸，允许 Telescope 请求手机发送较小的画面。"
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "允许 AI 应用读取和修改 Telescope 的设置。"
@@ -3129,6 +3132,9 @@ msgstr "轻量效果"
 
 msgid "Lighter effects when saving power"
 msgstr "节电时使用轻量效果"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "与相机一致"
@@ -3285,6 +3291,10 @@ msgstr "降低"
 
 msgid "Lower frame rate"
 msgstr "降低帧率"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "数值越小，光圈越大，进光越多。"
@@ -5401,6 +5411,9 @@ msgstr "发送端未运行"
 msgid "Sending…"
 msgstr "正在发送…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "即使帧处理延迟，也会一直发送所选尺寸，直到关闭 Telescope。"
 
@@ -5888,6 +5901,10 @@ msgstr "放慢快门速度会让画面更亮，但运动画面容易模糊。"
 msgid "Small"
 msgstr "小"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "缩小串流尺寸"
 
@@ -6273,8 +6290,8 @@ msgstr "为节省资源，停止自动构图跟随你的脸，直到你在“设
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "停止动态降低码率或帧率，直到你在“设置”的“视频”中重新开启。"
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "停止在帧处理延迟时让 Telescope 请求手机发送较小的画面，直到你在“设置”的“视频”中重新开启。"
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "停止在帧处理延迟时让 Telescope 减轻效果，直到你在“设置”的“视频”中重新开启。"
@@ -7766,8 +7783,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "这台电脑已允许 Telescope 不经 adb 使用 USB 线，无需配置。"
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. Telescope returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "此电脑暂时无法连接 {phone}。请解锁手机，点按 USB 通知，选择“文件传输”，然后再试一次。"
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8385,6 +8409,9 @@ msgstr "使用我选择的尺寸"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9550,8 +9577,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "稳定版 nightly 测试版 发布 通道 构建 测试 stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "串流尺寸 分辨率 4k 1080p 720p 更小 降低 解码 慢 帧延迟 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10121,6 +10148,10 @@ msgstr "{problem}。仍将使用当前的等待画面。"
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} 秒"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10961,6 +10992,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "设备列表中已移除 LensLink Camera。"
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "帧处理延迟时，如果虚拟相机无法使用所选的全部尺寸，允许 Telescope 请求手机发送较小的画面。"
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "放行下一个关键帧，让画面恢复"
 
@@ -11759,6 +11793,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "已停止串流，让手机降温。"
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "停止在帧处理延迟时让 Telescope 请求手机发送较小的画面，直到你在“设置”的“视频”中重新开启。"
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "拉直已标记的纸张"
@@ -12677,6 +12714,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "因连接受限已降至 {n}"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "串流尺寸 分辨率 4k 1080p 720p 更小 降低 解码 慢 帧延迟 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin 加载了此插件，因此始终开启"
