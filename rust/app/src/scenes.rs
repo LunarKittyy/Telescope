@@ -2191,11 +2191,13 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut width) = (Vec::new(), Vec::new(), false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
+        } else if w == "--check" {
+            check = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2220,12 +2222,29 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if let Some(width) = width {
         scenes = scenes.into_iter().map(|s| resized(s, width, None)).collect();
     }
+    if check {
+        return check_scenes(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.
+fn check_scenes(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let mut wrong = 0;
+    for (id, walk) in telescope_shell::scenes::check(scenes)? {
+        std::fs::write(out.join(format!("{id}.txt")), walk.stops.join("\n")).map_err(|e| e.to_string())?;
+        for trouble in &walk.troubles {
+            println!("{id}: {trouble}");
+        }
+        wrong += walk.troubles.len();
+    }
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} things that can't be used with a keyboard or a screen reader")) }
 }
 
 fn browser_camera() -> telescope_core::event::SourceName {
