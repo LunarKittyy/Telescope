@@ -378,8 +378,8 @@ impl Shaper {
     }
 
     /// Fades over one chunk (10 ms): cutting mid-wave clicks.
-    pub fn mute(&mut self, c: &Controls, data: Vec<i16>) -> Vec<i16> {
-        let target = if c.muted() { 0.0 } else { 1.0 };
+    pub fn mute(&mut self, muted: bool, data: Vec<i16>) -> Vec<i16> {
+        let target = if muted { 0.0 } else { 1.0 };
         if target == self.mute_gain {
             return if target != 0.0 { data } else { vec![0; data.len()] };
         }
@@ -436,15 +436,15 @@ pub(crate) mod tests {
     #[test]
     fn muting_fades_out_over_one_chunk_then_writes_silence() {
         let mut w = W::new();
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(1000));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(1000));
         w.c.set_muted(true);
-        let faded = w.s.mute(&w.c, chunk(1000));
+        let faded = w.s.mute(w.c.muted(), chunk(1000));
         assert!(faded[0] == 1000 && *faded.last().unwrap() == 0 && faded.windows(2).all(|p| p[1] <= p[0]));
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(0));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(0));
         w.c.set_muted(false);
-        let back = w.s.mute(&w.c, chunk(1000));
+        let back = w.s.mute(w.c.muted(), chunk(1000));
         assert!(back[0] == 0 && *back.last().unwrap() == 1000);
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(1000));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(1000));
     }
 
     #[test]

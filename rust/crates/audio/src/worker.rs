@@ -1,5 +1,5 @@
-//! Plays the phone's microphone into the virtual microphone. A reader fills the jitter
-//! buffer from the phone; a writer drains it into the output at the output's own pace.
+//! Plays the phone's microphone into the virtual microphone. A reader fills the jitter buffer from the phone. The output drains it, by asking
+//! whenever an app takes some sound (PipeWire, Windows) or through a writer thread at the output's own pace (PulseAudio's pipe).
 //!
 //! Each connection is read on a thread of its own, so a hand-over can switch to the new route at once even while a
 //! read on the old one is stuck: the old thread lets go as soon as its read comes back.
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use telescope_core::audio::{AudioFeed, AudioPacket, MicLevel, MicSettings, MicStream};
+use telescope_core::audio::{AudioFeed, AudioPacket, MicDevice, MicLevel, MicSettings, MicStream};
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop};
 
@@ -28,6 +28,23 @@ pub type Opener = Arc<dyn Fn(&OpenStop) -> Result<Box<dyn AudioFeed>, String> + 
 pub trait MicSink: Send {
     /// Blocks at the output's pace.
     fn write(&mut self, samples: &[i16]) -> std::io::Result<()>;
+    /// The microphone to hand the sound to when it asks for it by itself, in place of write().
+    fn device(&self) -> Option<Arc<dyn MicDevice>> {
+        None
+    }
+}
+
+/// A microphone that asks for its sound.
+pub struct Asking(pub Arc<dyn MicDevice>);
+
+impl MicSink for Asking {
+    fn write(&mut self, _samples: &[i16]) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    fn device(&self) -> Option<Arc<dyn MicDevice>> {
+        Some(self.0.clone())
+    }
 }
 
 pub type OpenSink = Arc<dyn Fn() -> Result<Box<dyn MicSink>, String> + Send + Sync>;
@@ -157,11 +174,14 @@ impl AudioWorker {
         let open_sink = self.open_sink.clone();
         let make = self.make_denoiser.take().unwrap_or_else(|| Box::new(|| Ok(None)));
         self.threads.push(std::thread::Builder::new().name("mic-write".into())
-            .spawn(move || write_loop(&s, &open_sink, Shaper::new(make))).expect("thread"));
+            .spawn(move || write_loop(&s, &open_sink, &Filler::new(s.clone(), Shaper::new(make)))).expect("thread"));
     }
 
     pub fn stop(&mut self) {
-        self.shared.stop.store(true, Ordering::SeqCst);
+        {
+            let _wakes = self.shared.wakes.lock().unwrap_or_else(|e| e.into_inner()); // so nobody about to wait misses it
+            self.shared.stop.store(true, Ordering::SeqCst);
+        }
         self.shared.current.store(u64::MAX, Ordering::SeqCst);
         self.shared.signal.notify_all();
         self.shared.opening.stop();
@@ -342,11 +362,56 @@ fn read_loop(s: &Arc<Shared>) {
     }
 }
 
-fn write_loop(s: &Shared, open_sink: &OpenSink, mut shaper: Shaper) {
+/// Takes audio out of the buffer and shapes it, for whichever output asks.
+struct Filler {
+    shared: Arc<Shared>,
+    shaper: Shaper,
+    /// Samples of the last chunk nobody took yet.
+    left: Vec<i16>,
+}
+
+impl Filler {
+    fn new(shared: Arc<Shared>, shaper: Shaper) -> Arc<Mutex<Filler>> {
+        Arc::new(Mutex::new(Filler { shared, shaper, left: Vec::new() }))
+    }
+
+    /// The next 10 ms.
+    fn chunk(&mut self) -> Vec<i16> {
+        let (raw, has_audio, quiet) = {
+            let mut b = self.shared.buffer.lock().unwrap_or_else(|e| e.into_inner());
+            let raw = b.pop(CHUNK);
+            (raw, b.has_audio, b.quiet_limit())
+        };
+        let data = self.shaper.shape(&self.shared.controls, &raw, has_audio, quiet);
+        self.shaper.mute(self.shared.controls.muted() || self.shared.stopped(), data)
+    }
+
+    fn fill(&mut self, out: &mut [i16]) {
+        let mut done = 0;
+        while done < out.len() {
+            if self.left.is_empty() {
+                self.left = self.chunk();
+            }
+            let n = self.left.len().min(out.len() - done);
+            out[done..done + n].copy_from_slice(&self.left[..n]);
+            self.left.drain(..n);
+            done += n;
+        }
+    }
+}
+
+fn lock(filler: &Mutex<Filler>) -> std::sync::MutexGuard<'_, Filler> {
+    filler.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How long a stopping microphone that asks for its sound gets to take the fade to silence: a cut in the middle of a word clicks.
+const FADE_OUT: Duration = Duration::from_millis(30);
+
+fn write_loop(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>) {
     // The output is reopened after a failure (a restarted sound server, a reader that went away)
     let mut failed = false;
     while !s.stopped() {
-        let Some(problem) = write_once(s, open_sink, &mut shaper, failed) else { break };
+        let Some(problem) = write_once(s, open_sink, filler, failed) else { break };
         if s.stopped() {
             break;
         }
@@ -359,7 +424,7 @@ fn write_loop(s: &Shared, open_sink: &OpenSink, mut shaper: Shaper) {
     }
 }
 
-fn write_once(s: &Shared, open_sink: &OpenSink, shaper: &mut Shaper, recovering: bool) -> Option<String> {
+fn write_once(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, recovering: bool) -> Option<String> {
     let mut sink = match open_sink() {
         Ok(sink) => sink,
         Err(e) => {
@@ -372,26 +437,45 @@ fn write_once(s: &Shared, open_sink: &OpenSink, shaper: &mut Shaper, recovering:
     if recovering {
         (s.on_status)("ok", "");
     }
-    let mut problem = None;
-    while !s.stopped() {
-        let (raw, has_audio, quiet) = {
-            let mut b = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
-            let raw = b.pop(CHUNK);
-            (raw, b.has_audio, b.quiet_limit())
-        };
-        let data = shaper.shape(&s.controls, &raw, has_audio, quiet);
-        let data = shaper.mute(&s.controls, data);
-        if let Err(e) = sink.write(&data) {
-            if !s.stopped() {
-                log::error!("Microphone output failed: {e}");
-                problem = Some(tr("The virtual microphone stopped taking audio."));
+    let failure = match sink.device() {
+        Some(device) => hand_to(s, &*device, filler),
+        None => loop {
+            // Asked before the chunk is made, so the last one written is the fade to silence
+            let last = s.stopped();
+            let data = lock(filler).chunk();
+            match sink.write(&data) {
+                Err(e) => break Some(e.to_string()),
+                Ok(()) if last => break None,
+                Ok(()) => {}
             }
-            break;
+        },
+    };
+    drop(sink);
+    let mut filler = lock(filler);
+    filler.left.clear();
+    filler.shaper.drop_denoiser();
+    failure.filter(|_| !s.stopped()).map(|e| {
+        log::error!("Microphone output failed: {e}");
+        tr("The virtual microphone stopped taking audio.")
+    })
+}
+
+/// Lets a microphone that asks for its sound take it until the worker stops or the microphone is gone, which is said why.
+fn hand_to(s: &Shared, device: &dyn MicDevice, filler: &Arc<Mutex<Filler>>) -> Option<String> {
+    let f = filler.clone();
+    device.fill_from(Some(Box::new(move |out| lock(&f).fill(out))));
+    while !s.stopped() && device.alive() {
+        let wakes = s.wakes.lock().unwrap_or_else(|e| e.into_inner());
+        if !s.stopped() {
+            drop(s.signal.wait_timeout(wakes, Duration::from_secs(1)));
         }
     }
-    drop(sink);
-    shaper.drop_denoiser();
-    problem
+    let gone = !device.alive();
+    if !gone {
+        std::thread::sleep(FADE_OUT);
+    }
+    device.fill_from(None);
+    gone.then(|| "the sound server let go of it".into())
 }
 
 #[cfg(test)]
@@ -525,6 +609,74 @@ pub(crate) mod tests {
         w.stop();
         assert!(dying.closed.load(Ordering::SeqCst));
         assert!(statuses.lock().unwrap().contains(&("err".into(), "The virtual microphone stopped taking audio.".into())));
+    }
+
+    /// A microphone an app records from: `take` is the app taking some sound.
+    #[derive(Default)]
+    struct Recorded {
+        fill: Mutex<Option<telescope_core::audio::FillMic>>,
+        gone: AtomicBool,
+    }
+
+    impl Recorded {
+        fn take(&self, n: usize) -> Vec<i16> {
+            let mut out = vec![0; n];
+            if let Some(fill) = self.fill.lock().unwrap().as_mut() {
+                fill(&mut out);
+            }
+            out
+        }
+    }
+
+    impl MicDevice for Recorded {
+        fn fill_from(&self, fill: Option<telescope_core::audio::FillMic>) {
+            *self.fill.lock().unwrap() = fill;
+        }
+        fn alive(&self) -> bool {
+            !self.gone.load(Ordering::SeqCst)
+        }
+    }
+
+    #[test]
+    fn a_microphone_that_asks_gets_as_much_as_it_wants_and_a_fade_at_the_end() {
+        let device = Arc::new(Recorded::default());
+        let (d, closed) = (device.clone(), Arc::<AtomicBool>::default());
+        let (mut w, _) = worker("a", endless(1000, &closed), Arc::new(move || Ok(Box::new(Asking(d.clone())) as Box<dyn MicSink>)));
+        w.start();
+        let heard = Mutex::new(Vec::new());
+        assert!(until(|| {
+            let took = device.take(341); // not a whole number of chunks
+            heard.lock().unwrap().extend_from_slice(&took);
+            took.iter().all(|s| (900..1100).contains(s))
+        }, 3.0));
+        let stopping = std::thread::spawn(move || w.stop());
+        let mut end = Vec::new();
+        while !stopping.is_finished() {
+            end.extend(device.take(341));
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        stopping.join().unwrap();
+        let all = [heard.into_inner().unwrap(), end].concat();
+        assert!(all.windows(2).all(|w| (w[1] - w[0]).abs() < 100), "no click at the start or the end");
+        assert!(device.fill.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn a_microphone_the_sound_server_let_go_of_is_opened_again() {
+        let devices: Arc<Mutex<Vec<Arc<Recorded>>>> = Arc::default();
+        let (d, closed) = (devices.clone(), Arc::<AtomicBool>::default());
+        let (mut w, statuses) = worker("a", endless(1000, &closed), Arc::new(move || {
+            let device = Arc::new(Recorded::default());
+            d.lock().unwrap().push(device.clone());
+            Ok(Box::new(Asking(device)) as Box<dyn MicSink>)
+        }));
+        w.start();
+        assert!(until(|| devices.lock().unwrap().len() == 1, 3.0));
+        devices.lock().unwrap()[0].gone.store(true, Ordering::SeqCst);
+        assert!(until(|| devices.lock().unwrap().len() == 2, 3.0));
+        assert!(until(|| devices.lock().unwrap()[1].fill.lock().unwrap().is_some(), 3.0));
+        w.stop();
+        assert!(statuses.lock().unwrap().iter().any(|(k, _)| k == "err"));
     }
 
     #[test]

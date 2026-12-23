@@ -3,9 +3,10 @@
 
 use telescope_core::i18n::Fields;
 use crate::virtual_mic;
-use crate::worker::OpenSink;
+use crate::worker::{Asking, OpenSink};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use telescope_core::audio::{MicDevice, MicDevices};
 use telescope_core::i18n::tr;
 
 /// A problem's action that runs the backend's install() instead of opening a link.
@@ -31,8 +32,9 @@ pub trait MicBackend: Send + Sync {
     fn closing(&self) {}
 }
 
-pub fn default_backend() -> Arc<dyn MicBackend> {
-    if cfg!(windows) { Arc::new(WindowsMic::default()) } else { Arc::new(LinuxMic::default()) }
+/// devices: what adds microphones to PipeWire, None where there's no such thing.
+pub fn default_backend(devices: Option<Arc<dyn MicDevices>>) -> Arc<dyn MicBackend> {
+    if cfg!(windows) { Arc::new(WindowsMic::default()) } else { Arc::new(LinuxMic { devices, ..LinuxMic::default() }) }
 }
 
 type RunFn = Arc<dyn Fn(&[String]) -> (bool, String) + Send + Sync>;
@@ -42,6 +44,9 @@ pub struct LinuxMic {
     run: RunFn,
     /// The pipe's path when it isn't the usual one (tests).
     fifo: Option<std::path::PathBuf>,
+    devices: Option<Arc<dyn MicDevices>>,
+    /// The microphone in PipeWire, in place of the pipe source.
+    device: Arc<Mutex<Option<Arc<dyn MicDevice>>>>,
 }
 
 impl Default for LinuxMic {
@@ -52,8 +57,32 @@ impl Default for LinuxMic {
 
 impl LinuxMic {
     pub fn with(run: RunFn, fifo: Option<std::path::PathBuf>) -> LinuxMic {
-        LinuxMic { modules: Arc::default(), run, fifo }
+        LinuxMic { modules: Arc::default(), run, fifo, devices: None, device: Arc::default() }
     }
+
+    pub fn with_devices(mut self, devices: Arc<dyn MicDevices>) -> LinuxMic {
+        self.devices = Some(devices);
+        self
+    }
+}
+
+/// A microphone right in PipeWire, when that's what plays this computer's sound: one that's still there, or a new one.
+fn ensure_device(device: &Mutex<Option<Arc<dyn MicDevice>>>, devices: Option<&dyn MicDevices>, run: &RunFn) -> Option<Arc<dyn MicDevice>> {
+    let mut device = device.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(there) = device.as_ref().filter(|d| d.alive()) {
+        return Some(there.clone());
+    }
+    *device = None;
+    let devices = devices?;
+    if !virtual_mic::on_pipewire(&**run) {
+        return None;
+    }
+    virtual_mic::remove_stale_source(&**run);
+    match devices.add(virtual_mic::source(), virtual_mic::source_name()) {
+        Ok(new) => *device = Some(new),
+        Err(e) => log::warn!("No microphone right in PipeWire ({e}); using its pipe source, which is later"),
+    }
+    device.clone()
 }
 
 /// The source exists: the modules set up earlier are still loaded, else it's set up again (a restarted sound server
@@ -86,6 +115,9 @@ impl MicBackend for LinuxMic {
     }
 
     fn prepare(&self) -> String {
+        if ensure_device(&self.device, self.devices.as_deref(), &self.run).is_some() {
+            return String::new();
+        }
         ensure_source(&self.modules, &self.run, &self.fifo)
     }
 
@@ -93,7 +125,11 @@ impl MicBackend for LinuxMic {
         #[cfg(unix)]
         {
             let (modules, run, fifo) = (self.modules.clone(), self.run.clone(), self.fifo.clone());
+            let (device, devices) = (self.device.clone(), self.devices.clone());
             Arc::new(move || {
+                if let Some(device) = ensure_device(&device, devices.as_deref(), &run) {
+                    return Ok(Box::new(Asking(device)) as Box<dyn crate::worker::MicSink>);
+                }
                 let path = fifo.clone().map(Ok).unwrap_or_else(virtual_mic::fifo_path).map_err(|e| e.to_string())?;
                 let open = || crate::sink::FifoSink::open(&path).map(|s| Box::new(s) as Box<dyn crate::worker::MicSink>);
                 if let Ok(sink) = open() {
@@ -114,6 +150,7 @@ impl MicBackend for LinuxMic {
     }
 
     fn teardown(&self) {
+        *self.device.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let ids = std::mem::take(&mut *self.modules.lock().unwrap_or_else(|e| e.into_inner()));
         virtual_mic::linux_teardown(&ids, &*self.run);
     }
@@ -231,6 +268,39 @@ mod tests {
         reader: Mutex<Option<std::fs::File>>,
         /// `pactl list` fails while set.
         list_down: std::sync::atomic::AtomicBool,
+        /// What `pactl info` calls the server.
+        name: Mutex<&'static str>,
+    }
+
+    /// PipeWire handing out microphones that stay until `gone`.
+    #[derive(Default)]
+    struct PipeWire {
+        added: Mutex<Vec<Arc<Device>>>,
+        refuses: AtomicBool,
+    }
+
+    #[derive(Default)]
+    struct Device {
+        gone: AtomicBool,
+    }
+
+    impl MicDevice for Device {
+        fn fill_from(&self, _fill: Option<telescope_core::audio::FillMic>) {}
+        fn alive(&self) -> bool {
+            !self.gone.load(Ordering::SeqCst)
+        }
+    }
+
+    impl MicDevices for PipeWire {
+        fn add(&self, name: &str, label: &str) -> Result<Arc<dyn MicDevice>, String> {
+            assert_eq!((name, label), (virtual_mic::source(), virtual_mic::source_name()));
+            if self.refuses.load(Ordering::SeqCst) {
+                return Err("no".into());
+            }
+            let device = Arc::new(Device::default());
+            self.added.lock().unwrap().push(device.clone());
+            Ok(device)
+        }
     }
 
     impl Server {
@@ -238,11 +308,12 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("telescope-backend-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
-            Arc::new(Server { loaded: Mutex::default(), next: Mutex::new(40), loads: Mutex::default(), fifo: dir.join("mic.fifo"), reader: Mutex::default(), list_down: Default::default() })
+            Arc::new(Server { loaded: Mutex::default(), next: Mutex::new(40), loads: Mutex::default(), fifo: dir.join("mic.fifo"), reader: Mutex::default(), list_down: Default::default(), name: Mutex::new("pulseaudio") })
         }
 
         fn run(&self, cmd: &[String]) -> (bool, String) {
             match cmd[1].as_str() {
+                "info" => (true, format!("Server String: x\nServer Name: {}\n", self.name.lock().unwrap())),
                 "list" if self.list_down.load(std::sync::atomic::Ordering::SeqCst) => (false, String::new()),
                 "list" => (true, self.loaded.lock().unwrap().iter()
                     .map(|id| format!("{id}\tmodule-pipe-source\tsource_name=telescope_mic file=x")).collect::<Vec<_>>().join("\n")),
@@ -302,6 +373,36 @@ mod tests {
         server.restart();
         assert!(open().is_ok());
         assert_eq!(*server.loads.lock().unwrap(), 2);
+    }
+
+    #[test]
+    fn on_pipewire_the_microphone_is_right_in_it_and_comes_back_after_a_restart() {
+        let (server, pipewire) = (Server::new("device"), Arc::new(PipeWire::default()));
+        *server.name.lock().unwrap() = "PulseAudio (on PipeWire 1.4.7)";
+        let mic = server.mic().with_devices(pipewire.clone());
+        let open = mic.open_sink();
+        assert_eq!(mic.prepare(), "");
+        assert!(open().unwrap().device().is_some());
+        assert_eq!(pipewire.added.lock().unwrap().len(), 1, "the one that's there is used again");
+        pipewire.added.lock().unwrap()[0].gone.store(true, Ordering::SeqCst);
+        assert!(open().unwrap().device().is_some());
+        assert_eq!(pipewire.added.lock().unwrap().len(), 2);
+        assert_eq!(*server.loads.lock().unwrap(), 0, "no pipe source next to it");
+        mic.teardown();
+        assert_eq!(Arc::strong_count(&pipewire.added.lock().unwrap()[1]), 1, "mic off takes it away");
+    }
+
+    #[test]
+    fn pulseaudio_and_a_pipewire_that_refuses_get_the_pipe_source() {
+        let (server, pipewire) = (Server::new("nodevice"), Arc::new(PipeWire::default()));
+        let mic = server.mic().with_devices(pipewire.clone());
+        assert_eq!(mic.prepare(), "");
+        assert!(mic.open_sink()().unwrap().device().is_none());
+        assert!(pipewire.added.lock().unwrap().is_empty());
+        *server.name.lock().unwrap() = "PulseAudio (on PipeWire 1.4.7)";
+        pipewire.refuses.store(true, Ordering::SeqCst);
+        assert!(mic.open_sink()().unwrap().device().is_none());
+        assert_eq!(*server.loads.lock().unwrap(), 1);
     }
 
     #[test]

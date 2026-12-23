@@ -154,6 +154,15 @@ impl Machine {
         Machine { outputs: Arc::new(cli::NoCameras), web: Arc::new(cli::NoServers), quiet: true }
     }
 
+    /// What adds microphones to PipeWire; without it the Microphone card uses the slower pipe source.
+    fn microphones(&self) -> Option<Arc<dyn telescope_core::audio::MicDevices>> {
+        #[cfg(target_os = "linux")]
+        if !self.quiet {
+            return Some(Arc::new(telescope_outputs::pipewire::Microphones));
+        }
+        None
+    }
+
     fn webcam(&self) -> telescope_outputs::webcam::WebcamPlugin {
         use telescope_outputs::webcam::{System, WebcamPlugin};
         if self.quiet { WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default()) } else { WebcamPlugin::system() }
@@ -245,7 +254,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let cables = telescope_streams::Cables::default();
             let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink).with_cables(cables.clone());
             let scrcpy = machine.scrcpy();
-            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
+            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone(), machine.microphones()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
             let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
             microphone = microphone.with_source_audio(streams.mics());
