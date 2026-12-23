@@ -199,7 +199,7 @@ class MainActivity : LookActivity() {
         val name = SessionEndpoint.oldComputer.current()
         cardOldComputer.visibility = if (name == null) View.GONE else View.VISIBLE
         if (name != null) {
-            tvOldComputer.text = if (name.isBlank()) getString(R.string.old_computer_text_unnamed) else getString(R.string.old_computer_text, name)
+            tvOldComputer.show(if (name.isBlank()) getString(R.string.old_computer_text_unnamed) else getString(R.string.old_computer_text, name))
         }
     }
 
@@ -560,7 +560,7 @@ class MainActivity : LookActivity() {
             }
         }
         cardComputerVersion.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-        tvComputerVersion.text = lines.joinToString("\n")
+        tvComputerVersion.show(lines.joinToString("\n"))
     }
     private val updateListener: () -> Unit = { runOnUiThread { renderUpdate() } }
 
@@ -830,29 +830,32 @@ class MainActivity : LookActivity() {
         bindToService()
     }
 
+    // Setting a text draws the screen again even when it says the same, and most of these are set every second
+    private fun TextView.show(said: String) { if (text.toString() != said) text = said }
+
     private fun updateStatusText() {
         val streaming = service?.isStreaming == true
         val busy = isBusy()
         btnToggle.visibility = if (streaming || busy) View.VISIBLE else View.GONE
         btnToggle.isEnabled = streaming || (busy && service != null)
-        btnToggle.setText(if (busy) R.string.cancel else R.string.stop_streaming)
+        btnToggle.show(getString(if (busy) R.string.cancel else R.string.stop_streaming))
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true
             val taken = service?.cameraTaken == true
             val tooHot = service?.heatPaused == true
-            tvStatus.setText(when {
+            tvStatus.show(getString(when {
                 tooHot -> R.string.status_too_hot
                 taken -> R.string.status_camera_taken
                 !viewed -> R.string.status_waiting_for_computer
                 service?.cameraOff == true -> R.string.status_mic_only
                 else -> R.string.status_streaming
-            })
+            }))
             val tone = if (viewed && !taken && !tooHot) R.attr.tsOk else R.attr.tsWarn
             tvStatus.setTextColor(attrColor(tone))
             showStatusDetail(if (viewed && !taken && !tooHot) statusDetail() else emptyList(), tone)
         } else {
-            tvStatus.setText(if (busy) R.string.status_starting else R.string.status_not_streaming)
+            tvStatus.show(getString(if (busy) R.string.status_starting else R.string.status_not_streaming))
             tvStatus.setTextColor(attrColor(R.attr.tsInk2))
             showStatusDetail(emptyList(), R.attr.tsInk2)
         }
