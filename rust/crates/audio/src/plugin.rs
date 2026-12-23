@@ -12,7 +12,7 @@ use crate::worker::{AudioWorker, OnStatus, OpenSink, Opener};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use telescope_core::audio::{AudioFeed, AudioPacket, MicOf, SourceAudio};
+use telescope_core::audio::{AudioFeed, AudioPacket, MicDevices, MicOf, SourceAudio};
 use telescope_core::media::FeedStopper;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
@@ -83,7 +83,7 @@ impl MicWorker for AudioWorker {
         self.controls().set_auto_level(on)
     }
     fn set_noise_reduction(&self, on: bool) {
-        self.controls().set_noise_reduction(on)
+        AudioWorker::set_noise_reduction(self, on)
     }
     fn take_level(&self) -> (f32, f32, bool) {
         AudioWorker::take_level(self)
@@ -357,7 +357,7 @@ pub struct MicrophonePlugin {
 
 impl Default for MicrophonePlugin {
     fn default() -> Self {
-        MicrophonePlugin::new(default_backend(), None)
+        MicrophonePlugin::new(default_backend(None), None)
     }
 }
 
@@ -411,8 +411,8 @@ impl MicrophonePlugin {
     }
 
     /// The app's: the default backend, audio through the link.
-    pub fn with_link(link: Arc<dyn Link>) -> MicrophonePlugin {
-        MicrophonePlugin::new(default_backend(), Some(Arc::new(LinkAudio(link))))
+    pub fn with_link(link: Arc<dyn Link>, devices: Option<Arc<dyn MicDevices>>) -> MicrophonePlugin {
+        MicrophonePlugin::new(default_backend(devices), Some(Arc::new(LinkAudio(link))))
     }
 
     /// Sources that aren't paired phones bring their own mic (a browser's, a LensLink phone's). Call once for each.

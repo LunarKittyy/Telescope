@@ -147,11 +147,19 @@ impl Measure {
 
 pub type MakeDenoiser = Box<dyn FnMut() -> Result<Option<Box<dyn Denoise>>, String> + Send>;
 
+/// RNNoise from being made to being let go of. The shaper does neither: each can take longer than the 10 ms an app waits for its sound.
+#[derive(Default)]
+enum Cleaner {
+    #[default]
+    None,
+    Made(Box<dyn Denoise>),
+    Running(Box<dyn Denoise>),
+    Done(Box<dyn Denoise>),
+}
+
 /// The writer's own state between chunks.
 pub struct Shaper {
-    make_denoiser: Option<MakeDenoiser>,
-    /// Made when switched on, and only ever used here.
-    denoiser: Option<Box<dyn Denoise>>,
+    cleaner: Cleaner,
     /// 1.0 once the cleaned audio is what's written; switching fades over a chunk.
     pub(crate) wet: f32,
     /// Chunks a switch of noise_reduction has waited for a pause.
@@ -174,15 +182,8 @@ pub struct Shaper {
 
 impl Default for Shaper {
     fn default() -> Self {
-        Shaper::new(Box::new(denoise::make))
-    }
-}
-
-impl Shaper {
-    pub fn new(make_denoiser: MakeDenoiser) -> Shaper {
         Shaper {
-            make_denoiser: Some(make_denoiser),
-            denoiser: None,
+            cleaner: Cleaner::None,
             wet: 0.0,
             nr_waited: 0,
             recent: VecDeque::new(),
@@ -195,6 +196,9 @@ impl Shaper {
             mute_gain: None,
         }
     }
+}
+
+impl Shaper {
 
     fn remember(&mut self, data: &[i16]) {
         if self.recent.len() == denoise::DELAY / CHUNK {
@@ -255,31 +259,29 @@ impl Shaper {
         let want = if c.noise_reduction() { 1.0 } else { 0.0 };
         if want == 0.0 && self.wet == 0.0 {
             self.remember(data);
-            self.drop_denoiser();
+            self.nr_waited = 0;
+            self.cleaner = match std::mem::take(&mut self.cleaner) {
+                Cleaner::Made(d) | Cleaner::Running(d) => Cleaner::Done(d),
+                other => other,
+            };
             return None;
         }
         let dry: Vec<f32> = data.iter().map(|&v| v as f32).collect();
-        if self.denoiser.is_none() {
-            let made = match self.make_denoiser.as_mut().map(|make| make()) {
-                Some(Ok(d)) => d,
-                Some(Err(e)) => {
-                    log::error!("Couldn't start noise reduction: {e}");
-                    self.make_denoiser = None; // logged once; the audio carries on without it
-                    None
+        self.cleaner = match std::mem::take(&mut self.cleaner) {
+            Cleaner::Made(mut d) => {
+                for old in &self.recent {
+                    // so it has its lookahead already and doesn't open with 20 ms of silence
+                    d.process(&old.iter().map(|&v| v as f32).collect::<Vec<_>>());
                 }
-                None => None,
-            };
-            let Some(mut d) = made else {
-                self.remember(data);
-                return None;
-            };
-            for old in &self.recent {
-                // so it has its lookahead already and doesn't open with 20 ms of silence
-                d.process(&old.iter().map(|&v| v as f32).collect::<Vec<_>>());
+                Cleaner::Running(d)
             }
-            self.denoiser = Some(d);
-        }
-        let wet = self.denoiser.as_mut().map(|d| d.process(&dry)).unwrap_or_default();
+            other => other,
+        };
+        let Cleaner::Running(d) = &mut self.cleaner else {
+            self.remember(data); // not made yet, or it can't be
+            return None;
+        };
+        let wet = d.process(&dry);
         let earlier: Vec<Vec<i16>> = self.recent.iter().cloned().collect();
         self.remember(data);
         if want == self.wet {
@@ -298,15 +300,31 @@ impl Shaper {
         Some(dry.iter().zip(&wet).zip(ramp).map(|((d, w), r)| d + (w - d) * r).collect())
     }
 
-    /// The writer stopped (or noise reduction is off): lets go of RNNoise.
+    /// The writer stopped: lets go of RNNoise.
     pub fn drop_denoiser(&mut self) {
-        self.denoiser = None;
+        self.cleaner = Cleaner::None;
         self.wet = 0.0;
         self.nr_waited = 0;
     }
 
     pub fn has_denoiser(&self) -> bool {
-        self.denoiser.is_some()
+        !matches!(self.cleaner, Cleaner::None)
+    }
+
+    /// The RNNoise to run once noise reduction is on.
+    pub fn set_denoiser(&mut self, made: Box<dyn Denoise>) {
+        self.cleaner = Cleaner::Made(made);
+    }
+
+    /// The RNNoise that has done its work, for the caller to let go of.
+    pub fn take_done(&mut self) -> Option<Box<dyn Denoise>> {
+        match std::mem::take(&mut self.cleaner) {
+            Cleaner::Done(d) => Some(d),
+            other => {
+                self.cleaner = other;
+                None
+            }
+        }
     }
 
     /// Automatic level: follows how loud speech is and moves its gain toward the target, holding it in pauses.
@@ -378,8 +396,8 @@ impl Shaper {
     }
 
     /// Fades over one chunk (10 ms): cutting mid-wave clicks. The first chunk has nothing to fade from.
-    pub fn mute(&mut self, c: &Controls, data: Vec<i16>) -> Vec<i16> {
-        let target = if c.muted() { 0.0 } else { 1.0 };
+    pub fn mute(&mut self, muted: bool, data: Vec<i16>) -> Vec<i16> {
+        let target = if muted { 0.0 } else { 1.0 };
         let from = self.mute_gain.replace(target).unwrap_or(target);
         if target == from {
             return if target != 0.0 { data } else { vec![0; data.len()] };
@@ -415,6 +433,7 @@ pub(crate) mod tests {
     struct W {
         c: Controls,
         s: Shaper,
+        make: MakeDenoiser,
     }
 
     impl W {
@@ -422,10 +441,18 @@ pub(crate) mod tests {
             W::with(Box::new(|| Ok(None)))
         }
         fn with(make: MakeDenoiser) -> W {
-            W { c: Controls::default(), s: Shaper::new(make) }
+            W { c: Controls::default(), s: Shaper::default(), make }
         }
+        /// With RNNoise made and let go of around the chunk, as the writer does.
         fn shape(&mut self, x: &[i16]) -> Vec<i16> {
-            self.s.shape(&self.c, x, true, quiet_limit())
+            if self.c.noise_reduction() && !self.s.has_denoiser() {
+                if let Ok(Some(made)) = (self.make)() {
+                    self.s.set_denoiser(made);
+                }
+            }
+            let shaped = self.s.shape(&self.c, x, true, quiet_limit());
+            drop(self.s.take_done());
+            shaped
         }
         fn shape_all(&mut self, x: &[f64]) -> Vec<f32> {
             let x = ints(x);
@@ -436,22 +463,22 @@ pub(crate) mod tests {
     #[test]
     fn muting_fades_out_over_one_chunk_then_writes_silence() {
         let mut w = W::new();
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(1000));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(1000));
         w.c.set_muted(true);
-        let faded = w.s.mute(&w.c, chunk(1000));
+        let faded = w.s.mute(w.c.muted(), chunk(1000));
         assert!(faded[0] == 1000 && *faded.last().unwrap() == 0 && faded.windows(2).all(|p| p[1] <= p[0]));
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(0));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(0));
         w.c.set_muted(false);
-        let back = w.s.mute(&w.c, chunk(1000));
+        let back = w.s.mute(w.c.muted(), chunk(1000));
         assert!(back[0] == 0 && *back.last().unwrap() == 1000);
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(1000));
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(1000));
     }
 
     #[test]
     fn a_microphone_that_starts_muted_lets_no_sound_through() {
         let mut w = W::new();
         w.c.set_muted(true);
-        assert_eq!(w.s.mute(&w.c, chunk(1000)), chunk(0), "its first chunk faded out from full");
+        assert_eq!(w.s.mute(w.c.muted(), chunk(1000)), chunk(0), "its first chunk faded out from full");
     }
 
     #[test]
@@ -692,39 +719,6 @@ pub(crate) mod tests {
         let mut w = W::new();
         w.c.set_noise_reduction(true);
         assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-    }
-
-    struct Caught;
-
-    static LOGGED: Mutex<Vec<(std::thread::ThreadId, String)>> = Mutex::new(Vec::new());
-
-    impl log::Log for Caught {
-        fn enabled(&self, _: &log::Metadata) -> bool {
-            true
-        }
-        fn log(&self, record: &log::Record) {
-            LOGGED.lock().unwrap().push((std::thread::current().id(), record.args().to_string()));
-        }
-        fn flush(&self) {}
-    }
-
-    #[test]
-    fn a_denoiser_that_fails_to_start_is_logged_once_and_the_audio_carries_on() {
-        let calls = Arc::new(Mutex::new(0));
-        let c2 = calls.clone();
-        let mut w = W::with(Box::new(move || {
-            *c2.lock().unwrap() += 1;
-            Err("no".into())
-        }));
-        w.c.set_noise_reduction(true);
-        let _ = log::set_logger(&Caught);
-        log::set_max_level(log::LevelFilter::Error);
-        assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-        assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-        assert_eq!(*calls.lock().unwrap(), 1);
-        let me = std::thread::current().id();
-        let logged = LOGGED.lock().unwrap().clone();
-        assert_eq!(logged.iter().filter(|(who, text)| *who == me && text.contains("noise reduction")).count(), 1, "{logged:?}");
     }
 
     #[test]

@@ -1,10 +1,9 @@
-//! Where the worker writes: the Linux pipe source's FIFO, or VB-Cable's playback end on Windows (the FIFO sink
-//! and SoundDeviceSink).
+//! Where the microphone's sound goes besides PipeWire: the pipe source's FIFO on PulseAudio, or VB-Cable's playback end on Windows.
 
 #[cfg(unix)]
 pub use fifo::FifoSink;
 #[cfg(windows)]
-pub use windows::{output_devices, SoundDeviceSink};
+pub use windows::{output_devices, CableMic};
 
 #[cfg(unix)]
 mod fifo {
@@ -204,80 +203,56 @@ mod fifo {
     }
 }
 
-/// What the output's callback and the worker's writes share (the Windows output, and tests on any system).
+/// What the output's callback and the microphone share (the Windows output, and tests on any system).
 #[cfg(any(windows, test))]
-mod queue {
-    use crate::jitter::RATE;
-    use std::collections::VecDeque;
-    use std::io;
+mod asked {
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Condvar, Mutex};
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
+    use telescope_core::audio::FillMic;
 
-    /// What may wait for the output before a write blocks (about 40 ms, like the Linux pipe).
-    const QUEUE: usize = RATE * 40 / 1000;
-    /// An output that takes nothing for this long isn't playing: drop the chunk.
-    pub const STALL: Duration = Duration::from_millis(200);
-    /// This many dropped chunks in a row, and the output is dead (a restarted audio service stops calling back).
-    const MAX_STALLS: u32 = 25;
+    /// An output that asks for nothing for this long is dead (a restarted audio service stops calling back).
+    pub const DEAD: Duration = Duration::from_secs(5);
 
-    #[derive(Default)]
     pub struct Shared {
-        samples: Mutex<VecDeque<i16>>,
-        changed: Condvar,
+        fill: Mutex<Option<FillMic>>,
         failed: AtomicBool,
+        asked: Mutex<Instant>,
+    }
+
+    impl Default for Shared {
+        fn default() -> Shared {
+            Shared { fill: Mutex::new(None), failed: AtomicBool::new(false), asked: Mutex::new(Instant::now()) }
+        }
     }
 
     impl Shared {
-        /// The output reported an error: the next write says so.
+        /// The output reported an error.
         pub fn fail(&self) {
             self.failed.store(true, Ordering::SeqCst);
-            self.changed.notify_all();
         }
 
-        /// The callback: each mono sample to every channel, silence when nothing is queued.
-        pub fn fill<T: Copy + Default>(&self, out: &mut [T], channels: usize, convert: impl Fn(i16) -> T) {
-            let mut queue = self.samples.lock().unwrap_or_else(|e| e.into_inner());
-            for frame in out.chunks_mut(channels.max(1)) {
-                let v = queue.pop_front().map(&convert).unwrap_or_default();
-                frame.iter_mut().for_each(|s| *s = v);
-            }
-            self.changed.notify_all();
-        }
-    }
-
-    pub struct Writer {
-        shared: Arc<Shared>,
-        stall: Duration,
-        stalls: u32,
-    }
-
-    impl Writer {
-        pub fn new(shared: Arc<Shared>) -> Writer {
-            Writer { shared, stall: STALL, stalls: 0 }
+        pub fn alive(&self, dead: Duration) -> bool {
+            !self.failed.load(Ordering::SeqCst) && self.asked.lock().unwrap_or_else(|e| e.into_inner()).elapsed() < dead
         }
 
-        /// Blocks at the output's pace; an error once the output failed or has taken nothing for a long while.
-        pub fn write(&mut self, samples: &[i16]) -> io::Result<()> {
-            let until = Instant::now() + self.stall;
-            let mut queue = self.shared.samples.lock().unwrap_or_else(|e| e.into_inner());
-            while queue.len() > QUEUE && !self.shared.failed.load(Ordering::SeqCst) {
-                let left = until.saturating_duration_since(Instant::now());
-                if left.is_zero() {
-                    self.stalls += 1;
-                    if self.stalls >= MAX_STALLS {
-                        return Err(io::Error::new(io::ErrorKind::TimedOut, "the output stopped taking audio"));
-                    }
-                    return Ok(()); // nothing plays it: drop the chunk rather than queue up delay
-                }
-                queue = self.shared.changed.wait_timeout(queue, left).unwrap_or_else(|e| e.into_inner()).0;
+        pub fn fill_from(&self, fill: Option<FillMic>) {
+            let before = std::mem::replace(&mut *self.fill.lock().unwrap_or_else(|e| e.into_inner()), fill);
+            drop(before); // outside the lock: it may take a while to let go of what it holds
+        }
+
+        /// The callback: each mono sample to every channel, silence while nothing fills it. mono is kept between calls.
+        pub fn fill<T: Copy>(&self, out: &mut [T], channels: usize, mono: &mut Vec<i16>, convert: impl Fn(i16) -> T) {
+            *self.asked.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+            let channels = channels.max(1);
+            mono.clear();
+            mono.resize(out.len().div_ceil(channels), 0);
+            if let Some(fill) = self.fill.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                fill(mono);
             }
-            if self.shared.failed.load(Ordering::SeqCst) {
-                return Err(io::Error::other("the output failed"));
+            for (frame, v) in out.chunks_mut(channels).zip(mono.iter()) {
+                frame.fill(convert(*v));
             }
-            self.stalls = 0;
-            queue.extend(samples);
-            Ok(())
         }
     }
 
@@ -285,80 +260,38 @@ mod queue {
     mod tests {
         use super::*;
 
-        fn writer(stall_ms: u64) -> (Arc<Shared>, Writer) {
-            let shared = Arc::new(Shared::default());
-            let mut w = Writer::new(shared.clone());
-            w.stall = Duration::from_millis(stall_ms);
-            (shared, w)
+        #[test]
+        fn the_output_plays_each_sample_on_every_channel_and_silence_without_a_microphone() {
+            let shared = Shared::default();
+            let (mut out, mut mono, mut next) = ([9i16; 8], Vec::new(), 0);
+            shared.fill(&mut out, 2, &mut mono, |s| s);
+            assert_eq!(out, [0; 8]);
+            shared.fill_from(Some(Box::new(move |out| out.iter_mut().for_each(|s| { next += 1; *s = next; }))));
+            shared.fill(&mut out, 2, &mut mono, |s| s);
+            assert_eq!(out, [1, 1, 2, 2, 3, 3, 4, 4]);
         }
 
         #[test]
-        fn a_write_fails_once_the_output_reported_an_error() {
-            let (shared, mut w) = writer(5);
-            w.write(&[1; 480]).unwrap();
+        fn an_output_that_failed_or_stopped_asking_is_gone() {
+            let shared = Shared::default();
+            assert!(shared.alive(DEAD));
+            std::thread::sleep(Duration::from_millis(5));
+            assert!(!shared.alive(Duration::from_millis(1)));
+            shared.fill(&mut [0i16; 2], 1, &mut Vec::new(), |s| s);
+            assert!(shared.alive(DEAD));
             shared.fail();
-            assert!(w.write(&[1; 480]).is_err());
-        }
-
-        #[test]
-        fn an_error_ends_a_write_already_waiting_for_room() {
-            let (shared, mut w) = writer(10_000);
-            w.write(&[1; QUEUE + 100]).unwrap();
-            let s2 = shared.clone();
-            let failer = std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(50));
-                s2.fail();
-            });
-            let started = Instant::now();
-            assert!(w.write(&[1; 480]).is_err());
-            assert!(started.elapsed() < Duration::from_secs(5));
-            failer.join().unwrap();
-        }
-
-        #[test]
-        fn an_output_that_stays_silent_is_dropped_chunks_then_an_error() {
-            let (_shared, mut w) = writer(1);
-            w.write(&[1; QUEUE + 100]).unwrap();
-            for _ in 0..MAX_STALLS - 1 {
-                assert!(w.write(&[1; 480]).is_ok());
-            }
-            assert!(w.write(&[1; 480]).is_err());
-        }
-
-        #[test]
-        fn a_callback_that_runs_again_clears_the_stall_count() {
-            let (shared, mut w) = writer(1);
-            w.write(&[1; QUEUE + 100]).unwrap();
-            for _ in 0..MAX_STALLS - 1 {
-                w.write(&[1; 480]).unwrap();
-            }
-            shared.fill(&mut vec![0i16; QUEUE + 200], 1, |s| s);
-            w.write(&[1; 480]).unwrap();
-            w.write(&[1; QUEUE + 100]).unwrap();
-            for _ in 0..MAX_STALLS - 1 {
-                assert!(w.write(&[1; 480]).is_ok());
-            }
-        }
-
-        #[test]
-        fn the_callback_plays_each_sample_on_every_channel() {
-            let (shared, mut w) = writer(5);
-            w.write(&[3, 4]).unwrap();
-            let mut out = [0i16; 8];
-            shared.fill(&mut out, 2, |s| s);
-            assert_eq!(out, [3, 3, 4, 4, 0, 0, 0, 0]);
+            assert!(!shared.alive(DEAD));
         }
     }
 }
 
 #[cfg(windows)]
 mod windows {
-    use super::queue::{Shared, Writer};
+    use super::asked::{Shared, DEAD};
     use crate::jitter::RATE;
-    use crate::worker::MicSink;
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    use std::io;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
+    use telescope_core::audio::{FillMic, MicDevice};
 
     /// Every output device with how many channels it plays, for find_vb_cable.
     pub fn output_devices() -> Vec<(String, u32)> {
@@ -372,15 +305,15 @@ mod windows {
             .collect()
     }
 
-    /// VB-Cable's playback end through the system's sound output (WASAPI).
-    pub struct SoundDeviceSink {
-        writer: Writer,
-        _stream: cpal::Stream,
+    /// VB-Cable's playback end through the system's sound output (WASAPI), which asks for its sound.
+    pub struct CableMic {
+        shared: Arc<Shared>,
+        _stream: Mutex<cpal::Stream>,
     }
 
-    impl SoundDeviceSink {
+    impl CableMic {
         /// Opens VB-Cable's playback end, found by name in one list of the outputs; no other output stands in.
-        pub fn open() -> Result<SoundDeviceSink, String> {
+        pub fn open() -> Result<CableMic, String> {
             let listed = cpal::default_host().output_devices().map_err(|e| e.to_string())?.map(|d| {
                 let name = d.description().map(|desc| desc.name().to_string()).unwrap_or_default();
                 let channels = d.supported_output_configs().map(|c| c.map(|r| r.channels() as u32).max().unwrap_or(0)).unwrap_or(0);
@@ -391,29 +324,33 @@ mod windows {
             let default = device.default_output_config().map_err(|e| e.to_string())?;
             let channels = default.channels() as usize;
             let config = cpal::StreamConfig { channels: default.channels(), sample_rate: RATE as u32, buffer_size: cpal::BufferSize::Default };
-            let (q, failed) = (shared.clone(), shared.clone());
-            // A stream that errored (the audio service restarted, the device went) stops calling back: the next write fails
+            let (q, failed, mut mono) = (shared.clone(), shared.clone(), Vec::new());
+            // A stream that errored (the audio service restarted, the device went) stops calling back
             let err = move |e: cpal::Error| {
                 log::warn!("Microphone output: {e}");
                 failed.fail();
             };
             let stream = match default.sample_format() {
                 cpal::SampleFormat::I16 => device.build_output_stream(config, move |out: &mut [i16], _: &cpal::OutputCallbackInfo| {
-                    q.fill(out, channels, |s| s);
+                    q.fill(out, channels, &mut mono, |s| s);
                 }, err, None),
                 _ => device.build_output_stream(config, move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
-                    q.fill(out, channels, |s| s as f32 / 32768.0);
+                    q.fill(out, channels, &mut mono, |s| f32::from(s) / 32768.0);
                 }, err, None),
             }
             .map_err(|e| e.to_string())?;
             stream.play().map_err(|e| e.to_string())?;
-            Ok(SoundDeviceSink { writer: Writer::new(shared), _stream: stream })
+            Ok(CableMic { shared, _stream: Mutex::new(stream) })
         }
     }
 
-    impl MicSink for SoundDeviceSink {
-        fn write(&mut self, samples: &[i16]) -> io::Result<()> {
-            self.writer.write(samples)
+    impl MicDevice for CableMic {
+        fn fill_from(&self, fill: Option<FillMic>) {
+            self.shared.fill_from(fill);
+        }
+
+        fn alive(&self) -> bool {
+            self.shared.alive(DEAD)
         }
     }
 }
