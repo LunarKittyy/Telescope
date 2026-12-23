@@ -211,6 +211,15 @@ const SPARE_POOL_FRAMES: usize = 2;
 /// Frames between two looks at what a frame costs.
 const TALLY_FRAMES: u32 = 300;
 
+/// How long a stream's shader clock runs before it goes back, past the first lap.
+const SHADER_LAP_NS: u64 = 2 * 3600 * 1_000_000_000;
+
+/// A stream's age as the f32 seconds a shader gets. An f32 moves in steps of a 60 fps frame after a day and a half, so from four hours on it repeats the hours from two to four.
+fn shader_seconds(age_ns: u64) -> f32 {
+    let ns = if age_ns < 2 * SHADER_LAP_NS { age_ns } else { SHADER_LAP_NS + age_ns % SHADER_LAP_NS };
+    (ns as f64 / 1e9) as f32
+}
+
 /// This stream's own picture on the card before it was laid out.
 enum Own {
     /// What this stream's steps made of it.
@@ -465,7 +474,7 @@ impl Pipeline {
             self.balance.set_interval(1_000_000_000 / fps as u64);
         }
         let started = *self.started_ns.get_or_insert_with(monotonic_ns);
-        let time = monotonic_ns().saturating_sub(started) as f32 / 1e9;
+        let time = shader_seconds(monotonic_ns().saturating_sub(started));
         // A step that builds a new frame stays on this one: person masks are worked out once per number, and the camera's time is the same picture's
         let (number, capture_ns) = (frame.number, frame.capture_ns);
         let began = monotonic_ns();
@@ -1695,7 +1704,7 @@ impl FramePipeline for Pipeline {
         let mut applied = (*self.applied).clone();
         let (number, capture_ns) = (frame.number, frame.capture_ns);
         let started = *self.started_ns.get_or_insert_with(monotonic_ns);
-        let time = monotonic_ns().saturating_sub(started) as f32 / 1e9;
+        let time = shader_seconds(monotonic_ns().saturating_sub(started));
         for i in 0..self.steps.len() {
             let stage = self.steps[i].stage;
             if !matches!(stage, FrameStage::Background | FrameStage::Privacy | FrameStage::Cover) {
@@ -1883,6 +1892,20 @@ pub(crate) mod tests {
     impl CpuStep for Rebuilds {
         fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
             *frame = grey(frame.width, frame.height, 1);
+        }
+    }
+
+    #[test]
+    fn a_shader_that_moves_is_as_smooth_after_a_week_as_in_the_first_minute() {
+        const FRAME_NS: u64 = 16_666_667;
+        for hours in [0, 1, 4, 24, 24 * 7, 24 * 365] {
+            let start = hours * 3600 * 1_000_000_000 + 60_000_000_000;
+            for i in 0..600 {
+                let step = shader_seconds(start + (i + 1) * FRAME_NS) - shader_seconds(start + i * FRAME_NS);
+                assert!((step - 0.016_667).abs() < 0.001, "{step} s from one frame to the next after {hours} h");
+            }
+            // What a shader does once at the start of a stream never comes again
+            assert!(hours == 0 || shader_seconds(start) >= 3600.0);
         }
     }
 
