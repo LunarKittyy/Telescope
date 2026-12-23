@@ -177,6 +177,7 @@ class MainActivity : LookActivity() {
 
         btnToggle.setOnClickListener { onToggleClicked() }
         btnPreview.setOnClickListener { startActivity(Intent(this, PreviewActivity::class.java)) }
+        fitHeader()
         findViewById<View>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnBlackScreen.setOnClickListener { blackScreen.enter() }
         // Icon only, so a long press says what it does
@@ -325,13 +326,24 @@ class MainActivity : LookActivity() {
             setPadding(0, (8 * d).toInt(), 0, (4 * d).toInt())
             contentDescription = getString(R.string.pair_request_code_description, prompt.code.toCharArray().joinToString(" "))
         }
+        val message = TextView(this)
+        // Scrolled as one: the dialog's own message would leave the code whatever height is left under it
+        val asked = android.widget.ScrollView(this).apply {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0)
+                addView(message)
+                addView(code, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            })
+        }
         // A computer this phone has already: Accept replaces its pairing, which the prompt says
         val again = prompt.replaces(PairedComputers.list(this))
+        message.setTextAppearance(R.style.Telescope_DialogBody)
+        message.text = getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name)
         pairDialogSession = prompt.session
         val dialog = lookDialog()
             .setTitle(getString(if (again) R.string.pair_request_again_title else R.string.pair_request_title, name))
-            .setMessage(getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name))
-            .setView(code)
+            .setView(asked)
             .setNegativeButton(R.string.pair_request_decline) { _, _ -> NetworkPairing.requests.decline(prompt.session) }
             .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
             .setOnCancelListener { NetworkPairing.requests.decline(prompt.session) }
@@ -693,7 +705,7 @@ class MainActivity : LookActivity() {
 
     private fun buildStepRow(step: SetupStep, primary: Boolean, last: Boolean): View {
         // At a large font size the button goes under its text, which keeps the whole width instead of breaking mid-word
-        val stacked = !step.done && resources.configuration.fontScale >= STACK_FONT_SCALE
+        val stacked = !step.done && resources.configuration.fontScale >= LARGE_FONT
         val row = LinearLayout(this).apply {
             orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (stacked) android.view.Gravity.START else android.view.Gravity.CENTER_VERTICAL
@@ -757,6 +769,18 @@ class MainActivity : LookActivity() {
         }
         row.addView(btn)
         return row
+    }
+
+    // Short of room the app's name gets smaller, then goes (the logo says it too), and last goes Preview's word. The buttons always stay whole
+    private fun fitHeader() {
+        val name = findViewById<TextView>(R.id.tvAppName)
+        val room = dp(resources.configuration.screenWidthDp - HEADER_REST_DP)
+        val word = btnPreview.paint.measureText(btnPreview.text.toString())
+        val shown = if (word > room) 0f else word
+        if (shown == 0f) btnPreview.apply { text = null; iconPadding = 0; iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START }
+        val fits = (room - shown) / name.paint.measureText(name.text.toString())
+        if (fits < 0.75f) name.visibility = View.INVISIBLE
+        else if (fits < 1f) name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, name.textSize * fits * 0.98f)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -911,8 +935,8 @@ class MainActivity : LookActivity() {
         // Process-wide, since a run outlives the screen that started it
         private val pairingRuns = PairingRuns()
         private const val RC_PERMS = 100
-        // Android's "Large" font is 1.15 and its largest 1.3 or more; from there a setup step stacks its button
-        private const val STACK_FONT_SCALE = 1.3f
+        // The header without its two texts (activity_main.xml): margins, logo, three buttons
+        private const val HEADER_REST_DP = 218
         // Lets the desktop app push a pairing payload straight over adb when
         // there's no camera-scannable QR code involved (USB pairing) - the
         // same JSON shape and handleQrScan() logic as the QR flow, just

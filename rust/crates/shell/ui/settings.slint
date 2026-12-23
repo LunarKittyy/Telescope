@@ -275,14 +275,15 @@ export component ResultsList inherits VerticalLayout {
                 accessible-description: r.path;
                 accessible-item-selected: i == current;
                 accessible-action-default => { root.opened(i); }
+                if max(found-name.preferred-width, found-path.preferred-width) > found-name.width + 0.5px: Tip { says: r.name; detail: r.path; hover: row-touch.has-hover; }
                 row-touch := TouchArea { clicked => { current = i; root.opened(i); } }
                 VerticalLayout {
                     padding-left: Theme.u(7);
                     padding-right: Theme.u(5);
                     alignment: center;
                     spacing: Theme.u(1);
-                    Text { text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
-                    Text { text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+                    found-name := Text { text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
+                    found-path := Text { text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
                 }
             }
         }

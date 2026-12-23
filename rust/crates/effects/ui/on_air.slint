@@ -225,7 +225,8 @@ export component OnAirSettings inherits VerticalLayout {
                     hue: Theme.plugin-hue("on_screen");
                     HorizontalLayout {
                         spacing: Theme.gap;
-                        Text {
+                        link := Text {
+                            if link.preferred-width > link.width + 0.5px: Tip { says: held-url; inert: true; }
                             text: held-url;
                             font-family: Theme.font;
                             font-size: Theme.body;

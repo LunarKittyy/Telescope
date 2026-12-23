@@ -6936,6 +6936,10 @@ msgstr "Säg till när den stoppar en ström"
 msgid "Temperature"
 msgstr "Färgtemperatur"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Temperaturen är {temp} °C."

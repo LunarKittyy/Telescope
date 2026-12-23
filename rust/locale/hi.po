@@ -6937,6 +6937,10 @@ msgstr "स्ट्रीम रुकने पर मुझे बताए�
 msgid "Temperature"
 msgstr "कलर टेम्परेचर"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "तापमान {temp}°C है."
