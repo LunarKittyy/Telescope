@@ -26,6 +26,8 @@ class H264Encoder(
     private val onFrameAllowed: (timestampNs: Long, key: Boolean) -> Boolean = { _, _ -> true },
     // The crop the camera used for the frame with this encoder timestamp (us), looked up on the camera's own clock
     private val tagFor: (timestampUs: Long, waitMs: Long) -> FrameTag? = { _, _ -> null },
+    // The list of steps drawn into the frame with this encoder timestamp (us), 0 for none
+    private val drewFor: (timestampUs: Long) -> Int = { 0 },
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
     // at 1080p), so a refused setup is retried with a fresh encoder and fewer of them.
@@ -138,6 +140,7 @@ class H264Encoder(
     @Volatile private var released = false
     private val buffers = Any()  // held while a packet is copied out of the codec's buffer, and to release
     private val codec: MediaCodec
+    private var lastClock = false  // as stampClock says it, for a picture too late to tell
     val inputSurface: Surface
 
     private val callback = object : MediaCodec.Callback() {
@@ -239,7 +242,10 @@ class H264Encoder(
         else {
             val clock = PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
             val tag = tagFor(info.presentationTimeUs, CROP_WAIT_MS)
-            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0)
+            if (clock != null) lastClock = clock
+            // What was drawn is only said beside a time, and a picture that says nothing gets its effects twice: one too late to tell its clock goes by the last
+            val drew = drewFor(info.presentationTimeUs)
+            H264Stream.packet(buf, if (drew != 0) clock ?: lastClock else clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0, drew)
         }
     }
 

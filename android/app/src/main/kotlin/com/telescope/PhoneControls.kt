@@ -116,6 +116,7 @@ interface ControlTarget {
     fun setFpsTarget(fps: Int)
     fun setBitrate(bps: Int)
     fun setCleanVideo(on: Boolean)
+    fun setPictureSteps(list: StepList?) {}
     fun setNrMode(mode: Int)
     fun setEdgeMode(mode: Int)
     fun setBlackLevelLock(on: Boolean)
@@ -566,6 +567,13 @@ class PhoneControls(
             "clean_video" -> {
                 target.setCleanVideo(params["value"] == "1")
                 ControlResult(ok = true)
+            }
+            "draw" -> {
+                val id = params["id"]?.toLongOrNull()?.toInt() ?: return err("bad id")
+                val steps = params["steps"].orEmpty()
+                val list = if (steps.isEmpty()) null else StepList.parse(id, steps)
+                target.setPictureSteps(list)
+                if (list == null && steps.isNotEmpty()) err("bad steps") else ControlResult(ok = true)
             }
             "nr_mode" -> {
                 val m = params["value"]?.toIntOrNull() ?: return err("bad value")

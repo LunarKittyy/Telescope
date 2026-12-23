@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 object HttpWire {
     const val MAX_HEADER_BYTES = 16 * 1024
     const val MAX_BODY_BYTES = 4 * 1024
-    const val MAX_CONTROL_BODY_BYTES = 64 * 1024  // /v1/control carries the notes, read only after the token check
+    const val MAX_CONTROL_BODY_BYTES = 1024 * 1024  // /v1/control carries the notes and the steps to draw, read only after the token check
     // The whole request, not each read: a peer trickling a byte at a time still gets cut off.
     const val REQUEST_DEADLINE_MS = 5_000
     private const val BEARER_PREFIX = "Bearer "

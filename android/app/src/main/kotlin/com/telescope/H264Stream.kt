@@ -44,6 +44,8 @@ object H264Stream {
     private val CROP_UUID = "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII)
     // "TELESCOPE-LENS11": the id of the lens that took the picture and the computer's switch it came from, a third message in the same SEI
     private val LENS_UUID = "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII)
+    // "TELESCOPE-DREW11": the number of the list of steps drawn into the picture (a `draw` control's id), a fourth message in the same SEI
+    private val DREW_UUID = "TELESCOPE-DREW11".toByteArray(Charsets.US_ASCII)
     // Far past any camera id, and short enough for the message's one size byte
     private const val LENS_BYTES = 64
 
@@ -52,9 +54,9 @@ object H264Stream {
      * [timeNs] is on: true = elapsed realtime (clock byte 0), false = System.nanoTime (1); null sends none. [share] is the
      * crop the camera reported for the frame as the `zoom` control's ratio, crop, x and y; a computer finds the frame by its time, so it goes only with one,
      * as does [lens], the id `/v1/state` lists the lens that took it under, with [switch] after it: the number of the computer's last
-     * `camera` control the camera had carried out, 0 before any.
+     * `camera` control the camera had carried out, 0 before any. [drew] is the id of the `draw` control whose steps are in the picture, 0 for none.
      */
-    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
+    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0, drew: Int = 0): ByteArray {
         if (realtime == null) return ByteArray(0)
         val rbsp = java.io.ByteArrayOutputStream()
         // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
@@ -72,6 +74,10 @@ object H264Stream {
             rbsp.write(0)
             for (i in 0 until 4) rbsp.write((switch ushr (24 - 8 * i)).toInt())
         }
+        if (drew != 0) {
+            rbsp.write(5); rbsp.write(20); rbsp.write(DREW_UUID)
+            for (i in 0 until 4) rbsp.write(drew ushr (24 - 8 * i))
+        }
         rbsp.write(0x80)
         // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
         val escaped = java.io.ByteArrayOutputStream()
@@ -86,8 +92,8 @@ object H264Stream {
     }
 
     // Read the codec bytes straight into the packet, between its capture time and delimiter
-    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
-        val sei = captureTimeSei(realtime, timeNs, share, lens, switch)
+    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0, drew: Int = 0): ByteArray {
+        val sei = captureTimeSei(realtime, timeNs, share, lens, switch, drew)
         val size = codec.remaining()
         val packet = ByteArray(sei.size + size + AUD.size)
         sei.copyInto(packet)
