@@ -8,6 +8,8 @@ publish.workspace = true
 [features]
 # FFmpeg on Windows: a build with FFmpeg's libraries and headers at hand (FFMPEG_DIR) and its DLLs next to the program
 ffmpeg-windows = ["dep:ffmpeg-sys-next"]
+# Timing every pass on the card, for the effects' cost table (effects/src/effect_costs.rs)
+costs = []
 
 [dependencies]
 telescope-core.workspace = true

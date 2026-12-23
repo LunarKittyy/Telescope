@@ -7,6 +7,10 @@ publish.workspace = true
 # tests/all.rs builds every test file into one program
 autotests = false
 
+[features]
+# The table of what every effect costs (src/effect_costs.rs)
+costs = ["telescope-media/costs"]
+
 [dependencies]
 telescope-core.workspace = true
 log.workspace = true
