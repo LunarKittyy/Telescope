@@ -585,6 +585,7 @@ impl QrReaderPlugin {
     fn switch(&mut self, host: &mut dyn Host, on: bool) {
         self.on = on;
         self.shared.on.store(on, Ordering::SeqCst);
+        host.refresh_frame_step();
         self.steady = Steady::default();
         self.shared.pending.store(false, Ordering::SeqCst);
         self.outline = None;
@@ -776,7 +777,8 @@ impl Plugin for QrReaderPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        let poster = self.poster.clone()?;
+        // Only while it's on: a CPU step has every picture copied off the card, even when it does nothing
+        let poster = self.poster.clone().filter(|_| self.on)?;
         Some(FrameStep::Cpu(Box::new(Reader::new(self.shared.clone(), poster))))
     }
 

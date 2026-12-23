@@ -1,6 +1,9 @@
 """The computer: the dev desktop on the lab's virtual screen, driven through its accessibility tree and its --action commands."""
 
+import re
+import signal
 import subprocess
+import time
 from pathlib import Path
 
 from lab import Lab, Trouble, run, wait
@@ -12,6 +15,7 @@ class Desktop:
         self.profile = lab.folder / "profile"
         self.log = self.profile / "logs" / "telescope.log"
         self.env = {"TELESCOPE_DEV_PROFILE": str(self.profile)}
+        self.asleep = False
 
     def fresh(self, cable: bool = True) -> None:
         """Quits, forgets everything and starts again. cable: whether it may use adb, as with USB debugging on."""
@@ -53,10 +57,45 @@ class Desktop:
             process.wait()
         self._gone()
 
+    def sleep(self) -> None:
+        """Freezes the app and takes the computer off the network, as when its lid is shut. The phone isn't told."""
+        self.asleep = True
+        self.lab.computer(False)
+        self.lab.running["desktop"].send_signal(signal.SIGSTOP)
+
+    def wake(self) -> None:
+        """The app goes on right away and the network follows a moment later."""
+        if self.asleep:
+            self.asleep = False
+            self.lab.running["desktop"].send_signal(signal.SIGCONT)
+            time.sleep(3)
+            self.lab.computer(True)
+
     @property
     def alive(self) -> bool:
         process = self.lab.running.get("desktop")
         return bool(process) and process.poll() is None
+
+    def use(self) -> dict:
+        """What the app takes up right now: memory and graphics memory in MB, open files and threads."""
+        if not self.alive:
+            raise Trouble("the desktop app quit")
+        process = Path(f"/proc/{self.lab.running['desktop'].pid}")
+
+        def megabytes(text: str, *names) -> float:
+            size = {"kB": 1 / 1024, "KiB": 1 / 1024, "MiB": 1, "GiB": 1024}
+            return sum(int(line.split()[1]) * size.get(line.split()[-1], 1 / 1048576) for line in text.splitlines() if line.split(":")[0] in names)
+        # Each open of the graphics card is a client with memory of its own, and one client can have several files
+        cards = {}
+        for file in (process / "fdinfo").iterdir():
+            try:
+                text = file.read_text()
+            except OSError:
+                continue
+            if client := re.search(r"drm-client-id:\s*(\d+)", text):
+                cards[client[1]] = megabytes(text, "drm-resident-vram", "drm-resident-gtt", "drm-resident-system0", "drm-resident-vram0")
+        return {"memory": megabytes((process / "smaps_rollup").read_text(), "Pss_Anon", "SwapPss"), "graphics memory": sum(cards.values()),
+                "files": len(list((process / "fd").iterdir())), "threads": len(list((process / "task").iterdir()))}
 
     def action(self, name: str, **settings) -> str:
         done = run(self.program, "--action", name, *(f"{k}={v}" for k, v in settings.items()), env={**self.lab.env, **self.env})
@@ -89,27 +128,30 @@ class Desktop:
 
     def nodes(self) -> list:
         """(role, name, node) of everything that has a name."""
-        found = []
+        from gi.repository import GLib
+        for tries_left in reversed(range(5)):
+            try:
+                return self._walk(self._root(), 0)
+            except GLib.GError:
+                # Something left the window while it was being read
+                if not tries_left:
+                    raise
+        return []
 
-        def walk(node, depth):
-            if node is None or depth > 60:
-                return
-            name = node.get_name()
-            if name:
-                found.append((node.get_role_name(), name, node))
-            for i in range(node.get_child_count()):
-                walk(node.get_child_at_index(i), depth + 1)
-        root = self._root()
-        if root is not None:
-            walk(root, 0)
+    def _walk(self, node, depth: int) -> list:
+        if node is None or depth > 60:
+            return []
+        found = [(node.get_role_name(), name, node)] if (name := node.get_name()) else []
+        for i in range(node.get_child_count()):
+            found += self._walk(node.get_child_at_index(i), depth + 1)
         return found
 
     def texts(self) -> list:
         return [name for _, name, _ in self.nodes()]
 
     def find(self, what: str) -> str:
-        """The first text in the window that has what in it."""
-        return next((name for name in self.texts() if what.lower() in name.lower()), "")
+        """The first text in the window that has what in it, from the start of a word: "Already" isn't "Ready"."""
+        return next((name for name in self.texts() if re.search(r"\b" + re.escape(what), name, re.I)), "")
 
     def click(self, what: str, seconds: float = 30) -> None:
         """Presses the button with this name, or one that starts with it when it ends in *."""

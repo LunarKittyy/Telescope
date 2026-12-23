@@ -1041,6 +1041,11 @@ fn other(spec: &SettingSpec, now: &Value) -> Value {
     }
 }
 
+/// Whether a plugin lists this action now, and as actions::PHONE_ACTIONS has it.
+pub fn is_phone_action(plugin: &str, listed: &[crate::ui::ActionSpec], id: &str) -> bool {
+    listed.iter().any(|a| a.id == id && crate::actions::PHONE_ACTIONS.iter().any(|p| (p.plugin, p.id, p.label) == (plugin, id, a.label.as_str())))
+}
+
 /// Every declared key is in get_config() at its default, the default passes its own check, and a changed value goes in through apply_preset and comes back out.
 pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
     let specs = plugin.settings();

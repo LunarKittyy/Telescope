@@ -35,7 +35,7 @@ pub enum Page {
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
-    /// A picker's list open: the first combo box with this accessible label opened as a click does, and this much (width, height) of the
+    /// A picker's list open: the first combo box or button with this accessible label opened as a click does, and this much (width, height) of the
     /// window from its top left.
     Picker { label: String, size: (f32, f32) },
     /// A control's tooltip: the first control with this accessible label that isn't plain text, hovered in the middle until its tip is up,
@@ -282,7 +282,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
         Page::Picker { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, &telescope_core::i18n::tr(label)).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &telescope_core::i18n::tr(label)).find(|e| matches!(e.accessible_role(), Some(AccessibleRole::Combobox | AccessibleRole::Button)))
                 .ok_or_else(|| format!("no picker called {label}"))?;
             control.invoke_accessible_default_action();
             crate::offscreen::skip(Duration::from_millis(400));

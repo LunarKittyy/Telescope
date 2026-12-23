@@ -61,6 +61,11 @@ mod fit;
 #[path = "gpu_join.rs"]
 mod join;
 use join::Want;
+#[cfg(all(target_os = "linux", ffmpeg))]
+#[path = "gpu_pack.rs"]
+mod pack;
+#[cfg(all(target_os = "linux", ffmpeg))]
+pub(crate) use pack::Packed;
 #[cfg(test)]
 #[path = "gpu_small_tests.rs"]
 mod small_tests;
@@ -119,6 +124,9 @@ pub struct Gpu {
     pair_kit: OnceLock<wgpu::RenderPipeline>,
     /// Set once fitting a picture on this card failed: the processor fits them from then on.
     fit_refused: AtomicBool,
+    /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    previewed: AtomicU64,
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
@@ -463,6 +471,8 @@ impl Gpu {
             joins: Default::default(),
             pair_kit: OnceLock::new(),
             fit_refused: AtomicBool::new(false),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            previewed: AtomicU64::new(0),
             adapter_name,
             lost,
             wait_limit,
@@ -609,6 +619,7 @@ impl Gpu {
         self.convert_pass_encoded(enc, planes, mode, target, taps, src_size, block_chroma, 0);
     }
 
+    /// taps is the packed picture's width with gpu_pack.rs's bits in `colour`.
     fn convert_pass_encoded(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], mode: Mode, target: &wgpu::Texture, taps: u32, src_size: (u32, u32), block_chroma: bool, colour: u32) {
         let mut settings: [u32; 12] = [mode as u32 | if block_chroma { BLOCK_CHROMA } else { 0 } | colour, taps.max(1), src_size.0, src_size.1, 0, 0, 0, 0, 0, 0, 0, 0];
         #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
@@ -690,6 +701,12 @@ impl Gpu {
             log::error!("wgpu panicked while {what}: {said}");
             Err(format!("the graphics card failed while {what} ({said})"))
         })
+    }
+
+    /// A texture's bytes, for tests.
+    #[cfg(all(test, target_os = "linux", ffmpeg))]
+    pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
+        self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
 
     /// Makes the next readback go wrong, for tests.
@@ -2957,6 +2974,11 @@ mod tests {
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
             assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+            for _ in 0..130 {
+                let buffers: Vec<_> = (0..3).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+                encoder.reset_all(buffers.into_iter());
+            }
+            assert_eq!(encoder.idle_command_buffers(), 3, "once frames are small again");
         }
     }
 

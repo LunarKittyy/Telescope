@@ -236,12 +236,17 @@ struct Guess {
 impl Guess {
     /// A share sent at `now`, on top of `earlier` when that is still a guess (its old share is only where that was guessed to be).
     fn new(now: f64, earlier: Option<&Guess>) -> Guess {
-        let after = earlier.filter(|g| !g.confirmed && now <= g.until).map_or(now + UNSURE_S, |g| g.after);
+        let after = earlier.filter(|g| g.open(now)).map_or(now + UNSURE_S, |g| g.after);
         Guess { after, until: now + HANDOVER_S, fitted: false, confirmed: false, still: None }
     }
 
     fn unsure(&self, now: f64) -> bool {
-        !self.confirmed && now >= self.after && now <= self.until
+        self.open(now) && now >= self.after
+    }
+
+    /// Whether a frame can still change it.
+    fn open(&self, now: f64) -> bool {
+        !self.confirmed && now <= self.until
     }
 
     fn watch(&mut self, now: &Thumb, at: f64) {
@@ -707,8 +712,10 @@ impl ViewGate {
             inner.guess = None;
         }
         // A picture still on the card is copied off it to be looked at, so it is only looked at while a share is on its way or its crop is a guess (and
-        // outside the lock the window takes). One already in memory costs next to nothing, and the last of those is the one to compare a new share with
-        let thumb = if inner.handover.is_some() || inner.guess.is_some() || frame.surface().is_none() {
+        // outside the lock the window takes). The handover itself stays after its share arrived, for as long as the window leaves it.
+        // One already in memory costs next to nothing, and the last of those is the one to compare a new share with
+        let looking = inner.handover.as_ref().is_some_and(|h| !h.arrived || h.guess.open(now)) || inner.guess.is_some();
+        let thumb = if looking || frame.surface().is_none() {
             drop(inner);
             let thumb = thumb(frame);
             inner = self.0.lock().unwrap();
@@ -1035,6 +1042,54 @@ mod tests {
     /// The scene's picture as a decoder's, still on the card.
     fn on_the_card(frame: Frame) -> Frame {
         Frame::from_surface(frame.width, frame.height, frame.format, Arc::new(OnTheCard(frame)))
+    }
+
+    #[test]
+    fn a_share_the_window_never_ends_is_looked_for_until_it_is_sure_and_so_is_the_next() {
+        let counted = |z: f64| Arc::new(Counted(through(z), Default::default()));
+        let (wide, near) = (counted(1.0), counted(2.0));
+        let copies = || [&wide, &near].iter().map(|s| s.1.load(std::sync::atomic::Ordering::SeqCst)).sum::<usize>();
+        let gate = ViewGate::default();
+        gate.follow(Some("a"));
+        let show = |s: &Arc<Counted>, now: f64| gate.for_frame_labelled("a", &Frame::from_surface(512, 288, PixelFormat::I420, s.clone()), now, false);
+        let arrived = || gate.0.lock().unwrap().handover.as_ref().is_some_and(|h| h.arrived);
+        let one = PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 };
+        let two = PhoneZoom { crop: 2.0, ..one };
+        gate.begin(one, two, (View::default(), View::default()), &View::default(), 0.1);
+        show(&wide, 0.13);
+        show(&near, 0.16);
+        assert!(arrived() && copies() > 0);
+        // A second zoom while the first is still a guess, then a third once nothing is looked at any more: each is found, and then left alone
+        show(&near, 0.2);
+        for (old, new, frames, from) in [(two, one, [&near, &wide], 0.3), (one, two, [&wide, &near], 5.0)] {
+            gate.begin(old, new, (View::default(), View::default()), &View::default(), from);
+            assert!(!arrived());
+            let before = copies();
+            show(frames[0], from + 0.03);
+            show(frames[1], from + 0.06);
+            assert!(arrived() && copies() > before, "the zoom sent at {from} is found");
+            let before = copies();
+            show(frames[1], from + 0.1);
+            assert!(copies() > before, "fitted, but not held still yet");
+            for i in 0..30 {
+                show(frames[1], from + 0.2 + i as f64 / 30.0);
+            }
+            let settled = copies();
+            for i in 0..30 {
+                show(frames[1], from + 1.3 + i as f64 / 30.0);
+            }
+            assert_eq!(copies(), settled, "sure of the zoom sent at {from}, and still under way");
+            assert!(gate.underway());
+        }
+        // One no frame shows runs out of time instead
+        gate.begin(two, one, (View::default(), View::default()), &View::default(), 10.0);
+        show(&near, 10.1);
+        show(&near, 10.1 + HANDOVER_S);
+        let late = copies();
+        for i in 1..30 {
+            show(&near, 10.1 + HANDOVER_S + i as f64 / 30.0);
+        }
+        assert!(copies() == late && gate.underway(), "the phone has had all the time it is given");
     }
 
     #[test]

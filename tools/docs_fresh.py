@@ -8,6 +8,8 @@ checked against. A doc is flagged when `git log <checked>..HEAD -- <covers>` sho
 finding it still right is fine: bump it with `--bump`. The website's pages in site-docs/ have `covers` and `checked` in
 their front matter instead.
 
+It also says when a release came out after the one the website's pictures were made from (automation/site-media/made-from.txt).
+
 Usage: docs_fresh.py                  list flagged docs with their commits (always exits 0)
        docs_fresh.py --strict         same, but exit 1 when something is flagged
        docs_fresh.py --bump DOC...    set `checked` to HEAD in those docs
@@ -84,6 +86,15 @@ def flagged() -> list[tuple[str, list[str]]]:
         if commits:
             out.append((rel(doc), commits))
     return out
+
+
+def old_pictures() -> str:
+    """What to do when the website's pictures show an older release than the newest tag, else nothing."""
+    made_from = (ROOT / "automation/site-media/made-from.txt").read_text(encoding="utf-8").strip()
+    newest = next((t for t in git("tag", "--list", "v*", "--sort=-v:refname").splitlines() if re.fullmatch(r"v\d+\.\d+\.\d+", t)), made_from)
+    if newest == made_from:
+        return ""
+    return f"The website's pictures show {made_from} and {newest} is out. Run `python pictures.py` in automation/site-media and look at the page it makes.\n"
 
 
 def report(items, markdown: bool) -> str:
@@ -184,8 +195,9 @@ def main() -> int:
     if args.paths:
         return check_paths()
     items = flagged()
-    print(report(items, args.summary), end="")
-    return 1 if items and args.strict else 0
+    pictures = old_pictures()
+    print(report(items, args.summary) + (f"\n{pictures}" if pictures else ""), end="")
+    return 1 if (items or pictures) and args.strict else 0
 
 
 if __name__ == "__main__":
