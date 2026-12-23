@@ -1,4 +1,5 @@
 use super::*;
+use telescope_core::effort::MOST;
 use telescope_core::frame::Frame;
 use telescope_core::media::{Codec, DecodeOptions, Decoder, Scaler};
 use telescope_core::monitor::ProcessUse;
@@ -187,7 +188,7 @@ fn decoding_on_the_processor_offers_the_video_settings() {
 
 #[test]
 fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
-    let seen = Seen { trimmed: Some(((1920, 1080), (3840, 2160))), ..quiet() };
+    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }), ..quiet() };
     let all = items(&seen);
     assert_eq!(kinds(&seen), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
@@ -203,7 +204,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         dynamic_in_use: true,
         phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None },
         decoding_slow: true,
-        trimmed: Some(((1920, 1080), (3840, 2160))),
+        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
         ..Default::default()
     };
     for item in items(&seen) {
@@ -315,8 +316,8 @@ fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
 #[test]
 fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch() {
     let (mut p, mut host) = plugin();
-    p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160 });
-    assert_eq!(p.trimmed, Some(((1920, 1080), (3840, 2160))));
+    p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false });
+    assert_eq!(p.trimmed.map(|s| (s.size, s.picked)), Some(((1920, 1080), (3840, 2160))));
     p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
     let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
         p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(0), json!(which)] });
@@ -327,6 +328,34 @@ fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch()
     assert_eq!(p.get_config()["stream_size"], false);
     p.on_event(&mut host, &Event::StreamStopped);
     assert_eq!(p.trimmed, None, "a new stream starts untrimmed");
+}
+
+#[test]
+fn a_lighter_stream_is_told_once_and_the_button_goes_back_to_the_pick() {
+    let (mut p, mut host) = plugin();
+    let lighter = |height: u32, slow: bool| Event::StreamSizeTrimmed { trimmed: slow, width: height * 16 / 9, height, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow };
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns());
+    assert_eq!(host.issues[0].0, BANNER);
+    p.on_event(&mut host, &lighter(720, true));
+    assert_eq!(host.issues.len(), 1, "one banner for it, not two");
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns());
+    assert_eq!(host.issues.len(), 1, "the lighter stream gets time to help");
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns() + SETTLES_NS);
+    assert_eq!(host.issues.len(), 2, "still behind after that");
+    dismiss(&mut p, &mut host);
+    let issue = host.issues.iter().find(|(key, _)| key == LIGHTER).map(|(_, issue)| issue.clone()).expect("said");
+    assert_eq!(issue.title, "Smaller picture for now: 1280 × 720 at 30 fps");
+    assert!(issue.text.contains("1920 × 1080 at 60 fps"), "{}", issue.text);
+    p.on_issue_action(&mut host, LIGHTER, "dismiss");
+    assert!(host.issues.iter().all(|(key, _)| key != LIGHTER));
+    p.on_event(&mut host, &lighter(540, true));
+    p.on_event(&mut host, &lighter(1080, false));
+    p.on_event(&mut host, &lighter(720, true));
+    assert!(host.issues.iter().all(|(key, _)| key != LIGHTER), "once a stream");
+    p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
+    assert_eq!(p.rows[0].kind, Kind::Lighter);
+    p.on_issue_action(&mut host, LIGHTER, A_PICKED);
+    assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
 }
 
 #[test]

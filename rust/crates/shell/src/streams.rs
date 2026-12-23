@@ -631,7 +631,11 @@ impl Window {
             None => flow.sessions.focus.clone(),
         };
         if let Some(w) = source.and_then(|s| self.worker_of(&s)) {
-            w.inner.update_output(change.width, change.height, change.fps.flatten());
+            let fps = change.fps.flatten();
+            w.inner.update_output(change.width, change.height, fps.filter(|_| !change.keep_camera));
+            if let Some(fps) = fps.filter(|_| change.keep_camera) {
+                w.inner.judge_by(fps);
+            }
         }
     }
 

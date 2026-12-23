@@ -2478,6 +2478,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "하드웨어 가속"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "하드웨어 가속은 그곳에서 설정해요."
 
@@ -3037,8 +3040,8 @@ msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위�
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "AI 앱이 Telescope의 설정을 읽고 변경할 수 있게 허용해요."
@@ -3129,6 +3132,9 @@ msgstr "가벼운 효과"
 
 msgid "Lighter effects when saving power"
 msgstr "전원 절약 중에는 가벼운 효과"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "카메라와 같게"
@@ -3285,6 +3291,10 @@ msgstr "다음만큼 내리기"
 
 msgid "Lower frame rate"
 msgstr "낮은 프레임 레이트"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "숫자가 낮을수록 렌즈가 더 넓게 열려 빛이 더 많이 들어와요."
@@ -5401,6 +5411,9 @@ msgstr "센더 실행 중 아님"
 msgid "Sending…"
 msgstr "전송 중…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "프레임이 늦어도 Telescope를 닫을 때까지 선택한 크기로 보내요."
 
@@ -5888,6 +5901,10 @@ msgstr "셔터 속도가 느릴수록 화면이 밝아지지만 움직임이 흐
 msgid "Small"
 msgstr "작게"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "스트림 크기 줄이기"
 
@@ -6273,8 +6290,8 @@ msgstr "부담을 줄이려고 자동 프레이밍이 얼굴을 따라가지 않
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "설정의 비디오에서 다시 켤 때까지 동적이 비트레이트나 프레임 레이트를 낮추지 않게 해요."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 휴대폰에 더 작은 영상을 요청하지 않게 해요."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 효과를 가볍게 하지 않게 해요."
@@ -7786,8 +7803,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "이 컴퓨터는 이미 adb 없이 Telescope가 USB 케이블을 쓸 수 있어서 따로 설정할 것이 없어요."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "이 컴퓨터가 아직 {phone}에 연결하지 못했어요. 잠금을 해제하고 USB 알림을 누른 다음 파일 전송을 선택하고 다시 시도해 주세요."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8405,6 +8429,9 @@ msgstr "내가 고른 크기 사용"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9570,8 +9597,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "안정 nightly 베타 릴리스 트랙 빌드 테스트 stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "스트림 크기 해상도 4k 1080p 720p 작게 낮추기 디코딩 느림 프레임 늦음 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10149,6 +10176,10 @@ msgstr "{problem}. 현재 대기 화면이 계속 사용돼요."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds}초"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10989,6 +11020,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink 카메라가 장치 선택 목록에서 제거됐어요."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "다음 키프레임을 통과시켜 원래 화면으로 되돌리기"
 
@@ -11790,6 +11824,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "기기를 식힐 수 있도록 스트리밍을 중지했어요."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 휴대폰에 더 작은 영상을 요청하지 않게 해요."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "지정한 종이 반듯하게 펴기"
@@ -12708,6 +12745,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "연결 상태에 맞춰 {n}로 낮춤"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "스트림 크기 해상도 4k 1080p 720p 작게 낮추기 디코딩 느림 프레임 늦음 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin이 이 플러그인을 로드하므로 항상 켜져 있어요"
