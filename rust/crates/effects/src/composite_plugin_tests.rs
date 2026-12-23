@@ -965,6 +965,27 @@ fn the_director_comes_home_to_the_picture_as_it_was_edited() {
 }
 
 #[test]
+fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cut() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(r.plugin.layout().name, "B big");
+    r.plugin.apply_preset(&mut r.host, &keep).unwrap();
+    assert_eq!(r.plugin.layout().name, "B big", "the preset has no layout, so the picture stays");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(r.plugin.layout().name, "A big", "the hands are gone: home again");
+}
+
+#[test]
 fn opening_a_background_picture_doesnt_stop_the_camera() {
     // Stands in for a slow network drive
     let reader: PictureReader = Arc::new(|_| {

@@ -1127,10 +1127,11 @@ impl Plugin for CompositePlugin {
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.catch_up(host);
         self.canvas = host.canvas_size();
-        let current = self.layout.clone();
+        // Home stays the same too, or the director would never leave a layout it had cut to
+        let current = cfg.get("layout").is_none().then(|| (self.layout.clone(), std::mem::take(&mut self.director), self.left.take()));
         self.take(cfg, true);
-        if cfg.get("layout").is_none() {
-            self.layout = current;
+        if let Some(current) = current {
+            (self.layout, self.director, self.left) = current;
             self.prepare();
         } else {
             // a preset that brings another layout goes there the way a switch does
