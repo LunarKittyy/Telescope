@@ -316,7 +316,7 @@ impl Onboarding {
         } else if let (Some(id), Some("")) = (news["found"]["id"].as_str(), news["problem"]["text"].as_str()) {
             Self::ask_connection(host, json!({"connect": id}));
         } else {
-            host.emit(Event::AddPhoneRequested);
+            Self::ask_connection(host, json!({"cable": true}));
         }
     }
 
@@ -622,18 +622,10 @@ mod tests {
     }
 
     #[test]
-    fn add_phone_goes_through_the_bus() {
+    fn use_a_cable_asks_connection_for_its_cable_step() {
         let mut env = Env::new();
         env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "step-clicked".into(), args: vec![json!(2)] });
-        assert_eq!(env.host.events.iter().filter(|e| matches!(e, Event::AddPhoneRequested)).count(), 1);
-    }
-
-    fn posted(token: &str, data: Value) -> Event {
-        Event::Posted { owner: NAME.into(), token: token.into(), data }
-    }
-
-    fn starts(env: &Env) -> usize {
-        env.host.calls.iter().filter(|c| c.starts_with("start_stream")).count()
+        assert!(env.host.events.iter().any(|e| matches!(e, Event::Posted { owner, data, .. } if owner == "connection" && data["cable"] == true)));
     }
 
     #[test]

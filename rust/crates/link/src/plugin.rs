@@ -1669,6 +1669,9 @@ impl ConnectionPlugin {
         if data["allow"] == true {
             return self.allow_through_firewall(host);
         }
+        if data["cable"] == true {
+            return if self.link.has_cable_link() { self.open_cable(host, None) } else { self.open_add_phone(host) };
+        }
         if let Some(phone) = self.found_phones.iter().find(|f| data["connect"].as_str() == Some(f.id.as_str())).cloned() {
             self.ask_found(host, phone);
         }
