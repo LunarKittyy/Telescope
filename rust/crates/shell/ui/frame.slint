@@ -152,7 +152,7 @@ export component Footer inherits Rectangle {
     // A word in passing (why a key did nothing), which takes the status's place while there is one
     in property <string> said;
     property <string> last-said;
-    changed said => { if (said != "") { last-said = said; } }
+    changed said => { if (said != "") { last-said = said; Spoken.say(said, false); } }
     in property <[BarPin]> pins;
     // How many pins each side folded, and where its chip goes
     in property <int> left-folded;

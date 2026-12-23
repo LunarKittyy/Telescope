@@ -563,6 +563,8 @@ fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
     ask(&r);
     assert_eq!(r.text("said"), said);
     assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
+    let heard = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, said).count();
+    assert_eq!(heard, 2, "the footer and what a screen reader reads out");
     r.start();
     reports(&r, 0, "Telescope", 30, "12.4 Mbps");
     ask(&r);
