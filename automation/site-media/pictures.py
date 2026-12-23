@@ -172,11 +172,11 @@ def changed(old, new, again=None):
     return [b for b in boxes if b[2] > 20 or b[3] > 20]
 
 def frames(path, every=15):
-    """Every half second of a clip, and how many frames it has."""
+    """Every half second of a clip at half its size, which evens out most of the encoder's noise, and how many frames it has."""
     clip, out, n = cv2.VideoCapture(str(path)), {}, 0
     while clip.grab():
         if n % every == 0:
-            out[n] = clip.retrieve()[1]
+            out[n] = cv2.resize(clip.retrieve()[1], None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
         n += 1
     return out, n
 
@@ -300,7 +300,7 @@ def main():
         for side, of in (("was", was), ("now", now)):
             if at in of:
                 cv2.imwrite(str(OUT / f"{Path(to).stem}-{side}.png"), of[at])
-        page.append(entry(f"{to} at {at / 30:g} s", OUT / f"{Path(to).stem}-was.png", OUT / f"{Path(to).stem}-now.png", []))
+        page.append(entry(f"{to} at {at / 30:g} s", OUT / f"{Path(to).stem}-was.png", OUT / f"{Path(to).stem}-now.png", changed(was[at], now[at]) if at in was else []))
         replace += [t for t in pairs if re.fullmatch(re.escape(to[:-4]) + r"(\.mp4|\.av1\.mp4|-poster\.webp)", t)]
     notes = [f"{name} couldn't be made: {why}" for name, why in failed.items()] + [f"By hand, may be old: {line}" for line in old]
     data = {"titles": {"before": "On the website", "after": title}, "changed": page, "total": len(pairs), "failed": [], "runs": ["pictures"], "width": None, "notes": notes}

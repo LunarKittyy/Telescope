@@ -1766,6 +1766,9 @@ pub fn all() -> Vec<Scene> {
             scenes.push(Scene::new(format!("r2set-{tab}-{label}"), move || {
                 let services = services_with(quiet(), Changes { streaming: true, ..Changes::default() });
                 let mut config = main_window_config(true);
+                if tab == "plugins" {
+                    config = with_photos_off(config);
+                }
                 if tab == "shortcuts" {
                     config["plugin_configs"]["shortcuts"] = json!({"bindings": [
                         {"id": "a", "keys": "Ctrl+Shift+M", "action": "microphone.mute", "params": {}, "global": true},
@@ -1782,13 +1785,23 @@ pub fn all() -> Vec<Scene> {
             Setup { page: Page::SettingsSearch { tab: "general".into(), query: "camera".into() }, ..Setup::window(Some(services), main_window_config(true), size.0, size.1) }
         }));
     }
-    for &tab in SETTINGS_PAGES {
+    for &tab in SETTINGS_PAGES.iter().filter(|t| **t != "plugins") {
         scenes.push(Scene::new(format!("settings-{tab}"), move || Setup {
             page: Page::Settings(tab.into()),
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }));
     }
+    scenes.push(Scene::new("settings-plugins", || {
+        let changes = Changes { sources: true, every_card: true, stats: true, on_air: true, streaming: true, ..Changes::default() };
+        Setup { page: Page::Settings("plugins".into()), ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, SETTINGS_SIZE.1) }
+    }));
     scenes
+}
+
+/// Every optional plugin on but Photos, which was just switched off.
+fn with_photos_off(config: Value) -> Value {
+    let on: Vec<&str> = telescope_shell::plugins::ORDER.iter().copied().filter(|p| *p != "photos").collect();
+    with_plugins_on(config, &on)
 }
 
 /// The plugins the scene window loads and the scenes it can draw, as JSON, for parity scripts to match on the Qt side.
