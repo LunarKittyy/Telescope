@@ -304,10 +304,10 @@ impl Settle {
 }
 
 /// What a frame's transparency goes over before the virtual camera gets it: black, until a layout can say another colour.
-pub const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
+const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 
 /// An I420 frame as NV12, for a camera that only takes that (the Windows camera's shared memory).
-pub fn to_nv12(frame: &Frame) -> Frame {
+fn to_nv12(frame: &Frame) -> Frame {
     let frame = &frame.materialise();
     let Some((y, u, v)) = frame.i420_planes() else { return frame.clone() };
     let mut out = Vec::with_capacity(frame.data.len());
