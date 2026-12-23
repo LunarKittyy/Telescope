@@ -164,13 +164,15 @@ impl<J: Job> Held<J> {
         self.inner.state.lock().unwrap().wanted
     }
 
-    /// A restart with new settings: runs change, then stops the thread and starts again.
+    /// A restart with new settings: runs change, tells the thread to stop and starts again once it has. Nothing waits for that here, as the thread may be loading a big picture and this is the window's.
     pub fn restart_with(&self, change: impl FnOnce()) {
         let mut st = self.inner.state.lock().unwrap();
-        // Before the wait: a thread that ends during it starts the next run by itself
         change();
         st.wanted = true;
-        let mut st = self.inner.join(st);
+        if let Some((_, stop, _)) = st.thread.as_ref() {
+            stop.set();
+            self.inner.job.wake();
+        }
         self.inner.spawn(&mut st);
     }
 
@@ -391,6 +393,16 @@ mod tests {
     }
 
     #[test]
+    fn a_restart_doesnt_wait_for_a_thread_that_is_slow_to_stop() {
+        let (held, _gate) = slow_to_stop();
+        let asked = std::time::Instant::now();
+        held.restart_with(|| {});
+        assert!(asked.elapsed() < JOIN_WAIT / 2, "the caller stood still for {:?}", asked.elapsed());
+        held.job().leave.store(true, Ordering::SeqCst);
+        assert!(runs_reach(&held, 2));
+    }
+
+    #[test]
     fn a_stop_after_a_waiting_restart_cancels_it() {
         let (held, _gate) = slow_to_stop();
         held.restart_with(|| {});
@@ -429,16 +441,10 @@ mod tests {
         while held.job().shown.lock().unwrap().is_empty() {
             std::thread::sleep(Duration::from_millis(1));
         }
-        // The first change gives up waiting for a thread that is still loading its picture
+        // Two changes while the thread is still loading its picture, which it finishes only then
         held.restart_with(|| held.job().setting.store(2, Ordering::SeqCst));
-        // That thread ends while the second change waits for it
-        std::thread::scope(|s| {
-            s.spawn(|| {
-                std::thread::sleep(JOIN_WAIT / 3);
-                held.job().leave_first.store(true, Ordering::SeqCst);
-            });
-            held.restart_with(|| held.job().setting.store(3, Ordering::SeqCst));
-        });
+        held.restart_with(|| held.job().setting.store(3, Ordering::SeqCst));
+        held.job().leave_first.store(true, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(500));
         let shown = held.job().shown.lock().unwrap().clone();
         assert_eq!(shown.last(), Some(&3), "what each run showed: {shown:?}");
