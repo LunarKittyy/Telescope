@@ -4037,9 +4037,6 @@ msgstr "初回のみダウンロードが必要です（約{mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
 
@@ -4167,6 +4164,9 @@ msgstr "プレビューを別ウィンドウで開きます。"
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "タブレット、スマートフォン、または別のコンピューターのブラウザーでサインを開きます"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "オプション"
@@ -6671,6 +6671,9 @@ msgstr "Telescopeは撮影時刻に基づいて映像を一致させることが
 msgid "Telescope can't open that file."
 msgstr "Telescopeはそのファイルを開けません。"
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescopeはこの送信元の画像を読み取れません。別の送信元を試すか、送信元の出力設定を確認してください。"
 
@@ -6926,6 +6929,10 @@ msgstr "ストリーム停止時に通知する"
 msgid "Temperature"
 msgstr "色温度"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "温度は{temp}°Cです。"
@@ -6955,6 +6962,9 @@ msgstr "そのソースはもう利用できません。"
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "その場所にはほとんど色がありません。スクリーン自体をクリックしてください。"
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "現在接続されているAIアプリ"
@@ -7238,6 +7248,9 @@ msgstr "ストリームの枠の高さ（ピクセル）。"
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "このコンピューターで高品質切り抜きを読み込めませんでした。代わりに標準の切り抜きが使用されます。"
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "インストーラーが停止しました（コード {code}）。このTelescopeは変更されませんでした。"
@@ -7401,6 +7414,9 @@ msgstr "スマートフォンは、仮想カメラを満たせる最小のサイ
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "スマートフォンからこのバージョンで読み取れないデータが送信されました。両方のアプリを同じバージョンにアップデートしてください。"
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "スマートフォンのストリーミングが停止しました"
@@ -7719,6 +7735,10 @@ msgstr "このコンピューター向けのビジョン パックのダウン�
 
 msgid "There's no vision pack for this computer."
 msgstr "このコンピューター用のVisionパックはありません。"
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9774,6 +9794,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file}のチェックサム検証に失敗しました - 登録しません"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}ではフォルダー名を「name」として指定する必要があります。"
 
@@ -9784,6 +9808,10 @@ msgstr "{file}の末尾でプラグインのテーブルを返す必要があり
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file}は既に存在します。上書きしますか？"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11285,6 +11313,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cableのセットアップが完了したらコンピューターを再起動し、この機能を一度オフにしてから再度オンにしてください。"
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "これに必要な映像を含むのは、スマートフォンのストリームのみです。"

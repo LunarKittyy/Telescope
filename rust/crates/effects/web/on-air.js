@@ -22,9 +22,12 @@ function lost(text) {
 
 async function poll() {
   for (;;) {
+    // An answer takes 20 seconds at most: a computer that fell asleep never says anything again
+    const gone = new AbortController();
+    const limit = setTimeout(() => gone.abort(), 30000);
     try {
       const response = await fetch("/state?after=" + seq, {
-        headers: { Authorization: "Bearer " + token }, cache: "no-store",
+        headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: gone.signal,
       });
       if (response.status === 403) {
         clearTimeout(lostTimer);
@@ -41,6 +44,8 @@ async function poll() {
     } catch (e) {
       lost("Can't reach Telescope. Trying again…");
       await new Promise((resolve) => setTimeout(resolve, 2000));
+    } finally {
+      clearTimeout(limit);
     }
   }
 }

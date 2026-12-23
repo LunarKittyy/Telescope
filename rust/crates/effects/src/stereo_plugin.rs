@@ -869,6 +869,11 @@ impl StereoPlugin {
         let want = self.on && self.headset && self.web.is_some() && !self.shared.hub().shut;
         if want && self.headset_server.is_none() && self.headset_problem.is_empty() {
             self.start_headset();
+        } else if self.headset_server.is_some() && want {
+            // The network may have changed since the page started. With none at the moment, the one picked is kept
+            if !self.headset_addresses().is_empty() {
+                self.fill_headset_address();
+            }
         } else if !want {
             self.stop_headset();
             self.headset_problem.clear();

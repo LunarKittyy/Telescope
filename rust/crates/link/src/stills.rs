@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::i18n::tr;
+use telescope_core::i18n::{n_, tr};
 use telescope_core::link::PhoneStills;
 use telescope_core::source::PairedPhone;
 
@@ -21,6 +21,10 @@ pub const STILLS_VERSION: i64 = 1;
 const CHUNK: usize = 1 << 20;
 /// The most one photo file may be, whatever the phone says it is.
 const MAX_FILE_BYTES: u64 = 1 << 30;
+/// The most files one photo may be: twice what a burst of 60 with a RAW next to each picture comes to.
+const MAX_PHOTO_FILES: usize = 240;
+/// The most they may come to together. A RAW and a JPEG at 200 megapixels are about half a gigabyte.
+const MAX_PHOTO_BYTES: u64 = 32 << 30;
 const MAX_REPLY: usize = 1 << 20;
 /// The most pictures one request may be said to take: the card lists every count up to it, so a nonsense number from a phone can't be taken at its word.
 const MAX_BURST: i64 = 1000;
@@ -63,6 +67,7 @@ pub fn reason_text(code: &str, english: &str) -> String {
         "lost" => "Lost the phone while it was taking the photo.",
         "dropped" => "The phone cancelled the photo, possibly because its stream stopped.",
         "save" => "Telescope couldn't save the photo.",
+        "too_much" => n_("The phone sent too much for one photo. The files that came first are saved."),
         "hidden" => "No photo was taken while part of the picture is hidden.",
         "no_photos" => "This phone can't take photos from Telescope. Update the app on the phone.",
         _ if english.is_empty() => "The phone couldn't take the photo.",
@@ -353,6 +358,11 @@ impl Failure {
     }
 }
 
+/// Whether a photo that is this much already gets no more files.
+fn is_full(files: usize, bytes: u64) -> bool {
+    files >= MAX_PHOTO_FILES || bytes >= MAX_PHOTO_BYTES
+}
+
 /// How a file's download ended.
 enum Fetch {
     Saved(PathBuf),
@@ -583,7 +593,7 @@ impl Runner<'_> {
         let mut saved: Vec<String> = Vec::new();
         // The name each file name of this photo is saved under, so a RAW and its JPEG share one
         let mut names: HashMap<String, String> = HashMap::new();
-        let mut fetched = 0usize;
+        let (mut fetched, mut bytes) = (0usize, 0u64);
         // When the next file first failed to come over
         let mut failing: Option<Instant> = None;
         let (begun, mut heard, mut moved) = (Instant::now(), Instant::now(), Instant::now());
@@ -642,6 +652,11 @@ impl Runner<'_> {
             };
             report(&saved); // before the downloads, which can take a while for a batch of RAW files
             while fetched < files.len() && !self.stopped() {
+                if is_full(fetched, bytes) {
+                    log::warn!("Photo {sid} is more than {fetched} files and {bytes} bytes, leaving the rest");
+                    self.forget(&sid);
+                    return StillResult::failed("too_much", "", &saved);
+                }
                 let actual_lens_ratio = files[fetched].get("lens_ratio").and_then(Value::as_f64).unwrap_or(lens_ratio);
                 let photo_transform = transform.as_ref().map(|t| t.for_lens(actual_lens_ratio));
                 let path = match self.fetch(&sid, fetched, &files, &mut names, folder, &alive_now, longest, hidden, photo_transform.as_ref()) {
@@ -669,6 +684,7 @@ impl Runner<'_> {
                     }
                 };
                 failing = None;
+                bytes += std::fs::metadata(&path).map_or(0, |m| m.len());
                 saved.push(path.to_string_lossy().into_owned());
                 fetched += 1;
                 // A download that took a while is the phone answering, not stuck
@@ -1193,6 +1209,23 @@ mod tests {
 
     fn names(files: &[String]) -> Vec<String> {
         files.iter().map(|f| Path::new(f).file_name().unwrap().to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn a_photo_of_too_many_files_keeps_the_first_ones() {
+        let dir = telescope_core::testing::scratch_dir("stills-many").join("Photos");
+        let files = (0..MAX_PHOTO_FILES + 5).map(|n| (format!("IMG_{n}.jpg"), b"x".to_vec())).collect();
+        let (r, _, p) = take(Phone { files, ..Phone::default() }, &dir);
+        assert_eq!((r.ok, r.code.as_str(), r.files.len()), (false, "too_much", MAX_PHOTO_FILES));
+        assert!(r.files.iter().all(|f| Path::new(f).is_file()));
+        assert_eq!(p.forgotten, ["abc"]);
+    }
+
+    #[test]
+    fn a_big_burst_fits_in_one_photo() {
+        // 60 pictures with a RAW each, and a RAW and a JPEG at 200 megapixels
+        assert!(!is_full(119, 60 * 130_000_000) && !is_full(1, 450_000_000));
+        assert!(is_full(1, MAX_PHOTO_BYTES));
     }
 
     #[test]

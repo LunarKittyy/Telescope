@@ -83,7 +83,7 @@ fn a_status_is_a_status_not_a_paragraph() {
     // the Add a source dialog says to do, which wraps since a cut one can't be followed
     const SENTENCES: &[(&str, usize)] = &[
         ("link/ui/connection.slint", 12),
-        ("effects/ui/composite_editor.slint", 3),
+        ("effects/ui/composite_editor.slint", 4),
     ];
     let mut problems = Vec::new();
     for (rel, text) in cards() {

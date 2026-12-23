@@ -4037,9 +4037,6 @@ msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB). Sampai saat itu, potongan normal tetap digunakan."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikrofonnya."
 
@@ -4167,6 +4164,9 @@ msgstr "Buka pratinjau di jendela terpisah."
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Buka tanda di browser pada tablet, ponsel, atau komputer lain"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "Opsi"
@@ -6671,6 +6671,9 @@ msgstr "Telescope tidak dapat mencocokkan gambar berdasarkan waktu pengambilanny
 msgid "Telescope can't open that file."
 msgstr "Telescope tidak dapat membuka file tersebut."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope tidak dapat membaca gambar pengirim ini. Coba pengirim lain, atau periksa pengaturan output pengirim."
 
@@ -6926,6 +6929,10 @@ msgstr "Beri tahu saya saat menghentikan stream"
 msgid "Temperature"
 msgstr "Suhu warna"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Suhu {temp} °C."
@@ -6955,6 +6962,9 @@ msgstr "Sumber tersebut tidak tersedia lagi."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Titik tersebut hampir tidak berwarna. Klik layar itu sendiri."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Aplikasi AI yang terhubung saat ini"
@@ -7238,6 +7248,9 @@ msgstr "Tinggi kotak stream dalam piksel."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Potongan berkualitas tinggi tidak dapat dimuat di komputer ini. Potongan normal digunakan sebagai gantinya."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Penginstal berhenti (kode {code}). Salinan Telescope ini tidak diubah."
@@ -7401,6 +7414,9 @@ msgstr "Ponsel mengirim gambar terkecil yang tetap mengisi kamera virtual, yang 
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Ponsel mengirim data yang tidak dapat dibaca oleh versi ini. Perbarui kedua aplikasi ke versi yang sama."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Ponsel berhenti streaming"
@@ -7719,6 +7735,10 @@ msgstr "Belum ada unduhan vision untuk komputer ini."
 
 msgid "There's no vision pack for this computer."
 msgstr "Tidak ada paket vision untuk komputer ini."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9774,6 +9794,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} gagal verifikasi checksum - tidak mendaftarkan"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} harus memberikan nama folder sebagai \"name\"."
 
@@ -9784,6 +9808,10 @@ msgstr "{file} harus mengembalikan tabel plugin di bagian akhir."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} sudah ada. Ingin menggantinya?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11285,6 +11313,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Setelah persiapan VB-Cable menyatakan selesai, mulai ulang komputer, lalu nonaktifkan dan aktifkan kembali ini."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Hanya stream ponsel yang memiliki video yang diperlukan fitur ini."

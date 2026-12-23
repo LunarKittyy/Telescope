@@ -4055,9 +4055,6 @@ msgstr "Потрібне одноразове завантаження (близ
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Потрібне одноразове завантаження (близько {mb} МБ). До того часу використовується звичайне вирізання."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "На процесорі цього комп'ютера працює лише «Високоякісне вирізання»."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Лише телефон може вимкнути камеру та продовжувати транслювати мікрофон."
 
@@ -4185,6 +4182,9 @@ msgstr "Відкрити попередній перегляд в окремом
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Відкрийте табличку у браузері на планшеті, телефоні або іншому комп'ютері"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "Варіант"
@@ -6703,6 +6703,9 @@ msgstr "Telescope не може зіставити картинки за час�
 msgid "Telescope can't open that file."
 msgstr "Telescope не може відкрити цей файл."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope не може прочитати картинку цього відправника. Спробуйте іншого відправника або перевірте налаштування виводу відправника."
 
@@ -6960,6 +6963,10 @@ msgstr "Повідомляти мене про зупинку трансляці
 msgid "Temperature"
 msgstr "Температура"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Температура: {temp} °C."
@@ -6989,6 +6996,9 @@ msgstr "Це джерело більше недоступне."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "У цій точці майже немає кольору. Клацніть сам екран."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Додатки ШІ, підключені зараз"
@@ -7272,6 +7282,9 @@ msgstr "Висота рамки трансляції в пікселях."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Високоякісне вирізання не вдалося завантажити на цьому комп'ютері. Натомість використовується звичайне."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Програма встановлення зупинилася (код {code}). Цю копію Telescope не змінено."
@@ -7435,6 +7448,9 @@ msgstr "Телефон надсилає найменше зображення, �
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Телефон надіслав дані, які ця версія не може прочитати. Оновіть обидва додатки до однакової версії."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Телефон зупинив трансляцію"
@@ -7755,6 +7771,10 @@ msgstr "Для цього комп'ютера ще немає завантаже
 
 msgid "There's no vision pack for this computer."
 msgstr "Для цього комп'ютера немає пакета Vision."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9812,6 +9832,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} не пройшов перевірку контрольної суми - реєстрацію скасовано"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} повинен містити назву папки як \"name\"."
 
@@ -9822,6 +9846,10 @@ msgstr "{file} має повертати таблицю плагіна напр�
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} уже існує. Хочете замінити його?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11339,6 +11367,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Коли інсталятор VB-Cable повідомить про завершення, перезавантажте комп'ютер, а потім вимкніть і знову ввімкніть це."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "На процесорі цього комп'ютера працює лише «Високоякісне вирізання»."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Потрібне відео є лише в трансляції з телефону."

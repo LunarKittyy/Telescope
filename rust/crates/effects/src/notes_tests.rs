@@ -528,3 +528,24 @@ fn reset_puts_the_look_back_and_keeps_the_scripts() {
 fn the_declared_settings_round_trip() {
     telescope_core::testing::settings_round_trip(&mut NotesPlugin::new(), &mut telescope_core::testing::FakeHost::new());
 }
+
+#[test]
+fn the_script_on_the_phone_stays_in_reach_when_the_stream_starts_again() {
+    let mut r = Rig::new();
+    r.streaming("p", default_state());
+    r.type_text("Hello");
+    r.click("send-clicked");
+    let up = || state(true, true, true, "front", json!({}));
+    r.state(up());
+    // The canvas size changed: this end stops and starts again while the phone keeps showing the script
+    r.host.restarting = true;
+    r.plugin.on_stream_stop(&mut r.host);
+    (r.host.restarting, r.host.streaming, r.host.starting) = (false, false, true);
+    r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 0 });
+    r.host.starting = false;
+    r.sent();
+    r.streaming("p", up());
+    assert!(r.enabled("clear-enabled"));
+    r.click("next-clicked");
+    assert!(!r.sent().is_empty());
+}

@@ -1,6 +1,6 @@
-//! A deadline-bound connection (TCP, or a Unix socket) for stream sources that can be stopped while blocked on it.
+//! A connection (TCP, or a Unix socket) that gives up at a deadline and can be stopped while something waits on it.
 
-use telescope_core::media::{FeedStopper, OpenStop};
+use crate::media::{FeedStopper, OpenStop};
 use polling::{Event, Events, Poller};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 use std::io::{self, ErrorKind, Read, Write};

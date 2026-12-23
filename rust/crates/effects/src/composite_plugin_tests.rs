@@ -842,7 +842,7 @@ fn the_card_says_why_a_cut_out_tile_stays_empty() {
     use telescope_core::frame::Alpha;
     let mut r = rig();
     r.two_streams(0.0);
-    let why = |r: &Rig| (r.plugin.card_props()["vision-text"].as_str().unwrap().to_string(), r.plugin.card_props()["vision-download"] == true);
+    let why = |r: &Rig| r.plugin.card_props()["cut-out-text"].as_str().unwrap().to_string();
     let look = |r: &mut Rig| {
         let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::CUT_OUT_NOTE_TIMER.into() };
         r.plugin.on_event(&mut r.host, &timer);
@@ -857,35 +857,21 @@ fn the_card_says_why_a_cut_out_tile_stays_empty() {
             }
         }
     };
-    let nobody = || Alpha::new(160, 90, vec![0; 160 * 90], false).keep_opaque_when_empty();
     with_cut_out(&mut r, false, true);
-    assert_eq!(why(&r).0, "", "it gets a moment first");
+    assert_eq!(why(&r), "", "it gets a moment first");
     look(&mut r);
-    assert_eq!(why(&r).0, "Cut out needs the Background or Chroma key plugin.");
+    assert_eq!(why(&r), "Cut out needs the Background or Chroma key plugin.");
     r.host.plugins.push("background".into());
     look(&mut r);
-    assert_eq!(why(&r).0, "Phone B has an effect on that doesn't work with Cut out.");
-    give(&r, Some(nobody()));
-    r.host.vision = Some(telescope_core::vision::MISSING.into());
-    r.host.pack = telescope_core::vision::VisionPack { available: true, size_mb: 47, ..Default::default() };
-    look(&mut r);
-    assert_eq!(why(&r), ("One-time download required (about 47 MB).".into(), true));
-    r.host.pack.available = false;
-    look(&mut r);
-    assert_eq!(why(&r), ("This doesn't work on this computer's processor.".into(), false));
-    r.host.vision = Some("ready".into());
-    look(&mut r);
-    assert_eq!(why(&r).0, "", "nobody in front of the camera is no problem");
-    // a key that finds nobody says nothing about vision
-    r.host.vision = Some(telescope_core::vision::MISSING.into());
+    assert_eq!(why(&r), "Phone B has an effect on that doesn't work with Cut out.");
     give(&r, Some(Alpha::new(160, 90, vec![0; 160 * 90], false)));
     look(&mut r);
-    assert_eq!(why(&r).0, "");
+    assert_eq!(why(&r), "", "nobody in front of the camera is no problem");
     give(&r, None);
     look(&mut r);
-    assert_ne!(why(&r).0, "");
+    assert_ne!(why(&r), "");
     with_cut_out(&mut r, false, false);
-    assert_eq!(why(&r).0, "");
+    assert_eq!(why(&r), "");
     assert!(!r.host.scheduled.iter().any(|(_, t)| t == CompositePlugin::CUT_OUT_NOTE_TIMER));
 }
 
@@ -932,4 +918,81 @@ fn a_layout_from_settings_or_a_preset_with_cut_outs_asks_for_them() {
     assert!(keep.get("layout").is_none());
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();
     assert!(r.plugin.layout().tiles[1].cut_out);
+}
+
+impl Rig {
+    /// Half seconds of the director from `from` to `to`, with hands on stream b while `hands`.
+    fn direct_with_hands(&mut self, from: f64, to: f64, hands: bool) {
+        let mut t = from;
+        while t < to {
+            let now = monotonic_ns();
+            let frame = |id: &str, number| stream(id, id, numbered(solid([0, 0, 0], (90, 160)), number, now));
+            *self.store.frames.lock().unwrap() = vec![frame("a", 1), frame("b", 2)];
+            self.plugin.director.hear(t, "b", hands);
+            self.plugin.direct(&mut self.host, t);
+            t += 0.5;
+        }
+    }
+}
+
+#[test]
+fn the_director_comes_home_to_the_picture_as_it_was_edited() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let mut edited = r.plugin.layout().clone();
+    edited.tiles[1].y = 0.6;
+    r.plugin.set_layout(&mut r.host, edited);
+    let shown = |r: &Rig| (r.plugin.layout().name.clone(), r.plugin.layout().tiles[1].y);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    let saved = r.plugin.get_config()["layout"].clone();
+    assert_eq!((saved["name"].clone(), saved["tiles"][1]["y"].clone()), (json!("A big"), json!(0.6)), "what's saved while away");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+    // Switched off while away, it comes home to the same
+    r.direct_with_hands(40.0, 50.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+}
+
+#[test]
+fn opening_a_background_picture_doesnt_stop_the_camera() {
+    // Stands in for a slow network drive
+    let reader: PictureReader = Arc::new(|_| {
+        std::thread::sleep(Duration::from_millis(1200));
+        Ok(solid([1, 2, 3], (90, 160)))
+    });
+    let mut r = rig();
+    r.plugin = CompositePlugin::with(reader, None);
+    r.plugin.setup(&mut r.host);
+    r.plugin.on_stream_start(&mut r.host, &StreamInfo { source_id: "u".into(), url: "u".into(), session: 0 });
+    r.two_streams(0.0);
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let done = Arc::new(AtomicBool::new(false));
+    let end = done.clone();
+    let camera = std::thread::spawn(move || {
+        let mut worst = Duration::ZERO;
+        while !end.load(Ordering::SeqCst) {
+            let began = Instant::now();
+            step.process(&mut solid([9, 9, 9], (90, 160)), &Ctx("a".into()));
+            worst = worst.max(began.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        worst
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let layout = Layout { picture: "/pictures/holiday.jpg".into(), ..r.plugin.layout().clone() };
+    r.plugin.set_layout(&mut r.host, layout);
+    done.store(true, Ordering::SeqCst);
+    let worst = camera.join().unwrap();
+    assert!(worst < Duration::from_millis(600), "the camera waited {worst:?}");
 }

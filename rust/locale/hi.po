@@ -4046,9 +4046,6 @@ msgstr "एक बार डाउनलोड करना ज़रूरी �
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "एक बार डाउनलोड करना ज़रूरी है (लगभग {mb} MB). तब तक सामान्य कटआउट का इस्तेमाल किया जाता है."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "सिर्फ़ एक फ़ोन ही अपना कैमरा बंद कर सकता है और अपना माइक स्ट्रीम करना जारी रख सकता है."
 
@@ -4176,6 +4173,9 @@ msgstr "प्रीव्यू को अलग विंडो में ख�
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "टैबलेट, फ़ोन या किसी अन्य कंप्यूटर पर ब्राउज़र में साइन खोलें"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "विकल्प"
@@ -6687,6 +6687,9 @@ msgstr "तस्वीरें कब ली गई थीं, इसके �
 msgid "Telescope can't open that file."
 msgstr "Telescope वह फ़ाइल नहीं खोल सकता."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope इस सेंडर की तस्वीर नहीं पढ़ सकता. कोई दूसरा सेंडर आज़माएं, या सेंडर की आउटपुट सेटिंग्स जांचें."
 
@@ -6943,6 +6946,10 @@ msgstr "स्ट्रीम रुकने पर मुझे बताए�
 msgid "Temperature"
 msgstr "कलर टेम्परेचर"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "तापमान {temp}°C है."
@@ -6972,6 +6979,9 @@ msgstr "वह स्रोत अब उपलब्ध नहीं है."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "उस जगह पर न के बराबर रंग है. खुद स्क्रीन पर क्लिक करें."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "अभी कनेक्टेड AI ऐप्स"
@@ -7255,6 +7265,9 @@ msgstr "स्ट्रीम के बॉक्स की ऊँचाई, प
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "इस कंप्यूटर पर हाई क्वालिटी कटआउट लोड नहीं हुआ. इसके बजाय सामान्य कटआउट का इस्तेमाल किया जा रहा है."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "इंस्टॉलर रुक गया (कोड {code}). Telescope की यह कॉपी नहीं बदली गई."
@@ -7418,6 +7431,9 @@ msgstr "फ़ोन सबसे छोटी तस्वीर भेजत�
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "फ़ोन ने ऐसा डेटा भेजा जिसे यह वर्शन नहीं पढ़ सकता. दोनों ऐप्स को एक ही वर्शन पर अपडेट करें."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "फ़ोन ने स्ट्रीमिंग रोक दी"
@@ -7737,6 +7753,10 @@ msgstr "इस कंप्यूटर के लिए अभी कोई व
 
 msgid "There's no vision pack for this computer."
 msgstr "इस कंप्यूटर के लिए कोई विज़न पैक नहीं है."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9793,6 +9813,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} चेकसम सत्यापन में विफल रहा - रजिस्टर नहीं किया जा रहा है"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} में फ़ोल्डर का नाम \"name\" के रूप में देना होगा."
 
@@ -9803,6 +9827,10 @@ msgstr "{file} को अंत में प्लगइन की टेबल
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} पहले से मौजूद है. क्या आप इसे बदलना चाहते हैं?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -11312,6 +11340,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "जब VB-Cable का सेटअप पूरा हो जाए, तो कंप्यूटर रीस्टार्ट करें, फिर इसे बंद करके दोबारा चालू करें."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "सिर्फ़ फ़ोन की स्ट्रीम में ही इसके लिए ज़रूरी वीडियो होता है."

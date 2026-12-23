@@ -56,7 +56,12 @@ pub struct H264Feed {
     resp: Response,
     buf: Vec<u8>,
     stop: StopHandle,
+    /// Where the same phone takes a control, and as whom.
+    control: Option<(String, PhoneAuth)>,
 }
+
+/// How long an ask for a keyframe may take. Another one follows if it doesn't get through.
+const KEY_ASK_TIMEOUT: Duration = Duration::from_secs(2);
 
 impl H264Feed {
     /// None when it doesn't open or the phone answers with something other than H.264.
@@ -66,7 +71,8 @@ impl H264Feed {
         if !resp.content_type().contains("video/h264") {
             return Err(format!("The phone answered with {} instead of H.264", resp.content_type()));
         }
-        Ok(H264Feed { resp, buf: vec![0; CHUNK], stop })
+        let control = url.rfind("/v1/").map(|at| (format!("{}/v1/control", &url[..at]), auth.clone()));
+        Ok(H264Feed { resp, buf: vec![0; CHUNK], stop, control })
     }
 }
 
@@ -87,6 +93,17 @@ impl VideoFeed for H264Feed {
     // Reads are slices of a byte stream, cut wherever the connection cut them
     fn packetized(&self) -> bool {
         false
+    }
+
+    // Asked beside the stream, so reading it never waits for the answer
+    fn request_keyframe(&mut self) -> bool {
+        let Some((url, auth)) = self.control.clone() else { return false };
+        std::thread::Builder::new().name("keyframe-ask".into()).spawn(move || {
+            let body = crate::controls::keyframe().to_string();
+            if let Err(e) = auth.open(Request::post(&url, body.as_bytes(), KEY_ASK_TIMEOUT)) {
+                log::debug!("The phone wasn't asked for a keyframe: {e}");
+            }
+        }).is_ok()
     }
 }
 
@@ -440,6 +457,22 @@ mod tests {
         assert_eq!(feed.read().unwrap().data, [0, 0, 0, 1, 9, 0xf0]);
         feed.stopper().stop();
         assert_eq!(feed.read().err(), Some(FeedEnd::Stopped));
+    }
+
+    #[test]
+    fn an_h264_feed_asks_its_phone_for_a_keyframe() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = Mutex::new(tx);
+        let server = serve(None, Arc::new(move |req| if req.path.contains("/v1/control") {
+            tx.lock().unwrap().send((req.auth.clone(), req.body.clone())).unwrap();
+            (200, "application/json".into(), b"{}".to_vec())
+        } else {
+            (200, "video/h264".into(), vec![0, 0, 0, 1, 9, 0xf0])
+        }));
+        let (_, mut feed) = open_feed(&format!("{}/v1/video.h264", server.base(false)), &PhoneAuth::new("t", ""), Duration::from_secs(3)).unwrap();
+        assert!(feed.request_keyframe());
+        let (auth, body) = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!((auth.as_deref(), body.as_slice()), (Some("Bearer t"), &br#"{"action":"keyframe"}"#[..]));
     }
 
     /// A phone that takes the connection and then says nothing, so the open sits waiting for the head; tells when it has accepted.
