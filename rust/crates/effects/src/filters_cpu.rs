@@ -1,14 +1,17 @@
-//! The Filters plugin's pixel maths on the CPU, for when the balancer keeps its steps off the graphics card. Each function is the same maths
-//! as the shader of the same name (filter_*.wgsl) and takes the same numbers, so a picture comes out alike either way; the card works on
-//! every pixel with sparse taps where this goes the cheaper way round (a blurred copy at a fraction of the size, one bilateral ring). Colours
-//! are the camera's own 0..1 values, brightness is Rec. 601 luma, and sizes are in pixels of a 1080p frame, scaled to the picture they run on.
+//! The Filters plugin's pixel maths on the processor, for a computer without a graphics card or one the balancer keeps busy with something else. The looks are
+//! the shaders' (filter_*.wgsl) and take the same numbers. Everything works on the camera's own planes. A filter that only changes brightness reads and writes
+//! the Y plane alone. One that changes colours works out what becomes of the darkest and the brightest pixel of each 2 x 2 block, which share one colour sample,
+//! and moves the block's four pixels along the line between those. Sizes are in pixels of a 1080p frame, scaled to the picture they run on.
 
-use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, Gray};
+use telescope_core::lanes::Lanes;
+use telescope_core::{avx2_too, lanes_too};
+use telescope_core::blocks::{byte, each_block_row, in_block_rows, in_rows, look_at_blocks, luma_of, means, padded, whole, Blocks, Copied, Lines, BLUE_U, GREEN_U, GREEN_V, PARTS, RED_V};
+pub use telescope_core::blocks::{on_planes, Planes};
+use telescope_core::workers::each_part;
 
 /// How far a sharpened pixel may go past the brightest or darkest of its 3 x 3 neighbours, so a strong edge doesn't get a halo.
 pub const HALO: f32 = 0.03;
-const LUMA: [f32; 3] = [0.299, 0.587, 0.114];
 /// What clarity's range weight forgives: neighbours this much brighter or darker count less, so an edge isn't blurred across.
 pub const CLARITY_RANGE: f32 = 0.1;
 /// The grid dehaze looks for the darkest colour on is 5 x 5 taps, this many pixels of a 1080p frame apart.
@@ -73,134 +76,292 @@ pub struct Finish {
     pub grain_size: f32,
 }
 
-fn to_u8(v: f32) -> u8 {
-    (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8
-}
-
-fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn luma_of(r: f32, g: f32, b: f32) -> f32 {
-    LUMA[0] * r + LUMA[1] * g + LUMA[2] * b
-}
-
 /// Pixels of a 1080p frame to pixels of this one.
 pub fn scale_of(h: usize) -> f32 {
     h as f32 / 1080.0
 }
 
-/// The brightness of every pixel, 0..1.
-fn luma(img: &Rgb) -> Vec<f32> {
-    let w = img.w;
-    let mut out = vec![0f32; img.w * img.h];
-    in_bands(&mut out, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            for (o, p) in row.iter_mut().zip(img.data[(first + r) * w * 3..][..w * 3].as_chunks::<3>().0) {
-                *o = luma_of(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0;
-            }
-        }
-    });
-    out
+#[inline(always)]
+fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
+    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
-/// Adds a change of brightness to every colour of a pixel, which moves it along the grey line and keeps its hue.
-fn add_luma(img: &mut Rgb, changes: &[f32]) {
-    let w = img.w;
-    in_bands(&mut img.data, w * 3, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w * 3).enumerate() {
-            for (p, d) in row.as_chunks_mut::<3>().0.iter_mut().zip(&changes[(first + r) * w..][..w]) {
-                if *d != 0.0 {
-                    for c in p.iter_mut() {
-                        *c = to_u8(*c as f32 / 255.0 + d);
-                    }
-                }
-            }
-        }
-    });
+/// The high half of a product, for whole numbers without a sign.
+#[inline(always)]
+fn high_half(a: u16, b: u16) -> u16 {
+    ((a as u32 * b as u32) >> 16) as u16
 }
 
-/// A Gaussian blur of a plane, a pass along each way, the edges repeated (as the shader's clamped samples do).
-fn gaussian(v: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
-    let n = (3.0 * sigma).ceil() as usize;
-    let mut k: Vec<f32> = (0..=2 * n).map(|i| (-((i as f32 - n as f32).powi(2)) / (2.0 * sigma * sigma)).exp()).collect();
-    let total: f32 = k.iter().sum();
-    k.iter_mut().for_each(|t| *t /= total);
-    let mut across = vec![0f32; w * h];
-    in_bands(&mut across, w, |first, band| {
-        let mut line = vec![0f32; w + 2 * n];
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            let src = &v[(first + r) * w..][..w];
-            line[..n].fill(src[0]);
-            line[n..n + w].copy_from_slice(src);
-            line[n + w..].fill(src[w - 1]);
-            for (j, kj) in k.iter().enumerate() {
-                for (o, l) in row.iter_mut().zip(&line[j..]) {
-                    *o += kj * l;
-                }
-            }
-        }
-    });
-    let mut out = vec![0f32; w * h];
-    in_bands(&mut out, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            for (j, kj) in k.iter().enumerate() {
-                let y = (first as isize + r as isize + j as isize - n as isize).clamp(0, h as isize - 1) as usize;
-                for (o, a) in row.iter_mut().zip(&across[y * w..][..w]) {
-                    *o += kj * a;
-                }
-            }
-        }
-    });
-    out
+/// smoothstep from a value to twice that, in 1/32768ths.
+#[derive(Clone, Copy)]
+struct Past<L> {
+    from: L,
+    over: L,
 }
 
-/// The smallest and largest of a pixel and its eight neighbours (a pass along each way, which is all the 3 x 3 asks for).
-fn min_max_3x3(v: &[f32], w: usize, h: usize) -> (Vec<f32>, Vec<f32>) {
-    let (mut lo, mut hi) = (vec![0f32; w * h], vec![0f32; w * h]);
-    for y in 0..h {
-        let row = &v[y * w..][..w];
-        for x in 0..w {
-            let (a, b, c) = (row[x.saturating_sub(1)], row[x], row[(x + 1).min(w - 1)]);
-            lo[y * w + x] = a.min(b).min(c);
-            hi[y * w + x] = a.max(b).max(c);
+impl<L: Lanes> Past<L> {
+    #[inline(always)]
+    fn new(from: i16) -> Past<L> {
+        Past { from: L::all(from), over: L::all(32767 / from) }
+    }
+
+    #[inline(always)]
+    fn at(self, x: L) -> L {
+        let t = x.less(self.from).most(L::all(0)).least(self.from).times_whole(self.over);
+        t.times(t).times(L::all(24576).less(t.down::<1>())).least(L::all(8191)).up::<2>()
+    }
+}
+
+/// Where the pixels of a line `by` times smaller sit under n pixels: the two next to each and how far towards the second.
+fn between(n: usize, by: f32, small: usize) -> Vec<(u32, u32, f32)> {
+    (0..n).map(|i| {
+        let p = ((i as f32 + 0.5) / by - 0.5).clamp(0.0, small as f32 - 1.0);
+        let at = p as usize;
+        (at as u32, (at + 1).min(small - 1) as u32, p - at as f32)
+    }).collect()
+}
+
+/// A row of a small picture, `ch` values a pixel, stretched along itself.
+pub fn stretch(small: &[f32], ch: usize, at: &[(u32, u32, f32)], out: &mut [f32]) {
+    for (o, &(a, b, t)) in out.chunks_exact_mut(ch).zip(at) {
+        for c in 0..ch {
+            let (from, to) = (small[a as usize * ch + c], small[b as usize * ch + c]);
+            o[c] = from + (to - from) * t;
         }
     }
-    let (mut lo2, mut hi2) = (vec![0f32; w * h], vec![0f32; w * h]);
-    for y in 0..h {
-        let (y0, y1) = (y.saturating_sub(1) * w, (y + 1).min(h - 1) * w);
-        for x in 0..w {
-            lo2[y * w + x] = lo[y0 + x].min(lo[y * w + x]).min(lo[y1 + x]);
-            hi2[y * w + x] = hi[y0 + x].max(hi[y * w + x]).max(hi[y1 + x]);
-        }
-    }
-    (lo2, hi2)
 }
 
-pub fn sharpen(img: &mut Rgb, p: &Sharpen) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || p.amount <= 0.0 {
+avx2_too! {
+    pub fn blend_rows(a: &[f32], b: &[f32], t: f32, out: &mut [f32]) {
+        for (o, (a, b)) in out.iter_mut().zip(a.iter().zip(b)) {
+            *o = a + (b - a) * t;
+        }
+    }
+}
+
+// ── Brightness alone ──────────────────────────────────────────────
+
+/// The mean brightness of each f x f block, in the plane's own levels; at the edges of the pixels there are.
+fn shrink(y: &[u8], w: usize, h: usize, f: usize) -> (Vec<f32>, usize, usize) {
+    let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
+    let mut out = vec![0f32; sw * sh];
+    in_rows(&mut out, sw, |first, rows| {
+        let mut sums = vec![0u16; w];
+        for (k, out) in rows.chunks_exact_mut(sw).enumerate() {
+            let from = (first + k) * f;
+            let lines = f.min(h - from);
+            sums.fill(0);
+            for line in y[from * w..][..lines * w].chunks_exact(w) {
+                add_line(line, &mut sums);
+            }
+            for (o, block) in out.iter_mut().zip(sums.chunks(f)) {
+                *o = block.iter().map(|v| *v as u32).sum::<u32>() as f32 / (block.len() * lines) as f32;
+            }
+        }
+    });
+    (out, sw, sh)
+}
+
+avx2_too! {
+    fn add_line(line: &[u8], sums: &mut [u16]) {
+        for (s, v) in sums.iter_mut().zip(line) {
+            *s += *v as u16;
+        }
+    }
+}
+
+/// How the card blurs for sharpen on a picture h pixels high: how many times smaller it works (0 for on the picture itself), and along each axis where its two taps to a side sit and how much each counts. Every tap is between two pixels, so the four stand for seven.
+pub fn sharpen_taps(sigma: f32, h: usize) -> (u32, [f32; 4]) {
+    let sigma = (sigma * scale_of(h)).max(0.4);
+    let shrink = if sigma <= 1.2 { 0 } else { [2, 4, 8].into_iter().find(|f| sigma <= 1.3 * *f as f32).unwrap_or(16) };
+    // What making it smaller and scaling it back up already blur is left out of the Gaussian
+    let f = shrink.max(1) as f32;
+    let already = if shrink > 0 { (f * f - 1.0) / 12.0 + f * f / 6.0 } else { 0.0 };
+    let spread = ((sigma * sigma - already) / (f * f)).max(0.05);
+    let raw: [f32; 4] = std::array::from_fn(|i| (-((i * i) as f32) / (2.0 * spread)).exp());
+    let total = raw[0] + 2.0 * (raw[1] + raw[2] + raw[3]);
+    let [w0, w1, w2, w3] = raw.map(|w| w / total);
+    let (near, far) = (w0 / 2.0 + w1, w2 + w3);
+    (shrink, [w1 / near, near, if far > 0.0 { 2.0 + w3 / far } else { 2.0 }, far])
+}
+
+/// Half a Gaussian's weights from the middle out, adding up to one with both sides.
+fn weights<const N: usize>(sigma: f32) -> [f32; N] {
+    let raw: [f32; N] = std::array::from_fn(|i| (-((i * i) as f32) / (2.0 * sigma * sigma)).exp());
+    let total = raw[0] + 2.0 * raw[1..].iter().sum::<f32>();
+    raw.map(|w| w / total)
+}
+
+/// Rows five pixels tall down a picture's column blurred with weights in 1/65536ths, in 1/128ths of a level.
+fn narrow_weights(sigma: f32) -> [u16; 5] {
+    weights::<5>(sigma).map(|w| (w * 65536.0).round().min(65535.0) as u16)
+}
+
+avx2_too! {
+    fn blur_down(rows: &[&[u8]; 9], k: &[u16; 5], out: &mut [u16]) {
+        let n = out.len();
+        let r: [&[u8]; 9] = std::array::from_fn(|i| &rows[i][..n]);
+        for x in 0..n {
+            let pair = |i: usize| (r[4 - i][x] as u16 + r[4 + i][x] as u16) << 7;
+            out[x] = high_half((r[4][x] as u16) << 7, k[0]) + high_half(pair(1), k[1]) + high_half(pair(2), k[2]) + high_half(pair(3), k[3]) + high_half(pair(4), k[4]);
+        }
+    }
+}
+
+avx2_too! {
+    /// line has four values more at each end. The result is in 1/32nds of a level.
+    fn blur_across(line: &[u16], k: &[u16; 5], out: &mut [i16]) {
+        let n = out.len();
+        let at: [&[u16]; 9] = std::array::from_fn(|i| &line[i..][..n]);
+        for x in 0..n {
+            let pair = |i: usize| at[4 - i][x] + at[4 + i][x];
+            let sum = high_half(at[4][x], k[0]) + high_half(pair(1), k[1]) + high_half(pair(2), k[2]) + high_half(pair(3), k[3]) + high_half(pair(4), k[4]);
+            // Each of the ten multiplies on the way rounded down, half a step on average, and two more round this
+            out[x] = ((sum + 7) >> 2) as i16;
+        }
+    }
+}
+
+avx2_too! {
+    fn low_and_high(rows: [&[u8]; 3], low: &mut [u8], high: &mut [u8]) {
+        let n = low.len();
+        let (a, b, c, high) = (&rows[0][..n], &rows[1][..n], &rows[2][..n], &mut high[..n]);
+        for x in 0..n {
+            low[x] = a[x].min(b[x]).min(c[x]);
+            high[x] = a[x].max(b[x]).max(c[x]);
+        }
+    }
+}
+
+/// Three neighbours along a row put together, for each of the values between the first and the last. A function, as a closure isn't always built into the row it is for.
+#[inline(always)]
+fn three_bytes<L: Lanes>(row: &[u8], join: fn(L, L) -> L) -> L {
+    let n = row.len();
+    join(join(L::load_bytes(&row[..n - 2]), L::load_bytes(&row[1..n - 1])), L::load_bytes(&row[2..]))
+}
+
+#[inline(always)]
+fn sum_of_three<L: Lanes>(row: &[i16]) -> L {
+    let n = row.len();
+    L::load(&row[..n - 2]).plus(L::load(&row[1..n - 1])).plus(L::load(&row[2..]))
+}
+
+lanes_too! {
+    /// low and high have one value more at each end, blur is in 1/32nds of a level.
+    fn sharpen_row<L>(blur: &[i16], low: &[u8], high: &[u8], p: &Sharpen, y: &mut [u8]) {
+        let n = y.len();
+        let halo = L::all((HALO * 219.0 * LEVEL + 0.5) as i16);
+        let gate = (p.gate * 219.0 * LEVEL + 0.5) as i16;
+        // With no gate every bit of detail counts
+        let open = L::all(if gate > 0 { 0 } else { 32767 });
+        let gate = Past::<L>::new(gate.max(1));
+        let half = L::all((p.amount * 0.5 * 32768.0).min(32767.0) as i16);
+        let (black, white, round) = (L::all(16 << 5), L::all(235 << 5), L::all(16));
+        for x in (0..n).step_by(L::N) {
+            let here = L::load_bytes(&y[x..n]).up::<5>();
+            let d = here.less(L::load(&blur[x..n]));
+            let wanted = d.up::<1>().times(gate.at(d.size()).most(open)).times(half);
+            let least = three_bytes(&low[x..n + 2], L::least).up::<5>().less(halo);
+            let most = three_bytes(&high[x..n + 2], L::most).up::<5>().plus(halo);
+            let to = here.plus(wanted).most(least).least(most).most(here.least(black)).least(here.most(white));
+            to.plus(round).down::<5>().store_bytes(&mut y[x..n]);
+        }
+    }
+}
+
+/// What a level is in the 16-bit rows sharpen and clarity work with.
+const LEVEL: f32 = 32.0;
+
+avx2_too! {
+    /// A row of a picture F times smaller stretched along itself, in 1/32nds of a level. `line` has one value more at each end.
+    fn stretch_row(f: usize, line: &[f32], out: &mut [i16]) {
+        match f {
+            2 => stretch_by::<2>(line, out),
+            4 => stretch_by::<4>(line, out),
+            8 => stretch_by::<8>(line, out),
+            _ => stretch_by::<16>(line, out),
+        }
+    }
+}
+
+#[inline(always)]
+fn stretch_by<const F: usize>(line: &[f32], out: &mut [i16]) {
+    let along: [f32; F] = std::array::from_fn(|i| (i as f32 + 0.5) / F as f32);
+    // The first half block is before the first small pixel's middle
+    let (first, rest) = out.split_at_mut((F / 2).min(out.len()));
+    first.fill((line[0] * LEVEL + 0.5) as i16);
+    for (pair, out) in line[1..].windows(2).zip(rest.chunks_mut(F)) {
+        let step = pair[1] - pair[0];
+        let run: [i16; F] = std::array::from_fn(|i| whole((pair[0] + step * along[i]) * LEVEL) as i16);
+        if let Ok(out) = <&mut [i16; F]>::try_from(&mut *out) {
+            *out = run;
+        } else {
+            out.copy_from_slice(&run[..out.len()]);
+        }
+    }
+}
+
+lanes_too! {
+    fn between_rows<L>(a: &[i16], b: &[i16], t: i16, out: &mut [i16]) {
+        let t = L::all(t);
+        for ((out, a), b) in out.chunks_mut(L::N).zip(a.chunks(L::N)).zip(b.chunks(L::N)) {
+            let a = L::load(a);
+            a.plus(L::load(b).less(a).times(t)).store(out);
+        }
+    }
+}
+
+pub fn sharpen(p: &mut Planes, s: &Sharpen) {
+    if s.amount <= 0.0 {
         return;
     }
-    let changes = sharpen_changes(&luma(img), w, h, p);
-    add_luma(img, &changes);
-}
-
-/// What sharpen changes the brightness of each pixel by, from the brightness plane (0..1).
-pub fn sharpen_changes(y: &[f32], w: usize, h: usize, p: &Sharpen) -> Vec<f32> {
-    let sigma = (p.sigma * scale_of(h)).max(0.4);
-    let blur = gaussian(y, w, h, sigma);
-    let (lo, hi) = min_max_3x3(y, w, h);
-    let mut changes = vec![0f32; w * h];
-    in_bands(&mut changes, w, |first, band| {
-        for (o, i) in band.iter_mut().zip(first * w..) {
-            let d = y[i] - blur[i];
-            let gate = if p.gate > 0.0 { smoothstep(p.gate, 2.0 * p.gate, d.abs()) } else { 1.0 };
-            *o = (y[i] + p.amount * d * gate).clamp(lo[i] - HALO, hi[i] + HALO) - y[i];
+    let (w, h) = (p.w, p.h);
+    let sigma = (s.sigma * scale_of(h)).max(0.4);
+    let (by, _) = sharpen_taps(s.sigma, h);
+    let source = Copied::of(p.y);
+    let from = |y: isize| &source.0[y.clamp(0, h as isize - 1) as usize * w..][..w];
+    // A wide blur is made on a small picture, less what the shrinking and stretching blur already, and stretched along its rows
+    let small = (by > 0).then(|| {
+        let f = by as usize;
+        let (small, sw, sh) = shrink(&source.0, w, h, f);
+        let already = ((f * f) as f32 - 1.0) / 12.0 + (f * f) as f32 / 6.0;
+        let spread = ((sigma * sigma - already) / (f * f) as f32).max(0.05).sqrt();
+        let small = blur_quick(&small, sw, sh, 1, spread as f64);
+        let mut wide = vec![0i16; w * sh];
+        in_rows(&mut wide, w, |first, rows| {
+            let mut line = Vec::new();
+            for (n, row) in rows.chunks_exact_mut(w).enumerate() {
+                padded(&small[(first + n) * sw..][..sw], 1, &mut line);
+                stretch_row(f, &line, row);
+            }
+        });
+        (wide, between(h, f as f32, sh))
+    });
+    let k = narrow_weights(sigma);
+    in_rows(p.y, w, |first, rows| {
+        let (mut down, mut line, mut blur) = (vec![0u16; w], Vec::new(), vec![0i16; w]);
+        let (mut low, mut high) = (vec![0u8; w], vec![0u8; w]);
+        let (mut low_line, mut high_line) = (Vec::new(), Vec::new());
+        for (n, row) in rows.chunks_exact_mut(w).enumerate() {
+            let y = (first + n) as isize;
+            match &small {
+                Some((wide, down)) => {
+                    let (a, b, t) = down[y as usize];
+                    between_rows(&wide[a as usize * w..][..w], &wide[b as usize * w..][..w], (t * 32767.0) as i16, &mut blur);
+                }
+                None => {
+                    blur_down(&std::array::from_fn(|i| from(y + i as isize - 4)), &k, &mut down);
+                    padded(&down, 4, &mut line);
+                    blur_across(&line, &k, &mut blur);
+                }
+            }
+            low_and_high([from(y - 1), from(y), from(y + 1)], &mut low, &mut high);
+            padded(&low, 1, &mut low_line);
+            padded(&high, 1, &mut high_line);
+            sharpen_row(&blur, &low_line, &high_line, s, row);
         }
     });
-    changes
 }
 
 /// The spacing, in whole pixels, of clarity's taps and the size of the picture it blurs.
@@ -208,498 +369,151 @@ pub fn clarity_step(h: usize) -> usize {
     ((24.0 * scale_of(h) / 4.0 + 0.5).floor() as usize).max(1)
 }
 
-/// A picture of `v`'s brightness shrunk by `f`, each pixel the mean of the pixels it covers.
-fn shrink(v: &[f32], w: usize, h: usize, f: usize) -> (Vec<f32>, usize, usize) {
-    let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
-    let mut out = vec![0f32; sw * sh];
-    in_bands(&mut out, sw, |first, band| {
-        for (r, row) in band.chunks_exact_mut(sw).enumerate() {
-            let sy = first + r;
-            for (sx, o) in row.iter_mut().enumerate() {
-                let (mut sum, mut n) = (0.0, 0.0);
-                for y in sy * f..((sy + 1) * f).min(h) {
-                    for x in sx * f..((sx + 1) * f).min(w) {
-                        sum += v[y * w + x];
-                        n += 1.0;
-                    }
+/// How much a neighbour this far off in 1/32nds of a level counts in clarity's base, in 1/32768ths. Also the difference in 1/256ths, held where the weight has gone.
+#[inline(always)]
+fn alike<L: Lanes>(d: L) -> (L, L) {
+    let e = d.held(-2800, 2800).up::<3>();
+    // (1 - x / 8) to the 8th for e^-x, a little wider to sit on it where it counts. The square is in half levels.
+    const K: i16 = (0.93 / (16.0 * (CLARITY_RANGE * 219.0) * (CLARITY_RANGE * 219.0)) * 32768.0 / 4.0 * 32768.0) as i16;
+    let t = L::all(32767).less(e.times(e).up::<1>().times(L::all(K)));
+    let t = t.most(L::all(0));
+    let t = t.times(t);
+    let t = t.times(t);
+    (t.times(t), e)
+}
+
+lanes_too! {
+    /// The edge-aware mean of every pixel of a row over the 9 x 9 around it, as how far off it is: sum in 1/256ths of a level, total in 1/32768ths. Rows have four values more at each end.
+    fn alike_ones<L>(rows: &[&[i16]; 9], near: &[[i16; 9]; 9], sum: &mut [i16], total: &mut [i16]) {
+        let n = sum.len();
+        for x in (0..n).step_by(L::N) {
+            let here = L::load(&rows[4][x + 4..n + 4]);
+            let (mut s, mut t) = (L::all(0), L::all(0));
+            for (row, near) in rows.iter().zip(near) {
+                for (i, near) in near.iter().enumerate().filter(|(_, near)| **near != 0) {
+                    let (w, e) = alike(L::load(&row[x + i..n + i]).less(here));
+                    let w = w.times(L::all(*near));
+                    s = s.plus(e.times(w));
+                    t = t.plus(w);
                 }
-                *o = sum / n;
             }
+            s.store(&mut sum[x..n]);
+            t.store(&mut total[x..n]);
         }
-    });
-    (out, sw, sh)
+    }
 }
 
-/// exp(-d^2 / 2 range^2) for a brightness difference of 0..1 in 256 steps.
-fn range_table(range: f32) -> Vec<f32> {
-    (0..256).map(|i| (-((i as f32 / 255.0).powi(2)) / (2.0 * range * range)).exp()).collect()
+/// The small rows above or below a run of pixels, set out under them f times each and starting f early: brightness, then base.
+struct Laid {
+    row: u32,
+    light: Vec<i16>,
+    base: Vec<i16>,
 }
 
-/// `small` (of a picture `f` times the size) scaled back up to w x h, linearly between the centres of its pixels, but each of the four it
-/// takes from counts for less the more its own brightness (`guide`) differs from the brightness here (`full`), so an edge's blur doesn't
-/// spill across it (a joint bilateral upsample). Where all four differ too much, which is a thin line the small picture lost, the pixel
-/// is its own base and nothing changes.
-fn grow(small: &[f32], guide: &[f32], full: &[f32], sw: usize, sh: usize, f: usize, w: usize, h: usize) -> Vec<f32> {
-    let axis = |n: usize, sn: usize| -> Vec<(usize, usize, f32)> {
-        (0..n).map(|i| {
-            let p = ((i as f32 + 0.5) / f as f32 - 0.5).max(0.0);
-            let i0 = (p.floor() as usize).min(sn - 1);
-            (i0, (i0 + 1).min(sn - 1), p - i0 as f32)
-        }).collect()
-    };
-    let (xs, ys) = (axis(w, sw), axis(h, sh));
-    let table = range_table(CLARITY_RANGE);
-    let mut out = vec![0f32; w * h];
-    in_bands(&mut out, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            let y = first + r;
-            let (y0, y1, fy) = ys[y];
-            for (x, o) in row.iter_mut().enumerate() {
-                let (x0, x1, fx) = xs[x];
-                let here = full[y * w + x];
-                let (mut sum, mut total) = (0.0, 0.0);
-                for (sy, wy) in [(y0, 1.0 - fy), (y1, fy)] {
-                    for (sx, wx) in [(x0, 1.0 - fx), (x1, fx)] {
-                        let i = sy * sw + sx;
-                        let weight = wx * wy * table[(((guide[i] - here).abs() * 255.0 + 0.5) as usize).min(255)];
-                        sum += weight * small[i];
-                        total += weight;
-                    }
-                }
-                *o = if total > 1e-4 { sum / total } else { here };
-            }
+/// What one small pixel adds for the pixels next to it: how far its base is from them, and its weight.
+#[inline(always)]
+fn one_around<L: Lanes>(here: L, light: &[i16], base: &[i16], near: L) -> (L, L) {
+    let w = alike(L::load(light).less(here)).0.times(near);
+    (L::load(base).less(here).held(-4095, 4095).up::<3>().times(w), w)
+}
+
+lanes_too! {
+    /// The four small pixels around each pixel say how far off its base is, each counting for less the more its brightness differs: `sum` in 1/256ths of a level over `total`.
+    fn four_around<L>(f: usize, above: [&[i16]; 2], below: [&[i16]; 2], across: &[i16], t: i16, y: &[u8], sum: &mut [i16], total: &mut [i16]) {
+        let n = y.len();
+        let (t, one) = (L::all(t), L::all(32767));
+        for x in (0..n).step_by(L::N) {
+            let here = L::load_bytes(&y[x..]).up::<5>();
+            let right = L::load(&across[x..n]);
+            let (right_low, left_low) = (right.times(t), one.less(right).times(t));
+            let run = |off: usize| x + off..n + off;
+            let a = one_around(here, &above[0][run(0)], &above[1][run(0)], one.less(right).less(left_low));
+            let b = one_around(here, &above[0][run(f)], &above[1][run(f)], right.less(right_low));
+            let c = one_around(here, &below[0][run(0)], &below[1][run(0)], left_low);
+            let d = one_around(here, &below[0][run(f)], &below[1][run(f)], right_low);
+            a.0.plus(b.0).plus(c.0).plus(d.0).store(&mut sum[x..n]);
+            a.1.plus(b.1).plus(c.1).plus(d.1).store(&mut total[x..n]);
         }
-    });
-    out
+    }
 }
 
-pub fn clarity(img: &mut Rgb, p: &Clarity) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || p.amount == 0.0 {
+avx2_too! {
+    /// Pulls a row towards or away from its base. Where all four around a pixel differ too much, a thin line the small picture lost, it is its own.
+    fn off_base(sum: &[i16], total: &[i16], amount: f32, y: &mut [u8]) {
+        let n = y.len();
+        let (sum, total) = (&sum[..n], &total[..n]);
+        for x in 0..n {
+            let off = sum[x] as f32 * (32768.0 / 256.0) / (total[x] as f32 + 3.0);
+            let here = y[x] as f32;
+            let light = (here - 16.0) * (1.0 / 219.0);
+            let tones = 0.3 + 2.8 * light * (1.0 - light);
+            y[x] = byte((here - amount * off * tones).max(here.min(16.0)).min(here.max(235.0)));
+        }
+    }
+}
+
+pub fn clarity(p: &mut Planes, c: &Clarity) {
+    if c.amount == 0.0 {
         return;
     }
-    let changes = clarity_changes(&luma(img), w, h, p);
-    add_luma(img, &changes);
-}
-
-/// What clarity changes the brightness of each pixel by, from the brightness plane (0..1).
-pub fn clarity_changes(y: &[f32], w: usize, h: usize, p: &Clarity) -> Vec<f32> {
+    let (w, h) = (p.w, p.h);
     let f = clarity_step(h);
-    let (small, sw, sh) = shrink(y, w, h, f);
-    // An edge-aware blur on the small picture: the nearer and the more alike a neighbour, the more it counts
-    let spatial: Vec<f32> = (-4i32..=4).flat_map(|j| (-4i32..=4).map(move |i| (-((i * i + j * j) as f32) / 8.0).exp())).collect();
-    let table = range_table(CLARITY_RANGE);
-    let mut base_small = vec![0f32; sw * sh];
-    in_bands(&mut base_small, sw, |first, band| {
-        for (r, row) in band.chunks_exact_mut(sw).enumerate() {
-            let sy = (first + r) as isize;
-            for (sx, o) in row.iter_mut().enumerate() {
-                let sx = sx as isize;
-                let centre = small[sy as usize * sw + sx as usize];
-                let (mut sum, mut total) = (0.0, 0.0);
-                for (n, (j, i)) in (-4isize..=4).flat_map(|j| (-4isize..=4).map(move |i| (j, i))).enumerate() {
-                    let q = small[(sy + j).clamp(0, sh as isize - 1) as usize * sw + (sx + i).clamp(0, sw as isize - 1) as usize];
-                    let weight = spatial[n] * table[(((q - centre).abs() * 255.0 + 0.5) as usize).min(255)];
-                    sum += weight * q;
-                    total += weight;
-                }
-                *o = sum / total;
-            }
-        }
-    });
-    let base = grow(&base_small, &small, y, sw, sh, f, w, h);
-    let mut changes = vec![0f32; w * h];
-    in_bands(&mut changes, w, |first, band| {
-        for (o, i) in band.iter_mut().zip(first * w..) {
-            let tones = 0.3 + 0.7 * 4.0 * y[i] * (1.0 - y[i]);
-            *o = (p.amount * (y[i] - base[i]) * tones).clamp(-1.0, 1.0);
-        }
-    });
-    changes
-}
-
-/// The brightness of a video range Y plane (16..235) as 0..1, the way the RGB it decodes to has it.
-pub fn plane_luma(plane: &[u8], w: usize, h: usize) -> Vec<f32> {
-    let mut out = vec![0f32; w * h];
-    in_bands(&mut out, w, |first, band| {
-        for (o, y) in band.iter_mut().zip(&plane[first * w..]) {
-            *o = (*y as f32 - 16.0) / 219.0;
-        }
-    });
-    out
-}
-
-/// Adds changes of brightness (0..1) to a video range Y plane. The colours are the planes' own and stay as they were, which is what the
-/// same change to all of R, G and B leaves of a pixel.
-pub fn add_plane_luma(plane: &mut [u8], w: usize, changes: &[f32]) {
-    in_bands(plane, w, |first, band| {
-        for (y, d) in band.iter_mut().zip(&changes[first * w..]) {
-            if *d != 0.0 {
-                *y = (*y as f32 + d * 219.0 + 0.5).clamp(16.0, 235.0) as u8;
-            }
-        }
-    });
-}
-
-/// The spacing, in whole pixels, of dehaze's taps.
-pub fn dehaze_step(h: usize) -> usize {
-    ((DEHAZE_TAP_1080 * scale_of(h) + 0.5).floor() as usize).max(1)
-}
-
-/// Each pixel's smallest value within 2 taps either way along one axis, edges repeated.
-fn min_along(v: &[u8], w: usize, h: usize, step: usize, vertical: bool) -> Vec<u8> {
-    let mut out = vec![0u8; w * h];
-    in_bands(&mut out, w, |first, band| {
-        let pad = 2 * step;
-        let mut padded = vec![0u8; w + 2 * pad];
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            let y = first + r;
-            if vertical {
-                let rows: [&[u8]; 5] = std::array::from_fn(|k| {
-                    let yy = (y as isize + (k as isize - 2) * step as isize).clamp(0, h as isize - 1) as usize;
-                    &v[yy * w..][..w]
-                });
-                for (x, o) in row.iter_mut().enumerate() {
-                    *o = rows[0][x].min(rows[1][x]).min(rows[2][x]).min(rows[3][x]).min(rows[4][x]);
-                }
-            } else {
-                let src = &v[y * w..][..w];
-                padded[..pad].fill(src[0]);
-                padded[pad..pad + w].copy_from_slice(src);
-                padded[pad + w..].fill(src[w - 1]);
-                let at: [&[u8]; 5] = std::array::from_fn(|k| &padded[k * step..][..w]);
-                for (x, o) in row.iter_mut().enumerate() {
-                    *o = at[0][x].min(at[1][x]).min(at[2][x]).min(at[3][x]).min(at[4][x]);
-                }
-            }
-        }
-    });
-    out
-}
-
-/// The picture's gamma that dehaze undoes and redoes its maths through: the haze adds light, and light adds up in linear values.
-pub const GAMMA: f32 = 2.2;
-
-pub fn dehaze(img: &mut Rgb, p: &Dehaze) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || p.strength <= 0.0 {
-        return;
-    }
-    // the darkest colour of every pixel, then of its patch (a minimum stays the minimum through the gamma, so this stays in 8 bits)
-    let mut lowest = vec![0u8; w * h];
-    in_bands(&mut lowest, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            for (o, c) in row.iter_mut().zip(img.data[(first + r) * w * 3..][..w * 3].as_chunks::<3>().0) {
-                *o = c[0].min(c[1]).min(c[2]);
-            }
-        }
-    });
-    let step = dehaze_step(h);
-    let dark = min_along(&min_along(&lowest, w, h, step, false), w, h, step, true);
-    let haze = p.strength * DEHAZE_MOST;
-    let air = AIR.powf(GAMMA);
-    // by the darkest value of the patch: how much of the light gets through; by a colour: its linear value; and back by sqrt of a linear value
-    let through: Vec<f32> = (0..256).map(|m| (1.0 - haze * (m as f32 / 255.0 / AIR).powf(GAMMA)).max(DEHAZE_FLOOR)).collect();
-    let linear: Vec<f32> = (0..256).map(|i| (i as f32 / 255.0).powf(GAMMA)).collect();
-    let encode: Vec<u8> = (0..=4096).map(|i| to_u8((i as f32 / 4096.0).powf(2.0 / GAMMA))).collect();
-    in_bands(&mut img.data, w * 3, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w * 3).enumerate() {
-            for (c, d) in row.as_chunks_mut::<3>().0.iter_mut().zip(&dark[(first + r) * w..][..w]) {
-                let t = through[*d as usize];
-                for v in c.iter_mut() {
-                    let j = ((linear[*v as usize] - air) / t + air).clamp(0.0, 1.0);
-                    *v = encode[(j.sqrt() * 4096.0 + 0.5) as usize];
-                }
-            }
-        }
-    });
-}
-
-/// The 12 neighbours denoise looks at around a pixel, with how much their distance counts: the ring at 1 and the four straight out at 2.
-pub fn space_taps() -> [(isize, isize, f32); 12] {
-    let offsets: [(isize, isize); 12] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1), (2, 0), (-2, 0), (0, 2), (0, -2)];
-    offsets.map(|(x, y)| (x, y, (-((x * x + y * y) as f32) / (2.0 * 1.5 * 1.5)).exp()))
-}
-
-/// Runs `work(first_row, rows)` over bands of an output picture on a few threads.
-fn in_bands<T: Send>(out: &mut [T], row_len: usize, work: impl Fn(usize, &mut [T]) + Sync) {
-    let rows = out.len() / row_len.max(1);
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4).min(rows.max(1));
-    if threads <= 1 || rows < 64 {
-        return work(0, out);
-    }
-    let per = rows.div_ceil(threads);
-    std::thread::scope(|s| {
-        for (n, band) in out.chunks_mut(per * row_len).enumerate() {
-            let work = &work;
-            s.spawn(move || work(n * per, band));
-        }
-    });
-}
-
-pub fn denoise_space(img: &mut Rgb, p: &DenoiseSpace) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || p.range <= 0.0 {
-        return;
-    }
-    let taps = space_taps();
-    // exp(-d2 / 2 range^2) by the squared difference of two 8-bit colours in steps of 32
-    let table: Vec<f32> = (0..=(3 * 255 * 255 / 32 + 1)).map(|i| (-(((i * 32 + 16) as f32) / (255.0 * 255.0)) / (2.0 * p.range * p.range)).exp()).collect();
-    // The picture with its edge repeated 2 pixels out, so every tap is a plain offset
-    let stride = (w + 4) * 3;
-    let mut padded = vec![0u8; stride * (h + 4)];
-    for y in 0..h + 4 {
-        let src = &img.data[(y.saturating_sub(2).min(h - 1)) * w * 3..][..w * 3];
-        let row = &mut padded[y * stride..][..stride];
-        row[..6].copy_from_slice(&[src[0], src[1], src[2], src[0], src[1], src[2]]);
-        row[6..6 + w * 3].copy_from_slice(src);
-        let last = &src[(w - 1) * 3..];
-        row[6 + w * 3..].copy_from_slice(&[last[0], last[1], last[2], last[0], last[1], last[2]]);
-    }
-    let offsets: Vec<(isize, f32)> = taps.iter().map(|&(dx, dy, near)| (dy * stride as isize + dx * 3, near)).collect();
-    in_bands(&mut img.data, w * 3, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w * 3).enumerate() {
-            let y = first + r;
-            for x in 0..w {
-                let at = ((y + 2) * stride + (x + 2) * 3) as isize;
-                let c = [padded[at as usize] as i32, padded[at as usize + 1] as i32, padded[at as usize + 2] as i32];
-                let mut sum = [c[0] as f32, c[1] as f32, c[2] as f32];
-                let mut total = 1.0f32;
-                for &(off, near) in &offsets {
-                    let q = &padded[(at + off) as usize..][..3];
-                    let (d0, d1, d2) = (q[0] as i32 - c[0], q[1] as i32 - c[1], q[2] as i32 - c[2]);
-                    let weight = near * table[((d0 * d0 + d1 * d1 + d2 * d2) as usize) >> 5];
-                    sum[0] += weight * q[0] as f32;
-                    sum[1] += weight * q[1] as f32;
-                    sum[2] += weight * q[2] as f32;
-                    total += weight;
-                }
-                let o = &mut row[x * 3..][..3];
-                for k in 0..3 {
-                    o[k] = (sum[k] / total + 0.5) as u8;
-                }
-            }
-        }
-    });
-}
-
-/// What denoising over time remembers of one stream: the last picture it made, as floats so a slow change isn't rounded away.
-#[derive(Default)]
-pub struct Memory {
-    last: Vec<f32>,
-    // Scratch planes of the last picture's size that denoise_time overwrites each frame instead of allocating
-    diff: Vec<f32>,
-    across: Vec<f32>,
-    weights: Vec<f32>,
-    w: usize,
-    h: usize,
-    source: String,
-    time_ns: u64,
-}
-
-impl Memory {
-    /// How long a last picture still goes with the next one (shader::HISTORY_MAX_AGE_NS), the same as on the card.
-    pub const MAX_AGE_NS: u64 = telescope_core::shader::HISTORY_MAX_AGE_NS;
-
-    /// Forgets everything.
-    pub fn reset(&mut self) {
-        *self = Memory::default();
-    }
-
-    /// Whether the last picture goes with one of this size, from this source, at this time.
-    fn goes_with(&self, w: usize, h: usize, source: &str, time_ns: u64) -> bool {
-        !self.last.is_empty() && (self.w, self.h) == (w, h) && self.source == source && time_ns >= self.time_ns && time_ns - self.time_ns < Self::MAX_AGE_NS
-    }
-}
-
-pub fn denoise_time(img: &mut Rgb, memory: &mut Memory, p: &DenoiseTime, source: &str, time_ns: u64) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 {
-        return;
-    }
-    if !memory.goes_with(w, h, source, time_ns) {
-        // Start again from this picture
-        memory.last = img.data.iter().map(|v| *v as f32 / 255.0).collect();
-        (memory.w, memory.h, memory.time_ns) = (w, h, time_ns);
-        memory.source = source.to_string();
-        return;
-    }
-    // How different each pixel is from the last picture, and that averaged over its 3 x 3 so a speck of noise doesn't count as movement
-    let Memory { last, diff, across, weights, .. } = &mut *memory;
-    // Every value of the three is written below, so what they held from the last picture is overwritten
-    for plane in [&mut *diff, &mut *across, &mut *weights] {
-        plane.resize(w * h, 0.0);
-    }
-    in_bands(diff, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            let at = (first + r) * w;
-            for (x, o) in row.iter_mut().enumerate() {
-                let (c, l) = (&img.data[(at + x) * 3..][..3], &last[(at + x) * 3..][..3]);
-                *o = ((c[0] as f32 / 255.0 - l[0]).abs() + (c[1] as f32 / 255.0 - l[1]).abs() + (c[2] as f32 / 255.0 - l[2]).abs()) / 3.0;
-            }
-        }
-    });
-    for y in 0..h {
-        let row = &diff[y * w..][..w];
-        for x in 0..w {
-            across[y * w + x] = row[x.saturating_sub(1)] + row[x] + row[(x + 1).min(w - 1)];
-        }
-    }
-    let (diff, across) = (&*diff, &*across);
-    in_bands(weights, w, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w).enumerate() {
-            let y = first + r;
-            let (y0, y1) = (y.saturating_sub(1) * w, (y + 1).min(h - 1) * w);
-            for (x, o) in row.iter_mut().enumerate() {
-                let mean = (across[y0 + x] + across[y * w + x] + across[y1 + x]) / 9.0;
-                // the mean lets a lone pixel that changed a lot pass for noise, so a pixel that changed far more than noise does counts alone
-                let alone = 1.0 - smoothstep(3.0 * p.tolerance, 6.0 * p.tolerance, diff[y * w + x]);
-                *o = p.keep * (1.0 - smoothstep(p.tolerance, 2.0 * p.tolerance, mean)) * alone;
-            }
-        }
-    });
-    let width = w * 3;
-    for ((row, last), k) in img.data.chunks_exact_mut(width).zip(last.chunks_exact_mut(width)).zip(weights.chunks_exact(w)) {
-        for ((c, l), k) in row.as_chunks_mut::<3>().0.iter_mut().zip(last.as_chunks_mut::<3>().0).zip(k) {
-            for i in 0..3 {
-                let out = c[i] as f32 / 255.0 * (1.0 - k) + l[i] * k;
-                l[i] = out;
-                c[i] = to_u8(out);
-            }
-        }
-    }
-    memory.time_ns = time_ns;
-}
-
-/// How much a colour looks like skin, 0..1: the Cb and Cr that skin of every tone sits inside, with soft edges.
-pub fn skin_tone(r: f32, g: f32, b: f32) -> f32 {
-    let cb = 128.0 + 255.0 * (-0.168736 * r - 0.331264 * g + 0.5 * b);
-    let cr = 128.0 + 255.0 * (0.5 * r - 0.418688 * g - 0.081312 * b);
-    smoothstep(69.0, 77.0, cb) * (1.0 - smoothstep(127.0, 135.0, cb)) * smoothstep(125.0, 133.0, cr) * (1.0 - smoothstep(173.0, 181.0, cr))
-}
-
-pub fn skin_step(h: usize) -> isize {
-    ((SKIN_TAP_1080 * scale_of(h) + 0.5).floor() as isize).max(1)
-}
-
-/// The edge-aware blur skin smoothing blends towards, at a pixel of `src` (RGB, w x h) with taps `step` pixels apart.
-fn skin_blur(src: &[f32], w: usize, h: usize, step: isize, x: isize, y: isize, spatial: &[f32], range: &[f32]) -> [f32; 3] {
-    let at = |x: isize, y: isize| {
-        let i = ((y.clamp(0, h as isize - 1) as usize) * w + x.clamp(0, w as isize - 1) as usize) * 3;
-        [src[i], src[i + 1], src[i + 2]]
+    let (small, sw, sh) = shrink(p.y, w, h, f);
+    let small: Vec<i16> = small.iter().map(|v| (v * LEVEL + 0.5) as i16).collect();
+    // Every other tap in a circle does as well as all 81
+    let near = |i: usize, j: isize| {
+        let i = i as isize - 4;
+        let far = i * i + j * j;
+        if (i + j) % 2 == 0 && far <= 18 { (-far as f32 / 8.0).exp() } else { 0.0 }
     };
-    let c = at(x, y);
-    let reach = 3 * step;
-    let inside = x >= reach && y >= reach && x + reach < w as isize && y + reach < h as isize;
-    let (mut sum, mut total) = ([0f32; 3], 0.0);
-    let mut n = 0;
-    for j in -3isize..=3 {
-        for i in -3isize..=3 {
-            let q = if inside {
-                let k = (((y + j * step) as usize) * w + (x + i * step) as usize) * 3;
-                [src[k], src[k + 1], src[k + 2]]
-            } else {
-                at(x + i * step, y + j * step)
-            };
-            let d = (q[0] - c[0]).powi(2) + (q[1] - c[1]).powi(2) + (q[2] - c[2]).powi(2);
-            let k = spatial[n] * range.get((d * 4096.0) as usize).copied().unwrap_or(0.0);
-            n += 1;
-            for t in 0..3 {
-                sum[t] += k * q[t];
-            }
-            total += k;
-        }
+    let all: f32 = (-4..=4).flat_map(|j| (0..9).map(move |i| near(i, j))).sum();
+    let near: [[i16; 9]; 9] = std::array::from_fn(|j| std::array::from_fn(|i| (near(i, j as isize - 4) / all * 32700.0 + 0.5) as i16));
+    // The small picture with four more at every side
+    let (pw, mut wide) = (sw + 8, Vec::with_capacity((sw + 8) * sh));
+    let mut line = Vec::new();
+    for row in small.chunks_exact(sw) {
+        padded(row, 4, &mut line);
+        wide.extend_from_slice(&line);
     }
-    [sum[0] / total, sum[1] / total, sum[2] / total]
-}
-
-pub fn skin(img: &mut Rgb, mask: &Gray, p: &Skin) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || p.strength <= 0.0 || (mask.w, mask.h) != (w, h) {
-        return;
-    }
-    let step = skin_step(h);
-    let src: Vec<f32> = img.data.iter().map(|v| *v as f32 / 255.0).collect();
-    let spatial: Vec<f32> = (-3i32..=3).flat_map(|j| (-3i32..=3).map(move |i| (-((i * i + j * j) as f32) / (2.0 * 2.0 * 2.0)).exp())).collect();
-    // exp(-d2 / 2 range^2) by the squared colour difference (0..0.25 in 1024 steps; past that it's nothing)
-    let range: Vec<f32> = (0..1024).map(|i| (-(((i as f32 + 0.5) / 4096.0) / (2.0 * SKIN_RANGE * SKIN_RANGE))).exp()).collect();
-    // Taps further apart than a pixel are taps on a picture shrunk by that much: the blur is worked out there, where there are far fewer
-    // pixels, and scaled back up
-    let f = step as usize;
-    let small = (f >= 2).then(|| {
-        let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
-        let mut shrunk = vec![0f32; sw * sh * 3];
-        let mut wanted = vec![false; sw * sh];
-        for sy in 0..sh {
-            for sx in 0..sw {
-                let mut sum = [0f32; 3];
-                let mut n = 0.0;
-                for y in sy * f..((sy + 1) * f).min(h) {
-                    for x in sx * f..((sx + 1) * f).min(w) {
-                        let i = (y * w + x) * 3;
-                        sum.iter_mut().zip(&src[i..i + 3]).for_each(|(s, v)| *s += v);
-                        n += 1.0;
-                        wanted[sy * sw + sx] |= mask.data[y * w + x] >= 5;
-                    }
-                }
-                shrunk[(sy * sw + sx) * 3..][..3].iter_mut().zip(sum).for_each(|(o, s)| *o = s / n);
+    let mut base = vec![0i16; sw * sh];
+    in_rows(&mut base, sw, |first, rows| {
+        let (mut sum, mut total) = (vec![0i16; sw], vec![0i16; sw]);
+        for (n, out) in rows.chunks_exact_mut(sw).enumerate() {
+            let y = first + n;
+            alike_ones(&std::array::from_fn(|j| &wide[(y + j).saturating_sub(4).min(sh - 1) * pw..][..pw]), &near, &mut sum, &mut total);
+            for ((out, centre), (sum, total)) in out.iter_mut().zip(&small[y * sw..]).zip(sum.iter().zip(&total)) {
+                *out = centre + whole(*sum as f32 * (32768.0 * LEVEL / 256.0) / (*total).max(1) as f32) as i16;
             }
         }
-        // a block next to one that is wanted is wanted too, for the scaling back up
-        let near = |sx: usize, sy: usize| (sy.saturating_sub(1)..=(sy + 1).min(sh - 1)).any(|y| (sx.saturating_sub(1)..=(sx + 1).min(sw - 1)).any(|x| wanted[y * sw + x]));
-        let mut blurred = vec![0f32; sw * sh * 3];
-        in_bands(&mut blurred, sw * 3, |first, band| {
-            for (r, row) in band.chunks_exact_mut(sw * 3).enumerate() {
-                let sy = first + r;
-                for (sx, o) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                    if near(sx, sy) {
-                        o.copy_from_slice(&skin_blur(&shrunk, sw, sh, 1, sx as isize, sy as isize, &spatial, &range));
-                    }
-                }
-            }
-        });
-        (blurred, sw, sh)
     });
-    in_bands(&mut img.data, w * 3, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w * 3).enumerate() {
-            let y = (first + r) as isize;
-            for x in 0..w as isize {
-                let m = mask.data[y as usize * w + x as usize] as f32 / 255.0;
-                if m < 0.02 {
-                    continue;
-                }
-                let i = (y as usize * w + x as usize) * 3;
-                let c = [src[i], src[i + 1], src[i + 2]];
-                let weight = p.strength * m * skin_tone(c[0], c[1], c[2]);
-                if weight < 0.004 {
-                    continue;
-                }
-                let smooth = match &small {
-                    Some((blurred, sw, sh)) => {
-                        let axis = |i: isize, sn: usize| {
-                            let p = ((i as f32 + 0.5) / f as f32 - 0.5).max(0.0);
-                            let i0 = (p.floor() as usize).min(sn - 1);
-                            (i0, (i0 + 1).min(sn - 1), p - i0 as f32)
-                        };
-                        let ((x0, x1, fx), (y0, y1, fy)) = (axis(x, *sw), axis(y, *sh));
-                        let mut out = [0f32; 3];
-                        for t in 0..3 {
-                            let top = blurred[(y0 * sw + x0) * 3 + t] * (1.0 - fx) + blurred[(y0 * sw + x1) * 3 + t] * fx;
-                            let bottom = blurred[(y1 * sw + x0) * 3 + t] * (1.0 - fx) + blurred[(y1 * sw + x1) * 3 + t] * fx;
-                            out[t] = top * (1.0 - fy) + bottom * fy;
-                        }
-                        out
-                    }
-                    None => skin_blur(&src, w, h, step, x, y, &spatial, &range),
-                };
-                // Eyes, brows, lips and hair edges differ from their blur by more than a pore does, and keep what they were
-                let keep = smoothstep(0.05, 0.14, (luma_of(c[0], c[1], c[2]) - luma_of(smooth[0], smooth[1], smooth[2])).abs());
-                let by = weight * (1.0 - keep);
-                let o = &mut row[x as usize * 3..][..3];
-                for t in 0..3 {
-                    o[t] = to_u8(c[t] + (smooth[t] - c[t]) * by);
+    let (across, down) = (between(w, f as f32, sw), between(h, f as f32, sh));
+    let towards: Vec<i16> = across.iter().map(|a| (a.2 * 32767.0) as i16).collect();
+    in_rows(p.y, w, |first, rows| {
+        let lay_out = |from: &[i16], row: u32, out: &mut Vec<i16>| {
+            out.clear();
+            let from = &from[row as usize * sw..][..sw];
+            // One block before the first and two after the last, so a pixel's left and right are a block apart everywhere
+            for v in [from[0]].iter().chain(from).chain([from[sw - 1]; 2].iter()) {
+                out.extend(std::iter::repeat_n(*v, f));
+            }
+            out.drain(..f - f / 2);
+        };
+        let (mut sum, mut total) = (vec![0i16; w], vec![0i16; w]);
+        let mut laid = [0, 1].map(|_| Laid { row: u32::MAX, light: Vec::new(), base: Vec::new() });
+        for (n, row) in rows.chunks_exact_mut(w).enumerate() {
+            let (a, b, t) = down[first + n];
+            if laid[1].row == a {
+                laid.swap(0, 1);
+            }
+            for (have, want) in laid.iter_mut().zip([a, b]) {
+                if have.row != want {
+                    have.row = want;
+                    lay_out(&small, want, &mut have.light);
+                    lay_out(&base, want, &mut have.base);
                 }
             }
+            four_around(f, [&laid[0].light, &laid[0].base], [&laid[1].light, &laid[1].base], &towards, (t * 32767.0) as i16, row, &mut sum, &mut total);
+            off_base(&sum, &total, c.amount, row);
         }
     });
 }
@@ -719,14 +533,237 @@ pub fn grain_at(cx: u32, cy: u32, number: u32) -> f32 {
     a + b - 1.0
 }
 
-/// How dark or light a pixel at (px, py) of a w x h picture makes the corners.
-pub fn vignette_at(px: f32, py: f32, w: f32, h: f32, inner: f32, round: f32) -> f32 {
-    let aspect = w / h;
-    let q = [(px / w * 2.0 - 1.0) * (1.0 + (aspect - 1.0) * round), py / h * 2.0 - 1.0];
-    let corner = (2.0 + ((aspect * aspect + 1.0) - 2.0) * round).sqrt();
-    let dist = (q[0] * q[0] + q[1] * q[1]).sqrt() / corner;
-    let t = ((dist - inner) / (1.0 - inner + 1e-4)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+avx2_too! {
+    fn grain_row(seed: u32, out: &mut [i16]) {
+        for (i, o) in out.iter_mut().enumerate() {
+            let h = pcg((i as u32).wrapping_add(seed));
+            // Two uniform numbers added, as grain_at has them
+            *o = ((h >> 17) as i32 + (pcg(h ^ 0x9E3779B9) >> 17) as i32 - 32767) as i16;
+        }
+    }
+}
+
+lanes_too! {
+    /// noise is in 1/32768ths, most how many 1/64ths of a level a full one adds to a mid-tone.
+    fn add_grain<L>(noise: &[i16], most: i16, y: &mut [u8]) {
+        let (most, quarter, half) = (L::all(most), L::all(8192), L::all(32));
+        for (y, noise) in y.chunks_mut(L::N).zip(noise.chunks(L::N)) {
+            let here = L::load_bytes(y).held(16, 235);
+            // 0..1 over the video range in 1/32768ths, then what a tone takes: a quarter at the ends and all of it in the middle
+            let light = here.less(L::all(16)).times_whole(L::all(149));
+            let bump = light.times(L::all(32767).less(light));
+            let tone = quarter.plus(bump).plus(bump).plus(bump);
+            here.up::<6>().plus(most.times(tone).times(L::load(noise))).plus(half).down::<6>().held(16, 235).store_bytes(y);
+        }
+    }
+}
+
+/// Each value `by` times.
+fn repeat(cells: &[i16], by: usize, out: &mut [i16]) {
+    #[inline(always)]
+    fn fixed<const BY: usize>(cells: &[i16], out: &mut [i16]) {
+        let (blocks, rest) = out.as_chunks_mut::<BY>();
+        blocks.iter_mut().zip(cells).for_each(|(block, v)| *block = [*v; BY]);
+        rest.fill(cells[blocks.len().min(cells.len() - 1)]);
+    }
+    match by {
+        1 => out.copy_from_slice(&cells[..out.len()]),
+        2 => fixed::<2>(cells, out),
+        3 => fixed::<3>(cells, out),
+        4 => fixed::<4>(cells, out),
+        _ => out.chunks_mut(by).zip(cells).for_each(|(block, v)| block.fill(*v)),
+    }
+}
+
+fn add_film_grain(p: &mut Planes, f: &Finish, number: u32) {
+    let w = p.w;
+    let cell = (f.grain_size * scale_of(p.h) + 0.5).floor().max(1.0) as usize;
+    let seed = pcg(number);
+    let most = (f.grain * 0.12 * 219.0 * 64.0) as i16;
+    in_rows(p.y, w, |first, rows| {
+        let (mut cells, mut noise, mut have) = (vec![0i16; w.div_ceil(cell)], vec![0i16; w], None);
+        for (n, row) in rows.chunks_exact_mut(w).enumerate() {
+            let cy = (first + n) / cell;
+            if have.replace(cy) != Some(cy) {
+                grain_row(pcg((cy as u32).wrapping_add(seed)), &mut cells);
+                repeat(&cells, cell, &mut noise);
+            }
+            add_grain(&noise, most, row);
+        }
+    });
+}
+
+// ── Colours ───────────────────────────────────────────────────────
+
+/// The spacing, in whole pixels, of dehaze's taps.
+pub fn dehaze_step(h: usize) -> usize {
+    ((DEHAZE_TAP_1080 * scale_of(h) + 0.5).floor() as usize).max(1)
+}
+
+/// The picture's gamma that dehaze undoes and redoes its maths through: the haze adds light, and light adds up in linear values.
+pub const GAMMA: f32 = 2.2;
+
+avx2_too! {
+    fn darkest(r: &[f32], g: &[f32], b: &[f32], out: &mut [u8]) {
+        let n = out.len();
+        let (r, g, b) = (&r[..n], &g[..n], &b[..n]);
+        for i in 0..n {
+            out[i] = byte(r[i].min(g[i]).min(b[i]) * 255.0);
+        }
+    }
+}
+
+avx2_too! {
+    fn least_of(rows: [&[u8]; 5], out: &mut [u8]) {
+        let n = out.len();
+        let [a, b, c, d, e] = rows.map(|r| &r[..n]);
+        for x in 0..n {
+            out[x] = a[x].min(b[x]).min(c[x]).min(d[x]).min(e[x]);
+        }
+    }
+}
+
+avx2_too! {
+    /// Takes the haze out of a row of colours; `through` is one over how much of the light gets through at each.
+    fn clear_row(through: &[f32], air: f32, c: &mut [f32]) {
+        for (c, t) in c.iter_mut().zip(through) {
+            // c to the 2.2 and back as polynomials (the way back of its fourth root), less than half a level off
+            let linear = *c * (-0.004_933 + *c * (0.640_577_9 + *c * (0.586_693 - 0.225_138_2 * *c)));
+            let q = ((linear - air) * t + air).clamp(0.0, 1.0).sqrt().sqrt();
+            *c = (q * (0.033_442_2 + q * (1.241_126_6 + q * (-0.415_400_7 + 0.141_258_1 * q)))).min(1.0);
+        }
+    }
+}
+
+pub fn dehaze(p: &mut Planes, d: &Dehaze) {
+    if d.strength <= 0.0 {
+        return;
+    }
+    let (n, rows) = (p.w.div_ceil(2), p.h.div_ceil(2));
+    // The darkest colour of every block, then of its patch
+    let lowest: Vec<u8> = look_at_blocks(p, 1, |blocks, out| darkest(&blocks.r, &blocks.g, &blocks.b, out));
+    let step = dehaze_step(p.h);
+    let taps: [usize; 5] = std::array::from_fn(|k| (k * step).div_ceil(2));
+    let reach = step;
+    let mut across = vec![0u8; n * rows];
+    in_rows(&mut across, n, |first, part| {
+        let mut line = Vec::new();
+        for (k, out) in part.chunks_exact_mut(n).enumerate() {
+            padded(&lowest[(first + k) * n..][..n], reach, &mut line);
+            least_of(taps.map(|t| &line[t..]), out);
+        }
+    });
+    let haze = d.strength * DEHAZE_MOST;
+    let light: Vec<f32> = (0..256).map(|m| (1.0 - haze * (m as f32 / 255.0 / AIR).powf(GAMMA)).max(DEHAZE_FLOOR).recip()).collect();
+    let air = AIR.powf(GAMMA);
+    each_block_row(p, |j, blocks| {
+        let (mut dark, mut through) = (vec![0u8; n], vec![0f32; n]);
+        least_of(taps.map(|t| &across[(j + t).saturating_sub(reach).min(rows - 1) * n..][..n]), &mut dark);
+        through.iter_mut().zip(&dark).for_each(|(t, d)| *t = light[*d as usize]);
+        for c in [&mut blocks.r, &mut blocks.g, &mut blocks.b] {
+            let (low, high) = c.split_at_mut(n);
+            clear_row(&through, air, low);
+            clear_row(&through, air, high);
+        }
+    });
+}
+
+avx2_too! {
+    /// How dark or light the corners are at every block of row j.
+    fn vignette_row(j: usize, w: f32, h: f32, inner: f32, round: f32, out: &mut [f32]) {
+        let aspect = w / h;
+        let wide = 1.0 + (aspect - 1.0) * round;
+        let corner = 1.0 / (2.0 + (aspect * aspect - 1.0) * round).sqrt();
+        let y = (2 * j + 1) as f32 / h * 2.0 - 1.0;
+        let scale = 1.0 / (1.0 - inner + 1e-4);
+        for (i, o) in out.iter_mut().enumerate() {
+            let x = ((2 * i as i32 + 1) as f32 / w * 2.0 - 1.0) * wide;
+            let t = (((x * x + y * y).sqrt() * corner - inner) * scale).clamp(0.0, 1.0);
+            *o = t * t * (3.0 - 2.0 * t);
+        }
+    }
+}
+
+avx2_too! {
+    /// Lays a row's glow over it like light on light. That moves each colour along a line, so brightness takes the same line but for what the glow's own tint adds,
+    /// which is the same for a whole block. `slope` and `lift` say what becomes of brightness, u and v are the block's colours less 128.
+    fn glow_over(glow: &[f32], amount: f32, light: &[f32], slope: &mut [f32], lift: &mut [f32], u: &mut [f32], v: &mut [f32]) {
+        let n = light.len();
+        let (r, g, b) = (&glow[..n], &glow[n..2 * n], &glow[2 * n..3 * n]);
+        let (slope, lift, u, v) = (&mut slope[..n], &mut lift[..n], &mut u[..n], &mut v[..n]);
+        for i in 0..n {
+            let (gr, gg, gb) = ((r[i] * amount).min(1.0), (g[i] * amount).min(1.0), (b[i] * amount).min(1.0));
+            let all = luma_of(gr, gg, gb);
+            let y = (light[i] - 16.0) * (1.0 / 219.0);
+            let off = (RED_V * v[i], GREEN_U * u[i] + GREEN_V * v[i], BLUE_U * u[i]);
+            let tint = luma_of((gr - all) * off.0, (gg - all) * off.1, (gb - all) * off.2);
+            slope[i] = 1.0 - all;
+            lift[i] = 219.0 * (all - tint);
+            let by = ((1.0 - y - off.0) * gr, (1.0 - y - off.1) * gg, (1.0 - y - off.2) * gb);
+            u[i] += -37.797 * by.0 - 74.203 * by.1 + 112.0 * by.2;
+            v[i] += 112.0 * by.0 - 93.786 * by.1 - 18.214 * by.2;
+        }
+    }
+}
+
+avx2_too! {
+    /// Darkens a row by its vignette, or lightens it, which goes the same way for brightness and colours.
+    fn shade(by: &[f32], amount: f32, slope: &mut [f32], lift: &mut [f32], u: &mut [f32], v: &mut [f32]) {
+        let n = by.len();
+        let (slope, lift, u, v) = (&mut slope[..n], &mut lift[..n], &mut u[..n], &mut v[..n]);
+        let (part, white) = if amount > 0.0 { (amount, 0.0) } else { (-amount * 0.6, 219.0) };
+        for i in 0..n {
+            let k = 1.0 - part * by[i];
+            slope[i] *= k;
+            lift[i] = lift[i] * k + (1.0 - k) * white;
+            u[i] *= k;
+            v[i] *= k;
+        }
+    }
+}
+
+avx2_too! {
+    fn from_middle(c: &[u8], out: &mut [f32]) {
+        out.iter_mut().zip(c).for_each(|(o, c)| *o = *c as f32 - 128.0);
+    }
+}
+
+avx2_too! {
+    fn to_middle(from: &[f32], c: &mut [u8]) {
+        c.iter_mut().zip(from).for_each(|(c, f)| *c = byte(*f + 128.0));
+    }
+}
+
+avx2_too! {
+    /// From lines over 0..219 to lines over the levels as they are, black being 16.
+    fn on_levels(slope: &[f32], lift: &mut [f32]) {
+        lift.iter_mut().zip(slope).for_each(|(l, k)| *l += 16.0 * (1.0 - k));
+    }
+}
+
+avx2_too! {
+    fn add_row(from: &[f32], to: &mut [f32]) {
+        to.iter_mut().zip(from).for_each(|(t, f)| *t += f);
+    }
+}
+
+avx2_too! {
+    /// The bright part of each block, half from its darkest and half from its brightest pixel, as three runs of n.
+    fn bright_part(n: usize, r: &[f32], g: &[f32], b: &[f32], luma: &[f32], out: &mut [f32]) {
+        let (r, g, b, luma, out) = (&r[..2 * n], &g[..2 * n], &b[..2 * n], &luma[..2 * n], &mut out[..3 * n]);
+        for (c, from) in [r, g, b].into_iter().enumerate() {
+            let out = &mut out[c * n..][..n];
+            for i in 0..n {
+                out[i] = 0.5 * (from[i] * smoothstep(GLOW_FROM, 1.0, luma[i]) + from[n + i] * smoothstep(GLOW_FROM, 1.0, luma[n + i]));
+            }
+        }
+    }
+}
+
+avx2_too! {
+    fn brightest(y: &[u8]) -> u8 {
+        y.iter().fold(0, |a, b| a.max(*b))
+    }
 }
 
 /// The spacing, in whole pixels, of glow's taps.
@@ -734,90 +771,522 @@ pub fn glow_step(radius: f32, h: usize) -> usize {
     ((radius * scale_of(h) / 4.0 + 0.5).floor() as usize).max(1)
 }
 
-pub fn finish(img: &mut Rgb, p: &Finish, number: u32) {
-    let (w, h) = (img.w, img.h);
-    if w == 0 || h == 0 || (p.vignette == 0.0 && p.glow <= 0.0 && p.grain <= 0.0) {
-        return;
-    }
-    // The glow: what's bright, blurred wide, at a fraction of the size
-    let f = glow_step(p.glow_radius, h);
-    let glow = (p.glow > 0.0).then(|| {
-        let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
+/// The glow at a fraction of the size, as three planes one below the other in each row.
+struct Glow {
+    rows: Vec<f32>,
+    n: usize,
+    down: Vec<(u32, u32, f32)>,
+}
+
+impl Glow {
+    fn of(p: &Planes, radius: f32) -> Glow {
+        let (n, rows) = (p.w.div_ceil(2), p.h.div_ceil(2));
+        // In blocks, and at least two of them: a finer one would only be blurred away again
+        let gap = glow_step(radius, p.h) as f32;
+        let f = (gap / 2.0).round().max(2.0) as usize;
+        let (sw, sh) = (n.div_ceil(f), rows.div_ceil(f));
         let mut small = vec![0f32; sw * sh * 3];
-        in_bands(&mut small, sw * 3, |first, band| {
-            for (r, row) in band.chunks_exact_mut(sw * 3).enumerate() {
-                let sy = first + r;
-                for (sx, o) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                    let mut sum = [0f32; 3];
-                    let mut n = 0.0;
-                    for y in sy * f..((sy + 1) * f).min(h) {
-                        for x in sx * f..((sx + 1) * f).min(w) {
-                            let c = &img.data[(y * w + x) * 3..][..3];
-                            let c = [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0];
-                            let bright = smoothstep(GLOW_FROM, 1.0, luma_of(c[0], c[1], c[2]));
-                            for t in 0..3 {
-                                sum[t] += c[t] * bright;
-                            }
-                            n += 1.0;
-                        }
+        let whole = p;
+        in_rows(&mut small, sw * 3, |first, part| {
+            let (mut blocks, mut bright, mut sums) = (Blocks::new(n), vec![0f32; 3 * n], vec![0f32; 3 * n]);
+            let mut edge = [vec![0u8; 2 * n], vec![0u8; 2 * n]];
+            for (k, out) in part.chunks_exact_mut(sw * 3).enumerate() {
+                let from = (first + k) * f;
+                let lines = f.min(rows - from);
+                sums.fill(0.0);
+                for j in from..from + lines {
+                    let ys = [2 * j, (2 * j + 1).min(whole.h - 1)].map(|y| &whole.y[y * whole.w..][..whole.w]);
+                    // Colours can add a little to the brightness of a pixel that is out of range
+                    if brightest(ys[0]).max(brightest(ys[1])) < (16.0 + 219.0 * (GLOW_FROM - 0.05)) as u8 {
+                        continue;
                     }
-                    for t in 0..3 {
-                        o[t] = sum[t] / n;
+                    for (e, y) in edge.iter_mut().zip(ys) {
+                        e[..whole.w].copy_from_slice(y);
+                        e[2 * n - 1] = y[whole.w - 1];
+                    }
+                    blocks.load(&edge[0], &edge[1], &whole.u[j * n..][..n], &whole.v[j * n..][..n]);
+                    bright_part(n, &blocks.r, &blocks.g, &blocks.b, &blocks.luma, &mut bright);
+                    add_row(&bright, &mut sums);
+                }
+                for c in 0..3 {
+                    for (x, block) in sums[c * n..][..n].chunks(f).enumerate() {
+                        out[x * 3 + c] = block.iter().sum::<f32>() / (block.len() * lines) as f32;
                     }
                 }
             }
         });
-        let blurred = blur_quick(&small, sw, sh, 3, 2.0);
-        (blurred, sw, sh)
-    });
-    let cell = (p.grain_size * scale_of(h) + 0.5).floor().max(1.0);
-    let (wf, hf) = (w as f32, h as f32);
-    let fs = f as f32;
-    let at = |small: &[f32], sw: usize, sh: usize, x: usize, y: usize| -> [f32; 3] {
-        let axis = |i: usize, sn: usize| {
-            let p = ((i as f32 + 0.5) / fs - 0.5).max(0.0);
-            let i0 = (p.floor() as usize).min(sn - 1);
-            (i0, (i0 + 1).min(sn - 1), p - i0 as f32)
-        };
-        let ((x0, x1, fx), (y0, y1, fy)) = (axis(x, sw), axis(y, sh));
-        let mut out = [0f32; 3];
-        for t in 0..3 {
-            let top = small[(y0 * sw + x0) * 3 + t] * (1.0 - fx) + small[(y0 * sw + x1) * 3 + t] * fx;
-            let bottom = small[(y1 * sw + x0) * 3 + t] * (1.0 - fx) + small[(y1 * sw + x1) * 3 + t] * fx;
-            out[t] = top * (1.0 - fy) + bottom * fy;
+        let small = blur_quick(&small, sw, sh, 3, (2.0 * gap / (2 * f) as f32) as f64);
+        let across = between(n, f as f32, sw);
+        let mut wide = vec![0f32; n * 3 * sh];
+        in_rows(&mut wide, n * 3, |first, part| {
+            let mut line = vec![0f32; n * 3];
+            for (k, out) in part.chunks_exact_mut(n * 3).enumerate() {
+                stretch(&small[(first + k) * sw * 3..][..sw * 3], 3, &across, &mut line);
+                for (i, px) in line.as_chunks::<3>().0.iter().enumerate() {
+                    (out[i], out[n + i], out[2 * n + i]) = (px[0], px[1], px[2]);
+                }
+            }
+        });
+        Glow { rows: wide, n, down: between(rows, f as f32, sh) }
+    }
+
+    fn row(&self, j: usize, out: &mut [f32]) {
+        let (a, b, t) = self.down[j];
+        let len = self.n * 3;
+        blend_rows(&self.rows[a as usize * len..][..len], &self.rows[b as usize * len..][..len], t, out);
+    }
+}
+
+pub fn finish(p: &mut Planes, f: &Finish, number: u32) {
+    let (w, h, n) = (p.w as f32, p.h as f32, p.w.div_ceil(2));
+    let glow = (f.glow > 0.0).then(|| Glow::of(p, f.glow_radius));
+    if glow.is_some() || f.vignette != 0.0 {
+        let rows = p.w;
+        in_block_rows(p, |first, y, us, vs| {
+            let row = || vec![0f32; n];
+            let (mut by, mut light, mut slope, mut lift, mut u, mut v) = (vec![0f32; 3 * n], row(), row(), row(), row(), row());
+            let mut lines = Lines::new(n);
+            for (k, ((y, cu), cv)) in y.chunks_mut(2 * rows).zip(us.chunks_mut(n)).zip(vs.chunks_mut(n)).enumerate() {
+                let j = first + k;
+                let (y0, y1) = y.split_at_mut(rows);
+                from_middle(cu, &mut u);
+                from_middle(cv, &mut v);
+                slope.fill(1.0);
+                lift.fill(0.0);
+                if let Some(glow) = &glow {
+                    means(y0, if y1.is_empty() { y0 } else { y1 }, &mut light);
+                    glow.row(j, &mut by);
+                    glow_over(&by, f.glow, &light, &mut slope, &mut lift, &mut u, &mut v);
+                }
+                if f.vignette != 0.0 {
+                    vignette_row(j, w, h, f.vignette_inner, f.vignette_round, &mut by[..n]);
+                    shade(&by[..n], f.vignette, &mut slope, &mut lift, &mut u, &mut v);
+                }
+                on_levels(&slope, &mut lift);
+                lines.set(&slope, &lift);
+                lines.apply(y0);
+                lines.apply(y1);
+                to_middle(&u, cu);
+                to_middle(&v, cv);
+            }
+        });
+    }
+    if f.grain > 0.0 {
+        add_film_grain(p, f, number);
+    }
+}
+
+/// How much a colour looks like skin, 0..1: the Cb and Cr that skin of every tone sits inside, with soft edges.
+#[inline(always)]
+pub fn skin_tone(r: f32, g: f32, b: f32) -> f32 {
+    let cb = 128.0 + 255.0 * (-0.168736 * r - 0.331264 * g + 0.5 * b);
+    let cr = 128.0 + 255.0 * (0.5 * r - 0.418688 * g - 0.081312 * b);
+    smoothstep(69.0, 77.0, cb) * (1.0 - smoothstep(127.0, 135.0, cb)) * smoothstep(125.0, 133.0, cr) * (1.0 - smoothstep(173.0, 181.0, cr))
+}
+
+pub fn skin_step(h: usize) -> isize {
+    ((SKIN_TAP_1080 * scale_of(h) + 0.5).floor() as isize).max(1)
+}
+
+/// What 1.0 is in skin's 16-bit colours.
+const COLOUR: f32 = 16384.0;
+
+lanes_too! {
+    /// The edge-aware mean of every colour of a run over the taps, as how far off it is: `sum` in 1/65536ths as three runs of n, total in 1/32768ths. A tap is a row of three planes, how far along each and how much it counts.
+    fn alike_colours<L>(centre: [&[i16]; 3], rows: &[[&[i16]; 3]], taps: &[(usize, usize, i16)], sum: &mut [i16], total: &mut [i16]) {
+        const K: i16 = (4096.0 / (16.0 * SKIN_RANGE * SKIN_RANGE)) as i16;
+        let n = total.len();
+        let (sr, rest) = sum.split_at_mut(n);
+        let (sg, sb) = rest.split_at_mut(n);
+        for x in (0..n).step_by(L::N) {
+            let (r, g, b) = (L::load(&centre[0][x..n]), L::load(&centre[1][x..n]), L::load(&centre[2][x..n]));
+            let (mut tr, mut tg, mut tb, mut t) = (L::all(0), L::all(0), L::all(0), L::all(0));
+            for &(row, along, near) in taps {
+                let run = x + along..n + along;
+                let dr = L::load(&rows[row][0][run.clone()]).less(r).held(-5900, 5900).up::<2>();
+                let dg = L::load(&rows[row][1][run.clone()]).less(g).held(-5900, 5900).up::<2>();
+                let db = L::load(&rows[row][2][run]).less(b).held(-5900, 5900).up::<2>();
+                // (1 - x / 8) to the 8th for e^-x
+                let far = dr.times(dr).plus(dg.times(dg)).plus(db.times(db)).least(L::all(16383)).up::<1>();
+                let w = L::all(32767).less(far.times(L::all(K)));
+                let w = w.times(w);
+                let w = w.times(w);
+                let w = w.times(w).times(L::all(near));
+                (tr, tg, tb, t) = (tr.plus(dr.times(w)), tg.plus(dg.times(w)), tb.plus(db.times(w)), t.plus(w));
+            }
+            tr.store(&mut sr[x..n]);
+            tg.store(&mut sg[x..n]);
+            tb.store(&mut sb[x..n]);
+            t.store(&mut total[x..n]);
         }
-        out
-    };
-    in_bands(&mut img.data, w * 3, |first, band| {
-        for (r, row) in band.chunks_exact_mut(w * 3).enumerate() {
-            let y = first + r;
-            for x in 0..w {
-                let o = &mut row[x * 3..][..3];
-                let mut c = [o[0] as f32 / 255.0, o[1] as f32 / 255.0, o[2] as f32 / 255.0];
-                if let Some((small, sw, sh)) = &glow {
-                    let g = at(small, *sw, *sh, x, y);
-                    for t in 0..3 {
-                        c[t] = 1.0 - (1.0 - c[t]) * (1.0 - (g[t] * p.glow).min(1.0));
-                    }
-                }
-                if p.vignette != 0.0 {
-                    let v = vignette_at(x as f32 + 0.5, y as f32 + 0.5, wf, hf, p.vignette_inner, p.vignette_round);
-                    for ch in &mut c {
-                        *ch = if p.vignette > 0.0 { *ch * (1.0 - p.vignette * v) } else { *ch + (1.0 - *ch) * (-p.vignette * v * 0.6) };
-                    }
-                }
-                if p.grain > 0.0 {
-                    let (cx, cy) = (((x as f32 + 0.5) / cell) as u32, ((y as f32 + 0.5) / cell) as u32);
-                    let tones = 0.25 + 0.75 * 4.0 * luma_of(c[0], c[1], c[2]).clamp(0.0, 1.0) * (1.0 - luma_of(c[0], c[1], c[2]).clamp(0.0, 1.0));
-                    let n = grain_at(cx, cy, number) * p.grain * 0.12 * tones;
-                    for ch in &mut c {
-                        *ch += n;
-                    }
-                }
-                for t in 0..3 {
-                    o[t] = to_u8(c[t]);
+    }
+}
+
+avx2_too! {
+    /// The colours of a row of blocks as three runs of n, from their mean brightness and their colour samples.
+    fn colours_of(light: &[f32], u: &[u8], v: &[u8], out: &mut [i16]) {
+        let n = light.len();
+        let (r, rest) = out.split_at_mut(n);
+        let (g, b) = rest.split_at_mut(n);
+        let (u, v, b) = (&u[..n], &v[..n], &mut b[..n]);
+        for i in 0..n {
+            let (y, du, dv) = ((light[i] - 16.0) * (1.0 / 219.0), u[i] as f32 - 128.0, v[i] as f32 - 128.0);
+            r[i] = whole((y + RED_V * dv) * COLOUR) as i16;
+            g[i] = whole((y + GREEN_U * du + GREEN_V * dv) * COLOUR) as i16;
+            b[i] = whole((y + BLUE_U * du) * COLOUR) as i16;
+        }
+    }
+}
+
+avx2_too! {
+    /// Moves a run of colours towards their blur as far as they are skin and the mask is there, but for what differs more than a pore does.
+    fn smooth_row(centre: [&[i16]; 3], sum: [&[i16]; 3], total: &[i16], mask: &[u8], strength: f32, r: &mut [f32], g: &mut [f32], b: &mut [f32]) {
+        let n = r.len();
+        let ([cr, cg, cb], [sr, sg, sb]) = (centre.map(|c| &c[..n]), sum.map(|c| &c[..n]));
+        let (total, mask, g, b) = (&total[..n], &mask[..n], &mut g[..n], &mut b[..n]);
+        for i in 0..n {
+            let over = 0.5 / total[i] as f32;
+            let mean = |c: i16, s: i16| c as f32 * (1.0 / COLOUR) + s as f32 * over;
+            let to = (mean(cr[i], sr[i]), mean(cg[i], sg[i]), mean(cb[i], sb[i]));
+            let m = mask[i] as f32 * (1.0 / 255.0);
+            let m = if m < 0.02 { 0.0 } else { m };
+            let keep = smoothstep(0.05, 0.14, (luma_of(r[i], g[i], b[i]) - luma_of(to.0, to.1, to.2)).abs());
+            let by = strength * m * skin_tone(r[i], g[i], b[i]) * (1.0 - keep);
+            r[i] += (to.0 - r[i]) * by;
+            g[i] += (to.1 - g[i]) * by;
+            b[i] += (to.2 - b[i]) * by;
+        }
+    }
+}
+
+/// `mask` is the person mask at the size of the colour planes.
+pub fn skin(p: &mut Planes, mask: &Gray, s: &Skin) {
+    let (n, rows) = (p.w.div_ceil(2), p.h.div_ceil(2));
+    if s.strength <= 0.0 || (mask.w, mask.h) != (n, rows) {
+        return;
+    }
+    // Only the box around the people is looked at, with room for the blur at its sides
+    let wanted = |line: &[u8]| line.iter().any(|m| *m >= 5);
+    let (Some(top), Some(bottom)) = (mask.data.chunks_exact(n).position(wanted), mask.data.chunks_exact(n).rposition(wanted)) else { return };
+    let (mut left, mut right) = (n, 0);
+    for line in mask.data[top * n..(bottom + 1) * n].chunks_exact(n) {
+        if let Some(x) = line.iter().position(|m| *m >= 5) {
+            (left, right) = (left.min(x), right.max(line.iter().rposition(|m| *m >= 5).unwrap_or(x)));
+        }
+    }
+    let step = skin_step(p.h) as f32;
+    let (reach, apart) = (((step * 1.5).ceil() as usize).clamp(2, 3), ((step / 2.0).round() as usize).max(1));
+    let pad = reach * apart;
+    let wide = right + 1 - left;
+    // The box's blocks as three planes a row, the edges repeated
+    let from = &*p;
+    let tall = bottom + 1 - top + 2 * pad;
+    let width = wide + 2 * pad;
+    let mut colours = vec![0i16; tall * width * 3];
+    in_rows(&mut colours, width * 3, |first, part| {
+        let (mut light, mut line) = (vec![0f32; n], vec![0i16; 3 * n]);
+        for (k, out) in part.chunks_exact_mut(width * 3).enumerate() {
+            let j = (top + first + k).saturating_sub(pad).min(rows - 1);
+            means(&from.y[2 * j * from.w..][..from.w], &from.y[(2 * j + 1).min(from.h - 1) * from.w..][..from.w], &mut light);
+            colours_of(&light, &from.u[j * n..][..n], &from.v[j * n..][..n], &mut line);
+            for (out, line) in out.chunks_exact_mut(width).zip(line.chunks_exact(n)) {
+                for (i, out) in (left..).zip(out) {
+                    *out = line[i.saturating_sub(pad).min(n - 1)];
                 }
             }
         }
     });
+    let sigma = step / apart as f32;
+    let near = |i: usize, j: usize| (-((i as f32 - reach as f32).powi(2) + (j as f32 - reach as f32).powi(2)) / (2.0 * sigma * sigma)).exp();
+    // Every second one, as a chequer board: the same spread for half the work
+    let spots = || (0..=2 * reach).flat_map(|j| (0..=2 * reach).map(move |i| (i, j))).filter(|(i, j)| (i + j) % 2 == 0);
+    let all: f32 = spots().map(|(i, j)| near(i, j)).sum();
+    let taps: Vec<_> = spots().map(|(i, j)| (j, i * apart, (near(i, j) / all * 32700.0 + 0.5) as i16)).collect();
+    each_block_row(p, |j, blocks| {
+        if j < top || j > bottom || !wanted(&mask.data[j * n..][..n]) {
+            return;
+        }
+        let row = |j: usize, i: usize| {
+            let row = &colours[j * width * 3..][..width * 3];
+            [&row[i..], &row[width + i..], &row[2 * width + i..]]
+        };
+        let centre = row(j - top + pad, pad);
+        let (mut sum, mut total) = (vec![0i16; 3 * wide], vec![0i16; wide]);
+        let around: Vec<_> = (0..=2 * reach).map(|dy| row(j - top + dy * apart, 0)).collect();
+        alike_colours(centre.map(|c| &c[..wide]), &around, &taps, &mut sum, &mut total);
+        let sums = [&sum[..wide], &sum[wide..2 * wide], &sum[2 * wide..]];
+        for half in [0, n] {
+            let run = half + left..half + left + wide;
+            smooth_row(centre, sums, &total, &mask.data[j * n + left..], s.strength, &mut blocks.r[run.clone()], &mut blocks.g[run.clone()], &mut blocks.b[run]);
+        }
+    });
+}
+
+// ── Noise ─────────────────────────────────────────────────────────
+
+/// The 12 neighbours denoise looks at around a pixel, with how much their distance counts: the ring at 1 and the four straight out at 2.
+pub fn space_taps() -> [(isize, isize, f32); 12] {
+    let offsets: [(isize, isize); 12] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1), (2, 0), (-2, 0), (0, 2), (0, -2)];
+    offsets.map(|(x, y)| (x, y, (-((x * x + y * y) as f32) / (2.0 * 1.5 * 1.5)).exp()))
+}
+
+/// Two neighbours a pixel is compared with, as a row and how far along it, and how much each step of difference counts.
+type Two = ([(usize, usize); 2], [u8; 16]);
+
+lanes_too! {
+    /// The edge-aware mean of every pixel of a row, as how far off it is: sum in levels over total, 127 of which is one neighbour in full.
+    fn near_ones<L>(centre: &[u8], rows: &[&[u8]], taps: &[Two], by: i32, sum: &mut [i16], total: &mut [i16]) {
+        let n = centre.len();
+        for x in (0..n).step_by(2 * L::N) {
+            let here = L::bytes(&centre[x..n]);
+            let (mut s, mut t) = ([L::all(0); 2], [L::all(0); 2]);
+            for (two, table) in taps {
+                let (a, b) = (L::bytes(&rows[two[0].0][x + two[0].1..n + two[0].1]), L::bytes(&rows[two[1].0][x + two[1].1..n + two[1].1]));
+                L::add_two(here, [(L::look_up(a, here, by, table), a), (L::look_up(b, here, by, table), b)], &mut s, &mut t);
+            }
+            let ([s, s2], [t, t2]) = (L::in_order(s), L::in_order(t));
+            let half = (x + L::N).min(n);
+            s.store(&mut sum[x..n]);
+            s2.store(&mut sum[half..n]);
+            t.store(&mut total[x..n]);
+            t2.store(&mut total[half..n]);
+        }
+    }
+}
+
+avx2_too! {
+    fn settle(sum: &[i16], total: &[i16], out: &mut [u8]) {
+        let n = out.len();
+        let (sum, total) = (&sum[..n], &total[..n]);
+        for x in 0..n {
+            out[x] = byte(out[x] as f32 + sum[x] as f32 / (total[x] as f32 + NEAR_ONE));
+        }
+    }
+}
+
+/// What a full weight is.
+const NEAR_ONE: f32 = 127.0;
+
+fn denoise_plane(plane: &mut [u8], w: usize, h: usize, range: f32, taps: &[(isize, isize, f32)]) {
+    let source = Copied::of(plane);
+    // What a difference counts comes from sixteen steps of 1, 2, 4 ... levels each, taken in their middle; the last is for all that is further, which counts for nothing
+    let by = (0..4).find(|by| range * 3.3 <= (15 << by) as f32).unwrap_or(4);
+    let step = (1 << by) as f32;
+    let table = |near: f32| -> [u8; 16] {
+        std::array::from_fn(|i| {
+            let d = i as f32 * step + (step - 1.0) * 0.5;
+            if i == 15 { 0 } else { (NEAR_ONE * near * (-d * d / (2.0 * range * range)).exp() + 0.5) as u8 }
+        })
+    };
+    // Neighbours across from each other are as far away
+    let taps: Vec<Two> = taps.iter().map(|&(dx, dy, near)| ([1, -1].map(|s| ((2 + s * dy) as usize, (2 + s * dx) as usize)), table(near))).collect();
+    in_rows(plane, w, |first, rows| {
+        let (mut sum, mut total) = (vec![0i16; w], vec![0i16; w]);
+        // The five rows around, with two more pixels at each end
+        let line = |y: isize, out: &mut Vec<u8>| padded(&source.0[y.clamp(0, h as isize - 1) as usize * w..][..w], 2, out);
+        let mut lines: [Vec<u8>; 5] = Default::default();
+        lines.iter_mut().enumerate().for_each(|(i, l)| line(first as isize + i as isize - 2, l));
+        for (n, row) in rows.chunks_exact_mut(w).enumerate() {
+            if n > 0 {
+                lines.rotate_left(1);
+                line((first + n) as isize + 2, &mut lines[4]);
+            }
+            near_ones(row, &std::array::from_fn::<_, 5, _>(|i| &lines[i][..]), &taps, by, &mut sum, &mut total);
+            settle(&sum, &total, row);
+        }
+    });
+}
+
+pub fn denoise_space(p: &mut Planes, d: &DenoiseSpace) {
+    if d.range <= 0.0 {
+        return;
+    }
+    let (w, h, cw, ch) = (p.w, p.h, p.w.div_ceil(2), p.h.div_ceil(2));
+    let half = |taps: &[(isize, isize, f32)]| taps.iter().copied().filter(|t| (t.1, t.0) > (0, 0)).collect::<Vec<_>>();
+    // The same change of brightness is in all three colours, so it counts three times
+    denoise_plane(p.y, w, h, d.range * 219.0 / 3f32.sqrt(), &half(&space_taps()));
+    // A colour sample is two pixels wide, so its neighbours are the taps two pixels out and further
+    let ring: Vec<_> = (-1isize..=1).flat_map(|y| (-1isize..=1).map(move |x| (x, y, (-((x * x + y * y) as f32 * 4.0) / 4.5).exp()))).collect();
+    let ring = half(&ring);
+    for plane in [&mut *p.u, &mut *p.v] {
+        denoise_plane(plane, cw, ch, d.range * 224.0 / 1.7, &ring);
+    }
+}
+
+/// What denoising over time remembers of one stream: the last picture it made, in 1/128ths of a level so a slow change isn't rounded away.
+#[derive(Default)]
+pub struct Memory {
+    y: Vec<i16>,
+    u: Vec<i16>,
+    v: Vec<i16>,
+    w: usize,
+    h: usize,
+    source: String,
+    time_ns: u64,
+}
+
+impl Memory {
+    /// How long a last picture still goes with the next one (shader::HISTORY_MAX_AGE_NS), the same as on the card.
+    pub const MAX_AGE_NS: u64 = telescope_core::shader::HISTORY_MAX_AGE_NS;
+
+    /// Forgets everything.
+    pub fn reset(&mut self) {
+        *self = Memory::default();
+    }
+
+    /// Whether the last picture goes with one of this size, from this source, at this time.
+    fn goes_with(&self, w: usize, h: usize, source: &str, time_ns: u64) -> bool {
+        !self.y.is_empty() && (self.w, self.h) == (w, h) && self.source == source && time_ns >= self.time_ns && time_ns - self.time_ns < Self::MAX_AGE_NS
+    }
+}
+
+lanes_too! {
+    /// How far a row is from the last one, in 1/16ths of a level: `extra` is what its colours add.
+    fn change_row<L>(now: &[u8], last: &[i16], extra: &[i16], out: &mut [i16]) {
+        for (((now, last), extra), out) in now.chunks(L::N).zip(last.chunks(L::N)).zip(extra.chunks(L::N)).zip(out.chunks_mut(L::N)) {
+            L::load_bytes(now).up::<7>().less(L::load(last)).size().down::<3>().plus(L::load(extra)).store(out);
+        }
+    }
+}
+
+lanes_too! {
+    /// What a row's colour samples changed by, a third of the change in red, green and blue together, in 1/16ths of a brightness level.
+    fn colour_change<L>(u: &[u8], v: &[u8], last_u: &[i16], last_v: &[i16], out: &mut [i16]) {
+        const SHARE: f32 = 219.0 / 3.0 * 32768.0;
+        let [red_v, green_u, green_v, blue_u] = [RED_V, GREEN_U, GREEN_V, BLUE_U].map(|c| L::all((c * SHARE) as i16));
+        for (x, out) in out.chunks_mut(L::N).enumerate() {
+            let x = x * L::N;
+            let du = L::load_bytes(&u[x..]).up::<7>().less(L::load(&last_u[x..]));
+            let dv = L::load_bytes(&v[x..]).up::<7>().less(L::load(&last_v[x..]));
+            du.times(green_u).plus(dv.times(green_v)).size().plus(dv.times(red_v).size()).plus(du.times(blue_u).size()).down::<3>().store(out);
+        }
+    }
+}
+
+lanes_too! {
+    /// How much of the last picture each pixel keeps, in 1/32768ths. The rows have one value more at each end.
+    fn keep_row<L>(above: &[i16], here: &[i16], below: &[i16], p: &DenoiseTime, out: &mut [i16]) {
+        let from = ((p.tolerance * 219.0 * 16.0 + 0.5) as i16).clamp(1, 2000);
+        let (gate, alone) = (Past::<L>::new(from), Past::<L>::new(3 * from));
+        let (one, ninth, most) = (L::all(32767), L::all(3641), L::all((p.keep * 32767.0) as i16));
+        let n = out.len();
+        for x in (0..n).step_by(L::N) {
+            // The sum of nine holds at the limit, which is far past any tolerance
+            let mean = sum_of_three::<L>(&above[x..n + 2]).plus(sum_of_three(&here[x..n + 2])).plus(sum_of_three(&below[x..n + 2])).times(ninth);
+            // The mean lets a lone pixel that changed a lot pass for noise, so one that changed far more than noise does counts alone
+            let single = one.less(alone.at(L::load(&here[x + 1..n + 1])));
+            one.less(gate.at(mean)).times(single).times(most).store(&mut out[x..n]);
+        }
+    }
+}
+
+lanes_too! {
+    fn mix_row<L>(keep: &[i16], now: &mut [u8], last: &mut [i16]) {
+        for ((now, last), keep) in now.chunks_mut(L::N).zip(last.chunks_mut(L::N)).zip(keep.chunks(L::N)) {
+            let here = L::load_bytes(now).up::<7>();
+            let to = here.plus(L::load(last).less(here).times(L::load(keep)));
+            to.store(last);
+            to.plus(L::all(64)).down::<7>().store_bytes(now);
+        }
+    }
+}
+
+avx2_too! {
+    /// The mean of each two pixels of two rows.
+    fn halve(a: &[i16], b: &[i16], out: &mut [i16]) {
+        let n = out.len();
+        let (a, b) = (&a.as_chunks::<2>().0[..n], &b.as_chunks::<2>().0[..n]);
+        for x in 0..n {
+            out[x] = (a[x][0] >> 2) + (a[x][1] >> 2) + (b[x][0] >> 2) + (b[x][1] >> 2);
+        }
+    }
+}
+
+avx2_too! {
+    fn doubled(from: &[i16], out: &mut [i16]) {
+        out.as_chunks_mut::<2>().0.iter_mut().zip(from).for_each(|(o, v)| *o = [*v; 2]);
+    }
+}
+
+/// How far each pixel is from the last picture, worked out a row at a time ahead of the rows that change.
+struct Changes {
+    w: usize,
+    /// The row of colours that `extra` is for.
+    have: usize,
+    colour: Vec<i16>,
+    extra: Vec<i16>,
+}
+
+impl Changes {
+    fn new(w: usize) -> Changes {
+        Changes { w, have: usize::MAX, colour: vec![0; w.div_ceil(2)], extra: vec![0; w + 1] }
+    }
+
+    /// Row j of the planes there are, with one value more at each end.
+    fn row(&mut self, j: usize, now: [&[u8]; 3], last: [&[i16]; 3], out: &mut Vec<i16>) {
+        let (w, cw) = (self.w, self.colour.len());
+        if self.have != j / 2 {
+            self.have = j / 2;
+            let c = j / 2 * cw..(j / 2 + 1) * cw;
+            colour_change(&now[1][c.clone()], &now[2][c.clone()], &last[1][c.clone()], &last[2][c], &mut self.colour);
+            doubled(&self.colour, &mut self.extra);
+            // An odd width leaves the last one to itself
+            self.extra[w - 1] = self.colour[(w - 1) / 2];
+        }
+        out.resize(w + 2, 0);
+        change_row(&now[0][j * w..][..w], &last[0][j * w..][..w], &self.extra, &mut out[1..=w]);
+        (out[0], out[w + 1]) = (out[1], out[w]);
+    }
+}
+
+pub fn denoise_time(p: &mut Planes, memory: &mut Memory, d: &DenoiseTime, source: &str, time_ns: u64) {
+    let (w, h, cw) = (p.w, p.h, p.w.div_ceil(2));
+    if !memory.goes_with(w, h, source, time_ns) {
+        // Start again from this picture
+        let wide = |plane: &[u8]| plane.iter().map(|v| (*v as i16) << 7).collect::<Vec<i16>>();
+        *memory = Memory { y: wide(p.y), u: wide(p.u), v: wide(p.v), w, h, source: source.to_string(), time_ns };
+        return;
+    }
+    let per = 2 * h.div_ceil(2).div_ceil(PARTS).max(1);
+    // The rows just outside each part, before another part changes them
+    let mut changes = Changes::new(w);
+    let outside: Vec<[Vec<i16>; 2]> = (0..h.div_ceil(per)).map(|n| {
+        [(n * per).saturating_sub(1), ((n + 1) * per).min(h - 1)].map(|j| {
+            let mut row = Vec::new();
+            changes.row(j, [p.y, p.u, p.v], [&memory.y, &memory.u, &memory.v], &mut row);
+            row
+        })
+    }).collect();
+    type Part<'a> = [(&'a mut [u8], &'a mut [i16]); 3];
+    let luma = p.y.chunks_mut(per * w).zip(memory.y.chunks_mut(per * w));
+    let colours = p.u.chunks_mut(per / 2 * cw).zip(memory.u.chunks_mut(per / 2 * cw)).zip(p.v.chunks_mut(per / 2 * cw).zip(memory.v.chunks_mut(per / 2 * cw)));
+    let mut parts: Vec<Part> = luma.zip(colours).map(|(y, (u, v))| [y, u, v]).collect();
+    each_part(&mut parts, |part, [(y, last_y), (u, last_u), (v, last_v)]| {
+        let (rows, [above, below]) = (y.len() / w, &outside[part]);
+        let mut changes = Changes::new(w);
+        let mut lines = [above.clone(), Vec::new(), Vec::new()];
+        let mut keep = [0, 1].map(|_| vec![0i16; 2 * cw]);
+        let mut half = vec![0i16; cw];
+        changes.row(0, [y, u, v], [last_y, last_u, last_v], &mut lines[1]);
+        for k in 0..rows {
+            if k + 1 < rows {
+                changes.row(k + 1, [y, u, v], [last_y, last_u, last_v], &mut lines[2]);
+            } else {
+                lines[2].clone_from(below);
+            }
+            let kept = &mut keep[k % 2];
+            keep_row(&lines[0], &lines[1], &lines[2], d, &mut kept[..w]);
+            kept[2 * cw - 1] = kept[w - 1];
+            mix_row(&kept[..w], &mut y[k * w..][..w], &mut last_y[k * w..][..w]);
+            // The next row's change is worked out by now, so its colours can move
+            if k % 2 == 1 || k + 1 == rows {
+                halve(&keep[0], &keep[k % 2], &mut half);
+                let c = k / 2 * cw..(k / 2 + 1) * cw;
+                mix_row(&half, &mut u[c.clone()], &mut last_u[c.clone()]);
+                mix_row(&half, &mut v[c.clone()], &mut last_v[c]);
+            }
+            lines.rotate_left(1);
+        }
+    });
+    memory.time_ns = time_ns;
 }
