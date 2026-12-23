@@ -103,6 +103,8 @@ enum Camera {
     RefusesSound,
     /// Its microphone takes a while: the sound starts this long after the picture.
     SoundLater(Duration),
+    /// Drops its first connection at the first request that starts with this, as while it's busy with the one before.
+    HangsUpAt(&'static str),
 }
 
 /// A camera: passes a sender's RTP and RTCP on inside RTSP's TCP connection to whoever connects, for as long as the test runs.
@@ -137,17 +139,18 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap().port();
+    let hung_up = Arc::new(AtomicBool::new(false));
     thread::spawn(move || {
         // Each on its own, so one that says nothing doesn't keep the others waiting
         for client in listener.incoming().flatten() {
-            let (sdp_file, players) = (sdp_file.clone(), players.clone());
-            thread::spawn(move || serve(client, &sdp_file, &players, kind));
+            let (sdp_file, players, hung_up) = (sdp_file.clone(), players.clone(), hung_up.clone());
+            thread::spawn(move || serve(client, &sdp_file, &players, kind, &hung_up));
         }
     });
     (sending, at)
 }
 
-fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, kind: Camera) {
+fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, kind: Camera, hung_up: &AtomicBool) {
     let sdp = loop {
         let text = std::fs::read_to_string(sdp_file).unwrap_or_default();
         if text.contains("m=audio") && text.ends_with('\n') {
@@ -177,6 +180,9 @@ fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, k
         }
         while let Some(end) = pending.windows(4).position(|w| w == b"\r\n\r\n").filter(|_| pending[0] != b'$') {
             let request = String::from_utf8_lossy(&pending.drain(..end + 4).collect::<Vec<_>>()).into_owned();
+            if matches!(kind, Camera::HangsUpAt(at) if request.starts_with(at)) && !hung_up.swap(true, Ordering::SeqCst) {
+                return;
+            }
             let header = |name: &str| request.lines().find_map(|l| l.strip_prefix(name)).unwrap_or_default().trim().to_string();
             let (mut status, mut extra, mut body) = ("200 OK", String::new(), "");
             match request.split(' ').next().unwrap_or_default() {
@@ -356,6 +362,16 @@ fn sound_that_starts_after_the_picture_is_heard() {
     if ready("rtp") {
         let (_sending, port) = camera(&AAC, Camera::SoundLater(Duration::from_secs(3)));
         assert!(heard("RTSP with late sound", rtsp(port)), "{}", noted());
+    }
+}
+
+#[test]
+fn a_camera_that_hangs_up_once_while_it_is_asked_is_heard() {
+    if ready("rtp") {
+        for at in ["OPTIONS", "DESCRIBE", "SETUP", "PLAY"] {
+            let (_sending, port) = camera(&AAC, Camera::HangsUpAt(at));
+            assert!(heard(at, rtsp(port)), "after hanging up at {at}: {}", noted());
+        }
     }
 }
 
