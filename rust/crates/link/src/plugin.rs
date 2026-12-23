@@ -2493,6 +2493,7 @@ impl ConnectionPlugin {
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
         self.sync_presence();
+        self.clear_unreachable(host, pid);
         let link = self.link.clone();
         // Unpair on the phone too when it's reachable, so it stops accepting a forgotten computer
         std::thread::spawn(move || link.unpair(&phone));
@@ -4600,6 +4601,20 @@ mod tests {
         e.resolve(Resolution::new(PhoneStatus::Unreachable));
         assert!(e.issue("start").is_some(), "still unreachable");
         e.resolve(Resolution::new(PhoneStatus::Ready));
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn removing_the_phone_takes_down_its_cant_connect_banner() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.select(&mut e.host, Some("id-a"), true, false);
+        e.ask_start();
+        assert!(e.issue("start").is_some());
+        e.ui("sources", "remove", vec![json!("id-b")]);
+        assert!(e.issue("start").is_some(), "another phone's removal leaves it");
+        e.ui("sources", "remove", vec![json!("id-a")]);
         assert!(e.issue("start").is_none());
     }
 
