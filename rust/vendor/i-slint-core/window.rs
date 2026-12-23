@@ -2257,7 +2257,13 @@ impl WindowInner {
         let maybe_index = active_popups.iter().position(|popup| popup.popup_id == popup_id);
 
         if let Some(popup_index) = maybe_index {
-            let p = active_popups.remove(popup_index);
+            let mut p = active_popups.remove(popup_index);
+            // Telescope patch: a dialog opened from a menu keeps the focus while the menu goes, and gives it back to where the menu got it from
+            if let Some(above) = active_popups.get_mut(popup_index)
+                && matches!(above.window_kind, WindowKind::Popup)
+            {
+                above.focus_item_in_parent = core::mem::take(&mut p.focus_item_in_parent);
+            }
             drop(active_popups);
             self.close_popup_impl(&p);
             if matches!(p.window_kind, WindowKind::Menu) {
