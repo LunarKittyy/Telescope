@@ -187,10 +187,15 @@ fn server_first(cmd: &[String], ensure_server: &dyn Fn(), execute: &dyn Fn(&[Str
     execute(cmd)
 }
 
+/// Bytes kept of what adb says. Its longest answers are a few kilobytes.
+const MAX_OUTPUT: usize = 1 << 20;
+/// Characters of a phone's model name. Real ones are under 40.
+const MAX_MODEL: usize = 100;
+
 fn execute(cmd: &[String], timeout: Duration, input: Option<&[u8]>) -> Outcome {
     let Some((program, args)) = cmd.split_first() else { return (-1, String::new(), "nothing to run".into()) };
-    // All of what it says, however long that takes to arrive once it ended
-    let limits = Limits { time: timeout, drain: Duration::MAX, output: usize::MAX, stop: None };
+    // What it says may take any time to arrive once it ended
+    let limits = Limits { time: timeout, drain: Duration::MAX, output: MAX_OUTPUT, stop: None };
     match telescope_core::adb::run(telescope_core::adb::command(program, args), input, &limits) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (-1, String::new(), format!("Not found: {program}")),
         Err(e) => (-1, String::new(), e.to_string()),
@@ -339,7 +344,7 @@ impl Adb {
     /// The phone's own model name, which `adb devices -l` mangles; "" if adb can't say.
     pub fn model(&self, serial: &str) -> String {
         let (rc, out, _) = self.run(Some(serial), &["shell", "getprop", "ro.product.model"], Duration::from_secs(5));
-        if rc == 0 { out.trim().to_string() } else { String::new() }
+        if rc == 0 { out.trim().lines().next().unwrap_or_default().chars().take(MAX_MODEL).collect() } else { String::new() }
     }
 
     /// Serials of devices that accepted USB debugging.
@@ -691,6 +696,8 @@ mod tests {
         assert_eq!(adb.model("phone-1"), "SM-G975F");
         assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone-1", "shell", "getprop", "ro.product.model"])]);
         assert_eq!(fake((1, String::new(), "error: device offline".into())).0.model("phone-1"), "");
+        assert_eq!(fake((0, "SM-G975F\nmore\n".into(), String::new())).0.model("phone-1"), "SM-G975F");
+        assert_eq!(fake((0, "é".repeat(5000), String::new())).0.model("phone-1"), "é".repeat(100), "it has to fit the list of phones");
     }
 
     #[test]
@@ -760,6 +767,13 @@ mod tests {
         let cmd = words(&["cat"]);
         assert_eq!(execute(&cmd, Duration::from_secs(5), Some(b"hello\n")), (0, "hello\n".into(), String::new()));
         assert_eq!(execute(&cmd, Duration::from_secs(5), None), (0, String::new(), String::new()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_very_long_answer_is_cut_and_the_command_still_ends_well() {
+        let (rc, out, _) = execute(&words(&["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' a"]), Duration::from_secs(20), None);
+        assert_eq!((rc, out.len()), (0, MAX_OUTPUT));
     }
 
     #[test]
