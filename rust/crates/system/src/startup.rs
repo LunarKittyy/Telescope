@@ -265,7 +265,8 @@ impl StartupPlugin {
         self.maybe_start_for_watch(host);
     }
 
-    fn on_device_changed(&mut self, host: &mut dyn Host) {
+    fn on_device_changed(&mut self, host: &mut dyn Host, source_id: &str) {
+        self.phone = Some(source_id.to_string()); // so a stop from here on holds this phone too, and its next check isn't a new arrival
         self.set_held(host, false);
         self.ready = false; // the new phone's first status check says whether it's ready
     }
@@ -560,7 +561,7 @@ impl Plugin for StartupPlugin {
             Event::StreamStarted { .. } => self.on_stream_started(host),
             Event::StreamStopped => self.on_stream_stopped(host),
             Event::StreamStartFailed => self.on_stream_start_failed(host),
-            Event::DeviceChanged { .. } => self.on_device_changed(host),
+            Event::DeviceChanged { source_id } => self.on_device_changed(host, source_id),
             Event::StreamsChanged { count } => self.on_streams_changed(host, *count),
             Event::CameraWatched { watched } => self.on_camera_watched(host, *watched),
             Event::WindowShown { shown } => self.on_window_shown(*shown),
