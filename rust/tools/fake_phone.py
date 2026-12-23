@@ -35,6 +35,7 @@ import secrets
 import shutil
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,23 @@ def access_units(data: bytes) -> list:
         i = data.find(b"\x00\x00\x00\x01\x09", i + 5)
     marks.append(len(data))
     return [data[a:b] for a, b in zip(marks, marks[1:])]
+
+
+def sei(ns: int, zoom: tuple) -> bytes:
+    """What the phone puts in front of each picture: when it was taken and the crop it was taken with (docs/development/protocol.md)."""
+    raw = b"\x05\x19TELESCOPE-TIME11\x00" + ns.to_bytes(8, "big") + b"\x05\x20TELESCOPE-CROP11" + struct.pack(">4f", *zoom) + b"\x80"
+    # Emulation prevention: a 03 after 00 00 when a byte up to 03 follows
+    return b"\x00\x00\x00\x01\x06" + re.sub(rb"\x00\x00(?=[\x00-\x03])", b"\x00\x00\x03", raw)
+
+
+def marked(unit: bytes, ns: int, zoom: tuple) -> bytes:
+    """An access unit with its SEI right before the picture, after any SPS and PPS."""
+    slices = [i for i in (unit.find(b"\x00\x00\x01" + bytes([kind])) for kind in (0x65, 0x61, 0x41, 0x21, 0x01, 0x25, 0x45)) if i > 0]
+    if not slices:
+        return unit
+    at = min(slices)
+    at -= unit[at - 1] == 0
+    return unit[:at] + sei(ns, zoom) + unit[at:]
 
 
 def make_clip(path: Path, fps: float = 30):
@@ -721,6 +739,7 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             if path == "/v1/ping":
                 return self._json({"protocol": SESSION_PROTOCOL, "streaming": phone.streaming, "busy": False,
                                    "localOnly": phone.local_only, "phoneId": phone.id, "phoneName": phone.name,
+                                   "clock_boot_ns": time.clock_gettime_ns(time.CLOCK_BOOTTIME), "clock_mono_ns": time.monotonic_ns(),
                                    **({"presence": 1} if phone.presence else {})})
             if path == "/v1/state" and phone.streaming:
                 return self._json(phone.snapshot())
@@ -810,7 +829,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             period, start, n = 1.0 / phone.fps, time.monotonic(), 0
             try:
                 while phone.streaming and not phone.gone(via):
-                    self.wfile.write(phone.units[n % len(phone.units)])
+                    zoom = tuple(float(phone.state[key]) for key in ("zoom_ratio", "zoom_crop", "zoom_x", "zoom_y"))
+                    self.wfile.write(marked(phone.units[n % len(phone.units)], time.clock_gettime_ns(time.CLOCK_BOOTTIME), zoom))
                     self.wfile.flush()
                     n += 1
                     wait = start + n * period - time.monotonic()

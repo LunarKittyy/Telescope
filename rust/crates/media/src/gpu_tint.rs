@@ -559,6 +559,10 @@ impl CardPreview {
     /// Draw a pipeline picture on the same device; one for another device, or one the card gave up on, is drawn from memory once landed and is None before.
     pub fn paint_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32, tint: Option<&TintSpec>) -> Option<wgpu::Texture> {
         let card = frame.picture().and_then(|p| p.as_any().downcast_ref::<CardFrame>()).filter(|c| c.paintable(&self.gpu));
+        #[cfg(all(target_os = "linux", ffmpeg))]
+        if let Some(packed) = frame.picture().and_then(|p| p.as_any().downcast_ref::<Packed>()).filter(|p| p.paintable(&self.gpu)) {
+            return self.paint_with(width, height, tint, |gpu, target| packed.paint(gpu, target));
+        }
         let landed = match card {
             Some(_) => None,
             None => Some(frame.landed()?),

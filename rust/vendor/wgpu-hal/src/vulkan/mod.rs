@@ -1085,6 +1085,10 @@ pub struct CommandEncoder {
     /// These could be in any Vulkan state except "pending".
     discarded: Vec<vk::CommandBuffer>,
 
+    /// Telescope patch: resets since unneeded buffers were last freed, and the fewest that sat unused in one of them.
+    rounds: u32,
+    spare: usize,
+
     /// If this is true, the active renderpass enabled a debug span,
     /// and needs to be disabled on renderpass close.
     rpass_debug_marker_active: bool,
