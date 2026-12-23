@@ -2021,11 +2021,17 @@ msgstr "Exposición"
 msgid "Exposure bracket"
 msgstr "Horquillado de exposición"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Modo de exposición"
 
 msgid "Exposure time"
 msgstr "Tiempo de exposición"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Exposición, balance de blancos, enfoque, lentes y otros ajustes de la cámara del teléfono."
@@ -2171,6 +2177,9 @@ msgstr "Horquillado de enfoque"
 
 msgid "Focus distance"
 msgstr "Distancia de enfoque"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "El enfoque está en Manual en la tarjeta Cámara."
@@ -2348,6 +2357,9 @@ msgstr "Obtener adb"
 
 msgid "Get adb from Google"
 msgstr "Obtener adb de Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Ponte en posición. El clon se captura tras una breve cuenta regresiva."
@@ -4197,6 +4209,18 @@ msgstr "Por Wi-Fi o depuración por USB"
 
 msgid "Over time"
 msgstr "A lo largo del tiempo"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST envía el texto como cuerpo de la solicitud y GET lo agrega a la dirección."
@@ -7412,6 +7436,9 @@ msgstr "El teléfono dejó de transmitir"
 msgid "The phone took too long to take the photo."
 msgstr "El teléfono tardó demasiado en tomar la foto."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "El codificador H.264 del teléfono se detuvo"
 
@@ -7488,6 +7515,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "La imagen se muestra en esta ventana. Otras apps todavía no pueden usarla como cámara en macOS."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "El complemento no se puede activar hasta que haya una descarga para esta computadora."
@@ -8076,6 +8106,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Tungsteno"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Desactiva todos los filtros para ver la imagen sin ellos."
@@ -8715,6 +8748,9 @@ msgstr "Blanco"
 
 msgid "White balance"
 msgstr "Balance de blancos"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Modo de balance de blancos"

@@ -483,6 +483,9 @@ impl Link for LinkService {
             if r.camera_off {
                 body.insert("camera".into(), "off".into());
             }
+            if r.overdrive {
+                body.insert("overdrive".into(), "1".into());
+            }
             body.insert("codec".into(), if r.h264 { "h264" } else { "mjpeg" }.into());
             body
         });

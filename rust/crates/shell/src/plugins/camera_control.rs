@@ -34,6 +34,7 @@ const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.")
 const NOISE_HIGH_TIP: &str = n_("Reduce noise as much as possible, even if the frame rate drops.");
 const SHARPEN_FAST_TIP: &str = n_("Sharpen without lowering the frame rate.");
 const SHARPEN_HIGH_TIP: &str = n_("Sharpen as well as possible, even if the frame rate drops.");
+const OVERDRIVE_LOCKS_TIP: &str = n_("Overdrive sets this itself. Turn it off to use your own setting again.");
 const LOW_LIGHT_TIP: &str = n_("Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps.");
 const CAPABILITY_LABELS: [(&str, &str); 5] = [
     ("supportsManualSensor", n_("Manual exposure")),
@@ -667,6 +668,8 @@ pub struct CameraControl {
     ois: Tile,
     low_light: Tile,
     bll: Tile,
+    /// The phone runs its camera in slow motion mode for Overdrive, which leaves some controls to the phone. What was set stays saved.
+    overdriven: bool,
     torch: Tile,
     nr: usize,
     edge: usize,
@@ -773,6 +776,7 @@ impl CameraControl {
             ois: Tile { tip: tr(OIS_TIP), ..Tile::new(true) },
             low_light: Tile { tip: tr(LOW_LIGHT_TIP), visible: false, ..Tile::new(false) },
             bll: Tile { tip: tr(BLACK_LEVEL_LOCK_TIP), ..Tile::new(false) },
+            overdriven: false,
             torch: Tile { tip: tr(TORCH_TIP), ..Tile::new(false) },
             nr: 1,
             edge: 1,
@@ -999,6 +1003,12 @@ impl CameraControl {
     fn start(&mut self, url: &str) {
         self.stream = Some(url.to_string());
         self.revs = None;
+        if self.overdriven {
+            // The card shows what Overdrive left of the settings, and the phone gets them whole
+            let (person, saves, lens) = (self.person.clone(), self.out.saves, self.pending_lens.take());
+            let _ = self.load_config(&person);
+            (self.out.saves, self.pending_lens) = (saves, lens);
+        }
         self.lenses.set_placeholder(tr("Loading lenses..."));
         self.push_settings_to_phone();
         self.publish_focus_mode(true);
@@ -1077,6 +1087,7 @@ impl CameraControl {
         self.last_state = Some(state.clone());
         self.halves = get_bool(state, "exposure_halves", false);
         self.wb_point = get_bool(state, "wb_point", false);
+        self.overdriven = get_bool(state, "overdrive_active", false);
         let newly_older = self.take_in_groups(state);
         let mut resent_wb = false;
         if newly_older && self.stream.is_some() {
@@ -1256,6 +1267,9 @@ impl CameraControl {
         self.take_live(state);
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
+        if self.take_overdrive(state) && !groups.contains(&"lens") {
+            groups.push("lens");
+        }
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
         let exposure = !groups.contains(&"exposure") && self.exposure_moved(state);
         // The torch has no revision either, and another program can switch it through the phone
@@ -1287,6 +1301,19 @@ impl CameraControl {
         }
         self.take_in_groups(state);
         !groups.is_empty() || torch.is_some() || modes || held
+    }
+
+    /// Whether Overdrive runs the camera now. True when what the card's lens can do has to be taken in again.
+    fn take_overdrive(&mut self, state: &Value) -> bool {
+        let Some(cams) = state.get("cameras").and_then(Value::as_array) else { return false };
+        let on = get_bool(state, "overdrive_active", false);
+        let shown = cams.iter().find(|c| c.get("current").is_some_and(truthy)).and_then(|c| c.get("id")).and_then(Value::as_str);
+        // Another lens says nothing about this one, and the card's lens may be picked from its usual entry
+        if shown.is_none() || shown != self.lens_id.as_deref() || on == self.overdriven && !(on && !(self.hold_exp && self.hold_wb && self.hold_focus)) {
+            return false;
+        }
+        self.overdriven = on;
+        true
     }
 
     /// The temperature the phone holds, once it says so. True when the card changed.
@@ -1363,6 +1390,9 @@ impl CameraControl {
         let full = ["supportsManualSensor", "supportsManualWB", "supportsManualFocus"].iter().all(|k| cam.get(*k).is_some_and(truthy));
         self.info_text = if full { tr("Full manual control") } else { tr("Limited manual control") };
         let mut lines = Vec::new();
+        if self.overdriven {
+            lines.push(tr("Exposure, white balance and focus are automatic with Overdrive on."));
+        }
         if !hw_level.is_empty() {
             lines.push(tr("Camera level: {level}").field("level", &hw_level));
         }
@@ -1416,7 +1446,8 @@ impl CameraControl {
             self.set_manual_exp_widgets(false);
         }
         if self.hold_exp {
-            self.exp.tips[1] = tr("No manual exposure on this lens. Hold freezes the current exposure.");
+            self.exp.tips[1] = if self.overdriven { tr("Exposure is automatic with Overdrive on. Hold freezes the current exposure.") }
+                else { tr("No manual exposure on this lens. Hold freezes the current exposure.") };
         } else {
             self.exp.tips[1].clear();
         }
@@ -1426,7 +1457,8 @@ impl CameraControl {
             self.set_manual_wb_widgets(false);
         }
         if self.hold_wb {
-            self.wb.tips[1] = tr("No manual white balance on this lens. Hold freezes the current white balance.");
+            self.wb.tips[1] = if self.overdriven { tr("White balance is automatic with Overdrive on. Hold freezes the current white balance.") }
+                else { tr("No manual white balance on this lens. Hold freezes the current white balance.") };
         } else {
             self.wb.tips[1].clear();
         }
@@ -1447,11 +1479,15 @@ impl CameraControl {
             self.focus_slider.enabled = false;
         }
         if self.hold_focus {
-            self.focus.tips[2] = tr("No manual focus on this lens. Hold freezes the current focus.");
+            self.focus.tips[2] = if self.overdriven { tr("Focus is automatic with Overdrive on. Hold freezes the current focus.") }
+                else { tr("No manual focus on this lens. Hold freezes the current focus.") };
         } else {
             self.focus.tips[2].clear();
         }
 
+        (self.bll.enabled, self.low_light.enabled) = (!self.overdriven, !self.overdriven);
+        self.bll.tip = tr(if self.overdriven { OVERDRIVE_LOCKS_TIP } else { BLACK_LEVEL_LOCK_TIP });
+        self.low_light.tip = tr(if self.overdriven { OVERDRIVE_LOCKS_TIP } else { LOW_LIGHT_TIP });
         self.torch.enabled = caps.flash;
         self.torch.tip = if caps.flash { tr(TORCH_TIP) } else { tr("This lens has no flash to use as a torch") };
         // Greyed out but stays checked across lens switches
@@ -1898,6 +1934,13 @@ impl CameraControl {
             self.lens_id = live_lens; // the preset's lens isn't on this phone (or is the live one)
         }
         self.push_settings_to_phone();
+        if self.overdriven {
+            // The phone keeps the preset's manual values for after Overdrive, and the card locks what can't work until then
+            if let Some(view) = self.last_state.as_ref().and_then(derive_camera_control_view) {
+                self.show_lens(&view);
+            }
+            self.live = self.config();
+        }
         loaded
     }
 
@@ -2033,8 +2076,10 @@ impl CameraControl {
             props[format!("{key}-stops")] = json!(stops.iter().map(|s| s.name.as_str()).collect::<Vec<_>>());
         }
         // The words alone are the same on both rows, so each segment's tooltip says which row it is
-        props["noise-tip-details"] = json!(["".to_string(), tr(NOISE_FAST_TIP), tr(NOISE_HIGH_TIP)]);
-        props["sharpening-tip-details"] = json!(["".to_string(), tr(SHARPEN_FAST_TIP), tr(SHARPEN_HIGH_TIP)]);
+        let locked = self.overdriven.then(|| vec![tr(OVERDRIVE_LOCKS_TIP); 3]);
+        props["noise-tip-details"] = json!(locked.clone().unwrap_or_else(|| vec![String::new(), tr(NOISE_FAST_TIP), tr(NOISE_HIGH_TIP)]));
+        props["sharpening-tip-details"] = json!(locked.unwrap_or_else(|| vec![String::new(), tr(SHARPEN_FAST_TIP), tr(SHARPEN_HIGH_TIP)]));
+        props["clean-up-locked"] = json!(self.overdriven);
         props["exposure-tips"] = json!(self.exp.tips);
         props["wb-tips"] = json!(self.wb.tips);
         props["focus-tips"] = json!(self.focus.tips);
@@ -2581,6 +2626,7 @@ impl Plugin for CameraControl {
                 host.pick_on_preview("camera_control", PickKind::Point, None, &tr("Click something white or grey on the preview. Esc cancels."));
             }
             "anti-flicker-picked" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[(n(0) as usize).min(2)]),
+            "nr-picked" | "edge-picked" if self.overdriven => return,
             "nr-picked" => self.set_nr((n(0) as usize).min(2), false),
             "edge-picked" => self.set_edge((n(0) as usize).min(2), false),
             _ => return,
@@ -2637,7 +2683,7 @@ impl Plugin for CameraControl {
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
-        if self.action_missing(id) {
+        if self.action_missing(id) || self.overdriven && matches!(id, "camera.noise_reduction" | "camera.sharpening") {
             return None;
         }
         let said = match id {

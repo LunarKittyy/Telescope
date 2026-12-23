@@ -2018,11 +2018,17 @@ msgstr "露出"
 msgid "Exposure bracket"
 msgstr "露出ブラケット"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "露出モード"
 
 msgid "Exposure time"
 msgstr "露光時間"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "露出、ホワイト バランス、フォーカス、レンズ、およびスマートフォン カメラのその他の設定。"
@@ -2168,6 +2174,9 @@ msgstr "フォーカスブラケット"
 
 msgid "Focus distance"
 msgstr "フォーカス距離"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "「カメラ」カードでフォーカスが「手動」に設定されています。"
@@ -2345,6 +2354,9 @@ msgstr "adbを取得"
 
 msgid "Get adb from Google"
 msgstr "Googleからadbを取得"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "位置についてください。短いカウントダウンの後、分身を撮影します。"
@@ -4188,6 +4200,18 @@ msgstr "Wi-Fi または USB デバッグ経由"
 
 msgid "Over time"
 msgstr "時間軸"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POSTはテキストをリクエスト本文として送信し、GETはアドレスに追加します。"
@@ -7395,6 +7419,9 @@ msgstr "スマートフォンのストリーミングが停止しました"
 msgid "The phone took too long to take the photo."
 msgstr "写真の撮影に時間がかかりすぎました。"
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "スマートフォンのH.264エンコーダーが停止しました"
 
@@ -7470,6 +7497,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "画像はこのウィンドウに表示されます。macOSでは、ほかのアプリからカメラとしてまだ使えません。"
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "このコンピューター向けのダウンロードが提供されるまで、プラグインをオンにすることはできません。"
@@ -8058,6 +8088,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "白熱灯"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "すべてのフィルターをオフにして、フィルターなしの映像を確認します。"
@@ -8697,6 +8730,9 @@ msgstr "白"
 
 msgid "White balance"
 msgstr "ホワイト バランス"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "ホワイト バランス モード"

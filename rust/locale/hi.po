@@ -2021,11 +2021,17 @@ msgstr "एक्सपोज़र"
 msgid "Exposure bracket"
 msgstr "एक्सपोज़र ब्रैकेट"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "एक्सपोज़र मोड"
 
 msgid "Exposure time"
 msgstr "एक्सपोज़र टाइम"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "एक्सपोज़र, व्हाइट बैलेंस, फ़ोकस, लेंस और फ़ोन के कैमरे की अन्य सेटिंग्स."
@@ -2171,6 +2177,9 @@ msgstr "फ़ोकस ब्रैकेट"
 
 msgid "Focus distance"
 msgstr "फ़ोकस दूरी"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "कैमरा कार्ड में फ़ोकस 'मैनुअल' पर है."
@@ -2348,6 +2357,9 @@ msgstr "adb पाएं"
 
 msgid "Get adb from Google"
 msgstr "Google से adb पाएं"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "अपनी जगह पर आ जाएं. छोटे काउंटडाउन के बाद क्लोन लिया जाएगा."
@@ -4197,6 +4209,18 @@ msgstr "Wi-Fi या USB डीबगिंग से"
 
 msgid "Over time"
 msgstr "समय के साथ"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST टेक्स्ट को रिक्वेस्ट बॉडी के रूप में भेजता है और GET इसे पते में जोड़ता है."
@@ -7412,6 +7436,9 @@ msgstr "फ़ोन ने स्ट्रीमिंग रोक दी"
 msgid "The phone took too long to take the photo."
 msgstr "फ़ोन को फ़ोटो लेने में बहुत ज़्यादा समय लगा."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "फ़ोन का H.264 एन्कोडर रुक गया"
 
@@ -7488,6 +7515,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "तस्वीर इसी विंडो में दिखती है. macOS पर अभी दूसरे ऐप इसे कैमरे के रूप में इस्तेमाल नहीं कर सकते."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "जब तक इस कंप्यूटर के लिए डाउनलोड उपलब्ध नहीं होता, तब तक प्लगइन चालू नहीं किया जा सकता."
@@ -8076,6 +8106,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "टंगस्टन"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "फ़िल्टर के बिना तस्वीर देखने के लिए हर फ़िल्टर को बंद करें."
@@ -8715,6 +8748,9 @@ msgstr "सफ़ेद"
 
 msgid "White balance"
 msgstr "व्हाइट बैलेंस"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "व्हाइट बैलेंस मोड"

@@ -2021,11 +2021,17 @@ msgstr "Pozlama"
 msgid "Exposure bracket"
 msgstr "Pozlama basamaklama"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Pozlama modu"
 
 msgid "Exposure time"
 msgstr "Pozlama süresi"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Pozlama, beyaz dengesi, odak, lensler ve telefon kamerasının diğer ayarları."
@@ -2171,6 +2177,9 @@ msgstr "Odak basamaklama"
 
 msgid "Focus distance"
 msgstr "Odak mesafesi"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Kamera kartında odak Manuel olarak ayarlanmış."
@@ -2348,6 +2357,9 @@ msgstr "adb'yi edin"
 
 msgid "Get adb from Google"
 msgstr "Google'dan adb'yi edin"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Yerini al. Kısa bir geri sayımdan sonra klon çekilir."
@@ -4197,6 +4209,18 @@ msgstr "Wi-Fi veya USB hata ayıklama üzerinden"
 
 msgid "Over time"
 msgstr "Zamanla"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST metni istek gövdesi olarak gönderir, GET ise adrese ekler."
@@ -7412,6 +7436,9 @@ msgstr "Telefon yayın yapmayı durdurdu"
 msgid "The phone took too long to take the photo."
 msgstr "Telefonun fotoğrafı çekmesi çok uzun sürdü."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Telefonun H.264 kodlayıcısı durdu"
 
@@ -7488,6 +7515,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Görüntü bu pencerede gösterilir. Diğer uygulamalar bunu macOS'te henüz kamera olarak kullanamaz."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Bu bilgisayar için bir indirme olana kadar eklenti açılamaz."
@@ -8076,6 +8106,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Akkor"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Görüntüyü filtreler olmadan görmek için tüm filtreleri kapat."
@@ -8715,6 +8748,9 @@ msgstr "Beyaz"
 
 msgid "White balance"
 msgstr "Beyaz dengesi"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Beyaz dengesi modu"

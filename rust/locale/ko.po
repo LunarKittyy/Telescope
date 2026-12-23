@@ -2018,11 +2018,17 @@ msgstr "노출"
 msgid "Exposure bracket"
 msgstr "노출 브라케팅"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "노출 모드"
 
 msgid "Exposure time"
 msgstr "노출 시간"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "노출, 화이트 밸런스, 초점, 렌즈 및 휴대폰 카메라의 기타 설정이에요."
@@ -2168,6 +2174,9 @@ msgstr "초점 브라케팅"
 
 msgid "Focus distance"
 msgstr "초점 거리"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "카메라 카드에서 초점이 '수동'으로 설정되어 있어요."
@@ -2345,6 +2354,9 @@ msgstr "adb 설치"
 
 msgid "Get adb from Google"
 msgstr "Google에서 adb 설치"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "자리를 잡으세요. 짧은 카운트다운 후에 복제본을 촬영해요."
@@ -4188,6 +4200,18 @@ msgstr "Wi-Fi 또는 USB 디버깅으로"
 
 msgid "Over time"
 msgstr "시간축"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST는 텍스트를 요청 본문으로 보내고 GET은 주소에 추가해요."
@@ -7395,6 +7419,9 @@ msgstr "휴대폰이 스트리밍을 중지함"
 msgid "The phone took too long to take the photo."
 msgstr "휴대폰에서 사진을 촬영하는 데 시간이 너무 오래 걸렸어요."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "휴대폰의 H.264 인코더가 중지됨"
 
@@ -7470,6 +7497,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "화면은 이 창에 표시돼요. macOS에서는 아직 다른 앱이 카메라로 쓸 수 없어요."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "이 컴퓨터용 다운로드가 제공될 때까지 플러그인을 켤 수 없어요."
@@ -8058,6 +8088,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "텅스텐"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "모든 필터를 꺼서 필터가 적용되지 않은 화면을 확인해요."
@@ -8697,6 +8730,9 @@ msgstr "흰색"
 
 msgid "White balance"
 msgstr "화이트 밸런스"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "화이트 밸런스 모드"

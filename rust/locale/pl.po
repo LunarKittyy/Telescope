@@ -2024,11 +2024,17 @@ msgstr "Ekspozycja"
 msgid "Exposure bracket"
 msgstr "Bracketing ekspozycji"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Tryb ekspozycji"
 
 msgid "Exposure time"
 msgstr "Czas naświetlania"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Ekspozycja, balans bieli, ostrość, obiektywy i inne ustawienia kamery telefonu."
@@ -2174,6 +2180,9 @@ msgstr "Bracketing ostrości"
 
 msgid "Focus distance"
 msgstr "Odległość ostrzenia"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Ostrość jest ustawiona na Ręczna na karcie Kamera."
@@ -2351,6 +2360,9 @@ msgstr "Pobierz adb"
 
 msgid "Get adb from Google"
 msgstr "Pobierz adb od Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Ustaw się. Klon zostanie uchwycony po krótkim odliczaniu."
@@ -4206,6 +4218,18 @@ msgstr "Przez Wi-Fi lub debugowanie USB"
 
 msgid "Over time"
 msgstr "W czasie"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST wysyła tekst w treści żądania, a GET dodaje go do adresu."
@@ -7429,6 +7453,9 @@ msgstr "Telefon zatrzymał strumieniowanie"
 msgid "The phone took too long to take the photo."
 msgstr "Telefon zbyt długo robił zdjęcie."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Koder H.264 w telefonie zatrzymał się"
 
@@ -7506,6 +7533,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Obraz pokazuje się w tym oknie. Inne aplikacje nie mogą jeszcze używać go jako kamery na macOS."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Wtyczki nie można włączyć, dopóki nie będzie dostępny pakiet do pobrania dla tego komputera."
@@ -8094,6 +8124,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Żarówka"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Wyłącz wszystkie filtry, aby zobaczyć obraz bez nich."
@@ -8733,6 +8766,9 @@ msgstr "Biały"
 
 msgid "White balance"
 msgstr "Balans bieli"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Tryb balansu bieli"

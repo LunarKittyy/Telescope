@@ -2024,11 +2024,17 @@ msgstr "Експозиція"
 msgid "Exposure bracket"
 msgstr "Брекетинг експозиції"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Режим експозиції"
 
 msgid "Exposure time"
 msgstr "Час експозиції"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Експозиція, баланс білого, фокус, об'єктиви та інші налаштування камери телефону."
@@ -2174,6 +2180,9 @@ msgstr "Брекетинг фокуса"
 
 msgid "Focus distance"
 msgstr "Відстань фокусування"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "У картці «Камера» фокус встановлено на «Ручний»."
@@ -2351,6 +2360,9 @@ msgstr "Отримати adb"
 
 msgid "Get adb from Google"
 msgstr "Отримати adb від Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Займіть місце. Клон фіксується після короткого відліку."
@@ -4206,6 +4218,18 @@ msgstr "Через Wi-Fi або з налагодженням USB"
 
 msgid "Over time"
 msgstr "У часі"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST надсилає текст у тілі запиту, а GET додає його до адреси."
@@ -7429,6 +7453,9 @@ msgstr "Телефон зупинив трансляцію"
 msgid "The phone took too long to take the photo."
 msgstr "Телефон надто довго робив фото."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Кодувальник H.264 на телефоні зупинився"
 
@@ -7506,6 +7533,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Зображення показано в цьому вікні. Інші програми поки що не можуть використовувати його як камеру на macOS."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Плагін не можна ввімкнути, доки немає завантаження для цього комп'ютера."
@@ -8094,6 +8124,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Лампа розжарювання"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Вимкніть усі фільтри, щоб побачити картинку без них."
@@ -8733,6 +8766,9 @@ msgstr "Білий"
 
 msgid "White balance"
 msgstr "Баланс білого"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Режим балансу білого"

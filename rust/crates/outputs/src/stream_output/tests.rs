@@ -63,7 +63,7 @@ fn a_saved_size_is_picked_when_the_phone_reports_its_sizes() {
 fn the_settings_round_trip_the_way_older_versions_read_them() {
     let mut p = plugin();
     p.set_config(&json!({"resolution": "1920 × 1080", "fps": 27, "jpeg_quality": 70, "format": "h264", "bitrate_mbps": -1})).unwrap();
-    assert_eq!(p.get_config(), json!({"fps": 25, "jpeg_quality": 70, "format": "h264", "bitrate_mbps": -1, "resolution": "1920 x 1080"}));
+    assert_eq!(p.get_config(), json!({"fps": 25, "jpeg_quality": 70, "format": "h264", "bitrate_mbps": -1, "overdrive": false, "resolution": "1920 x 1080"}));
     p.set_config(&json!({"bitrate_mbps": 500})).unwrap();
     assert_eq!(p.get_config()["bitrate_mbps"], 100);
     assert!(p.get_config().get("resolution").is_none());
@@ -169,7 +169,7 @@ fn the_format_key_and_bitrate_key_work_like_the_controls() {
     assert_eq!(p.run_action(&mut host, "stream.bitrate", &json!({"op": "up", "amount": 5})), None, "hidden while Heavy streams");
     p.run_action(&mut host, "stream.format", &json!({"op": "set", "option": "Light"}));
     assert_eq!(p.run_action(&mut host, "stream.bitrate", &json!({"op": "set", "value": 101})).as_deref(), Some("Bitrate: Dynamic"));
-    assert_eq!(p.actions().len(), 6);
+    assert_eq!(p.actions().len(), 7);
 }
 
 #[test]
@@ -554,7 +554,7 @@ fn stream_output_phone_settings_lifecycle() {
 fn stream_output_config_round_trip_and_invalid_resolution() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"resolution": "854 x 480", "fps": 48, "jpeg_quality": 77})).unwrap();
-    assert_eq!(p.get_config(), json!({"fps": 48, "jpeg_quality": 77, "format": "h264", "bitrate_mbps": 0, "resolution": "854 x 480"}));
+    assert_eq!(p.get_config(), json!({"fps": 48, "jpeg_quality": 77, "format": "h264", "bitrate_mbps": 0, "overdrive": false, "resolution": "854 x 480"}));
     p.on_phone_state(&mut host, &on_lens(&[(1920, 1080), (854, 480)], 1920, 1080));
     assert_eq!(p.sizes.current_text(), "854 × 480");
     assert_eq!(p.get_config()["resolution"], "854 x 480");
@@ -1357,4 +1357,123 @@ fn what_is_picked_for_it_is_sent_saved_and_sent_again_only_where_it_differs() {
     // Another source forgets all of it
     p.on_event(&mut host, &Event::DeviceChanged { source_id: "phone-a".into() });
     assert_eq!(p.props()["own-format"], false);
+}
+
+/// A lens that stops at 30 fps and has Overdrive at 720p, as a real phone's back camera reports it.
+fn fast_lens(w: u32, h: u32) -> Value {
+    let mut s = state(&[(3840, 2160), (1920, 1080), (1280, 720)], Some((w, h)));
+    s["cameras"][0]["maxFps"] = json!(30);
+    s["cameras"][0]["overdrive"] = json!([{"width": 1280, "height": 720, "rates": [60, 120]}, {"width": 960, "height": 540, "rates": [60, 120]}]);
+    s["overdrive"] = json!(false);
+    s
+}
+
+fn on_fast_lens() -> (StreamOutputPlugin, FakeHost) {
+    let (mut p, mut host) = (plugin(), FakeHost::new());
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 24})).unwrap();
+    started(&mut p, &mut host);
+    p.on_phone_state(&mut host, &fast_lens(1920, 1080));
+    host.calls.clear();
+    host.events.clear();
+    (p, host)
+}
+
+#[test]
+fn overdrive_is_only_offered_where_the_lens_has_it() {
+    let (p, _) = on_fast_lens();
+    assert_eq!(p.props()["overdrive-shown"], true);
+    assert_eq!(p.props()["fps-items"], json!(["15 fps", "24 fps", "25 fps", "30 fps", "48 fps", "60 fps"]), "nothing new until it's on");
+    let (mut p, mut host) = (plugin(), FakeHost::new());
+    assert_eq!(p.props()["overdrive-shown"], false);
+    p.on_phone_state(&mut host, &state(&[(1920, 1080)], None));
+    assert_eq!(p.props()["overdrive-shown"], false);
+    p.run_action(&mut host, "stream.overdrive", &json!({"mode": "on"}));
+    assert!(!p.overdrive);
+}
+
+#[test]
+fn overdrive_opens_the_camera_once_with_its_rate_and_size_and_gives_the_old_picks_back() {
+    let (mut p, mut host) = on_fast_lens();
+    pick(&mut p, &mut host, "overdrive-toggled", json!(true));
+    assert_eq!(sent(&host), [json!({"action": "overdrive", "value": 1, "fps": 60, "width": 1280, "height": 720}), json!({"action": "fps_target", "value": 60})]);
+    assert!(host.events.contains(&Event::ResolutionChangeRequested { width: 1280, height: 720 }));
+    let shown = p.props();
+    assert_eq!(shown["fps-items"].as_array().unwrap().last(), Some(&json!("120 fps")));
+    assert_eq!(shown["fps-gone"], json!([false, false, false, false, true, false, false]), "48 isn't one of the mode's");
+    assert_eq!(shown["res-items"], json!(["1280 × 720", "960 × 540"]));
+    assert_eq!(shown["heavy-locked"], true);
+    // A state read before the phone changed over doesn't undo it
+    p.on_phone_state(&mut host, &fast_lens(1920, 1080));
+    assert_eq!((p.sizes.current(), p.fps()), (Some((1280, 720)), 60));
+    let cfg = p.get_config();
+    assert_eq!((&cfg["overdrive"], &cfg["overdrive_fps"], &cfg["fps"], &cfg["resolution"]), (&json!(true), &json!(60), &json!(24), &json!("1920 x 1080")));
+    pick_fps(&mut p, &mut host, 120);
+    host.calls.clear();
+    pick(&mut p, &mut host, "overdrive-toggled", json!(false));
+    assert_eq!(sent(&host)[0], json!({"action": "overdrive", "value": 0, "fps": 24, "width": 1920, "height": 1080}));
+    assert_eq!((p.sizes.current(), p.fps(), p.props()["heavy-locked"].clone()), (Some((1920, 1080)), 24, json!(false)));
+    pick(&mut p, &mut host, "overdrive-toggled", json!(true));
+    assert_eq!(p.fps(), 120, "its own pick is remembered");
+}
+
+#[test]
+fn a_start_with_overdrive_saved_asks_for_it_right_away() {
+    let mut p = plugin();
+    p.set_config(&json!({"resolution": "1280 x 720", "fps": 30, "overdrive": true, "overdrive_fps": 60})).unwrap();
+    assert_eq!(p.opening(), json!({"fps": 60, "width": 1280, "height": 720, "overdrive": true}));
+    let mut host = FakeHost::new();
+    started(&mut p, &mut host);
+    let mut s = fast_lens(1280, 720);
+    s["overdrive"] = json!(true);
+    p.on_phone_state(&mut host, &s);
+    p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_INITIAL.into() });
+    assert!(!sent(&host).iter().any(|b| b["action"] == "overdrive" || b["action"] == "resolution"), "the phone already runs that way: {:?}", sent(&host));
+    // The next lens hasn't got it: the usual rate, and nothing is locked
+    p.on_phone_state(&mut host, &{ let mut s = state(&[(1920, 1080), (1280, 720)], Some((1280, 720))); s["cameras"][0]["id"] = json!("2"); s["cameras"][0]["maxFps"] = json!(30); s });
+    assert_eq!((p.fps(), p.props()["overdrive-shown"].clone(), p.props()["heavy-locked"].clone()), (30, json!(false), json!(false)));
+    // An older phone never hears of it
+    assert!(p.get_config()["overdrive"] == true && !sent(&host).iter().any(|b| b["action"] == "overdrive" && b["value"] == 1));
+}
+
+#[test]
+fn a_phone_that_cant_do_it_turns_the_switch_off_and_says_why_once() {
+    for (code, says) in [("refused", "wouldn't start"), ("stopped", "The picture stopped")] {
+        let (mut p, mut host) = on_fast_lens();
+        pick(&mut p, &mut host, "overdrive-toggled", json!(true));
+        host.calls.clear();
+        let mut s = fast_lens(1280, 720);
+        s["overdrive"] = json!(true);
+        s["overdrive_error_code"] = json!(code);
+        let polled = Event::PhonePolled { source_id: "phone1".into(), session: 1, shown: true, state: s };
+        p.on_event(&mut host, &polled);
+        p.on_event(&mut host, &polled);
+        assert!(issue(&host, "overdrive").unwrap().text.contains(says));
+        assert_eq!(host.calls.iter().filter(|c| c.starts_with("show_issue overdrive")).count(), 1);
+        assert_eq!(p.get_config()["overdrive"], false, "the next start doesn't try again");
+        assert_eq!((p.sizes.current(), p.fps()), (Some((1920, 1080)), 24));
+        assert_eq!(sent(&host).iter().filter(|b| b["action"] == "overdrive").count(), 1);
+    }
+}
+
+#[test]
+fn heavy_and_overdrive_dont_mix() {
+    let (mut p, mut host) = on_fast_lens();
+    pick(&mut p, &mut host, "overdrive-toggled", json!(true));
+    pick(&mut p, &mut host, "format-picked", json!(false));
+    p.run_action(&mut host, "stream.format", &json!({"op": "set", "option": "Heavy"}));
+    assert_eq!((p.stream_format(), reconnects(&host)), (FORMAT_H264, 0));
+    // A preset from before Overdrive asks for Heavy: that wins, with Overdrive off
+    p.apply_preset(&mut host, &json!({"fps": 30, "format": "mjpeg", "resolution": "1920 x 1080"})).unwrap();
+    assert_eq!((p.stream_format(), p.overdrive), (FORMAT_MJPEG, false));
+    assert_eq!(p.props()["overdrive-enabled"], false);
+    assert_eq!(p.props()["overdrive-tip"], "Overdrive only works with Light.");
+}
+
+#[test]
+fn a_preset_can_bring_overdrive_and_its_size_in_one_step() {
+    let (mut p, mut host) = on_fast_lens();
+    p.apply_preset(&mut host, &json!({"fps": 24, "format": "h264", "resolution": "1920 x 1080", "overdrive": true, "overdrive_fps": 120})).unwrap();
+    let ours: Vec<Value> = sent(&host).into_iter().filter(|b| b["action"] == "overdrive").collect();
+    assert_eq!(ours, [json!({"action": "overdrive", "value": 1, "fps": 120, "width": 1280, "height": 720})]);
+    assert_eq!(p.get_config()["resolution"], "1920 x 1080", "the size it's picked for comes back without Overdrive");
 }

@@ -2018,11 +2018,17 @@ msgstr "曝光"
 msgid "Exposure bracket"
 msgstr "包围曝光"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "曝光模式"
 
 msgid "Exposure time"
 msgstr "曝光时间"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "曝光、白平衡、对焦、镜头以及手机相机的其他设置。"
@@ -2168,6 +2174,9 @@ msgstr "包围对焦"
 
 msgid "Focus distance"
 msgstr "对焦距离"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "对焦已在“相机”卡片中设为手动。"
@@ -2345,6 +2354,9 @@ msgstr "获取 adb"
 
 msgid "Get adb from Google"
 msgstr "从 Google 获取 adb"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "请站好位置。短暂倒计时后将定格分身。"
@@ -4188,6 +4200,18 @@ msgstr "通过 Wi-Fi 或 USB 调试"
 
 msgid "Over time"
 msgstr "跨帧"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST 会将文本作为请求正文发送，GET 会将其附加到网址末尾。"
@@ -7395,6 +7419,9 @@ msgstr "手机已停止串流"
 msgid "The phone took too long to take the photo."
 msgstr "手机拍照超时。"
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "手机的 H.264 编码器已停止"
 
@@ -7470,6 +7497,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "画面显示在此窗口中。在 macOS 上，其他应用暂时还不能把它当作相机使用。"
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "在提供适用于这台电脑的下载之前，无法开启此插件。"
@@ -8058,6 +8088,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "钨丝灯"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "关闭所有滤镜以查看无滤镜时的画面。"
@@ -8697,6 +8730,9 @@ msgstr "白色"
 
 msgid "White balance"
 msgstr "白平衡"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "白平衡模式"

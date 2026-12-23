@@ -106,6 +106,14 @@ Resolution{{ <button_icon name="grid" /> }}
 FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
+{% <upcoming version="5.6.0"> %}
+**Overdrive** is a switch below the frame rate, on lenses with a slow motion mode that's faster than what they give apps normally. With it on you can pick 60 or 120 fps, usually at 720p or 1080p only. It'll probably use more power and make the phone warmer.
+
+Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you turn it off, and then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light**. Taking a photo pauses the video for a moment.
+
+If the phone can't do it after all, Overdrive turns off with a message and the stream continues at the normal frame rate.
+{% </upcoming> %}
+
 Canvas size
 : The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own (with even numbers).
 

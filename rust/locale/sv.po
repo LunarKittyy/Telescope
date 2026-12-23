@@ -2020,11 +2020,17 @@ msgstr "Exponering"
 msgid "Exposure bracket"
 msgstr "Exponeringsgaffling"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Exponeringsläge"
 
 msgid "Exposure time"
 msgstr "Exponeringstid"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Exponering, vitbalans, fokus, objektiv och andra inställningar för telefonens kamera."
@@ -2170,6 +2176,9 @@ msgstr "Fokusgaffling"
 
 msgid "Focus distance"
 msgstr "Fokusavstånd"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Fokus är inställt på Manuell i kortet Kamera."
@@ -2347,6 +2356,9 @@ msgstr "Hämta adb"
 
 msgid "Get adb from Google"
 msgstr "Hämta adb från Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Ställ dig på plats. Klonen skapas efter en kort nedräkning."
@@ -4196,6 +4208,18 @@ msgstr "Via Wi-Fi eller USB-felsökning"
 
 msgid "Over time"
 msgstr "Över tid"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST skickar texten som begärans innehåll och GET lägger till den i adressen."
@@ -7411,6 +7435,9 @@ msgstr "Telefonen slutade strömma"
 msgid "The phone took too long to take the photo."
 msgstr "Det tog för lång tid för telefonen att ta fotot."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Telefonens H.264-kodare slutade fungera"
 
@@ -7487,6 +7514,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Bilden visas i det här fönstret. Andra appar kan inte använda den som kamera på macOS än."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Tillägget kan inte slås på förrän det finns en nedladdning för den här datorn."
@@ -8075,6 +8105,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Glödlampa"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Stäng av alla filter för att se bilden utan dem."
@@ -8714,6 +8747,9 @@ msgstr "Vit"
 
 msgid "White balance"
 msgstr "Vitbalans"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Vitbalansläge"

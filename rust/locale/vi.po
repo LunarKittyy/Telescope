@@ -2018,11 +2018,17 @@ msgstr "Độ phơi sáng"
 msgid "Exposure bracket"
 msgstr "Bao phơi sáng"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Chế độ phơi sáng"
 
 msgid "Exposure time"
 msgstr "Thời gian phơi sáng"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Độ phơi sáng, cân bằng trắng, lấy nét, ống kính và các cài đặt khác của camera điện thoại."
@@ -2168,6 +2174,9 @@ msgstr "Bao lấy nét"
 
 msgid "Focus distance"
 msgstr "Khoảng cách lấy nét"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Lấy nét đang ở chế độ Thủ công trong thẻ Camera."
@@ -2345,6 +2354,9 @@ msgstr "Tải adb"
 
 msgid "Get adb from Google"
 msgstr "Tải adb từ Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Vào vị trí. Bản phân thân sẽ được chụp sau vài giây đếm ngược."
@@ -4188,6 +4200,18 @@ msgstr "Qua Wi-Fi hoặc gỡ lỗi USB"
 
 msgid "Over time"
 msgstr "Theo thời gian"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST gửi văn bản trong phần thân yêu cầu còn GET thêm văn bản vào địa chỉ."
@@ -7395,6 +7419,9 @@ msgstr "Điện thoại đã dừng truyền phát"
 msgid "The phone took too long to take the photo."
 msgstr "Điện thoại mất quá nhiều thời gian để chụp ảnh."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Bộ mã hóa H.264 của điện thoại đã dừng"
 
@@ -7470,6 +7497,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Hình ảnh hiện trong cửa sổ này. Trên macOS, các ứng dụng khác chưa thể dùng nó làm camera."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Không thể bật tiện ích bổ sung cho đến khi có bản tải về cho máy tính này."
@@ -8058,6 +8088,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Đèn sợi đốt"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Tắt tất cả các bộ lọc để xem hình ảnh gốc."
@@ -8697,6 +8730,9 @@ msgstr "Trắng"
 
 msgid "White balance"
 msgstr "Cân bằng trắng"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Chế độ cân bằng trắng"

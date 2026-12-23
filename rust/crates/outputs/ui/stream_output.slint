@@ -1,7 +1,7 @@
 // The Stream output card: resolution, frame rate and shape as three
 // tiles, Light or Heavy, then JPEG quality or bitrate. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Card, RailRow, Slider, Segmented, ChoiceField, UnfoldGroup, Unfolding, Page, PageGroup } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Card, RailRow, SwitchRow, Slider, Segmented, ChoiceField, UnfoldGroup, Unfolding, Page, PageGroup } from "@ui-kit/ui-kit.slint";
 
 export component StreamOutputCard inherits Card {
     in property <bool> active: true;
@@ -19,6 +19,12 @@ export component StreamOutputCard inherits Card {
     in property <[string]> ar-items: ["-"];
     in-out property <int> ar-current;
     in property <bool> ar-enabled;
+    in property <bool> overdrive;
+    in property <bool> overdrive-shown;
+    in property <bool> overdrive-enabled: true;
+    in property <string> overdrive-tip;
+    in property <bool> heavy-locked;
+    callback overdrive-toggled(bool);
     in property <bool> h264: true;
     in property <bool> h264-enabled: true;
     in property <string> light-tip;
@@ -73,22 +79,39 @@ export component StreamOutputCard inherits Card {
             picked(i) => { root.res-current = i; root.res-picked(i); }
         }
     }
-    RailRow {
-        icon: Icons.film;
-        label: @tr("Frame rate");
-        tip-detail: root.fps-tip;
-        hue: root.hue;
-        enabled: active;
-        ChoiceField {
-            caption: @tr("Frame rate");
-            compact: true;
-            shortcut: "stream.fps";
-            items: root.fps-items;
-            current <=> root.fps-current;
-            gone: root.fps-gone;
-            tip: @tr("Frame rate");
+    UnfoldGroup {
+        RailRow {
+            icon: Icons.film;
+            label: @tr("Frame rate");
             tip-detail: root.fps-tip;
-            picked(i) => { root.fps-current = i; root.fps-picked(i); }
+            hue: root.hue;
+            enabled: active;
+            ChoiceField {
+                caption: @tr("Frame rate");
+                compact: true;
+                shortcut: "stream.fps";
+                items: root.fps-items;
+                current <=> root.fps-current;
+                gone: root.fps-gone;
+                tip: @tr("Frame rate");
+                tip-detail: root.fps-tip;
+                picked(i) => { root.fps-current = i; root.fps-picked(i); }
+            }
+        }
+        Unfolding {
+            open: root.overdrive-shown;
+            SwitchRow {
+                icon: Icons.timer;
+                label: @tr("Overdrive");
+                tip: @tr("Overdrive");
+                tip-detail: root.overdrive-tip;
+                hue: root.hue;
+                enabled: active && root.overdrive-enabled;
+                changed: root.overdrive;
+                checked: root.overdrive;
+                shortcut: "stream.overdrive";
+                toggled(v) => { root.overdrive-toggled(v); }
+            }
         }
     }
     RailRow {
@@ -141,7 +164,7 @@ export component StreamOutputCard inherits Card {
             Segmented {
                 hue: root.hue;
                 items: [@tr("Light"), @tr("Heavy")];
-                disabled: [!active || !h264-enabled, !active];
+                disabled: [!active || !h264-enabled, !active || heavy-locked];
                 has-icons: [true, true];
                 icons: [Icons.bolt, Icons.heavy];
                 tips: [@tr("Light"), @tr("Heavy")];

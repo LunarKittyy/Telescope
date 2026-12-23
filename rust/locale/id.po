@@ -2018,11 +2018,17 @@ msgstr "Eksposur"
 msgid "Exposure bracket"
 msgstr "Bracket eksposur"
 
+msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
+msgstr ""
+
 msgid "Exposure mode"
 msgstr "Mode eksposur"
 
 msgid "Exposure time"
 msgstr "Waktu eksposur"
+
+msgid "Exposure, white balance and focus are automatic with Overdrive on."
+msgstr ""
 
 msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
 msgstr "Eksposur, white balance, fokus, lensa, dan pengaturan kamera ponsel lainnya."
@@ -2168,6 +2174,9 @@ msgstr "Bracket fokus"
 
 msgid "Focus distance"
 msgstr "Jarak fokus"
+
+msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
+msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Fokus diatur ke Manual di kartu Kamera."
@@ -2345,6 +2354,9 @@ msgstr "Dapatkan adb"
 
 msgid "Get adb from Google"
 msgstr "Dapatkan adb dari Google"
+
+msgid "Get higher frame rates from the phone's slow motion mode, which will probably use more power and make the phone warmer."
+msgstr ""
 
 msgid "Get in place. The clone is taken after a short countdown."
 msgstr "Ambil posisi. Kloning akan diambil setelah hitung mundur singkat."
@@ -4188,6 +4200,18 @@ msgstr "Lewat Wi-Fi atau debugging USB"
 
 msgid "Over time"
 msgstr "Seiring waktu"
+
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive only works with Light."
+msgstr ""
+
+msgid "Overdrive sets this itself. Turn it off to use your own setting again."
+msgstr ""
+
+msgid "Overdrive turned off"
+msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST mengirim teks sebagai isi permintaan dan GET menambahkannya ke alamat."
@@ -7395,6 +7419,9 @@ msgstr "Ponsel berhenti streaming"
 msgid "The phone took too long to take the photo."
 msgstr "Ponsel membutuhkan waktu terlalu lama untuk mengambil foto."
 
+msgid "The phone wouldn't start its slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
+
 msgid "The phone's H.264 encoder stopped"
 msgstr "Encoder H.264 ponsel terhenti"
 
@@ -7470,6 +7497,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Gambar hanya tampil di jendela ini. Aplikasi lain belum bisa memakainya sebagai kamera di macOS."
+
+msgid "The picture stopped in the phone's slow motion mode. The stream is running at the usual frame rate again."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Plugin tidak dapat diaktifkan sampai ada unduhan untuk komputer ini."
@@ -8058,6 +8088,9 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Tungsten"
+
+msgid "Turn Overdrive off to use Heavy."
+msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Nonaktifkan semua filter untuk melihat gambar tanpanya."
@@ -8697,6 +8730,9 @@ msgstr "Putih"
 
 msgid "White balance"
 msgstr "White balance"
+
+msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
+msgstr ""
 
 msgid "White balance mode"
 msgstr "Mode white balance"
