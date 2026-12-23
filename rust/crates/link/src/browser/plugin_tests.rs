@@ -18,6 +18,8 @@ struct TestHost {
     saves: u32,
     /// Ids with settings saved.
     settings: Vec<String>,
+    /// Ids the settings name elsewhere, like in a layout.
+    named: Vec<String>,
     forgotten: Vec<String>,
     /// stop_stream calls, waiting tiles included.
     stopped: Vec<String>,
@@ -57,6 +59,9 @@ impl BrowserHost for TestHost {
     }
     fn has_device_settings(&self, source_id: &str) -> bool {
         self.settings.iter().any(|s| s == source_id)
+    }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        self.settings.iter().chain(&self.named).filter(|s| s.starts_with(prefix)).cloned().collect()
     }
     fn forget_device_settings(&mut self, source_id: &str) {
         self.forgotten.push(source_id.into());
@@ -609,6 +614,26 @@ fn an_earlier_versions_remembered_browsers_become_cameras() {
     assert_eq!(saved["cameras"], json!([{"id": "browser:pixel-aaaaaaaa", "name": "Chrome on Android"}]));
     assert_eq!(saved.get("known"), None);
     assert_eq!(r.offer().source, SOURCE_ID, "Add a source doesn't hand out an adopted one");
+}
+
+#[test]
+fn a_browser_an_earlier_version_had_in_a_layout_is_still_there_to_connect() {
+    let now = unix_now();
+    // One the earlier version still remembered, one it had forgotten because nothing was changed for it, and what isn't an id
+    let named = ["browser:tablet-aaaaaaaa", "browser:laptop-bbbbbbbb", "browser:/audio"].map(String::from).to_vec();
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"size": "720p", "known": {"tablet-aaaaaaaa": {"name": "Safari on iPad", "seen": now}}})).unwrap();
+    r.host.named = named.clone();
+    r.plugin.ready(&mut r.host);
+    assert_eq!(r.source("browser:tablet-aaaaaaaa").name(), "Safari on iPad");
+    assert_eq!(r.source("browser:laptop-bbbbbbbb").name(), "Browser camera 2");
+    assert_eq!(r.plugin.cameras.len(), 3);
+    // Only a version from before the list is caught up on: a camera removed later stays removed, even with a layout naming it
+    let mut next = Rig::new();
+    next.plugin.set_config(&json!({"cameras": []})).unwrap();
+    next.host.named = named;
+    next.plugin.ready(&mut next.host);
+    assert_eq!(next.plugin.cameras.len(), 1);
 }
 
 #[test]

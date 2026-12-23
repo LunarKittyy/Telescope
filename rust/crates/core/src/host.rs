@@ -454,6 +454,10 @@ pub trait HostSettings {
     /// A device-local plugin's settings saved for source_id's stream; {} without any.
     fn device_config(&self, source_id: Option<&str>, plugin_name: &str) -> Value;
     fn has_device_settings(&self, name: &str) -> bool;
+    /// The source ids starting with prefix that the saved settings name where a person put them: own settings, layouts, given names, presets.
+    fn saved_source_ids(&self, _prefix: &str) -> Vec<String> {
+        Vec::new()
+    }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>);
     fn forget_device_settings(&mut self, name: &str);
     /// Store a device's settings (presets included) and its virtual camera under a new id too, and show them if the panels are on the new id.
