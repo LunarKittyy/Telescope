@@ -10,6 +10,8 @@ import numpy as np
 WIDTH, HEIGHT, FPS, FRAMES = 720, 1280, 30, 900
 # The emulator shows only x 0 to 304 and y 370 to 910 of a video this size, so that's where the code sits, small enough for a 2x zoom
 MIDDLE = (152, 640)
+SHOWN = (304, 540)
+FINE = 2           # a screen's QR code needs more detail: its video is this many times the size
 SPREAD = 60        # from the middle of the picture to a square's middle, in pixels
 SQUARE = 28
 CELLS, CELL = 5, 15
@@ -70,18 +72,24 @@ def _white_frame(screen: np.ndarray, place: tuple) -> tuple:
     return a, b, a + w, b + h
 
 
-def write_still(path: Path, shot: Path, place: tuple, seconds: int = 3) -> None:
-    """A video of a QR code on a screenshot, where the emulator's camera shows it."""
+def write_still(path: Path, shot: Path, place: tuple, across: int, seconds: int = 4) -> None:
+    """A video of a phone held in front of a QR code on a screenshot, about this many of the screen's pixels across with the code in the middle."""
     import av
     from PIL import Image
     screen = Image.open(shot).convert("RGB")
-    part = screen.crop(_white_frame(np.asarray(screen), place))  # at its own size it fits the scanner's frame
-    picture = Image.new("RGB", (WIDTH, HEIGHT), (235, 235, 235))
-    picture.paste(part, (MIDDLE[0] - part.width // 2, MIDDLE[1] - part.height // 2))
+    left, top, right, bottom = _white_frame(np.asarray(screen), place)
+    x, y = (left + right) / 2, (top + bottom) / 2
+    size, at = tuple(n * FINE for n in SHOWN), tuple((m * 2 - n) * FINE // 2 for m, n in zip(MIDDLE, SHOWN))
+    picture = Image.new("RGB", (WIDTH * FINE, HEIGHT * FINE), (235, 235, 235))
     with av.open(str(path), "w") as out:
         stream = out.add_stream("libx264", rate=FPS, options={"crf": "8", "preset": "veryfast", "g": "30", "bf": "0"})
-        stream.width, stream.height, stream.pix_fmt = WIDTH, HEIGHT, "yuv420p"
-        for _ in range(FPS * seconds):
+        stream.width, stream.height, stream.pix_fmt = *picture.size, "yuv420p"
+        for number in range(FPS * seconds):
+            # A hand never holds quite still: a little nearer and further away again
+            w = across * (1 + 0.05 * np.sin(2 * np.pi * number / (FPS * seconds)))
+            h = w * SHOWN[1] / SHOWN[0]
+            corner = (w / size[0], 0, x - w / 2, 0, h / size[1], y - h / 2)
+            picture.paste(screen.transform(size, Image.Transform.AFFINE, corner, Image.Resampling.BICUBIC), at)
             out.mux(stream.encode(av.VideoFrame.from_ndarray(np.asarray(picture), format="rgb24")))
         out.mux(stream.encode())
 

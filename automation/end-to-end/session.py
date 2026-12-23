@@ -70,7 +70,7 @@ class Session:
 
     # What a scenario does
 
-    def show_phone(self, what: str | None) -> None:
+    def show_phone(self, what: str | None, across: int = 700) -> None:
         """Holds the phone in front of what has this name on the computer's screen, from the next time its camera opens. None: the usual video again."""
         video = self.out / "lab" / "camera.mp4"
         if what is None:
@@ -78,7 +78,7 @@ class Session:
             return
         shot = self.out / "lab" / "screen.png"
         self.lab.screenshot(shot)
-        picture.write_still(video, shot, self.desktop.place(what))
+        picture.write_still(video, shot, self.desktop.place(what), across)
 
     def pair(self, cable: bool = True) -> None:
         """Two freshly installed apps, paired. Without the cable the desktop has no adb and the six digits do it."""
