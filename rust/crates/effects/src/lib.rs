@@ -57,6 +57,7 @@ pub mod colour_grading;
 pub mod shared;
 pub mod scopes;
 pub mod sheet;
+mod sheet_clean;
 pub mod stereo;
 pub mod stereo_headset;
 pub mod stereo_match;

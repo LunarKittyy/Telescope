@@ -4,13 +4,15 @@
 
 use crate::imgops::Remap;
 use crate::pixels::{put_rgb, to_rgb};
+use crate::sheet_clean::clean;
 use crate::sheet::{self, card_rows, usable_corners, warp_for, warp_map, Sheet, Warp, BACKDROP, P, STRETCH_MAX, STRETCH_MIN};
 use crate::shared::Paired;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::actions::{self, round_half_even, Choice};
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, ShaderStep, Touch};
+use telescope_core::blocks::on_planes;
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{Host, PickKind, Poster, View};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{keep_bytes, with_spares};
@@ -88,18 +90,14 @@ impl CpuStep for DeskStep {
         match self.sheet.cleanup.as_str() {
             "contrast" => {
                 let (sw, sh) = sheet::shade_size(rw, rh);
-                let k = sheet::shade_kernel();
-                let k = |i: usize| -> [u32; 4] { std::array::from_fn(|j| k.get(i * 4 + j).copied().unwrap_or(0)) };
                 params["small"] = json!([sw, sh]);
-                params["k0"] = json!(k(0));
-                params["k1"] = json!(k(1));
-                params["k2"] = json!(k(2));
-                params["k3"] = json!(k(3));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [sw, sh], [sw, sh], [sw, sh]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh], [sw, sh]]);
             }
             "bw" => {
+                let (sw, sh) = sheet::shade_size(rw, rh);
+                params["small"] = json!([sw, sh]);
                 params["block"] = json!(sheet::bw_block(rw, rh));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [rw, rh], [rw.div_ceil(8), rh], [rw, rh], [rw, rh.div_ceil(8)]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh]]);
             }
             _ => {}
         }
@@ -154,10 +152,19 @@ impl DeskStep {
         let Some(rgb) = to_rgb(frame) else { return };
         let (_, warp, map) = self.made.as_mut().expect("made above");
         let map = map.get_or_insert_with(|| warp_map(size.0, size.1, &warp.matrix, warp.rect.2, warp.rect.3));
-        let out = sheet::straighten_with(&rgb, size.0, size.1, &self.sheet, warp, map);
+        let out = sheet::straighten_with(&rgb, size.0, size.1, warp, map);
+        let rect = warp.rect;
         put_rgb(frame, &out);
         keep_bytes(rgb);
         keep_bytes(out);
+        let black_and_white = self.sheet.cleanup == "bw";
+        if black_and_white || self.sheet.cleanup == "contrast" {
+            on_planes(frame, |planes| clean(planes, rect, black_and_white));
+        }
+        if black_and_white && matches!(frame.format, PixelFormat::Rgba | PixelFormat::Bgra) {
+            // Such a picture gets what changed on the planes added to its own colours, which leaves them a little off grey
+            frame.data_mut().as_chunks_mut::<4>().0.iter_mut().for_each(|p| *p = if p[1] > 127 { [255; 4] } else { [0, 0, 0, 255] });
+        }
     }
 }
 
@@ -558,7 +565,7 @@ impl Plugin for DeskPlugin {
             return None;
         }
         let sheet = self.sheet()?;
-        // The cleanups run on the card in passes over the straightened sheet; the CPU half does it all the way it always has
+        // The clean-ups work the light on the paper out in small passes first; the CPU half does it as sheet_clean.rs has it
         let wgsl = match sheet.cleanup.as_str() {
             "contrast" => DESK_CONTRAST,
             "bw" => DESK_BW,
