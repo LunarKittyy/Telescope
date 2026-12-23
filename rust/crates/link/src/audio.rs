@@ -22,7 +22,7 @@ impl AudioFeed for AudioStream {
     fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
         match self.resp.read(&mut self.buf) {
             Ok(0) => Err(FeedEnd::Closed),
-            Ok(n) => Ok(AudioPacket { data: self.buf[..n].to_vec(), time_ns: telescope_core::time::monotonic_ns() }),
+            Ok(n) => Ok(AudioPacket { data: self.buf[..n].to_vec(), time_ns: telescope_core::time::monotonic_ns(), at: None }),
             Err(e) => Err(FeedEnd::Error(e.to_string())),
         }
     }

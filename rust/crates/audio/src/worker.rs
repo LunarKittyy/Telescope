@@ -5,7 +5,7 @@
 //! read on the old one is stuck: the old thread lets go as soon as its read comes back.
 
 use telescope_core::i18n::Fields;
-use crate::jitter::{target_for, JitterBuffer, CHUNK};
+use crate::jitter::{JitterBuffer, CHUNK};
 use crate::shape::{Controls, MakeDenoiser, Measure, Shaper};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -113,7 +113,7 @@ impl AudioWorker {
             shared: Arc::new(Shared {
                 stop: AtomicBool::new(false),
                 controls: Controls::default(),
-                buffer: Mutex::new(JitterBuffer::with_target(target_for(url))),
+                buffer: Mutex::new(JitterBuffer::default()),
                 measure: Mutex::new(Measure::default()),
                 on_status,
                 route: Mutex::new(Route { url: url.into(), open }),
@@ -244,9 +244,9 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
         {
             let mut buffer = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
             if feed.restarted() {
-                buffer.splice(); // fade across, and don't count the gap as audio running late
+                buffer.new_feed(); // don't count the gap as audio running late
             }
-            buffer.push(&packet.data);
+            buffer.push(&packet.data, packet.at);
         }
         s.measure.lock().unwrap_or_else(|e| e.into_inner()).measure(&s.controls, &packet.data);
         if !told {
@@ -269,14 +269,10 @@ fn read_loop(s: &Arc<Shared>) {
             match w {
                 // The route moved on since this one connected (a newer hand-over, say): it lets go
                 Wake::Ready(_, _, url) if s.route.lock().unwrap_or_else(|e| e.into_inner()).url != url => {}
-                Wake::Ready(feed, first, url) => {
+                Wake::Ready(feed, first, _) => {
                     next_id += 1;
                     s.current.store(next_id, Ordering::SeqCst);
-                    {
-                        let mut b = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
-                        b.splice();
-                        b.set_target_ms(target_for(&url));
-                    }
+                    s.buffer.lock().unwrap_or_else(|e| e.into_inner()).new_feed();
                     s.measure.lock().unwrap_or_else(|e| e.into_inner()).reset();
                     running = Some(next_id);
                     s.read_from(&*feed);
@@ -307,20 +303,13 @@ fn read_loop(s: &Arc<Shared>) {
                     continue;
                 }
             }
-            let (url, open) = {
-                let r = s.route.lock().unwrap_or_else(|e| e.into_inner());
-                (r.url.clone(), r.open.clone())
-            };
+            let open = s.route.lock().unwrap_or_else(|e| e.into_inner()).open.clone();
             match open(&s.opening) {
                 Ok(_) if s.stopped() => break, // stopped while it opened: the connection goes unread
                 Ok(feed) => {
                     next_id += 1;
                     s.current.store(next_id, Ordering::SeqCst);
-                    {
-                        let mut b = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
-                        b.restart_clock();
-                        b.set_target_ms(target_for(&url));
-                    }
+                    s.buffer.lock().unwrap_or_else(|e| e.into_inner()).new_feed();
                     s.measure.lock().unwrap_or_else(|e| e.into_inner()).reset();
                     running = Some(next_id);
                     s.read_from(&*feed);
@@ -396,7 +385,7 @@ fn write_once(s: &Shared, open_sink: &OpenSink, shaper: &mut Shaper, recovering:
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::jitter::{MAX_MS, WIFI_TARGET_MS};
+    use crate::jitter::TARGET_MS;
     use crate::shape::tests::{bytes, chunk};
     use std::collections::VecDeque;
 
@@ -409,7 +398,7 @@ pub(crate) mod tests {
                 return Err(FeedEnd::Closed);
             }
             let n = self.0.len().min(480);
-            Ok(AudioPacket { data: self.0.drain(..n).collect(), time_ns: 0 })
+            Ok(AudioPacket { data: self.0.drain(..n).collect(), time_ns: 0, at: None })
         }
     }
 
@@ -562,7 +551,7 @@ pub(crate) mod tests {
     impl AudioFeed for Endless {
         fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
             std::thread::sleep(Duration::from_millis(5));
-            Ok(AudioPacket { data: bytes(&vec![self.0; 240]), time_ns: 0 })
+            Ok(AudioPacket { data: bytes(&vec![self.0; 240]), time_ns: 0, at: None })
         }
     }
 
@@ -579,15 +568,15 @@ pub(crate) mod tests {
 
     #[test]
     fn a_source_that_reconnected_doesnt_count_its_gap_as_late_audio() {
-        /// 10 ms at a time on a clock of its own, with 300 ms before the 20th, which it may own up to as a new run.
+        /// 10 ms at a time on a clock of its own, with 150 ms before the 20th, which it may own up to as a new run.
         struct Gap(u32, bool, bool, Arc<AtomicU64>);
         impl AudioFeed for Gap {
             fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
                 std::thread::sleep(Duration::from_millis(1));
                 self.0 += 1;
-                self.3.fetch_add(if self.0 == 20 { 300 } else { 10 }, Ordering::SeqCst);
+                self.3.fetch_add(if self.0 == 20 { 150 } else { 10 }, Ordering::SeqCst);
                 self.2 = self.1 && self.0 == 20;
-                Ok(AudioPacket { data: bytes(&vec![1; 480]), time_ns: 0 })
+                Ok(AudioPacket { data: bytes(&vec![1; 480]), time_ns: 0, at: None })
             }
 
             fn restarted(&mut self) -> bool {
@@ -601,7 +590,7 @@ pub(crate) mod tests {
                 Ok(Box::new(Gap(0, says_so, false, fed.clone())) as Box<dyn AudioFeed>)
             }), sink_opener(&Sink::default()));
             let clock = Box::new(move || read.load(Ordering::SeqCst) as f64 / 1000.0);
-            *w.shared.buffer.lock().unwrap() = JitterBuffer::new(WIFI_TARGET_MS, MAX_MS, clock, true);
+            *w.shared.buffer.lock().unwrap() = JitterBuffer::new(TARGET_MS, clock, true);
             w.start();
             // Well past the gap on the feed's clock, which starts at 1 s
             assert!(until(|| now_ms.load(Ordering::SeqCst) > 1700, 10.0));
@@ -609,7 +598,8 @@ pub(crate) mod tests {
             w.stop();
             target
         };
-        assert_eq!((target(true), target(false)), (40, 120));
+        let (told, untold) = (target(true), target(false));
+        assert!(told < 25 && untold > told + 80, "{told} and {untold} ms");
     }
 
     #[test]
@@ -635,7 +625,7 @@ pub(crate) mod tests {
         assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
         // The route moved on to usb, whose connection never comes up, while an older hand-over was already on its way
         w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
-        let first = AudioPacket { data: bytes(&chunk(300)), time_ns: 0 };
+        let first = AudioPacket { data: bytes(&chunk(300)), time_ns: 0, at: None };
         w.shared.wake(Wake::Ready(Box::new(Endless(300, stale_closed.clone())), first, "https://old/v1/audio".into()));
         assert!(until(|| stale_closed.load(Ordering::SeqCst), 3.0));
         assert!(!wifi_closed.load(Ordering::SeqCst)); // the connection in use stayed
@@ -720,7 +710,7 @@ pub(crate) mod tests {
         impl AudioFeed for Stalls {
             fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
                 if std::mem::replace(&mut self.0, false) {
-                    return Ok(AudioPacket { data: bytes(&chunk(100)), time_ns: 0 });
+                    return Ok(AudioPacket { data: bytes(&chunk(100)), time_ns: 0, at: None });
                 }
                 self.1.store(true, Ordering::SeqCst);
                 std::thread::sleep(Duration::from_secs(10));

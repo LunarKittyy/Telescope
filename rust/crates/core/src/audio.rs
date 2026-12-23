@@ -3,10 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 /// Audio as it arrives from the phone, before decoding.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct AudioPacket {
     pub data: Vec<u8>,
     pub time_ns: u64,
+    /// The number of its first sample in the source's own count, which shows what got lost before it; None when the source doesn't count.
+    pub at: Option<i64>,
 }
 
 /// What the microphone card asks for (the Microphone plugin's settings that change the sound itself).
