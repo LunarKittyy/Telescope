@@ -76,6 +76,8 @@ pub struct Window {
     pub(crate) pieces: Vec<PieceRef>,
     fold_version: Cell<i32>,
     save_timer: slint::Timer,
+    /// Saves that failed in a row, which space out the next tries.
+    failed_saves: Cell<u32>,
     /// The controls an outside caller just touched (touched.rs), and the timers that fade and clear their outlines.
     touches: RefCell<crate::touched::Touches>,
     touch_timer: slint::Timer,
@@ -563,6 +565,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         pieces,
         fold_version: Cell::new(0),
         save_timer: slint::Timer::default(),
+        failed_saves: Cell::new(0),
         touches: RefCell::default(),
         touch_timer: slint::Timer::default(),
         services,
@@ -2109,11 +2112,17 @@ impl Window {
     }
 
     pub fn schedule_save(self: &Rc<Self>) {
+        self.save_in(save_wait(0));
+    }
+
+    fn save_in(self: &Rc<Self>, wait: Duration) {
         let weak = Rc::downgrade(self);
-        self.save_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(500), move || {
+        self.save_timer.start(slint::TimerMode::SingleShot, wait, move || {
             if let Some(w) = weak.upgrade() {
-                if !w.state.borrow_mut().save_now() {
-                    w.schedule_save();
+                let saved = w.state.borrow_mut().save_now();
+                w.failed_saves.set(if saved { 0 } else { w.failed_saves.get().saturating_add(1) });
+                if !saved {
+                    w.save_in(save_wait(w.failed_saves.get()));
                 }
                 w.process();
             }
@@ -2231,6 +2240,11 @@ impl Window {
             vision.shutdown();
         }
     }
+}
+
+/// How long a save waits after this many failed ones in a row: each try reads the file on the window's thread, which can take a moment when it can't be read.
+fn save_wait(failed: u32) -> Duration {
+    Duration::from_millis(500 << failed.min(7)).min(Duration::from_secs(60))
 }
 
 fn open_url(url: &str) {
@@ -2508,6 +2522,12 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
 
 #[cfg(test)]
 mod popout_tests {
+    #[test]
+    fn a_save_that_keeps_failing_is_tried_less_and_less_often() {
+        let waits: Vec<u64> = [0, 1, 2, 6, 7, 8, u32::MAX].map(|n| super::save_wait(n).as_millis() as u64).to_vec();
+        assert_eq!(waits, [500, 1000, 2000, 32000, 60000, 60000, 60000]);
+    }
+
     #[test]
     fn a_restart_tells_the_dev_launcher_whether_to_stream_again() {
         assert_eq!((super::restart_exit_code(false), super::restart_exit_code(true)), (75, 76));
