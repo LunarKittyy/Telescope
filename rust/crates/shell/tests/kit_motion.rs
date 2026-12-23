@@ -264,6 +264,21 @@ fn the_glow_breathes_three_times_and_then_nothing_runs() {
 }
 
 #[test]
+fn a_slow_computer_draws_less_of_the_glow_and_not_a_longer_one() {
+    let ui = make(GLOW, 100.0, 100.0);
+    let mut late = Vec::new();
+    // Its first tick comes 900 ms late and doesn't use the glow up, the others come five times a second
+    step(900);
+    for _ in 0..39 {
+        late.push(num(&ui, "level"));
+        step(200);
+    }
+    assert!(late[0] < 0.1, "it begins at its beginning: {late:?}");
+    assert!(late.iter().any(|l| *l > 0.95) && late.iter().skip(3).any(|l| *l < 0.35), "it breathes: {late:?}");
+    assert_eq!(slint::platform::duration_until_next_timer_update(), None, "7.8 s later it is over");
+}
+
+#[test]
 fn without_movement_the_glow_is_a_still_ring() {
     for how in ["reduced", "off"] {
         let ui = make(GLOW, 100.0, 100.0);

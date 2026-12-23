@@ -346,7 +346,7 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Unfold` | A card or section opening and closing | 170 ms open, 130 ms shut |
 | `Press` | A button's face going back after a click | 220 ms, in at once |
 | `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
-| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second, then a still ring; still from the start with motion reduced or off |
+| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second (fewer on a slow computer, in the same time), then a still ring; still from the start with motion reduced or off |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).

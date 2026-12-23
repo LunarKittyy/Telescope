@@ -403,8 +403,17 @@ export component Glow inherits Rectangle {
     property <float> breaths: 3;
     // How many breaths have passed. It ends where a breath begins, so coming to rest doesn't show
     property <float> passed;
+    // When it began, from the first tick after it came up. The place comes from the clock, so ticks that come late skip ahead and it ends on time
+    property <duration> began: -1ms;
     out property <float> level: Motion.moves && passed < breaths ? min(1, passed * 4) * (0.65 + 0.35 * Math.sin(passed * 360deg)) : 0.65;
-    Timer { interval: 33ms; running: Motion.moves && passed < breaths; triggered => { passed += 33 / 2600; } }
+    Timer {
+        interval: 33ms;
+        running: Motion.moves && passed < breaths;
+        triggered => {
+            if (began < 0ms) { began = animation-tick() - 33ms; }
+            passed = min(breaths, (animation-tick() - began) / 2600ms);
+        }
+    }
     for ring in [{ by: 2px, ink: 0.95 }, { by: 4px, ink: 0.42 }, { by: 6px, ink: 0.16 }]: Rectangle {
         x: -ring.by;
         y: -ring.by;
