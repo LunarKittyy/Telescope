@@ -33,7 +33,7 @@ Webhook
 : Sends a request when you go on or off air, for Home Assistant, a smart plug and the like. POST sends what you put in **Going on air** or **Going off air** (`{"on_air": true}` if empty), GET adds it to the address. **Send a test** tries it at once.
 
   {% <fold title="If the webhook stops answering"> %}
-  You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first.
+  You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first, also when you log out or shut the computer down.
   {% </fold> %}
 
 While you're on air an **On air** button shows next to the settings button{{ <button_icon name="sliders" /> }}.

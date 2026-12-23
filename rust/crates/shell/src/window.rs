@@ -76,6 +76,8 @@ pub struct Window {
     pub(crate) pieces: Vec<PieceRef>,
     fold_version: Cell<i32>,
     save_timer: slint::Timer,
+    /// Saves that failed in a row, which space out the next tries.
+    failed_saves: Cell<u32>,
     /// The controls an outside caller just touched (touched.rs), and the timers that fade and clear their outlines.
     touches: RefCell<crate::touched::Touches>,
     touch_timer: slint::Timer,
@@ -568,6 +570,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         pieces,
         fold_version: Cell::new(0),
         save_timer: slint::Timer::default(),
+        failed_saves: Cell::new(0),
         touches: RefCell::default(),
         touch_timer: slint::Timer::default(),
         services,
@@ -2122,11 +2125,17 @@ impl Window {
     }
 
     pub fn schedule_save(self: &Rc<Self>) {
+        self.save_in(save_wait(0));
+    }
+
+    fn save_in(self: &Rc<Self>, wait: Duration) {
         let weak = Rc::downgrade(self);
-        self.save_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(500), move || {
+        self.save_timer.start(slint::TimerMode::SingleShot, wait, move || {
             if let Some(w) = weak.upgrade() {
-                if !w.state.borrow_mut().save_now() {
-                    w.schedule_save();
+                let saved = w.state.borrow_mut().save_now();
+                w.failed_saves.set(if saved { 0 } else { w.failed_saves.get().saturating_add(1) });
+                if !saved {
+                    w.save_in(save_wait(w.failed_saves.get()));
                 }
                 w.process();
             }
@@ -2246,11 +2255,17 @@ impl Window {
     }
 }
 
+/// How long a save waits after this many failed ones in a row: each try reads the file on the window's thread, which can take a moment when it can't be read.
+fn save_wait(failed: u32) -> Duration {
+    Duration::from_millis(500 << failed.min(7)).min(Duration::from_secs(60))
+}
+
 fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-pub use crate::tray::{raise, restart};
+pub use crate::tray::{quit_and_wait, raise, restart};
+use crate::tray::{Stage, RUN};
 
 /// Lets go of the window build() registered, once it's shut down (the scene renders build one after another).
 pub fn forget() {
@@ -2492,7 +2507,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.ui.window().on_close_requested(move || weak.upgrade().map_or(slint::CloseRequestResponse::HideWindow, |w| w.close_requested()));
     window.refresh_tray_menu();
     let tray_timer = slint::Timer::default();
-    if window.has_tray() && !window.watch_tray() {
+    if services.tray.is_some() && !window.watch_tray() {
         let weak = Rc::downgrade(&window);
         tray_timer.start(slint::TimerMode::Repeated, Duration::from_millis(200), move || {
             if let Some(w) = weak.upgrade() {
@@ -2506,21 +2521,31 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.process();
     // Building the cards' pages leaves freed memory behind
     (app_hooks().release_memory)();
-    slint::run_event_loop_until_quit().map_err(|e| {
-        telescope_core::gpu_marker::keep();
-        e.to_string()
-    })?;
-    // A normal end is no crash, also when the window never drew (it stayed in the tray)
-    telescope_core::gpu_marker::clear();
+    RUN.reached(Stage::Running);
+    let ended = slint::run_event_loop_until_quit();
     drop(tray_timer);
-    let _ = window.ui.hide();
+    if ended.is_ok() {
+        // A normal end is no crash, also when the window never drew (it stayed in the tray)
+        telescope_core::gpu_marker::clear();
+        let _ = window.ui.hide();
+    } else {
+        telescope_core::gpu_marker::keep();
+    }
+    // Also after a desktop that went away under the window, which a logout can do before it asks Telescope to end
     window.shut_down();
     WINDOW.with(|w| *w.borrow_mut() = None);
-    Ok(())
+    RUN.reached(Stage::Ended);
+    ended.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod popout_tests {
+    #[test]
+    fn a_save_that_keeps_failing_is_tried_less_and_less_often() {
+        let waits: Vec<u64> = [0, 1, 2, 6, 7, 8, u32::MAX].map(|n| super::save_wait(n).as_millis() as u64).to_vec();
+        assert_eq!(waits, [500, 1000, 2000, 32000, 60000, 60000, 60000]);
+    }
+
     #[test]
     fn a_restart_tells_the_dev_launcher_whether_to_stream_again() {
         assert_eq!((super::restart_exit_code(false), super::restart_exit_code(true)), (75, 76));

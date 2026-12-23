@@ -860,6 +860,10 @@ msgstr ""
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr ""
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr ""
 

@@ -13,9 +13,15 @@ env:
   RUST_MIN_STACK: 8388608
   CARGO_BUILD_WARNINGS: deny
 
+concurrency:
+  group: rust-speed-${{ github.ref }}
+
 jobs:
   speed:
     runs-on: ubuntu-latest
+    concurrency:
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust

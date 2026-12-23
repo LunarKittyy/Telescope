@@ -176,8 +176,9 @@ impl ConfigFile {
             match read(&self.path) {
                 Ok(data) => break data,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(empty()),
-                // Often brief (a virus scanner or sync app holding the file); starting fresh would save over it later
-                Err(e) if attempt == 2 => {
+                // Often brief (a virus scanner or sync app holding the file); starting fresh would save over it later. Missing rights
+                // on Linux don't pass by themselves, and a wait would hold up the window at every save
+                Err(e) if attempt == 2 || (cfg!(unix) && e.kind() == io::ErrorKind::PermissionDenied) => {
                     if mode == Mode::Strict {
                         return Err(e);
                     }
