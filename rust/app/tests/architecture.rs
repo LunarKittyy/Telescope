@@ -486,3 +486,35 @@ fn status_kinds_are_ones_the_cards_style() {
     assert!(rules > 20, "found only {rules} colour rules");
     assert!(unknown.is_empty(), "{}", unknown.join("\n"));
 }
+
+/// Every property a card lets others set and every callback it has is one its crate names, or nothing sets it and nobody answers it.
+#[test]
+fn every_name_a_card_declares_is_used() {
+    fn files(folder: PathBuf, kind: &str) -> Vec<PathBuf> {
+        let inside = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+        inside.flat_map(|p| if p.is_dir() { files(p, kind) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with(kind)).collect()
+    }
+    let (mut unused, mut cards) = (Vec::new(), 0);
+    for krate in std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates")).unwrap().flatten().map(|e| e.path()) {
+        let rust: String = files(krate.join("src"), ".rs").iter().filter(|p| !p.to_string_lossy().ends_with("tests.rs")).map(|p| std::fs::read_to_string(p).unwrap()).collect();
+        for text in files(krate.join("ui"), ".slint").iter().map(|p| std::fs::read_to_string(p).unwrap().replace('\r', "")) {
+            for card in text.split("export component ").skip(1).filter(|c| c.lines().next().unwrap().contains(" inherits Card")) {
+                let name = card.split(' ').next().unwrap();
+                // The camera card's names are put together from a table of the phone's controls
+                if name == "CameraCard" {
+                    continue;
+                }
+                cards += 1;
+                for line in card.split("\n}").next().unwrap().lines() {
+                    let declared = line.strip_prefix("    callback ").or_else(|| line.strip_prefix("    in property <").or(line.strip_prefix("    in-out property <"))?.split_once("> ").map(|(_, n)| n));
+                    let Some(word) = declared.and_then(|d| d.split([':', ';', '(', ' ']).next()) else { continue };
+                    if !rust.contains(&format!("\"{word}\"")) {
+                        unused.push(format!("{name}: {word}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(cards > 30, "only {cards} cards found");
+    assert!(unused.is_empty(), "{unused:?}");
+}
