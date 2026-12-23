@@ -13,6 +13,68 @@
 #![allow(unsafe_code)]
 #![warn(missing_docs)]
 
+/// Telescope patch: blocks of a dependency node's size, kept for the next binding instead of going back to the allocator (see PATCH.txt).
+mod node_pool {
+    #![allow(unsafe_code)]
+    use core::alloc::Layout;
+
+    /// A dependency node: its place in the binding's list, its two links and the binding it belongs to
+    const NODE: Layout = Layout::new::<[*const (); 4]>();
+    /// 128 KB of them at most
+    #[cfg(feature = "std")]
+    const MOST: usize = 4096;
+
+    #[cfg(feature = "std")]
+    struct Pool(core::cell::UnsafeCell<alloc::vec::Vec<*mut u8>>);
+    #[cfg(feature = "std")]
+    impl Drop for Pool {
+        fn drop(&mut self) {
+            for block in self.0.get_mut().drain(..) {
+                // Safety: every block in the pool was allocated with this layout and nobody else has it
+                unsafe { alloc::alloc::dealloc(block, NODE) }
+            }
+        }
+    }
+    #[cfg(feature = "std")]
+    std::thread_local! { static POOL: Pool = const { Pool(core::cell::UnsafeCell::new(alloc::vec::Vec::new())) } }
+
+    /// Safety: as `alloc::alloc::alloc`
+    #[inline]
+    pub unsafe fn take(layout: Layout) -> *mut u8 {
+        #[cfg(feature = "std")]
+        if layout == NODE {
+            // Safety: nothing else borrows the list while it is popped, on this thread or another
+            if let Ok(Some(block)) = POOL.try_with(|p| unsafe { (*p.0.get()).pop() }) {
+                return block;
+            }
+        }
+        // Safety: the caller's
+        unsafe { alloc::alloc::alloc(layout) }
+    }
+
+    /// Safety: as `alloc::alloc::dealloc`, for a block `take` gave
+    #[inline]
+    pub unsafe fn give(block: *mut u8, layout: Layout) {
+        #[cfg(feature = "std")]
+        if layout == NODE {
+            let kept = POOL.try_with(|p| {
+                // Safety: nothing else borrows the list while it is pushed to: the allocator never comes back here
+                let pool = unsafe { &mut *p.0.get() };
+                let room = pool.len() < MOST;
+                if room {
+                    pool.push(block);
+                }
+                room
+            });
+            if matches!(kept, Ok(true)) {
+                return;
+            }
+        }
+        // Safety: the caller's
+        unsafe { alloc::alloc::dealloc(block, layout) }
+    }
+}
+
 /// A singly linked list whose nodes are pinned in raw allocations.
 /// Nodes are also referenced through external raw pointers in the
 /// dependency tracking system.
@@ -44,7 +106,7 @@ mod single_linked_list_pin {
                 unsafe {
                     cur = (*node.as_ptr()).next;
                     core::ptr::drop_in_place(&raw mut (*node.as_ptr()).value);
-                    alloc::alloc::dealloc(
+                    super::node_pool::give(
                         node.as_ptr().cast(),
                         core::alloc::Layout::new::<SingleLinkedListPinNode<T>>(),
                     );
@@ -59,7 +121,7 @@ mod single_linked_list_pin {
             // Safety: raw allocation, written once and never moved
             let ptr = unsafe {
                 let layout = core::alloc::Layout::new::<SingleLinkedListPinNode<T>>();
-                let mem = alloc::alloc::alloc(layout) as *mut SingleLinkedListPinNode<T>;
+                let mem = super::node_pool::take(layout) as *mut SingleLinkedListPinNode<T>;
                 assert!(!mem.is_null(), "allocation failed");
                 core::ptr::write(mem, node);
                 NonNull::new_unchecked(mem)

@@ -8,7 +8,7 @@ import { FlickBar } from "scroll.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Tip } from "tip.slint";
 import { SearchWords } from "setting.slint";
-import { Motion, Worm, WormFill, Fade } from "motion.slint";
+import { Motion, Worm, WormFill, Fade, Gone } from "motion.slint";
 import { Icons } from "../icons.slint";
 
 // Kind "segmented": equal raised segments side by side. The picked one has a thick border in the card's colour and a muted inside,
@@ -638,10 +638,9 @@ export component ChoiceField inherits Rectangle {
             close-now();
         }
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: closing;
-        triggered => { close-now(); }
+    Gone {
+        leaving: closing;
+        done => { close-now(); }
     }
     // Open it, or take it back from the fade-out it is in the middle of (a click on the field while it is going turns it round)
     function open-list() {

@@ -264,17 +264,22 @@ export component Peek inherits Rectangle {
     in property <length> point-y;
     in property <length> point-w;
     in property <length> point-h;
-    property <length> ax: root.absolute-position.x + (has-point ? point-x : 0px);
-    property <length> ay: root.absolute-position.y + (has-point ? point-y : 0px);
-    property <length> aw: has-point ? point-w : root.width;
-    property <length> ah: has-point ? point-h : root.height;
+    // Followed only while the bubble is up (see Tip)
+    property <length> ax: open ? left() : 0px;
+    property <length> ay: open ? top() : 0px;
+    property <length> aw: open ? wide() : 0px;
+    property <length> ah: open ? tall() : 0px;
+    pure function left() -> length { root.absolute-position.x + (has-point ? point-x : 0px) }
+    pure function top() -> length { root.absolute-position.y + (has-point ? point-y : 0px) }
+    pure function wide() -> length { has-point ? point-w : root.width }
+    pure function tall() -> length { has-point ? point-h : root.height }
     x: 0px;
     y: 0px;
     width: 100%;
     height: 100%;
     init => { id = Peeks.claim(); }
     function present() {
-        Peeks.show(id, kind, values, picture, text, hue, ax, ay, aw, ah);
+        Peeks.show(id, kind, values, picture, text, hue, left(), top(), wide(), tall());
     }
     function refresh() {
         if (open) { present(); }

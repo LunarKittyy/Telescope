@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with eleven changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with twelve changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -151,3 +151,7 @@ of the expression, and what runs an expression straight from its slot goes throu
 On a Slint update: a new reader of a MutExpression has to go through Unit::code or Unit::read. One that borrows the slot itself finds the place instead. eval_expression still runs what is there (Unit::misread), logs that
 once and fails a debug assertion, which the tests hit. Code that looks at an expression without running it isn't helped.
 Every borrow of a MutExpression in this crate was gone through on 23 Dec 2026: none reads an expression without looking for its place first. They are in Unit itself, plus saved.rs and make_static, which only get documents that were just compiled.
+
+Twelfth change, in eval.rs and lib.rs (search for evaluations): a count of the bindings, geometries and handlers a thread has worked out.
+
+Why: app/tests/smooth_motion.rs counts what a step of an animation costs, because times are too noisy on CI. Drop it with that test.

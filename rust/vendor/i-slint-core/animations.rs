@@ -235,8 +235,38 @@ impl Instant {
     }
 }
 
+/// Telescope patch: how far into an animation its first picture may be, and how long an animation waits for that picture (see PATCH.txt)
+const FIRST_PICTURE_MS: u64 = 16;
+const WAITS_FOR_A_PICTURE_MS: u64 = 3000;
+
+/// Telescope patch: the first picture of the animations begun since the last one, shared by all of them.
+#[derive(Debug, Default)]
+pub(crate) struct FirstPicture {
+    /// An animation has been evaluated for it
+    asked: Cell<bool>,
+    /// The tick it was drawn at and when it was ready
+    drawn: Cell<Option<(Instant, Instant)>>,
+}
+
+impl FirstPicture {
+    /// The start an animation begun at `start` counts from, and whether that is final: the work before its first picture doesn't use the animation up.
+    pub(crate) fn start(&self, start: Instant, now: Instant) -> (Instant, bool) {
+        self.asked.set(true);
+        match self.drawn.get() {
+            Some((tick, ready)) => (Instant(ready.0 - tick.0.saturating_sub(start.0).min(FIRST_PICTURE_MS)).min(now), true),
+            None if now.0.saturating_sub(start.0) > WAITS_FOR_A_PICTURE_MS => (start, true),
+            None => (Instant(start.0.max(now.0.saturating_sub(FIRST_PICTURE_MS))), false),
+        }
+    }
+}
+
 /// The AnimationDriver
 pub struct AnimationDriver {
+    /// Telescope patch: set by an application whose windows draw by themselves: see `start_with_the_picture`
+    waits_for_pictures: Cell<bool>,
+    /// The picture the animations begun since the last one wait for, and the last one's tick
+    first_picture: core::cell::RefCell<alloc::rc::Rc<FirstPicture>>,
+    last_picture: Cell<Instant>,
     /// Indicate whether there are any active animations that require a future call to update_animations.
     active_animations: Cell<bool>,
     global_instant: core::pin::Pin<Box<crate::Property<Instant>>>,
@@ -245,6 +275,9 @@ pub struct AnimationDriver {
 impl Default for AnimationDriver {
     fn default() -> Self {
         AnimationDriver {
+            waits_for_pictures: Cell::default(),
+            first_picture: Default::default(),
+            last_picture: Cell::default(),
             active_animations: Cell::default(),
             global_instant: Box::pin(crate::Property::new_named(
                 Instant::default(),
@@ -263,6 +296,26 @@ impl AnimationDriver {
         if current_tick != new_tick {
             self.active_animations.set(false);
             self.global_instant.as_ref().set(new_tick);
+        }
+    }
+
+    /// Telescope patch: an animation that starts from now on begins with the first picture that shows it, not with the click that caused it, so the work of the
+    /// click and of that picture doesn't use up its first steps. Its length stays, and later pictures that come late still skip ahead.
+    pub fn start_with_the_picture(&self, on: bool) {
+        self.waits_for_pictures.set(on);
+    }
+
+    /// What an animation that starts at `start` waits for: None where nothing waits, and for one a picture has been drawn since.
+    pub(crate) fn first_picture(&self, start: Instant) -> Option<alloc::rc::Rc<FirstPicture>> {
+        (self.waits_for_pictures.get() && start >= self.last_picture.get()).then(|| self.first_picture.borrow().clone())
+    }
+
+    /// A picture of a window was drawn and is ready at `now`.
+    pub(crate) fn picture_drawn(&self, now: Instant) {
+        let tick = self.global_instant.as_ref().get_untracked();
+        self.last_picture.set(tick);
+        if self.first_picture.borrow().asked.get() {
+            self.first_picture.take().drawn.set(Some((tick, now)));
         }
     }
 

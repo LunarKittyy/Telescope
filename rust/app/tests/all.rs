@@ -90,6 +90,7 @@ mod settings_sections;
 mod settings_window;
 mod setup_about_ui;
 mod shortcut_search_frames;
+mod smooth_motion;
 mod spout_send_card;
 mod stand_ins;
 mod stargazer_per_phone;

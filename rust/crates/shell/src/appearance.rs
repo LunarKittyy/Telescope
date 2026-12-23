@@ -71,15 +71,38 @@ pub fn apply_opening(ui: &ComponentInstance) {
     apply(ui);
     let weak = ui.as_weak();
     let first = std::cell::Cell::new(true);
+    let pace = Pace::default();
     let noted = ui.window().set_rendering_notifier(move |state, _| {
-        if matches!(state, slint::RenderingState::AfterRendering) && first.replace(false) {
+        if !matches!(state, slint::RenderingState::AfterRendering) {
+            return;
+        }
+        if first.replace(false) {
             let_move(weak.clone());
+        }
+        if let Some(ui) = weak.upgrade() {
+            pace.drawn(ui.window());
         }
     });
     if noted.is_ok() {
         motion::set(ui, Motion::Off);
     } else if UNTOLD.get() {
         keep_still(ui);
+    }
+}
+
+/// Keeps a window that's being resized from drawing faster than the screen shows it. Pictures of one size wait in a short queue, but a new size starts an
+/// empty one, so a fast computer would send many too many and then stand still until the screen has caught up.
+#[derive(Default)]
+pub struct Pace(std::cell::Cell<Option<slint::PhysicalSize>>);
+
+impl Pace {
+    /// A picture is about to be shown: after the first one of a new size the next waits until the screen has taken it (only Wayland can say so).
+    pub fn drawn(&self, window: &slint::Window) {
+        use slint::winit_030::WinitWindowAccessor;
+        let size = window.size();
+        if self.0.replace(Some(size)).is_some_and(|last| last != size) {
+            window.with_winit_window(|w| w.pre_present_notify());
+        }
     }
 }
 
