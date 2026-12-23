@@ -358,22 +358,6 @@ fn a_stroked_path_in_the_kit_is_fitted_on_purpose() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The words a fold's title says about its state ("Expanded. Press Space..." / "Collapsed...") are for a screen reader only: they may be read
-/// into an accessible-description, never drawn and never a tooltip's name or body.
-#[test]
-fn a_folds_state_words_are_for_screen_readers_only() {
-    let mut problems = Vec::new();
-    for (path, text) in all_slint() {
-        for (n, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap();
-            if (code.contains("FoldText.expanded") || code.contains("FoldText.collapsed")) && !code.contains("accessible-description") {
-                problems.push(format!("{path}:{}: {}", n + 1, line.trim()));
-            }
-        }
-    }
-    assert!(problems.is_empty(), "FoldText belongs in accessible-description only:\n{}", problems.join("\n"));
-}
-
 /// An icon that is part of a row or a control never carries a tooltip of its own: the row or control says it (a `Tip` inside an `Icon` would name the picture
 /// instead of the thing). A bare icon that is the whole label gets its tip from the row, drawn beside the `Icon`, not inside it; a help mark (`Icons.help`) is its own control and may carry one.
 #[test]

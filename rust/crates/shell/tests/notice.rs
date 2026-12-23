@@ -9,7 +9,7 @@ fn a_notice_shows_its_words_and_ok_closes_it() {
     let ui = telescope_shell::notice::build("Telescope can't start", "Something else is holding its lock.\n\nClose that program.").unwrap();
     ui.show().unwrap();
     let labels: Vec<String> = ElementHandle::find_by_element_type_name(&ui, "Text").filter_map(|e| e.accessible_label().map(|l| l.to_string())).collect();
-    assert!(labels.iter().any(|l| l == "Telescope can't start"), "{labels:?}");
+    assert!(ElementHandle::find_by_accessible_label(&ui, "Telescope can't start").next().is_some());
     assert!(labels.iter().any(|l| l.starts_with("Something else is holding its lock.")), "{labels:?}");
     let ok = ElementHandle::find_by_accessible_label(&ui, "OK").next().expect("an OK button");
     assert!(ui.window().is_visible());

@@ -3,7 +3,7 @@
 use crate::rig;
 use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::Value;
 use slint::ComponentHandle;
 use std::cell::Cell;
@@ -359,12 +359,12 @@ fn every_card_in_the_window_folds() {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
     w.process();
-    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_checkable() == Some(true))).collect();
-    // The Microphone card has no rows until a phone is paired, and a card with nothing in it is not a fold
-    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| t.as_str() != "Microphone").collect();
+    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_expandable() == Some(true))).collect();
+    // These two have no rows until a phone is paired, and a card with nothing in it is not a fold
+    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| !["Microphone", "Expose for my face"].contains(&t.as_str())).collect();
     assert!(unfolding.is_empty(), "these don't fold: {unfolding:?}");
     let toggle = |label: &str, key: &str| {
-        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
+        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Button) && e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
         e.invoke_accessible_default_action();
         assert!(w.state.borrow().collapse.is_folded(key), "{key}");
     };
@@ -413,13 +413,13 @@ fn a_plugin_switched_off_and_on_again_has_its_folds_as_it_left_them() {
     assert!(!again.state.borrow().collapse.is_folded("monitoring/Phone"));
     again.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
     again.ui.show().unwrap();
-    // Open on screen: a title's toggle is checked while what's under it shows
-    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_checked();
+    // Open on screen: a title says it is expanded while what is under it shows
+    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_expanded();
     assert_eq!((open("Transforms"), open("Camera"), open("Phone")), (Some(false), Some(false), Some(true)));
     let height = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).map(|e| e.size().height).fold(0.0, f32::max);
     assert_eq!((height("Rotation"), height("Sharpening")), (0.0, 0.0), "what's under a folded title takes up no room");
     assert!(height("Battery under") > 0.0, "the Phone card stays open");
-    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_checkable() == Some(true)).expect("its title");
+    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_expandable() == Some(true)).expect("its title");
     title.invoke_accessible_default_action();
     // A person's fold glides
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(400));

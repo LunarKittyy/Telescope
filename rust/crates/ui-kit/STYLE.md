@@ -106,6 +106,19 @@ No hairline border round a box. Surfaces separate by tone steps and spacing. A l
 - Long text in a label, option, readout, link, button or box that doesn't fit ends in an ellipsis and must not leave its row. A tip grows down instead.
 - Keyboard focus is the accent ring (`FocusRing`), shown only after Tab or an arrow key.
 
+## Keyboard and screen readers
+
+The kit's controls do all this already. It matters when you draw something new or give a control its words.
+
+- Tab stops once at every control and once in a group of options, a list or a menu, where the arrows move on. Enter and Space do what a click does, Delete resets a slider and Escape leaves whatever opened. F6 goes to the next card, Shift+F10 opens the right-click menu.
+- A drag needs keys that end in the same place (the arrows on a `Pad`, up and down on a row that moves).
+- A control has a role, a name for its purpose ("Zoom", not "2x") and its state. A number is read as it is shown, with its unit (`accessible-value`). The tooltip's words become the description through `Spoken.more`, which leaves out what the name said.
+- Every text is heard once. A word inside a control that already has it as its name gets `accessible-role: none`. Icons get it too.
+- News is announced (a lost phone, a finished download). `Status`, banners and rows with a problem do it already and anything else holds an `Announce`. Each window has one `Voice` for it, which also covers a card that is scrolled away. Never announce something that changes every second.
+- A dialog takes the focus when it opens and its title is read. With a text box in it, set `takes-focus: false` and focus the box.
+
+`telescope-rs scenes OUT --check` goes through every scene with Tab and prints what breaks these rules, and `OUT/<scene>.txt` is what Tab stops at, in order. The app's tests do the same for the windows and one scene of each kind.
+
 ## Control kinds
 
 Each exported widget declares its kind in code: `out property <string> control-kind`. A test checks every widget has one from this list and that cards outside the kit draw no controls of their own.
@@ -124,7 +137,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
 | `field` | TextField, NumberField, TextArea | text, placeholder, icon, skeleton lines |
-| `pad` | Pad | ranges, the drawing on it, readout, a frame handle for a map |
+| `pad` | Pad, KeyPointer | ranges, the drawing on it, readout, a frame handle for a map; the ring the arrow keys move over a picture |
 | `wheel` | ColourWheel | the puck's place, the colour it adds, hue |
 | `dial` | Dial | stops, which of them are named, whether it goes between them (`free`) |
 | `jog` | Jog | range |
@@ -136,7 +149,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
 | `list-row` | ListRow, DragRow | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place |
-| `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll |
+| `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll; `holds-tab` for one drawn in the window instead of a pop-up |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
@@ -147,7 +160,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -195,7 +208,7 @@ Shift while dragging goes a tenth as far on everything that is dragged (sliders,
 Four controls that the card redesigns need, built on the same states as the rest (muted at rest, a thick border and muted inside when active, `press` or `Theme.held` while held, `dis` on `trough` when disabled, the accent ring from the keyboard). Each holds its size in every state (empty or disabled included).
 
 - `ToggleTile` (kind `toggle`) is a `SwitchTile` without its switch. An icon and a name on a raised tile `Theme.tile` high. The thick border in the card's colour is the state. With no text it is an icon tile (Previous, Play, Next), named by `name`. Space and Enter flip it.
-- `PictureSegmented` (kind `segmented`) is a `Segmented` whose options are drawings. Same tiles, same picking, same keys (Tab stops, arrows move and pick, Space picks). The drawing is the caller's and goes inside the control, with option `i` in the square from `x: i * pitch`, `cell-width` by `art-height` and reads `shown` and its own `disabled` for how to look. `show-names` writes each option's name under its drawing, the drawing (`art-size` tall) and the name centred in the tile as one group; otherwise the name is the tooltip. If any name in the row is too long for its tile, no name in that row is drawn (all names or none, with none cut short or shrunk) and the tooltips carry them all. A drawing takes no pointer and draws no `border-width` (use a `Path` outline).
+- `PictureSegmented` (kind `segmented`) is a `Segmented` whose options are drawings. Same tiles, same picking, same keys (Tab stops once, arrows move and pick). The drawing is the caller's and goes inside the control, with option `i` in the square from `x: i * pitch`, `cell-width` by `art-height` and reads `shown` and its own `disabled` for how to look. `show-names` writes each option's name under its drawing, the drawing (`art-size` tall) and the name centred in the tile as one group; otherwise the name is the tooltip. If any name in the row is too long for its tile, no name in that row is drawn (all names or none, with none cut short or shrunk) and the tooltips carry them all. A drawing takes no pointer and draws no `border-width` (use a `Path` outline).
 - `Pad` (kind `pad`) is one box that sets two numbers (the Transforms card's pan map is the one use now, as Desk mode's sheet size went back to a Width and a Height slider and white balance is two sliders too), `value-x` across and `value-y` up and down (`y-up` sets which way is more), each with its own range and step. Its height is 2 for every 3 of its width unless the caller overrides it (about 230 px in the card's 342 px column) and in a layout it can't be squeezed flatter than 1 for every 2 of width, to give both axes a similar length of movement. A crosshair marks where both are neutral (`centre-x`, `centre-y`), the handle is a circle that takes the card's colour held, with a halo. What is drawn on it (the sheet) and any button on it (a Reset) are its children. A drawing can follow the handle through `handle-x` and `handle-y`. `handle-fill` puts the colour under the handle in the handle. `readout` is a chip at a corner. The pad rounds its own corners over any drawing. Arrow keys move one step, Shift moves a tenth of the range, Home and a double-click go to the default (`has-default`, else the centre). It reports `moved` then `released` with both numbers like a slider and skips both when neither changed. No typed value yet.
 
   With `box-w` and `box-h` the handle is a frame instead of a puck, for a crop on a map. The frame's middle runs from half its size in and always lies on the pad. What is outside it is dimmed (`Theme.stage` at 0.6) and its outline is the card's colour (quiet at rest, full colour while held or hovered, tinted inside while held, `dis` when disabled). A press inside the frame sticks to where it was taken and follows the pointer's own distance without jumping; a press outside brings the frame's middle there. The pad still shows its drawing when disabled (the frame goes grey, no veil over it), `has-centre: false` leaves out the crosshair, `spoken` is what a screen reader reads in place of the readout and `shortcut-adds` gives the add items of a pad that stands for two actions. `held` is true while a press has the handle.
