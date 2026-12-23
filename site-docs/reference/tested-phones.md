@@ -64,7 +64,7 @@ Android 16, tested with 5.2.1-nightly.4978. A test on Linux reported slow lens r
 
 ## Add your phone {#add}
 
-Is your phone missing? [Tell me how it went](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility). In the phone app, open **About**, tap **Copy diagnostics** and paste it there. Most of the row can be filled in from that, and even one stream helps.
+Is your phone missing? [Tell me how it went](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility). Open the settings{{ <button_icon name="sliders" app="phone" /> }} at the top right of the phone app, tap **Copy diagnostics** and paste it there. Most of the row can be filled in from that. Even one stream helps.
 
 ## Phones that close apps {#closing-apps}
 

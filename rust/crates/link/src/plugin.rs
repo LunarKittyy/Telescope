@@ -89,6 +89,16 @@ const P_CABLE_LOOK: &str = "cable_look";
 /// How long the phone's step waits for a pairing before it names a firewall it can't read the rules of (ufw).
 const FIREWALL_WAIT_MS: u64 = 15_000;
 
+/// The setup checklist's name, and what the two tell each other: the code and what's in its way, the first phone, a button there.
+const GUIDE: &str = "onboarding";
+const PAIRING_NEWS: &str = "pairing";
+const FIRST_PHONE: &str = "first_phone";
+const GUIDE_ASKS: &str = "guide_asks";
+
+fn own_addresses() -> Vec<String> {
+    crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect()
+}
+
 /// How a phone on a cable that isn't paired shows under Plugged in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UsbRow {
@@ -146,9 +156,11 @@ struct UsbOffer {
     hello: UsbHello,
 }
 
-/// The Add a source dialog while it's open.
+/// Pairing with a code, while Add a source has it open or the setup checklist shows it.
 struct AddPhone {
     offer: Option<Arc<dyn PairingOffer>>,
+    /// This computer's addresses when the offer was made, which the code holds.
+    addresses: Vec<String>,
     qr: (Vec<usize>, usize),
     wifi_text: String,
     usb_text: String,
@@ -307,6 +319,9 @@ pub struct ConnectionPlugin {
     cable_paired: Option<(String, String)>,
     /// The cable step closed on last, as net_closed.
     cable_closed: Option<cable_pair::Flow>,
+    /// The setup checklist shows, and what it was last told: it has the code, the phones found nearby and a firewall in the way.
+    guide: bool,
+    guide_told: Value,
     /// What the firewall check reads and runs.
     firewall_sys: Arc<dyn firewall::System + Send + Sync>,
 }
@@ -327,6 +342,7 @@ impl ConnectionPlugin {
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
             found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_closed: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
             cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None, cable_closed: None,
+            guide: false, guide_told: Value::Null,
             firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
         }
     }
@@ -955,6 +971,7 @@ impl ConnectionPlugin {
         for offer in offers {
             self.take_usb_paired(host, &offer);
         }
+        self.sync_guide(host);
         self.look_at_cable();
         if self.usb_auto.looking || !self.adb_available {
             return;
@@ -1594,17 +1611,25 @@ impl ConnectionPlugin {
     pub fn open_add_phone(&mut self, host: &mut dyn Host) {
         self.link.presence_hint();
         self.end_cable();
-        self.add_kind = "phone".into();
-        if self.add.is_some() {
+        let opened = std::mem::replace(&mut self.add_kind, "phone".into()) == "phone";
+        if self.add.is_none() {
+            self.start_pairing(host);
+        } else if opened {
             self.render_add(host, true);
             return;
         }
+        self.start_usb(host);
+        self.render_add(host, true);
+    }
+
+    /// Offers a pairing code, for the dialog or the setup checklist.
+    fn start_pairing(&mut self, host: &mut dyn Host) {
         let (cid, cname) = {
             let c = self.conn();
             (c.computer_id.clone(), c.computer_name.clone())
         };
         let mut add = AddPhone {
-            offer: None, qr: (Vec::new(), 0), wifi_text: String::new(), usb_text: String::new(), usb_kind: "status_dim",
+            offer: None, addresses: own_addresses(), qr: (Vec::new(), 0), wifi_text: String::new(), usb_text: String::new(), usb_kind: "status_dim",
             usb_action: String::new(), usb_pick_action: String::new(), usb_states: Vec::new(), chosen: None, chosen_at: Instant::now(), reached: Arc::default(),
             gave_up: None, last_offer: HashMap::new(), paired: None,
             confirming: false, licence: None, firewall: None, firewall_due: false, firewall_busy: false, firewall_allowed: None,
@@ -1620,8 +1645,7 @@ impl ConnectionPlugin {
                     add.wifi_text = tr("This computer isn't on a network right now. Pair over USB.");
                 } else {
                     add.qr = qr(&offer.payload());
-                    // "Pair a computer" is the phone app's button (pair_a_computer in its strings.xml)
-                    add.wifi_text = tr("In the phone app, tap Pair a computer");
+                    add.wifi_text = tr("Scan this in the phone app");
                     self.check_firewall(offer.as_ref());
                     host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
                 }
@@ -1634,8 +1658,53 @@ impl ConnectionPlugin {
             }
         }
         self.add = Some(add);
-        self.start_usb(host);
-        self.render_add(host, true);
+    }
+
+    /// Keeps the setup checklist's code up while it shows and no phone is paired, with a new one once this computer's addresses change.
+    fn sync_guide(&mut self, host: &mut dyn Host) {
+        if self.add_open {
+            return self.tell_guide(host);
+        }
+        let wanted = self.guide && self.net_flow.is_none() && {
+            let c = self.conn();
+            c.phones.is_empty() && c.selected_id.is_none()
+        };
+        if self.add.as_ref().is_some_and(|a| !wanted || a.addresses != own_addresses()) {
+            self.end_pairing(host);
+        }
+        if wanted && self.add.is_none() && self.conn().phones.is_empty() {
+            self.start_pairing(host);
+        }
+        self.tell_guide(host);
+    }
+
+    /// The code holds a secret, so it goes to the checklist alone and never on the bus for every plugin.
+    fn tell_guide(&mut self, host: &mut dyn Host) {
+        let add = self.add.as_ref().filter(|a| self.guide && a.paired.is_none());
+        let (text, detail, command, action) = add.map(Self::firewall_view).unwrap_or_default();
+        let told = json!({
+            "cells": add.map_or(&[][..], |a| &a.qr.0), "size": add.map_or(0, |a| a.qr.1),
+            "offline": add.is_some_and(|a| a.qr.1 == 0),
+            "found": self.found_phones.first().map(|f| json!({"id": f.id, "name": f.name})),
+            "problem": {"text": text, "detail": detail, "command": command, "action": action, "busy": add.is_some_and(|a| a.firewall_busy)},
+        });
+        if self.guide && told != self.guide_told {
+            self.guide_told = told.clone();
+            host.emit(Event::Posted { owner: GUIDE.into(), token: PAIRING_NEWS.into(), data: told });
+        }
+    }
+
+    /// What the checklist's buttons ask for.
+    fn on_guide(&mut self, host: &mut dyn Host, data: &Value) {
+        if data["allow"] == true {
+            return self.allow_through_firewall(host);
+        }
+        if data["cable"] == true {
+            return if self.link.has_cable_link() { self.open_cable(host, None) } else { self.open_add_phone(host) };
+        }
+        if let Some(phone) = self.found_phones.iter().find(|f| data["connect"].as_str() == Some(f.id.as_str())).cloned() {
+            self.ask_found(host, phone);
+        }
     }
 
     /// Looks for a firewall that keeps phones from the pairing port, off the UI thread.
@@ -1651,7 +1720,7 @@ impl ConnectionPlugin {
         host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
         let busy = add.firewall_busy;
         if !std::mem::replace(&mut add.firewall_due, true) {
-            self.render_add(host, true);
+            self.render_add(host, self.add_open);
         }
         if !busy {
             self.check_firewall(offer.as_ref());
@@ -1665,7 +1734,7 @@ impl ConnectionPlugin {
         (add.firewall_busy, add.firewall_allowed) = (true, None);
         let sys = self.firewall_sys.clone();
         self.spawn(P_FIREWALL_ALLOWED, move || json!(firewall::allow_on_windows(sys.as_ref(), port)));
-        self.render_add(host, true);
+        self.render_add(host, self.add_open);
     }
 
     fn on_firewall_allowed(&mut self, host: &mut dyn Host, data: &Value) {
@@ -1678,7 +1747,7 @@ impl ConnectionPlugin {
                 self.check_firewall(offer.as_ref());
             }
         }
-        self.render_add(host, true);
+        self.render_add(host, self.add_open);
     }
 
     /// The firewall line's props: (text, detail, command, action), all blank when nothing is in the way or it isn't time to say so.
@@ -1891,7 +1960,6 @@ impl ConnectionPlugin {
         put("step-found", json!(self.found_phone_rows()));
         put("title", json!(tr("Telescope app")));
         put("kinds", json!(self.add_rows()));
-        put("subtitle", json!(if paired { tr("You can start streaming now.") } else { tr("Open the app on the phone first.") }));
         put("qr-cells", json!(add.qr.0));
         put("qr-size", json!(add.qr.1));
         put("wifi-text", json!(add.wifi_text));
@@ -1935,7 +2003,7 @@ impl ConnectionPlugin {
         for (k, v) in &view {
             let key = match k.as_str() {
                 "editing" => continue, // only the Sources tab changes an address
-                "kind" | "title" | "kinds" | "subtitle" => format!("add-{k}"),
+                "kind" | "title" | "kinds" => format!("add-{k}"),
                 _ => k.clone(),
             };
             flat.insert(key, v.clone());
@@ -1944,6 +2012,7 @@ impl ConnectionPlugin {
         flat.insert("add-open".into(), json!(open && self.editing.is_none()));
         host.set_ui_props("card", &Value::Object(flat));
         host.set_ui_props("sources", &json!({"add-open": open, "add": view}));
+        self.tell_guide(host);
     }
 
     /// A row was picked: a system opens its list, or its one way directly, and a kind opens its step.
@@ -2056,7 +2125,7 @@ impl ConnectionPlugin {
             add.usb_text = idle;
             add.usb_kind = "status_dim";
         }
-        self.render_add(host, true);
+        self.render_add(host, self.add_open);
     }
 
     fn send_offer(&mut self, serial: &str) {
@@ -2179,6 +2248,7 @@ impl ConnectionPlugin {
         self.end_pairing(host);
         self.add_kind.clear();
         self.render_add(host, false);
+        self.sync_guide(host);
     }
 
     /// Withdraws the pairing offer (taking in a phone that paired a moment before) and stops watching for a cable.
@@ -2223,7 +2293,7 @@ impl ConnectionPlugin {
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
-        self.render_add(host, true);
+        self.render_add(host, self.add_open);
         self.phone_paired(host, phone);
     }
 
@@ -2238,7 +2308,15 @@ impl ConnectionPlugin {
                 .map(|old| (old.clone(), checked(old))).collect()
         };
         let new = phone.id.clone();
+        let first = self.guide && self.conn().phones.is_empty();
         self.finish_pairing(host, phone);
+        if first {
+            // The checklist takes it from here, so the dialog doesn't wait for a Done
+            if self.add_open {
+                self.close_add(host);
+            }
+            host.emit(Event::Posted { owner: GUIDE.into(), token: FIRST_PHONE.into(), data: Value::Null });
+        }
         if alike.is_empty() {
             return;
         }
@@ -2544,7 +2622,7 @@ impl ConnectionPlugin {
                     add.usb_text = data.as_str().unwrap_or_default().to_string();
                     add.usb_kind = "status_dim";
                 }
-                self.render_add(host, true);
+                self.render_add(host, self.add_open);
             }
             P_VCAM => self.on_vcam(host, data),
             P_NET_ASKED => self.on_net_asked(host, data),
@@ -2558,9 +2636,10 @@ impl ConnectionPlugin {
             P_FIREWALL => {
                 if let Some(add) = self.add.as_mut() {
                     add.firewall = serde_json::from_value(data.clone()).ok().flatten();
-                    self.render_add(host, true);
+                    self.render_add(host, self.add_open);
                 }
             }
+            GUIDE_ASKS => self.on_guide(host, data),
             P_FIREWALL_ALLOWED => self.on_firewall_allowed(host, data),
             POST_PRESENCE => self.presence_tick(host),
             P_UPDATED => {
@@ -2912,6 +2991,13 @@ impl Plugin for ConnectionPlugin {
             }
             Event::StreamTransportChanged => self.refresh_transport(host),
             Event::AddPhoneRequested => self.open_add_phone(host),
+            Event::SetupNeeded { showing } => {
+                if self.guide != *showing {
+                    self.guide = *showing;
+                    self.guide_told = Value::Null;
+                    self.sync_guide(host);
+                }
+            }
             Event::AddIphoneRequested => self.open_add_system(host, "ios"),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
@@ -3293,6 +3379,11 @@ impl Plugin for ConnectionPlugin {
         }
         // Python's question held the Start up; here it ends this one and an OK starts again once the camera is on
         self.vcam_source = source_id.map(str::to_string);
+        if self.guide {
+            // The checklist has said that the password is asked for, so the question's own answers are taken
+            self.answer_vcam(host, true, true);
+            return false;
+        }
         host.set_ui_props("card", &json!({"vcam-open": true, "vcam-usb": !status.usb_rule}));
         false
     }
@@ -4592,6 +4683,60 @@ mod tests {
         assert_eq!(e.shared.phones().len(), 1);
         e.ui("card", "add-closed", vec![]);
         assert_eq!(e.props("card")["add-open"], false);
+    }
+
+    fn told_guide(e: &Env, about: &str) -> Vec<Value> {
+        e.host.events.iter().filter_map(|ev| match ev {
+            Event::Posted { owner, token, data } if owner == GUIDE && token == about => Some(data.clone()),
+            _ => None,
+        }).collect()
+    }
+
+    #[test]
+    fn the_checklist_gets_the_code_and_the_first_phone_that_scans_it() {
+        let mut e = env();
+        e.plugin.on_event(&mut e.host, &Event::SetupNeeded { showing: true });
+        assert!(told_guide(&e, PAIRING_NEWS).last().unwrap()["size"].as_u64().unwrap() > 0);
+        assert_ne!(e.props("card").get("add-open"), Some(&json!(true)), "no dialog in the way");
+        let offer = e.link.offer.lock().unwrap().clone().unwrap();
+        *offer.paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
+        e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+        e.settle();
+        assert_eq!(told_guide(&e, FIRST_PHONE).len(), 1);
+        assert!(offer.revoked.load(std::sync::atomic::Ordering::SeqCst), "a code works once");
+        e.plugin.phone_paired(&mut e.host, phone("id-b", "Galaxy"));
+        assert_eq!(told_guide(&e, FIRST_PHONE).len(), 1, "only the first one");
+    }
+
+    #[test]
+    fn the_checklists_code_goes_with_the_checklist_and_comes_back_after_the_dialog() {
+        let mut e = env();
+        let offer = |e: &Env| e.link.offer.lock().unwrap().clone().unwrap();
+        let revoked = |o: &Arc<FakeOffer>| o.revoked.load(std::sync::atomic::Ordering::SeqCst);
+        e.plugin.on_event(&mut e.host, &Event::SetupNeeded { showing: true });
+        let first = offer(&e);
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        assert!(Arc::ptr_eq(&first, &offer(&e)), "the dialog shows the same code");
+        e.ui("card", "add-closed", vec![]);
+        assert!(revoked(&first));
+        let second = offer(&e);
+        assert!(!Arc::ptr_eq(&first, &second) && !revoked(&second));
+        e.plugin.on_event(&mut e.host, &Event::SetupNeeded { showing: false });
+        assert!(revoked(&second));
+    }
+
+    #[test]
+    fn with_the_checklist_up_the_camera_is_set_up_without_another_question() {
+        let _lock = linux();
+        let outputs = FakeOutputs::new(false);
+        let mut e = vcam_env(&outputs);
+        outputs.answers(true, "ok", None);
+        e.plugin.guide = true;
+        assert!(!e.start(true));
+        e.settle();
+        assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
+        assert_ne!(e.props("card").get("vcam-open"), Some(&json!(true)));
+        assert!(e.called("start_again Some(\"id-a\")"));
     }
 
     #[test]

@@ -797,6 +797,12 @@ impl Plugin for OnAirPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let page = match &self.server {
             Some(server) => format!("on, port {}", server.port()),

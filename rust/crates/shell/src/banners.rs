@@ -47,8 +47,13 @@ impl View {
 
     /// Brings the rows to what is shown now, and says which rows changed.
     pub fn sync(&mut self, shown: &[Banner]) -> Vec<Edit> {
+        self.sync_where(shown, |_| true)
+    }
+
+    /// sync() for a place that only draws the banners whose key it `takes`.
+    pub fn sync_where(&mut self, shown: &[Banner], takes: impl Fn(&str) -> bool) -> Vec<Edit> {
         let mut edits = Vec::new();
-        for Banner { key, issue, .. } in shown {
+        for Banner { key, issue, .. } in shown.iter().filter(|b| takes(&b.key)) {
             match self.rows.iter().position(|r| &r.key == key) {
                 Some(i) => {
                     let row = &mut self.rows[i];
@@ -67,7 +72,7 @@ impl View {
             }
         }
         for (i, row) in self.rows.iter_mut().enumerate() {
-            if row.open && !shown.iter().any(|b| b.key == row.key) {
+            if row.open && !(takes(&row.key) && shown.iter().any(|b| b.key == row.key)) {
                 row.open = false;
                 edits.push(Edit::Set(i));
             }

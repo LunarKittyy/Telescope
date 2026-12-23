@@ -99,15 +99,27 @@ fn a_dropped_stream_keeps_asking_the_phone_why() {
 }
 
 #[test]
-fn a_camera_another_app_took_is_named_until_the_stream_is_back() {
-    let r = unreachable("drop-camera-taken");
-    *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_taken": true})));
-    probe_again(&r);
-    r.until("the banner", |r| r.banner("camera_taken:pixel").is_some());
-    assert_eq!(r.banner("camera_taken:pixel").unwrap()["title"], "Another app on the phone is using the camera");
+fn why_the_phone_has_no_camera_is_named_until_the_stream_is_back() {
+    let r = unreachable("drop-camera-gone");
+    for (gone, title) in [("other_app", "Another app on the phone is using the camera"), ("access_off", "Camera access is switched off on the phone"),
+                          ("failed", "The phone's camera stopped working")] {
+        *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_gone": gone})));
+        probe_again(&r);
+        r.until(title, |r| r.banner("camera_gone:pixel").is_some_and(|b| b["title"] == title));
+    }
+    // The phone answers all along, so "Can't reach" would be wrong, and a banner someone closed doesn't return
+    r.w.ui.invoke("banner-dismissed", &[SValue::String("camera_gone:pixel".into())]).unwrap();
+    let control = r.link.control("pixel");
+    for _ in 0..15 {
+        let asked = control.asked.load(Ordering::SeqCst);
+        probe_again(&r);
+        r.until("the phone answered", |_| control.asked.load(Ordering::SeqCst) > asked);
+        r.pump();
+    }
+    assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
     r.worker(0).event(telescope_shell::worker::WorkerEvent::Reconnected);
     r.pump();
-    assert!(r.banner("camera_taken:pixel").is_none());
+    assert!(r.banner("camera_gone:pixel").is_none());
 }
 
 #[test]
@@ -223,7 +235,7 @@ fn a_stopped_streams_answers_do_nothing_to_the_next_one() {
     let looks = |r: &Rig| (r.last_worker().log.lock().unwrap().clone(), r.session_id("pixel"), r.text("status"), r.banners_up(), r.heard());
     let before = looks(&r);
 
-    let trouble = || state_with(json!({"codec_error": "Too big", "camera_taken": true, "heat_paused": true, "camera_off": true, "camera_error": "In use"}));
+    let trouble = || state_with(json!({"codec_error": "Too big", "camera_gone": "other_app", "heat_paused": true, "camera_off": true, "camera_error": "In use"}));
     let phone = r.link.phones().into_iter().find(|p| p.id == "pixel").unwrap();
     let (route, moved, moved_released) = usb_session(&r);
     let (_, handed, handed_released) = usb_session(&r);

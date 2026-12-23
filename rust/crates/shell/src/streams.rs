@@ -48,9 +48,7 @@ impl Worker for ShellWorker {
     fn set_pipeline(&self, live: bool) {
         self.live.set(live);
         // A stream left behind already has its steps (freeze_steps); the one the panels show takes theirs as they are
-        if live {
-            self.steps_due.set(true);
-        }
+        self.steps_due.set(live);
     }
     fn set_packets(&self, owners: &[String]) -> bool {
         let Some(tap) = self.inner.tap() else { return false };
@@ -490,6 +488,7 @@ impl Window {
         let gone: Vec<String> = st.streams.live.iter().filter(|id| !s.streams.iter().any(|src| src.has_session() && src.id_str() == id.as_str())).cloned().collect();
         for id in gone {
             st.let_go_of_photos(Some(&id));
+            st.upright.lock().unwrap().back(&id); // one that starts again is turned as the panels say
         }
         st.streams.streaming = !s.streams.is_empty();
         st.streams.starting = s.is_starting();
@@ -584,9 +583,6 @@ impl Window {
         let due: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| w.steps_due.replace(false)).cloned().collect();
         self.state.borrow().colour.set_streams(s.streams.iter().map(|x| x.id_str()));
         for w in due {
-            if !w.live.get() {
-                self.state.borrow().colour.settle(COLOUR_SETTLE); // no later refresh reaches a stream behind the panels
-            }
             let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
             w.inner.set_steps(steps);
         }
@@ -642,7 +638,11 @@ impl Window {
             None => flow.sessions.focus.clone(),
         };
         if let Some(w) = source.and_then(|s| self.worker_of(&s)) {
-            w.inner.update_output(change.width, change.height, change.fps.flatten());
+            let fps = change.fps.flatten();
+            w.inner.update_output(change.width, change.height, fps.filter(|_| !change.keep_camera));
+            if let Some(fps) = fps.filter(|_| change.keep_camera) {
+                w.inner.judge_by(fps);
+            }
         }
     }
 
@@ -659,11 +659,6 @@ impl Window {
         for w in live {
             let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
             w.inner.set_steps(steps);
-        }
-        // A stream behind the panels keeps its steps, and the view it has with them: a turn of the shown one's isn't its own
-        let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
-        for w in behind {
-            w.inner.follow_view_epoch();
         }
     }
 
@@ -1826,7 +1821,7 @@ impl Window {
                 Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
             }
             "clear_unreachable" => self.clear_issue(&format!("stopped:{}", source.id_str())),
-            "clear_camera_taken" => self.clear_issue(&format!("camera_taken:{}", source.id_str())),
+            "clear_camera_gone" => self.clear_issue(&format!("camera_gone:{}", source.id_str())),
             "probe" => {
                 if let (Some(p), Some(session)) = (source.kind.as_phone(), source.session()) {
                     if source.recovering() {
@@ -2239,11 +2234,35 @@ impl FrameSlot for WakingSlot {
     fn epoch(&self) -> u64 {
         self.inner.epoch()
     }
+    fn published_picture(&self) -> Option<telescope_core::media::PipelineFrame> {
+        self.inner.published_picture()
+    }
+    fn set_resting(&self, resting: bool) {
+        self.inner.set_resting(resting);
+    }
+    fn resting(&self) -> bool {
+        self.inner.resting()
+    }
+    fn withhold(&self, on: bool) {
+        self.inner.withhold(on);
+    }
+    fn began_hiding(&self) {
+        self.inner.began_hiding();
+    }
+    fn hidings(&self) -> u64 {
+        self.inner.hidings()
+    }
+    fn wait_newer_or_hiding(&self, seen: u64, hidings: u64, timeout: Duration) -> bool {
+        self.inner.wait_newer_or_hiding(seen, hidings, timeout)
+    }
     fn hide_from(&self, epoch: u64) {
         self.inner.hide_from(epoch);
     }
     fn owes_hiding(&self, entered: Option<u64>) -> bool {
         self.inner.owes_hiding(entered)
+    }
+    fn hidden_soon(&self) -> bool {
+        self.inner.hidden_soon()
     }
     fn hiding_epoch(&self) -> u64 {
         self.inner.hiding_epoch()
@@ -2397,6 +2416,19 @@ mod live_tests {
 mod wake_tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+
+    #[test]
+    fn every_call_on_a_slot_reaches_the_one_inside_the_waking_one() {
+        let calls = |source: &str, from: &str| -> std::collections::BTreeSet<String> {
+            let body = source.split_once(from).expect(from).1.split_once("\n}\n").unwrap().0;
+            body.lines().filter_map(|l| l.strip_prefix("    fn ")?.split_once('(')).map(|(name, _)| name.to_string()).collect()
+        };
+        let trait_source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../core/src/media.rs")).unwrap();
+        let there = calls(&trait_source, "pub trait FrameSlot: Send + Sync {");
+        assert!(there.contains("withhold") && there.contains("publish"), "{there:?}");
+        let passed_on = calls(include_str!("streams.rs"), "\nimpl FrameSlot for WakingSlot {");
+        assert_eq!(there.difference(&passed_on).collect::<Vec<_>>(), Vec::<&String>::new(), "these have a default that does nothing, and the app's streams would get it");
+    }
 
     fn waking() -> WakingSlot {
         WakingSlot { inner: local_slot(), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)) }

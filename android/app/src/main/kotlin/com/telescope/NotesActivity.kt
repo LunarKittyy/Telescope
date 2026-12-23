@@ -43,6 +43,7 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
     private var appliedSize = 0
     private var state = NotesState()
     private var scroll = 0f  // pixels of the laid-out text above the reading line
+    private var backTo: Int? = null  // where the text was being read before Android built the screen again
     private var cutouts = emptyList<NotesPlacement.Box>()
     private var touching = false
     private var lastTouchY = 0f
@@ -147,6 +148,13 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = dismiss()
         })
+        backTo = savedInstanceState?.takeIf { it.getInt(KEY_TEXT) == NotesBoard.state.text.hashCode() }?.getInt(KEY_PLACE)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_TEXT, shownText.hashCode())
+        outState.putInt(KEY_PLACE, backTo ?: readingAt())
     }
 
     override fun onStart() {
@@ -259,9 +267,16 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
 
     // Size or screen changes lay the text out again: the line being read stays the one at the reading line
     private fun keepingPlace(change: () -> Unit) {
-        val layout = text.layout
-        val offset = layout?.getLineStart(layout.getLineForVertical(scroll.toInt())) ?: 0
+        val offset = readingAt()
         change()
+        readFrom(offset)
+    }
+
+    // The first character of the line being read
+    private fun readingAt(): Int = text.layout?.let { it.getLineStart(it.getLineForVertical(scroll.toInt())) } ?: 0
+
+    // Once the text is laid out again
+    private fun readFrom(offset: Int) {
         text.post {
             val now = text.layout ?: return@post
             scrollTo(now.getLineTop(now.getLineForOffset(offset)).toFloat())
@@ -294,6 +309,8 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
             gravity = Gravity.TOP or Gravity.START
         }
         root.requestLayout()
+        backTo?.let { readFrom(it) }
+        backTo = null
         resumeTicking()
     }
 
@@ -306,6 +323,8 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         private const val TEXT_COLOUR = 0xFFEDEFF2.toInt()  // not pure white: easier on the eyes in a dim room
         private const val MARGIN_DP = 14
         private const val JUMP_MS = 280L
+        private const val KEY_TEXT = "text"
+        private const val KEY_PLACE = "place"
 
         fun intent(context: Context): Intent = Intent(context, NotesActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

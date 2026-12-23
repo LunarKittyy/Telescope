@@ -218,9 +218,6 @@ msgstr "Lägg till roliga effekter som kloner, en osynlighetsmantel, ljusmålnin
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Lägg till källor, välj en och anslut en telefon via Wi-Fi eller USB."
 
-msgid "Add your phone"
-msgstr "Lägg till din telefon"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "Lägg till {name}"
@@ -299,6 +296,9 @@ msgstr "Tillåt USB-felsökning på telefonen."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Tillåt tunga effekter som Bakgrund och Automatisk inramning att köras mer sällan när bildrutor släpar. Full kvalitet återgår när det finns utrymme."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Tillåt mikrofonen för Telescope på telefonen"
@@ -790,6 +790,9 @@ msgstr "Kamera"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Kameraåtkomst är av i Windows (Inställningar > Integritet och säkerhet > Kamera). Slå på den och försök igen"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Kamerans bildfrekvens"
 
@@ -1196,11 +1199,26 @@ msgstr "Dator"
 msgid "Confirmation required"
 msgstr "Bekräftelse krävs"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Anslut via"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Ansluten"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Ansluter"
@@ -2480,6 +2498,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "Hårdvaruacceleration"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "Hårdvaruacceleration ställs in där."
 
@@ -2764,9 +2785,6 @@ msgstr "I Telescope: {status}"
 msgid "In sync"
 msgstr "I synk"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "I telefonappen trycker du på Parkoppla en dator"
-
 msgid "In the picture"
 msgstr "I bilden"
 
@@ -2817,6 +2835,9 @@ msgstr "Installera drivrutin"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Installera nya versioner av de tillägg du slog på och slå på dem igen."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Installera via USB"
 
@@ -2846,6 +2867,9 @@ msgstr "Installerad"
 
 msgid "Installed."
 msgstr "Installerad."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Installerad. Öppna Telescope på telefonen för nästa steg."
@@ -2900,6 +2924,9 @@ msgstr "Den finns kvar i dina källor och visas i listan igen."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Den finns kvar i dina källor men försvinner från listan."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3042,8 +3069,8 @@ msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst tel
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "Låt Dynamisk sänka bithastigheten och bildfrekvensen när anslutningen är långsam. Det gäller bara när Bithastighet är inställd på Dynamisk."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "Låt Telescope be telefonen om en mindre bild när bildrutor släpar och den virtuella kameran inte kan använda hela den valda storleken."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Låt en AI-app läsa och ändra Telescopes inställningar."
@@ -3134,6 +3161,9 @@ msgstr "Lättare effekter"
 
 msgid "Lighter effects when saving power"
 msgstr "Lättare effekter när ström sparas"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "Som kameran"
@@ -3290,6 +3320,10 @@ msgstr "Sänk med"
 
 msgid "Lower frame rate"
 msgstr "Sänk bildfrekvensen"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Lägre värden öppnar objektivet mer och släpper in mer ljus."
@@ -3804,11 +3838,17 @@ msgstr "Inte bekräftat i skrivbordsmiljöns dialogruta"
 msgid "Not connected yet"
 msgstr "Inte ansluten än"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Hittades inte. Parkoppling och installation via USB kräver adb; Wi-Fi gör det inte."
 
 msgid "Not going out"
 msgstr "Sänds inte ut"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Inte i bilden"
@@ -3839,9 +3879,6 @@ msgstr "Inte på macOS än"
 
 msgid "Not on the phone yet"
 msgstr "Inte på telefonen än"
-
-msgid "Not paired"
-msgstr "Inte parkopplad"
 
 msgid "Not plugged in"
 msgstr "Inte inkopplad"
@@ -3927,6 +3964,9 @@ msgstr "Avisera när ett körs"
 
 msgid "Now"
 msgstr "Nu"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4078,8 +4118,8 @@ msgstr "Öppna LensLink på iPhonen."
 msgid "Open Telescope on it."
 msgstr "Öppna Telescope på den."
 
-msgid "Open Telescope on the phone first."
-msgstr "Öppna Telescope på telefonen först."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Öppna Telescope på telefonen en gång och försök sedan igen"
@@ -4137,9 +4177,6 @@ msgstr "Öppna inställningarna för I sändning."
 msgid "Open the Telescope page in the browser again."
 msgstr "Öppna Telescope-sidan i webbläsaren igen."
 
-msgid "Open the app on the phone first."
-msgstr "Öppna appen på telefonen först."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -4179,8 +4216,8 @@ msgstr "Alternativ"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Eller koppla in telefonen via USB. Det kräver USB-felsökning."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Andra appar ser Telescope som en webbkamera via den här drivrutinen. Att installera den kräver administratörsbehörighet."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4242,9 +4279,6 @@ msgstr "Parkopplad, men Telescope kunde inte ansluta. Kontrollera att Trådlös 
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Parkopplad, men telefonen dök inte upp. Kontrollera att telefonen och den här datorn är på samma Wi-Fi och att Trådlös felsökning är kvar på, och försök sedan igen."
-
-msgid "Paired."
-msgstr "Parkopplad."
 
 msgid "Pairing address"
 msgstr "Parkopplingsadress"
@@ -4718,6 +4752,9 @@ msgstr "QR-kod hittad"
 
 msgid "QR code reader"
 msgstr "QR-kodläsare"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "QR-kod som laddar ner telefonappen"
@@ -5288,6 +5325,9 @@ msgstr "Skanna koden för att öppna skylten på en annan enhet"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Skanna koden med en telefon eller skriv in länken i headsetets webbläsare."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "Skanna för att ladda ner"
 
@@ -5411,6 +5451,9 @@ msgstr "Sändaren körs inte"
 
 msgid "Sending…"
 msgstr "Skickar…"
+
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Skickar den storlek du valt tills du stänger Telescope, även när bildrutor släpar."
@@ -5764,6 +5807,9 @@ msgstr "Visa händer"
 msgid "Show in the picker"
 msgstr "Visa i listan"
 
+msgid "Show me how"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Visa bara personen, med den här strömmens Bakgrund eller Chroma key"
 
@@ -5898,6 +5944,10 @@ msgstr "Längre slutartider gör bilden ljusare men ger rörelseoskärpa."
 
 msgid "Small"
 msgstr "Liten"
+
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
 
 msgid "Smaller stream size"
 msgstr "Mindre strömstorlek"
@@ -6287,8 +6337,8 @@ msgstr "Stoppar Automatisk inramning från att följa ditt ansikte för att bela
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Stoppar Dynamisk från att sänka bithastigheten eller bildfrekvensen, tills du slår på den igen under Video i Inställningar."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "Stoppar Telescope från att be telefonen om en mindre bild när bildrutor släpar, tills du slår på det igen under Video i Inställningar."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Stoppar Telescope från att göra effekterna lättare när bildrutor släpar, tills du slår på det igen under Video i Inställningar."
@@ -6906,6 +6956,12 @@ msgstr "Telescopes USB-regel finns inte på den här datorn."
 msgid "Telescope's mic is live"
 msgstr "Telescopes mikrofon är igång"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescopes egna effekter använder större delen av datorn."
 
@@ -7231,9 +7287,6 @@ msgstr "Det exakta värdet att ställa in"
 msgid "The file type photos are saved as."
 msgstr "Filtypen som foton sparas som."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "Första strömningen slår på den och frågar efter ditt lösenord."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Mappen måste ha samma namn som tillägget, med bara små bokstäver, siffror och _ (och börja med en bokstav)."
 
@@ -7305,6 +7358,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Telefonen har redan en nyare Telescope-app."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "Telefonappen är för gammal för Dynamisk och använder Auto tills appen uppdateras."
@@ -7465,6 +7521,9 @@ msgstr ""
 "\n"
 "Kontrollera om det finns en behörighetsfråga eller ett fel på telefonen."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Telefonens mikrofon används"
 
@@ -7503,6 +7562,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Bilden ändrades. Ta en bild av det tomma rummet igen."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
@@ -7803,8 +7868,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "Den här datorn låter redan Telescope använda USB-kabeln utan adb. Det finns inget att ställa in."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Den här datorn kan inte nå {phone} ännu. Lås upp telefonen, tryck på USB-aviseringen, välj Filöverföring och försök igen."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -7825,6 +7897,9 @@ msgstr "Datorn är inte ansluten till något nätverk. Anslut den till samma nä
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Datorn är inte ansluten till något nätverk. Anslut den igen, eller koppla in telefonen med en USB-kabel."
+
+msgid "This computer isn't on a network"
+msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Den här datorn är inte ansluten till något nätverk just nu. Parkoppla via USB."
@@ -8361,6 +8436,9 @@ msgstr "Upp och ned"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Använd USB eller Wi-Fi, eller låt Telescope välja."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "Använd en fast bithastighet"
 
@@ -8422,6 +8500,9 @@ msgstr "Använd storleken jag valde"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -8768,6 +8849,9 @@ msgstr "Windows-brandväggen blockerar telefoner här"
 msgid "Windows asks for permission."
 msgstr "Windows ber om tillåtelse."
 
+msgid "Windows asks once if it may be installed"
+msgstr ""
+
 msgid "Windows can't use this key everywhere"
 msgstr "Windows kan inte använda den här tangenten överallt"
 
@@ -8950,9 +9034,6 @@ msgstr "Ja, {level}"
 
 msgid "You"
 msgstr "Du"
-
-msgid "You can start streaming now."
-msgstr "Du kan börja strömma nu."
 
 msgid "You have the latest version."
 msgstr "Du har den senaste versionen."
@@ -9588,8 +9669,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "stabil nightly beta utgåva kanal spår byggen test testning stable release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "strömstorlek upplösning 4k 1080p 720p mindre lägre avkodning långsam sena bildrutor stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10087,6 +10168,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} är ansluten via kabeln"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} strömmar via kabeln. Stoppa strömmen och försök igen."
 
@@ -10175,6 +10260,10 @@ msgstr "{problem}. Den nuvarande väntebilden används fortfarande."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10267,6 +10356,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Lägg till telefon"
+
+#~ msgid "Add your phone"
+#~ msgstr "Lägg till din telefon"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Lägg till, byt namn på eller ta bort telefonerna du har parkopplat."
@@ -10826,6 +10918,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Om kortet slutar fungera tar processorn över tills du startar om Telescope."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "I telefonappen trycker du på Parkoppla en dator"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Installerat, men det kan inte laddas"
 
@@ -11014,6 +11109,9 @@ msgstr "∞"
 
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera tas bort från enhetsväljaren."
+
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "Låt Telescope be telefonen om en mindre bild när bildrutor släpar och den virtuella kameran inte kan använda hela den valda storleken."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Släpp igenom nästa nyckelbild så att bilden kommer tillbaka"
@@ -11234,6 +11332,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Behövs inte: du valde en kamera som inte är en telefon."
 
+#~ msgid "Not paired"
+#~ msgstr "Inte parkopplad"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11331,6 +11432,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Bara den paketerade appen kan uppdatera sig själv."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Öppna Telescope på telefonen först."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Öppna Telescope på telefonen för att se anteckningarna."
 
@@ -11349,6 +11453,9 @@ msgstr "∞"
 
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Öppna Telescope-sidan i den igen."
+
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Öppna appen på telefonen först."
 
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Öppna hela loggen. Den sparas i tempmappen, som systemet rensar."
@@ -11374,6 +11481,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Ordning"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Andra appar ser Telescope som en webbkamera via den här drivrutinen. Att installera den kräver administratörsbehörighet."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Andra användare på den här datorn kan ändra det, så det laddas inte."
 
@@ -11394,6 +11504,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Parkoppla telefoner, välj en enhet och anslut via Wi-Fi eller USB."
+
+#~ msgid "Paired."
+#~ msgstr "Parkopplad."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Parkoppla telefoner, välja en och ansluta till den via Wi-Fi eller USB."
@@ -11814,6 +11927,9 @@ msgstr "∞"
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Stoppade strömningen för att låta den svalna."
 
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Stoppar Telescope från att be telefonen om en mindre bild när bildrutor släpar, tills du slår på det igen under Video i Inställningar."
+
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Räta ut arket du markerade"
 
@@ -12089,6 +12205,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Det befintliga bygget fungerar inte längre. Bygg om det mot systemets FFmpeg."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "Första strömningen slår på den och frågar efter ditt lösenord."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Hela loggen, i temp-mappen (systemet rensar den)."
@@ -12604,6 +12723,9 @@ msgstr "∞"
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Gult: begränsaren håller nere topparna. Rött: ljudet klippte."
 
+#~ msgid "You can start streaming now."
+#~ msgstr "Du kan börja strömma nu."
+
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."
 #~ msgstr "Du förlorar nyheterna sedan dess. Tillägg skrivna i Lua kan inte köras i {version} och inställningar som inte fanns då ignoreras."
@@ -12728,6 +12850,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "sänkt till {n} för länken"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "strömstorlek upplösning 4k 1080p 720p mindre lägre avkodning långsam sena bildrutor stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin läser in det här, så det är alltid på"

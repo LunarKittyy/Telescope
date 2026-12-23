@@ -12,7 +12,7 @@ lede = "An AI app like Claude Desktop can look at Telescope and change its setti
 describes = "5.4"
 next = ["reference/desktop-app.md", "reference/colour.md", "reference/privacy.md"]
 covers = ["rust/crates/system/src/mcp*.rs"]
-checked = "8ca8eafdf"
+checked = "48c6c1683"
 +++
 
 It's off until you switch it on and it opens no network port. Telescope sends no data to a model. The model only gets what your AI app asks for and shows you. Camera pictures are never sent.

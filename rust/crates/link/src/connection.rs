@@ -40,6 +40,8 @@ pub const MAX_REMEMBERED_IPS: usize = 8;
 const UNREACHABLE_STREAK_LIMIT: u32 = 3;
 /// How long a wake right after a stop waits for the phone to finish stopping.
 const STOP_SETTLE_S: f64 = 3.0;
+/// How long a Start waits for the person to allow the camera on the phone.
+const ALLOW_CAMERA_S: f64 = 30.0;
 
 /// The adb forwards streams hold; UsbTunnels for real.
 pub trait Tunnels: Send + Sync {
@@ -1069,6 +1071,7 @@ pub fn start_refused_reason(error: Option<&str>, computer: Option<&str>) -> Stri
         "no_camera_permission" => tr("The phone hasn't given Telescope camera access.\n\nOpen the app on the phone and allow the camera permission."),
         "busy" => tr("The phone is busy starting or stopping a stream.\n\nTry again in a moment."),
         "start_refused" => tr("Android didn't let the camera start in the background.\n\nBring Telescope to the front on the phone and try again."),
+        "notifications_off" => tr("Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n\nAllow them in the phone's settings, or open Telescope on the phone and try again."),
         "not_paired" => tr("The phone doesn't recognise this computer anymore.\n\nClick Add a source to pair it again."),
         other => {
             let error = if other.is_empty() { tr("unknown error") } else { other.to_string() };
@@ -1190,7 +1193,14 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
     let mic_only = opening.is_some_and(|o| o.get("camera").is_some_and(|c| c == "off"));
     if !ping.busy {
         progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") });
-        let result = client.start(opening);
+        let mut result = client.start(opening);
+        // A phone that has just paired is asking its owner about the camera right now
+        let deadline = pace.now() + ALLOW_CAMERA_S;
+        while result.error.as_deref() == Some("no_camera_permission") && pace.now() < deadline {
+            progress(&tr("Allow the camera on the phone"));
+            pace.sleep(START_POLL_INTERVAL);
+            result = client.start(opening);
+        }
         if !result.ok {
             return Err(start_refused_reason(result.error.as_deref(), result.computer.as_deref()));
         }
@@ -2254,7 +2264,16 @@ mod tests {
     #[test]
     fn ensure_streaming_reports_a_refused_start() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("camera access"));
+        assert!(ensure(&s, false, &FakePace::new(1.0)).unwrap_err().contains("camera access"));
+    }
+
+    #[test]
+    fn ensure_streaming_gives_the_person_time_to_allow_the_camera() {
+        let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
+        let said = RefCell::new(Vec::new());
+        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
+        assert!(s.calls.borrow().iter().filter(|c| **c == "start").count() > 5);
+        assert!(said.borrow().iter().any(|t| t == "Allow the camera on the phone"));
     }
 
     #[test]
@@ -2418,6 +2437,7 @@ mod tests {
     #[test]
     fn busy_and_refusal_reasons_read_like_pythons() {
         assert_eq!(busy_other_reason(None), "The phone is streaming to another computer.\n\nStop the stream there or on the phone, then try again.");
+        assert!(start_refused_reason(Some("notifications_off"), None).starts_with("Telescope's notifications are off on the phone"));
         assert_eq!(start_refused_reason(Some("weird"), None), "The phone rejected the request to start streaming (weird).");
         assert_eq!(start_refused_reason(None, None), "The phone rejected the request to start streaming (unknown error).");
     }

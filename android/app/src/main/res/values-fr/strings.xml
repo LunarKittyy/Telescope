@@ -7,7 +7,6 @@
     <string name="black_screen_description">Éteindre l\'écran sans arrêter la diffusion</string>
     <string name="black_screen_hint">Touchez deux fois pour réactiver</string>
     <string name="port_busy_title">Une autre application utilise le port de Telescope</string>
-    <string name="port_busy_text">Votre ordinateur ne peut pas joindre ce téléphone, car une autre application utilise le port dont Telescope a besoin. Il s\'agit probablement d\'une autre version de Telescope, comme Telescope (dev). Fermez-la, puis rouvrez cette application.</string>
     <string name="old_computer_title">L\'application de l\'ordinateur est obsolète</string>
     <string name="old_computer_text">Mettez à jour Telescope sur %1$s pour continuer à utiliser ce téléphone</string>
     <string name="old_computer_text_unnamed">Mettez à jour Telescope sur votre ordinateur pour continuer à utiliser ce téléphone</string>
@@ -54,7 +53,6 @@
     <string name="allow">Autoriser</string>
     <string name="open_settings">Ouvrir les paramètres</string>
     <string name="pairing_title">Association</string>
-    <string name="pair_intro">Associez ce téléphone à Telescope sur votre ordinateur pour qu\'il puisse utiliser sa caméra.</string>
     <string name="pair_a_computer">Associer un ordinateur</string>
     <string name="manage">Gérer</string>
     <plurals name="computers_paired">
@@ -74,7 +72,6 @@
     <string name="remove_all_title">Retirer tous les ordinateurs ?</string>
     <string name="remove_all_message">Aucun d\'eux ne pourra utiliser la caméra de ce téléphone tant que vous ne les aurez pas associés à nouveau.</string>
     <string name="scan_prompt">Pointez la caméra vers le code d\'association sur votre ordinateur</string>
-    <string name="scan_download_link">Ce code télécharge l\'application. Celui pour l\'association se trouve sur l\'ordinateur, dans Ajouter une source, Android, Application Telescope.</string>
     <string name="scan_not_pairing_code">Ce n\'est pas un code d\'association Telescope.</string>
     <string name="scan_other_version">Ce code provient d\'une version différente de Telescope. Mettez à jour l\'application sur votre ordinateur et cette application vers la même version, puis réessayez.</string>
     <string name="default_computer_name">Ordinateur</string>

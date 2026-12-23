@@ -39,8 +39,7 @@ object StreamLauncher {
         val covered = WaitingService.covering
         if (remote && !RemoteStartPolicy.allowed(
                 foreground = SessionEndpoint.isHeldBy(SessionEndpoint.OWNER_ACTIVITY),
-                notificationsShown = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-                    channelShown(context, if (covered) WaitingService.CHANNEL_ID else CameraStreamService.CHANNEL_ID),
+                notificationsShown = notificationsShown(context, if (covered) WaitingService.CHANNEL_ID else CameraStreamService.CHANNEL_ID),
             )
         ) return Result.Rejected(RemoteStartPolicy.REFUSED)
 
@@ -84,10 +83,10 @@ object StreamLauncher {
         }
     }
 
-    // False when the user turned off this notification channel (API 26+), which hides the notification as well
-    private fun channelShown(context: Context, id: String): Boolean {
-        val channel = NotificationManagerCompat.from(context).getNotificationChannel(id)
-        return RemoteStartPolicy.channelShown(channel?.importance)
+    // False with the app's notifications off, or only this channel (API 26+), which hides the notification as well
+    fun notificationsShown(context: Context, channel: String): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        return manager.areNotificationsEnabled() && RemoteStartPolicy.channelShown(manager.getNotificationChannel(channel)?.importance)
     }
 
     // Remote start using the remembered selection, at the size and rate the computer asks for when it says.
@@ -103,9 +102,9 @@ object StreamLauncher {
 }
 
 // A computer's start with the app out of sight and no notification to show the camera is on is refused, since nothing
-// would tell the owner. The desktop words start_refused as "bring Telescope to the front".
+// would tell the owner.
 object RemoteStartPolicy {
-    const val REFUSED = "start_refused"
+    const val REFUSED = "notifications_off"
 
     // A channel not made yet (null) will be made on the start, and below API 26 there are none
     fun channelShown(importance: Int?): Boolean = importance == null || importance != NotificationManagerCompat.IMPORTANCE_NONE

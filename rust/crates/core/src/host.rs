@@ -188,6 +188,20 @@ pub trait FrameStore: Send + Sync {
     /// Every running stream that has sent a picture, in the order they started.
     fn stream_frames(&self) -> Vec<StreamFrame>;
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame>;
+    /// Every running stream's id and newest picture where it is now, on the graphics card or in memory: nothing is read back until someone lands one.
+    fn stream_pictures(&self) -> Vec<(String, crate::media::PipelineFrame)> {
+        self.stream_frames().into_iter().map(|f| (f.source_id, f.frame.into())).collect()
+    }
+    /// Whether source_id's stream has no new pictures because nobody needs them, not because it stalls.
+    fn resting(&self, _source_id: &str) -> bool {
+        false
+    }
+    /// Goes up whenever something begins hiding in any stream: a picture of several streams from before must not go out any more (Frame::set_layout_at).
+    fn hidings(&self) -> u64 {
+        0
+    }
+    /// Waits a moment for the hidden pictures of streams that just began hiding, `except` one: until they are made, those streams' pictures are dark.
+    fn wait_for_hidden(&self, _except: &str) {}
     /// Sends frame out on source_id's virtual camera in place of the stream's newest one, numbered number; false once it's newer.
     fn replace_frame(&self, source_id: Option<&str>, frame: Frame, number: u64) -> bool;
     /// The frame of source_id's stream (None: the one with no phone picked) from its recent history whose Frame::capture_ns is nearest
@@ -506,6 +520,9 @@ pub struct OutputChange {
     pub width: Option<Option<u32>>,
     pub height: Option<Option<u32>>,
     pub fps: Option<Option<u32>>,
+    /// The virtual camera stays open at the rate it has: a new one reopens it, which can end a recording or a call in the program reading it.
+    #[serde(default)]
+    pub keep_camera: bool,
 }
 
 /// A stream running behind the panels.
@@ -600,6 +617,10 @@ pub trait HostShell {
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None
     /// when it can't right now.
     fn run_action(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
+        None
+    }
+    /// Why another plugin's action can't run right now (Plugin::why_not).
+    fn why_not(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
         None
     }
     /// The key held for another plugin's action came back up (Plugin::release_action).

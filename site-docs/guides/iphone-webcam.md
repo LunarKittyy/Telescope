@@ -11,7 +11,7 @@ h1 = "Your iPhone as a webcam"
 lede = "There's no Telescope app for iPhone. Use a free camera app called LensLink or stream from the browser."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

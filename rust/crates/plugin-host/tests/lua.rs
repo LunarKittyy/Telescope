@@ -9,7 +9,7 @@ use telescope_core::host::{HostShell, Pick, PickKind, PreviewMessage, View};
 use telescope_core::plugin::{load_config_tolerantly, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::SourceAbout;
 use telescope_core::testing::{scratch_dir, FakeHost};
-use telescope_core::ui::{added_issue_key, SlintSource, UiEvent};
+use telescope_core::ui::{added_issue_key, UiEvent};
 use telescope_core::Event;
 use telescope_plugin_host::guest::{Guest, GuestPlugin, HostCalls, PluginContext, HOOKS, HOST_API};
 use telescope_plugin_host::lua::GLOBALS;
@@ -713,30 +713,28 @@ fn a_table_that_shares_itself_into_billions_of_nodes_is_refused() {
 #[test]
 fn black_and_white_has_a_card_a_setting_and_a_shader() {
     let mut t = PluginTest::open(example("black_and_white")).unwrap();
-    t.setup();
     let card = t.card().unwrap();
-    assert_eq!((card.region.as_str(), card.ui.component.as_str()), ("right", "BlackAndWhiteCard"));
-    assert_eq!(card.ui.props, json!({"on": false, "strength": 100}));
-    assert!(matches!(&card.ui.source, SlintSource::File(path) if path.ends_with("card.slint")));
+    t.setup();
+    assert_eq!(card.region, "right");
+    assert_eq!((&card.ui.props["value-on"], &card.ui.props["value-strength"], &card.ui.props["text-strength"]), (&json!(false), &json!(100), &json!("100 %")));
     assert!(t.shader().is_none(), "off: frames pass untouched");
 
-    t.ui("card", "toggled", vec![json!(true)]);
-    assert_eq!(t.take_calls(), ["refresh_frame_step", "schedule_save"]);
+    t.ui("card", "control", vec![json!("on"), json!(1)]);
+    let calls = t.take_calls();
+    assert!(calls.contains(&"refresh_frame_step".to_string()) && calls.contains(&"schedule_save".to_string()), "{calls:?}");
     let step = t.shader().unwrap();
     assert_eq!(step.uniforms, json!({"strength": 1.0}));
     validate_shader(&step, "shaders/grey.wgsl").unwrap();
-    t.ui("card", "strength-moved", vec![json!(42.4)]);
-    assert_eq!(t.take_calls(), ["refresh_frame_step", "schedule_save"]);
+    t.ui("card", "control", vec![json!("strength"), json!(42.4)]);
     assert_eq!(t.shader().unwrap().uniforms, json!({"strength": 0.42}));
     assert_eq!(t.config(), json!({"on": true, "strength": 42}));
 
     t.set_config(json!({"on": false, "strength": "lots"})).unwrap();
     assert_eq!(t.config(), json!({"on": false, "strength": 100}), "a value from an older version or a hand edit falls back");
+    t.take_calls();
     t.event(Event::StreamStopped);
     let calls = t.take_calls();
-    assert_eq!(calls.len(), 2, "done once a hook has the host: {calls:?}");
-    let props: Value = serde_json::from_str(calls[0].strip_prefix("set_ui_props card ").unwrap()).unwrap();
-    assert_eq!((props, calls[1].as_str()), (json!({"on": false, "strength": 100}), "refresh_frame_step"));
+    assert!(calls.len() == 1 && calls[0].contains("\"value-on\":false"), "the card hears it once a hook has the host: {calls:?}");
 }
 
 #[test]
@@ -806,6 +804,14 @@ fn a_broken_plugin_gets_each_problem_with_where_it_is() {
     assert!(text.contains("JSON"), "settings that can't be saved say why: {text}");
     // Only the plugin's own places, none of the checker's
     assert!(![".rs:", "check-plugin", "stack traceback"].iter().any(|ours| text.contains(ours)), "{text}");
+}
+
+#[test]
+fn an_icon_that_isnt_there_is_named() {
+    let folder = plugin("typo", "return { controls = function() return { controls = { { key = 'width', slider = 'Width', icon = 'strenght' } } } end }\n", json!({}));
+    let (code, out) = checker(&folder);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("width: there's no icon called \"strenght\""), "{out}");
 }
 
 #[test]
@@ -894,6 +900,7 @@ fn hooks_called() -> Vec<(String, usize, bool)> {
     p.run_action(&mut host, "a", h);
     p.release_action(&mut host, "a", h);
     p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "c".into(), args: Vec::new() });
+    p.on_control(&mut host, "c");
     p.on_issue_action(&mut host, &added_issue_key("recorder", "k"), "i");
     p.on_stream_starting(&mut host);
     p.on_stream_start(&mut host, &stream);

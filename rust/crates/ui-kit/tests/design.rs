@@ -42,8 +42,9 @@ fn every_exported_widget_says_its_kind() {
     let mut used = std::collections::BTreeSet::new();
     let mut files: Vec<_> = std::fs::read_dir(kit().join("ui/widgets")).unwrap().flatten().map(|e| e.path()).collect();
     files.sort();
-    for file in files {
-        let text = std::fs::read_to_string(&file).unwrap();
+    let texts: Vec<String> = files.iter().map(|f| std::fs::read_to_string(f).unwrap()).collect();
+    let exported: Vec<&str> = texts.iter().flat_map(|t| t.lines()).filter_map(|l| l.strip_prefix("export component ")?.split(|c: char| !c.is_alphanumeric()).next()).collect();
+    for (file, text) in files.iter().zip(&texts) {
         // Split at every top-level declaration; an exported component's block runs to the next one
         let mut blocks: Vec<(String, String)> = Vec::new();
         for line in text.lines() {
@@ -64,6 +65,8 @@ fn every_exported_widget_says_its_kind() {
                     used.insert(kind.to_string());
                 }
                 Some(kind) => missing.push(format!("{}: {name} says kind \"{kind}\", which STYLE.md doesn't list", file.display())),
+                // Built on another of the kit's widgets, it has that one's
+                None if exported.iter().any(|kit| rest.starts_with(&format!("{name} inherits {kit} "))) => {}
                 None => missing.push(format!("{}: {name} has no control-kind", file.display())),
             }
         }

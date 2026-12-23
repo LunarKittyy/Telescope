@@ -8,21 +8,26 @@
 use crate::titles::plugin_title;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use telescope_core::effort::{EffortSnapshot, MOST};
+use telescope_core::controls::{switch, Controls};
+use telescope_core::effort::EffortSnapshot;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, number, tr, Fields};
+use telescope_core::i18n::{n_, number, tr, tr_ctx, Fields};
 use telescope_core::media::{hardware_decode_choice, hardware_decode_default, DecodingStatus, Media};
 use telescope_core::monitor::{likely_cause, Cause, SystemReading};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::settings::off_default;
+use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::stats::{BalanceSnapshot, NamedTiming, Route, Snapshot, SourceSnapshot, SHED_BEHIND};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "adjustments";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/adjustments.slint"));
-const SECTION: &str = "adjustments";
 const BANNER: &str = telescope_core::ui::LIVE_ONLY_BANNERS[0];
+/// The banner that says once that the stream was made lighter.
+const LIGHTER: &str = "lighter_stream";
+/// Its button that goes back to what was picked.
+const A_PICKED: &str = "use_picked";
+/// Being behind says nothing for this long after the stream was made lighter: the readings still show the time before.
+const SETTLES_NS: u64 = 20_000_000_000;
 /// The banner's button that switches Hardware acceleration on.
 const A_CARD: &str = "hardware_on";
 /// Dynamic has lowered the bitrate when it is under this share of the highest it has been this stream.
@@ -75,6 +80,8 @@ pub enum Kind {
     Heat,
     Decoding,
     StreamSize,
+    /// A smaller size or a lower rate than the ones picked, which this computer can hold.
+    Lighter,
 }
 
 /// What a person can do about one.
@@ -108,6 +115,24 @@ pub enum Reason {
     CardTooSlow,
     /// Frames ran late and the camera fits them to less than the size picked: the size sent and the one picked.
     SizeNotUsed { sent: (u32, u32), picked: (u32, u32) },
+    TooMuch(Sent),
+}
+
+/// What Stream output sends in place of what was picked (StreamSizeTrimmed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sent {
+    pub size: (u32, u32),
+    pub fps: u32,
+    pub picked: (u32, u32),
+    pub picked_fps: u32,
+    /// The computer couldn't hold the pick.
+    pub slow: bool,
+}
+
+impl Sent {
+    fn text(size: (u32, u32), fps: u32) -> String {
+        tr("{size} at {fps} fps").field("size", format!("{} × {}", size.0, size.1)).field("fps", fps)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -118,20 +143,22 @@ pub struct Item {
 }
 
 /// The switches in Settings: whether each automatic system works. All on is how it comes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Switches {
-    pub effects: bool,
-    pub heads: bool,
-    pub balance: bool,
-    pub dynamic: bool,
-    pub power: bool,
-    pub stream_size: bool,
-}
-
-impl Default for Switches {
-    fn default() -> Self {
-        Switches { effects: true, heads: true, balance: true, dynamic: true, power: true, stream_size: true }
-    }
+fn switches() -> Controls {
+    Controls::new(NAME, n_("Automatic adjustments"), n_("Switch off any of the automatic changes Telescope makes for a smoother stream."), "sliders", vec![
+        switch("effects", n_("Lighter effects"), true).icon("sparkle").tip(n_("Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."))
+            .keywords(tr_ctx("search", "effects step down quality lag late frames background auto framing")),
+        switch("heads", n_("Framing by face"), true).icon("framing").tip(n_("While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."))
+            .keywords(tr_ctx("search", "auto framing face head body tracking power saving lighter effects processor battery")),
+        switch("power", n_("Lighter effects when saving power"), true).icon("battery").tip(n_("Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."))
+            .keywords(tr_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
+        switch("balance", n_("Effects off a busy graphics card"), true).icon("chip").tip(n_("Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."))
+            .keywords(tr_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
+        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."))
+            .keywords(tr_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
+        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
+            .keywords(tr_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
+    ]).resets(n_("Switch every automatic adjustment back on."))
+    .in_settings("video", 10, "streaming", tr_ctx("search", "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"))
 }
 
 /// What the phone's state says about its own adjustments.
@@ -163,8 +190,8 @@ pub struct Seen {
     /// Stream output is set to Dynamic, and nothing has asked for a fixed bitrate.
     pub dynamic_in_use: bool,
     pub decoding_slow: bool,
-    /// Stream output sends a smaller size than the one picked: (sent, picked).
-    pub trimmed: Option<((u32, u32), (u32, u32))>,
+    /// Stream output sends less than what was picked.
+    pub trimmed: Option<Sent>,
 }
 
 /// The adjustments in effect now, in the order they are listed.
@@ -212,8 +239,9 @@ pub fn items(seen: &Seen) -> Vec<Item> {
     if seen.decoding_slow {
         out.push(Item { kind: Kind::Decoding, reason: Reason::CardTooSlow, overrides: vec![Override::OpenVideoSettings] });
     }
-    if let Some((sent, picked)) = seen.trimmed {
-        out.push(Item { kind: Kind::StreamSize, reason: Reason::SizeNotUsed { sent, picked }, overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
+    if let Some(sent) = seen.trimmed {
+        let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
+        out.push(Item { kind, reason, overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
     }
     out
 }
@@ -226,8 +254,7 @@ pub fn falling_behind(showing: bool, source: Option<&SourceSnapshot>, effort: &E
     if source.decoder_is_slow() {
         return true;
     }
-    let at_the_limit = !effort.auto || effort.held || effort.level >= MOST;
-    if !at_the_limit {
+    if !effort.at_the_limit() {
         return false;
     }
     if showing {
@@ -320,6 +347,19 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
     issue(format!("{cause_text} {help}"), Vec::new())
 }
 
+/// The one time the person is told that the stream was made lighter.
+fn lighter_issue(sent: Sent, card_off: bool) -> Issue {
+    let mut text = tr("This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters.")
+        .field("picked", Sent::text(sent.picked, sent.picked_fps));
+    let mut actions = vec![IssueAction { label: tr("Use what I picked"), does: IssueDoes::Plugin { id: A_PICKED.into() } }];
+    if card_off {
+        text = format!("{text} {}", tr("Hardware acceleration can help."));
+        actions.insert(0, IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } });
+    }
+    let title = if sent.size == sent.picked { tr("Lower frame rate for now: {sent}") } else { tr("Smaller picture for now: {sent}") }.field("sent", Sent::text(sent.size, sent.fps));
+    Issue { title, text, actions, kind: "info".into(), details: String::new(), tell_dismiss: true }
+}
+
 // ── What the texts say ──────────────────────────────────────────────────────
 
 fn name_of(kind: Kind) -> String {
@@ -331,6 +371,7 @@ fn name_of(kind: Kind) -> String {
         Kind::FrameRate | Kind::Heat => tr("Lower frame rate"),
         Kind::Decoding => tr("Decoding on the processor"),
         Kind::StreamSize => tr("Smaller stream size"),
+        Kind::Lighter => tr("Lighter stream"),
     }
 }
 
@@ -347,6 +388,7 @@ fn why_of(reason: &Reason) -> String {
         Reason::CardTooSlow => tr("The graphics card was too slow"),
         Reason::SizeNotUsed { sent, picked } => tr("Frames ran late and the camera can't use more than {sent}, picked {picked}")
             .field("sent", format!("{} × {}", sent.0, sent.1)).field("picked", format!("{} × {}", picked.0, picked.1)),
+        Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
     }
 }
 
@@ -361,6 +403,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::Heat => tr("The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."),
         Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."),
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
+        Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
     }
 }
 
@@ -373,12 +416,13 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
+        Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
             Kind::Balance => tr("Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."),
-            Kind::StreamSize => tr("Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."),
+            Kind::StreamSize | Kind::Lighter => tr("Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."),
             _ => tr("Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."),
         }),
     }
@@ -405,7 +449,7 @@ fn cost_json(c: &Cost) -> Value {
 pub struct AdjustmentsPlugin {
     media: Arc<dyn Media>,
     /// Saved: whether each automatic system works.
-    switches: Switches,
+    switches: Controls,
     /// For this run of the app.
     held_full: bool,
     held_bodies: bool,
@@ -415,8 +459,15 @@ pub struct AdjustmentsPlugin {
     /// What was last handed to the host, so a repeat says nothing.
     told_fixed: bool,
     told_size: bool,
-    /// Stream output's smaller size and the one picked, while it sends one.
-    trimmed: Option<((u32, u32), (u32, u32))>,
+    /// What Stream output sends in place of the pick, while it does.
+    trimmed: Option<Sent>,
+    /// When the stream was last made lighter (or heavier again).
+    lightened: Option<u64>,
+    /// The banner about that has been shown for this stream, and whether it still is.
+    said_lighter: bool,
+    showing_lighter: bool,
+    /// The falling behind banner as it was last shown, so the same one isn't shown again every second.
+    shown: Option<Issue>,
     phone: Phone,
     rows: Vec<Item>,
     /// The computer is falling behind now, shown or not.
@@ -432,21 +483,23 @@ pub struct AdjustmentsPlugin {
     asking: bool,
     /// The banner's cause and dearest effect, as of the last reading.
     last_cause: Option<Cause>,
+    /// A graphics card could decode the shown stream and Hardware acceleration is off.
+    last_card_off: bool,
 }
 
 impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
-            media, switches: Switches::default(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, phone: Phone::default(), rows: Vec::new(),
-            behind: false, showing_banner: false, dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, asking: false, last_cause: None,
+            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
+            behind: false, showing_banner: false, dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, asking: false, last_cause: None, last_card_off: false,
         }
     }
 
     // ── What the host is told ──────────────────────────────────────────
 
     fn apply_all(&mut self, host: &mut dyn Host) {
-        host.set_effects_step_down(self.switches.effects);
-        host.set_effects_follow_power(self.switches.power);
+        host.set_effects_step_down(self.switches.on("effects"));
+        host.set_effects_follow_power(self.switches.on("power"));
         host.hold_effects_full(self.held_full);
         self.apply_heads(host);
         self.apply_card(host);
@@ -455,7 +508,7 @@ impl AdjustmentsPlugin {
     }
 
     fn apply_size(&mut self, host: &mut dyn Host) {
-        let on = self.held_size || !self.switches.stream_size;
+        let on = self.held_size || !self.switches.on("stream_size");
         if on != self.told_size {
             self.told_size = on;
             host.emit(Event::StreamSizeHeld { on });
@@ -463,15 +516,15 @@ impl AdjustmentsPlugin {
     }
 
     fn apply_heads(&self, host: &mut dyn Host) {
-        host.allow_heads(self.switches.heads && !self.held_bodies);
+        host.allow_heads(self.switches.on("heads") && !self.held_bodies);
     }
 
     fn apply_card(&self, host: &mut dyn Host) {
-        host.keep_steps_on_card(self.held_card || !self.switches.balance);
+        host.keep_steps_on_card(self.held_card || !self.switches.on("balance"));
     }
 
     fn apply_fixed(&mut self, host: &mut dyn Host) {
-        let on = self.held_fixed || !self.switches.dynamic;
+        let on = self.held_fixed || !self.switches.on("dynamic");
         if on != self.told_fixed {
             self.told_fixed = on;
             host.emit(Event::FixedBitrateRequested { on });
@@ -485,10 +538,7 @@ impl AdjustmentsPlugin {
                 host.hold_effects_full(true);
             }
             Override::TurnOffPower => {
-                self.switches.power = false;
-                self.apply_all(host);
-                host.schedule_save();
-                host.set_ui_props(SECTION, &self.section_props());
+                self.switch_off(host, "power");
             }
             Override::KeepBodies => {
                 self.held_bodies = true;
@@ -507,19 +557,21 @@ impl AdjustmentsPlugin {
                 self.apply_size(host);
             }
             Override::OpenVideoSettings => host.open_settings("video"),
-            Override::TurnOff => {
-                match kind {
-                    Kind::Effects => self.switches.effects = false,
-                    Kind::Heads => self.switches.heads = false,
-                    Kind::Balance => self.switches.balance = false,
-                    Kind::StreamSize => self.switches.stream_size = false,
-                    _ => self.switches.dynamic = false,
-                }
-                self.apply_all(host);
-                host.schedule_save();
-                host.set_ui_props(SECTION, &self.section_props());
-            }
+            Override::TurnOff => self.switch_off(host, match kind {
+                Kind::Effects => "effects",
+                Kind::Heads => "heads",
+                Kind::Balance => "balance",
+                Kind::StreamSize | Kind::Lighter => "stream_size",
+                _ => "dynamic",
+            }),
         }
+    }
+
+    fn switch_off(&mut self, host: &mut dyn Host, key: &str) {
+        self.switches.set(key, json!(false));
+        self.switches.show(host);
+        self.apply_all(host);
+        host.schedule_save();
     }
 
     // ── What the readings make of it ───────────────────────────────────
@@ -554,6 +606,7 @@ impl AdjustmentsPlugin {
         self.rows = if source.is_some() { items(&seen) } else { Vec::new() };
         let behind = falling_behind(self.behind, source, &seen.effort);
         let looks = host.plugin_looks();
+        self.last_card_off = source.is_some_and(|s| card_is_off(host, s, &decoding));
         let costs = source.map(|s| costs(s, &snapshot.app.models, &looks)).unwrap_or_default();
         if behind {
             self.quiet_since = None;
@@ -570,12 +623,18 @@ impl AdjustmentsPlugin {
             if self.dismissed.as_ref().is_some_and(back) {
                 self.dismissed = None;
             }
-            if self.dismissed.is_none() {
+            // The stream gets lighter by itself first, which is the better answer while it helps
+            let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
+            if self.dismissed.is_none() && (self.showing_banner || !settling) {
                 let slow = match source.filter(|s| s.decoder_is_slow()) {
                     Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding) },
                     None => SlowPart::Effects,
                 };
-                host.show_issue(BANNER, behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str())), Until::Cleared);
+                let issue = behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str()));
+                if self.shown.as_ref() != Some(&issue) {
+                    host.show_issue(BANNER, issue.clone(), Until::Cleared);
+                    self.shown = Some(issue);
+                }
                 self.showing_banner = true;
             }
         } else {
@@ -583,6 +642,7 @@ impl AdjustmentsPlugin {
                 host.clear_issue(Some(BANNER), None);
             }
             self.showing_banner = false;
+            self.shown = None;
             self.last_cause = None;
             if self.dismissed.is_some() {
                 let since = *self.quiet_since.get_or_insert(now);
@@ -596,6 +656,31 @@ impl AdjustmentsPlugin {
         self.sync_wants(host);
         let status = source.map(status_line);
         host.set_ui_props("header", &self.header_props(status, &costs));
+    }
+
+    fn on_sent(&mut self, host: &mut dyn Host, sent: Option<Sent>, now: u64) {
+        if sent.is_some_and(|s| s.slow) || self.trimmed.is_some_and(|s| s.slow) {
+            self.lightened = Some(now);
+        }
+        self.trimmed = sent;
+        match sent.filter(|s| s.slow) {
+            // Once a stream, then only kept right while it is up
+            Some(sent) if self.showing_lighter || !self.said_lighter => {
+                let card_off = host.focused_source_id().is_some() && self.last_card_off;
+                host.show_issue(LIGHTER, lighter_issue(sent, card_off), Until::Cleared);
+                (self.said_lighter, self.showing_lighter) = (true, true);
+            }
+            None if self.showing_lighter => {
+                self.showing_lighter = false;
+                host.clear_issue(Some(LIGHTER), None);
+            }
+            _ => {}
+        }
+        if self.showing_banner && self.trimmed.is_some_and(|s| s.slow) {
+            self.showing_banner = false;
+            self.shown = None;
+            host.clear_issue(Some(BANNER), None);
+        }
     }
 
     /// The monitor and the per-step times are only read while the banner shows or the list is open.
@@ -624,22 +709,14 @@ impl AdjustmentsPlugin {
         })
     }
 
-    fn section_props(&self) -> Value {
-        json!({
-            "reset-shown": off_default(&self.get_config(), &AdjustmentsPlugin::defaults(), &[]),
-            "effects": self.switches.effects, "heads": self.switches.heads, "balance": self.switches.balance, "dynamic": self.switches.dynamic, "power": self.switches.power,
-            "stream-size": self.switches.stream_size,
-        })
-    }
-
-    fn defaults() -> Value {
-        json!({"effects": true, "heads": true, "balance": true, "dynamic": true, "power": true, "stream_size": true})
-    }
-
     /// Nothing is running any more: the list empties, the banner goes and nothing is asked for.
     fn stopped(&mut self, host: &mut dyn Host) {
         self.phone = Phone::default();
         self.trimmed = None;
+        (self.lightened, self.shown, self.said_lighter) = (None, None, false);
+        if std::mem::take(&mut self.showing_lighter) {
+            host.clear_issue(Some(LIGHTER), None);
+        }
         self.rows.clear();
         if self.showing_banner {
             host.clear_issue(Some(BANNER), None);
@@ -669,25 +746,26 @@ impl Plugin for AdjustmentsPlugin {
         }
     }
 
+    fn card_controls_mut(&mut self) -> Option<&mut Controls> {
+        Some(&mut self.switches)
+    }
+
+    fn card_controls(&self) -> Option<&Controls> {
+        Some(&self.switches)
+    }
+
+    /// Not for tools outside the window.
+    fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
+        Vec::new()
+    }
+
     fn header_widget(&mut self) -> Option<UiSpec> {
         Some(UiSpec { source: SlintSource::Text(UI.into()), component: "AdjustmentsChip".into(), props: self.header_props(None, &[]) })
     }
 
-    fn settings_sections(&mut self) -> Vec<SettingsSection> {
-        vec![SettingsSection {
-            id: SECTION.into(),
-            tab: "video".into(),
-            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "AdjustmentsSettings".into(), props: self.section_props() },
-            order: 10,
-            tab_title: String::new(),
-            keywords: String::new(),
-            footer: None,
-        }]
-    }
-
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.apply_all(host);
-        host.set_ui_props(SECTION, &self.section_props());
+        self.switches.show(host);
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
@@ -712,8 +790,9 @@ impl Plugin for AdjustmentsPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::StatsUpdated { snapshot } => self.on_stats(host, snapshot),
-            Event::StreamSizeTrimmed { trimmed, width, height, picked_width, picked_height } => {
-                self.trimmed = trimmed.then_some(((*width, *height), (*picked_width, *picked_height)));
+            Event::StreamSizeTrimmed { trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
+                let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
+                self.on_sent(host, trimmed.then_some(sent), telescope_core::time::monotonic_ns());
             }
             Event::StreamStopped | Event::DeviceChanged { .. } => self.stopped(host),
             // The polls during a stream are how Dynamic's and the heat's changes get here, as on_phone_state only hears the first reading
@@ -727,7 +806,14 @@ impl Plugin for AdjustmentsPlugin {
     }
 
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
-        if key == BANNER && id == A_CARD {
+        if key == LIGHTER {
+            self.showing_lighter = false;
+            host.clear_issue(Some(LIGHTER), None);
+            if id == A_PICKED {
+                self.do_override(host, Kind::Lighter, Override::KeepPickedSize);
+            }
+        }
+        if (key == BANNER || key == LIGHTER) && id == A_CARD {
             let mut setup = host.plugin_config("setup").unwrap_or_else(|| json!({}));
             setup["hw_decode"] = json!(true);
             host.apply_preset("setup", &setup);
@@ -739,12 +825,12 @@ impl Plugin for AdjustmentsPlugin {
             let shed = self.last_shed;
             self.dismissed = Some(Dismissal { cause: cause_key(self.last_cause.as_ref()), shed });
             self.showing_banner = false;
+            self.shown = None;
             host.clear_issue(Some(BANNER), None);
         }
     }
 
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
-        let flag = |i: usize| event.args.get(i).and_then(Value::as_bool).unwrap_or(false);
         match (event.ui.as_str(), event.callback.as_str()) {
             ("header", "opened") => {
                 self.list_open = true;
@@ -762,37 +848,12 @@ impl Plugin for AdjustmentsPlugin {
                     }
                 }
             }
-            (SECTION, "effects-toggled") | (SECTION, "heads-toggled") | (SECTION, "balance-toggled") | (SECTION, "dynamic-toggled") | (SECTION, "power-toggled") | (SECTION, "stream-size-toggled") => {
-                match event.callback.as_str() {
-                    "effects-toggled" => self.switches.effects = flag(0),
-                    "heads-toggled" => self.switches.heads = flag(0),
-                    "balance-toggled" => self.switches.balance = flag(0),
-                    "power-toggled" => self.switches.power = flag(0),
-                    "stream-size-toggled" => self.switches.stream_size = flag(0),
-                    _ => self.switches.dynamic = flag(0),
+            _ => {
+                if self.switches.on_ui(host, event).is_some() {
+                    self.apply_all(host);
                 }
-                self.apply_all(host);
-                host.schedule_save();
-                host.set_ui_props(SECTION, &self.section_props());
             }
-            (SECTION, "reset-clicked") => {
-                self.switches = Switches::default();
-                self.apply_all(host);
-                host.schedule_save();
-                host.set_ui_props(SECTION, &self.section_props());
-            }
-            _ => {}
         }
-    }
-
-    fn get_config(&self) -> Value {
-        json!({"effects": self.switches.effects, "heads": self.switches.heads, "balance": self.switches.balance, "dynamic": self.switches.dynamic, "power": self.switches.power, "stream_size": self.switches.stream_size})
-    }
-
-    fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
-        let on = |key: &str| cfg.get(key).and_then(Value::as_bool).unwrap_or(true);
-        self.switches = Switches { effects: on("effects"), heads: on("heads"), balance: on("balance"), dynamic: on("dynamic"), power: on("power"), stream_size: on("stream_size") };
-        Ok(())
     }
 }
 

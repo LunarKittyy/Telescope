@@ -563,7 +563,7 @@ pub struct State {
     /// Person masks and people (HostVision), None without the vision crate.
     pub vision: Option<Arc<dyn telescope_core::vision::VisionService>>,
     /// How the workers turn frames upright for vision, kept up with the view.
-    pub upright: Arc<std::sync::Mutex<telescope_core::vision::Upright>>,
+    pub upright: Arc<std::sync::Mutex<telescope_core::vision::Uprights>>,
     /// Motion in zones of the shown stream's picture, for the plugins that watch it; the workers feed it.
     pub motion: Arc<telescope_core::motion::Motion>,
     /// Which worker each stream's vision and motion state belongs to, so a slow-ending one leaves a replacement's alone.
@@ -1422,9 +1422,17 @@ impl State {
         }
         if names.iter().any(|n| n == "view") {
             match hook {
-                Hook::StreamStart(info) | Hook::FocusGained(info) => self.motion.left(&info.source_id, None),
-                // It streams on behind the panels with the turn it has now
-                Hook::FocusLost => self.motion.left(self.streams.source_id.as_deref().unwrap_or_default(), Some(*self.upright.lock().unwrap())),
+                // It streams on behind the panels, turned as it is now
+                Hook::FocusLost => self.upright.lock().unwrap().leave(self.streams.source_id.as_deref().unwrap_or_default()),
+                Hook::StreamStart(info) | Hook::FocusGained(info) => {
+                    let (kept, shown) = {
+                        let mut upright = self.upright.lock().unwrap();
+                        (upright.back(&info.source_id), upright.shown().turn)
+                    };
+                    if let Some(kept) = kept.filter(|kept| kept.turn != shown) {
+                        self.stream_turned(&info.source_id, kept.turn, shown);
+                    }
+                }
                 _ => {}
             }
             let (vc, view, now) = (&mut self.vc, &self.view, now_s());
@@ -1491,23 +1499,30 @@ impl State {
         use telescope_core::vision::Turn;
         let turn = Turn { flip_h: self.view.flip_h, flip_v: self.view.flip_v, rotation: self.view.rotation };
         let sent = telescope_core::view::phone_window(self.vc.sent().as_ref());
-        let old = {
+        let id = self.streams.source_id.clone().unwrap_or_default();
+        let (old, behind) = {
             let mut upright = self.upright.lock().unwrap();
-            let old = upright.turn;
-            *upright = telescope_core::vision::Upright { turn, sent, distortion: f64::from(self.view.distortion), aspect: 0.0 };
-            old
+            let old = upright.show(telescope_core::vision::Upright { turn, sent, distortion: f64::from(self.view.distortion), aspect: 0.0 });
+            (old.turn, upright.is_behind(&id))
         };
-        if let Some(vision) = self.vision.as_ref().filter(|_| old != turn) {
-            vision.view_turned(old, turn);
-        }
         if old != turn {
-            // The picture turned, so everything is somewhere else
-            self.motion.reset(0.0, now_s());
+            // While the panels move on, the view is already the next stream's and the one they left is turned as it was
+            if !behind {
+                self.stream_turned(&id, old, turn);
+            }
             // The steps are made again after the turn, which is what tells each stream its pictures are of the turned view
             if !self.effects.contains(&Effect::FrameStep("view".into())) {
                 self.effects.push(Effect::FrameStep("view".into()));
             }
         }
+    }
+
+    /// A stream's picture turned: the people tracked on it move along, and everything in it is somewhere else.
+    fn stream_turned(&self, source_id: &str, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
+        if let Some(vision) = &self.vision {
+            vision.view_turned(source_id, old, new);
+        }
+        self.motion.reset(source_id, 0.0, now_s());
     }
 
     pub fn apply_said(&mut self, said: Vec<crate::view_control::Said>) {
@@ -1538,7 +1553,7 @@ impl State {
             }
         }
         // The phone's share of the zoom moves without a ViewChanged (its capabilities arriving, a stream starting): the mapping follows it too
-        if self.upright.lock().unwrap().sent != telescope_core::view::phone_window(self.vc.sent().as_ref()) {
+        if self.upright.lock().unwrap().shown().sent != telescope_core::view::phone_window(self.vc.sent().as_ref()) {
             self.follow_view_for_vision();
         }
     }
@@ -1969,12 +1984,12 @@ impl State {
                 if let Event::CameraSwitched { camera } = &event {
                     if let Some(source) = self.streams.source_id.as_deref() {
                         self.vc.gate().note_camera(source, camera);
+                        // Another lens isn't motion
+                        self.motion.reset(source, telescope_core::motion::LENS_SETTLE_S, now_s());
                     }
                     self.effects.push(Effect::SettleStream);
                     let said = self.vc.camera_switched(&mut self.view, camera, now_s());
                     self.apply_said(said);
-                    // Another lens isn't motion
-                    self.motion.reset(telescope_core::motion::LENS_SETTLE_S, now_s());
                     // Before the plugins hear it, so what the lens can take is fresh for them
                     self.note_lens(camera);
                 }
@@ -2667,12 +2682,14 @@ mod tests {
     #[test]
     fn a_lens_switch_starts_motion_over() {
         let mut s = state();
+        s.streams.source_id = Some("phone".into());
         let before = now_s();
         s.bus.emit(Event::CameraSwitched { camera: json!({"id": "2"}) });
         s.deliver_events();
-        let quiet = s.motion.quiet_until() - before;
+        let quiet = s.motion.quiet_until("phone") - before;
         let settle = telescope_core::motion::LENS_SETTLE_S;
         assert!((settle..settle + 1.0).contains(&quiet), "{quiet}");
+        assert!(s.motion.quiet_until("another") < before, "a stream behind the panels didn't switch its lens");
     }
 
     #[test]
@@ -3031,7 +3048,7 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Pack(std::sync::Mutex<(String, String)>, std::sync::Mutex<Vec<(telescope_core::vision::Turn, telescope_core::vision::Turn)>>);
+    struct Pack(std::sync::Mutex<(String, String)>, std::sync::Mutex<Vec<(String, telescope_core::vision::Turn, telescope_core::vision::Turn)>>);
 
     impl telescope_core::vision::VisionService for Pack {
         fn attach(&self, _bus: telescope_core::BusSender) {}
@@ -3050,8 +3067,8 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
-            self.1.lock().unwrap().push((old, new));
+        fn view_turned(&self, source_id: &str, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
+            self.1.lock().unwrap().push((source_id.into(), old, new));
         }
         fn drop_stream(&self, _source_id: &str) {}
         fn set_power_saving(&self, _on: bool) {}
@@ -4011,7 +4028,7 @@ mod tests {
         s.streams.cameras = vec![CameraUse { source_id: "phone-1".into(), slot: 0, label: "Telescope".into(), size: Some((1920, 1080)) }];
         let answers = s.call(0, |_, host| (host.stream_output("phone-1"), host.stream_on_camera(0), host.stream_on_camera(1)));
         assert_eq!(answers, Some(("Telescope".to_string(), Some(("phone-1".to_string(), Some(1920), Some(1080))), None)));
-        let change = OutputChange { width: None, height: None, fps: Some(Some(60)) };
+        let change = OutputChange { fps: Some(Some(60)), ..OutputChange::default() };
         s.call(0, |_, host| host.update_stream_output(change, None));
         assert!(s.effects.iter().any(|e| matches!(e, Effect::UpdateOutput { change: c, source_id: None } if c.fps == Some(Some(60)))));
     }
@@ -4371,7 +4388,7 @@ mod tests {
         // 2x zoom asked for before the phone has told what it can do: this computer crops all of it
         let said = s.vc.set_view(&mut s.view, &telescope_core::host::ViewChange { zoom: Some(2.0), ..Default::default() }, 0.0);
         s.apply_said(said);
-        assert_eq!(s.upright.lock().unwrap().sent, (1.0, 0.0, 0.0));
+        assert_eq!(s.upright.lock().unwrap().shown().sent, (1.0, 0.0, 0.0));
         let caps = json!({"cameras": [{"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": 4.0, "freeformCrop": true}]});
         let said = s.vc.phone_state(&s.view, &caps, 0.0);
         assert!(said.iter().any(|x| matches!(x, Said::Zoom(..))), "the phone takes the crop over");
@@ -4379,13 +4396,13 @@ mod tests {
         s.apply_said(said);
         let sent = telescope_core::view::phone_window(s.vc.sent().as_ref());
         assert!(sent.0 > 1.0, "{sent:?}");
-        assert_eq!(s.upright.lock().unwrap().sent, sent);
-        let (x, y) = s.upright.lock().unwrap().for_frame(1920, 1080).to_shown(0.0, 0.0);
+        assert_eq!(s.upright.lock().unwrap().shown().sent, sent);
+        let (x, y) = s.upright.lock().unwrap().shown().for_frame(1920, 1080).to_shown(0.0, 0.0);
         assert!(x > 0.1 && y > 0.1, "the corner of what the phone sends is well inside the picture: ({x}, {y})");
         // A stream that starts again is sent nothing yet, which is no crop either
         let said = s.vc.stream_start(&s.view, "phone", 2, 1.0);
         s.apply_said(said);
-        assert_eq!(s.upright.lock().unwrap().sent, telescope_core::view::phone_window(s.vc.sent().as_ref()));
+        assert_eq!(s.upright.lock().unwrap().shown().sent, telescope_core::view::phone_window(s.vc.sent().as_ref()));
     }
 
     #[test]
@@ -4628,13 +4645,13 @@ mod tests {
         let mut s = state();
         s.view.distortion = 0.8;
         s.follow_view_for_vision();
-        let up = s.upright.lock().unwrap().for_frame(1920, 1080);
+        let up = s.upright.lock().unwrap().shown().for_frame(1920, 1080);
         assert_eq!(up.distortion, 0.8_f32 as f64);
         let (x, y) = up.to_shown(0.95, 0.95);
         assert!(x > 0.95 && y > 0.95, "a corner the barrel pulled in goes back out: ({x}, {y})");
         s.view.distortion = 0.0;
         s.follow_view_for_vision();
-        assert_eq!(s.upright.lock().unwrap().for_frame(1920, 1080).to_shown(0.95, 0.95), (0.95, 0.95));
+        assert_eq!(s.upright.lock().unwrap().shown().for_frame(1920, 1080).to_shown(0.95, 0.95), (0.95, 0.95));
     }
 
     #[test]
@@ -4708,25 +4725,38 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_behind_the_panels_is_watched_the_way_it_is_turned_itself() {
+    fn a_stream_behind_the_panels_keeps_its_own_turn() {
         use crate::stream_flow::Hook;
-        use telescope_core::vision::Upright;
+        use telescope_core::vision::Turn;
         let mut s = state();
+        let pack = Arc::new(Pack::default());
+        s.vision = Some(pack.clone());
         let view = ["view".to_string()];
         let info = |id: &str| telescope_core::plugin::StreamInfo { source_id: id.into(), url: String::new(), session: 0 };
-        let turned = |s: &State, id: &str| s.motion.upright_of(id, *s.upright.lock().unwrap()).turn.rotation;
-        s.streams.source_id = Some("a".into());
+        let turn_of = |s: &State, id: &str| s.upright.lock().unwrap().of(id).turn.rotation;
+        let turned = |rotation: Option<i32>| Turn { rotation, ..Turn::default() };
+        s.call_hook(&view, &Hook::FocusGained(info("a")));
         s.view.rotation = Some(90);
         s.follow_view_for_vision();
+        assert_eq!(std::mem::take(&mut *pack.1.lock().unwrap()), [("a".to_string(), turned(None), turned(Some(90)))]);
         // The window's order: focus lost, the next phone's view, focus gained
         s.call_hook(&view, &Hook::FocusLost);
         s.view.rotation = None;
         s.follow_view_for_vision();
         s.call_hook(&view, &Hook::FocusGained(info("b")));
-        assert_eq!((turned(&s, "a"), turned(&s, "b")), (Some(90), None));
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(90), None));
+        assert!(pack.1.lock().unwrap().is_empty(), "neither picture turned");
+        s.view.rotation = Some(180);
+        s.follow_view_for_vision();
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(90), Some(180)));
+        assert_eq!(std::mem::take(&mut *pack.1.lock().unwrap()), [("b".to_string(), turned(None), turned(Some(180)))]);
+        // Back on a, whose settings turned it another way meanwhile
         s.call_hook(&view, &Hook::FocusLost);
+        s.view.rotation = Some(270);
+        s.follow_view_for_vision();
         s.call_hook(&view, &Hook::FocusGained(info("a")));
-        assert_eq!(s.motion.upright_of("a", Upright::default()), Upright::default(), "it follows the shown view again");
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(270), Some(180)));
+        assert_eq!(*pack.1.lock().unwrap(), [("a".to_string(), turned(Some(90)), turned(Some(270)))]);
     }
 
     #[test]
@@ -4758,7 +4788,7 @@ mod tests {
         s.view.flip_h = true;
         s.follow_view_for_vision();
         let flipped = Turn { flip_h: true, ..Turn::default() };
-        assert_eq!(*pack.1.lock().unwrap(), [(Turn::default(), flipped)]);
+        assert_eq!(*pack.1.lock().unwrap(), [("phone".to_string(), Turn::default(), flipped)]);
         s.motion.feed(&room(true), "phone", None, 1.1);
         s.deliver_events();
         assert!(!heard.lock().unwrap().iter().any(|e| matches!(e, Event::MotionSeen { .. })), "the picture turned: that's nothing moving");

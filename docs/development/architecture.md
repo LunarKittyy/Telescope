@@ -80,7 +80,7 @@ Windows 11 added `MFCreateVirtualCamera`, which registers a camera backed by a m
 
 ## The phone app
 
-On first launch the top card is **Get set up**: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Local network on Android 17 and newer while **Local only** is off, and Microphone once a desktop asks for it). The app doesn't ask for any of them unprompted.
+On first launch the top card is **Connect to your computer** with one button, **Scan the code**. It asks for the camera (and Local network on Android 17 and newer while **Local only** is off) and opens the scanner. Once a computer is paired, or one of those was refused, **Get set up** lists what is left: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Microphone once a desktop asks for it). A phone that paired without scanning is asked for the camera right after.
 
 ### Servers
 

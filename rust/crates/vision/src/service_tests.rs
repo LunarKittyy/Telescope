@@ -466,11 +466,26 @@ fn people_found_after_their_stream_ended_are_not_reported() {
 fn people_found_in_a_picture_from_before_the_view_turned_are_not_reported() {
     let r = ready();
     let finish = slow_people(&r);
-    r.v.drop_masks();
+    r.v.drop_masks("a");
     finish.send(()).unwrap();
     // the next report would come after the cadence, so give this one time to have been wrongly sent
     std::thread::sleep(Duration::from_millis(200));
     assert!(r.people.lock().unwrap().is_empty());
+    r.v.shutdown();
+}
+
+#[test]
+fn a_turn_of_one_stream_leaves_the_masks_and_people_of_another_alone() {
+    let r = ready();
+    let finish = slow_people(&r);
+    let kept = r.v.newest_mask("a", 1, 256, 144, Box::new(|| Some(someone_at(20))));
+    assert!(kept.is_some());
+    r.v.drop_masks("b");
+    finish.send(()).unwrap();
+    wait(|| !r.people.lock().unwrap().is_empty());
+    assert!(r.v.stream("a").newest.lock().unwrap().mask.is_some());
+    assert_eq!((r.v.view_epoch("a"), r.v.view_epoch("b")), (0, 1));
+    assert_eq!(r.v.view_epoch(&cutout_key("b")), 1, "its cutout turns with it");
     r.v.shutdown();
 }
 
@@ -933,7 +948,7 @@ fn test_dropping_the_service_interrupts_the_tidy_wait() {
 fn test_the_tidy_deadline_still_closes_unused_models() {
     let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
     let backend = Fake::new();
-    let stream = Arc::new(StreamVision::new());
+    let stream = Arc::new(StreamVision::new(Arc::default()));
     {
         let mut mask = stream.mask.lock().unwrap();
         mask.segment = Some(backend.segmenter().unwrap());
@@ -1281,7 +1296,7 @@ fn a_turn_of_the_view_drops_the_masks_and_what_would_be_blended_into_the_next() 
     };
     let first = ask(1, 20).unwrap();
     assert!(first[80 * 256 + 30] > 128, "the person is where the picture says");
-    v.drop_masks();
+    v.drop_masks("a");
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none(), "nothing kept to hand out");
     // The same frame again, flipped: no trace of the old silhouette at the old place
     let flipped = ask(2, 256 - 20 - 60).unwrap();
@@ -1296,15 +1311,15 @@ fn a_frame_made_before_a_turn_of_the_view_gets_no_mask_after_it_and_leaves_no_tr
         let f = someone_at(x);
         v.newest_mask_in("a", seq, 256, 144, Box::new(move || Some(f)), epoch)
     };
-    let before = v.view_epoch();
+    let before = v.view_epoch("a");
     assert!(ask(1, 20, before).is_some());
-    v.drop_masks();
-    assert_ne!(v.view_epoch(), before);
+    v.drop_masks("a");
+    assert_ne!(v.view_epoch("a"), before);
     // The frame in the pipeline when the view turned only now asks: its picture is of the old way round, so nothing for it
     assert!(ask(2, 20, before).is_none(), "an old picture is never given a mask of the new view");
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none(), "and none was kept for what comes next");
     // What it would blend into the next mask isn't there either
-    let flipped = ask(3, 256 - 20 - 60, v.view_epoch()).unwrap();
+    let flipped = ask(3, 256 - 20 - 60, v.view_epoch("a")).unwrap();
     assert_eq!(flipped[80 * 256 + 30], 0, "no trace of the old silhouette");
     assert!(flipped[80 * 256 + 200] > 128);
 }
@@ -1316,8 +1331,8 @@ fn a_mask_of_the_old_view_is_not_handed_to_a_frame_of_the_new_one_even_before_it
     let first = v.newest_mask("a", 1, 256, 144, Box::new(move || Some(f)));
     assert!(first.is_some());
     // The turn counted but the kept mask not yet dropped, as when the turn lands between the two
-    v.inner.turns.fetch_add(1, Ordering::SeqCst);
-    let epoch = v.view_epoch();
+    v.turns("a").fetch_add(1, Ordering::SeqCst);
+    let epoch = v.view_epoch("a");
     assert!(v.stream("a").newest.lock().unwrap().mask.is_some());
     let f = someone_at(180);
     let second = v.newest_mask_in("a", 2, 256, 144, Box::new(move || Some(f)), epoch).unwrap();
@@ -1355,23 +1370,23 @@ fn background_keeps_a_late_mask_while_privacy_still_rejects_it() {
     let (v, _) = finder(Duration::from_millis(1));
     let geometry = Some(Geometry::default());
     let comfort = MaskView { geometry, keep_late: true, ..Default::default() };
-    let first = v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), comfort).unwrap();
+    let first = v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), comfort).unwrap();
     age_newest(&v, MASK_MAX_AGE_S * 2.0);
-    let held = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), comfort).unwrap();
+    let held = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), comfort).unwrap();
     assert!(Arc::ptr_eq(&first, &held), "Background keeps the last good cutout without holding the picture");
     let privacy = MaskView { keep_late: false, ..comfort };
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), privacy).is_none());
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), privacy).is_none());
 }
 
 #[test]
 fn background_does_not_hold_a_late_mask_while_the_crop_is_a_guess() {
     let (v, _) = finder(Duration::from_millis(1));
     let sure = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
-    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), sure).unwrap();
+    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), sure).unwrap();
     age_newest(&v, MASK_MAX_AGE_S * 2.0);
     let guess = MaskView { unsure: true, ..sure };
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), guess).is_none());
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), sure).is_some());
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), guess).is_none());
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), sure).is_some());
 }
 
 #[test]
@@ -1393,7 +1408,7 @@ fn a_guessed_crop_does_not_carry_what_the_model_remembers() {
 fn a_moving_crop_remaps_the_held_mask_and_queues_the_cropped_picture() {
     let (v, _) = finder(Duration::from_millis(1));
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
-    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), old).unwrap();
+    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), old).unwrap();
     let new = MaskView { geometry: Some(Geometry { zoom: 2.0, ..Default::default() }), ..old };
     let (started, seen) = mpsc::channel();
     let (release, finish) = mpsc::channel();
@@ -1401,15 +1416,15 @@ fn a_moving_crop_remaps_the_held_mask_and_queues_the_cropped_picture() {
         started.send(()).unwrap();
         finish.recv_timeout(Duration::from_secs(5)).unwrap();
         Some(someone_at(150))
-    }), v.view_epoch(), new).unwrap();
+    }), v.view_epoch("a"), new).unwrap();
     seen.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(held[80 * 256 + 40] > 128, "the old silhouette moved with the current crop");
     assert_eq!(held[80 * 256 + 140], 0, "the silhouette was not stretched over its old coordinates");
-    let cached = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), new).unwrap();
+    let cached = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), new).unwrap();
     assert!(Arc::ptr_eq(&held, &cached), "an unchanged crop reuses its remapping");
     release.send(()).unwrap();
     wait(|| v.stream("a").newest.lock().unwrap().done >= 2);
-    let fresh = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), new).unwrap();
+    let fresh = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), new).unwrap();
     assert_eq!(fresh[80 * 256 + 40], 0, "a new crop does not blend in a silhouette from the old coordinates");
     assert!(fresh[80 * 256 + 180] > 128, "the newly cropped picture replaces the held mask");
 }
@@ -1446,10 +1461,10 @@ fn background_remaps_across_view_epochs_without_clearing_other_streams() {
     let (v, _) = finder(Duration::from_millis(1));
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     for key in ["a", "b"] {
-        v.newest_normal_for(key, true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch(), old).unwrap();
+        v.newest_normal_for(key, true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch("a"), old).unwrap();
     }
-    v.drop_masks();
-    let epoch = v.view_epoch();
+    v.drop_masks("a");
+    let epoch = v.view_epoch("a");
     let new = MaskView { geometry: Some(Geometry { flip_h: true, rotation: Some(90), ..Default::default() }), ..old };
     let turned = v.newest_normal_for("a", false, 2, 144, 256, Box::new(|| None), epoch, new).unwrap();
     let expected = remap_mask(&v.stream("a").newest.lock().unwrap().background.as_ref().unwrap().mask,
@@ -1457,7 +1472,7 @@ fn background_remaps_across_view_epochs_without_clearing_other_streams() {
     assert_eq!(*turned, expected);
     assert!(turned.iter().any(|&p| p > 128));
     assert!(v.newest_normal_for("a", false, 2, 144, 256, Box::new(|| None), epoch, MaskView { keep_late: false, ..new }).is_none());
-    let unchanged = v.newest_normal_for("b", false, 2, 256, 144, Box::new(|| None), epoch, old).unwrap();
+    let unchanged = v.newest_normal_for("b", false, 2, 256, 144, Box::new(|| None), v.view_epoch("b"), old).unwrap();
     assert!(unchanged[80 * 256 + 30] > 128);
 }
 
@@ -1471,13 +1486,13 @@ fn background_keeps_an_inflight_mask_that_finishes_after_a_view_turn() {
         started.send(()).unwrap();
         finish.recv_timeout(Duration::from_secs(5)).unwrap();
         Some(someone_at(20))
-    }), v.view_epoch(), old).is_none());
+    }), v.view_epoch("a"), old).is_none());
     seen.recv_timeout(Duration::from_secs(5)).unwrap();
-    v.drop_masks();
+    v.drop_masks("a");
     release.send(()).unwrap();
     wait(|| v.stream("a").newest.lock().unwrap().done >= 1);
     let new = MaskView { geometry: Some(Geometry { flip_h: true, ..Default::default() }), ..old };
-    let held = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), new).unwrap();
+    let held = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), new).unwrap();
     assert!(held[80 * 256 + 200] > 128);
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none());
 }
@@ -1487,12 +1502,12 @@ fn background_rejects_masks_from_another_lens_aspect_or_warp() {
     let (v, _) = finder(Duration::from_millis(1));
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true,
         space: MaskSpace { source_size: (256, 144), source_epoch: 1, warp: None, crop_unsure: false }, unsure: false };
-    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch(), old).unwrap();
+    v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch("a"), old).unwrap();
     for space in [MaskSpace { source_epoch: 2, ..old.space }, MaskSpace { source_size: (256, 192), ..old.space },
                   MaskSpace { warp: Some(42), ..old.space }] {
-        assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), MaskView { space, ..old }).is_none());
+        assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), MaskView { space, ..old }).is_none());
     }
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), old).is_some());
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch("a"), old).is_some());
 }
 
 #[test]
@@ -1623,7 +1638,7 @@ fn held_masks_follow_the_person(person: (usize, usize, usize, usize), exact: boo
         let rgb = Rgb::new(256, 144, frame.data.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect());
         let geometry = frame.geometry.as_deref().copied().unwrap_or_default();
         let mask_view = MaskView { geometry: Some(geometry), keep_late: true, ..Default::default() };
-        let held = v.newest_normal_for("a", false, i as u64 + 1, 256, 144, Box::new(move || Some(rgb)), v.view_epoch(), mask_view);
+        let held = v.newest_normal_for("a", false, i as u64 + 1, 256, 144, Box::new(move || Some(rgb)), v.view_epoch("a"), mask_view);
         if inflight.is_none() && !pending {
             seen.recv_timeout(Duration::from_secs(5)).unwrap();
             inflight = Some(i);
@@ -1682,7 +1697,7 @@ fn a_crop_that_moves_a_little_keeps_the_masks_steadying_carry() {
     v.wait_for_masks();
     let ask = |seq: u64, zoom: f64| {
         let view = MaskView { geometry: Some(Geometry { zoom, ..Default::default() }), keep_late: true, ..Default::default() };
-        v.newest_normal_for("a", false, seq, 256, 144, Box::new(move || Some(Rgb::filled(256, 144, seq as u8 * 60))), v.view_epoch(), view).unwrap()
+        v.newest_normal_for("a", false, seq, 256, 144, Box::new(move || Some(Rgb::filled(256, 144, seq as u8 * 60))), v.view_epoch("a"), view).unwrap()
     };
     let first = ask(1, 1.0);
     assert_eq!(first[72 * 256 + 128], 255);
@@ -1697,7 +1712,7 @@ fn a_mask_got_again_without_a_run_keeps_the_frame_it_was_made_for() {
     for waiting in [true, false] {
         let (v, _) = finder(Duration::from_millis(1));
         if waiting { v.wait_for_masks(); }
-        let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), MaskView::default()).unwrap();
+        let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), MaskView::default()).unwrap();
         assert_eq!(ask(1).seq, 1);
         // Nothing moved and the last run is recent, so the next frames get that run's mask again
         v.stream("a").mask.lock().unwrap().at = monotonic() + 100.0;
@@ -1734,7 +1749,7 @@ fn the_first_mask_after_a_cold_open_over_the_age_limit_is_still_fresh() {
     wait(|| v.state() == READY);
     v.wait_for_masks();
     let asked = monotonic();
-    let snap = v.newest_normal_snapshot("a", true, 1, 256, 144, Box::new(|| Some(Rgb::filled(256, 144, 200))), v.view_epoch(), MaskView::default()).unwrap();
+    let snap = v.newest_normal_snapshot("a", true, 1, 256, 144, Box::new(|| Some(Rgb::filled(256, 144, 200))), v.view_epoch("a"), MaskView::default()).unwrap();
     assert!(snap.fresh(), "the first mask was {:.2}s old as soon as it was made", snap.age());
     assert!(snap.at - asked >= 0.5, "the mask's own time went by the start, not the run");
     assert!(snap.frame_at - asked < 0.2, "its frame's time was taken after the open: {:.2}s", snap.frame_at - asked);
@@ -1775,7 +1790,7 @@ fn a_normal_worker_that_starts_late_on_an_older_frame_does_not_lead_a_newer_cuto
     let (v, _, _) = make(Box::new(move || Ok(b.clone())));
     v.load();
     wait(|| v.state() == READY);
-    let (epoch, view) = (v.view_epoch(), MaskView::default());
+    let (epoch, view) = (v.view_epoch("a"), MaskView::default());
     let ask = |key: &str, which, seq, w: usize, h: usize| {
         v.newest_from(key, backend.clone(), which, false, seq, w, h, None, Box::new(move || Some(Rgb::filled(w, h, 200))), epoch, view)
     };
@@ -1805,10 +1820,10 @@ fn a_mask_after_the_view_turned_is_stamped_with_the_frame_it_was_run_for() {
     for waiting in [true, false] {
         let (v, _) = finder(Duration::from_millis(1));
         if waiting { v.wait_for_masks(); }
-        let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), MaskView::default()).unwrap();
+        let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), MaskView::default()).unwrap();
         assert_eq!(ask(1).seq, 1);
         v.stream("a").mask.lock().unwrap().at = monotonic() + 100.0;
-        v.drop_masks();
+        v.drop_masks("a");
         // What was kept is gone, so this frame is run afresh and is the one the mask is of
         assert_eq!(ask(7).seq, 7, "waiting {waiting}");
         assert_eq!(ask(8).seq, 7, "waiting {waiting}");

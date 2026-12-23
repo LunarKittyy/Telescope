@@ -173,11 +173,11 @@ pub struct WorkerSetup {
     pub idle: Option<Arc<crate::idle::IdleGate>>,
 }
 
-/// What a worker hands the vision service: its frames before the view, turned as the window's view says.
+/// What a worker hands the vision service: its frames before the view, turned the way that stream's picture is.
 #[derive(Clone)]
 pub struct VisionFeed {
     pub service: Arc<dyn telescope_core::vision::VisionService>,
-    pub upright: Arc<Mutex<telescope_core::vision::Upright>>,
+    pub upright: Arc<Mutex<telescope_core::vision::Uprights>>,
     /// Where each stream says how big its frames are before the view.
     pub frame_sizes: Arc<Mutex<std::collections::HashMap<String, (u32, u32)>>>,
     /// Motion in zones of the picture, looked for in the same frames while a plugin watches.
@@ -329,7 +329,7 @@ struct Ctx<'a> {
     stop: &'a AtomicBool,
     source_id: String,
     vision: Option<Arc<dyn telescope_core::vision::VisionService>>,
-    /// How many times the view had turned when the steps these frames go through were handed over: their pictures are of that view.
+    /// How many times the stream's view had turned when the steps these frames go through were handed over: their pictures are of that view.
     view_epoch: u64,
     /// The pipeline epoch when the steps began on this frame (FrameContext::entry_epoch).
     entry_epoch: u64,
@@ -460,6 +460,8 @@ struct Shared {
     canvas: (Option<u32>, Option<u32>),
     stop: AtomicBool,
     restart_vcam: Flag,
+    /// The rate the virtual camera is open at, 0 while it isn't.
+    camera_fps: AtomicU32,
     retry_now: AtomicBool,
     /// Wakes the wait between tries of a dropped stream: a stop, a new route, a route ready to take over.
     nudge: Flag,
@@ -475,7 +477,7 @@ struct Shared {
     next_steps: Mutex<Option<(Vec<StagedStep>, u64)>>,
     /// Steps of single plugins to swap from the next frame on, the others left as they are: (owner, stage, steps).
     next_owner_steps: Mutex<Vec<(String, telescope_core::frame::FrameStage, Vec<telescope_core::frame::FrameStep>)>>,
-    /// How many times the view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
+    /// How many times the stream's view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
     view_epoch: AtomicU64,
     /// How many times the steps that hide things were run on the frame already out (hide_cached), so frames made before that can be told from the ones after.
     hidings: AtomicU64,
@@ -485,6 +487,8 @@ struct Shared {
     replay: Mutex<Option<telescope_core::media::PipelineFrame>>,
     /// Hiding was asked for on a frame with nothing of it in memory to hide from, so the picture out is still the clear one until the real run on it is published or a newer frame comes: the camera sends nothing meanwhile and keeps the frame it has.
     hiding_owed: AtomicBool,
+    /// What hid something in the picture that is out (FramePipeline::hiding), None before the first one.
+    hid_by: Mutex<Option<Hiding>>,
     /// A frame took steps that came in (the frame path of installing them) and no picture made under them is out yet: the hiding count goes up with the next publish, as hide_cached's does with its own, and hide_cached still has the picture out to hide.
     installed: AtomicBool,
     /// How many times steps were handed over to hide_cached: a replay of an earlier hand-over gives up its wait on the card and publishes nothing.
@@ -536,13 +540,13 @@ pub trait VideoWorker: Send + Sync {
     fn slot(&self) -> Arc<dyn FrameSlot>;
     fn set_steps(&self, steps: Vec<StagedStep>);
     fn set_colour(&self, steps: Vec<FrameStep>);
-    /// The view turned and this stream keeps its steps (it's behind the panels).
-    fn follow_view_epoch(&self) {}
     /// Steps it already has began hiding something (Blur now on the shown stream): they run on the last frame it made, which goes out in its place.
     fn hide_behind(&self) {}
     /// One plugin's steps swapped from the next frame on, the others kept (a plugin that stopped, on a stream behind the panels).
     fn replace_owner_steps(&self, _owner: &str, _stage: telescope_core::frame::FrameStage, _steps: Vec<FrameStep>) {}
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>);
+    /// The phone sends at another rate from now on, with the virtual camera left open at the one it has.
+    fn judge_by(&self, _fps: u32) {}
     fn settle(&self);
     fn hold_for_photo(&self, seconds: f32);
     fn stop(&self);
@@ -580,9 +584,6 @@ impl VideoWorker for StreamWorker {
     fn set_colour(&self, steps: Vec<FrameStep>) {
         StreamWorker::set_colour(self, steps);
     }
-    fn follow_view_epoch(&self) {
-        StreamWorker::follow_view_epoch(self);
-    }
     fn hide_behind(&self) {
         StreamWorker::hide_behind(self);
     }
@@ -591,6 +592,9 @@ impl VideoWorker for StreamWorker {
     }
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>) {
         StreamWorker::update_output(self, width, height, fps);
+    }
+    fn judge_by(&self, fps: u32) {
+        self.shared.set_rate(fps, false);
     }
     fn settle(&self) {
         StreamWorker::settle(self);
@@ -651,20 +655,21 @@ impl StreamWorker {
         stats.set_link(&setup.url, setup.plugin_source);
         stats.set_target_fps(setup.fps.max(1));
         pipeline.set_stats(stats.clone());
+        pipeline.set_source(&setup.source_id);
         pipeline.set_steps(setup.steps);
         let surface_wish = pipeline.surface_wish();
         let camera_fit = pipeline.camera_fit();
         let plain_steps = pipeline.plain_steps();
         let tap = media.packet_tap();
-        let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch());
+        let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch(&setup.source_id));
         let shared = Arc::new(Shared {
             label: setup.label, url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
             slot_number: setup.slot, source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
             plugin_source: setup.plugin_source, size: Mutex::new((setup.width, setup.height)),
             fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
-            restart_vcam: Flag::default(), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
+            restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
-            photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
+            photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
@@ -720,15 +725,9 @@ impl StreamWorker {
     /// Swap the plugin steps from the next frame on (the panels moved to another stream, or a plugin changed its step).
     pub fn set_steps(&self, steps: Vec<StagedStep>) {
         // Read here, where the steps were made: a turn of the view after this is one these steps don't have
-        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch());
+        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch(&self.shared.source_id));
         *self.shared.next_steps.lock().unwrap() = Some((steps, epoch));
         self.shared.hide_cached();
-    }
-
-    /// The view turned and this stream's steps stay as they are (it's behind the panels): what it makes is still of the view it has, so its masks are asked for under the new count.
-    pub fn follow_view_epoch(&self) {
-        let epoch = self.shared.vision.as_ref().map_or(0, |f| f.service.view_epoch());
-        self.shared.view_epoch.store(epoch, Ordering::SeqCst);
     }
 
     /// The steps this stream has began hiding something: the last frame it made goes out hidden in its place.
@@ -882,18 +881,22 @@ impl StreamWorker {
 }
 
 impl Shared {
-    /// A new rate to judge the stream by; the same one again does nothing. Only a stated rate (`reopen`) restarts the virtual camera, a measured one never does.
+    /// A new rate to judge the stream by; the same one again does nothing. Only a rate that was picked (`reopen`) restarts the virtual camera, when it isn't
+    /// open at that one: a measured one never does, nor one the phone was asked for because this computer can't keep up.
     fn set_rate(&self, fps: u32, reopen: bool) {
-        if fps == 0 || fps == self.fps.load(Ordering::SeqCst) {
+        if fps == 0 {
             return;
         }
-        self.fps.store(fps, Ordering::SeqCst);
-        self.stats.set_target_fps(fps);
-        if let Some(cell) = self.fps_cell.lock().unwrap().as_ref() {
-            cell.store(fps, Ordering::Relaxed);
+        let same = self.fps.swap(fps, Ordering::SeqCst) == fps;
+        if !same {
+            self.stats.set_target_fps(fps);
+            if let Some(cell) = self.fps_cell.lock().unwrap().as_ref() {
+                cell.store(fps, Ordering::Relaxed);
+            }
+            self.settle.lock().unwrap().restart(Instant::now());
         }
-        self.settle.lock().unwrap().restart(Instant::now());
-        if reopen {
+        let open_at = self.camera_fps.load(Ordering::SeqCst);
+        if reopen && open_at != fps && (open_at != 0 || !same) {
             self.restart_vcam.set();
         }
     }
@@ -1072,7 +1075,7 @@ impl Shared {
             return false;
         };
         // A frame whose crop isn't known while the phone's is changing: the picture before it stays up a moment longer
-        let Some((out, entered)) = prepared else {
+        let Some((mut out, entered, others, hiding)) = prepared else {
             self.stats.dropped(DropReason::Paced, 1);
             return false;
         };
@@ -1098,14 +1101,31 @@ impl Shared {
             if self.installed.swap(false, Ordering::SeqCst) {
                 self.hidings.fetch_add(1, Ordering::SeqCst);
             }
+            out.set_layout_at(others);
             // stamped with the epoch it was made under, not the one it comes out in
-            self.slot.publish_picture_at(out, entered);
+            self.publish_hiding(out, entered, hiding, others.is_some());
             *published += 1;
             // Made under the steps, so what the camera takes next is hidden
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
         publish.1 = seq;
         true
+    }
+
+    /// Whether something hides now that didn't in the picture that is out.
+    fn begins_hiding(&self, hiding: &Hiding) -> bool {
+        self.hid_by.lock().unwrap().as_ref().is_some_and(|before| hiding.iter().any(|h| !before.contains(h)))
+    }
+
+    /// Publishes a picture made with `hiding`: when something in it began, no layout made with the one before goes out any more. One that is a layout itself is in no other.
+    /// Layouts since a hiding was asked for don't show the one before clear (FrameSlot::hide_from), and telling them again would only hold the camera up.
+    fn publish_hiding(&self, out: PipelineFrame, entered: u64, hiding: Hiding, is_layout: bool) {
+        let tells = self.begins_hiding(&hiding) && !is_layout && !self.slot.owes_hiding(None);
+        *self.hid_by.lock().unwrap() = Some(hiding);
+        self.slot.publish_picture_at(out, entered);
+        if tells {
+            self.slot.began_hiding();
+        }
     }
 
     /// New steps are only put in the pipeline when the next frame arrives, and until then the camera keeps sending the last frame it made (a feed that
@@ -1152,6 +1172,9 @@ impl Shared {
         // The frame that was out before a dark one took its place, while its hiding is still to be run for real
         let pending = self.replay.lock().unwrap().take();
         let cached = pending.clone().unwrap_or(latest);
+        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, hurried: true, superseded: None };
+        let hiding = pipeline.hiding(&ctx);
+        let is_layout = cached.metadata().layout_at().is_some();
         // This is the window's thread, which can't wait for the graphics card, and a dark stand-in would flash on the camera. The whole picture in memory is hidden as it is; with only the copy scaled to the camera's size in memory (a stream the card scales), that copy is what the camera is showing, so it is hidden instead and the real run on the whole picture follows
         let camera_fit = self.camera_fit.as_ref().and_then(|cell| telescope_core::media::unpack_camera_fit(cell.load(Ordering::Relaxed)));
         let (in_hand, from_copy) = match cached.landed() {
@@ -1160,6 +1183,7 @@ impl Shared {
                 Some(copy) => (copy, true),
                 // A picture still on the card is left as it is out, and the worker's thread lands it and does the real run
                 None => {
+                    let marked = self.slot.owes_hiding(None);
                     *self.replay.lock().unwrap() = Some(cached);
                     self.handed.fetch_add(1, Ordering::SeqCst);
                     self.slot.forget_history();
@@ -1169,17 +1193,22 @@ impl Shared {
                         self.hidings.fetch_add(1, Ordering::SeqCst);
                         self.hiding_owed.store(true, Ordering::SeqCst);
                     }
+                    if self.begins_hiding(&hiding) {
+                        self.slot.withhold(true);
+                        if !is_layout && !marked {
+                            self.slot.began_hiding();
+                        }
+                    }
                     self.start_replay();
                     return;
                 }
             },
         };
-        let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, hurried: true, superseded: None };
         let hidden = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pipeline.hide_again(in_hand.clone(), &ctx))).unwrap_or_else(|_| {
             log::error!("Hiding the frame on the camera failed");
             None
         });
-        let (out, changed) = match (hidden, pending) {
+        let (mut out, changed) = match (hidden, pending) {
             (Some(out), _) => {
                 let changed = !Arc::ptr_eq(&out.data, &in_hand.data);
                 // Nothing was hidden on the scaled copy: the whole picture goes back out as it was, not the smaller one
@@ -1207,7 +1236,11 @@ impl Shared {
             let mut published = self.published.lock().unwrap();
             // Counted under the lock the camera reads frames with, so a frame it already has queued is known to be from before
             self.hidings.fetch_add(1, Ordering::SeqCst);
-            self.slot.publish_picture_at(out, entered);
+            // Hidden as a whole, the other streams in it are too
+            if changed {
+                out.set_layout_at(None);
+            }
+            self.publish_hiding(out, entered, hiding, is_layout);
             *published += 1;
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
@@ -1266,6 +1299,7 @@ impl Shared {
         let epoch = self.view_epoch.load(Ordering::SeqCst);
         let entered = self.slot.epoch();
         let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: epoch, entry_epoch: entered, hurried: false, superseded: Some((&self.handed, handed)) };
+        let hiding = publish.0.hiding(&ctx);
         let hidden = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| publish.0.hide_again(landed, &ctx))).unwrap_or_else(|_| {
             log::error!("Hiding the frame on the camera failed");
             None
@@ -1283,18 +1317,20 @@ impl Shared {
         let out = hidden.filter(|_| !self.stopped());
         // Hidden, or nothing to hide after all: either way the frame out is the one to send
         self.hiding_owed.store(false, Ordering::SeqCst);
-        let Some(out) = out else {
+        let Some(mut out) = out else {
+            self.slot.withhold(false);
             self.slot.hiding_done(entered);
             return;
         };
         self.hidings.fetch_add(1, Ordering::SeqCst);
-        self.slot.publish_at(out, entered);
+        out.set_layout_at(None);
+        self.publish_hiding(out.into(), entered, hiding, original.metadata().layout_at().is_some());
         *published += 1;
     }
 
     /// _prepare: the steps as they are now, the frame at its size, and the frame through the steps.
-    /// Hands back the epoch the pipeline was in when the steps began on the frame too; None for a frame to hold back (ViewGate::for_frame_checked).
-    fn prepare(&self, pipeline: &mut dyn FramePipeline, seq: u64, frame: Frame) -> Option<(telescope_core::media::PipelineFrame, u64)> {
+    /// Hands back the epoch the pipeline was in when the steps began on the frame too, FrameSlot::hidings then for a frame that can show other streams, and what hides in it; None for a frame to hold back (ViewGate::for_frame_checked).
+    fn prepare(&self, pipeline: &mut dyn FramePipeline, seq: u64, frame: Frame) -> Option<(telescope_core::media::PipelineFrame, u64, Option<u64>, Hiding)> {
         let next_steps = self.next_steps.lock().unwrap().take();
         let replaced = next_steps.is_some() | self.steps_replaced.swap(false, Ordering::SeqCst);
         if let Some((steps, epoch)) = next_steps {
@@ -1368,22 +1404,23 @@ impl Shared {
         let seen = (people_due || motion_due).then(|| frame.materialise());
         if let (true, Some(seen)) = (people_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
-            let upright = feed.upright.lock().unwrap().for_frame(seen.width, seen.height);
+            let upright = feed.upright.lock().unwrap().of(&self.source_id).for_frame(seen.width, seen.height);
             let upright = telescope_core::vision::Upright { sent: phone_crop.unwrap_or(upright.sent), ..upright };
             feed.service.feed_raw(&self.source_id, seen, upright);
         }
         if let (true, Some(seen)) = (motion_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
-            let motion = feed.motion.as_ref().expect("a watch");
-            let shown = *feed.upright.lock().unwrap();
-            let upright = motion.upright_of(&self.source_id, shown).for_frame(seen.width, seen.height);
+            let upright = feed.upright.lock().unwrap().of(&self.source_id).for_frame(seen.width, seen.height);
             let upright = telescope_core::vision::Upright { sent: phone_crop.unwrap_or(upright.sent), ..upright };
-            motion.feed(seen, &self.source_id, Some(&upright), now_s);
+            feed.motion.as_ref().expect("a watch").feed(seen, &self.source_id, Some(&upright), now_s);
         }
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
         let entered = self.slot.epoch();
         let ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, hurried: false, superseded: None };
-        Some((pipeline.process_picture(frame, &ctx), entered))
+        // Both read first: whatever begins to hide while the steps run is taken for not in this frame
+        let hiding = pipeline.hiding(&ctx);
+        let others = pipeline.shows_others(&self.source_id).then(|| self.slot.hidings());
+        Some((pipeline.process_picture(frame, &ctx), entered, others, hiding))
     }
 
     /// Whether the frame steps and vision are paused: only the main camera's stream, once an app has not read the camera and nothing has
@@ -1877,6 +1914,22 @@ impl Shared {
         self.hiding_owed.load(Ordering::SeqCst) || self.slot.owes_hiding(None)
     }
 
+    /// Watches for apps reading this stream's camera, where that can be told.
+    fn watch_reader(&self) -> Reader {
+        let gone_at = Arc::new(AtomicU64::new(0));
+        let told = gone_at.clone();
+        let read = AtomicBool::new(false);
+        let watch = self.outputs.watch_slot(self.slot_number, Box::new(move |watched| {
+            // One no app has read yet has nobody who could come right back
+            let had = read.fetch_or(watched, Ordering::SeqCst);
+            told.store(if watched { 0 } else if had { telescope_core::time::monotonic_ns().max(1) } else { 1 }, Ordering::SeqCst);
+        }));
+        if let Some(watch) = &watch {
+            watch.start();
+        }
+        Reader { watch, gone_at }
+    }
+
     /// Open the virtual camera at the current size and fps and feed it until a stop or a restart. False if it failed.
     fn run_vcam(&self, reader_done: &Flag) -> bool {
         let Some((picture, _)) = self.slot.latest_picture() else { return false };
@@ -1885,12 +1938,14 @@ impl Shared {
         let cam_h = self.canvas.1.unwrap_or(src0.height);
         // An app already reading the camera (the wait screen's) keeps it at that size; frames are fitted to it.
         let (cam_w, cam_h) = self.outputs.locked_size(self.slot_number).unwrap_or((cam_w, cam_h));
-        let fps = self.fps.load(Ordering::SeqCst);
+        let mut fps = self.fps.load(Ordering::SeqCst);
+        self.camera_fps.store(fps, Ordering::SeqCst);
         self.vcam_free.clear();
         let result = self.outputs.open(self.slot_number, cam_w, cam_h, fps);
         let mut cam: Box<dyn VideoOutput> = match result {
             Ok(cam) => cam,
             Err(e) => {
+                self.camera_fps.store(0, Ordering::SeqCst);
                 self.vcam_free.set();
                 self.camera_wont_open(e);
                 return false;
@@ -1930,6 +1985,10 @@ impl Shared {
             Some(CAUGHT_UP) => *self.published.lock().unwrap(), // after a park: what was published while the camera was let go isn't skipped
             other => other.unwrap_or(0),
         };
+        let reader = self.watch_reader();
+        let mut sent_at = Instant::now();
+        // Since when nothing could go out for something that began hiding, and whether the camera was sent a dark picture meanwhile
+        let mut held: Option<(Instant, bool)> = None;
         let mut ok = true;
         let mut delivery_log = telescope_core::time::DeliveryLog::from_env();
         let mut watch = telescope_core::perf::StallWatch::new();
@@ -1938,9 +1997,53 @@ impl Shared {
             // A new frame goes out as soon as it's ready. The last one is resent only after two periods without one,
             // so a frame that's a little late isn't held back behind a resend.
             // Frames are picked up while the pacing runs, so a burst isn't thinned down to its last frame
+            // Another rate without a reopen: the camera is fed and the stream judged by that one from here
+            let rate = self.fps.load(Ordering::SeqCst);
+            if rate != fps {
+                fps = rate;
+                pacer.period = Duration::from_secs_f64(1.0 / fps as f64);
+            }
             // The gap while the steps are paused isn't a stall of the stream
-            if self.paused() {
+            let paused = self.paused();
+            self.slot.set_resting(paused);
+            if paused {
                 watch.rest();
+            }
+            // Read first, so a hiding from here on ends the wait below at once
+            let begun = self.slot.hidings();
+            // What it was sent last shows something that is hidden since, in this stream or in another one laid out in it
+            let clear = self.owes_hiding() || shown.as_ref().is_some_and(|f| f.outdated_layout(self.slot.hidings()));
+            if !clear {
+                held = None;
+            } else if shown.is_some() {
+                let (since, darkened) = *held.get_or_insert_with(|| (Instant::now(), false));
+                // Nobody sees it go dark while no app reads the camera, and one that opens it now mustn't be shown the last picture. A layout that doesn't come again stays dark too
+                if !darkened && (reader.nobody() || !self.owes_hiding() && since.elapsed() >= LAYOUT_WAIT) {
+                    held = Some((since, true));
+                    let want = cam.fit_size().unwrap_or((cam_w, cam_h));
+                    let dark = Frame::dark(want.0, want.1, shown.as_ref().map_or(PixelFormat::I420, |f| f.format));
+                    let ready = if nv12 { to_nv12(&dark) } else { dark.clone() };
+                    if cam.send_now(&ready).is_ok() {
+                        (fitted, fitted_to, shown) = (Some(ready), want, Some(dark));
+                        sent_at = Instant::now();
+                    }
+                }
+            }
+            // Nobody reads the camera: its pictures stay where they are but for one now and then, which keeps it looking alive. Hiding something always goes out
+            if shown.is_some() && !urgent && sent_at.elapsed() < UNREAD_EVERY && reader.nobody() && self.hidings_so_far() == hidings && !clear {
+                watch.rest();
+                queued.clear();
+                // Nothing is made for it either. On Windows the size also decides how the pictures are decoded
+                if cfg!(target_os = "linux") {
+                    self.set_camera_fit(None);
+                }
+                {
+                    let published = self.published.lock().unwrap();
+                    published_then = *published;
+                    seen = self.slot.latest_picture().map_or(seen, |(_, count)| count);
+                }
+                self.slot.wait_newer_or_hiding(seen, begun, UNREAD_LOOK);
+                continue;
             }
             if let Some(timeout) = pacer.listen(Instant::now(), !queued.is_empty()) {
                 self.slot.wait_newer(seen, timeout);
@@ -1952,10 +2055,13 @@ impl Shared {
             };
             // The camera reads pixels. A card picture of another size than the camera's is fitted on the card and only the camera's size comes back; any other
             // is landed whole, by the stream before it goes out once this has asked (one that came before that is landed here, with no lock held)
-            if lands_whole {
+            if lands_whole && !reader.nobody() {
                 self.slot.want_ram();
             }
             let want_now = cam.fit_size().unwrap_or((cam_w, cam_h));
+            if !reader.nobody() {
+                self.set_camera_fit(Some(want_now));
+            }
             let mut ready: Option<(Frame, u64)> = None;
             // A picture from before a hiding isn't taken while it owes that, or it would still go out ahead of the hidden one
             let newest = latest.as_ref().map_or(seen, |(_, count)| *count);
@@ -1965,7 +2071,8 @@ impl Shared {
                 let number = picture.metadata().number;
                 fitted_on_card.retain(|(n, _)| *n != number);
                 match self.take_for_camera(&picture, want_now) {
-                    Some((frame, on_card)) => {
+                    Some((mut frame, on_card)) => {
+                        frame.set_layout_at(picture.metadata().layout_at());
                         if on_card {
                             fitted_on_card.push((number, picture));
                         }
@@ -1983,8 +2090,13 @@ impl Shared {
             }
             // Only what is queued or shown can be fitted again
             fitted_on_card.retain(|(n, _)| queued.iter().any(|(f, _)| f.number == *n) || shown.as_ref().is_some_and(|f| f.number == *n));
+            // Layouts from before something began hiding in one of their streams go nowhere, and the next one isn't thinned out
+            let begun = self.slot.hidings();
+            queued.retain(|(f, _)| !f.outdated_layout(begun));
+            let outdated = shown.as_ref().is_some_and(|f| f.outdated_layout(begun));
+            urgent |= outdated;
             // Hiding was asked for and the hidden picture isn't made yet: nothing goes out until it is, the camera keeps the frame it has
-            if owed || self.owes_hiding() {
+            if owed || self.owes_hiding() || outdated && queued.is_empty() {
                 self.slot.wait_newer(newest, Duration::from_millis(5));
                 continue;
             }
@@ -2004,7 +2116,6 @@ impl Shared {
                 let want = cam.fit_size().unwrap_or((cam_w, cam_h));
                 if want != told_fit {
                     told_fit = want;
-                    self.set_camera_fit(Some(want));
                     (self.events)(WorkerEvent::CameraFit(want.0, want.1));
                 }
                 let (src, fresh_at) = match next {
@@ -2032,7 +2143,7 @@ impl Shared {
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
-                if self.hidings_so_far() != hidings || self.owes_hiding() {
+                if self.hidings_so_far() != hidings || self.owes_hiding() || src.outdated_layout(self.slot.hidings()) {
                     continue;
                 }
                 let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
@@ -2052,6 +2163,7 @@ impl Shared {
                     break;
                 }
                 urgent = false;
+                sent_at = Instant::now();
                 telescope_core::time::span("camera", began);
                 if let Some(published_at) = fresh_at {
                     // Frames made since the last one sent that this one passed over: a burst thinned to what the queue can keep
@@ -2117,7 +2229,10 @@ impl Shared {
         let parked = self.parked.load(Ordering::SeqCst);
         *self.sent_through.lock().unwrap() = Some(if parked { CAUGHT_UP } else { published_then });
         self.set_camera_fit(None);
+        self.slot.set_resting(false);
+        drop(reader);
         drop(cam);
+        self.camera_fps.store(0, Ordering::SeqCst);
         self.vcam_free.set();
         ok
     }
@@ -2188,6 +2303,41 @@ enum Pick {
     New(Box<Frame>, u64),
     /// Nothing new came in time, so the last picture goes again.
     Resend,
+}
+
+/// The steps that hide something in a picture, by plugin and stage.
+type Hiding = Vec<(String, telescope_core::frame::FrameStage)>;
+
+/// How long a camera waits for a new layout once something began hiding in the last one, before it goes dark: longer than a stalled stream's layout takes to be drawn again.
+const LAYOUT_WAIT: Duration = Duration::from_millis(250);
+/// How often a camera nobody reads gets a picture.
+const UNREAD_EVERY: Duration = Duration::from_secs(1);
+/// How long after the last reader left a camera counts as unread, for apps that open it again right away.
+const UNREAD_AFTER_NS: u64 = 2_000_000_000;
+/// How soon a reader who comes is noticed when no new picture comes.
+const UNREAD_LOOK: Duration = Duration::from_millis(50);
+
+/// Whether an app reads a stream's camera, as far as that can be told.
+struct Reader {
+    watch: Option<Box<dyn telescope_core::output::Held>>,
+    /// When the last one left (ns), 0 while one reads it or nothing was heard yet.
+    gone_at: Arc<AtomicU64>,
+}
+
+impl Reader {
+    /// Whether it's certain that nobody has read it for a while.
+    fn nobody(&self) -> bool {
+        let gone = self.gone_at.load(Ordering::SeqCst);
+        gone != 0 && telescope_core::time::monotonic_ns().saturating_sub(gone) >= UNREAD_AFTER_NS && self.watch.as_ref().is_some_and(|w| w.certain())
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        if let Some(watch) = &self.watch {
+            watch.stop();
+        }
+    }
 }
 
 /// When the camera loop sends, as decisions on a clock it is handed so tests can run it on a made-up one. The gap between sends is counted from where the last one began, so what it costs to fit, convert and send a picture comes out of the gap instead of adding to it; the wait before a resend is counted from where it ended, so a resend never lands on the moment a new picture is due.
@@ -2729,6 +2879,28 @@ mod tests {
         fit_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
         /// The first byte of every frame sent with send_now.
         urgent: Mutex<Vec<u8>>,
+        /// What the watch of the camera's readers tells, None where nothing can.
+        reads: Mutex<Option<Told>>,
+        /// Its answer can't be trusted.
+        unsure: AtomicBool,
+        watchable: AtomicBool,
+    }
+
+    type Told = Arc<dyn Fn(bool) + Send + Sync>;
+
+    struct ReaderWatch(Arc<Cams>);
+
+    impl telescope_core::output::Held for ReaderWatch {
+        fn start(&self) {}
+        fn stop(&self) {
+            *self.0.reads.lock().unwrap() = None;
+        }
+        fn running(&self) -> bool {
+            true
+        }
+        fn certain(&self) -> bool {
+            !self.0.unsure.load(Ordering::SeqCst)
+        }
     }
 
     struct Cam(Arc<Cams>, (u32, u32));
@@ -2803,6 +2975,13 @@ mod tests {
         }
         fn locked_size(&self, _slot: u32) -> Option<(u32, u32)> {
             *self.0.locked.lock().unwrap()
+        }
+        fn watch_slot(&self, _slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
+            if !self.0.watchable.load(Ordering::SeqCst) {
+                return None;
+            }
+            *self.0.reads.lock().unwrap() = Some(Arc::from(on_change));
+            Some(Box::new(ReaderWatch(self.0.clone())))
         }
     }
 
@@ -3083,6 +3262,30 @@ mod tests {
         std::thread::sleep(DROP_RETRY_DELAY + Duration::from_millis(300)); // long enough for a reconnect to have shown
         assert_eq!(cams.opened.lock().unwrap().iter().map(|o| o.3).collect::<Vec<_>>(), [24, 15]);
         assert_eq!((opens.calls(), opens.gone()), (1, 0), "the same phone connection throughout");
+        w.stop();
+    }
+
+    #[test]
+    fn a_rate_the_computer_settles_on_leaves_the_camera_open_and_so_does_going_back() {
+        let (opener, opens) = scripted(vec![Some(flowing(1, 900))]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let w = started(WorkerSetup { fps: 60, canvas: (Some(4), Some(4)), ..setup(opener) }, &cams, &log);
+        let opened = || cams.opened.lock().unwrap().iter().map(|o| o.3).collect::<Vec<_>>();
+        let goes_on = || {
+            let sent = cams.sent.lock().unwrap().len();
+            wait_for(|| cams.sent.lock().unwrap().len() > sent + 5);
+        };
+        goes_on();
+        VideoWorker::judge_by(&w, 30);
+        goes_on();
+        w.update_output(None, None, Some(60));
+        goes_on();
+        assert_eq!(opened(), [60], "whoever reads the camera never sees it close");
+        // The rate the phone already sends, but picked: the camera takes it too
+        VideoWorker::judge_by(&w, 30);
+        w.update_output(None, None, Some(30));
+        wait_for(|| cams.opened.lock().unwrap().len() == 2);
+        assert_eq!((opened(), opens.calls()), (vec![60, 30], 1));
         w.stop();
     }
 
@@ -3697,6 +3900,9 @@ mod tests {
         fn hide_again(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Option<Frame> {
             self.0.load(Ordering::SeqCst).then(|| grey(frame.width, frame.height, 7))
         }
+        fn hiding(&self, _ctx: &dyn FrameContext) -> Hiding {
+            if self.0.load(Ordering::SeqCst) { vec![("privacy".into(), telescope_core::frame::FrameStage::Privacy)] } else { Vec::new() }
+        }
         fn is_empty(&self) -> bool {
             false
         }
@@ -3758,6 +3964,8 @@ mod tests {
         epoch: AtomicU64,
         entered: AtomicU64,
         from: AtomicU64,
+        /// How often every layout made before was called outdated.
+        told: AtomicU64,
     }
 
     impl FrameSlot for Marked {
@@ -3787,6 +3995,12 @@ mod tests {
             self.epoch.store(epoch, Ordering::SeqCst);
             self.from.store(epoch, Ordering::SeqCst);
         }
+        fn began_hiding(&self) {
+            self.told.fetch_add(1, Ordering::SeqCst);
+        }
+        fn hidings(&self) -> u64 {
+            self.told.load(Ordering::SeqCst)
+        }
         fn hiding_epoch(&self) -> u64 {
             self.from.load(Ordering::SeqCst)
         }
@@ -3803,7 +4017,7 @@ mod tests {
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
         let cue = cue.clone();
         let media = WithPipeline(Box::new(move || Box::new(HidesOnCue(cue.clone()))));
-        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0) };
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0) };
         let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
         wait_for(|| cams.sent.lock().unwrap().len() > 2);
         w
@@ -3826,6 +4040,23 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().len() > asked);
         w.stop();
         assert!(cams.sent.lock().unwrap()[asked..].iter().all(|v| *v == 7));
+    }
+
+    #[test]
+    fn layouts_are_called_outdated_once_for_a_hiding_that_was_asked_for() {
+        for asked in [true, false] {
+            let (cams, cue) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)));
+            let w = on_camera_with_a_cue(&cue, &cams);
+            if asked {
+                w.shared.slot.hide_from(2);
+            }
+            cue.store(true, Ordering::SeqCst);
+            w.hide_behind();
+            wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+            w.stop();
+            // Asking marked them already (StreamFrames::hiding_began); a step that hides unasked is told of here
+            assert_eq!(w.shared.slot.hidings(), !asked as u64, "asked for: {asked}");
+        }
     }
 
     #[test]
@@ -5079,7 +5310,7 @@ mod tests {
         fn person_mask(&self, source_id: &str, frame: &Frame) -> Option<Arc<Vec<u8>>> {
             self.masks.person_mask(source_id, frame)
         }
-        fn view_epoch(&self) -> u64 {
+        fn view_epoch(&self, _source_id: &str) -> u64 {
             self.turns.load(Ordering::SeqCst)
         }
         fn person_mask_in(&self, source_id: &str, frame: &Frame, _w: usize, _h: usize, epoch: u64) -> Option<Arc<Vec<u8>>> {
@@ -5094,7 +5325,7 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+        fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
         fn drop_stream(&self, _source_id: &str) {}
         fn set_power_saving(&self, _on: bool) {}
         fn diagnostics(&self) -> Vec<(String, String)> {
@@ -5129,10 +5360,6 @@ mod tests {
         let at = service.asked.lock().unwrap().len();
         wait_for(|| service.asked.lock().unwrap().len() >= at + 3);
         assert!(service.asked.lock().unwrap()[at..].iter().all(|e| *e == 1));
-        // A stream behind the panels keeps its steps and follows the count
-        service.turns.store(2, Ordering::SeqCst);
-        w.follow_view_epoch();
-        wait_for(|| service.asked.lock().unwrap().last() == Some(&2));
         w.stop();
     }
 
@@ -5863,7 +6090,7 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+        fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
         fn drop_stream(&self, source_id: &str) {
             self.2.lock().unwrap().push(source_id.to_string());
         }
@@ -6121,6 +6348,69 @@ mod tests {
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = start(WorkerSetup { steps, idle: Some(gate), ..setup(opener) }, Arc::new(media), &cams, &log);
         (w, cams, made, forgotten)
+    }
+
+    /// A worker on an endless feed with a camera whose readers can be told, and a way to say one came or left.
+    fn with_readers(unsure: bool) -> (StreamWorker, Arc<Cams>, Told) {
+        let cams = Arc::new(Cams::default());
+        cams.watchable.store(true, Ordering::SeqCst);
+        cams.unsure.store(unsure, Ordering::SeqCst);
+        let w = start(setup(endless_clear()), Arc::new(FakeMedia), &cams, &Arc::default());
+        wait_for(|| cams.sent.lock().unwrap().len() > 3);
+        let told = cams.reads.lock().unwrap().clone().expect("the camera's readers are watched");
+        (w, cams, told)
+    }
+
+    /// How many pictures the camera is sent in `time`.
+    fn sent_in(cams: &Cams, time: Duration) -> usize {
+        let before = cams.sent.lock().unwrap().len();
+        std::thread::sleep(time);
+        cams.sent.lock().unwrap().len() - before
+    }
+
+    #[test]
+    fn a_camera_nobody_reads_gets_a_picture_now_and_then_and_every_one_once_somebody_does() {
+        let (w, cams, told) = with_readers(false);
+        told(false);
+        std::thread::sleep(Duration::from_millis(100));
+        let few = sent_in(&cams, Duration::from_millis(1500));
+        assert!((1..=3).contains(&few), "{few} pictures in 1.5 s with no reader yet");
+        told(true);
+        std::thread::sleep(Duration::from_millis(100));
+        told(false);
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10, "an app that comes right back misses nothing");
+        std::thread::sleep(Duration::from_millis(1500));
+        let few = sent_in(&cams, Duration::from_millis(2500));
+        assert!((1..=4).contains(&few), "{few} pictures in 2.5 s with nobody reading");
+        told(true);
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10, "a reader gets them all at once");
+        w.stop();
+        assert!(cams.reads.lock().unwrap().is_none(), "the watch ends with the camera");
+    }
+
+    #[test]
+    fn a_camera_whose_readers_cant_be_told_for_sure_gets_every_picture() {
+        let (w, cams, told) = with_readers(true);
+        told(false);
+        std::thread::sleep(Duration::from_millis(2500));
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10);
+        w.stop();
+    }
+
+    #[test]
+    fn hiding_goes_out_at_once_to_a_camera_nobody_reads() {
+        let cams = Arc::new(Cams::default());
+        cams.watchable.store(true, Ordering::SeqCst);
+        let w = start(setup(endless_clear()), Arc::new(WithPipeline(Box::new(|| Box::new(HidesWhenAsked(Arc::default()))))), &cams, &Arc::default());
+        wait_for(|| cams.sent.lock().unwrap().len() > 3);
+        cams.reads.lock().unwrap().clone().unwrap()(false);
+        std::thread::sleep(Duration::from_millis(2600));
+        wait_for(|| cams.sent_at.lock().unwrap().last().is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(100)));
+        let asked = Instant::now();
+        w.set_steps(privacy_step());
+        wait_for(|| cams.sent_at.lock().unwrap().iter().any(|(y, _)| *y == 7));
+        assert!(asked.elapsed() < Duration::from_millis(500), "the hidden picture took {:?}", asked.elapsed());
+        w.stop();
     }
 
     fn endless_clear() -> Opener {
@@ -6391,8 +6681,8 @@ mod tests {
         let said = st.vc.set_view(&mut st.view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 0.0);
         st.apply_said(said);
         with_steps(Vec::new(), s.vision_feed(), 1);
-        let fed = fed.lock().unwrap();
-        let (frame, upright) = &fed[0];
+        let looked = std::mem::take(&mut *fed.lock().unwrap());
+        let (frame, upright) = &looked[0];
         assert_eq!(upright.turn.rotation, Some(90), "the model gets the picture as shown (view_pixels checks the turned size)");
         assert_eq!(s.view_aspect(), frame.height as f32 / frame.width as f32);
         let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
@@ -6400,6 +6690,11 @@ mod tests {
         assert!(near(x, 0.5) && near(y, 0.5));
         let (x, y) = upright.to_shown(1.0, 0.0); // the top right of the upright frame, inside the share
         assert!(near(x, 0.85) && near(y, 0.15), "{x} {y}");
+        // Behind the panels it's still turned that way, whatever they show
+        s.upright.lock().unwrap().leave("phone-1");
+        s.upright.lock().unwrap().show(telescope_core::vision::Upright::default());
+        with_steps(Vec::new(), s.vision_feed(), 1);
+        assert_eq!(fed.lock().unwrap()[0].1, *upright);
     }
 
     // Which kind of feed a URL gets is link's (feeds::a_feed_goes_by_what_the_url_asks_for); here the worker gets what link hands it

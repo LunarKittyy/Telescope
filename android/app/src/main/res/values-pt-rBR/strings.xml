@@ -7,7 +7,6 @@
     <string name="black_screen_description">Escurecer a tela sem parar a transmissão</string>
     <string name="black_screen_hint">Toque duas vezes para reativar a tela</string>
     <string name="port_busy_title">Outro app está usando a porta do Telescope</string>
-    <string name="port_busy_text">Seu computador não consegue alcançar este celular porque outro app está usando a porta que o Telescope precisa. Provavelmente é outra versão do Telescope, como o Telescope (dev). Feche esse app e abra este de novo.</string>
     <string name="old_computer_title">O app do computador está desatualizado</string>
     <string name="old_computer_text">Atualize o Telescope em %1$s para continuar usando este celular com ele</string>
     <string name="old_computer_text_unnamed">Atualize o Telescope no seu computador para continuar usando este celular com ele</string>
@@ -54,7 +53,6 @@
     <string name="allow">Permitir</string>
     <string name="open_settings">Abrir configurações</string>
     <string name="pairing_title">Pareamento</string>
-    <string name="pair_intro">Pareie com o Telescope no seu computador para que ele possa usar a câmera deste celular.</string>
     <string name="pair_a_computer">Parear um computador</string>
     <string name="manage">Gerenciar</string>
     <plurals name="computers_paired">
@@ -74,7 +72,6 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
-    <string name="scan_download_link">Esse código baixa o app. O de parear está no computador, em Adicionar fonte, Android, App do Telescope.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>
