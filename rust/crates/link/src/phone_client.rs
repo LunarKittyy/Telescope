@@ -243,6 +243,8 @@ struct State {
     /// The reads of /v1/state started, and the newest one let through: an older one that ends later is stale.
     reads: u64,
     reads_taken: u64,
+    /// The state that read brought.
+    newest_state: Option<Value>,
     /// How the phone is held (0, 90, 180 or 270), from the last state read.
     held: Option<i64>,
     order: CommandOrder,
@@ -610,7 +612,7 @@ impl ControlClient {
     }
 
     /// The phone's /v1/state, or None; sends again a setting the state doesn't show. A read that ends after a later one did is stale (its
-    /// revisions and values are older than ones already taken) and gives None, so it rolls nothing back and sends nothing again.
+    /// revisions and values are older than ones already taken) and gives what the later one brought: the phone answered, and nothing is rolled back or sent again.
     pub fn get_state(&self) -> Option<Value> {
         self.read_state(true)
     }
@@ -636,7 +638,7 @@ impl ControlClient {
         let mut st = self.inner.state.lock().unwrap();
         if ticket < st.reads_taken {
             log::debug!("Dropping a /v1/state read that ended after a newer one");
-            return None;
+            return st.newest_state.clone();
         }
         st.reads_taken = ticket;
         if let Some(held) = py_int(state.get("orientation")) {
@@ -644,6 +646,7 @@ impl ControlClient {
         }
         state[ASKED] = Value::from(asked);
         state[STATE_READ_TICKET] = Value::from(ticket);
+        st.newest_state = Some(state.clone());
         if resync && !self.closed() {
             self.resync_locked(&mut st, &state);
         }
@@ -1982,7 +1985,7 @@ mod tests {
     }
 
     #[test]
-    fn state_reads_taken_in_order_carry_tickets_and_a_late_older_reply_is_dropped() {
+    fn state_reads_taken_in_order_carry_tickets_and_a_late_older_reply_gives_the_newest() {
         use std::sync::mpsc;
         let (asked, first_asked) = mpsc::channel();
         let (release, first_release) = mpsc::channel();
@@ -2010,9 +2013,35 @@ mod tests {
                 assert_eq!((state[STATE_READ_TICKET].as_u64(), state["ae_comp"].as_i64()), (Some(ticket), Some(3)));
             }
             release.send(()).unwrap();
-            assert_eq!(first.join().unwrap(), None);
+            let late = first.join().unwrap().expect("the phone answered");
+            assert_eq!((late[STATE_READ_TICKET].as_u64(), late["ae_comp"].as_i64()), (Some(3), Some(3)), "what the newest read brought");
         });
         assert!(client.drain_queue().is_empty(), "the late state sent nothing over what the newer ones showed");
+    }
+
+    #[test]
+    fn a_read_overtaken_by_a_newer_one_doesnt_look_like_a_phone_that_is_gone() {
+        use std::sync::mpsc;
+        let (asked, first_asked) = mpsc::channel();
+        let (release, first_release) = mpsc::channel();
+        let first_release = Mutex::new(first_release);
+        let reads = std::sync::atomic::AtomicUsize::new(0);
+        let server = serve(None, Arc::new(move |_| {
+            if reads.fetch_add(1, Ordering::SeqCst) == 0 {
+                asked.send(()).unwrap();
+                first_release.lock().unwrap().recv_timeout(Duration::from_secs(3)).unwrap();
+            }
+            (200, "application/json".into(), br#"{"battery": 81}"#.to_vec())
+        }));
+        let client = ControlClient::unstarted(&format!("{}/video", server.base(false)), PhoneAuth::new("tok", ""), quick(), None);
+        std::thread::scope(|scope| {
+            // What check_alive asks: did the phone answer
+            let alive = scope.spawn(|| client.get_state().is_some());
+            first_asked.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(client.get_state().is_some());
+            release.send(()).unwrap();
+            assert!(alive.join().unwrap(), "the phone answered with 200 and still counts as a miss");
+        });
     }
 
     // ── White balance Hold ──

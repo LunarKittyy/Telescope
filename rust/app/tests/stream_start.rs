@@ -15,7 +15,7 @@ use telescope_core::ui::Until;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_outputs::wait_screen_plugin::WaitScreenPlugin;
 use telescope_shell::shell::Effect;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 use telescope_shell::worker::WorkerEvent;
 
 fn on_air(name: &str) -> Rig {
@@ -473,7 +473,7 @@ fn drain_phone_stops_is_bounded() {
 #[test]
 fn wake_progress_updates_status_while_waking() {
     let r = waking("wake-progress");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "Phone's camera is opening... (3s)".into() });
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into()));
     r.pump();
     assert_eq!(r.text("status"), "Phone's camera is opening... (3s)");
     r.link.hold_wakes(false);
@@ -484,13 +484,13 @@ fn wake_progress_ignores_a_stale_or_cancelled_wake() {
     let r = waking("wake-progress-stale");
     let id = wake_id(&r);
     let before = r.text("status");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: id - 1, text: "stale tick".into() });
+    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into()));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.w.toggle_stream();
     r.pump();
     let before = r.text("status");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "too late".into() });
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into()));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.link.hold_wakes(false);
@@ -520,7 +520,7 @@ fn apply_state_discards_result_for_inactive_session() {
     let r = on_air("state-stale");
     r.forget_heard();
     let session_id = r.session_id("pixel") + 1;
-    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id, state: state_with(json!({})) });
+    r.answers("pixel", Run::Stream(session_id), Answer::State(state_with(json!({}))));
     r.pump();
     assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty());
     assert_eq!(r.w.state.borrow().streams.phone_state, None);
@@ -583,7 +583,7 @@ fn heat_that_comes_mid_stream_shows_and_goes_with_the_regular_check() {
     let r = on_air("heat-regular");
     let session_id = r.session_id("pixel");
     let answer = |session_id, state: Value| {
-        r.w.phone_report(Report::Heat { source_id: "pixel".into(), session_id, state: Some(state) });
+        r.answers("pixel", Run::Stream(session_id), Answer::Heat(Some(state)));
         r.pump();
     };
     answer(session_id, state_with(json!({"heat_width": 1280, "heat_height": 720, "heat_fps": 15})));

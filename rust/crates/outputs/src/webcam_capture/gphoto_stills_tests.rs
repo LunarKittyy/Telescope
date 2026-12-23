@@ -1315,3 +1315,20 @@ fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_camera_that_goes_during_the_self_timer_interrupts_the_photo() {
+    let shared = Arc::new(Shared::default());
+    let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(|| true))) };
+    let asked = Wish { timer_s: 1, ..wish(Format::Jpeg) };
+    let ending = shared.clone();
+    // The camera's thread ends half way through the count (cable out and in), and the stream itself goes on
+    let camera = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        ending.close();
+    });
+    let began = Instant::now();
+    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|_| {}, &guard, Duration::from_secs(5), None);
+    camera.join().unwrap();
+    assert_eq!((said["code"].as_str(), began.elapsed() < Duration::from_secs(3)), (Some("interrupted"), true), "{said} after {:?}", began.elapsed());
+}
