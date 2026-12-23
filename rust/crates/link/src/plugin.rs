@@ -2970,7 +2970,14 @@ impl Plugin for ConnectionPlugin {
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         // sync_active_profile: the restored selection, so the first real change is the one that switches profiles
-        let selected = self.conn().selected_id.clone();
+        let (selected, waiting) = {
+            let c = self.conn();
+            (c.selected_id.clone(), c.pending_pick.is_some())
+        };
+        if waiting {
+            // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
+            host.switch_device(None, selected.as_deref());
+        }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
         host.emit(Event::PhonesChanged { count });
