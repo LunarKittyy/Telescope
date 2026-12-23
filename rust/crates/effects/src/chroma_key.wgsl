@@ -39,10 +39,11 @@ fn small_ycc(ij: vec2<i32>, small: vec2<f32>) -> vec3<f32> {
     return floor(sum / (scale.x * scale.y) + 0.5);
 }
 
-// What the three tables answer for the pixel at ij of the half-size picture: (alpha, Cr, Cb) as whole numbers
-fn keyed(ij: vec2<i32>, small: vec2<f32>) -> vec3<f32> {
-    let c = clamp(small_ycc(clamp(ij, vec2<i32>(0), vec2<i32>(small) - vec2<i32>(1)), small).yz, vec2<f32>(0.0), vec2<f32>(255.0));
-    return round(sample_texture(keys, (vec2<f32>(c.y, c.x) + 0.5) / 256.0).rgb * 255.0);
+// What the three tables answer for each pixel of the half-size picture: (alpha, Cr, Cb)
+fn pass_0(at: vec2<i32>) -> vec4<f32> {
+    let small = max(floor(frame.size / 2.0), vec2<f32>(1.0));
+    let c = clamp(small_ycc(at, small).yz, vec2<f32>(0.0), vec2<f32>(255.0));
+    return vec4<f32>(sample_texture(keys, (vec2<f32>(c.y, c.x) + 0.5) / 256.0).rgb, 1.0);
 }
 
 // image.cover(): the picture scaled to fill the frame and cut evenly where it doesn't fit. Bigger than the frame it is averaged
@@ -76,18 +77,12 @@ fn behind(px: vec2<f32>) -> vec3<f32> {
     return round(sum / total * 255.0);
 }
 
-fn effect(uv: vec2<f32>) -> vec4<f32> {
+fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let px = uv * frame.size;
-    let small = max(floor(frame.size / 2.0), vec2<f32>(1.0));
     // cv2.resize's linear scaling back up from the half-size picture: pixel centres line up, the edge repeats
-    let pos = px * small / frame.size - 0.5;
-    let base = floor(pos);
-    let f = pos - base;
-    let i = vec2<i32>(base);
-    let k = mix(mix(keyed(i, small), keyed(i + vec2<i32>(1, 0), small), f.x),
-                mix(keyed(i + vec2<i32>(0, 1), small), keyed(i + vec2<i32>(1, 1), small), f.x), f.y);
+    let k = passed_smooth_0(uv).rgb * 255.0;
     let alpha = round(k.x);
-    let y = i32(ycc(sample(uv).rgb).x);
+    let y = i32(ycc(c).x);
     let cr = i32(round(k.y)) - 128;
     let cb = i32(round(k.z)) - 128;
     // cv2's YCrCb2BGR
@@ -96,5 +91,5 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
                                            y + ((cb * 29049 + 8192) >> 14u)), vec3<i32>(0), vec3<i32>(255)));
     // compose(): two multiplies by 1/255, each rounded, and an add
     let out = round(clean * (alpha / 255.0)) + round(behind(px) * ((255.0 - alpha) / 255.0));
-    return vec4<f32>(min(out, vec3<f32>(255.0)) / 255.0, 1.0);
+    return out / 255.0;
 }
