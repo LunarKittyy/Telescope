@@ -12,7 +12,7 @@ lede = "Video goes straight from the phone to your computer, encrypted. There's 
 describes = "5.4"
 next = ["reference/connection.md", "troubleshooting/report-a-bug.md", "reference/updates.md"]
 covers = ["android/app/src/main/AndroidManifest.xml", "rust/crates/core/src/diagnostics.rs", "rust/crates/link/src/https.rs", "rust/crates/link/src/discovery.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## What the apps send where {#network}

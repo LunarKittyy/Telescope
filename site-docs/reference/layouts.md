@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Several cameras in one picture](@/guides/several-cameras.md)."
 next = ["guides/several-cameras.md", "reference/sources.md", "guides/presets-and-shortcuts.md"]
 covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*", "rust/crates/effects/src/stereo*"]
-checked = "e4e9dc258"
+checked = "48c6c1683"
 +++
 
 ## Several cameras at once {#several-cameras-at-once}

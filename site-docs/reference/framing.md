@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
 next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/framing*", "rust/crates/effects/src/background*", "rust/crates/effects/src/face_exposure*", "rust/crates/effects/src/privacy_blur*", "rust/crates/effects/src/chroma_key*", "rust/crates/effects/src/desk*", "rust/crates/vision/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Auto framing {#auto-framing}

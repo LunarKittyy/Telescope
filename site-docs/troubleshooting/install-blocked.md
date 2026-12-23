@@ -10,7 +10,7 @@ hint = "Warnings from Windows, the browser or Android"
 h1 = "The install is blocked"
 lede = "The Windows installer isn't signed yet and the Android app isn't on the Play Store. Both set off warnings you can get past."
 covers = ["installer/Telescope.iss"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

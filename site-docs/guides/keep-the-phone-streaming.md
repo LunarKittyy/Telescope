@@ -11,7 +11,7 @@ h1 = "Keep the phone streaming"
 lede = "Android often closes apps that run for a long time. These steps stop it from cutting your stream."
 next = ["troubleshooting/stream-stops.md", "troubleshooting/power-and-heat.md", "guides/away-from-home.md", "reference/connection.md"]
 covers = ["android/app/src/main/kotlin/com/telescope"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Let Telescope run in the background {#battery .step}

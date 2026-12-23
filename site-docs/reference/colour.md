@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Colour grade your picture](@/guides/colour-grading.md) has them."
 next = ["guides/colour-grading.md", "reference/effects.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs", "rust/crates/effects/src/filters.rs"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Colour grading {#colour-grading}

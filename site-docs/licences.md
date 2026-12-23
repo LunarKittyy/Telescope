@@ -9,7 +9,7 @@ nav = "Licences"
 h1 = "Licences"
 lede = "Telescope is licensed under the GNU Affero General Public License v3.0."
 covers = ["LICENSE", "BRANDING.md", "docs/licenses.md"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## What you can do {#telescope}

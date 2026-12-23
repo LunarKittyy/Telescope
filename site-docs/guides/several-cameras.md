@@ -11,7 +11,7 @@ h1 = "Several cameras in one picture"
 lede = "Put your face and your desk on screen at once, show two angles, or send up to four cameras to OBS separately."
 next = ["guides/desk-and-whiteboard.md", "guides/presets-and-shortcuts.md", "guides/obs.md", "reference/layouts.md"]
 covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*"]
-checked = "e4e9dc258"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

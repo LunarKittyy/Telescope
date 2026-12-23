@@ -12,7 +12,7 @@ lede = "Most of Telescope is plugins. Switch off what you don't use, switch on t
 describes = "5.4"
 next = ["guides/things-to-try.md", "reference/desktop-app.md"]
 covers = ["rust/crates/shell/src/plugins_tab.rs", "rust/crates/core/src/plugin_admin.rs", "rust/crates/plugin-host/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Switching plugins on and off {#switching-plugins-on-and-off}

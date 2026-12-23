@@ -12,7 +12,7 @@ lede = "Hide a messy room behind a blur or a picture."
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/colour-grading.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/background.rs", "rust/crates/effects/src/chroma_key.rs"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Pick the way that fits {#pick .step}
