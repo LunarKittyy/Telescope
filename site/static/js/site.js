@@ -179,8 +179,8 @@
     let video, held = false, shown = false;
     const sync = () => { if (shown && !held) video.play().catch(() => {}); else video.pause(); };
     const load = () => {
-      const img = $("img", box), tall = img.currentSrc.includes("-vertical");
-      video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, poster: img.currentSrc, width: tall ? 720 : 1440, height: tall ? 1280 : 810 });
+      const img = $("img", box), tall = matchMedia("(max-width: 600px)").matches;
+      video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, poster: tall ? $("source", box).srcset : img.src, width: tall ? 720 : 1440, height: tall ? 1280 : 810 });
       video.setAttribute("aria-label", img.alt);
       const source = (src, type) => Object.assign(document.createElement("source"), { src, type });
       video.append(source(box.dataset[tall ? "tallAv1" : "wideAv1"], 'video/mp4; codecs="av01.0.08M.08"'), source(box.dataset[tall ? "tall" : "wide"], "video/mp4"));
