@@ -2394,6 +2394,10 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn what_went_wrong_at_the_start_is_still_there_after_a_camera_connects() {
+        // What a start noted about the graphics card is one for the whole process
+        if telescope_core::testing::on_its_own(module_path!(), "what_went_wrong_at_the_start_is_still_there_after_a_camera_connects") {
+            return;
+        }
         use telescope_core::gpu_marker::{begin_start, mark, Card};
         let folder = scratch_dir("shell-start-notices");
         begin_start(&folder);
