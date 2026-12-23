@@ -2355,6 +2355,7 @@ impl ConnectionPlugin {
         log::info!("A phone paired with a new id; moving its settings over");
         self.clear_unreachable(host, &old);
         host.move_device_settings(&old, &new);
+        host.emit(Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": old, "new": new}) });
         if self.active_key.as_deref() == Some(old.as_str()) {
             self.active_key = Some(new.clone()); // the panels hold its settings already, now the new id's
         }
@@ -2431,12 +2432,18 @@ impl ConnectionPlugin {
         self.refresh_sources(host);
     }
 
+    /// A camera that streams on when id goes: picked next, as picking one that doesn't stream would stop the ones that do.
+    fn live_next_to(host: &dyn Host, id: &str) -> Option<String> {
+        host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id)
+    }
+
     fn remove_added_source(&mut self, host: &mut dyn Host, id: &str) {
         if host.is_streaming_from(Some(id)) {
             host.stop_stream(Some(id));
         }
+        let live = Self::live_next_to(host, id);
         let reselect = self.conn().remove_source(id);
-        if let Some(next) = reselect {
+        if let Some(next) = reselect.map(|first| live.or(first)) {
             self.active_key = None;
             self.select(host, next.as_deref(), false, false);
             if next.is_none() {
@@ -2475,7 +2482,9 @@ impl ConnectionPlugin {
         } else if host.is_streaming_from(Some(pid)) {
             host.stop_stream(Some(pid));
         }
+        let live = Self::live_next_to(host, pid);
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
+        let reselect = reselect.map(|first| live.or(first));
         self.sync_presence();
         let link = self.link.clone();
         // Unpair on the phone too when it's reachable, so it stops accepting a forgotten computer
@@ -2507,6 +2516,9 @@ impl ConnectionPlugin {
             return;
         }
         self.active_key = None;
+        if let Some(live) = Self::live_next_to(host, sid) {
+            return self.select(host, Some(&live), false, false);
+        }
         self.select(host, None, false, false);
         host.switch_device(None, None);
     }
@@ -2579,11 +2591,16 @@ impl ConnectionPlugin {
         self.refresh_transport(host);
     }
 
-    fn refresh_transport(&mut self, host: &mut dyn Host) {
-        // What Stream output says now, not what the stream opened with: Dynamic on or off is why this runs
+    /// Takes over the format the shown phone's Stream output has now.
+    fn read_format(&self, host: &dyn Host) {
         if let Some(cfg) = host.plugin_config("stream_output") {
             self.shared.set_format(connection::stream_format(Some(&cfg), true));
         }
+    }
+
+    fn refresh_transport(&mut self, host: &mut dyn Host) {
+        // What Stream output says now, not what the stream opened with: Dynamic on or off is why this runs
+        self.read_format(host);
         let format = self.shared.format();
         if self.conn().transport_needs_reconnect(format) {
             host.reconnect_stream();
@@ -3385,6 +3402,8 @@ impl Plugin for ConnectionPlugin {
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         let pid = Some(stream.source_id.as_str()).filter(|s| !s.is_empty());
         self.show_selected(host, pid);
+        // The format kept is the last started phone's, and a drop from here on brings this one back
+        self.read_format(host);
         self.on_stream_start(host, stream);
     }
 
@@ -4333,6 +4352,37 @@ mod tests {
         e.ui("sources", "remove", vec![json!("id-a")]);
         assert!(e.called("forget_device_settings id-a"));
         assert_eq!(e.plugin.get_config()["phones"].as_array().unwrap().len(), 1);
+    }
+
+    fn live_behind(id: &str) -> telescope_core::host::BackgroundStream {
+        telescope_core::host::BackgroundStream { source_id: id.into(), name: id.into(), session: 2 }
+    }
+
+    #[test]
+    fn removing_the_shown_phone_shows_the_camera_still_live_not_the_first_in_the_list() {
+        let mut e = env();
+        for id in ["idle", "shown", "live"] {
+            e.add(id, id);
+        }
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "shown".into() });
+        e.host.background = vec![live_behind("live")];
+        e.host.events.clear();
+        e.plugin.forget_phone(&mut e.host, "shown");
+        assert_eq!(e.shared.picked_source().as_deref(), Some("live"));
+        assert!(!e.host.events.iter().any(|ev| format!("{ev:?}").contains("idle")), "the idle phone is never picked");
+    }
+
+    #[test]
+    fn removing_the_shown_browser_camera_leaves_the_live_phone_streaming() {
+        let mut e = env();
+        e.add("idle", "Idle");
+        e.add("live", "Live");
+        browser_camera_offered(&mut e);
+        e.ui("header", "picked", vec![json!(2)]);
+        assert_eq!(e.shared.picked_source().as_deref(), Some("browser"));
+        e.host.background = vec![live_behind("live")];
+        e.ui("sources", "remove", vec![json!("browser")]);
+        assert_eq!(e.shared.picked_source().as_deref(), Some("live"));
     }
 
     #[test]
@@ -5727,6 +5777,8 @@ mod tests {
         assert_eq!(e.ids(), ["id-new", "id-b"]); // in the old one's place
         assert_eq!(e.shared.phones()[0].token, "tok-new");
         assert_eq!(e.count("move_device_settings id-old id-new"), 1);
+        let moved = |ev: &Event| matches!(ev, Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED && *data == json!({"old": "id-old", "new": "id-new"}));
+        assert!(e.host.events.iter().any(moved), "for what names the phone by its id");
         assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
         assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"]);
         std::thread::sleep(Duration::from_millis(50));
@@ -6003,6 +6055,19 @@ mod tests {
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
         assert!(adopt(&e, &wifi()).ends_with("/v1/video")); // Heavy is never UDP
+    }
+
+    #[test]
+    fn a_phone_shown_again_comes_back_in_its_own_format_after_a_drop() {
+        let mut e = env();
+        e.add("id-b", "Galaxy");
+        e.add("id-a", "Pixel"); // added last, so it's the one picked
+        e.stream_config(json!({"format": "h264"}));
+        e.stream_over(wifi());
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, dynamic: false }); // the other phone started last
+        e.stream_config(json!({"format": "mjpeg"}));
+        e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
+        assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
     }
 
     #[test]

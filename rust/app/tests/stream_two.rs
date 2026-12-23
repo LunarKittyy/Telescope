@@ -152,6 +152,43 @@ fn a_lut_baked_after_the_panels_moved_on_reaches_the_stream_left_behind() {
     assert!(!r.worker(1).did("colour 1"));
 }
 
+#[test]
+fn the_telescope_cameras_stream_hides_after_the_ones_its_combined_picture_is_made_of() {
+    let r = Rig::new("two-hide-order");
+    r.link.pair("third", "Third");
+    let r = two_of(r);
+    r.add("third");
+    r.until("three streams", |r| r.workers_made() == 3);
+    r.pump();
+    focus(&r, "oneplus"); // pixel, on the Telescope camera, and third are behind
+    r.w.hide_behind();
+    let hid = |i: usize| r.worker(i).hid_at.load(Ordering::SeqCst);
+    let shown = r.worker(1).steps_at.load(Ordering::SeqCst);
+    assert!(0 < hid(2) && hid(2) < shown && shown < hid(0), "third {}, shown {shown}, pixel {}", hid(2), hid(0));
+}
+
+#[test]
+fn a_name_given_in_settings_shows_on_the_tile_while_it_streams_and_in_add_camera() {
+    let r = Rig::new("two-renamed");
+    r.offer(rig::FakeSource::new("webcam:desk"));
+    r.offer(rig::FakeSource::new("webcam:unused"));
+    r.start();
+    let choices = |r: &Rig| r.rows("add-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>();
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Browser camera", "Browser camera"]);
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Desk cam".into());
+    r.link.hidden.lock().unwrap().push("webcam:unused".into());
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Desk cam"], "the hidden one stays out");
+    r.add("webcam:desk");
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Desk cam");
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Top view".into());
+    r.emit(telescope_core::event::Event::PhonesChanged { count: 2 }); // what Connection says when its list changes
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Top view");
+}
+
 fn press_tile_stop(r: &Rig, id: &str) {
     r.w.ui.invoke("tile-stop", &[SValue::String(id.into())]).unwrap();
     r.pump();
@@ -378,6 +415,30 @@ fn re_pairing_a_phone_while_another_starts_restarts_it_after() {
 }
 
 #[test]
+fn a_canvas_change_waits_while_a_second_camera_starts_or_waits_to_join() {
+    let refused = |r: &Rig| r.heard().iter().any(|l| l.starts_with("panel done false Stop all but one camera first"));
+    let r = Rig::new("two-canvas-waking");
+    r.start();
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    r.link.hold_wakes(false);
+    r.until("both stream", |r| r.workers_made() == 2);
+    drop(r);
+
+    let r = Rig::new("two-canvas-waiting");
+    r.offer(rig::FakeSource { waits: true, ..rig::FakeSource::new("browser") });
+    r.start();
+    r.w.with_flow(|flow, host| flow.add_stream(host, "browser"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    assert_eq!(r.streaming(), ["pixel"]);
+}
+
+#[test]
 fn a_canvas_change_waits_for_one_camera() {
     let r = two_streams("two-canvas");
     r.w.restart_canvas("panel", RequestId(1), true);
@@ -577,6 +638,22 @@ fn an_extra_camera_that_isnt_set_up_asks_first() {
     r.pump();
     assert!(r.w.slots_question().is_none());
     assert_eq!(r.workers_made(), 1, "the answer was no");
+}
+
+#[test]
+fn a_banners_action_goes_with_the_no_to_extra_cameras() {
+    let r = one_camera("extra-banner-no");
+    answer(&r, false);
+    r.pump();
+    press_start_again(&r, "oneplus");
+    r.pump();
+    answer(&r, false);
+    r.pump();
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    r.forget_heard();
+    r.add("oneplus");
+    r.pump();
+    assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "a plain Add camera: {:?}", r.heard());
 }
 
 #[test]

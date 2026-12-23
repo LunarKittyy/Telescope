@@ -145,6 +145,7 @@ pub enum Effect {
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
+    SourcesRenamed,
     ToggleWindow,
     /// Host::update_stream_output: a new size or rate for a stream's camera (the focused one's without an id).
     UpdateOutput { change: telescope_core::host::OutputChange, source_id: Option<String> },
@@ -291,6 +292,8 @@ pub struct Streams {
     pub plugin_source: bool,
     pub source_id: Option<String>,
     pub phone_state: Option<Value>,
+    /// The last state of each phone streaming behind the panels.
+    pub behind_states: BTreeMap<String, Value>,
     /// (id, name) of the stream the mic follows, and the ids of every stream that's up.
     pub main: Option<(String, String)>,
     pub live: Vec<String>,
@@ -311,6 +314,20 @@ pub struct Streams {
     pub background: Vec<telescope_core::host::BackgroundStream>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
+}
+
+impl Streams {
+    /// The panels are on this source now, with its own last state and not the one of the phone they left.
+    pub fn show(&mut self, source_id: Option<String>) {
+        if source_id == self.source_id {
+            return;
+        }
+        if let (Some(left), Some(state)) = (self.source_id.take(), self.phone_state.take()) {
+            self.behind_states.insert(left, state);
+        }
+        self.phone_state = source_id.as_ref().and_then(|id| self.behind_states.remove(id));
+        self.source_id = source_id;
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1399,7 +1416,7 @@ impl State {
         if let Hook::FocusGained(info) = hook {
             // The panels are on this stream now: what's shown says so before the plugins hear of it, as in Python,
             // where on_focus_gained reads the live focus (streams.rs syncs the rest once the flow is through)
-            self.streams.source_id = Some(info.source_id.clone());
+            self.streams.show(Some(info.source_id.clone()));
             self.streams.url = Some(info.url.clone());
             self.sync_preview_source();
         }
@@ -1563,7 +1580,13 @@ impl State {
             None if local => self.streams.source_id.clone().or_else(|| self.selected.clone()).unwrap_or_default(),
             None => String::new(),
         };
-        self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        let was = self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        // Background and the like come on with new steps and cover no other stream, so only what speaks for streams by itself is marked
+        if on && was != Some(true) && (source_id.is_some() || !local) {
+            if let Some(frames) = &self.stream_frames {
+                frames.hiding_began(source_id);
+            }
+        }
         self.sync_hidden_flags();
     }
 
@@ -1943,6 +1966,9 @@ impl State {
                 }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
+                }
+                if matches!(event, Event::PhonesChanged { .. }) && !self.effects.contains(&Effect::SourcesRenamed) {
+                    self.effects.push(Effect::SourcesRenamed);
                 }
                 if let Event::ResolutionChangeRequested { width, height } = event {
                     self.effects.push(Effect::ResolutionPending { width, height });
@@ -4028,11 +4054,31 @@ mod tests {
         assert!(!s.effects.iter().any(|e| matches!(e, Effect::PickSource(_))));
         s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-2"))), Some(true));
-        s.streams.ids = vec!["phone-1".into()];
+        (s.streams.ids, s.streams.source_id) = (vec!["phone-1".into()], Some("phone-1".into()));
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "one stream: Connection restarts it");
-        s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
-        s.streams.waking = true;
-        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false));
+        (s.streams.waking, s.streams.waking_id) = (true, Some("phone-1".into()));
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "the only one, starting again");
+        s.streams.waking_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "a second one starting: the first carries on");
+        (s.streams.waking, s.streams.waking_id) = (false, None);
+        s.streams.source_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "and with a second one waiting to join");
+    }
+
+    #[test]
+    fn each_phones_state_is_kept_apart() {
+        use telescope_core::host::HostStreams;
+        let mut s = state();
+        s.register(Box::new(Hears("stats".into(), Arc::default()))).unwrap();
+        s.streams.show(Some("a".into()));
+        s.streams.phone_state = Some(json!({"battery": 1}));
+        s.streams.behind_states.insert("b".into(), json!({"battery": 2}));
+        let battery = |s: &mut State, id: Option<&str>| s.call(0, |_, host| host.phone_state(id)).flatten().map(|v| v["battery"].clone());
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(1)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("b".into())); // its tile clicked
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(2)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("new".into()));
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("new"))), (None, None), "nothing heard from it yet");
     }
 
     struct NoCtx;
@@ -4941,6 +4987,46 @@ mod tests {
         crate::host::Ctx { state: &mut s, me: "other".into() }.want_frame_history("other", 0);
         crate::host::Ctx { state: &mut s, me: "stereo".into() }.release_everything();
         assert_eq!(*told.0.lock().unwrap(), [6, 10, 6, 0]);
+    }
+
+    #[test]
+    fn the_pictures_out_are_marked_once_as_blur_now_comes_on_and_not_for_background() {
+        use telescope_core::media::{FrameSlot, StreamFrames};
+        #[derive(Default)]
+        struct Told(Mutex<Vec<Option<String>>>);
+        impl telescope_core::host::FrameStore for Told {
+            fn stream_frames(&self) -> Vec<telescope_core::frame::StreamFrame> {
+                Vec::new()
+            }
+            fn stream_frame(&self, _: Option<&str>) -> Option<telescope_core::frame::StreamFrame> {
+                None
+            }
+            fn replace_frame(&self, _: Option<&str>, _: telescope_core::Frame, _: u64) -> bool {
+                false
+            }
+        }
+        impl StreamFrames for Told {
+            fn new_slot(&self) -> Arc<dyn FrameSlot> {
+                unreachable!("no streams here")
+            }
+            fn set_streams(&self, _: Vec<(String, String, Arc<dyn FrameSlot>)>) {}
+            fn hiding_began(&self, source_id: Option<&str>) {
+                self.0.lock().unwrap().push(source_id.map(String::from));
+            }
+        }
+        let told = Arc::new(Told::default());
+        let mut s = state();
+        s.register(Box::new(Hears("background".into(), Arc::default()))).unwrap();
+        s.slots.last_mut().unwrap().info.device_local = true;
+        s.stream_frames = Some(told.clone());
+        s.set_hiding("background", None, true);
+        s.set_hiding("blur", None, false);
+        assert!(told.0.lock().unwrap().is_empty());
+        for on in [true, true, false, true] {
+            s.set_hiding("blur", None, on);
+        }
+        s.set_hiding("blur", Some("a"), true);
+        assert_eq!(*told.0.lock().unwrap(), [None, None, Some("a".to_string())]);
     }
 
     #[test]

@@ -78,6 +78,10 @@ pub(crate) struct Hub {
     pub(crate) target: Option<String>,
     /// (picture, when) the target stream had before the layout.
     pub(crate) main_frame: Option<(PipelineFrame, u64)>,
+    /// The pipeline epoch that picture's steps began under.
+    main_entered: Option<u64>,
+    /// The same for the picture the card is drawing a layout around (compose), until composed hands it over.
+    composing: Option<u64>,
     /// What the step last handed on in the target stream, laid out or not.
     pub(crate) handed: Option<PipelineFrame>,
     pub(crate) last_picture_at: Option<u64>,
@@ -138,7 +142,7 @@ impl Shared {
         self.store.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// Lets the streams that just began hiding hand over their hidden pictures, before the hub is taken: they are dark until then.
+    /// Lets the streams that just began hiding hand over their hidden pictures, before the hub is taken: they are dark or blurred here until then.
     fn wait_for_hidden(&self, source_id: &str) {
         if self.is_target(source_id) {
             self.store().wait_for_hidden(source_id);
@@ -150,8 +154,31 @@ impl Shared {
         self.store().stream_pictures().into_iter().find(|(id, _)| Some(id.as_str()) == source_id).map(|(_, p)| p)
     }
 
-    /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
+    /// `drawable` with every picture from before a Blur now or the like blurred whole: one stream's hidden picture never goes out next to another's clear one.
     fn frames(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
+        // Asked before the pictures are taken, or a stream that sends its hidden one in between would have its clear one pass
+        let store = self.store();
+        let mut owing = store.streams_owing_hiding();
+        if let (Some(target), Some(entered)) = (&hub.target, hub.main_entered) {
+            owing.retain(|id| id != target);
+            if store.owes_hiding(Some(target), entered) {
+                owing.push(target.clone());
+            }
+        }
+        let mut out = self.drawable(hub, main, now);
+        out.retain(|sid, (frame, number)| {
+            if !owing.contains(sid) {
+                return true;
+            }
+            // Without its number the compositor can't draw the copy it scaled while the picture was clear
+            *number = None;
+            crate::whole_blur::blur_whole(frame)
+        });
+        out
+    }
+
+    /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
+    fn drawable(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
         let kept = hub.main_frame.as_ref().filter(|(_, at)| main.is_none() && now.saturating_sub(*at) < STALE_NS).map(|(f, _)| f.land());
         let main = main.or(kept.as_ref());
         let mut out = Frames::new();
@@ -186,7 +213,7 @@ impl Shared {
     }
 
     /// step() for a frame that can stay on the card: what the card is to draw in its place.
-    fn compose(&self, frame: &Frame, source_id: &str) -> Composition {
+    fn compose(&self, frame: &Frame, source_id: &str, entered: Option<u64>) -> Composition {
         self.wait_for_hidden(source_id);
         let mut hub = self.hub();
         let _fed = Fed(&self.fed_at);
@@ -194,11 +221,14 @@ impl Shared {
             return Composition::Leave;
         }
         let now = monotonic_ns();
+        // Asked before the pictures are taken, as in frames()
+        let owing = self.store().streams_owing_hiding();
         let (sizes, others) = self.pictures(&hub, Some(frame), now);
         if hub.compositor.live_tiles(&sizes) < 2 {
             return Composition::Leave;
         }
-        if sizes.values().any(|(f, _)| f.format != PixelFormat::I420) {
+        // One still from before a hiding is blurred by the processor, never drawn from the card as it is
+        if sizes.values().any(|(f, _)| f.format != PixelFormat::I420) || others.iter().any(|(id, _)| owing.contains(id)) {
             return Composition::Process;
         }
         let size = hub.compositor.size();
@@ -209,6 +239,7 @@ impl Shared {
         };
         hub.last_picture_at = Some(now);
         hub.fallback_key = None;
+        hub.composing = entered;
         Composition::Draw { scene, size, pictures: others }
     }
 
@@ -216,12 +247,12 @@ impl Shared {
     fn composed(&self, own: PipelineFrame, out: Option<&PipelineFrame>) {
         let mut hub = self.hub();
         let _fed = Fed(&self.fed_at);
-        hub.main_frame = Some((own, monotonic_ns()));
+        (hub.main_frame, hub.main_entered) = (Some((own, monotonic_ns())), hub.composing.take());
         hub.handed = out.cloned();
     }
 
     /// The frame step of whichever stream source_id is: the picture in place of the target stream's frame.
-    fn step(&self, frame: &mut Frame, source_id: &str) {
+    fn step(&self, frame: &mut Frame, source_id: &str, entered: Option<u64>) {
         self.wait_for_hidden(source_id);
         let mut hub = self.hub();
         // the lock goes back only after this, so the clock waiting for it sees the frame just handed on
@@ -230,7 +261,7 @@ impl Shared {
             return;
         }
         let now = monotonic_ns();
-        hub.main_frame = Some((frame.clone().into(), now));
+        (hub.main_frame, hub.main_entered) = (Some((frame.clone().into(), now)), entered);
         let frames = self.frames(&hub, Some(frame), now);
         let out = if hub.compositor.live_tiles(&frames) >= 2 { hub.compositor.render(&frames, frame.format) } else { None };
         let Some(mut out) = out else {
@@ -365,7 +396,7 @@ impl CpuStep for CompositeStep {
     }
 
     fn compose(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Composition {
-        self.0.compose(frame, ctx.source_id())
+        self.0.compose(frame, ctx.source_id(), ctx.entry_epoch())
     }
 
     fn composed(&mut self, own: PipelineFrame, out: Option<&PipelineFrame>) {
@@ -373,7 +404,7 @@ impl CpuStep for CompositeStep {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        self.0.step(frame, ctx.source_id());
+        self.0.step(frame, ctx.source_id(), ctx.entry_epoch());
     }
 }
 
@@ -433,7 +464,7 @@ impl CompositePlugin {
     pub fn with(reader: PictureReader, outputs: Option<Arc<dyn Outputs>>) -> CompositePlugin {
         let camera_label = outputs.map_or_else(|| "Telescope".to_string(), |o| o.slot_label(0));
         let hub = Hub {
-            on: false, target: None, main_frame: None, handed: None, last_picture_at: None, fallback_key: None,
+            on: false, target: None, main_frame: None, main_entered: None, composing: None, handed: None, last_picture_at: None, fallback_key: None,
             compositor: Compositor::new(reader.clone()), shut: false, ticks: 0,
         };
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });
@@ -560,6 +591,7 @@ impl CompositePlugin {
     /// transition says, where an edit in the editor takes effect at once.
     pub fn switch_layout(&mut self, host: &mut dyn Host, layout: Layout) {
         self.layout = layout;
+        self.let_go_of_tile();
         self.canvas = host.canvas_size();
         let (reduced, off) = host.reduced_motion();
         self.prepare_with(Some(self.transition.for_motion(reduced, off)));
@@ -723,6 +755,19 @@ impl CompositePlugin {
         host.schedule_save();
         // Shortcuts for it hold its name, so they're told where it went
         host.emit(Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": old, "new": new}) });
+    }
+
+    /// A phone paired again under a new id keeps its tiles, in the picture and in every saved layout.
+    fn follow_source(&mut self, host: &mut dyn Host, old: &str, new: &str) {
+        for layout in self.layouts.iter_mut().chain(&mut self.left).chain([&mut self.layout]) {
+            // One layout can have the new entry in it already, and a stream is in a picture once
+            if !layout.tiles.iter().any(|t| t.source_id == new) {
+                layout.tiles.iter_mut().filter(|t| t.source_id == old).for_each(|t| t.source_id = new.to_string());
+            }
+        }
+        self.prepare();
+        self.show(host);
+        host.schedule_save();
     }
 
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
@@ -1026,6 +1071,11 @@ impl Plugin for CompositePlugin {
             Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_TIMER => self.tell_cut_outs(host, false),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_NOTE_TIMER => self.note_cut_outs(host),
             Event::StreamsChanged { .. } => self.follow_camera(host),
+            Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
+                if let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) {
+                    self.follow_source(host, old, new);
+                }
+            }
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             Event::CameraOpened { slot: 0, .. } => self.follow_camera(host),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::EDITOR_TIMER => self.editor_timer(host),
@@ -1214,13 +1264,15 @@ impl Plugin for CompositePlugin {
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.catch_up(host);
         self.canvas = host.canvas_size();
-        let current = self.layout.clone();
+        // Home stays the same too, or the director would never leave a layout it had cut to
+        let current = cfg.get("layout").is_none().then(|| (self.layout.clone(), std::mem::take(&mut self.director), self.left.take()));
         self.take(cfg, true);
-        if cfg.get("layout").is_none() {
-            self.layout = current;
+        if let Some(current) = current {
+            (self.layout, self.director, self.left) = current;
             self.prepare();
         } else {
             // a preset that brings another layout goes there the way a switch does
+            self.let_go_of_tile();
             let (reduced, off) = host.reduced_motion();
             self.prepare_with(Some(self.transition.for_motion(reduced, off)));
         }

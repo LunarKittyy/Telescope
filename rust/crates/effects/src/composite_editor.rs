@@ -316,6 +316,13 @@ impl CompositePlugin {
         self.replace_tile(host, selected, new);
     }
 
+    /// Another layout is up: a drag and a pick were of a tile in the one before, and so were the tiles the eye took out.
+    pub(super) fn let_go_of_tile(&mut self) {
+        self.pointer_up();
+        self.forget_hidden();
+        self.select(-1);
+    }
+
     fn pointer_up(&mut self) {
         if let Some(e) = self.editor.as_mut() {
             e.drag = None;
@@ -668,8 +675,10 @@ impl CompositePlugin {
         let current = names.iter().position(|n| *n == matched).map_or(-1, |i| i as i64);
         let streams = self.streams();
         let live: Vec<&str> = streams.iter().map(|s| s.0.as_str()).collect();
+        // A running stream's name as it is now, else the one it had when it was put in
+        let name_of = |t: &Tile| streams.iter().find(|s| s.0 == t.source_id).map(|s| &s.1).or(Some(&t.name)).filter(|n| !n.is_empty()).unwrap_or(&t.source_id).clone();
         let tiles: Vec<Value> = layout.tiles.iter().enumerate().map(|(i, t)| {
-            let label = if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() };
+            let label = name_of(t);
             json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": !live.contains(&t.source_id.as_str()), "name": label,
                    "gone": tr("{name} isn't streaming").field("name", &label),
                    "hover": e.hover.0 == i as i64 && e.selected != i as i64 && e.drag.is_none()})
@@ -710,7 +719,7 @@ impl CompositePlugin {
             "selected": index,
             "selected-tile": picked.map_or_else(|| json!({"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0, "missing": false, "name": "", "gone": "", "hover": false}), |t| json!({
                 "x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": false, "gone": "", "hover": false,
-                "name": if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() }})),
+                "name": name_of(t)})),
             "handles": handles,
             "guide-xs": e.guides.0,
             "guide-ys": e.guides.1,
@@ -742,7 +751,7 @@ impl CompositePlugin {
             "crop-b-text": picked.map_or_else(String::new, |t| format!("{} %", (t.crop_b * 100.0).round() as i64)),
             "crop-any": picked.is_some_and(|t| t.crop_l + t.crop_t + t.crop_r + t.crop_b > 0.0),
             "size-h-text": picked.map_or_else(String::new, |t| format!("{}", (t.h * h as f64).round() as i64)),
-            "swap-items": layout.tiles.iter().enumerate().filter(|(i, _)| *i as i64 != index).map(|(_, t)| if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() }).collect::<Vec<_>>(),
+            "swap-items": layout.tiles.iter().enumerate().filter(|(i, _)| *i as i64 != index).map(|(_, t)| name_of(t)).collect::<Vec<_>>(),
             "tile-locked": picked.is_some_and(|t| t.locked),
             "layer-count": layout.tiles.len(),
             "swap-enabled": picked.is_some() && layout.tiles.len() >= 2,

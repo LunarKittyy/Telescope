@@ -598,6 +598,14 @@ impl Link for LinkService {
         self.shared.picked_source()
     }
 
+    fn source_name(&self, source_id: &str) -> Option<String> {
+        self.shared.conn().source_names.get(source_id).cloned()
+    }
+
+    fn source_hidden(&self, source_id: &str) -> bool {
+        self.shared.conn().is_hidden(source_id)
+    }
+
     fn stills(&self) -> Option<Arc<dyn telescope_core::link::PhoneStills>> {
         Some(self.stills.clone())
     }

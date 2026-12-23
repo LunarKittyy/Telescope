@@ -24,6 +24,10 @@ pub struct Slot {
     history: Arc<AtomicUsize>,
     /// The pipeline epoch shared by every slot of one Frames (FrameStore::pipeline_epoch): a past frame made under an older one isn't handed out.
     epoch: Arc<AtomicU64>,
+    /// The epoch the last hiding on this stream began with.
+    hidden_from: AtomicU64,
+    /// When that was (monotonic ns).
+    hidden_at: AtomicU64,
     /// What this stream's capture times were read against.
     clock: Mutex<Option<Arc<PhoneClock>>>,
     /// Until when (monotonic ns) something wants this stream's pictures in memory, renewed by every read of one (want_ram).
@@ -40,6 +44,19 @@ struct Hidings {
     slots: Mutex<Vec<Weak<Slot>>>,
 }
 
+impl Hidings {
+    /// Counts one and wakes whoever waits on a slot, so every layout made before is known to be outdated.
+    fn began(&self) {
+        self.count.fetch_add(1, Ordering::SeqCst);
+        let slots: Vec<_> = self.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+        for slot in slots {
+            // Taken once, so a waiter that read the old count is asleep by now and hears this
+            drop(slot.state.lock().unwrap());
+            slot.changed.notify_all();
+        }
+    }
+}
+
 /// How long a layout waits for a stream's hidden picture before it shows the stream dark.
 const HIDDEN_WAIT: Duration = Duration::from_millis(150);
 
@@ -51,6 +68,8 @@ struct SlotState {
     published: Option<PipelineFrame>,
     latest: Option<PipelineFrame>,
     version: u64,
+    /// The epoch the steps of `published` began under.
+    entered: u64,
     /// What readers get in place of `published`, which is from before something began hiding, and since when.
     withheld: Option<(PipelineFrame, Instant)>,
     /// The last few published frames and the epoch each was published under, oldest first, held only while something asked for history (they're shared, not copies).
@@ -94,12 +113,14 @@ impl Slot {
         // Numbered under the lock, so a stream's numbers only go up in the order its frames come out
         let number = FRAME_NUMBERS.fetch_add(1, Ordering::SeqCst);
         frame.stamp(number, monotonic_ns());
+        // read under the lock, so a bump that comes after is told from this frame
+        let entered = entered.unwrap_or_else(|| self.epoch.load(Ordering::SeqCst));
+        st.entered = entered;
         let keep = self.history.load(Ordering::Relaxed);
         if keep == 0 {
             st.past.clear();
         } else {
-            // read under the lock, so a bump that comes after is told from this frame
-            st.past.push_back((frame.clone(), entered.unwrap_or_else(|| self.epoch.load(Ordering::SeqCst))));
+            st.past.push_back((frame.clone(), entered));
             while st.past.len() > keep {
                 st.past.pop_front();
             }
@@ -183,13 +204,7 @@ impl FrameSlot for Slot {
     }
 
     fn began_hiding(&self) {
-        self.hidings.count.fetch_add(1, Ordering::SeqCst);
-        let slots: Vec<_> = self.hidings.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
-        for slot in slots {
-            // Taken once, so a waiter that read the old count is asleep by now and hears this
-            drop(slot.state.lock().unwrap());
-            slot.changed.notify_all();
-        }
+        self.hidings.began();
     }
 
     fn hidings(&self) -> u64 {
@@ -247,6 +262,37 @@ impl FrameSlot for Slot {
         // bumped before the frames go, so a lookup that races this one never sees an older one pass as current
         self.epoch.fetch_add(1, Ordering::SeqCst);
         st.past.clear();
+    }
+
+    fn hide_from(&self, epoch: u64) {
+        self.hidden_at.store(monotonic_ns(), Ordering::SeqCst);
+        self.hidden_from.store(epoch, Ordering::SeqCst);
+    }
+
+    fn owes_hiding(&self, entered: Option<u64>) -> bool {
+        let from = self.hidden_from.load(Ordering::SeqCst);
+        match entered {
+            Some(entered) => entered < from,
+            None => {
+                let st = self.state.lock().unwrap();
+                st.published.is_some() && st.entered < from
+            }
+        }
+    }
+
+    fn hidden_soon(&self) -> bool {
+        let asked = Duration::from_nanos(monotonic_ns().saturating_sub(self.hidden_at.load(Ordering::SeqCst)));
+        let withheld = self.state.lock().unwrap().withheld.as_ref().is_some_and(|(_, since)| since.elapsed() < HIDDEN_WAIT);
+        withheld || asked < HIDDEN_WAIT && self.owes_hiding(None)
+    }
+
+    fn hiding_epoch(&self) -> u64 {
+        self.hidden_from.load(Ordering::SeqCst)
+    }
+
+    fn hiding_done(&self, entered: u64) {
+        let mut st = self.state.lock().unwrap();
+        st.entered = st.entered.max(entered);
     }
 
     fn near(&self, capture_ns: u64) -> Option<Frame> {
@@ -319,11 +365,8 @@ impl FrameStore for Frames {
     }
 
     fn wait_for_hidden(&self, except: &str) {
-        let waits = |slot: &Slot| slot.state.lock().unwrap().withheld.as_ref().is_some_and(|(_, since)| since.elapsed() < HIDDEN_WAIT);
-        let slots: Vec<_> = self.hidings.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
         let streams = self.streams();
-        let own = streams.iter().find(|e| e.0 == except).map(|e| Arc::as_ptr(&e.2) as *const ());
-        while slots.iter().any(|s| Some(Arc::as_ptr(s) as *const ()) != own && waits(s)) {
+        while streams.iter().any(|e| e.0 != except && e.2.hidden_soon()) {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -361,6 +404,15 @@ impl FrameStore for Frames {
         self.epoch.load(Ordering::SeqCst)
     }
 
+    fn owes_hiding(&self, source_id: Option<&str>, entered: u64) -> bool {
+        let sid = source_id.unwrap_or("");
+        self.streams().iter().find(|e| e.0 == sid).is_some_and(|e| e.2.owes_hiding(Some(entered)))
+    }
+
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        self.streams().iter().filter(|e| e.2.owes_hiding(None)).map(|e| e.0.clone()).collect()
+    }
+
     fn clock_sync(&self, source_id: Option<&str>) -> Option<ClockSync> {
         let sid = source_id.unwrap_or("");
         self.streams().iter().find(|e| e.0 == sid).and_then(|e| e.2.phone_clock()).and_then(|c| c.sync())
@@ -382,6 +434,17 @@ impl StreamFrames for Frames {
         for slot in slots {
             slot.trim_history();
         }
+    }
+
+    fn hiding_began(&self, source_id: Option<&str>) {
+        let epoch = self.epoch.fetch_add(1, Ordering::SeqCst) + 1;
+        for (id, _, slot) in self.streams().iter() {
+            if source_id.is_none_or(|s| s == id) {
+                slot.hide_from(epoch);
+            }
+        }
+        // Last, so a layout that is counted as made after this finds the streams marked
+        self.hidings.began();
     }
 
     fn set_streams(&self, streams: Vec<(String, String, Arc<dyn FrameSlot>)>) {
@@ -551,6 +614,30 @@ mod tests {
         slot.forget_history();
         assert!(slot.near(100_000_000).is_none(), "a frame from before the steps changed isn't handed out");
         assert!(slot.published().is_some(), "the newest frame is still the stream's");
+    }
+
+    #[test]
+    fn a_picture_whose_steps_began_before_a_hiding_owes_it_until_the_next_one() {
+        let frames = Frames::default();
+        let (a, b) = (frames.new_slot(), frames.new_slot());
+        frames.set_streams(vec![("a".into(), "A".into(), a.clone()), ("b".into(), "B".into(), b.clone())]);
+        let owes = |id: &str| frames.streams_owing_hiding().iter().any(|s| s == id);
+        for slot in [&a, &b] {
+            slot.publish(frame(1));
+        }
+        assert!(!owes("a") && !owes("b"));
+        let entered = a.epoch();
+        frames.hiding_began(Some("a"));
+        assert!(owes("a") && !owes("b"), "only the stream that hides something");
+        a.publish_at(frame(2), entered);
+        assert!(owes("a"), "its steps were under way already");
+        a.publish_at(frame(3), a.epoch());
+        assert!(!owes("a"));
+        frames.hiding_began(None);
+        assert!(owes("a") && owes("b"));
+        b.hiding_done(b.epoch());
+        assert!(owes("a") && !owes("b"), "nothing to hide on it");
+        assert!(!frames.owes_hiding(Some("a"), a.epoch()), "a frame on its way through the steps now");
     }
 
     #[test]
@@ -761,6 +848,36 @@ mod tests {
         assert!(began.elapsed() >= HIDDEN_WAIT, "one that takes long is shown dark");
         slot.withhold(false);
         assert_eq!(slot.published().unwrap().data[0], 60, "nothing was hidden after all");
+    }
+
+    #[test]
+    fn a_hiding_asked_for_outdates_every_layout_at_once_and_the_next_one_waits_for_the_stream() {
+        let (frames, slot) = one_stream(0);
+        frames.hiding_began(Some("a"));
+        let began = Instant::now();
+        frames.wait_for_hidden("another");
+        assert!(began.elapsed() < HIDDEN_WAIT / 2, "a stream with no picture has none to wait for");
+        slot.publish(frame(200));
+        let mut layout = frame(2);
+        layout.set_layout_at(Some(frames.hidings()));
+        assert!(!layout.outdated_layout(frames.hidings()));
+        frames.hiding_began(Some("a"));
+        assert!(layout.outdated_layout(frames.hidings()), "also one the card is still working on");
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(20));
+                slot.publish(frame(60));
+            });
+            frames.wait_for_hidden("another");
+            assert_eq!(slot.published().unwrap().data[0], 60, "the hidden picture is there when the wait ends");
+        });
+        frames.hiding_began(None);
+        let began = Instant::now();
+        frames.wait_for_hidden("a");
+        assert!(began.elapsed() < HIDDEN_WAIT / 2, "a stream doesn't wait for itself");
+        frames.wait_for_hidden("another");
+        assert!(began.elapsed() >= HIDDEN_WAIT / 2 && began.elapsed() < HIDDEN_WAIT * 3, "it doesn't wait for good");
+        assert_eq!(frames.streams_owing_hiding(), ["a"], "and whoever draws it knows");
     }
 
     #[test]
