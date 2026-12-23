@@ -1676,3 +1676,17 @@ fn reset_puts_access_back_and_keeps_the_journal() {
     assert_eq!(r.props(TAB)["reset-shown"], json!(false));
     assert!(r.host.calls.iter().any(|c| c == "schedule_save"));
 }
+
+#[test]
+fn a_very_long_value_is_cut_short_in_the_log() {
+    let mut r = Rig::new();
+    let long = "é".repeat(1000);
+    r.ask("set", json!({"changes": {"grading.contrast": long}})).unwrap_err();
+    r.ask("run_action", json!({"action": long})).unwrap_err();
+    r.read_only();
+    r.ask("set", json!({"changes": {long.clone(): 1}})).unwrap_err();
+    for entry in r.plugin.log() {
+        assert!(entry.text.chars().count() < LOG_LENGTH + 40 && entry.text.ends_with('…'), "{}", entry.text);
+    }
+    assert_eq!(r.plugin.log().len(), 3);
+}

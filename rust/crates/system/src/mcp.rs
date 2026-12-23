@@ -33,6 +33,8 @@ const HEADER: &str = "header";
 const UI: &str = include_str!("../ui/mcp.slint");
 /// How many tool calls the activity log keeps, newest first.
 pub const LOG_KEPT: usize = 30;
+/// Characters of one entry, about three lines of the list. The rest shows as "…".
+const LOG_LENGTH: usize = 300;
 /// How long the header button stays lit after the last tool call ends.
 const CALM_MS: u64 = 1200;
 const T_CALM: &str = "calm";
@@ -653,7 +655,7 @@ impl McpPlugin {
     }
 
     fn run(&mut self, host: &mut dyn Host, id: u64, session: u64, tool: &str, args: &Value) {
-        let text = self.describe_call(host, tool, args);
+        let text = shortened(self.describe_call(host, tool, args));
         if changes_things(tool) && self.access == Access::ReadOnly {
             self.record(host, session, tr("Refused (read only): {what}").field("what", &text), true);
             self.handle.reply(id, Err(format!("Telescope is set to read only, so {tool} was refused. The person can allow changes on the MCP tab in Telescope's settings. Everything that only reads still works.")));
@@ -725,11 +727,14 @@ impl McpPlugin {
                 None => tr("Listed every setting"),
             },
             "get" => match args["ids"].as_array().filter(|a| !a.is_empty()) {
-                Some(ids) => tr("Read {names}").field("names", listed(ids.iter().filter_map(Value::as_str).map(&named).collect())),
+                Some(ids) => {
+                    let ids: Vec<&str> = ids.iter().filter_map(Value::as_str).collect();
+                    tr("Read {names}").field("names", listed(ids.iter().map(|id| named(id))))
+                }
                 None => tr("Read every setting"),
             },
             "set" => match args["changes"].as_object().filter(|c| !c.is_empty()) {
-                Some(changes) => tr("Set {changes}").field("changes", listed(changes.iter().map(|(id, v)| tr("{name} to {value}").field("name", named(id)).field("value", value_text(v))).collect())),
+                Some(changes) => tr("Set {changes}").field("changes", listed(changes.iter().map(|(id, v)| tr("{name} to {value}").field("name", named(id)).field("value", value_text(v))))),
                 None => tr("Set settings"),
             },
             "revert" => tr("Undid its changes"),
@@ -1326,11 +1331,18 @@ fn value_text(value: &Value) -> String {
     }
 }
 
+/// A log text cut to its length.
+fn shortened(text: String) -> String {
+    match text.char_indices().nth(LOG_LENGTH) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
+    }
+}
+
 /// Up to three things in a row, then how many more.
-fn listed(mut items: Vec<String>) -> String {
+fn listed(items: impl ExactSizeIterator<Item = String>) -> String {
     let more = items.len().saturating_sub(3);
-    items.truncate(3);
-    let text = items.join(", ");
+    let text = items.take(3).collect::<Vec<_>>().join(", ");
     if more > 0 { tr("{list} and {n} more").field("list", text).field("n", more) } else { text }
 }
 
