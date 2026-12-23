@@ -646,10 +646,10 @@ class MjpegServerTest {
                 assertTrue(head.contains("Content-Type: ${AudioStream.CONTENT_TYPE}"))
                 assertEquals(1, starts.get())
                 server.sendAudio(byteArrayOf(1, 2, 3, 4))
-                val got = ByteArray(4)
+                val got = ByteArray(8)  // its number, then the sound
                 var n = 0
-                while (n < 4) n += input.read(got, n, 4 - n)
-                assertArrayEquals(byteArrayOf(1, 2, 3, 4), got)
+                while (n < 8) n += input.read(got, n, 8 - n)
+                assertArrayEquals(byteArrayOf(1, 2, 3, 4), got.copyOfRange(4, 8))
                 // With the camera off the mic is the whole stream: a listener keeps the idle watchdog away.
                 assertTrue(server.hasActiveViewer())
                 assertFalse(server.hasActiveViewer(PhoneStats.monotonicMs() + MjpegServer.VIEWER_STALE_MS + 1_000))

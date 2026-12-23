@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-// Serves GET /v1/video (MJPEG), GET /v1/video.h264 (Annex-B), GET /v1/audio, GET /v1/sensors, GET /v1/state,
+// Serves GET /v1/video (MJPEG), GET /v1/video.h264 (Annex-B), GET /v1/audio(.udp), GET /v1/sensors, GET /v1/state,
 // GET /v1/changes, POST /v1/control, and photos on /v1/still and /v1/still/file; all require bearer token. Opening a
 // video route tells the service which codec to run.
 class MjpegServer(
@@ -76,7 +76,8 @@ class MjpegServer(
     private var rateBytes = 0L            // since the last link sample of any kind, for encodedBps
     private var encodedBps = 0.0          // smoothed, for sizing Dynamic's socket buffers
     private var lastLinkSampleMs = 0L
-    private val audioClients = CopyOnWriteArrayList<AudioClient>()
+    private val audioClients = CopyOnWriteArrayList<AudioListener>()
+    private val audioNumbers = ChunkCounter()
     private val audioLock = Any()
     private val sensorClients = CopyOnWriteArrayList<SensorClient>()
     private val lastSeenByToken = java.util.concurrent.ConcurrentHashMap<String, Long>()  // token: its last authorized request
@@ -233,7 +234,8 @@ class MjpegServer(
     }
 
     fun sendAudio(chunk: ByteArray) {
-        for (c in audioClients) { if (givenUp(c.lastWriteAtMs)) c.close() else c.queue.offer(chunk) }
+        val numbered = AudioStream.numbered(audioNumbers.next(), chunk)
+        for (c in audioClients) { if (givenUp(c.lastWriteAtMs)) c.close() else c.offer(numbered) }
     }
 
     // Drop MJPEG viewers (the stream moved to H.264): with no frames to write they'd never notice a closed socket and keep their slot.
@@ -399,17 +401,26 @@ class MjpegServer(
                         } finally { udpClients.remove(client); client.close() }
                     } finally { streamSlots.release() }
                 }
-                "/v1/audio" -> {
+                "/v1/audio", "/v1/audio.udp" -> {
                     if (request.method != "GET") { HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed"); return }
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
+                    val overUdp = request.path == "/v1/audio.udp"
+                    val port = udpPort(request.query)
+                    if (overUdp && port == null) { HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request"); return }
+                    if (overUdp && socket.inetAddress.isLoopbackAddress) { HttpWire.sendError(socket.getOutputStream(), 409, "UDP needs Wi-Fi"); return }
                     if (!takeStreamSlot()) return
                     try {
-                        val client = AudioClient(socket, request)
+                        val client = if (!overUdp || port == null) AudioClient(socket, request)
+                            else UdpAudioClient(socket, java.net.InetSocketAddress(socket.inetAddress, port), { running.get() && stillPaired(request) })
                         val problem = synchronized(audioLock) {
                             if (!running.get()) MicProblem.NOT_STREAMING
                             else (if (audioClients.isEmpty()) startAudio() else null).also { if (it == null) audioClients.add(client) }
                         }
-                        if (problem != null) { HttpWire.sendError(socket.getOutputStream(), 403, problem.text, problem.code); return }
+                        if (problem != null) {
+                            HttpWire.sendError(socket.getOutputStream(), 403, problem.text, problem.code)
+                            client.close()
+                            return
+                        }
                         trackViewer(socket, true)
                         try {
                             client.stream()
@@ -709,15 +720,18 @@ class MjpegServer(
         fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
     }
 
-    inner class AudioClient(val socket: Socket, private val request: HttpWire.Request) {
-        val queue = PcmClientQueue()
+    inner class AudioClient(override val socket: Socket, private val request: HttpWire.Request) : AudioListener {
+        private val queue = PcmClientQueue()
         private val alive = AtomicBoolean(true)
-        @Volatile var lastWriteAtMs: Long = clock()
+        @Volatile override var lastWriteAtMs: Long = clock()
             private set
 
-        fun stream() {
+        override fun offer(chunk: ByteArray) = queue.offer(chunk)
+
+        override fun stream() {
             try {
                 val out = openStream(socket)
+                runCatching { socket.trafficClass = AudioStream.VOICE }
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: ${AudioStream.CONTENT_TYPE}\r\n" +
                     "Cache-Control: no-cache\r\nConnection: close\r\n\r\n").toByteArray(Charsets.UTF_8))
                 out.flush()
@@ -731,7 +745,7 @@ class MjpegServer(
             finally { alive.set(false); try { socket.close() } catch (_: Exception) {} }
         }
 
-        fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
+        override fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
     }
 
     // Writes the newest readings of the kinds it started, only the ones that changed, until the computer goes away.

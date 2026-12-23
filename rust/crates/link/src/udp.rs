@@ -64,7 +64,7 @@ fn udp_failed_at(host: &str, now: Instant) -> bool {
     UDP_FAILED.lock().unwrap().as_ref().and_then(|s| s.get(host)).is_some_and(|at| now.saturating_duration_since(*at) < FAILED_FOR)
 }
 
-fn mark_failed(host: &str) {
+pub(crate) fn mark_failed(host: &str) {
     mark_failed_at(host, Instant::now());
 }
 
@@ -450,7 +450,7 @@ thread_local! {
 
 /// Waits until a datagram can be read from the (non-blocking) socket, or `limit` passes; whether one can.
 #[cfg(unix)]
-fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+pub(crate) fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
     use std::os::fd::AsRawFd;
     let mut fd = libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 };
     // SAFETY: fd is one valid pollfd and the count says so
@@ -459,12 +459,44 @@ fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
 }
 
 #[cfg(not(unix))]
-fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+pub(crate) fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
     let _ = sock.set_nonblocking(false);
     let _ = sock.set_read_timeout(Some(limit));
     let ready = sock.peek_from(&mut [0u8; 1]).is_ok();
     let _ = sock.set_nonblocking(true);
     ready
+}
+
+/// What both sides know once the phone agreed to send over UDP.
+pub(crate) struct Session {
+    pub sock: UdpSocket,
+    /// The session's HTTP response: closing it ends the phone's side too.
+    pub response: crate::https::Response,
+    pub phone: SocketAddr,
+    pub seal_in: Seal,
+    pub seal_out: Seal,
+}
+
+/// Opens a socket and asks url (a /v1/....udp) to send to it.
+pub(crate) fn open_session(url: &str, auth: &PhoneAuth, timeout: Duration, receive_buffer: usize, watch: &dyn Fn(Aborter)) -> Result<Session, String> {
+    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    set_receive_buffer(&sock, receive_buffer);
+    sock.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let port = sock.local_addr().map_err(|e| e.to_string())?.port();
+    let mut response = auth.open(Request::get(&format!("{url}?port={port}"), timeout).watched(watch)).map_err(|e| e.to_string())?;
+    // Dropping the response on the way out closes it: the phone holds the session (and a stream slot) while it's open
+    if !response.content_type().contains("application/x-telescope-udp") {
+        return Err("not a UDP session".into());
+    }
+    let line = response.readline(4096).map_err(|e| e.to_string())?;
+    let hello: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
+    let key = hello.get("key").and_then(Value::as_str)
+        .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok()).ok_or("no key")?;
+    let phone_port = hello.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("no port")?;
+    let host = Url::parse(url).map_err(|e| e.to_string())?.host;
+    let ip: std::net::IpAddr = std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), phone_port)).ok()
+        .and_then(|mut a| a.next()).map(|a| a.ip()).ok_or("no address")?;
+    Ok(Session { sock, response, phone: SocketAddr::new(ip, phone_port), seal_in: Seal::new(&key, TO_DESKTOP)?, seal_out: Seal::new(&key, TO_PHONE)? })
 }
 
 /// The session over UDP while it lasts.
@@ -602,28 +634,10 @@ impl UdpFeed {
     }
 
     fn open_udp(&mut self) -> Result<(), String> {
-        let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
-        set_receive_buffer(&sock, RECEIVE_BUFFER);
-        sock.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let port = sock.local_addr().map_err(|e| e.to_string())?.port();
-        let url = format!("{}?port={port}", self.url);
         let watch = |a: Aborter| self.stop.watch(a);
-        let mut resp = self.auth.open(Request::get(&url, self.timeout).watched(&watch)).map_err(|e| e.to_string())?;
-        // Dropping resp on the way out closes it: the phone holds the session (and a stream slot) while it's open
-        if !resp.content_type().contains("application/x-telescope-udp") {
-            return Err("not a UDP session".into());
-        }
-        let line = resp.readline(4096).map_err(|e| e.to_string())?;
-        let hello: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
-        let key = hello.get("key").and_then(Value::as_str)
-            .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok()).ok_or("no key")?;
-        let phone_port = hello.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("no port")?;
-        let host = Url::parse(&self.url).map_err(|e| e.to_string())?.host;
-        let ip: std::net::IpAddr = std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), phone_port)).ok()
-            .and_then(|mut a| a.next()).map(|a| a.ip()).ok_or("no address")?;
+        let Session { sock, response, phone, seal_in, seal_out } = open_session(&self.url, &self.auth, self.timeout, RECEIVE_BUFFER, &watch)?;
         let now = clock(self.origin);
-        let mut udp = Udp { sock, _response: Some(resp), phone: SocketAddr::new(ip, phone_port), seal_in: Seal::new(&key, TO_DESKTOP)?,
-                            seal_out: Seal::new(&key, TO_PHONE)?, frames: Reassembler::new(), opened_at: now, received: 0,
+        let mut udp = Udp { sock, _response: Some(response), phone, seal_in, seal_out, frames: Reassembler::new(), opened_at: now, received: 0,
                             last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
                             skipped: Arc::new(AtomicU32::new(0)) };
         udp.hello(now, true);
