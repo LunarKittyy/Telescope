@@ -4891,9 +4891,6 @@ msgstr "거부됨(읽기 전용): {what}"
 msgid "Register it again as “{name}”."
 msgstr "“{name}”(으)로 다시 등록해요."
 
-msgid "Registering (admin access required)..."
-msgstr "등록 중(관리자 권한 필요)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "등록 실패(취소되었거나 거부되었나요?)"
 
@@ -7638,6 +7635,10 @@ msgstr "너무 뜨거움으로 간주할 온도예요."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "두 화면이 반 프레임 이내의 시간차로 촬영되었어요."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "업데이트에 실패했어요."
 
@@ -8560,6 +8561,9 @@ msgstr "브라우저 연결 대기 중"
 msgid "Waiting for a phone that can take photos"
 msgstr "사진을 찍을 수 있는 휴대폰을 기다리는 중"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "카메라 대기 중"
 
@@ -8765,9 +8769,6 @@ msgstr "해당 스트림이 화면을 전송하면 {camera}로 출력돼요."
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows 방화벽이 휴대폰을 막음"
-
-msgid "Windows asks for admin access."
-msgstr "Windows에서 관리자 권한을 요청해요."
 
 msgid "Windows asks for permission."
 msgstr "Windows에서 권한을 요청해요."
@@ -11561,6 +11562,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "“{name}”(으)로 다시 등록"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "등록 중(관리자 권한 필요)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, 연결 가능한 상태라면 휴대폰에서도 페어링이 해제돼요."
@@ -12504,6 +12508,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "손도 함께 보이도록 시야를 넓혀요."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows에서 관리자 권한을 요청해요."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "휴대폰 마이크가 켜져 있으면 카메라만 꺼져요."

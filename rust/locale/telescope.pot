@@ -4891,9 +4891,6 @@ msgstr ""
 msgid "Register it again as “{name}”."
 msgstr ""
 
-msgid "Registering (admin access required)..."
-msgstr ""
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr ""
 
@@ -7615,6 +7612,10 @@ msgstr ""
 msgid "The two pictures were taken within half a frame of each other."
 msgstr ""
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr ""
 
@@ -8537,6 +8538,9 @@ msgstr ""
 msgid "Waiting for a phone that can take photos"
 msgstr ""
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr ""
 
@@ -8741,9 +8745,6 @@ msgid "Will output on {camera} once the stream there sends a picture."
 msgstr ""
 
 msgid "Windows Firewall blocks phones here"
-msgstr ""
-
-msgid "Windows asks for admin access."
 msgstr ""
 
 msgid "Windows asks for permission."

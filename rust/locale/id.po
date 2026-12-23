@@ -4891,9 +4891,6 @@ msgstr "Ditolak (hanya baca): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Daftarkan lagi sebagai “{name}”."
 
-msgid "Registering (admin access required)..."
-msgstr "Mendaftarkan (diperlukan akses admin)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Pendaftaran gagal (dibatalkan atau ditolak?)"
 
@@ -7638,6 +7635,10 @@ msgstr "Suhu yang dianggap terlalu panas."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Kedua gambar diambil dalam selisih kurang dari setengah frame satu sama lain."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Pembaruan gagal."
 
@@ -8560,6 +8561,9 @@ msgstr "Menunggu browser"
 msgid "Waiting for a phone that can take photos"
 msgstr "Menunggu ponsel yang bisa mengambil foto"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Menunggu kamera"
 
@@ -8765,9 +8769,6 @@ msgstr "Akan menghasilkan output di {camera} setelah stream di sana mengirimkan 
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows Firewall memblokir ponsel di sini"
-
-msgid "Windows asks for admin access."
-msgstr "Windows meminta akses admin."
 
 msgid "Windows asks for permission."
 msgstr "Windows meminta izin."
@@ -11561,6 +11562,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Daftarkan ulang sebagai “{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Mendaftarkan (diperlukan akses admin)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Ingin menghapus \"{name}\"? Tindakan ini akan menghapus pengaturan kameranya di komputer ini, dan membatalkan penyandingannya di ponsel jika Telescope dapat menjangkaunya."
@@ -12504,6 +12508,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Melebarkan tampilan agar tangan Anda juga terlihat."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows meminta akses admin."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Dengan mikrofon ponsel aktif, hanya kamera yang dinonaktifkan."

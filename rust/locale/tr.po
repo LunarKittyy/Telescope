@@ -4900,9 +4900,6 @@ msgstr "Reddedildi (salt okunur): {what}"
 msgid "Register it again as “{name}”."
 msgstr "“{name}” olarak tekrar kaydet."
 
-msgid "Registering (admin access required)..."
-msgstr "Kaydediliyor (yönetici erişimi gerekir)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Kayıt başarısız oldu (iptal mi edildi veya reddedildi mi?)"
 
@@ -7656,6 +7653,10 @@ msgstr "Çok sıcak sayılan sıcaklık."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "İki görüntü birbirinden yarım kare aralıkla çekildi."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Güncelleme başarısız oldu."
 
@@ -8578,6 +8579,9 @@ msgstr "Bir tarayıcı bekleniyor"
 msgid "Waiting for a phone that can take photos"
 msgstr "Fotoğraf çekebilen bir telefon bekleniyor"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Kamera bekleniyor"
 
@@ -8783,9 +8787,6 @@ msgstr "Oradaki yayın bir görüntü gönderdiğinde {camera} üzerinde çıkı
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows Defender Güvenlik Duvarı telefonları engelliyor"
-
-msgid "Windows asks for admin access."
-msgstr "Windows yönetici izni ister."
 
 msgid "Windows asks for permission."
 msgstr "Windows izin ister."
@@ -11588,6 +11589,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Tekrar “{name}” olarak kaydet"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Kaydediliyor (yönetici erişimi gerekir)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "\"{name}\" öğesini kaldırmak istiyor musun? Bu işlem, bu bilgisayardaki kamera ayarlarını siler ve Telescope telefona ulaşabiliyorsa telefondaki eşleştirmeyi de kaldırır."
@@ -12532,6 +12536,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Ellerinin de görünmesi için görünümü genişletir."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows yönetici izni ister."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Telefon mikrofonu açıkken sadece kamera kapanır."
