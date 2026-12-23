@@ -28,6 +28,7 @@ object StreamLauncher {
         cameraOff: Boolean = false,
         owner: String? = null,
         codec: String? = null,
+        overdrive: Boolean = false,
     ): Result {
         if (CameraStreamService.instance?.isStreaming == true) return Result.AlreadyStreaming
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
@@ -65,6 +66,7 @@ object StreamLauncher {
             putExtra(CameraStreamService.EXTRA_CAMERA_OFF, cameraOff)
             if (owner != null) putExtra(CameraStreamService.EXTRA_OWNER, owner)
             if (codec != null) putExtra(CameraStreamService.EXTRA_CODEC, codec)
+            putExtra(CameraStreamService.EXTRA_OVERDRIVE, overdrive)
         }
         // Opened before the start, or a service that settles first would have its settle() undone;
         // a stop-before-start abort releases the unadopted lease at once rather than waiting for PENDING_MS.
@@ -98,7 +100,7 @@ object StreamLauncher {
             (remembered ?: StreamPrefs.DEFAULT_SELECTION).copy(width = opening.width, height = opening.height)
         else remembered
         return start(context, selection, remote = true, fps = opening?.fps, cameraOff = opening?.cameraOff == true, owner = owner,
-            codec = opening?.codec)
+            codec = opening?.codec, overdrive = opening?.overdrive == true)
     }
 }
 
@@ -117,7 +119,8 @@ object RemoteStartPolicy {
 // Each part is optional: an older computer sends none of them, and the phone then opens as it last did.
 // codec is the one the computer is going to read (h264 or mjpeg), so the camera opens once with it instead of again when its
 // video request arrives; an older phone ignores it and an older computer sends none.
-data class StreamOpening(val width: Int?, val height: Int?, val fps: Int?, val cameraOff: Boolean = false, val codec: String? = null) {
+data class StreamOpening(val width: Int?, val height: Int?, val fps: Int?, val cameraOff: Boolean = false, val codec: String? = null,
+                         val overdrive: Boolean = false) {
     companion object {
         private const val MAX_SIDE = 16_384
 
@@ -128,8 +131,9 @@ data class StreamOpening(val width: Int?, val height: Int?, val fps: Int?, val c
             val sized = w != null && h != null
             val cameraOff = params["camera"] == "off"
             val codec = params["codec"]?.takeIf { it == H264Stream.CODEC_H264 || it == H264Stream.CODEC_MJPEG }
-            if (!sized && fps == null && !cameraOff && codec == null) return null
-            return StreamOpening(if (sized) w else null, if (sized) h else null, fps, cameraOff, codec)
+            val overdrive = params["overdrive"] == "1"
+            if (!sized && fps == null && !cameraOff && codec == null && !overdrive) return null
+            return StreamOpening(if (sized) w else null, if (sized) h else null, fps, cameraOff, codec, overdrive)
         }
     }
 }

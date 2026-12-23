@@ -11,6 +11,9 @@ data class CameraSize(
 )
 
 @Serializable
+data class OverdriveMode(val width: Int, val height: Int, val rates: List<Int>)
+
+@Serializable
 data class CameraCapability(
     val id: String,
     val logicalId: String? = null,
@@ -48,6 +51,7 @@ data class CameraCapability(
     val previewCrop: Boolean = false,
     val lensZooms: List<Float> = emptyList(),
     val maxFps: Int = 0,  // the fastest AE target FPS range this camera lists; 0 = none listed
+    val overdrive: List<OverdriveMode> = emptyList(),  // the sizes Overdrive has and the rates past maxFps it adds there; empty = no Overdrive on this lens
     val stills: StillCapability? = null,  // what POST /v1/still can take with this lens; null = no photos here
     val capabilities: List<String> = emptyList(),  // REQUEST_AVAILABLE_CAPABILITIES by name ("RAW", "BURST_CAPTURE", "DYNAMIC_RANGE_TEN_BIT"...)
     val focusCalibration: String = "",  // "uncalibrated", "approximate" or "calibrated": whether focus numbers are real distances; "" = not said
@@ -157,6 +161,9 @@ data class V1State(
     val torch: Boolean,
     val jpeg_quality: Int,
     val phone_fps: Int,
+    val overdrive: Boolean = false,  // Overdrive's switch, as the computer last set it
+    val overdrive_active: Boolean = false,  // the camera runs in the slow motion mode for it now: the current lens then says it has no manual exposure, white balance or focus
+    val overdrive_error_code: String? = null,  // why it went back to the usual mode, until the switch is turned off: "refused" or "stopped"
     val camera_fps: Double = 0.0,  // frames the phone actually made per second lately; 0 = not known
     val codecs: List<String> = listOf("mjpeg"),
     val codec: String = "mjpeg",

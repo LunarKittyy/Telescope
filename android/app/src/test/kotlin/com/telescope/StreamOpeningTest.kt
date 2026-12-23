@@ -52,6 +52,14 @@ class StreamOpeningTest {
     }
 
     @Test
+    fun `Overdrive comes through, alone or with a size`() {
+        assertEquals(StreamOpening(null, null, null, overdrive = true), StreamOpening.from(mapOf("action" to "start", "overdrive" to "1")))
+        assertEquals(StreamOpening(1280, 720, 60, overdrive = true),
+            StreamOpening.from(mapOf("width" to "1280", "height" to "720", "fps" to "60", "overdrive" to "1")))
+        assertNull(StreamOpening.from(mapOf("action" to "start", "overdrive" to "0")))
+    }
+
+    @Test
     fun `a codec the phone doesn't know is left out`() {
         assertNull(StreamOpening.from(mapOf("action" to "start", "codec" to "av1")))
         assertEquals(StreamOpening(null, null, 30), StreamOpening.from(mapOf("fps" to "30", "codec" to "H265")))

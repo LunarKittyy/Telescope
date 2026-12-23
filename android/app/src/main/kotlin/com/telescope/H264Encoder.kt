@@ -26,6 +26,8 @@ class H264Encoder(
     private val onFrameAllowed: (timestampNs: Long, key: Boolean) -> Boolean = { _, _ -> true },
     // The crop the camera used for the frame with this encoder timestamp (us), looked up on the camera's own clock
     private val tagFor: (timestampUs: Long, waitMs: Long) -> FrameTag? = { _, _ -> null },
+    // Overdrive's camera rate, which the encoder keeps up with even where it only encodes some of the frames; null otherwise
+    private val cameraFps: Int? = null,
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
     // at 1080p), so a refused setup is retried with a fresh encoder and fewer of them.
@@ -44,6 +46,8 @@ class H264Encoder(
         private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
         // How long a frame's packet waits at most for the camera's result with its crop, which now and then comes a few ms after the frame
         private const val CROP_WAIT_MS = 8L
+        // At Overdrive's rate 8 ms is a whole frame, and waiting that long for each would hold the stream back
+        private const val CROP_WAIT_FAST_MS = 2L
 
         val ATTEMPTS: List<Attempt> = listOf(
             Attempt(Extra.values().toSet(), Profile.HIGH),
@@ -109,6 +113,11 @@ class H264Encoder(
         } catch (_: Exception) {
             true
         }
+
+        /** Whether the encoder does this rate at this size; true when it can't say. */
+        fun supportsRate(width: Int, height: Int, fps: Int): Boolean = try {
+            videoCapabilities?.getSupportedFrameRatesFor(width, height)?.let { it.upper >= fps } ?: true
+        } catch (_: Exception) { true }
 
         /** The most the phone's first H.264 encoder takes (the one createEncoderByType picks), for Dynamic's ceiling. */
         val maxBitrate: Int by lazy {
@@ -238,7 +247,7 @@ class H264Encoder(
         return if (config) ByteArray(info.size).also { buf.get(it) }
         else {
             val clock = PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
-            val tag = tagFor(info.presentationTimeUs, CROP_WAIT_MS)
+            val tag = tagFor(info.presentationTimeUs, if (cameraFps != null) CROP_WAIT_FAST_MS else CROP_WAIT_MS)
             H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0)
         }
     }
@@ -264,7 +273,10 @@ class H264Encoder(
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
             setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
-            if (Extra.REALTIME in attempt.extras) setInteger(MediaFormat.KEY_PRIORITY, 0)
+            if (Extra.REALTIME in attempt.extras) {
+                setInteger(MediaFormat.KEY_PRIORITY, 0)
+                cameraFps?.let { setInteger(MediaFormat.KEY_OPERATING_RATE, it) }
+            }
             if (Extra.LOW_LATENCY in attempt.extras && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }

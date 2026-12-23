@@ -50,6 +50,7 @@ data class PhoneControlState(
     val enabled: Boolean,
     val focusPoint: Pair<Float, Float>? = null,
     val torch: Boolean = false,
+    val overdrive: Boolean = false,  // the slow motion mode runs the camera, so only holds work
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -76,6 +77,7 @@ data class TargetSnapshot(
     val zoom: ZoomRequest,
     val focusPoint: Pair<Float, Float>? = null,
     val torch: Boolean = false,
+    val overdrive: Boolean = false,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -114,6 +116,7 @@ interface ControlTarget {
     fun setOis(on: Boolean)
     fun setJpegQuality(quality: Int)
     fun setFpsTarget(fps: Int)
+    fun setOverdrive(on: Boolean, fps: Int?, size: Pair<Int, Int>?)
     fun setBitrate(bps: Int)
     fun setCleanVideo(on: Boolean)
     fun setNrMode(mode: Int)
@@ -186,6 +189,22 @@ class PhoneControls(
             revs[ControlGroup.EXPOSURE.ordinal]++
             origins[ControlGroup.EXPOSURE.ordinal] = pendingExposureOrigin
             pendingExposureOrigin = ControlOrigin.PHONE
+            changed.signalAll()
+            snapshot = stateLocked()
+            notify = listeners.toList()
+        }
+        notify.forEach { it(snapshot) }
+    }
+
+    // The camera itself changed what can be set by hand (Overdrive came on or let go): both sides take in what these groups show now
+    fun lensChanged() {
+        val snapshot: PhoneControlState
+        val notify: List<(PhoneControlState) -> Unit>
+        lock.withLock {
+            for (group in listOf(ControlGroup.EXPOSURE, ControlGroup.WB, ControlGroup.FOCUS)) {
+                revs[group.ordinal]++
+                origins[group.ordinal] = ControlOrigin.PHONE
+            }
             changed.signalAll()
             snapshot = stateLocked()
             notify = listeners.toList()
@@ -557,6 +576,14 @@ class PhoneControls(
                 target.setFpsTarget(fps.coerceIn(1, 120))
                 ControlResult(ok = true)
             }
+            // The rate and size that go with it come along, so the camera opens once for all three
+            "overdrive" -> {
+                val fps = params["fps"]?.toIntOrNull()?.coerceIn(1, 120)
+                val w = params["width"]?.toIntOrNull()?.takeIf { it > 0 }
+                val h = params["height"]?.toIntOrNull()?.takeIf { it > 0 }
+                target.setOverdrive(params["value"] == "1", fps, if (w != null && h != null) w to h else null)
+                ControlResult(ok = true)
+            }
             "bitrate" -> {
                 val bps = params["value"]?.toIntOrNull() ?: return err("bad value")
                 val dynamic = bps == H264Stream.DYNAMIC
@@ -638,6 +665,7 @@ class PhoneControls(
             enabled = enabled,
             focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
             torch = snap.torch,
+            overdrive = snap.overdrive,
         )
     }
 
