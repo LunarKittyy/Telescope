@@ -479,13 +479,23 @@ pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn 
 /// answer_with for a copy that is on its way out when leaving says so.
 fn answer_as(leaving: &AtomicBool, conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>,
              on_mcp: Option<&McpOpen>, control_key: Option<&str>) {
+    if let Some(first) = read_first(conn) {
+        answer_first(leaving, conn, &first, on_raise, on_action, on_mcp, control_key);
+    }
+}
+
+/// The first words of a connection; None when it says nothing in time.
+fn read_first(conn: &mut Conn) -> Option<Vec<u8>> {
     conn.set_timeout(Some(Duration::from_secs(1)));
-    let mut first = [0u8; 4096];
-    let n = match conn.read(&mut first) {
-        Ok(n) => n,
-        Err(_) => return,
-    };
-    let message = &first[..n];
+    let mut first = vec![0u8; 4096];
+    let n = conn.read(&mut first).ok()?;
+    first.truncate(n);
+    Some(first)
+}
+
+/// answer_as for a connection whose first words are in.
+fn answer_first(leaving: &AtomicBool, conn: &mut Conn, message: &[u8], on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>,
+                on_mcp: Option<&McpOpen>, control_key: Option<&str>) {
     if message.starts_with(MCP) || (!message.is_empty() && MCP.starts_with(message)) {
         // A connection may deliver the handshake in pieces (always can on TCP, the port lock's)
         let Some((line, after)) = read_mcp_handshake(conn, message) else { return };
@@ -625,9 +635,20 @@ fn serve(accept: impl FnMut() -> std::io::Result<Conn> + Send + 'static, on_rais
 
 fn serve_with(mut accept: impl FnMut() -> std::io::Result<Conn> + Send + 'static, on_raise: impl Fn() + Send + 'static,
               on_action: impl Fn(Value) -> Value + Send + 'static, on_mcp: Option<Box<McpOpen>>, control_key: Option<String>) {
+    // An action waits for the window, up to seconds while it is busy. A new start asks for less long than that, so it isn't kept behind one
+    let (later, rest) = std::sync::mpsc::channel::<(Conn, Vec<u8>)>();
+    std::thread::Builder::new().name("remote-actions".into()).spawn(move || {
+        for (mut conn, first) in rest {
+            answer_first(&LEAVING, &mut conn, &first, &|| {}, Some(&on_action), on_mcp.as_deref(), control_key.as_deref());
+        }
+    }).expect("couldn't start the remote actions thread");
     std::thread::Builder::new().name("single-instance".into()).spawn(move || loop {
         match accept() {
-            Ok(mut conn) => answer_with(&mut conn, &on_raise, Some(&on_action), on_mcp.as_deref(), control_key.as_deref()),
+            Ok(mut conn) => match read_first(&mut conn) {
+                Some(first) if first.starts_with(RAISE) => answer_first(&LEAVING, &mut conn, &first, &on_raise, None, None, None),
+                Some(first) => drop(later.send((conn, first))),
+                None => {}
+            },
             Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
     }).expect("couldn't start the single-instance thread");
@@ -716,6 +737,25 @@ mod tests {
         assert!(matches!(acquire(&address, Duration::ZERO), Acquired::Raised));
         holder.join().unwrap();
         assert_eq!(*raised.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_start_while_an_action_runs_shows_the_running_window() {
+        let address = test_address("busy");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let (began, begins) = std::sync::mpsc::channel();
+        // The window is busy, so the action waits for it up to 5 s (RemoteActions::handle)
+        listen(lock, || {}, move |_| {
+            let _ = began.send(());
+            std::thread::sleep(Duration::from_secs(4));
+            json!({"ok": true, "text": ""})
+        }, Some("key".into()));
+        let mut action = connect(&address, Duration::from_secs(8)).unwrap();
+        action.write_all(br#"action:{"key":"key","action":"x"}"#).unwrap();
+        action.shutdown_write();
+        begins.recv_timeout(Duration::from_secs(5)).unwrap();
+        let got = acquire(&address, Duration::ZERO);
+        assert!(notice(&got, &address).is_none(), "the start said: {:?}", notice(&got, &address));
     }
 
     /// A running copy at a test address: how many raises reached it, and the actions, as they arrived.
