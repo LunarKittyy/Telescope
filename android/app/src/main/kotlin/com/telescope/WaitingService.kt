@@ -167,6 +167,7 @@ class WaitingService : Service() {
 // Android lets the app start waiting only while it's on screen, never by itself after a restart or an update
 class WaitAgainReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (StreamPrefs.waitForComputer(context)) WaitingService.askToWaitAgain(context)
+        val ended = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (ended && StreamPrefs.waitForComputer(context)) WaitingService.askToWaitAgain(context)
     }
 }
