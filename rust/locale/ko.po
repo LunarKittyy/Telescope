@@ -6963,6 +6963,9 @@ msgstr "테스트 요청이 성공했어요."
 msgid "Text size"
 msgstr "텍스트 크기"
 
+msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+msgstr ""
+
 #, python-brace-format
 msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
 msgstr ""
@@ -7111,6 +7114,9 @@ msgstr "카메라가 요청된 것보다 적은 프레임을 생성하고 있어
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만 저장돼요."
+
+msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
+msgstr ""
 
 msgid "The camera starts as soon as the phone connects, with nothing to click here."
 msgstr ""
@@ -7497,6 +7503,9 @@ msgstr "전환되는 동안 화면이 잠시 흔들릴 수 있어요."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
+
+msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "화면은 이 창에 표시돼요. macOS에서는 아직 다른 앱이 카메라로 쓸 수 없어요."

@@ -612,6 +612,15 @@ impl ControlClient {
     /// The phone's /v1/state, or None; sends again a setting the state doesn't show. A read that ends after a later one did is stale (its
     /// revisions and values are older than ones already taken) and gives None, so it rolls nothing back and sends nothing again.
     pub fn get_state(&self) -> Option<Value> {
+        self.read_state(true)
+    }
+
+    /// get_state without sending anything again: a setting gets that once, which a look at a phone that just started would use up.
+    pub fn peek_state(&self) -> Option<Value> {
+        self.read_state(false)
+    }
+
+    fn read_state(&self, resync: bool) -> Option<Value> {
         let (ticket, asked) = {
             let mut st = self.inner.state.lock().unwrap();
             st.reads += 1;
@@ -635,7 +644,7 @@ impl ControlClient {
         }
         state[ASKED] = Value::from(asked);
         state[STATE_READ_TICKET] = Value::from(ticket);
-        if !self.closed() {
+        if resync && !self.closed() {
             self.resync_locked(&mut st, &state);
         }
         Some(state)
@@ -885,6 +894,10 @@ impl PhoneControl for ControlClient {
 
     fn get_state(&self) -> Option<Value> {
         ControlClient::get_state(self)
+    }
+
+    fn peek_state(&self) -> Option<Value> {
+        ControlClient::peek_state(self)
     }
 
     fn switch_number(&self) -> Option<u32> {
@@ -1591,6 +1604,11 @@ mod tests {
         client.end_queue();
         client.run_worker();
         tries.lock().unwrap().clear();
+        // A peek sends nothing, and leaves the one time to a real read
+        assert_eq!(client.peek_state().unwrap()["phone_fps"], json!(1));
+        client.end_queue();
+        client.run_worker();
+        assert!(tries.lock().unwrap().is_empty());
         for _ in 0..3 {
             assert_eq!(client.get_state().unwrap()["phone_fps"], json!(1));
             client.end_queue();

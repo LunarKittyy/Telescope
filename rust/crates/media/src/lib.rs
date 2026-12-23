@@ -5,6 +5,8 @@
 pub mod ffmpeg;
 #[cfg(ffmpeg)]
 mod netfeed;
+#[cfg(ffmpeg)]
+mod rtmp;
 mod decode_card;
 pub mod frames;
 pub mod gpu;
@@ -171,11 +173,11 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
     Err(decoder_missing(&format!("{codec:?}"), FFMPEG_WHY.get().map(String::as_str)))
 }
 
-/// A picture file as RGBA, through FFmpeg when `ffmpeg` says it can be called.
+/// A picture file as RGBA, through FFmpeg when `ffmpeg` says it can be called. A photo past `netfeed::MAX_ALLOC` is read without it.
 fn read_picture(bytes: &[u8], ffmpeg: bool) -> Result<Frame, String> {
     #[cfg(ffmpeg)]
     if ffmpeg {
-        return ffmpeg::decode_picture(bytes);
+        return ffmpeg::decode_picture(bytes).or_else(|why| picture::decode(bytes).map_err(|_| why));
     }
     let _ = ffmpeg;
     picture::decode(bytes)
@@ -438,6 +440,19 @@ mod tests {
         bmp.extend_from_slice(&[0; 24]);
         bmp.extend_from_slice(&[0, 0, 255, 0]);
         assert_eq!(&read_picture(&bmp, false).unwrap().data[..], &[255, 0, 0, 255]);
+    }
+
+    #[cfg(ffmpeg)]
+    #[test]
+    fn a_photo_past_ffmpegs_limit_still_reads() {
+        // SAFETY: a plain setter, with what every network stream sets
+        unsafe { ffmpeg_sys_next::av_max_alloc(netfeed::MAX_ALLOC) };
+        let (w, h) = (4800u32, 4700u32);
+        let mut bmp = [&b"BM"[..], &(54 + w * h * 3).to_le_bytes(), &[0; 4], &54u32.to_le_bytes(), &40u32.to_le_bytes(), &w.to_le_bytes(), &h.to_le_bytes(), &[1, 0, 24, 0], &[0; 24]].concat();
+        bmp.resize(bmp.len() + (w * h * 3) as usize, 120);
+        assert!(ffmpeg::decode_picture(&bmp).is_err(), "small enough for FFmpeg, so this shows nothing");
+        let picture = read_picture(&bmp, true).unwrap();
+        assert_eq!((picture.width, picture.height, &picture.data[..4]), (w, h, &[120, 120, 120, 255][..]));
     }
 
     #[cfg(ffmpeg)]

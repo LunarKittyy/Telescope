@@ -14,7 +14,7 @@ Run everything from this folder. Frames and other generated files go in `work/` 
 
 ## How-to clips
 
-`howto.py` plays a short script on the real desktop app and films it. The buttons, the dialogs and the way they move are the app's own. The pointer finds every control by its name. After a layout change the same script makes a new clip.
+`howto.py` plays a short script on the real desktop app and films it. The buttons, the dialogs and the way they move are the app's own. The code for the phone app is the one a released Telescope shows. The pointer finds every control by its name. After a layout change the same script makes a new clip.
 
 ```
 python howto.py howtos/pair-a-phone.txt
@@ -23,7 +23,7 @@ python howto.py howtos/pair-a-phone.txt --stills 0,3.5,11    # only these second
 python howto.py howtos/pair-a-phone.txt --plan               # only play it, to see that every step works
 ```
 
-It writes the mp4, webp, avif and poster to `work/NAME/out`. The scripts are in `howtos/`, one step on each line:
+It writes the mp4, webp, avif and poster to `work/NAME/out`. Smaller files for the website go to `work/NAME/out/site`. Make the wide and the vertical clip and copy the files of both `site` folders to `site/media/howto`. The scripts are in `howtos/`, one step on each line:
 
 | Step | What it does |
 |---|---|

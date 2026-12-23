@@ -881,6 +881,13 @@ fn camera_saves_the_lens_and_applying_switches_it_before_sending_settings() {
     assert!(!sent.contains(&json!({"action": "auto"})));
     assert_eq!(r.cam.get_config()["lens"], "2");
     assert_eq!(r.cam.exp.index, 1);
+    // One saved with only the ISO by hand, on a phone that can't split the two
+    let halved = with(r.cam.get_config(), json!({"exp_manual": true, "exp_half": "iso"}));
+    r.clear();
+    preset(&mut r, halved);
+    assert!(r.sent().iter().all(|m| m.get("half").is_none()), "{:?}", r.sent());
+    assert_eq!(r.cam.props()["exposure-mode"], 1, "Manual shows as picked");
+    assert!(r.cam.iso.enabled && r.cam.shutter.enabled);
 }
 
 #[test]

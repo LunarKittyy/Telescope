@@ -174,6 +174,26 @@
   // Clips play while they're on screen
   const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.isIntersecting || e.target.pause()), { threshold: 0.25 });
   $$("video").forEach(v => { if (still) v.controls = true; seen.observe(v); });
+  // How-to clips load when they come into view. People who asked for less motion keep the poster
+  if (!still) $$(".howto").forEach(box => {
+    let video, held = false, shown = false;
+    const sync = () => { if (shown && !held) video.play().catch(() => {}); else video.pause(); };
+    const load = () => {
+      const img = $("img", box), tall = matchMedia("(max-width: 600px)").matches;
+      video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, poster: tall ? $("source", box).srcset : img.src, width: tall ? 720 : 1440, height: tall ? 1280 : 810 });
+      video.setAttribute("aria-label", img.alt);
+      const source = (src, type) => Object.assign(document.createElement("source"), { src, type });
+      video.append(source(box.dataset[tall ? "tallAv1" : "wideAv1"], 'video/mp4; codecs="av01.0.08M.08"'), source(box.dataset[tall ? "tall" : "wide"], "video/mp4"));
+      const button = Object.assign(document.createElement("button"), { type: "button" });
+      const label = () => { button.className = video.paused ? "paused" : ""; button.setAttribute("aria-label", video.paused ? "Play clip" : "Pause clip"); };
+      video.addEventListener("play", label);
+      video.addEventListener("pause", label);
+      button.onclick = video.onclick = () => { held = !video.paused; sync(); };
+      label();
+      box.replaceChildren(video, button);
+    };
+    new IntersectionObserver(([e]) => { shown = e.isIntersecting; if (shown && !video) load(); if (video) sync(); }, { threshold: 0.25 }).observe(box);
+  });
   const chap = $("video[data-steps]");
   if (chap) {
     const li = $$(".chapters li"), at = li.map(l => l.dataset.at.split(" ").map(Number));
