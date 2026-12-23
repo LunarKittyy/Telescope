@@ -2234,6 +2234,27 @@ impl FrameSlot for WakingSlot {
     fn epoch(&self) -> u64 {
         self.inner.epoch()
     }
+    fn published_picture(&self) -> Option<telescope_core::media::PipelineFrame> {
+        self.inner.published_picture()
+    }
+    fn set_resting(&self, resting: bool) {
+        self.inner.set_resting(resting);
+    }
+    fn resting(&self) -> bool {
+        self.inner.resting()
+    }
+    fn withhold(&self, on: bool) {
+        self.inner.withhold(on);
+    }
+    fn began_hiding(&self) {
+        self.inner.began_hiding();
+    }
+    fn hidings(&self) -> u64 {
+        self.inner.hidings()
+    }
+    fn wait_newer_or_hiding(&self, seen: u64, hidings: u64, timeout: Duration) -> bool {
+        self.inner.wait_newer_or_hiding(seen, hidings, timeout)
+    }
     fn hide_from(&self, epoch: u64) {
         self.inner.hide_from(epoch);
     }
@@ -2395,6 +2416,19 @@ mod live_tests {
 mod wake_tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+
+    #[test]
+    fn every_call_on_a_slot_reaches_the_one_inside_the_waking_one() {
+        let calls = |source: &str, from: &str| -> std::collections::BTreeSet<String> {
+            let body = source.split_once(from).expect(from).1.split_once("\n}\n").unwrap().0;
+            body.lines().filter_map(|l| l.strip_prefix("    fn ")?.split_once('(')).map(|(name, _)| name.to_string()).collect()
+        };
+        let trait_source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../core/src/media.rs")).unwrap();
+        let there = calls(&trait_source, "pub trait FrameSlot: Send + Sync {");
+        assert!(there.contains("withhold") && there.contains("publish"), "{there:?}");
+        let passed_on = calls(include_str!("streams.rs"), "\nimpl FrameSlot for WakingSlot {");
+        assert_eq!(there.difference(&passed_on).collect::<Vec<_>>(), Vec::<&String>::new(), "these have a default that does nothing, and the app's streams would get it");
+    }
 
     fn waking() -> WakingSlot {
         WakingSlot { inner: local_slot(), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)) }
