@@ -1,18 +1,17 @@
-//! The start-up splash's window on Windows: a borderless 420x180 box in
+//! The start-up splash's window on Windows: a borderless 420x180 box (at 100% scaling) in
 //! the middle of the screen with the app icon, "Telescope" and a status line, drawn with GDI on a thread of its own so it stays alive
 //! while the main thread loads.
 
 #![allow(non_snake_case, clippy::upper_case_acronyms)]
 
 use crate::boundary::caught;
-use crate::splash::SplashWindow;
+use crate::splash::{place, scaled, SplashWindow, SIZE};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const WIDTH: i32 = 420;
-const HEIGHT: i32 = 180;
+// Lengths at 100% scaling
 const MARGIN: i32 = 28;
 const ICON: i32 = 44;
 /// The status text grows upwards from this line (telescope.spec's text_pos).
@@ -127,6 +126,9 @@ unsafe extern "system" {
     fn BeginPaint(hwnd: isize, paint: *mut PaintStruct) -> isize;
     fn EndPaint(hwnd: isize, paint: *const PaintStruct) -> i32;
     fn GetSystemMetrics(index: i32) -> i32;
+    fn SetThreadDpiAwarenessContext(context: isize) -> isize;
+    fn GetDpiForWindow(hwnd: isize) -> u32;
+    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn LoadCursorW(instance: isize, name: *const u16) -> isize;
     fn FillRect(hdc: isize, rect: *const Rect, brush: isize) -> i32;
     fn FrameRect(hdc: isize, rect: *const Rect, brush: isize) -> i32;
@@ -160,6 +162,10 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const WS_POPUP: u32 = 0x8000_0000;
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const SW_SHOWNOACTIVATE: i32 = 4;
+const SWP_NOZORDER: u32 = 0x0004;
+const SWP_NOACTIVATE: u32 = 0x0010;
+/// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+const PER_MONITOR_AWARE_V2: isize = -4;
 const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
 const TRANSPARENT: i32 = 1;
@@ -180,6 +186,8 @@ const IDC_ARROW: usize = 32512;
 struct State {
     text: String,
     icon: Vec<u8>,
+    /// The scaling of the screen it's on: 96 is 100%.
+    dpi: i32,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -189,9 +197,9 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 /// The app icon blended onto the background, in the order GDI wants (blue, green, red, unused).
-fn icon_pixels() -> Vec<u8> {
+fn icon_pixels(size: i32) -> Vec<u8> {
     let bg = [0x0f_u32, 0x12, 0x16];
-    crate::autostart::app_icon_rgba(ICON as u32).chunks(4).flat_map(|p| {
+    crate::autostart::app_icon_rgba(size as u32).chunks(4).flat_map(|p| {
         let a = p[3] as u32;
         let mix = |channel: usize| ((p[channel] as u32 * a + bg[channel] * (255 - a) + 127) / 255) as u8;
         [mix(2), mix(1), mix(0), 0]
@@ -225,15 +233,15 @@ impl Painting {
         unsafe { FrameRect(self.hdc, rect, brush.0) };
     }
 
-    /// The icon's ICON x ICON pixels of BGRA, top row first.
-    fn icon(&self, x: i32, y: i32, pixels: &[u8]) {
-        if pixels.len() < (ICON * ICON * 4) as usize {
+    /// The icon's size x size pixels of BGRA, top row first.
+    fn icon(&self, x: i32, y: i32, size: i32, pixels: &[u8]) {
+        if pixels.len() < (size * size * 4) as usize {
             return;
         }
-        let info = BitmapInfoHeader { size: std::mem::size_of::<BitmapInfoHeader>() as u32, width: ICON, height: -ICON, planes: 1, bit_count: 32, compression: 0,
+        let info = BitmapInfoHeader { size: std::mem::size_of::<BitmapInfoHeader>() as u32, width: size, height: -size, planes: 1, bit_count: 32, compression: 0,
                                       size_image: 0, x_pixels_per_metre: 0, y_pixels_per_metre: 0, colours_used: 0, colours_important: 0 };
         // SAFETY: an uncompressed 32-bit picture of that size needs no palette, and pixels holds all of it
-        unsafe { SetDIBitsToDevice(self.hdc, x, y, ICON as u32, ICON as u32, 0, 0, 0, ICON as u32, pixels.as_ptr() as *const c_void, &info, DIB_RGB_COLORS) };
+        unsafe { SetDIBitsToDevice(self.hdc, x, y, size as u32, size as u32, 0, 0, 0, size as u32, pixels.as_ptr() as *const c_void, &info, DIB_RGB_COLORS) };
     }
 
     /// Draws `text` in the font, or with DT_CALCRECT in `format` only sets `rect`'s bottom to where it would end.
@@ -288,23 +296,26 @@ impl Drop for Object {
 
 fn paint(hwnd: isize) {
     let Some(painting) = Painting::begin(hwnd) else { return };
-    let all = Rect { left: 0, top: 0, right: WIDTH, bottom: HEIGHT };
+    let guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let dpi = guard.as_ref().map_or(96, |state| state.dpi);
+    let px = |length: i32| scaled(length, dpi);
+    let (margin, icon, right) = (px(MARGIN), px(ICON), px(SIZE.0 - MARGIN));
+    let all = Rect { left: 0, top: 0, right: px(SIZE.0), bottom: px(SIZE.1) };
     painting.fill(&all, &Object::brush(BG));
     painting.frame(&all, &Object::brush(BORDER));
     // SAFETY: a live device context
     unsafe { SetBkMode(painting.hdc, TRANSPARENT) };
-    let guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(state) = guard.as_ref() {
-        painting.icon(MARGIN, MARGIN, &state.icon);
+        painting.icon(margin, margin, icon, &state.icon);
         let face = wide("Segoe UI");
-        let mut title = Rect { left: MARGIN + ICON + 14, top: MARGIN, right: WIDTH - MARGIN, bottom: MARGIN + ICON };
-        painting.text(&face, 22, FW_SEMIBOLD, TEXT, "Telescope", &mut title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        let mut title = Rect { left: margin + icon + px(14), top: margin, right, bottom: margin + icon };
+        painting.text(&face, px(22), FW_SEMIBOLD, TEXT, "Telescope", &mut title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         // The status lines sit above TEXT_BOTTOM: measure them, then draw the box that ends there
-        let mut status = Rect { left: MARGIN, top: 0, right: WIDTH - MARGIN, bottom: 0 };
-        painting.text(&face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut status, DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
+        let mut status = Rect { left: margin, top: 0, right, bottom: 0 };
+        painting.text(&face, px(13), FW_NORMAL, TEXT_DIM, &state.text, &mut status, DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
         let height = status.bottom - status.top;
-        let mut place = Rect { left: MARGIN, top: TEXT_BOTTOM - height, right: WIDTH - MARGIN, bottom: TEXT_BOTTOM };
-        painting.text(&face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut place, DT_LEFT | DT_NOPREFIX);
+        let mut place = Rect { left: margin, top: px(TEXT_BOTTOM) - height, right, bottom: px(TEXT_BOTTOM) };
+        painting.text(&face, px(13), FW_NORMAL, TEXT_DIM, &state.text, &mut place, DT_LEFT | DT_NOPREFIX);
     }
 }
 
@@ -340,21 +351,32 @@ pub struct Splash {
 impl Splash {
     /// Puts the splash up, on a thread of its own, once it exists; None when Windows wouldn't make the window.
     pub fn open() -> Option<Arc<Splash>> {
-        *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State { text: "Starting Telescope…".into(), icon: icon_pixels() });
+        *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State { text: "Starting Telescope…".into(), icon: icon_pixels(ICON), dpi: 96 });
         let (tx, rx) = std::sync::mpsc::sync_channel::<isize>(0);
         let window = Arc::new(AtomicIsize::new(0));
         let theirs = window.clone();
         std::thread::Builder::new().name("splash".into()).spawn(move || {
             // SAFETY: plain Win32 calls with NUL-terminated strings that outlive them; the window belongs to this thread, which runs its messages
             unsafe {
+                // The program only tells Windows it handles scaling itself once the window's toolkit starts, which is after this
+                SetThreadDpiAwarenessContext(PER_MONITOR_AWARE_V2);
                 let instance = GetModuleHandleW(std::ptr::null());
                 let class = wide("TelescopeSplash");
                 let spec = WndClassExW { size: std::mem::size_of::<WndClassExW>() as u32, style: 0, wnd_proc: Some(window_proc), cls_extra: 0, wnd_extra: 0, instance, icon: 0,
                                          cursor: LoadCursorW(0, IDC_ARROW as *const u16), background: 0, menu_name: std::ptr::null(), class_name: class.as_ptr(), icon_small: 0 };
                 RegisterClassExW(&spec);
-                let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - WIDTH) / 2, (GetSystemMetrics(SM_CYSCREEN) - HEIGHT) / 2);
+                let screen = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+                let (x, y, w, h) = place(screen, 96);
                 let title = wide("Telescope");
-                let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), title.as_ptr(), WS_POPUP, x, y, WIDTH, HEIGHT, 0, 0, instance, std::ptr::null_mut());
+                let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), title.as_ptr(), WS_POPUP, x, y, w, h, 0, 0, instance, std::ptr::null_mut());
+                let dpi = i32::try_from(GetDpiForWindow(hwnd)).unwrap_or(0);
+                if dpi > 96 {
+                    if let Some(state) = STATE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                        (state.icon, state.dpi) = (icon_pixels(scaled(ICON, dpi)), dpi);
+                    }
+                    let (x, y, w, h) = place(screen, dpi);
+                    SetWindowPos(hwnd, 0, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
                 theirs.store(hwnd, Ordering::SeqCst);
                 if tx.send(hwnd).is_err() {
                     // Nobody waits any more, so nobody would ever close it
