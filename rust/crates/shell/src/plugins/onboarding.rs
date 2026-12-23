@@ -628,6 +628,14 @@ mod tests {
         assert!(env.host.events.iter().any(|e| matches!(e, Event::Posted { owner, data, .. } if owner == "connection" && data["cable"] == true)));
     }
 
+    fn posted(token: &str, data: Value) -> Event {
+        Event::Posted { owner: NAME.into(), token: token.into(), data }
+    }
+
+    fn starts(env: &Env) -> usize {
+        env.host.calls.iter().filter(|c| c.starts_with("start_stream")).count()
+    }
+
     #[test]
     fn the_first_phone_starts_the_stream_and_a_saved_one_never_does() {
         let mut env = Env::new();
