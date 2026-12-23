@@ -1022,6 +1022,10 @@ msgstr "Вибрати APK"
 msgid "Choose a picture"
 msgstr "Виберіть картинку"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Виберіть екран очікування"
 
@@ -2145,6 +2149,9 @@ msgstr "Фільтри"
 
 msgid "Find"
 msgstr "Знайти"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Пошук актуальної версії adb…"
@@ -3535,6 +3542,10 @@ msgstr "Вимірювати експозицію телефону за ваши
 msgid "Method"
 msgstr "Метод"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Мікрофон"
 
@@ -4768,6 +4779,9 @@ msgstr "Підтягнути межу вирізання ближче до се�
 
 msgid "Push"
 msgstr "Витискання"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Поставити колір або картинку на місце фону."
@@ -6600,9 +6614,6 @@ msgstr "Перемкнути на «Легкий»"
 
 msgid "Switch to USB"
 msgstr "Перемкнути на USB"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Перемикати під час утримання (натисніть, щоб говорити, коли звук вимкнено)"
 
 msgid "Switch while held, back on release"
 msgstr "Перемикати під час утримування, повертати після відпускання"
@@ -12108,6 +12119,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Перемкніться на передню камеру, щоб екран телефону був спрямований на вас."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Перемикати під час утримання (натисніть, щоб говорити, коли звук вимкнено)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Для її ввімкнення знадобиться ваш пароль."

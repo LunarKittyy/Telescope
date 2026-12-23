@@ -1289,10 +1289,14 @@ impl Plugin for MicrophonePlugin {
     fn actions(&mut self) -> Vec<ActionSpec> {
         let group = tr("Microphone");
         let verbs = [("toggle", tr("Mute or unmute")), ("on", tr("Mute")), ("off", tr("Unmute")),
-                     ("hold", tr("Switch while held (push to talk while muted)"))];
+                     ("hold", tr("Push to talk or push to mute"))];
+        let mut mute = toggle_params(Some(verbs));
+        // In the list of shortcuts, where "mute or unmute" alone doesn't say what
+        mute[0]["describe"] = json!(tr("Mic: {name}"));
+        mute[0]["lower"] = json!(true);
         let span = (self.max_gain_db - GAIN_MIN_DB) as f64;
         let mut actions = vec![
-            ActionSpec { id: "microphone.mute".into(), label: tr("Mute"), group: group.clone(), params: toggle_params(Some(verbs)),
+            ActionSpec { id: "microphone.mute".into(), label: tr("Mute"), group: group.clone(), params: mute,
                          repeats: false, on_release: true, current: None, keywords: tr_ctx("search", "push to talk silence") },
             ActionSpec { id: "microphone.on".into(), label: tr("Phone mic"), group: group.clone(), params: toggle_params(None),
                          repeats: false, on_release: true, current: None, keywords: String::new() },

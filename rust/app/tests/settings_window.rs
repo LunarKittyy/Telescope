@@ -191,3 +191,52 @@ fn the_main_window_cuts_a_capped_field() {
     let said = r.w.ui.invoke_global("TextCap", "fit", &[SValue::String("ab".into()), SValue::String("a123b".into()), SValue::Number(3.0)]).unwrap();
     assert_eq!(said, SValue::String("a1b".into()));
 }
+
+#[test]
+fn a_shortcut_is_added_with_the_keyboard_alone() {
+    use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
+    let r = Rig::with("settings-add-shortcut", |_, _| vec![Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))) as Box<dyn Plugin>]);
+    let saved = || r.w.state.borrow().plugin_config("shortcuts").unwrap()["bindings"].clone();
+    let done = |win: &Settings| { r.skip(600); telescope_shell::offscreen::draw(win.ui.window(), 1000.0, 700.0, 1.0); };
+    settings::forget();
+    settings::open(&r.w, "shortcuts");
+    let win = settings::current().expect("the settings window");
+    win.call("shortcuts", "shortcuts", "add");
+    done(&win);
+    press(&win, Key::Return);
+    typed(&win, "stream");
+    done(&win);
+    press(&win, Key::Return);
+    done(&win);
+    // The focus went on to the key box
+    press(&win, "k");
+    done(&win);
+    // Clear, the switch, Copy command, Cancel, Save
+    (0..5).for_each(|_| press(&win, Key::Tab));
+    press(&win, Key::Return);
+    done(&win);
+    assert_eq!((saved()[0]["action"].clone(), saved()[0]["keys"].clone()), (json!("streaming.start_stop"), json!("K")));
+    // Changing it starts at the key, and an arrow in the control's box brings the list back
+    win.call_with("shortcuts", "shortcuts", "edit", &[SValue::Number(0.0)]);
+    done(&win);
+    press(&win, "j");
+    press(&win, Key::Backtab);
+    for key in [Key::Backtab, Key::DownArrow, Key::DownArrow, Key::DownArrow, Key::Return] {
+        press(&win, key);
+        done(&win);
+    }
+    let control = |name: &str| i_slint_backend_testing::ElementHandle::find_by_element_type_name(&win.ui, "TextField").find(|e| e.accessible_value().is_some_and(|v| v == name));
+    let (at, size) = control("Phone camera").map(|e| (e.absolute_position(), e.size())).expect("the second in the list");
+    // A click into the box and typing looks for another one, in place of adding to the name
+    let (position, button) = (slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0), slint::platform::PointerEventButton::Left);
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        win.ui.window().dispatch_event(event);
+    }
+    done(&win);
+    typed(&win, "hide");
+    done(&win);
+    press(&win, Key::Return);
+    done(&win);
+    assert!(control("Show or hide Telescope").is_some());
+    settings::forget();
+}
