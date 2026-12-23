@@ -381,10 +381,11 @@ mod tests {
                     let mut buf = [0u8; 2048];
                     while let Ok((n, from)) = recv_within(&sock, &mut buf, Duration::from_secs(3)) {
                         let Some(said) = back.open(&buf[..n]) else { continue };
-                        if said[0] == NACK {
+                        let asked = said[0] == NACK;
+                        t.lock().unwrap().push(said); // before the answer: the test looks as soon as that comes
+                        if asked {
                             let _ = sock.send_to(&out.seal(&sent(&[4])[0]), from);
                         }
-                        t.lock().unwrap().push(said);
                     }
                 });
             }

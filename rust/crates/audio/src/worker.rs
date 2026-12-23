@@ -576,10 +576,13 @@ pub(crate) mod tests {
 
     pub fn until(cond: impl Fn() -> bool, secs: f64) -> bool {
         let end = Instant::now() + Duration::from_secs_f64(secs);
-        while !cond() && Instant::now() < end {
+        while !cond() {
+            if Instant::now() >= end {
+                return false;
+            }
             std::thread::sleep(Duration::from_millis(10));
         }
-        cond()
+        true // not asked again: some of these take sound out of the buffer
     }
 
     fn contains(data: &[i16], v: i16, run: usize) -> bool {
