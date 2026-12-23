@@ -1259,6 +1259,13 @@ pub struct ComponentDefinition {
 }
 
 impl ComponentDefinition {
+    /// Telescope patch: the compiled document itself, for a test that puts something else in a slot.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn compilation_unit(&self, _: i_slint_core::InternalToken) -> &i_slint_compiler::llr::CompilationUnit {
+        &self.inner.compilation_unit
+    }
+
     /// Telescope patch: the compiled document as bytes for [`Self::load`]. None once an instance was made from a compiled one; one that was read back keeps its bytes.
     /// `library` is the folder of the library its files import, which may be another one when it's read back.
     #[doc(hidden)]

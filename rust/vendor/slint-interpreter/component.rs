@@ -184,6 +184,18 @@ impl Unit {
         }
     }
 
+    /// The expression `e` stands in for, when a reader took it straight from its slot and runs it. That works, but tests hear about it.
+    pub fn misread(&self, e: &Expression) -> Option<Rc<Expression>> {
+        static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let place = self.place(e)?;
+        let told = TOLD.swap(true, std::sync::atomic::Ordering::Relaxed);
+        if !told {
+            log::warn!("A packed expression was read straight from its slot (PATCH.txt, eleventh change)");
+        }
+        debug_assert!(told, "a slot is read through Unit::read or Unit::code");
+        Some(self.unpack(place))
+    }
+
     /// The expression in `slot` for a closure; a slot is read through here and `shared_slot` only, or through `read` only.
     pub fn code(self: &Rc<Self>, slot: &i_slint_compiler::llr::MutExpression) -> Code {
         let place = self.place(&slot.borrow());
@@ -198,12 +210,12 @@ impl Unit {
     /// The shared copy of the expression in `slot`, which must be a slot of this unit read only through here. The first
     /// call moves the expression out instead of copying it, so the unit holds it once.
     pub fn shared_slot(&self, slot: &i_slint_compiler::llr::MutExpression) -> Rc<Expression> {
-        if self.unshared.get() {
-            return Rc::new(slot.borrow().clone());
-        }
         let place = self.place(&slot.borrow());
         if let Some(place) = place {
             return self.unpack(place);
+        }
+        if self.unshared.get() {
+            return Rc::new(slot.borrow().clone());
         }
         let key = slot as *const i_slint_compiler::llr::MutExpression as usize;
         let mut moved = self.moved.borrow_mut();
@@ -220,11 +232,11 @@ impl Unit {
 
     /// The shared copy of `e`, which must be an expression of this unit.
     pub fn shared(&self, e: &Expression) -> Rc<Expression> {
-        if self.unshared.get() {
-            return Rc::new(e.clone());
-        }
         if let Some(place) = self.place(e) {
             return self.unpack(place);
+        }
+        if self.unshared.get() {
+            return Rc::new(e.clone());
         }
         self.shared
             .borrow_mut()

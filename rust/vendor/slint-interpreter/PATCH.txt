@@ -148,4 +148,6 @@ What it does now: saved::load reads every expression once, for the texts and typ
 it again when it runs and keeps it from the second time on. let_go_of_idle_code() drops the ones that didn't run since the last call; the window calls it every ten seconds. Closures hold a Code (the place) instead
 of the expression, and what runs an expression straight from its slot goes through Unit::read. A document that was only compiled works as before, which is also what Slint's own tests run on.
 
-On a Slint update: a new reader of a MutExpression has to go through Unit::code or Unit::read. One that borrows the slot itself finds the place instead, and evaluating that panics on the argument's index.
+On a Slint update: a new reader of a MutExpression has to go through Unit::code or Unit::read. One that borrows the slot itself finds the place instead. eval_expression still runs what is there (Unit::misread), logs that
+once and fails a debug assertion, which the tests hit. Code that looks at an expression without running it isn't helped.
+Every borrow of a MutExpression in this crate was gone through on 23 Dec 2026: none reads an expression without looking for its place first. They are in Unit itself, plus saved.rs and make_static, which only get documents that were just compiled.

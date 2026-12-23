@@ -776,7 +776,10 @@ pub fn eval_expression(ctx: &mut EvalContext, expression: &Expression) -> Value 
             )
         }),
         Expression::PropertyReference(mr) => load_property(ctx, mr),
-        Expression::FunctionParameterReference { index } => ctx.function_arguments[*index].clone(),
+        Expression::FunctionParameterReference { index } => match ctx.compilation_unit.misread(expression) {
+            Some(e) => eval_expression(ctx, &e),
+            None => ctx.function_arguments[*index].clone(),
+        },
         Expression::StoreLocalVariable { name, value } => {
             let v = eval_expression(ctx, value);
             ctx.locals.insert(name.clone(), v);

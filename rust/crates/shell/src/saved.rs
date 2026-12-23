@@ -347,6 +347,26 @@ export component Probe inherits Window {
     }
 
     #[test]
+    fn a_slot_read_the_wrong_way_still_runs_and_tests_hear_of_it() {
+        let folder = scratch_dir("saved-misread");
+        probe(&folder);
+        let def = probe(&folder).0;
+        for function in def.compilation_unit(i_slint_core::InternalToken).sub_components.iter().flat_map(|sub| sub.functions.iter()).filter(|f| f.name == "pick") {
+            // What a reader finds that borrows the slot and never asks the unit
+            let found = function.code.borrow().clone();
+            *function.code.borrow_mut() = i_slint_compiler::llr::Expression::CodeBlock(vec![found]);
+        }
+        let ui = def.create().unwrap();
+        let heard = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let into = heard.clone();
+        ui.set_callback("picked", move |args| { into.borrow_mut().push(args.to_vec()); Value::Void }).unwrap();
+        let first = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ui.invoke("pick", &[]).unwrap()));
+        assert_eq!(first.is_err(), cfg!(debug_assertions));
+        ui.invoke("pick", &[]).unwrap();
+        assert_eq!(heard.borrow().last().unwrap()[..], [Value::String("one".into()), Value::Number(0.5)]);
+    }
+
+    #[test]
     fn a_window_that_is_gone_leaves_nothing_behind() {
         let folder = scratch_dir("saved-gone");
         probe(&folder);
