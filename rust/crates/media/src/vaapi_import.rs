@@ -781,6 +781,22 @@ mod tests {
         }
     }
 
+    /// Old Intel drivers can't copy a picture to memory and only map it.
+    #[test]
+    fn a_picture_left_on_the_card_comes_down_by_mapping_where_the_driver_cant_copy() {
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let Some(packets) = testenc::h264_hd(1, 256, 144) else { return eprintln!("no H.264 encoder; skipped") };
+        let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+        let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
+        let mut download = Codec::h264(None).unwrap();
+        download.mapping = true;
+        // SAFETY: the surface's lock keeps the picture alive and unchanged
+        let mapped = unsafe { download.download_surface(surface.frame.lock().unwrap().0) }.expect("a mapped picture");
+        assert!(download.mapping, "the plain copy was used");
+        assert_eq!(mapped.data, frame.materialise().data);
+    }
+
     #[test]
     fn forced_import_failures_still_transfer_this_and_following_vaapi_frames() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
