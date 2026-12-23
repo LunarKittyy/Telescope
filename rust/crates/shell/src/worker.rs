@@ -1941,7 +1941,9 @@ impl Shared {
             // so a frame that's a little late isn't held back behind a resend.
             // Frames are picked up while the pacing runs, so a burst isn't thinned down to its last frame
             // The gap while the steps are paused isn't a stall of the stream
-            if self.paused() {
+            let paused = self.paused();
+            self.slot.set_resting(paused);
+            if paused {
                 watch.rest();
             }
             // Nobody reads the camera: its pictures stay where they are but for one now and then, which keeps it looking alive. Hiding something always goes out
@@ -2136,6 +2138,7 @@ impl Shared {
         let parked = self.parked.load(Ordering::SeqCst);
         *self.sent_through.lock().unwrap() = Some(if parked { CAUGHT_UP } else { published_then });
         self.set_camera_fit(None);
+        self.slot.set_resting(false);
         drop(reader);
         drop(cam);
         self.vcam_free.set();

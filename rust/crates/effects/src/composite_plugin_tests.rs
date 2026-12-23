@@ -15,11 +15,16 @@ struct Store {
     frames: Mutex<Vec<StreamFrame>>,
     /// replace_frame finds the stream has sent a newer frame.
     newer: AtomicBool,
+    /// Nobody needs the main stream's picture, so its steps rest.
+    resting: AtomicBool,
     /// (source id, frame, number) handed to replace_frame.
     replaced: Mutex<Vec<(String, Frame, u64)>>,
 }
 
 impl FrameStore for Store {
+    fn resting(&self, _source_id: &str) -> bool {
+        self.resting.load(Ordering::SeqCst)
+    }
     fn stream_frames(&self) -> Vec<StreamFrame> {
         self.frames.lock().unwrap().clone()
     }
@@ -468,16 +473,25 @@ fn bench_clock_wakes_while_frames_arrive() {
 }
 
 #[test]
-fn the_one_picture_needs_frames_only_while_it_is_on() {
-    let mut rig = rig();
-    assert!(rig.host.frames_wanted.is_empty());
-    rig.two_streams(0.0);
-    assert!(rig.host.frames_wanted.contains(NAME), "it draws from other streams' frames");
-    rig.switch(false);
-    assert!(rig.host.frames_wanted.is_empty());
-    rig.switch(true);
-    rig.plugin.shutdown(&mut rig.host);
-    assert!(rig.host.frames_wanted.is_empty());
+fn nothing_is_drawn_while_nobody_needs_the_picture() {
+    let mut r = rig();
+    // the real clock would draw first on a slow machine; this test moves the time itself
+    r.plugin.shutdown(&mut r.host);
+    r.two_streams(0.0);
+    assert!(r.host.frames_wanted.is_empty(), "being on alone doesn't keep the main camera's steps going");
+    let main = solid([255, 0, 0], (90, 160));
+    let t0 = monotonic_ns();
+    let sent = numbered(r.process(&main, "a"), 1, t0);
+    r.store.set(0, stream("a", "Phone A", sent));
+    r.set_main(&main, t0);
+    r.store.resting.store(true, Ordering::SeqCst);
+    let back = t0 + 20 * SECOND;
+    assert!(!r.draw_stalled(t0 + SECOND / 5) && !r.draw_stalled(back));
+    // somebody looks again: the stream's own next frame gets its time to come, as what is kept of it is old by now
+    r.store.resting.store(false, Ordering::SeqCst);
+    r.store.set(1, stream("b", "Phone B", numbered(solid([0, 255, 255], (90, 160)), 3, back)));
+    assert!(!r.draw_stalled(back + SECOND * 3 / 100));
+    assert!(r.draw_stalled(back + SECOND / 5), "one that stalls is drawn for again");
 }
 
 #[test]

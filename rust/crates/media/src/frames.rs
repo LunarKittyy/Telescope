@@ -3,7 +3,7 @@
 //! A stream swaps in its newest frame whole and never changes it after, so handing one out shares it: no copy.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 use telescope_core::clock::{ClockSync, PhoneClock};
@@ -28,6 +28,7 @@ pub struct Slot {
     clock: Mutex<Option<Arc<PhoneClock>>>,
     /// Until when (monotonic ns) something wants this stream's pictures in memory, renewed by every read of one (want_ram).
     ram_until: AtomicU64,
+    resting: AtomicBool,
 }
 
 /// How long a stream goes on landing its pictures before they go out once nothing has read one from memory.
@@ -172,6 +173,14 @@ impl FrameSlot for Slot {
         self.ram_until.store(monotonic_ns() + RAM_LEASE_NS, Ordering::Relaxed);
     }
 
+    fn set_resting(&self, resting: bool) {
+        self.resting.store(resting, Ordering::Relaxed);
+    }
+
+    fn resting(&self) -> bool {
+        self.resting.load(Ordering::Relaxed)
+    }
+
     fn set_phone_clock(&self, clock: Option<Arc<PhoneClock>>) {
         *self.clock.lock().unwrap() = clock;
     }
@@ -252,6 +261,10 @@ impl FrameStore for Frames {
         self.streams().iter().filter_map(|(id, _, slot)| Some((id.clone(), slot.published_picture()?))).collect()
     }
 
+    fn resting(&self, source_id: &str) -> bool {
+        self.streams().iter().any(|e| e.0 == source_id && e.2.resting())
+    }
+
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
         let sid = source_id.unwrap_or("");
         self.streams().iter().find(|e| e.0 == sid).and_then(stream_frame)
@@ -316,7 +329,6 @@ impl StreamFrames for Frames {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicBool;
     use telescope_core::frame::PixelFormat;
 
     fn frame(value: u8) -> Frame {

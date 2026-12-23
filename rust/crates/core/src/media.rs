@@ -637,6 +637,11 @@ pub trait FrameSlot: Send + Sync {
     fn published_picture(&self) -> Option<PipelineFrame> {
         self.published().map(PipelineFrame::from)
     }
+    /// The stream's frame steps pause because nobody needs its picture, or go on (FrameStore::resting).
+    fn set_resting(&self, _resting: bool) {}
+    fn resting(&self) -> bool {
+        false
+    }
     /// Waits until latest's count passes seen, or timeout; true if it did.
     fn wait_newer(&self, seen: u64, timeout: Duration) -> bool;
     /// The stream's phone clock, which is what its frames' capture times were read against (None for a stream with no phone clock), so

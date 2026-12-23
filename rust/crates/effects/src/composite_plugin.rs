@@ -246,6 +246,11 @@ impl Shared {
             return false;
         }
         let store = self.store();
+        // nobody sees the picture now; a stall only counts from when somebody does
+        if store.resting(&target) {
+            self.fed_at.store(now, Ordering::Relaxed);
+            return false;
+        }
         // its camera is off, or it hasn't sent a frame yet
         let Some(current) = self.newest(Some(&target)) else { return false };
         // a later step changed what it sent (the wait screen covers it): drawing would undo that
@@ -850,8 +855,6 @@ impl CompositePlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.tell_cut_outs(host, false);
         self.watch_cut_outs(host);
-        // While it's on it draws from other streams' frames, which only keep coming when the steps run
-        host.want_frames(NAME, self.on);
         let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).count();
         // the stream it draws on sends the picture of several, not one camera's view
         host.preview_composited(NAME, self.target.as_deref().filter(|_| self.on && live >= 2));
@@ -981,7 +984,6 @@ impl Plugin for CompositePlugin {
         }
         host.cancel_schedule(Self::CUT_OUT_TIMER);
         host.cancel_schedule(Self::CUT_OUT_NOTE_TIMER);
-        host.want_frames(NAME, false);
         host.want_people(NAME, false);
         self.shared.hub().shut = true;
         self.shared.wake.notify_all();

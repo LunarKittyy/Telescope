@@ -192,6 +192,10 @@ pub trait FrameStore: Send + Sync {
     fn stream_pictures(&self) -> Vec<(String, crate::media::PipelineFrame)> {
         self.stream_frames().into_iter().map(|f| (f.source_id, f.frame.into())).collect()
     }
+    /// Whether source_id's stream has no new pictures because nobody needs them, not because it stalls.
+    fn resting(&self, _source_id: &str) -> bool {
+        false
+    }
     /// Sends frame out on source_id's virtual camera in place of the stream's newest one, numbered number; false once it's newer.
     fn replace_frame(&self, source_id: Option<&str>, frame: Frame, number: u64) -> bool;
     /// The frame of source_id's stream (None: the one with no phone picked) from its recent history whose Frame::capture_ns is nearest
