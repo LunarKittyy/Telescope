@@ -657,9 +657,9 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// One frame in how many the card paints while the stream is too much for the computer: about ten a second, at least every second one left out.
+/// One frame in how many the card paints while the stream is too much for the computer: never less than ten a second.
 pub fn sparse(fps: u32) -> u32 {
-    (fps / 10).max(2)
+    (fps / 10).max(1)
 }
 
 /// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
@@ -724,7 +724,7 @@ mod tests {
 
     #[test]
     fn a_computer_that_is_behind_paints_ten_a_second_and_catches_up_at_once_after() {
-        assert_eq!([15, 24, 30, 48, 60].map(sparse), [2, 2, 3, 4, 6]);
+        assert_eq!([15, 24, 30, 48, 60].map(sparse), [1, 2, 3, 4, 6]);
         let mut c = Cadence::default();
         assert_eq!(painted(&mut c, 1..20, sparse(60)), [1, 7, 13, 19]);
         assert_eq!(painted(&mut c, 20..25, 2), [21, 23], "not after the rest of the long gap");

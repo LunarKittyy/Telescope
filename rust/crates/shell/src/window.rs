@@ -1363,11 +1363,7 @@ impl Window {
         // Half the frames on the card unless Smooth is on, about ten a second while the stream is too much for the computer; what it skips only changes
         // what's painted here, and a resized stage paints at once
         let sparse = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
-        let every = match (popout_seen, sparse, on("smooth-on")) {
-            (true, ..) | (_, 0, true) => 1,
-            (_, 0, false) => 2,
-            (_, every, _) => every,
-        };
+        let every = if popout_seen { 1 } else { sparse.max(if on("smooth-on") { 1 } else { 2 }) };
         let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
