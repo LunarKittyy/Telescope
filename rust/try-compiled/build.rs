@@ -67,14 +67,14 @@ fn glue(text: &str, component: &str) -> String {
         let Some(body) = block(head) else { return String::new() };
         setter.captures_iter(body).map(|c| format!("\"{}\" => {on}.set_{}(FromJson::from_json(value)),\n", c[1].trim_start_matches("r#").replace('_', "-"), &c[1])).collect()
     };
-    let own = arms(&format!(r"impl\s+{component}\s*\{{"), "ui");
-    let global = Regex::new(r"impl\s*<\s*'a\s*>\s*(?:slint\s*::\s*)?(\w+)\s*<\s*'a\s*>\s*\{").unwrap();
+    let own = arms(&format!(r"impl\s+(?:r#)?{component}\s*\{{"), "ui");
+    let global = Regex::new(r"impl\s*<\s*'a\s*>\s*(?:r#)?(\w+)\s*<\s*'a\s*>\s*\{").unwrap();
     let mut globals = String::new();
     for g in global.captures_iter(text).map(|c| (c[0].to_string(), c[1].to_string())).collect::<Vec<_>>() {
         write!(globals, "\"{}\" => {{ let g = slint::ComponentHandle::global::<{0}>(ui); match name {{ {} _ => return false }} }}\n", g.1, arms(&regex::escape(&g.0), "g")).unwrap();
     }
     write!(out, "pub fn set(ui: &{component}, global: &str, name: &str, value: &serde_json::Value) -> bool {{ match global {{ \"\" => match name {{ {own} _ => return false }}, {globals} _ => return false }}; true }}\n").unwrap();
-    let shape = Regex::new(r"PartialEq\s*,\s*Debug\s*,\s*Clone\s*\)\s*\]\s*pub struct (\w+)\s*\{([^{}]*)\}").unwrap();
+    let shape = Regex::new(r"PartialEq\s*,\s*Debug\s*,\s*Clone\s*\)\s*\]\s*pub struct (?:r#)?(\w+)\s*\{([^{}]*)\}").unwrap();
     let field = Regex::new(r"pub ((?:r#)?\w+)\s*:").unwrap();
     let mut seen = Vec::new();
     for s in shape.captures_iter(text) {
