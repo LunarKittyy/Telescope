@@ -26,7 +26,7 @@ pub(crate) use off::*;
 #[cfg(feature = "costs")]
 pub(crate) use on::*;
 #[cfg(feature = "costs")]
-pub use on::{take, Cost};
+pub use on::{processor_ns, take, Cost};
 
 #[cfg(feature = "costs")]
 mod on {
@@ -34,6 +34,19 @@ mod on {
 
     /// Most passes counted between two takes.
     const MOST: u32 = 2048;
+
+    /// Processor time of the whole program so far, threads that have ended included; 0 where there's no such clock.
+    pub fn processor_ns() -> u64 {
+        #[cfg(unix)]
+        {
+            let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+            // SAFETY: t is a timespec for the call to fill in
+            unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t) };
+            t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
+        }
+        #[cfg(not(unix))]
+        0
+    }
 
     struct Meter {
         device: wgpu::Device,

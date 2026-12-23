@@ -137,6 +137,40 @@ fn rgb_at(uv: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(p0, smp, uv, 0.0).rgb;
 }
 
+// The mean of the 2 x 2 pixels a chroma sample stands for, of an RGBA picture in p0
+fn mean_of_block(pos: vec2<i32>) -> vec3<i32> {
+    let at = pos * 2;
+    let last = vec2<i32>(i32(conv.settings.z) - 1, i32(conv.settings.w) - 1);
+    var sum = vec3<i32>(0);
+    var n = 0;
+    for (var j = 0; j < 2; j++) {
+        for (var i = 0; i < 2; i++) {
+            let q = at + vec2<i32>(i, j);
+            if q.x <= last.x && q.y <= last.y {
+                sum += bytes(textureLoad(p0, q, 0).rgb);
+                n += 1;
+            }
+        }
+    }
+    return (sum + vec3<i32>(n / 2)) / max(n, 1);
+}
+
+fn chroma_of(c: vec3<i32>) -> vec2<f32> {
+    return vec2<f32>(f32(((-38 * c.r - 74 * c.g + 112 * c.b + 128) >> 8u) + 128), f32(((112 * c.r - 94 * c.g - 18 * c.b + 128) >> 8u) + 128)) / 255.0;
+}
+
+struct Pair {
+    @location(0) u: vec4<f32>,
+    @location(1) v: vec4<f32>,
+}
+
+// Both chroma planes of an RGBA picture at once
+@fragment
+fn fs_pair(in: VsOut) -> Pair {
+    let c = chroma_of(mean_of_block(vec2<i32>(in.pos.xy)));
+    return Pair(vec4<f32>(c.x, 0.0, 0.0, 1.0), vec4<f32>(c.y, 0.0, 0.0, 1.0));
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let mode = conv.settings.x & 7u;
@@ -207,34 +241,20 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         }
         return level(select(v, u, mode == 4u));
     } else if mode >= 4u {
-        let at = vec2<i32>(in.pos.xy) * 2;
-        let last = vec2<i32>(i32(conv.settings.z) - 1, i32(conv.settings.w) - 1);
-        var sum = vec3<i32>(0);
-        var n = 0;
-        for (var j = 0; j < 2; j++) {
-            for (var i = 0; i < 2; i++) {
-                let q = at + vec2<i32>(i, j);
-                if q.x <= last.x && q.y <= last.y {
-                    sum += bytes(textureLoad(p0, q, 0).rgb);
-                    n += 1;
-                }
-            }
-        }
-        c = (sum + vec3<i32>(n / 2)) / max(n, 1);
+        c = mean_of_block(vec2<i32>(in.pos.xy));
     } else {
         c = bytes(rgb_at(in.uv));
     }
     let y = f32(16 + ((66 * c.r + 129 * c.g + 25 * c.b + 128) >> 8u)) / 255.0;
-    let u = f32(((-38 * c.r - 74 * c.g + 112 * c.b + 128) >> 8u) + 128) / 255.0;
-    let v = f32(((112 * c.r - 94 * c.g - 18 * c.b + 128) >> 8u) + 128) / 255.0;
     if mode == 3u {
         return vec4<f32>(y, 0.0, 0.0, 1.0);
     }
+    let uv = chroma_of(c);
     if mode == 4u {
-        return vec4<f32>(u, 0.0, 0.0, 1.0);
+        return vec4<f32>(uv.x, 0.0, 0.0, 1.0);
     }
     if mode == 5u {
-        return vec4<f32>(v, 0.0, 0.0, 1.0);
+        return vec4<f32>(uv.y, 0.0, 0.0, 1.0);
     }
-    return vec4<f32>(u, v, 0.0, 1.0);
+    return vec4<f32>(uv, 0.0, 1.0);
 }
