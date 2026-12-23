@@ -647,6 +647,8 @@ impl FrameContext for Watched {
 /// Cut out on and off again for the camera behind the panels, whose steps run here.
 fn cut_out_behind_the_panels(name: &str, place: Place) {
     let r = with(name, vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
+    // The normal cutout looks for a person in the picture itself, and these are plain grey
+    r.configure("background", json!({"high_quality": true}));
     r.start();
     second(&r);
     assert_eq!(r.shown().as_deref(), Some("oneplus"));
