@@ -534,3 +534,18 @@ fn a_background_picture_that_cant_be_opened_is_said_in_the_editor() {
     assert_eq!(look("/media/usb/beach.jpg"), "Can't open that picture");
     assert_eq!(look(""), "");
 }
+
+#[test]
+fn saving_one_layout_too_many_keeps_the_prompt_open_and_says_why() {
+    let mut r = open();
+    for i in 0..MAX_LAYOUTS {
+        r.plugin.save_layout(&mut r.host, &format!("Layout {i}"));
+    }
+    r.name("save-clicked", "Interview");
+    let props = r.props();
+    assert!(props["asking-name"] == true && props["ask-problem"].as_str().unwrap().contains(&MAX_LAYOUTS.to_string()), "{props}");
+    r.ui("name-cancelled", json!([]));
+    // One of them can still be saved over, and the next prompt starts clean
+    r.name("save-clicked", &format!("Layout {}", MAX_LAYOUTS - 1));
+    assert_eq!((r.props()["asking-name"].clone(), r.props()["ask-problem"].clone()), (json!(false), json!("")));
+}

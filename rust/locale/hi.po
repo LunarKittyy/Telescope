@@ -7720,6 +7720,10 @@ msgstr "इस कंप्यूटर के लिए अभी कोई व
 msgid "There's no vision pack for this computer."
 msgstr "इस कंप्यूटर के लिए कोई विज़न पैक नहीं है."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "थर्ड्स"

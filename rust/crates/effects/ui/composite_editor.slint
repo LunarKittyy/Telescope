@@ -531,6 +531,7 @@ export component CompositeEditor inherits Window {
     in property <bool> asking-name;
     in property <string> ask-title;
     in property <string> ask-start;
+    in property <string> ask-problem;
     in property <bool> confirming;
     in property <string> confirm-text;
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
@@ -994,6 +995,7 @@ export component CompositeEditor inherits Window {
                     // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
                     init => { self.text = root.ask-start; self.focus(); }
                 }
+                if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
                 HorizontalLayout {
                     spacing: Theme.u(4);
                     alignment: end;

@@ -7720,6 +7720,10 @@ msgstr "Ainda não há um download de visão para este computador."
 msgid "There's no vision pack for this computer."
 msgstr "Não há pacote de visão para este computador."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "Terços"

@@ -73,6 +73,8 @@ pub(super) struct Editor {
     cursor: &'static str,
     /// The name prompt's purpose and what it starts with.
     asking: Option<(NameFor, String)>,
+    /// What was wrong with the name just entered, under its box.
+    ask_problem: String,
     /// "There's already a layout called…": what asked, and the tidied name.
     replacing: Option<(NameFor, String)>,
     /// Which colour the sliders under its swatch change: "border", "background" or "".
@@ -88,7 +90,7 @@ impl Editor {
     fn new(reader: PictureReader) -> Editor {
         Editor {
             selected: -1, hover: (-1, String::new()), drag: None, mode: String::new(), guides: (Vec::new(), Vec::new()), area: (960.0, 540.0),
-            cursor: "", asking: None, replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, forgotten: Vec::new(),
+            cursor: "", asking: None, ask_problem: String::new(), replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, forgotten: Vec::new(),
         }
     }
 
@@ -468,6 +470,7 @@ impl CompositePlugin {
         let start = if current.is_empty() { self.unused_name() } else { current };
         if let Some(e) = self.editor.as_mut() {
             e.asking = Some((NameFor::Save, start));
+            e.ask_problem.clear();
         }
     }
 
@@ -476,6 +479,7 @@ impl CompositePlugin {
         if self.names().contains(&old) {
             if let Some(e) = self.editor.as_mut() {
                 e.asking = Some((NameFor::Rename(old.clone()), old));
+                e.ask_problem.clear();
             }
         }
     }
@@ -499,6 +503,13 @@ impl CompositePlugin {
         if !same && self.names().contains(&name) {
             if let Some(e) = self.editor.as_mut() {
                 e.replacing = Some((purpose, name));
+            }
+            return;
+        }
+        if purpose == NameFor::Save && self.layouts.len() >= MAX_LAYOUTS && !self.names().contains(&name) {
+            if let Some(e) = self.editor.as_mut() {
+                e.asking = Some((purpose, name));
+                e.ask_problem = tr("There's room for {n} layouts. Delete one first.").field("n", MAX_LAYOUTS);
             }
             return;
         }
@@ -753,6 +764,7 @@ impl CompositePlugin {
             all.extend(side);
             // outside the json! above, which is at its recursion limit
             all.insert("tile-cut-out".into(), json!(picked.is_some_and(|t| t.cut_out)));
+            all.insert("ask-problem".into(), json!(e.ask_problem));
             all.insert("picture-problem".into(), json!(if e.compositor.picture_missing() { tr("Can't open that picture") } else { String::new() }));
         }
         props
