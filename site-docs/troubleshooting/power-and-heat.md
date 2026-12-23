@@ -10,7 +10,7 @@ hint = "Less heat, fan noise and battery use"
 h1 = "Hot, loud or low on battery"
 lede = "Give the phone and the computer less to do. Start with the effects."
 covers = ["rust/crates/effects/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
@@ -55,7 +55,7 @@ On Android 10 and newer a hot phone lowers its frame rate, then its picture size
 
 ## It uses a lot of memory {#memory}
 
-Background, Auto framing and other plugins that find people use about 150 MB while they're on. The window and the video libraries need about 130 MB. The frames being worked on take about 100 MB at 1080p and less at a lower resolution.
+Auto framing and other plugins that need the [vision download](@/reference/framing.md#the-vision-download) use about 150 MB while they're on. The window and the video libraries need about 130 MB. The frames being worked on take about 100 MB at 1080p and less at a lower resolution.
 
 {% <fold title="Measured on a Linux laptop at 1080p and 30 fps"> %}
 | While Telescope is | Memory |

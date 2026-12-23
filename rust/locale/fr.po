@@ -2481,6 +2481,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "Accélération matérielle"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "L'accélération matérielle se règle là."
 
@@ -3043,8 +3046,8 @@ msgstr "Une plage plus réduite offre des paliers plus précis. Une plage plus l
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "Autorisez Dynamique à réduire le débit et la fréquence d'images lorsque la connexion est lente. Cela ne s'applique que lorsque le débit binaire est réglé sur Dynamique."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "Autorisez Telescope à demander au téléphone une image plus petite lorsque les images prennent du retard et que la caméra virtuelle ne peut pas utiliser toute la taille choisie."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Autoriser une application IA à lire et modifier les paramètres de Telescope."
@@ -3135,6 +3138,9 @@ msgstr "Effets allégés"
 
 msgid "Lighter effects when saving power"
 msgstr "Effets allégés en économie d'énergie"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "Comme la caméra"
@@ -3291,6 +3297,10 @@ msgstr "Diminuer de"
 
 msgid "Lower frame rate"
 msgstr "Réduire les fps"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Les valeurs basses ouvrent davantage l'objectif et laissent entrer plus de lumière."
@@ -5413,6 +5423,9 @@ msgstr "Émetteur non actif"
 msgid "Sending…"
 msgstr "Envoi en cours…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Envoie la taille choisie jusqu'à la fermeture de Telescope, même lorsque les images prennent du retard."
 
@@ -5900,6 +5913,10 @@ msgstr "Des vitesses d'obturation plus lentes rendent l'image plus lumineuse mai
 msgid "Small"
 msgstr "Petit"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Taille de flux réduite"
 
@@ -6288,8 +6305,8 @@ msgstr "Empêche le cadrage automatique de suivre votre visage pour économiser 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Empêche Dynamique de réduire le débit binaire ou la fréquence d'images, jusqu'à ce que vous le réactiviez sous Vidéo dans les paramètres."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "Empêche Telescope de demander au téléphone une image plus petite quand les images prennent du retard, jusqu'à ce que vous le réactiviez sous Vidéo dans les paramètres."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Empêche Telescope de passer à des effets allégés quand les images prennent du retard, jusqu'à ce que vous le réactiviez sous Vidéo dans les paramètres."
@@ -6936,6 +6953,10 @@ msgstr "M'avertir lors de l'arrêt d'un flux"
 
 msgid "Temperature"
 msgstr "Température"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7800,8 +7821,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "Cet ordinateur permet déjà à Telescope d'utiliser le câble USB sans adb, rien à configurer."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Cet ordinateur ne parvient pas encore à joindre {phone}. Déverrouillez-le, touchez la notification USB, choisissez Transfert de fichiers et réessayez."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8419,6 +8447,9 @@ msgstr "Utiliser la taille choisie"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9585,8 +9616,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "stable nightly bêta version canal builds tests stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "taille du flux résolution 4K 1080p 720p plus petit plus bas décodage lent images en retard stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10172,6 +10203,10 @@ msgstr "{problem}. L'écran d'attente actuel reste utilisé."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -11012,6 +11047,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera est retirée du sélecteur d'appareils."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "Autorisez Telescope à demander au téléphone une image plus petite lorsque les images prennent du retard et que la caméra virtuelle ne peut pas utiliser toute la taille choisie."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Laisser passer l'image clé suivante pour rétablir l'image"
 
@@ -11813,6 +11851,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Diffusion arrêtée pour laisser refroidir l'appareil."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Empêche Telescope de demander au téléphone une image plus petite quand les images prennent du retard, jusqu'à ce que vous le réactiviez sous Vidéo dans les paramètres."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Redresser la feuille repérée"
@@ -12732,6 +12773,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "réduit à {n} pour la liaison"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "taille du flux résolution 4K 1080p 720p plus petit plus bas décodage lent images en retard stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin charge celui-ci, il est donc toujours activé"

@@ -57,6 +57,7 @@
         <item name="tsUpdateFill">#2e6b45</item>
         <item name="tsUpdateHover">#357a4f</item>
         <item name="tsUpdatePress">#275a3a</item>
+        <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#ef8a4e</item>
         <item name="tsErr">#ec6b69</item>
         <item name="tsHueCamera">#4fbcb3</item>
@@ -103,7 +104,7 @@
         <item name="tsScrim">#000000</item>
         <item name="tsInk">#e7eaef</item>
         <item name="tsInk2">#a1abb8</item>
-        <item name="tsFaint">#7a8491</item>
+        <item name="tsFaint">#7f8996</item>
         <item name="tsDis">#525b67</item>
         <item name="tsHot">#74777a</item>
         <item name="tsDim">#8792a0</item>
@@ -133,6 +134,7 @@
         <item name="tsUpdateFill">#5fc98c</item>
         <item name="tsUpdateHover">#69dd9a</item>
         <item name="tsUpdatePress">#4fa875</item>
+        <item name="tsUpdateInk">#101010</item>
         <item name="tsWarn">#f0b65c</item>
         <item name="tsErr">#ef6f6b</item>
         <item name="tsHueCamera">#7fd3c4</item>
@@ -209,6 +211,7 @@
         <item name="tsUpdateFill">#2e6b45</item>
         <item name="tsUpdateHover">#357a4f</item>
         <item name="tsUpdatePress">#275a3a</item>
+        <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#ef8a4e</item>
         <item name="tsErr">#ec6b69</item>
         <item name="tsHueCamera">#4fbcb3</item>
@@ -260,7 +263,7 @@
         <item name="tsHot">#000000</item>
         <item name="tsDim">#4d4d4d</item>
         <item name="tsAccent">#6353c5</item>
-        <item name="tsAccentSoft">#8578d8</item>
+        <item name="tsAccentSoft">#695ac9</item>
         <item name="tsFill">#5e48c8</item>
         <item name="tsFillHover">#6c58d4</item>
         <item name="tsFillPress">#4e3ab0</item>
@@ -285,6 +288,7 @@
         <item name="tsUpdateFill">#2e6b45</item>
         <item name="tsUpdateHover">#357a4f</item>
         <item name="tsUpdatePress">#275a3a</item>
+        <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#aa4d00</item>
         <item name="tsErr">#b63a3d</item>
         <item name="tsHueCamera">#007d75</item>

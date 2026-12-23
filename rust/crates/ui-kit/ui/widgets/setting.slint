@@ -252,7 +252,7 @@ export component ListRow inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: Theme.u(0.5);
-            Text {
+            title-text := Text {
                 text: root.title;
                 font-family: Theme.font;
                 font-size: Theme.body;
@@ -260,14 +260,16 @@ export component ListRow inherits Rectangle {
                 color: root.enabled ? Theme.ink : Theme.dis;
                 overflow: elide;
                 accessible-role: none;
+                if title-text.preferred-width > title-text.width + 0.5px: Tip { says: root.title; detail: root.sub; inert: true; }
             }
-            if sub != "": Text {
+            if sub != "": sub-text := Text {
                 text: root.sub;
                 font-family: Theme.font;
                 font-size: Theme.small;
                 color: root.enabled ? Theme.ink2 : Theme.dis;
                 overflow: elide;
                 accessible-role: none;
+                if sub-text.preferred-width > sub-text.width + 0.5px: Tip { says: root.title; detail: root.sub; inert: true; }
             }
         }
         HorizontalLayout {

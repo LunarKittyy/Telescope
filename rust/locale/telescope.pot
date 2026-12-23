@@ -2472,6 +2472,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr ""
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr ""
 
@@ -3034,7 +3037,7 @@ msgstr ""
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr ""
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3125,6 +3128,9 @@ msgid "Lighter effects"
 msgstr ""
 
 msgid "Lighter effects when saving power"
+msgstr ""
+
+msgid "Lighter stream"
 msgstr ""
 
 msgid "Like the camera"
@@ -3281,6 +3287,10 @@ msgid "Lower by"
 msgstr ""
 
 msgid "Lower frame rate"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -5404,6 +5414,9 @@ msgstr ""
 msgid "Sending…"
 msgstr ""
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr ""
 
@@ -5891,6 +5904,10 @@ msgstr ""
 msgid "Small"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr ""
 
@@ -6279,7 +6296,7 @@ msgstr ""
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -6912,6 +6929,10 @@ msgstr ""
 msgid "Tell me when it stops a stream"
 msgstr ""
 
+msgid "Temperature"
+msgstr ""
+
+msgctxt "phone"
 msgid "Temperature"
 msgstr ""
 
@@ -7759,7 +7780,14 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr ""
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
+msgstr ""
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
 msgstr ""
 
 #, python-brace-format
@@ -8378,6 +8406,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9544,7 +9575,7 @@ msgid "stable nightly beta release track builds testing"
 msgstr ""
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
 msgstr ""
 
 msgctxt "search"
@@ -10130,6 +10161,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{seconds} s"
+msgstr ""
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
 msgstr ""
 
 #, python-brace-format

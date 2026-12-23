@@ -21,6 +21,8 @@ struct Tile {
     // yuv.rs card_terms of that encoding
     matrix: vec4<i32>,
     green: vec4<i32>,
+    // For a decoder's picture that is read turned: the last sample of its plane, and how origin() reads it
+    turned: vec4<u32>,
 }
 @group(0) @binding(3) var<uniform> tile: Tile;
 
@@ -54,7 +56,8 @@ fn encoded(at: vec2<u32>) -> i32 {
     return select(weigh(128 << 6u, rgb, vec3<i32>(-4850, -9535, 14385)), weigh(128 << 6u, rgb, vec3<i32>(14385, -12059, -2327)), red);
 }
 
-fn byte(at: vec2<u32>) -> i32 {
+fn byte(to: vec2<u32>) -> i32 {
+    let at = origin(tile.turned.z, to, tile.turned.xy);
     if (tile.plane.y & 48u) != 0u {
         return encoded(at);
     }

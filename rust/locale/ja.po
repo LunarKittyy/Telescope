@@ -2478,6 +2478,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "ハードウェア アクセラレーション"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "ハードウェア アクセラレーションはそこで設定します。"
 
@@ -3037,8 +3040,8 @@ msgstr "範囲を狭くするとステップが細かくなります。範囲を
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "接続が遅いとき、ダイナミックでビットレートとフレームレートを下げることを許可します。これは「ビットレート」が「ダイナミック」に設定されている間のみ有効です。"
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "フレームが遅れていて、仮想カメラが選んだサイズを使い切れないとき、Telescopeはスマートフォンに小さめの映像を要求することを許可します。"
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "AIアプリによるTelescopeの設定の読み取りと変更を許可します。"
@@ -3129,6 +3132,9 @@ msgstr "軽い効果"
 
 msgid "Lighter effects when saving power"
 msgstr "省電力中は効果を軽くする"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "カメラと同じ"
@@ -3285,6 +3291,10 @@ msgstr "下げる量"
 
 msgid "Lower frame rate"
 msgstr "低いフレームレート"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "数値が小さいほど絞りが開き、より多くの光を取り込みます。"
@@ -5401,6 +5411,9 @@ msgstr "送信元が実行されていません"
 msgid "Sending…"
 msgstr "送信中…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "フレームが遅れていても、Telescopeを閉じるまで選んだサイズで送ります。"
 
@@ -5888,6 +5901,10 @@ msgstr "シャッター速度を遅くすると画像は明るくなりますが
 msgid "Small"
 msgstr "小"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "ストリーム サイズを小さく"
 
@@ -6273,8 +6290,8 @@ msgstr "負荷を減らすため、自動フレーミングが顔を追うのを
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "ダイナミックによるビットレートやフレームレートの低下を止めます。設定の「映像」でオンに戻すまで続きます。"
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "フレームが遅れたときにスマートフォンへより小さい映像を要求する動きを止めます。設定の「映像」でオンに戻すまで続きます。"
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "フレームが遅れたときに効果を軽くする動きを止めます。設定の「映像」でオンに戻すまで続きます。"
@@ -6919,6 +6936,10 @@ msgstr "ストリーム停止時に通知する"
 
 msgid "Temperature"
 msgstr "色温度"
+
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
@@ -7782,8 +7803,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "このコンピューターでは、TelescopeがadbなしでUSBケーブルを使えるよう設定済みです。セットアップは不要です。"
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "このコンピューターからまだ {phone} に接続できません。ロックを解除して USB の通知をタップし、「ファイル転送」を選んでから、もう一度お試しください。"
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8401,6 +8429,9 @@ msgstr "選んだサイズを使う"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9566,8 +9597,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "安定版 nightly ベータ リリース トラック ビルド テスト stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "ストリーム サイズ 解像度 4K 1080p 720p 小さく 下げる デコード 遅い フレーム遅れ stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10145,6 +10176,10 @@ msgstr "{problem}。現在の待機画面が引き続き使用されます。"
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds}秒"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10985,6 +11020,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLinkカメラはデバイス選択から除かれています。"
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "フレームが遅れていて、仮想カメラが選んだサイズを使い切れないとき、Telescopeはスマートフォンに小さめの映像を要求することを許可します。"
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "次のキーフレームを受信して映像を元に戻します"
 
@@ -11786,6 +11824,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "本体を冷却するためストリーミングを停止しました。"
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "フレームが遅れたときにスマートフォンへより小さい映像を要求する動きを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "指定した書類の歪みを補正"
@@ -12704,6 +12745,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "通信状況により{n}へ低下"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "ストリーム サイズ 解像度 4K 1080p 720p 小さく 下げる デコード 遅い フレーム遅れ stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin で読み込まれているため、常時オンです"

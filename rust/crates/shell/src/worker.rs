@@ -460,6 +460,8 @@ struct Shared {
     canvas: (Option<u32>, Option<u32>),
     stop: AtomicBool,
     restart_vcam: Flag,
+    /// The rate the virtual camera is open at, 0 while it isn't.
+    camera_fps: AtomicU32,
     retry_now: AtomicBool,
     /// Wakes the wait between tries of a dropped stream: a stop, a new route, a route ready to take over.
     nudge: Flag,
@@ -545,6 +547,8 @@ pub trait VideoWorker: Send + Sync {
     /// One plugin's steps swapped from the next frame on, the others kept (a plugin that stopped, on a stream behind the panels).
     fn replace_owner_steps(&self, _owner: &str, _stage: telescope_core::frame::FrameStage, _steps: Vec<FrameStep>) {}
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>);
+    /// The phone sends at another rate from now on, with the virtual camera left open at the one it has.
+    fn judge_by(&self, _fps: u32) {}
     fn settle(&self);
     fn hold_for_photo(&self, seconds: f32);
     fn stop(&self);
@@ -593,6 +597,9 @@ impl VideoWorker for StreamWorker {
     }
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>) {
         StreamWorker::update_output(self, width, height, fps);
+    }
+    fn judge_by(&self, fps: u32) {
+        self.shared.set_rate(fps, false);
     }
     fn settle(&self) {
         StreamWorker::settle(self);
@@ -665,7 +672,7 @@ impl StreamWorker {
             slot_number: setup.slot, source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
             plugin_source: setup.plugin_source, size: Mutex::new((setup.width, setup.height)),
             fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
-            restart_vcam: Flag::default(), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
+            restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
@@ -885,18 +892,22 @@ impl StreamWorker {
 }
 
 impl Shared {
-    /// A new rate to judge the stream by; the same one again does nothing. Only a stated rate (`reopen`) restarts the virtual camera, a measured one never does.
+    /// A new rate to judge the stream by; the same one again does nothing. Only a rate that was picked (`reopen`) restarts the virtual camera, when it isn't
+    /// open at that one: a measured one never does, nor one the phone was asked for because this computer can't keep up.
     fn set_rate(&self, fps: u32, reopen: bool) {
-        if fps == 0 || fps == self.fps.load(Ordering::SeqCst) {
+        if fps == 0 {
             return;
         }
-        self.fps.store(fps, Ordering::SeqCst);
-        self.stats.set_target_fps(fps);
-        if let Some(cell) = self.fps_cell.lock().unwrap().as_ref() {
-            cell.store(fps, Ordering::Relaxed);
+        let same = self.fps.swap(fps, Ordering::SeqCst) == fps;
+        if !same {
+            self.stats.set_target_fps(fps);
+            if let Some(cell) = self.fps_cell.lock().unwrap().as_ref() {
+                cell.store(fps, Ordering::Relaxed);
+            }
+            self.settle.lock().unwrap().restart(Instant::now());
         }
-        self.settle.lock().unwrap().restart(Instant::now());
-        if reopen {
+        let open_at = self.camera_fps.load(Ordering::SeqCst);
+        if reopen && open_at != fps && (open_at != 0 || !same) {
             self.restart_vcam.set();
         }
     }
@@ -1922,12 +1933,14 @@ impl Shared {
         let cam_h = self.canvas.1.unwrap_or(src0.height);
         // An app already reading the camera (the wait screen's) keeps it at that size; frames are fitted to it.
         let (cam_w, cam_h) = self.outputs.locked_size(self.slot_number).unwrap_or((cam_w, cam_h));
-        let fps = self.fps.load(Ordering::SeqCst);
+        let mut fps = self.fps.load(Ordering::SeqCst);
+        self.camera_fps.store(fps, Ordering::SeqCst);
         self.vcam_free.clear();
         let result = self.outputs.open(self.slot_number, cam_w, cam_h, fps);
         let mut cam: Box<dyn VideoOutput> = match result {
             Ok(cam) => cam,
             Err(e) => {
+                self.camera_fps.store(0, Ordering::SeqCst);
                 self.vcam_free.set();
                 self.camera_wont_open(e);
                 return false;
@@ -1979,6 +1992,12 @@ impl Shared {
             // A new frame goes out as soon as it's ready. The last one is resent only after two periods without one,
             // so a frame that's a little late isn't held back behind a resend.
             // Frames are picked up while the pacing runs, so a burst isn't thinned down to its last frame
+            // Another rate without a reopen: the camera is fed and the stream judged by that one from here
+            let rate = self.fps.load(Ordering::SeqCst);
+            if rate != fps {
+                fps = rate;
+                pacer.period = Duration::from_secs_f64(1.0 / fps as f64);
+            }
             // The gap while the steps are paused isn't a stall of the stream
             let paused = self.paused();
             self.slot.set_resting(paused);
@@ -2206,6 +2225,7 @@ impl Shared {
         self.slot.set_resting(false);
         drop(reader);
         drop(cam);
+        self.camera_fps.store(0, Ordering::SeqCst);
         self.vcam_free.set();
         ok
     }
@@ -3235,6 +3255,30 @@ mod tests {
         std::thread::sleep(DROP_RETRY_DELAY + Duration::from_millis(300)); // long enough for a reconnect to have shown
         assert_eq!(cams.opened.lock().unwrap().iter().map(|o| o.3).collect::<Vec<_>>(), [24, 15]);
         assert_eq!((opens.calls(), opens.gone()), (1, 0), "the same phone connection throughout");
+        w.stop();
+    }
+
+    #[test]
+    fn a_rate_the_computer_settles_on_leaves_the_camera_open_and_so_does_going_back() {
+        let (opener, opens) = scripted(vec![Some(flowing(1, 900))]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let w = started(WorkerSetup { fps: 60, canvas: (Some(4), Some(4)), ..setup(opener) }, &cams, &log);
+        let opened = || cams.opened.lock().unwrap().iter().map(|o| o.3).collect::<Vec<_>>();
+        let goes_on = || {
+            let sent = cams.sent.lock().unwrap().len();
+            wait_for(|| cams.sent.lock().unwrap().len() > sent + 5);
+        };
+        goes_on();
+        VideoWorker::judge_by(&w, 30);
+        goes_on();
+        w.update_output(None, None, Some(60));
+        goes_on();
+        assert_eq!(opened(), [60], "whoever reads the camera never sees it close");
+        // The rate the phone already sends, but picked: the camera takes it too
+        VideoWorker::judge_by(&w, 30);
+        w.update_output(None, None, Some(30));
+        wait_for(|| cams.opened.lock().unwrap().len() == 2);
+        assert_eq!((opened(), opens.calls()), (vec![60, 30], 1));
         w.stop();
     }
 

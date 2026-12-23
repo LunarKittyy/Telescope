@@ -1,13 +1,15 @@
 // The picture the graphics card makes of several cameras against the processor's: the same bytes, but where a sample is only part covered (rounded corners, fades, the colour of a box with an odd edge) each layer may round by one.
 use serde_json::json;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use telescope_core::balance::{Balance, Place};
 use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
-use telescope_core::media::{pack_camera_fit, FramePipeline, FrameSlot, PipelineFrame, StagedStep, StreamFrames};
+use telescope_core::host::View;
+use telescope_core::media::{pack_camera_fit, Codec, DecodeOptions, FramePipeline, FrameSlot, Media, Packet, PipelineFrame, StagedStep, StreamFrames};
 use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
 use telescope_core::ui::UiEvent;
+use telescope_core::view_step::steps_in;
 use telescope_effects::composite::{box_px, Layout, Tile};
 use telescope_effects::composite_plugin::CompositePlugin;
 use telescope_effects::compositor::{Compositor, Frames};
@@ -15,6 +17,7 @@ use telescope_effects::transition::{Ease, Kind, Spec};
 use telescope_media::frames::Frames as StreamStore;
 use telescope_media::gpu::Gpu;
 use telescope_media::pipeline::Pipeline;
+use telescope_media::FfmpegMedia;
 
 const MS: u64 = 1_000_000;
 
@@ -249,6 +252,37 @@ fn a_transition_cut_short_by_another_is_the_processors_too() {
             let off = check.at(&card, &mut cpu, MS + at * MS).unwrap();
             assert!(most(off) <= 2, "{one:?} cut short by {two:?} at {at} ms: {off:?}");
         }
+    }
+}
+
+#[test]
+fn turned_streams_straight_from_the_decoder_are_laid_out_as_the_processor_does() {
+    let Some(_) = Check::new() else { return };
+    let Some(packets) = telescope_media::test_h264_moving(3, 1280, 720, 30, "high") else { return eprintln!("no H.264 encoder; skipped") };
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: true }).unwrap();
+    decoder.set_surface_wish(Arc::new(AtomicBool::new(true)));
+    let Some(frame) = packets.into_iter().filter_map(|data| decoder.decode(&Packet { data, time_ns: 0 }).newest).last().filter(|f| f.surface().is_some()) else { return eprintln!("no decoder that leaves pictures on the card; skipped") };
+    let view = |(rotation, flip_h)| View { rotation: Some(rotation), flip_h, ..View::default() };
+    let layout = Layout::of(vec![boxed("a", 0.0, 0.0, 1.0, 1.0), boxed("b", 0.62, 0.04, 0.25, 0.9)]);
+    // Neither turned, only one of them, and both
+    for (main, side) in [((0, false), (0, false)), ((90, false), (0, false)), ((0, false), (270, false)), ((0, true), (90, true)), ((180, false), (90, false)), ((270, true), (180, true))] {
+        let staged = |turn| steps_in(&view(turn), (1.0, 0.0, 0.0)).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect::<Vec<_>>();
+        let turned = |place, turn, id| {
+            let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+            pipeline.set_steps(staged(turn));
+            pipeline.process_picture(frame.clone(), &As(id))
+        };
+        let pictures: Frames = [("a", main), ("b", side)].into_iter().map(|(id, turn)| (id.to_string(), (turned(Place::Cpu, turn, id).land(), Some(1)))).collect();
+        let want = compositor(&layout, (1920, 1080)).render_at(&pictures, PixelFormat::I420, MS).unwrap();
+        let on_processor = Arc::new(Mutex::new(0));
+        let beside = turned(Place::Card, side, "b");
+        let lays = Lays { compositor: Arc::new(Mutex::new(compositor(&layout, (1920, 1080)))), others: vec![("b".into(), beside.clone())], at: MS, on_processor: on_processor.clone() };
+        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        pipeline.set_steps(staged(main).into_iter().chain([StagedStep { owner: "lays".into(), stage: FrameStage::Combine, step: FrameStep::Cpu(Box::new(lays)) }]).collect());
+        let picture = pipeline.process_picture(frame.clone(), &Main);
+        assert_eq!(*on_processor.lock().unwrap(), 0, "{main:?} {side:?}: the processor laid it out");
+        assert!(picture.picture().is_some() && beside.landed().is_none(), "{main:?} {side:?}: a picture left the card");
+        assert_eq!(most(differ(&picture.land(), &want)), 0, "{main:?} {side:?}");
     }
 }
 

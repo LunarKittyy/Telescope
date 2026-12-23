@@ -1,5 +1,11 @@
 // A decoder's picture in another encoding made into the camera's (BT.601 in the limited range), with the bytes the processor makes of it. Shared by convert.wgsl and compose.wgsl.
 
+// Which of the decoder's pixels place `to` of a turned or flipped picture shows, `last` being its last one there: core's Orientation, 1 transposed, 2 and 4 counted from the right and from the bottom
+fn origin(way: u32, to: vec2<u32>, last: vec2<u32>) -> vec2<u32> {
+    let at = select(to, to.yx, (way & 1u) != 0u);
+    return select(at, last - at, vec2<bool>((way & 2u) != 0u, (way & 4u) != 0u));
+}
+
 // x / 255 with the rounding range.rs uses
 fn div255(x: i32) -> i32 {
     return (x + (x >> 8u) + 1) >> 8u;

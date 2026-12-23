@@ -91,7 +91,17 @@ export component TextField inherits Rectangle {
         overflow: elide;
         accessible-role: none;
     }
-    Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; hover: touch.has-hover; inert: !root.enabled; enabled: !input.has-focus; }
+    // Measures the text or the placeholder, out of the way (with a place of its own, or it would count in the size of the field)
+    Rectangle {
+        x: 0px;
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        shown := Text { text: root.text != "" ? root.text : placeholder; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+    }
+    property <bool> cut: shown.preferred-width > input.width + 0.5px;
+    // An empty box that has the focus can still say the placeholder it cuts short (Settings opens with the focus in its search)
+    Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: root.cut ? shown.text : ""; hover: touch.has-hover; inert: !root.enabled; enabled: !input.has-focus || (root.text == "" && root.cut); }
     // The box is the TouchArea's child: a text box takes the pointer over its text, but a TouchArea round it still sees it, so the field hovers there too
     touch := TouchArea {
         mouse-cursor: MouseCursor.text;
@@ -251,7 +261,7 @@ export component PictureField inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; inert: !root.enabled; }
+    usage := Tip { says: root.tip; detail: root.tip-detail; cut: name-text.preferred-width > name-text.width + 0.5px ? name : ""; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; inert: !root.enabled; }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
@@ -292,7 +302,7 @@ export component PictureField inherits Rectangle {
                 tint: set ? hue : Theme.dis;
             }
         }
-        Text {
+        name-text := Text {
             text: name;
             overflow: elide;
             font-family: Theme.font;

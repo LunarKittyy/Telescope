@@ -740,6 +740,50 @@ mod tests {
     }
 
     #[test]
+    fn a_turned_or_mirrored_picture_stays_on_the_card_and_is_the_cpus() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{pack_camera_fit, FramePipeline, StagedStep};
+        use telescope_core::orientation::Orientation;
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        struct Turned(Orientation);
+        impl CpuStep for Turned {
+            fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+                self.0.apply(frame);
+            }
+            fn turns(&self) -> Option<Orientation> {
+                Some(self.0)
+            }
+        }
+        for (w, h) in [(1920, 1080), (642, 362), (854, 480)] {
+            let Some(packets) = testenc::h264_hd_in(1, w, h, "bt709") else { return eprintln!("no H.264 encoder; skipped") };
+            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            for way in (0..8).map(|n| Orientation { transpose: n & 1 != 0, flip_x: n & 2 != 0, flip_y: n & 4 != 0 }) {
+                let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+                pipeline.set_steps(vec![StagedStep { owner: "view".into(), stage: FrameStage::View, step: FrameStep::Cpu(Box::new(Turned(way))) }]);
+                assert!(pipeline.surface_wish().unwrap().load(std::sync::atomic::Ordering::Relaxed), "{way:?}: the decoder brings its pictures down");
+                let mut cpu = frame.materialise();
+                way.apply(&mut cpu);
+                let out = pipeline.process_picture(frame.clone(), &NoContext);
+                assert!(out.picture().is_some(), "{w}x{h} {way:?}: the picture didn't stay on the card");
+                let landed = out.land();
+                assert_eq!((landed.width, landed.height), (cpu.width, cpu.height));
+                assert!(landed.data == cpu.data, "{w}x{h} {way:?}: the card made other bytes than the CPU");
+                pipeline.camera_fit().unwrap().store(pack_camera_fit((cpu.width, cpu.height)), std::sync::atomic::Ordering::Relaxed);
+                let there = pipeline.process_picture(frame.clone(), &NoContext).in_place().expect("a picture the camera can read in place");
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == cpu.data.as_slice()));
+                assert!(same, "{w}x{h} {way:?}: the card laid out other bytes than the CPU");
+            }
+        }
+    }
+
+    #[test]
     fn a_stream_moving_between_the_card_and_the_cpu_sends_every_picture_as_the_cpu_makes_it() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
@@ -808,37 +852,41 @@ mod tests {
         // Wide enough that neither way has gaps between its rows, so both take the same room
         let Some(packets) = testenc::h264_hd_in(3, 512, 288, "smpte170m") else { return eprintln!("no H.264 encoder; skipped") };
         let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
-        drop(gpu.pack(&frame, telescope_core::frame::Moves::Stays, &|| false).unwrap());
+        drop(gpu.pack(&frame, &|| false).unwrap());
         let mut held = gpu.lift(&frame).unwrap();
         assert!(gpu.land(&mut held).unwrap().data == frame.materialise().data);
     }
 
     #[test]
-    fn a_layout_reads_the_decoders_pictures_where_they_are_in_every_encoding() {
+    fn a_layout_reads_the_decoders_pictures_where_they_are_in_every_encoding_and_turned_every_way() {
+        use telescope_core::orientation::Orientation;
         use telescope_core::compose::{Backdrop, Drawing, Scene, Tile};
         use telescope_core::media::PipelineFrame;
         let Some(gpu) = Gpu::shared().filter(|g| !g.is_software()) else { return eprintln!("no graphics card; skipped") };
         let tile = |crop, area, border| Tile { source: "a".into(), crop, outer: (area, 0), inner: (area, 0), border, share: 256 };
         // As it is, halved once and twice in the draw, and more often through passes of its own
-        let tiles = vec![tile((0, 0, 256, 144), (0, 0, 256, 144), None), tile((0, 0, 256, 144), (256, 0, 100, 56), None), tile((8, 4, 248, 140), (256, 60, 58, 32), None), tile((0, 0, 256, 144), (320, 100, 14, 8), None)];
-        let scene = Scene::Drawn(Drawing { backdrop: Backdrop::Colour([40, 100, 150]), over: Vec::new(), tiles });
+        let tiles = |w: usize, h: usize| vec![tile((0, 0, w, h), (0, 0, w, h), None), tile((0, 0, w, h), (256, 0, w / 5 * 2, h / 5 * 2), None), tile((8, 4, w - 8, h - 4), (256, 104, w / 9 * 2, h / 9 * 2), None), tile((6, 20, w, h), (360, 100, w / 18, h / 18), None)];
         let mut clips: Vec<(String, Option<Vec<Vec<u8>>>)> = ["bt709", "smpte170m"].iter().map(|m| (m.to_string(), testenc::h264_hd_in(3, 256, 144, m))).collect();
         clips.extend([("bt709", "pc"), ("smpte170m", "pc"), ("smpte170m", "tv")].iter().map(|(m, r)| (format!("{m} {r}"), testenc::h264_yuv(110, 100, 152, 256, 144, m, r))));
         for (name, packets) in clips {
             let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
             codec.surfaces(true);
             let Some(packets) = packets else { return eprintln!("no H.264 encoder; skipped") };
-            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
-            let lay = |picture: PipelineFrame| {
-                let mut held = gpu.compose(&scene, (400, 160), &frame, None, &[("a".into(), picture)], &mut Default::default()).unwrap();
-                gpu.land(&mut held).unwrap()
-            };
-            let later = PipelineFrame::new(frame.clone(), Some(Arc::new(crate::gpu::LaterFrame::new(gpu.clone(), frame.clone(), Arc::default(), None))));
-            let in_place = lay(later.clone());
-            assert!(later.landed().is_none(), "{name}: read where it was");
-            assert!(in_place.data == lay(frame.materialise().into()).data, "{name}");
-            let packed = gpu.pack(&frame, telescope_core::frame::Moves::Stays, &|| false).unwrap();
-            assert!(in_place.data == lay(PipelineFrame::new(frame.clone(), Some(Arc::new(packed)))).data, "{name}: one on its way to its own camera");
+            let decoded = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            for way in (0..8).map(|n| Orientation { transpose: n & 1 != 0, flip_x: n & 2 != 0, flip_y: n & 4 != 0 }) {
+                let (name, frame, cpu) = (format!("{name} {way:?}"), way.of_surface(&decoded), way.of(&decoded.materialise()));
+                let scene = Scene::Drawn(Drawing { backdrop: Backdrop::Colour([40, 100, 150]), over: Vec::new(), tiles: tiles(frame.width as usize, frame.height as usize) });
+                let lay = |picture: PipelineFrame| {
+                    let mut held = gpu.compose(&scene, (400, 256), &frame, None, &[("a".into(), picture)], &mut Default::default()).unwrap();
+                    gpu.land(&mut held).unwrap()
+                };
+                let later = PipelineFrame::new(frame.clone(), Some(Arc::new(crate::gpu::LaterFrame::new(gpu.clone(), frame.clone(), Arc::default(), None))));
+                let in_place = lay(later.clone());
+                assert!(later.landed().is_none(), "{name}: read where it was");
+                assert!(in_place.data == lay(cpu.into()).data, "{name}");
+                let packed = gpu.pack(&frame, &|| false).unwrap();
+                assert!(in_place.data == lay(PipelineFrame::new(frame.clone(), Some(Arc::new(packed)))).data, "{name}: one on its way to its own camera");
+            }
         }
     }
 

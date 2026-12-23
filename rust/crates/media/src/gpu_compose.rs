@@ -4,6 +4,8 @@
 use super::*;
 use telescope_core::compose::{chroma_area, chroma_crop, halvings, linear_taps, Area, Backdrop, Drawing, Mix, Scene, Tile};
 use telescope_core::media::PipelineFrame;
+#[cfg(all(target_os = "linux", ffmpeg))]
+use telescope_core::orientation::Orientation;
 
 const COMPOSE: &str = concat!(include_str!("shaders/encoding.wgsl"), include_str!("shaders/compose.wgsl"));
 /// The halvings a tile's own draw can do (compose.wgsl `sample`); more get passes of their own.
@@ -12,7 +14,7 @@ const HALVED_IN_PLACE: u32 = 2;
 const LINE_BYTES: usize = 8;
 
 /// compose.wgsl's Tile.
-type Settings = [u32; 32];
+type Settings = [u32; 36];
 
 pub(super) struct Kit {
     layout: wgpu::BindGroupLayout,
@@ -43,21 +45,34 @@ struct Plane {
     drawn: u32,
     /// yuv.rs card_terms of that encoding.
     terms: [i32; 8],
+    /// The last sample of the decoder's plane and how it is turned (compose.wgsl turned).
+    turned: [u32; 4],
 }
 
 impl Plane {
     fn of(texture: wgpu::Texture, drawn: u32) -> Plane {
-        Plane { texture, chroma: None, drawn, terms: [0; 8] }
+        Plane { texture, chroma: None, drawn, terms: [0; 8], turned: [0; 4] }
     }
 
-    /// The planes of a decoder's NV12 picture in this encoding (vaapi_import.rs Surface::colour).
+    /// The planes of a decoder's NV12 picture of this size, in this encoding (vaapi_import.rs Surface::colour) and read this way.
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn decoded([luma, chroma]: &[wgpu::Texture; 2], colour: u32) -> [Plane; 3] {
+    fn decoded([luma, chroma]: &[wgpu::Texture; 2], size: (u32, u32), colour: u32, way: Orientation) -> [Plane; 3] {
+        let turned = |p: usize| {
+            let (w, h) = plane_size(p, size);
+            [w - 1, h - 1, way.bits(), 0]
+        };
         if colour == 0 {
-            return [Plane::of(luma.clone(), 0), Plane::of(chroma.clone(), 0), Plane::of(chroma.clone(), 2)];
+            let of = |p, texture: &wgpu::Texture, drawn| Plane { turned: turned(p), ..Plane::of(texture.clone(), drawn) };
+            return [of(0, luma, 0), of(1, chroma, 0), of(2, chroma, 2)];
         }
         let terms = crate::yuv::card_terms(crate::yuv::Encoding { matrix: if colour & 16 != 0 { 1 } else { 5 }, full_range: colour & 32 != 0 });
-        std::array::from_fn(|p| Plane { texture: luma.clone(), chroma: Some(chroma.clone()), drawn: colour | (p as u32) << 8, terms })
+        std::array::from_fn(|p| Plane { texture: luma.clone(), chroma: Some(chroma.clone()), drawn: colour | (p as u32) << 8, terms, turned: turned(p) })
+    }
+
+    /// How it is encoded and turned, as compose.wgsl's Tile has it.
+    fn read_into(&self, settings: &mut Settings) {
+        settings[24..32].copy_from_slice(&self.terms.map(|t| t as u32));
+        settings[32..].copy_from_slice(&self.turned);
     }
 
     fn view(&self) -> wgpu::TextureView {
@@ -157,7 +172,7 @@ impl Recording<'_> {
     fn whole(&self, p: usize, share: u32, level: Option<u8>) -> Settings {
         let (w, h) = self.size;
         let (pw, ph) = plane_size(p, self.size);
-        [0, 0, w, h, 0, 0, 0, 0, 0, 0, level.map_or(256, u32::from), share, 0, 0, 0, 0, 0, 0, w, h, 1 + (p > 0) as u32, level.is_none() as u32, pw, ph, 0, 0, 0, 0, 0, 0, 0, 0]
+        [0, 0, w, h, 0, 0, 0, 0, 0, 0, level.map_or(256, u32::from), share, 0, 0, 0, 0, 0, 0, w, h, 1 + (p > 0) as u32, level.is_none() as u32, pw, ph, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     }
 
     /// A tile's draw in one plane, with passes before it for the halvings it can't do itself.
@@ -172,10 +187,10 @@ impl Recording<'_> {
         while times > HALVED_IN_PLACE {
             (w, h) = (w / 2, h / 2);
             let smaller = self.gpu.texture(w as u32, h as u32, wgpu::TextureFormat::R8Unorm);
-            let mut settings: Settings = [0; 32];
+            let mut settings: Settings = [0; 36];
             (settings[2], settings[3], settings[12], settings[13]) = (w as u32, h as u32, left as u32, top as u32);
             (settings[20], settings[21], settings[22], settings[23]) = (1, plane.drawn, w as u32, h as u32);
-            settings[24..].copy_from_slice(&plane.terms.map(|t| t as u32));
+            plane.read_into(&mut settings);
             let at = self.keep(&settings);
             self.passes.push(Pass { work: Work::Halve, target: smaller.clone(), clear: 0, draws: vec![(plane.view(), plane.other(), at)] });
             self.used.push(smaller.clone());
@@ -192,8 +207,8 @@ impl Recording<'_> {
         let area = |a: Area| [a.0 as u32, a.1 as u32, a.2 as u32, a.3 as u32];
         let (o, i) = (area(tile.outer.0), area(tile.inner.0));
         let (pw, ph) = plane_size(p, self.size);
-        let mut settings: Settings = [0; 32];
-        settings[24..].copy_from_slice(&plane.terms.map(|t| t as u32));
+        let mut settings: Settings = [0; 36];
+        plane.read_into(&mut settings);
         settings[..24].copy_from_slice(&[o[0], o[1], o[2], o[3], i[0], i[1], i[2], i[3], corners(tile.outer), corners(tile.inner), tile.border.map_or(256, |b| b[p] as u32), tile.share,
                         left as u32, top as u32, times, tail as u32, across, down, self.size.0, self.size.1, 1 + (p > 0) as u32, plane.drawn, pw, ph]);
         Some(Draw { texture: plane.view(), other: plane.other(), settings })
@@ -368,11 +383,11 @@ impl Gpu {
     #[cfg(all(target_os = "linux", ffmpeg))]
     fn decoders(&self, picture: &PipelineFrame, size: (u32, u32)) -> Option<(InPlace, [Plane; 3])> {
         let frame = picture.picture()?.as_any().downcast_ref::<LaterFrame>()?.waiting()?;
-        let source = frame.surface().filter(|_| frame.format == PixelFormat::I420 && (frame.width, frame.height) == size)?;
+        let (source, way) = unturned(frame.surface().filter(|_| frame.format == PixelFormat::I420 && (frame.width, frame.height) == size)?);
         let surface = source.as_any().downcast_ref::<crate::vaapi_import::Surface>()?;
         // One it can't read in place is made on the card or in memory like any other
         let planes = surface.import(&self.device, &self.import_capabilities).ok()?;
-        let read = Plane::decoded(&planes, surface.colour());
+        let read = Plane::decoded(&planes, way.size(size), surface.colour(), way);
         Some(((source.clone(), planes), read))
     }
 

@@ -335,14 +335,20 @@ impl Frame {
         self.layout.0
     }
 
+    /// Everything the other frame says about its picture besides the pixels and what they were made from.
+    pub fn take_stamps(&mut self, from: &Frame) {
+        (self.number, self.time_ns, self.capture_ns, self.phone_share) = (from.number, from.time_ns, from.capture_ns, from.phone_share);
+        self.phone_lens = from.phone_lens.clone();
+        self.geometry = from.geometry.clone();
+        self.mask_space = from.mask_space;
+        self.layout = from.layout;
+    }
+
     /// The packed RAM picture, made once by media when first needed, with this frame's stamps.
     pub fn materialise(&self) -> Frame {
         let Some(surface) = self.surface() else { return self.clone() };
         let mut frame = surface.ram().clone();
-        (frame.number, frame.time_ns, frame.capture_ns, frame.phone_share) = (self.number, self.time_ns, self.capture_ns, self.phone_share);
-        frame.phone_lens = self.phone_lens.clone();
-        frame.geometry = self.geometry.clone();
-        frame.mask_space = self.mask_space;
+        frame.take_stamps(self);
         frame.alpha = self.alpha.clone();
         frame
     }
@@ -666,49 +672,9 @@ pub enum Composition {
     Process,
 }
 
-/// An exact copy of a picture in another place: whole quarter turns, or a mirror. No pixel is changed or blended.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Moves {
-    #[default]
-    Stays,
-    /// A quarter clockwise.
-    Quarter,
-    /// A quarter anticlockwise.
-    QuarterBack,
-    /// Left to right.
-    Mirror,
-    /// Top to bottom.
-    UpsideDown,
-    Half,
-}
-
-impl Moves {
-    /// Whether width and height swap.
-    pub fn turns(self) -> bool {
-        matches!(self, Moves::Quarter | Moves::QuarterBack)
-    }
-
-    /// The size a picture of `size` has afterwards.
-    pub fn size(self, size: (u32, u32)) -> (u32, u32) {
-        if self.turns() { (size.1, size.0) } else { size }
-    }
-
-    /// This and then `next`, when that's still a single one of these.
-    pub fn then(self, next: Moves) -> Option<Moves> {
-        match (self, next) {
-            (Moves::Stays, other) | (other, Moves::Stays) => Some(other),
-            _ => None,
-        }
-    }
-}
-
 /// A frame step in Rust, run on the stream's thread.
 pub trait CpuStep: Send {
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext);
-    /// Where process puts the picture when that is all it does (with card_frame's notes on the frame), so the card can do it on the way. None for any other step.
-    fn moves(&self) -> Option<Moves> {
-        None
-    }
     /// Whether this step is there to hide something (Privacy blur, Background, the wait screen). When it fails, the pipeline sends a dark frame
     /// in place of the one it was given, and keeps doing so if the step ends up skipped, rather than letting the clear picture through.
     fn hides(&self) -> bool {
@@ -723,6 +689,11 @@ pub trait CpuStep: Send {
     /// between frames, so a frame that gets covered anyway can go without it. Only a built-in colour or filter step says so.
     fn pixels_only(&self) -> bool {
         false
+    }
+    /// For a step that only puts whole pixels in other places: how. A decoder's picture on the graphics card then stays there and is read that way,
+    /// with card_frame for what else the step changes.
+    fn turns(&self) -> Option<crate::orientation::Orientation> {
+        None
     }
     /// Asked right before process. Only a step that's certain may answer less than Changes.
     fn touch(&self, _ctx: &dyn FrameContext) -> Touch {

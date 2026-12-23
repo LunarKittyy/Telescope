@@ -11,7 +11,7 @@ h1 = "Your phone as a microphone on Linux and Windows"
 lede = "Telescope sends the phone's mic to your computer, where Discord, Zoom, OBS and other apps can pick it. The camera can be on or off."
 next = ["guides/pick-telescope-in-your-app.md", "guides/keep-the-phone-streaming.md", "reference/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

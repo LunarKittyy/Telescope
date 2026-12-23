@@ -947,6 +947,19 @@ fn turned_off(names: &[&str]) -> Setup {
     Setup { every_optional: false, ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 900.0) }
 }
 
+/// A computer that can't hold the 1080p60 picked and gets 720p30.
+fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    let sent = Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
+    start_stream(w, "phone-1", None);
+    w.emit(sent);
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
 /// What a stream that dropped a few frames over a Wi-Fi link looks like to the Stats card.
 fn example_stats() -> telescope_core::stats::Snapshot {
     use telescope_core::stats::{DropReason, Hub};
@@ -1389,6 +1402,19 @@ pub fn all() -> Vec<Scene> {
                 telescope_shell::scenes::hold_still(w);
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
+        // The phone sends less than was picked, said once in a banner and kept in the Adjusting list
+        Scene::new("lighter-stream", || Setup {
+            then: Some(Box::new(lighter_stream)),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
+        Scene::new("lighter-stream-list", || Setup {
+            then: Some(Box::new(|w| {
+                lighter_stream(w);
+                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),

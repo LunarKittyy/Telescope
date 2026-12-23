@@ -1,7 +1,14 @@
 //! The key's matte on the CPU: the alpha chroma_key.wgsl works out for each pixel, from the same tables, so a stream can hand it on as the cut-out of its picture (Frame::alpha). `matte` is the shader's own number, `cut_out` takes it in a pixel and softens it for a tile.
 
 use crate::chroma_key::Tables;
-use telescope_core::image::over_rows;
+use crate::compositor::cover;
+use crate::cpu::Rgb;
+use crate::filters_cpu::Wide;
+use std::sync::Arc;
+use telescope_core::avx2_too;
+use telescope_core::blocks::{byte, in_rows, on_planes, Planes};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, PixelFormat};
+use telescope_core::image::{over_rows, rgb_to_420};
 
 /// What the shader gets of a pixel: (Cr, Cb) as cv2.cvtColor's fixed-point BGR2YCrCb makes them.
 fn cr_cb(r: i32, g: i32, b: i32) -> (u8, u8) {
@@ -106,4 +113,65 @@ pub fn cut_out(rgb: &[u8], size: (usize, usize), tables: &Tables) -> Vec<u8> {
     let widened: Vec<u16> = eroded.iter().map(|&v| v as u16).collect();
     let nine = three(&three(&widened, size, true, sum), size, false, sum);
     nine.iter().map(|&s| ((s as u32 + 4) / 9) as u8).collect()
+}
+
+/// The key without a graphics card, on the camera's planes: a colour sample stands for the shader's half-size pixel.
+pub struct OnPlanes {
+    tables: Arc<Tables>,
+    colour: [u8; 3],
+    picture: Option<Frame>,
+    /// The backdrop at the size of the last frame, as I420.
+    behind: Option<Frame>,
+}
+
+impl OnPlanes {
+    /// `colour` (R, G, B) goes behind the person, or the picture when there is one.
+    pub fn new(tables: Arc<Tables>, colour: [u8; 3], picture: Option<Frame>) -> OnPlanes {
+        OnPlanes { tables, colour, picture, behind: None }
+    }
+}
+
+impl CpuStep for OnPlanes {
+    fn process(&mut self, frame: &mut Frame, _: &dyn FrameContext) {
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let behind = self.behind.take().filter(|b| (b.width, b.height) == (frame.width, frame.height)).unwrap_or_else(|| {
+            let rgb = match self.picture.as_ref().and_then(Rgb::from_frame) {
+                Some(picture) => cover(&picture, w, h),
+                None => Rgb { w, h, data: self.colour.repeat(w * h) },
+            };
+            let mut data = vec![0; PixelFormat::I420.size(frame.width, frame.height)];
+            rgb_to_420(&rgb.data, w, h, &mut data, false);
+            Frame::new(frame.width, frame.height, PixelFormat::I420, data)
+        });
+        on_planes(frame, |p| key(p, &self.tables, &behind.data));
+        self.behind = Some(behind);
+    }
+}
+
+fn key(p: &mut Planes, tables: &Tables, behind: &[u8]) {
+    let (w, h, cw, ch) = (p.w, p.h, p.w.div_ceil(2), p.h.div_ceil(2));
+    let (behind_y, behind_colours) = behind.split_at(w * h);
+    // How much of each colour sample stays, 0..1. The tables are in the full range.
+    let at: Vec<usize> = p.u.iter().zip(&*p.v).map(|(u, v)| [v, u].map(|c| byte((*c as f32 - 128.0) * (255.0 / 224.0) + 128.0) as usize)).map(|[cr, cb]| cr * 256 + cb).collect();
+    let keep: Vec<f32> = at.iter().map(|i| tables.alpha[*i] as f32 / 255.0).collect();
+    for (plane, table, behind) in [(&mut *p.u, &tables.cb, &behind_colours[..cw * ch]), (&mut *p.v, &tables.cr, &behind_colours[cw * ch..])] {
+        plane.iter_mut().zip(&at).for_each(|(c, i)| *c = byte((table[*i] as f32 - 128.0) * (224.0 / 255.0) + 128.0));
+        lay_over(&keep, behind, plane);
+    }
+    let keep = Wide::of(&keep, 1, (cw, ch), (w, h), 2);
+    in_rows(p.y, w, |first, rows| {
+        let mut line = vec![0f32; w];
+        for (y, row) in (first..).zip(rows.chunks_exact_mut(w)) {
+            keep.row(y, &mut line);
+            lay_over(&line, &behind_y[y * w..][..w], row);
+        }
+    });
+}
+
+avx2_too! {
+    fn lay_over(keep: &[f32], behind: &[u8], px: &mut [u8]) {
+        for ((px, behind), keep) in px.iter_mut().zip(behind).zip(keep) {
+            *px = byte(*behind as f32 + (*px as f32 - *behind as f32) * keep);
+        }
+    }
 }
