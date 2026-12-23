@@ -16,6 +16,9 @@ pub const MAX_TARGET_MS: usize = 200;
 pub const MAX_BACKLOG_MS: usize = 1000;
 /// How quickly a late burst stops counting.
 pub const LATE_FORGET_S: f64 = 10.0;
+/// The first of it counts for longer: that's a lost piece sent again, and the next one gets lost any time.
+pub const LATE_KEPT_MS: f64 = 20.0;
+pub const LATE_KEPT_S: f64 = 60.0;
 /// Long stalls that come again within this are waited for as far as MAX_TARGET_MS goes.
 pub const STALL_AGAIN_S: f64 = 6.0;
 pub const LEAD_WINDOW_S: i64 = 10;
@@ -204,6 +207,7 @@ pub struct JitterBuffer {
     leads: VecDeque<(i64, f64)>,
     /// How late audio has been arriving recently, in samples.
     late: f64,
+    late_kept: f64,
     /// A long stall's audio is coming in, whether another came shortly before it, and when it was last that late.
     stall: (bool, bool, f64),
     last_arrival: f64,
@@ -253,6 +257,7 @@ impl JitterBuffer {
             rest: 0,
             leads: VecDeque::new(),
             late: 0.0,
+            late_kept: 0.0,
             stall: (false, false, f64::NEG_INFINITY),
             last_arrival: 0.0,
             last_pop: 0.0,
@@ -273,6 +278,7 @@ impl JitterBuffer {
         self.odd.clear();
         self.leads.clear();
         self.late = 0.0;
+        self.late_kept = 0.0;
         self.last_arrival = 0.0;
     }
 
@@ -376,7 +382,8 @@ impl JitterBuffer {
             self.stall.0 = false;
         }
         self.late = (if self.stall.0 && !self.stall.1 { 0.0 } else { late.min(most) }).max(self.late * (-dt / LATE_FORGET_S).exp());
-        self.target = (self.base as f64 + self.late).min(MAX_TARGET_MS as f64 * ms) as i64;
+        self.late_kept = self.late.min(LATE_KEPT_MS * ms).max(self.late_kept * (-dt / LATE_KEPT_S).exp());
+        self.target = (self.base as f64 + self.late.max(self.late_kept)).min(MAX_TARGET_MS as f64 * ms) as i64;
     }
 
     fn fill(&self) -> f64 {
@@ -529,7 +536,7 @@ impl JitterBuffer {
             let limit = self.hush_limit();
             let hole = self.holes.iter().map(|h| (h.0 - self.first - EDGE as i64).max(0) as usize).find(|&h| h > at).unwrap_or(usize::MAX);
             let end = self.buf.len().min(hole);
-            let quiet = self.buf[at.min(end)..end].chunks_exact(FADE).take_while(|c| rms(c) < limit).count() * FADE;
+            let quiet = self.buf[at.min(end)..end].as_chunks::<FADE>().0.iter().take_while(|c| rms(*c) < limit).count() * FADE;
             // Words that go on are only kept away from when they can be seen: a shallow buffer doesn't reach that far
             let kept = if end - at.min(end) - quiet >= FADE { PAUSE_KEPT_MS * RATE / 1000 } else { FADE + 2 * EDGE };
             (over as i64).min(quiet as i64 - kept as i64)
@@ -764,7 +771,20 @@ pub(crate) mod tests {
         r.run(1000, |n| if n % 100 < 8 { vec![] } else if n % 100 == 8 { (n - 8..=n).collect() } else { vec![n] });
         assert_eq!(r.jb.ran_dry, dry);
         r.run(4000, |n| vec![n]);
+        assert!(r.jb.target_ms() < 30 && r.fills.last().unwrap() < &40);
+        r.run(8000, |n| vec![n]);
         assert!(r.jb.target_ms() < 20 && r.fills.last().unwrap() < &30);
+    }
+
+    #[test]
+    fn a_lost_piece_that_is_sent_again_is_only_missed_the_first_time() {
+        let mut r = rig(talk);
+        let one_lost = |n: i64| if n % 2000 == 1000 { vec![] } else if n % 2000 == 1002 { vec![n - 2, n - 1, n] } else { vec![n] };
+        r.run(1500, one_lost);
+        let covered = r.jb.covered;
+        r.run(10_000, one_lost);
+        assert_eq!(r.jb.covered, covered);
+        assert!(r.jb.target_ms() < 35, "{}", r.jb.target_ms());
     }
 
     #[test]
