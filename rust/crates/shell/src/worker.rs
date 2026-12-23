@@ -1505,6 +1505,10 @@ impl Shared {
             };
             while !self.stopped() && !reader_done.is_set() {
                 self.restart_vcam.clear();
+                // Asked for between the look above and the clear: the wake-up that came with it is gone
+                if self.stopped() || reader_done.is_set() {
+                    break;
+                }
                 if self.parked.load(Ordering::SeqCst) {
                     self.restart_vcam.wait(RECONNECT_DELAY);
                     continue;
