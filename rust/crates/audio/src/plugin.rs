@@ -36,6 +36,8 @@ pub const METER_MS: u64 = 33;
 pub const GAIN_MIN_DB: i32 = -24;
 /// Until Advanced says otherwise (max_gain_changed).
 pub const GAIN_MAX_DB: i32 = 12;
+/// The highest Max mic gain Advanced offers.
+const GAIN_TOP_DB: i32 = 48;
 const T_METER: &str = "meter";
 const P_PREPARED: &str = "prepared";
 const P_INSTALLED: &str = "installed";
@@ -309,6 +311,8 @@ pub struct MicrophonePlugin {
     poster: Option<Arc<dyn Poster>>,
     meter: LevelMeter,
     max_gain_db: i32,
+    /// Setup has said the Max mic gain, which at a start comes after this card's settings.
+    max_gain_told: bool,
     limit: bool,
     picked: String,
     phones: u32,
@@ -375,6 +379,7 @@ impl MicrophonePlugin {
             poster: None,
             meter: LevelMeter::default(),
             max_gain_db: GAIN_MAX_DB,
+            max_gain_told: false,
             limit: true,
             picked: String::new(),
             phones: 0,
@@ -550,6 +555,7 @@ impl MicrophonePlugin {
 
     fn on_max_gain(&mut self, h: &mut dyn MicHost, db: i32) {
         self.max_gain_db = db;
+        self.max_gain_told = true;
         if self.gain_db > db {
             self.set_gain(h, db); // a gain past the new end comes down to it
         }
@@ -1361,8 +1367,8 @@ impl Plugin for MicrophonePlugin {
             Some(Value::Bool(b)) => *b as i32,
             _ => 0,
         };
-        // the slider holds it inside the range
-        self.gain_db = gain.clamp(GAIN_MIN_DB, self.max_gain_db);
+        // the slider holds it inside the range, once that is known
+        self.gain_db = gain.clamp(GAIN_MIN_DB, if self.max_gain_told { self.max_gain_db } else { GAIN_TOP_DB });
         let truthy = |k: &str| match cfg.get(k) {
             Some(Value::Bool(b)) => *b,
             Some(Value::Number(n)) => n.as_f64() != Some(0.0),

@@ -616,6 +616,17 @@ fn typing_a_gain_moves_the_slider() {
 }
 
 #[test]
+fn a_loud_gain_survives_a_start_of_telescope() {
+    let mut r = Rig::new(backend());
+    // At a start the card's settings come first and Setup's Max mic gain after them
+    r.set_config(json!({"enabled": true, "gain_db": 24}));
+    r.event(Event::MaxGainChanged { max_gain: 48 });
+    assert_eq!(r.p.get_config()["gain_db"], 24);
+    r.event(Event::MaxGainChanged { max_gain: 12 });
+    assert_eq!(r.p.get_config()["gain_db"], 12);
+}
+
+#[test]
 fn max_gain_from_advanced_sets_the_range_and_pulls_a_higher_gain_down() {
     let mut r = Rig::new(backend());
     r.h.card.clear();
