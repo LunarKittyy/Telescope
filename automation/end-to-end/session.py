@@ -69,21 +69,34 @@ class Session:
 
     # What a scenario does
 
+    def show_phone(self, what: str | None) -> None:
+        """Holds the phone in front of what has this name on the computer's screen, from the next time its camera opens. None: the usual video again."""
+        video = self.out / "lab" / "camera.mp4"
+        if what is None:
+            picture.write_video(video)
+            return
+        shot = self.out / "lab" / "screen.png"
+        self.lab.screenshot(shot)
+        picture.write_still(video, shot, self.desktop.place(what))
+
     def pair(self, cable: bool = True) -> None:
         """Two freshly installed apps, paired. Without the cable the desktop has no adb and the six digits do it."""
         self.phone.fresh()
         self.desktop.fresh(cable)
         if not cable:
             self.pair_by_code()
+        # The first phone starts streaming right away
+        self.on_desktop("Streaming over")
+        self.stop()
         self.on_desktop("Ready")
         self.on_phone("1 computer paired")
 
     def pair_by_code(self) -> None:
         for step in ("Add a source", "Android", "Telescope app"):
             self.desktop.click(step)
-        self.pair_from_found(self.desktop.click)
+        self.pair_from_found(self.desktop.click, first=True)
 
-    def pair_from_found(self, click) -> None:
+    def pair_from_found(self, click, first: bool = False) -> None:
         """Presses Add on the phone found on the network and confirms the code on both."""
         click("Add sdk*")
         digits = re.compile(r"\d{3} \d{3}")
@@ -91,7 +104,8 @@ class Session:
         self.on_phone(code)
         self.phone.tap("Accept")
         self.desktop.click("Codes match")
-        self.desktop.click("Done", 20)
+        if not first:
+            self.desktop.click("Done", 20)
 
     def start(self) -> None:
         """Streams from the camera that plays the video."""

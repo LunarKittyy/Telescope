@@ -57,6 +57,35 @@ def write_video(path: Path, frames: int = FRAMES) -> None:
         out.mux(stream.encode())
 
 
+def _white_frame(screen: np.ndarray, place: tuple) -> tuple:
+    """The box on the screen of a QR code the window has at place: the window doesn't know where it is, so the code's white edge tells."""
+    x, y, w, h = place
+    white = np.pad((screen.min(-1) > 150).astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+
+    def filled(x0, y0, x1, y1):
+        return white[y1, x1] - white[y0, x1] - white[y1, x0] + white[y0, x0]
+    fits = [(filled(a, b, a + w, b + h) - filled(a + 5, b + 5, a + w - 5, b + h - 5), a, b)
+            for a in range(x, min(x + 300, screen.shape[1] - w)) for b in range(y, min(y + 200, screen.shape[0] - h))]
+    _, a, b = max(fits)
+    return a, b, a + w, b + h
+
+
+def write_still(path: Path, shot: Path, place: tuple, seconds: int = 3) -> None:
+    """A video of a QR code on a screenshot, where the emulator's camera shows it."""
+    import av
+    from PIL import Image
+    screen = Image.open(shot).convert("RGB")
+    part = screen.crop(_white_frame(np.asarray(screen), place))  # at its own size it fits the scanner's frame
+    picture = Image.new("RGB", (WIDTH, HEIGHT), (235, 235, 235))
+    picture.paste(part, (MIDDLE[0] - part.width // 2, MIDDLE[1] - part.height // 2))
+    with av.open(str(path), "w") as out:
+        stream = out.add_stream("libx264", rate=FPS, options={"crf": "8", "preset": "veryfast", "g": "30", "bf": "0"})
+        stream.width, stream.height, stream.pix_fmt = WIDTH, HEIGHT, "yuv420p"
+        for _ in range(FPS * seconds):
+            out.mux(stream.encode(av.VideoFrame.from_ndarray(np.asarray(picture), format="rgb24")))
+        out.mux(stream.encode())
+
+
 @dataclass
 class Seen:
     number: int | None  # None when the checksum is wrong

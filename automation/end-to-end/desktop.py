@@ -89,16 +89,20 @@ class Desktop:
 
     def nodes(self) -> list:
         """(role, name, node) of everything that has a name."""
+        from gi.repository import GLib
         found = []
 
         def walk(node, depth):
             if node is None or depth > 60:
                 return
-            name = node.get_name()
-            if name:
-                found.append((node.get_role_name(), name, node))
-            for i in range(node.get_child_count()):
-                walk(node.get_child_at_index(i), depth + 1)
+            try:
+                name = node.get_name()
+                if name:
+                    found.append((node.get_role_name(), name, node))
+                for i in range(node.get_child_count()):
+                    walk(node.get_child_at_index(i), depth + 1)
+            except GLib.Error:
+                pass  # it left the window while this looked
         root = self._root()
         if root is not None:
             walk(root, 0)
@@ -110,6 +114,15 @@ class Desktop:
     def find(self, what: str) -> str:
         """The first text in the window that has what in it."""
         return next((name for name in self.texts() if what.lower() in name.lower()), "")
+
+    def place(self, what: str) -> tuple:
+        """Where on the screen the first thing with what in its name is: (x, y, width, height)."""
+        from gi.repository import Atspi
+        for _, name, node in self.nodes():
+            if what.lower() in name.lower():
+                box = node.get_extents(Atspi.CoordType.WINDOW)
+                return box.x, box.y, box.width, box.height
+        raise Trouble(f"there's no '{what}' on the desktop")
 
     def click(self, what: str, seconds: float = 30) -> None:
         """Presses the button with this name, or one that starts with it when it ends in *."""
