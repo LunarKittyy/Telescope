@@ -509,12 +509,18 @@ impl Pipeline {
             frame.mask_space = mask_space;
         }
         // No step took the decoder's picture: it is converted on the card into the camera's format, and only that comes down
-        if chain.held.is_none() && !chain.withheld && !ctx.stopped() && Gpu::importable(&frame) && self.plain_on_card() {
-            self.lift_plain(&frame, &mut chain);
-            chain.movable |= chain.plain;
-        }
         let mut picture = None;
-        if matches!(finish, Finish::Card) && chain.pending() && !ctx.stopped() {
+        if chain.held.is_none() && !chain.withheld && !ctx.stopped() && Gpu::importable(&frame) && self.plain_on_card() {
+            // Whole and at the camera's size, it goes there from where the card puts it
+            if matches!(finish, Finish::Card) && self.camera_size() == Some((frame.width, frame.height)) {
+                picture = self.pack_plain(&frame, ctx);
+            }
+            if picture.is_none() {
+                self.lift_plain(&frame, &mut chain);
+                chain.movable |= chain.plain;
+            }
+        }
+        if picture.is_none() && matches!(finish, Finish::Card) && chain.pending() && !ctx.stopped() {
             let gpu = self.gpu.clone().flatten().unwrap();
             match gpu.submit_held(chain.held.as_mut().unwrap(), &mut self.pacing, &|| ctx.stopped()) {
                 Ok(()) => {
@@ -773,6 +779,28 @@ impl Pipeline {
     /// Whether every step is left out (none, or all skipped for failing or idle).
     fn no_steps_run(&self) -> bool {
         self.steps.iter().all(Entry::left_out)
+    }
+
+    /// The decoder's picture laid out for the camera on the card (gpu_pack.rs), None when that isn't possible or failed.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    fn pack_plain(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+        let gpu = self.gpu().filter(|gpu| !gpu.is_lost() && !gpu.is_software())?;
+        match gpu.pack(frame, &|| ctx.stopped()) {
+            Ok(packed) => {
+                self.balance.note_wait(packed.waited_ns);
+                Some(Arc::new(packed))
+            }
+            // The picture goes the usual way instead, and that says when the card itself has failed
+            Err(why) => {
+                log::debug!("A picture wasn't packed on the card: {why}");
+                None
+            }
+        }
+    }
+
+    #[cfg(not(all(target_os = "linux", ffmpeg)))]
+    fn pack_plain(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+        None
     }
 
     /// Takes the decoder's picture in on the card, converted there into I420; anything that stops that leaves it to come down the CPU's way.

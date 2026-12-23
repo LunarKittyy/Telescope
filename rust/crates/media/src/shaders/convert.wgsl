@@ -137,9 +137,85 @@ fn rgb_at(uv: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(p0, smp, uv, 0.0).rgb;
 }
 
+// A sample of plane `mode` (3 Y, 4 U, 5 V, 6 both chroma) straight from the decoder's NV12, in whole bytes with the CPU's integer maths
+fn from_nv12(at: vec2<i32>, mode: u32) -> vec4<f32> {
+    if (conv.settings.x & 48u) == 0u {
+        if mode == 3u {
+            return vec4<f32>(textureLoad(p0, at, 0).r, 0.0, 0.0, 1.0);
+        }
+        let uv = textureLoad(p1, at, 0).rg;
+        if mode == 4u {
+            return vec4<f32>(uv.r, 0.0, 0.0, 1.0);
+        }
+        if mode == 5u {
+            return vec4<f32>(uv.g, 0.0, 0.0, 1.0);
+        }
+        return vec4<f32>(uv.r, uv.g, 0.0, 1.0);
+    }
+    // The same bytes the CPU makes of it (yuv.rs standard), so a stream can move between the two ways without a change in colour
+    if (conv.settings.x & 48u) == 32u {
+        // BT.601 in the full range is only squeezed into the limited range
+        if mode == 3u {
+            return level(squeeze_luma(byte(textureLoad(p0, at, 0).r)));
+        }
+        let uv = textureLoad(p1, at, 0).rg;
+        if mode == 6u {
+            return vec4<f32>(f32(squeeze_chroma(byte(uv.r))) / 255.0, f32(squeeze_chroma(byte(uv.g))) / 255.0, 0.0, 1.0);
+        }
+        return level(squeeze_chroma(byte(select(uv.g, uv.r, mode == 4u))));
+    }
+    // Any other matrix: each chroma sample colours its 2 x 2 pixels, and the top left one's colour gives the sample back
+    let luma_at = select(at * 2, at, mode == 3u);
+    let uv = textureLoad(p1, select(at, at / 2, mode == 3u), 0).rg;
+    let rgb = cpu_colour(byte(textureLoad(p0, luma_at, 0).r), byte(uv.r) - 128, byte(uv.g) - 128);
+    if mode == 3u {
+        return level(weigh(16 << 6u, rgb, vec3<i32>(8421, 16515, 3211)));
+    }
+    let u = weigh(128 << 6u, rgb, vec3<i32>(-4850, -9535, 14385));
+    let v = weigh(128 << 6u, rgb, vec3<i32>(14385, -12059, -2327));
+    if mode == 6u {
+        return vec4<f32>(f32(u) / 255.0, f32(v) / 255.0, 0.0, 1.0);
+    }
+    return level(select(v, u, mode == 4u));
+}
+
+// The whole picture as I420 in one target settings.y pixels wide: byte after byte, as it lies in memory
+fn packed(pos: vec2<u32>) -> vec4<f32> {
+    let i = pos.y * conv.settings.y + pos.x;
+    let w = conv.settings.z;
+    let luma = w * conv.settings.w;
+    if i < luma {
+        return from_nv12(vec2<i32>(vec2<u32>(i % w, i / w)), 3u);
+    }
+    let cw = (w + 1u) / 2u;
+    let plane = cw * ((conv.settings.w + 1u) / 2u);
+    let c = i - luma;
+    if c >= 2u * plane {
+        return vec4<f32>(0.0);
+    }
+    let k = c % plane;
+    return from_nv12(vec2<i32>(vec2<u32>(k % cw, k / cw)), select(5u, 4u, c < plane));
+}
+
+// A plane of a picture `packed` made, which p0 holds
+fn unpacked(at: vec2<u32>, mode: u32) -> vec4<f32> {
+    let w = conv.settings.z;
+    let luma = w * conv.settings.w;
+    let cw = (w + 1u) / 2u;
+    let plane = cw * ((conv.settings.w + 1u) / 2u);
+    let i = select(luma + select(plane, 0u, mode == 4u) + at.y * cw, at.y * w, mode == 3u) + at.x;
+    return vec4<f32>(textureLoad(p0, vec2<u32>(i % conv.settings.y, i / conv.settings.y), 0).r, 0.0, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let mode = conv.settings.x & 7u;
+    if (conv.settings.x & 256u) != 0u {
+        return packed(vec2<u32>(in.pos.xy));
+    }
+    if (conv.settings.x & 512u) != 0u {
+        return unpacked(vec2<u32>(in.pos.xy), mode);
+    }
     if mode <= 2u {
         let taps = conv.settings.y;
         // A plane read stretched (SCALE_UV): the factors are in the first two terms of the matrix, as f32 bits
@@ -167,45 +243,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // All of it in whole bytes with the CPU's integer maths (rgb_to_420), so the two sides round the same way.
     var c = vec3<i32>(0);
     if (conv.settings.x & 64u) != 0u {
-        let at = vec2<i32>(in.pos.xy);
-        if (conv.settings.x & 48u) == 0u {
-            if mode == 3u {
-                return vec4<f32>(textureLoad(p0, at, 0).r, 0.0, 0.0, 1.0);
-            }
-            let uv = textureLoad(p1, at, 0).rg;
-            if mode == 4u {
-                return vec4<f32>(uv.r, 0.0, 0.0, 1.0);
-            }
-            if mode == 5u {
-                return vec4<f32>(uv.g, 0.0, 0.0, 1.0);
-            }
-            return vec4<f32>(uv.r, uv.g, 0.0, 1.0);
-        }
-        // The same bytes the CPU makes of it (yuv.rs standard), so a stream can move between the two ways without a change in colour
-        if (conv.settings.x & 48u) == 32u {
-            // BT.601 in the full range is only squeezed into the limited range
-            if mode == 3u {
-                return level(squeeze_luma(byte(textureLoad(p0, at, 0).r)));
-            }
-            let uv = textureLoad(p1, at, 0).rg;
-            if mode == 6u {
-                return vec4<f32>(f32(squeeze_chroma(byte(uv.r))) / 255.0, f32(squeeze_chroma(byte(uv.g))) / 255.0, 0.0, 1.0);
-            }
-            return level(squeeze_chroma(byte(select(uv.g, uv.r, mode == 4u))));
-        }
-        // Any other matrix: each chroma sample colours its 2 x 2 pixels, and the top left one's colour gives the sample back
-        let luma_at = select(at * 2, at, mode == 3u);
-        let uv = textureLoad(p1, select(at, at / 2, mode == 3u), 0).rg;
-        let rgb = cpu_colour(byte(textureLoad(p0, luma_at, 0).r), byte(uv.r) - 128, byte(uv.g) - 128);
-        if mode == 3u {
-            return level(weigh(16 << 6u, rgb, vec3<i32>(8421, 16515, 3211)));
-        }
-        let u = weigh(128 << 6u, rgb, vec3<i32>(-4850, -9535, 14385));
-        let v = weigh(128 << 6u, rgb, vec3<i32>(14385, -12059, -2327));
-        if mode == 6u {
-            return vec4<f32>(f32(u) / 255.0, f32(v) / 255.0, 0.0, 1.0);
-        }
-        return level(select(v, u, mode == 4u));
+        return from_nv12(vec2<i32>(in.pos.xy), mode);
     } else if mode >= 4u {
         let at = vec2<i32>(in.pos.xy) * 2;
         let last = vec2<i32>(i32(conv.settings.z) - 1, i32(conv.settings.w) - 1);
