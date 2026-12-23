@@ -584,6 +584,12 @@ impl Gpu {
         let _ = self.device.poll(wgpu::PollType::Poll);
     }
 
+    /// Waits until the card has done everything it was sent, for tests.
+    #[cfg(test)]
+    pub(crate) fn wait_until_idle(&self) {
+        self.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    }
+
     /// How many bytes of textures are kept for the next frame, for tests.
     #[cfg(test)]
     pub(crate) fn kept_bytes(&self) -> usize {

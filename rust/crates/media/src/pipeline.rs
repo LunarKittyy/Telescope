@@ -3556,6 +3556,10 @@ pub(crate) mod tests {
         let mut p = with_pictures(cpu, Place::Cpu, Vec::new());
         let out = p.process(grey(8, 8, 100), &NoContext);
         assert_eq!((out.data[0], p.last_transfers, asked.load(Ordering::SeqCst)), (99, (0, 0), 0));
+        // The step's own picture went up without anyone waiting for it, and a software card still drawing at exit crashes
+        if let Some(gpu) = Gpu::shared() {
+            gpu.wait_until_idle();
+        }
     }
 
     /// Asks for a mask the way Background does for its picture, and notes the luma of the frame it was shown.
