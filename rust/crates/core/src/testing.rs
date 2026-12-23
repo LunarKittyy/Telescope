@@ -46,6 +46,35 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     dir
 }
 
+/// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
+#[derive(Clone, Copy, Debug)]
+pub struct Share {
+    pub part: usize,
+    pub of: usize,
+}
+
+impl Share {
+    /// The cases that are this part's.
+    pub fn of<T>(self, cases: impl IntoIterator<Item = T>) -> impl Iterator<Item = T> {
+        cases.into_iter().skip(self.part).step_by(self.of)
+    }
+}
+
+/// Makes a check that takes a `Share` into one test per name, so a long one runs on several cores and CI runners: `shares!(check: a, b, c);`
+#[macro_export]
+macro_rules! shares {
+    ($check:ident: $($name:ident),+ $(,)?) => {
+        mod $check {
+            const NAMES: &[&str] = &[$(stringify!($name)),+];
+            $(#[test]
+            fn $name() {
+                let part = NAMES.iter().position(|n| *n == stringify!($name)).unwrap();
+                super::$check($crate::testing::Share { part, of: NAMES.len() });
+            })+
+        }
+    };
+}
+
 struct NoFrames;
 
 impl FrameStore for NoFrames {
@@ -1040,3 +1069,16 @@ pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::Share;
+
+    #[test]
+    fn shares_deal_out_every_case_once() {
+        for (cases, of) in [(0, 3), (1, 3), (26, 8), (6, 6)] {
+            let mut dealt: Vec<i32> = (0..of).flat_map(|part| Share { part, of }.of(0..cases)).collect();
+            dealt.sort();
+            assert_eq!(dealt, (0..cases).collect::<Vec<_>>());
+        }
+    }
+}
