@@ -134,6 +134,8 @@ export component PresetsHeader inherits HorizontalLayout {
             root.leaving = false;
             menu.show();
         }
+        // Measures the menu's longest command: in here, since the header lays out its own children
+        save-words := Text { visible: false; text: save-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
     }
 
     // How tall each list is on its own: its rows and the padding (the three commands and the divider under the names)
@@ -147,7 +149,6 @@ export component PresetsHeader inherits HorizontalLayout {
     property <length> sub-y: max(0px, min(Theme.u(2.5) + Theme.u(13) * names.length + (names.length > 0 ? Theme.u(4.5) : 0px) + Theme.u(13) * (root.sub == "rename" ? 1 : 2), room - sub-h));
     // Wide enough for the longest command, as far as the window has room for both lists
     property <length> main-w: clamp(save-words.preferred-width + Theme.u(14), Theme.u(95), max(Theme.u(95), WindowBox.width - Theme.u(105)));
-    save-words := Text { visible: false; text: save-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
     // One pop-up holds the menu and, beside it, the Rename or Delete list once that is asked for: a second pop-up would take the first one's place
     menu := PopupWindow {
         x: 0;
