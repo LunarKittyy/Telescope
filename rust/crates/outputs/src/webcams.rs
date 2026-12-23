@@ -759,6 +759,8 @@ pub struct GphotoScanner {
     library: bool,
     state: std::sync::Arc<std::sync::Mutex<GphotoState>>,
     last: Option<std::time::Instant>,
+    /// The last look's thread. One that has ended isn't running whatever the state says: it crashed.
+    look: Option<std::thread::JoinHandle<()>>,
     /// Called from the look's thread when it finds a different set of cameras than before.
     on_change: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
     /// How to tell which USB devices are plugged in; a look only happens when they change. None looks every time.
@@ -768,7 +770,7 @@ pub struct GphotoScanner {
 #[cfg(any(target_os = "linux", windows))]
 impl GphotoScanner {
     pub fn new(program: &str, every: std::time::Duration, limit: std::time::Duration) -> GphotoScanner {
-        GphotoScanner { program: program.into(), every, limit, library: false, state: Default::default(), last: None, on_change: None, usb: None }
+        GphotoScanner { program: program.into(), every, limit, library: false, state: Default::default(), last: None, look: None, on_change: None, usb: None }
     }
 
     pub fn system() -> GphotoScanner {
@@ -788,7 +790,7 @@ impl GphotoScanner {
     pub fn scan(&mut self) -> Vec<Device> {
         let (missing, running) = {
             let st = self.state.lock().unwrap();
-            (st.missing, st.running)
+            (st.missing, st.running && self.look.as_ref().is_some_and(|t| !t.is_finished()))
         };
         let wait = if missing { std::time::Duration::from_secs(60) } else { self.every };
         if !running && self.last.is_none_or(|t| t.elapsed() >= wait) {
@@ -801,7 +803,7 @@ impl GphotoScanner {
             }
             self.state.lock().unwrap().running = true;
             let (state, program, limit, library, on_change) = (self.state.clone(), self.program.clone(), self.limit, self.library, self.on_change.clone());
-            std::thread::spawn(move || {
+            self.look = Some(std::thread::spawn(move || {
                 // Through libgphoto2 when it's there (the release carries one, so no gphoto2 command is needed), else the command
                 let out = if library && crate::webcam_capture::gphoto_lib::available() {
                     crate::webcam_capture::gphoto_lib::detect().map(|found| {
@@ -863,7 +865,7 @@ impl GphotoScanner {
                         f();
                     }
                 }
-            });
+            }));
         }
         gphoto_devices(&self.state.lock().unwrap().found)
     }
