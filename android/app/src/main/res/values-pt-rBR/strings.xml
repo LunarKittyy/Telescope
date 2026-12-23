@@ -7,7 +7,6 @@
     <string name="black_screen_description">Escurecer a tela sem parar a transmissão</string>
     <string name="black_screen_hint">Toque duas vezes para reativar a tela</string>
     <string name="port_busy_title">Outro app está usando a porta do Telescope</string>
-    <string name="port_busy_text">Seu computador não consegue alcançar este celular porque outro app está usando a porta que o Telescope precisa. Provavelmente é outra versão do Telescope, como o Telescope (dev). Feche esse app e abra este de novo.</string>
     <string name="old_computer_title">O app do computador está desatualizado</string>
     <string name="old_computer_text">Atualize o Telescope em %1$s para continuar usando este celular com ele</string>
     <string name="old_computer_text_unnamed">Atualize o Telescope no seu computador para continuar usando este celular com ele</string>

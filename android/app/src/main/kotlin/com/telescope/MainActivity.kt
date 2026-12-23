@@ -48,7 +48,7 @@ class MainActivity : LookActivity() {
     private lateinit var cardPermissions: CardView
     private lateinit var layoutPermissionsContainer: LinearLayout
     private lateinit var cardUpdate: View
-    private lateinit var cardPortBusy: View
+    private lateinit var cardProblem: View
     private lateinit var cardOldComputer: View
     private lateinit var tvOldComputer: TextView
     private lateinit var cardComputerVersion: View
@@ -73,9 +73,11 @@ class MainActivity : LookActivity() {
             if (starting && CameraStreamService.instance == null && !SessionStartWindow.open()) starting = false
             adoptRemoteStart()
             NetworkPairing.requests.tick()
+            Updater.recoverStuckInstall()
             updateStatusText()
             renderComputerVersion()
             renderOldComputer()
+            renderProblem()
             uiHandler.postDelayed(this, 1000)
         }
     }
@@ -183,7 +185,7 @@ class MainActivity : LookActivity() {
         // Icon only, so a long press says what it does
         androidx.appcompat.widget.TooltipCompat.setTooltipText(btnBlackScreen, getString(R.string.black_screen_description))
         cardUpdate    = findViewById(R.id.cardUpdate)
-        cardPortBusy  = findViewById(R.id.cardPortBusy)
+        cardProblem   = findViewById(R.id.cardProblem)
         cardOldComputer = findViewById(R.id.cardOldComputer)
         tvOldComputer = findViewById(R.id.tvOldComputer)
         cardComputerVersion = findViewById(R.id.cardComputerVersion)
@@ -193,6 +195,20 @@ class MainActivity : LookActivity() {
         btnUpdate     = findViewById(R.id.btnUpdate)
         btnUpdate.setOnClickListener { startUpdate() }
         checkPermissions()
+        if (savedInstanceState?.getBoolean(KEY_BLACK) == true) blackScreen.enter()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_BLACK, blackScreen.black)
+    }
+
+    // What keeps a computer from reaching the phone or finding it again
+    private fun renderProblem() {
+        val busy = SessionEndpoint.portBusy
+        cardProblem.visibility = if (busy || SessionEndpoint.storageFull) View.VISIBLE else View.GONE
+        findViewById<CardHeader>(R.id.headerProblem).title.show(getString(if (busy) R.string.port_busy_title else R.string.storage_full_title))
+        findViewById<TextView>(R.id.tvProblem).show(getString(if (busy) R.string.port_busy_text else R.string.storage_full_text))
     }
 
     // An older Telescope on a computer keeps trying the old ports: say so, with its name when this phone knows it
@@ -209,6 +225,7 @@ class MainActivity : LookActivity() {
         NetworkPairing.requests.setInFront(true)
         blackScreen.resume()
         checkPermissions()
+        showWaitForComputer()  // notifications may have been switched meanwhile
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
         if (shouldResumePendingUpdate(waiting != null, canInstallUpdates(), streamBusyNow() || starting)) {
@@ -228,8 +245,6 @@ class MainActivity : LookActivity() {
         renderPairing()
         renderUpdate()
         // Reachable while screen is up; service holds reference after screen goes dark
-        SessionEndpoint.portBusyListener = { busy -> runOnUiThread { cardPortBusy.visibility = if (busy) View.VISIBLE else View.GONE } }
-        cardPortBusy.visibility = if (SessionEndpoint.portBusy) View.VISIBLE else View.GONE
         SessionEndpoint.screenStarted(this)
         syncWaitForComputer()
         AccessoryLink.resume(this)
@@ -258,6 +273,8 @@ class MainActivity : LookActivity() {
             checkWaitForComputer.isChecked = on
             checkWaitForComputer.setOnCheckedChangeListener(waitListener)
         }
+        findViewById<View>(R.id.tvWaitNotifications).visibility =
+            if (on && !StreamLauncher.notificationsShown(this, WaitingService.CHANNEL_ID)) View.VISIBLE else View.GONE
     }
 
     // "Stop waiting" can be tapped while the app is on screen, where onStart doesn't run again. A field, as listeners are held weakly.
@@ -291,7 +308,6 @@ class MainActivity : LookActivity() {
         unregisterReceiver(pairReceiver)
         NetworkPairing.requests.listener = null
         closePairDialog()
-        SessionEndpoint.portBusyListener = null
         SessionEndpoint.screenStopped()
         super.onStop()
     }
@@ -695,11 +711,10 @@ class MainActivity : LookActivity() {
         updateStatusText()
     }
 
-    private fun askedBefore(permission: String): Boolean =
-        getSharedPreferences(CameraStreamService.PREFS_SETUP, MODE_PRIVATE).getBoolean(permission, false)
+    private var askedAtMs = 0L
 
     private fun ask(permission: String) {
-        getSharedPreferences(CameraStreamService.PREFS_SETUP, MODE_PRIVATE).edit().putBoolean(permission, true).apply()
+        askedAtMs = IntervalClock.nowMs()
         ActivityCompat.requestPermissions(this, arrayOf(permission), RC_PERMS)
     }
 
@@ -745,22 +760,14 @@ class MainActivity : LookActivity() {
         }
 
         val perm = step.permission
-        val action = if (perm == null) SetupSteps.Action.ASK else SetupSteps.action(
-            granted = false,
-            askedBefore = askedBefore(perm),
-            showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, perm),
-        )
         val btn = LookButton(this)
         btn.apply {
             setRole(if (primary) LookButton.Role.PRIMARY else LookButton.Role.PLAIN, attrColor(R.attr.tsAccent))
-            setText(if (action == SetupSteps.Action.SETTINGS) R.string.open_settings else R.string.allow)
+            setText(R.string.allow)
             setOnClickListener {
-                when {
-                    perm == null -> openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                        .apply { data = Uri.parse("package:$packageName") })
-                    action == SetupSteps.Action.SETTINGS -> openAppSettings()
-                    else -> ask(perm)
-                }
+                if (perm != null) ask(perm)
+                else openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .apply { data = Uri.parse("package:$packageName") })
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -795,6 +802,13 @@ class MainActivity : LookActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != RC_PERMS) return
+        val asked = permissions.firstOrNull()
+        if (asked != null && SetupSteps.needsSettings(
+                granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
+                showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, asked),
+                answeredInMs = IntervalClock.nowMs() - askedAtMs,
+            )
+        ) openAppSettings()
         checkPermissions()
         // Android's question leaves the app on screen, so onStart doesn't run: waiting picks up the camera or mic now
         syncWaitForComputer()
@@ -866,23 +880,26 @@ class MainActivity : LookActivity() {
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true
-            val taken = service?.cameraTaken == true
+            val gone = service?.cameraGone
             val tooHot = service?.heatPaused == true
             tvStatus.show(getString(when {
                 tooHot -> R.string.status_too_hot
-                taken -> R.string.status_camera_taken
+                gone == CameraGone.OTHER_APP -> R.string.status_camera_taken
+                gone == CameraGone.ACCESS_OFF -> R.string.status_camera_access_off
+                gone == CameraGone.FAILED -> R.string.status_camera_failed
                 !viewed -> R.string.status_waiting_for_computer
                 service?.cameraOff == true -> R.string.status_mic_only
                 else -> R.string.status_streaming
             }))
-            val tone = if (viewed && !taken && !tooHot) R.attr.tsOk else R.attr.tsWarn
+            val tone = if (viewed && gone == null && !tooHot) R.attr.tsOk else R.attr.tsWarn
             tvStatus.setTextColor(attrColor(tone))
-            showStatusDetail(if (viewed && !taken && !tooHot) statusDetail() else emptyList(), tone)
+            showStatusDetail(if (viewed && gone == null && !tooHot) statusDetail() else emptyList(), tone)
         } else {
             tvStatus.show(getString(if (busy) R.string.status_starting else R.string.status_not_streaming))
             tvStatus.setTextColor(attrColor(R.attr.tsInk2))
             showStatusDetail(emptyList(), R.attr.tsInk2)
         }
+        blackScreen.showStatus()
         if (::cardUpdate.isInitialized && cardUpdate.visibility == View.VISIBLE) renderUpdate()
     }
 
@@ -935,6 +952,7 @@ class MainActivity : LookActivity() {
         // Process-wide, since a run outlives the screen that started it
         private val pairingRuns = PairingRuns()
         private const val RC_PERMS = 100
+        private const val KEY_BLACK = "black"
         // The header without its two texts (activity_main.xml): margins, logo, three buttons
         private const val HEADER_REST_DP = 218
         // Lets the desktop app push a pairing payload straight over adb when
