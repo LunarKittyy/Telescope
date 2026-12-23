@@ -1359,18 +1359,21 @@ fn a_pick_a_hold_or_a_preset_ends_what_the_computer_was_sent() {
 }
 
 #[test]
-fn only_a_lower_rate_is_told_too_and_a_photo_is_left_alone() {
+fn only_a_lower_rate_is_told_too_and_a_photo_or_a_stack_is_left_alone() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"resolution": "1920 x 1080", "fps": 60})).unwrap();
     start(&mut p, &mut host, "url");
     p.on_phone_state(&mut host, &on_lens(&FOUR_SIZES, 1920, 1080));
-    p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: true });
     long_running(&mut p);
-    for _ in 0..8 {
-        second(&mut p, &mut host, 60, 40.0, 1.0);
+    let photo = |busy| Event::StillBusyChanged { source_id: "phone-a".into(), busy };
+    for (starts, ends) in [(photo(true), photo(false)), (Event::OneSizeWanted { on: true }, Event::OneSizeWanted { on: false })] {
+        p.on_event(&mut host, &starts);
+        for _ in 0..8 {
+            second(&mut p, &mut host, 60, 40.0, 1.0);
+        }
+        assert_eq!(asked(&host).1, None);
+        p.on_event(&mut host, &ends);
     }
-    assert_eq!(asked(&host).1, None);
-    p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: false });
     for _ in 0..8 {
         second(&mut p, &mut host, 60, 40.0, 1.0);
     }

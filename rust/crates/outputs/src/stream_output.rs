@@ -272,6 +272,8 @@ pub struct StreamOutputPlugin {
     view_taken: bool,
     /// A photo or a stack of video frames is under way, which belongs to one size.
     still_busy: bool,
+    /// Pictures of the video are being stacked, which ends when their size changes.
+    one_size: bool,
     /// When Telescope last changed the size itself (monotonic ns).
     trim_at: Option<u64>,
     /// The pick was asked of the phone again after a trim and the phone hasn't shown it yet: the size and when it was sent. Until it does, a size the phone still
@@ -290,7 +292,7 @@ impl StreamOutputPlugin {
             phone_dynamic: None, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
-            trim: None, pace: pace::Pace::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, trim_at: None, restoring: None, no_retrim: None,
+            trim: None, pace: pace::Pace::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
         p.show_fps();
         p
@@ -653,7 +655,7 @@ impl StreamOutputPlugin {
     /// can't flap. A photo under way keeps the size it began at.
     fn reconsider_size(&mut self, host: &mut dyn Host) {
         let (Some(_), Some(live)) = (&self.stream, self.sizes.current()) else { return };
-        if !self.phone_picked || self.still_busy || self.own.is_some() {
+        if !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() {
             return;
         }
         let now = telescope_core::time::monotonic_ns();
@@ -684,7 +686,7 @@ impl StreamOutputPlugin {
     /// Goes by how the stream does at the size and rate sent now: settles on ones this computer can hold, and back up when there is room.
     fn reconsider_pace(&mut self, host: &mut dyn Host, source: &telescope_core::stats::SourceSnapshot, effort: &telescope_core::effort::EffortSnapshot) {
         let Some(live) = self.sizes.current() else { return };
-        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.own.is_some() || self.trim_held {
+        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() || self.trim_held {
             return;
         }
         let now = telescope_core::time::monotonic_ns();
@@ -1607,6 +1609,10 @@ impl StreamOutputPlugin {
             }
             Event::StillBusyChanged { busy, .. } => {
                 self.still_busy = *busy;
+                self.reconsider_size(host);
+            }
+            Event::OneSizeWanted { on } => {
+                self.one_size = *on;
                 self.reconsider_size(host);
             }
             Event::SourceSelected { source_id } => {

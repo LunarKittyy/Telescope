@@ -382,6 +382,8 @@ events! {
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
+    /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
+    "one_size_wanted" => OneSizeWanted { on: bool },
     /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
     /// pinned now, left side first. A card with a star for each readout redraws it from this.
     "bar_pins_changed" => BarPinsChanged { pinned: Vec<String> },
