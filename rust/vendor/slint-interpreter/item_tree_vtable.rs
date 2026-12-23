@@ -246,8 +246,8 @@ impl i_slint_core::item_tree::ItemTree for Instance {
         let cu = &this.root_sub_component.compilation_unit;
         let sc = &cu.sub_components[sc_idx];
         let expr = match orientation {
-            Orientation::Horizontal => sc.layout_info_h.borrow(),
-            Orientation::Vertical => sc.layout_info_v.borrow(),
+            Orientation::Horizontal => cu.read(&sc.layout_info_h),
+            Orientation::Vertical => cu.read(&sc.layout_info_v),
         };
         let mut ctx = crate::eval::EvalContext::new(this.root_sub_component.clone());
         crate::eval::eval_expression(&mut ctx, &expr).try_into().unwrap_or_default()
@@ -293,7 +293,7 @@ impl i_slint_core::item_tree::ItemTree for Instance {
             return AccessibleRole::default();
         };
         let mut ctx = crate::eval::EvalContext::new(owner);
-        crate::eval::eval_expression(&mut ctx, &expr.borrow()).try_into().unwrap_or_default()
+        crate::eval::eval_expression(&mut ctx, &cu.read(expr)).try_into().unwrap_or_default()
     }
 
     fn accessible_string_property(
@@ -309,7 +309,7 @@ impl i_slint_core::item_tree::ItemTree for Instance {
             if let Some(expr) = sc.accessible_prop.get(&(local_idx, what_str.clone())) {
                 let mut ctx = crate::eval::EvalContext::new(owner);
                 if let crate::Value::String(s) =
-                    crate::eval::eval_expression(&mut ctx, &expr.borrow())
+                    crate::eval::eval_expression(&mut ctx, &cu.read(expr))
                 {
                     *result = s;
                     return true;
@@ -327,7 +327,7 @@ impl i_slint_core::item_tree::ItemTree for Instance {
             if let Some(expr) = sc.accessible_prop.get(&(local_idx, what.clone())) {
                 let args = accessibility_action_args(action);
                 let mut ctx = crate::eval::EvalContext::with_arguments(owner, args);
-                crate::eval::eval_expression(&mut ctx, &expr.borrow());
+                crate::eval::eval_expression(&mut ctx, &cu.read(expr));
                 return;
             }
         }
@@ -554,7 +554,7 @@ fn item_geometry_uncached(this: &Instance, item_index: u32) -> LogicalRect {
             _ => return LogicalRect::default(),
         }
     };
-    let expr = expr_cell.borrow();
+    let expr = cu.read(expr_cell);
     let mut ctx = crate::eval::EvalContext::new(ctx_owner);
     if let i_slint_compiler::llr::Expression::Struct { values, .. } = &*expr {
         let mut field = |name: &str| -> f32 {
