@@ -4162,6 +4162,9 @@ msgstr "Mở khung xem trước trong một cửa sổ riêng."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Mở biển báo trong trình duyệt trên máy tính bảng, điện thoại hoặc máy tính khác"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Tùy chọn"
 
@@ -6665,6 +6668,9 @@ msgstr "Telescope không thể khớp các hình ảnh theo thời điểm chụ
 msgid "Telescope can't open that file."
 msgstr "Telescope không thể mở tệp đó."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope không thể đọc hình ảnh từ nguồn gửi này. Hãy thử một nguồn gửi khác hoặc kiểm tra cài đặt đầu ra của nguồn gửi."
 
@@ -6943,6 +6949,9 @@ msgstr "Nguồn đó không còn khả dụng nữa."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Điểm đó hầu như không có màu. Hãy bấm vào chính phông nền."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Các ứng dụng AI đang kết nối lúc này"
@@ -7226,6 +7235,9 @@ msgstr "Chiều cao của khung luồng, tính bằng điểm ảnh."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Bản tách nền chất lượng cao không tải được trên máy tính này. Bản thông thường sẽ được dùng thay thế."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Trình cài đặt đã dừng (mã {code}). Bản sao Telescope này không bị thay đổi."
@@ -7389,6 +7401,9 @@ msgstr "Điện thoại gửi hình ảnh nhỏ nhất vẫn lấp đầy camera
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Điện thoại đã gửi dữ liệu mà phiên bản này không thể đọc. Hãy cập nhật cả hai ứng dụng lên cùng một phiên bản."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Điện thoại đã dừng truyền phát"
@@ -9753,6 +9768,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} không vượt qua kiểm tra mã checksum - không đăng ký"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} phải chỉ định tên thư mục làm \"name\"."
 
@@ -9763,6 +9782,10 @@ msgstr "{file} phải trả về bảng của tiện ích bổ sung ở cuối."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} đã tồn tại. Bạn có muốn thay thế không?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

@@ -512,6 +512,68 @@ fn the_matcher_agrees_with_luas_on_made_up_patterns() {
     eprintln!("{} made-up patterns on {} subjects, {compared} results compared", patterns.len(), subjects.len());
 }
 
+/// Scripts using the table functions and string.rep, short and long, right and wrong.
+const TABLE_SCRIPTS: &[&str] = &[
+    "table.insert(t, 4) table.insert(t, 1, 0) table.insert(t, #t + 1, 5) return show(t)",
+    "local n = {} for i = 1, 3000 do n[i] = i end table.insert(n, 2, 'x') return show(n)",
+    "local n = {} for i = 1, 3000 do n[i] = i end return table.remove(n, 2), table.remove(n), show(n)",
+    "return table.remove(t), table.remove(t, 1), table.remove(t, 2), show(t), table.remove({}), table.remove({}, 0), table.remove({}, 1)",
+    "return show(table.move(t, 1, 3, 2)), show(table.move(t, 2, 3, 1)), show(table.move(t, 1, 3, 3, {})), show(table.move(t, 3, 1, 9))",
+    "local n = {} for i = 1, 3000 do n[i] = i end return show(table.move(n, 1, 3000, 11)), show(table.move(n, 11, 3010, 1)), show(table.move(n, 1, 3000, 5, {}))",
+    "return table.concat(t), table.concat(t, ', '), table.concat(t, 0, 2), table.concat(t, '-', 2, 2), table.concat(t, '-', 3, 2), table.concat({}, 'x'), table.concat({ 1.5, 2^53 }, ' ')",
+    "local n = {} for i = 1, 3000 do n[i] = i end return table.concat(n, ';'), table.concat(n, ';', 5, 2004), table.concat(n)",
+    "return table.unpack(t), (table.unpack(t)), table.unpack(t, 2), table.unpack(t, 2, 5), table.unpack(t, 3, 1), table.unpack(t, '2', 2.0)",
+    "local n = {} for i = 1, 3000 do n[i] = i end return select('#', table.unpack(n)), (select(3000, table.unpack(n)))",
+    "local n = {} for i = 1, 90 do n[i] = i * 37 % 91 end table.sort(n) return show(n)",
+    "local n = {} for i = 1, 3000 do n[i] = i * 1237 % 3001 end table.sort(n) table.sort(n, function(a, b) return a > b end) return show(n)",
+    "local n = { 'b', 'a', 'c' } table.sort(n, nil) return show(n)",
+    // Through a metatable
+    "local log = {} local p = setmetatable({}, { __index = function(_, k) log[#log + 1] = 'r' .. k return t[k] end, __newindex = function(_, k, v) log[#log + 1] = 'w' .. k t[k] = v end, __len = function() return #t end }) table.insert(p, 9) table.insert(p, 2, 8) local gone = table.remove(p, 1) table.move(p, 1, 2, 2) return gone, table.concat(p, ' '), table.unpack(p), show(t), show(log)",
+    "local p = setmetatable({}, { __index = function(_, k) return -k end, __newindex = rawset, __len = function() return 4 end }) return table.concat(p, ' '), (table.unpack(p)), show(table.move(p, 1, 4, 1, {}))",
+    "return table.concat(setmetatable({}, { __len = function() return 'x' end }))",
+    "table.sort(setmetatable({}, { __len = function() return 2^31 end }))",
+    // Wrong arguments
+    "table.insert(t)", "table.insert(t, 1, 2, 3)", "table.insert(t, 9, 1)", "table.insert(t, 0, 1)", "table.insert(t, 'x', 1)", "table.insert(t, 1.5, 1)", "table.insert(nil, 1)", "table.insert()",
+    "table.remove(t, 9)", "table.remove(t, 'x')", "table.remove(t, {})", "table.remove(7)", "table.remove()",
+    "table.move(t, 1, 2)", "table.move(t, 1, {}, 3)", "table.move(1, 1, 2, 3)", "table.move(t, 1, 2, 3, 4)", "table.move(t, 0, math.maxinteger, 2)", "table.move(t, 1, math.maxinteger, 2)",
+    "table.concat({ 1, {}, 3 })", "table.concat({ 1, nil, 3 }, ',', 1, 3)", "table.concat(t, {})", "table.concat(t, '', 'x')", "table.concat(t, '', 1, 'x')", "table.concat()", "table.concat('x')",
+    "return table.concat({ {} }, ',')",
+    "local n = {} for i = 1, 3000 do n[i] = i end n[2500] = true table.concat(n)",
+    "table.unpack(t, 1, 1e7)", "table.unpack(t, 'x')", "table.unpack(t, 1, {})",
+    "table.sort({ 3, 'x', 1 })", "table.sort({ {}, {} })", "table.sort(t, 1)", "table.sort(5)", "table.sort({ 3, 1, 2, 5, 4 }, function() return true end)", "table.sort({ 2, 1 }, function() error('mine') end)",
+    "local n = {} for i = 1, 3000 do n[i] = i end n[1500] = {} table.sort(n)",
+    // string.rep
+    "return ('ab'):rep(3), ('ab'):rep(3, '-'), ('ab'):rep(1, '-'), ('ab'):rep(0), ('ab'):rep(-1), string.rep(5, 2, 0), (''):rep(5), (''):rep(3, ','), ('x'):rep('3'), ('x'):rep(2.0), ('x'):rep(2, nil)",
+    "('ab'):rep()", "('ab'):rep({})", "('ab'):rep(1.5)", "('ab'):rep(2, {})", "string.rep()", "string.rep({}, 2)", "('ab'):rep(math.maxinteger)",
+];
+
+#[test]
+fn the_table_functions_give_the_results_of_luas_own() {
+    use mlua::{Lua, LuaOptions, StdLib};
+    let run = |own: bool| -> Vec<String> {
+        let lua = Lua::new_with(StdLib::STRING | StdLib::TABLE | StdLib::MATH, LuaOptions::default()).unwrap();
+        if own {
+            telescope_plugin_host::lua_pattern::install(&lua, &lua.globals().get("string").unwrap()).unwrap();
+            telescope_plugin_host::lua_table::install(&lua).unwrap();
+        }
+        let runner: mlua::Function = lua.load(r##"
+            local code = ...
+            function show(t) local o = {} for i = 1, 3100 do if t[i] == nil then break end o[i] = tostring(t[i]) end return table.concat(o, " ") end
+            t = { 1, 2, 3 }
+            local function text(...)
+                local o = {}
+                for i = 1, select("#", ...) do o[i] = tostring((select(i, ...))) end
+                return table.concat(o, "|")
+            end
+            return text(pcall(assert(load(code, "=script"))))
+        "##).into_function().unwrap();
+        TABLE_SCRIPTS.iter().map(|code| runner.call::<String>(*code).unwrap()).collect()
+    };
+    let different: Vec<String> = TABLE_SCRIPTS.iter().zip(run(false).iter().zip(&run(true))).filter(|(_, (a, b))| a != b)
+        .map(|(code, (a, b))| format!("{code}\n   lua:  {}\n   ours: {}", a.chars().take(300).collect::<String>(), b.chars().take(300).collect::<String>())).collect();
+    assert!(different.is_empty(), "{}", different.join("\n"));
+}
+
 #[test]
 fn everyday_patterns_still_work_on_long_texts() {
     let got = answer_soon("everyday", r#"
@@ -1067,6 +1129,25 @@ fn a_coroutine_is_held_to_the_time_limit() {
         let err = stopped_soon(name, body).unwrap_err();
         assert!(err.contains("took too long"), "{name}: {err}");
     }
+}
+
+#[test]
+fn long_work_in_the_table_functions_is_held_to_the_time_limit() {
+    // `long` claims a huge length and gives its values without running any Lua code
+    let long = "local long = setmetatable({}, { __len = function() return 2^31 - 2 end, __index = type, __newindex = type }) ";
+    for (name, body) in [
+        ("move", "table.move({}, 1, 2^62, 1, {})"),
+        ("move_back", "table.move({}, 1, 2^61, 2)"),
+        ("insert", "table.insert(long, 1, 1)"),
+        ("remove", "table.remove(long, 1)"),
+        ("sort", "table.sort(long)"),
+        ("concat", "local none = setmetatable({}, { __index = table.concat }) table.concat(setmetatable({}, { __index = none }), '', 1, 2^62)"),
+        ("unpack", "local wide = setmetatable({}, { __index = function() return 1 end }) while true do local _ = table.unpack(wide, 1, 1000) end"),
+    ] {
+        let err = stopped_soon(&format!("long_{name}"), &format!("{long}{body}")).unwrap_err();
+        assert!(err.contains("took too long"), "{name}: {err}");
+    }
+    assert_eq!(stopped_soon("long_rep", "return #string.rep('', math.maxinteger)").unwrap(), json!(0));
 }
 
 #[test]

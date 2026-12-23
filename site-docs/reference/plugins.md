@@ -72,6 +72,10 @@ Shared plugins come as a `.zip` file.
 
 **A plugin is a script that runs inside Telescope.** It can't open files, start programs or use the network, but it can change what your camera shows, control your phone and show notifications. Only install ones from someone you trust.
 
+{% <upcoming version="5.5.0"> %}
+A plugin's card can't open web pages or read your clipboard. Links from a plugin are buttons in a banner that you press.
+{% </upcoming> %}
+
 Updating
 : Install the new `.zip` the same way. Telescope shows a prompt before replacing the old one, keeps its settings and leaves the new version off until you decide to trust it.
 

@@ -4171,6 +4171,9 @@ msgstr "Abre a pré-visualização em uma janela separada."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Abra o sinal em um navegador em um tablet, celular ou outro computador"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Opção"
 
@@ -6681,6 +6684,9 @@ msgstr "O Telescope não consegue sincronizar as imagens pelo momento em que for
 msgid "Telescope can't open that file."
 msgstr "O Telescope não consegue abrir esse arquivo."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "O Telescope não consegue ler a imagem deste emissor. Tente outro emissor ou verifique as configurações de saída dele."
 
@@ -6960,6 +6966,9 @@ msgstr "Essa fonte não está mais disponível."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Esse ponto quase não tem cor. Clique na própria tela."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Os apps de IA conectados no momento"
@@ -7243,6 +7252,9 @@ msgstr "A altura da caixa da transmissão, em pixels."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "O recorte de alta qualidade não carregou neste computador. O recorte normal é usado no lugar."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "O instalador parou (código {code}). Esta cópia do Telescope não foi alterada."
@@ -7406,6 +7418,9 @@ msgstr "O celular envia a menor imagem que ainda preenche a câmera virtual, o q
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "O celular enviou dados que esta versão não consegue ler. Atualize ambos os apps para a mesma versão."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "O celular parou de transmitir"
@@ -9772,6 +9787,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} falhou na verificação de checksum - não registrando"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "O {file} precisa informar o nome da pasta como \"name\"."
 
@@ -9782,6 +9801,10 @@ msgstr "O {file} precisa retornar a tabela do plugin no final."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} já existe. Substituir?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
