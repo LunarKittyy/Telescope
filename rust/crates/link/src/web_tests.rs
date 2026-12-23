@@ -656,3 +656,16 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
     drop(held);
     assert!(used < 0.3, "the accept loop used {used:.2} s of CPU in one second while it couldn't accept");
 }
+
+#[test]
+fn a_server_started_right_after_it_stopped_gets_its_port_back() {
+    let mut running = start(0);
+    let port = running.server.port();
+    // About 1 restart in 200 lands on another port
+    let moved = (0..10_000).find(|_| {
+        running.server.stop();
+        running = start(port);
+        running.server.stats().fell_back
+    });
+    assert_eq!(moved, None, "this restart ended up on another port");
+}

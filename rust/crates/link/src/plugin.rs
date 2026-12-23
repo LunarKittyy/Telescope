@@ -291,6 +291,8 @@ pub struct ConnectionPlugin {
     forgot: Forgot,
     /// Add on a found phone: where it stands, and the request the phone took (with the try it belongs to).
     net_flow: Option<net_pair::Flow>,
+    /// The request the step closed on last: the phone may have accepted it just before.
+    net_closed: Option<net_pair::Flow>,
     /// Each try's request on the phone, so a late one can still be taken back with its own handle.
     net_asked: Arc<std::sync::Mutex<HashMap<u64, Arc<dyn NetworkPairing>>>>,
     net_tries: u64,
@@ -303,6 +305,8 @@ pub struct ConnectionPlugin {
     cable_question: Option<(CablePhone, Issue)>,
     /// A phone that paired over the cable, and which cable, until it's saved.
     cable_paired: Option<(String, String)>,
+    /// The cable step closed on last, as net_closed.
+    cable_closed: Option<cable_pair::Flow>,
     /// What the firewall check reads and runs.
     firewall_sys: Arc<dyn firewall::System + Send + Sync>,
 }
@@ -321,8 +325,8 @@ impl ConnectionPlugin {
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
-            found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
-            cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None,
+            found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_closed: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
+            cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None, cable_closed: None,
             firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
         }
     }
@@ -1224,6 +1228,13 @@ impl ConnectionPlugin {
         let try_id = data["try"].as_u64().unwrap_or_default();
         let answer: PairAnswer = serde_json::from_value(data["answer"].clone()).unwrap_or(PairAnswer::Failed);
         let now = self.now();
+        // Accepted as the step closed: the phone has saved this computer, so it's kept, as one that used the QR code is
+        if let Some(phone) = self.net_closed.as_mut().and_then(|f| f.answered(try_id, answer.clone(), now)) {
+            if !self.replaces_pin(&phone) {
+                self.network_paired(host, phone);
+            }
+            return;
+        }
         let Some(flow) = self.net_flow.as_mut() else { return };
         let phone = flow.answered(try_id, answer, now);
         let (waiting, timed_out) = (flow.waiting(), flow.step == net_pair::Step::TimedOut);
@@ -1240,10 +1251,14 @@ impl ConnectionPlugin {
         }
         self.render_add(host, self.add_open);
         if let Some(phone) = phone {
-            log::info!("Paired with {} over the network", phone.name);
-            self.found_phones.retain(|f| f.id != phone.id);
-            self.phone_paired(host, phone);
+            self.network_paired(host, phone);
         }
+    }
+
+    fn network_paired(&mut self, host: &mut dyn Host, phone: PairedPhone) {
+        log::info!("Paired with {} over the network", phone.name);
+        self.found_phones.retain(|f| f.id != phone.id);
+        self.phone_paired(host, phone);
     }
 
     /// Codes match, clicked: the token goes to the phone, which pairs once its own Accept is in too.
@@ -1281,7 +1296,8 @@ impl ConnectionPlugin {
 
     /// The network step closed: requests phones still hold are taken back.
     fn cancel_network(&mut self) {
-        if self.net_flow.take().is_some() {
+        if let Some(flow) = self.net_flow.take() {
+            self.net_closed = Some(flow);
             self.drop_asked(None, true);
         }
     }
@@ -1356,6 +1372,8 @@ impl ConnectionPlugin {
         self.end_pairing(host);
         self.add_kind = cable_pair::KIND.into();
         self.cable = Some(cable_pair::Flow::new(wanted));
+        // Its tries are counted from the start again, so what the one before still says can't be told from this one's
+        self.cable_closed = None;
         self.render_add(host, true);
         self.ask_cable_access();
         self.list_cables();
@@ -1454,9 +1472,19 @@ impl ConnectionPlugin {
 
     fn on_cable_news(&mut self, host: &mut dyn Host, data: &Value) {
         let Ok(news) = serde_json::from_value::<cable_pair::News>(data["news"].clone()) else { return };
-        let now = self.now();
+        let (try_id, now) = (data["try"].as_u64().unwrap_or_default(), self.now());
+        if let Some(flow) = self.cable_closed.as_mut() {
+            let next = flow.news(try_id, news, now);
+            let serial = flow.picked.as_ref().map(|p| p.serial.clone()).unwrap_or_default();
+            if let cable_pair::Next::Save(phone) = next {
+                log::info!("Paired with {} over the cable as the step closed", phone.name);
+                self.cable_paired = Some((phone.id.clone(), serial));
+                self.phone_paired(host, phone);
+            }
+            return;
+        }
         let Some(flow) = self.cable.as_mut() else { return };
-        let next = flow.news(data["try"].as_u64().unwrap_or_default(), news, now);
+        let next = flow.news(try_id, news, now);
         let serial = flow.picked.as_ref().map(|p| p.serial.clone()).unwrap_or_default();
         self.render_add(host, self.add_open);
         match next {
@@ -1531,7 +1559,9 @@ impl ConnectionPlugin {
         }
         flow.end.stop.store(true, std::sync::atomic::Ordering::SeqCst);
         let asked = flow.end.asked.lock().unwrap().take();
-        if let Some(phone) = flow.picked.filter(|_| flow.try_id > 0) {
+        let picked = flow.picked.clone().filter(|_| flow.try_id > 0);
+        self.cable_closed = Some(flow);
+        if let Some(phone) = picked {
             let link = self.link.clone();
             std::thread::spawn(move || {
                 if let Some(asked) = asked {
@@ -5157,6 +5187,26 @@ mod tests {
         e.ui("sources", "add-retry", vec![]);
         e.settle();
         assert_eq!(add_view(&e)["pair-status"], "Pixel 8 takes new requests again in 9 s.");
+    }
+
+    #[test]
+    fn a_phone_that_accepted_as_the_dialog_closed_is_kept() {
+        let mut e = env();
+        *e.link.found.lock().unwrap() = vec![found_pixel()];
+        let pairing = Arc::new(FakePairing::default());
+        *e.link.pairing.lock().unwrap() = Some(pairing.clone());
+        look(&mut e);
+        e.ui("sources", "add-found", vec![json!("phone-found:px")]);
+        e.settle();
+        e.ui("sources", "add-confirm", vec![]);
+        // Accept is tapped on the phone, which has saved this computer now, and the answer is on its way to the window
+        let paired = PairedPhone { id: "px".into(), name: "Pixel 8".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: "ab".repeat(32) };
+        pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
+        e.settle_until(|_| pairing.answers.lock().unwrap().is_empty());
+        // The dialog's close is handled first
+        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "sources".into(), callback: "add-closed".into(), args: vec![] });
+        e.settle();
+        assert!(e.ids().contains(&"px".to_string()), "the phone counts itself paired and this computer doesn't list it: {:?}", e.ids());
     }
 
     #[test]
