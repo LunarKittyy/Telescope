@@ -766,7 +766,8 @@ impl StreamOutputPlugin {
 
     fn send_fps(&self, host: &mut dyn Host, keep_camera: bool) {
         let fps = self.fps();
-        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, None);
+        // By its id: the panels may be on another camera by the time this is done
+        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, self.stream.as_deref());
         self.send(host, &json!({"action": "fps_target", "value": fps}));
     }
 
