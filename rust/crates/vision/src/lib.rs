@@ -290,8 +290,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = shared.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_download(&shared, error);
     }
@@ -357,8 +358,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = cutout.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_cutout(&shared, &cutout, error);
     }
