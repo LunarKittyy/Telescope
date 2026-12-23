@@ -17,7 +17,7 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 2. Against that commit's nightly, run `windows_pass.py`, go through [Every release](#every-release), then run `python3 .github/checklist_due.py` and go through each section it lists.
 3. Tag it and push the tag: `git tag v3.1.0 <commit> && git push origin v3.1.0`.
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
-5. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). It takes them from the release that just came out.
+5. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). They show the newest release.
 6. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
 7. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 

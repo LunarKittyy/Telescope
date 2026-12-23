@@ -149,7 +149,7 @@ To swap a picture, replace the file with one of the same name and shape. They're
 | `sky` | The nebula behind every page |
 | `lost` | The still planet on the "page not found" page, for browsers that can't draw the moving one |
 
-The pictures of the desktop app are made by `automation/site-media/pictures.py`, which makes them again after each release. [Its README](../../automation/site-media/README.md#after-a-release) explains how to add one. The others in `steps` are [cut by hand](../../automation/site-media/README.md#pictures-of-other-programs-and-the-phone). They all have the same size, background and outline. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
+The pictures of the desktop app are made by `automation/site-media/pictures.py` after each release. [Its README](../../automation/site-media/README.md#after-a-release) explains how to add one. The others in `steps` are [cut from captures](../../automation/site-media/README.md#pictures-of-other-programs-and-the-phone). They all have the same size, background and outline. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
 
 The home page also has room for a photo across its whole width. Add `wide.webp` (2520x1080) and `wide-phone.webp` (1080x1350) to `pictures` and it shows up. Until then the published page leaves it out and the preview shows an empty box.
 

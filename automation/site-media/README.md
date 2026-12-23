@@ -8,10 +8,10 @@ The tooling behind the pictures and clips on the website and in the README. It a
 python pictures.py
 ```
 
-This downloads the newest release and makes the pictures of the desktop app again: the guides' screenshots and drawings, the window on the home page, the README banner, the social preview and the how-to clips. It takes about ten minutes, or one with `--no-clips`. Files that look the same stay as they are.
+This downloads the newest release and makes the pictures of the desktop app again. That covers the guides' screenshots and drawings, the window on the home page, the README banner, the social preview and the how-to clips. It takes about ten minutes, or one with `--no-clips`. Files that look the same stay as they are.
 
 1. Open the page it names at the end. It has every changed picture before and after.
-2. Read what it lists above them: pictures that couldn't be made and hand-made ones whose part of the app has changed.
+2. Read the list above them. It names pictures that couldn't be made and hand-made ones whose part of the app has changed.
 3. If a changed picture has other words or buttons now, check its alt text and the steps around it.
 4. Commit `site/media`, `docs/assets` and `made-from.txt`.
 
@@ -29,9 +29,9 @@ That's the picture's name, the screen it's on, the button to outline and how to 
 
 A screen is a scene of the app (`telescope-rs scenes --list`) or one card with settings from the list. They're drawn without access to your home folder, computer name or network. Their pairing codes are made up and pair with nothing.
 
-## Clips made by hand
+## The other clips
 
-The site's other clips (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture) are made by hand. None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures show a plush moth and a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
+The site's other clips (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture) aren't part of that command. None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures show a plush moth and a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
 
 ## You need
 
@@ -172,7 +172,7 @@ The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85
 
 ## Pictures of other programs and the phone
 
-The guides also show Windows, Android, OBS and the phone app. Those are cut by hand from full captures with `doc_pictures.py`. `doc_pictures_list.py` has a line for each one with its capture, the crop and the box that gets outlined, in pixels of the capture. The drawings are the sections of `scenes/docs/index.html`.
+The guides also show Windows, Android, OBS and the phone app. `doc_pictures.py` cuts those out of full captures. `doc_pictures_list.py` has a line for each one with its capture, the crop and the box that gets outlined, in pixels of the capture. The drawings are the sections of `scenes/docs/index.html`.
 
 ```
 python doc_pictures.py CAPTURES win-edge-keep phone-moon
@@ -194,8 +194,8 @@ A hand-made picture that shows Telescope also has a line at the end of `pictures
 
 - `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared photos in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
-- `pictures.py`, `pictures_list.py`: every picture of the desktop app, made from a release.
-- `doc_pictures.py`, `doc_pictures_list.py`: the pictures cut by hand and the drawings.
+- `pictures.py` and `pictures_list.py` make every picture of the desktop app from a release.
+- `doc_pictures.py` and `doc_pictures_list.py` cut the pictures of other programs and make the drawings.
 - `howto.py`, `howtos/`, `phone.py` and `phone/` make the how-to clips with their page in `scenes/howto`.
 - `compare.py` and `gallery.py` make the two pages of screens from `scenes/studio`. `app.py` has what they share with `howto.py`.
 - `render.py`, `shoot.py`: frames of a page, `window.READY`, `seek(t)` and `DURATION` being what a page has to offer.
