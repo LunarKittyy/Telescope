@@ -56,9 +56,9 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 
 **Text is translated where it's shown.** Wrap what people see in `tr()` at the place it's shown. Don't do it in a `const` or `static` that runs before the language loads. A table of texts holds `n_("...")`, which marks the text and gets its `tr()` where it's displayed. Texts used as an identity or saved (a fold key, a canvas preset, a shortcut's choice) remain in English. Diagnostics remain in English for bug reports. Slint texts use `@tr()`. [docs/development/translating.md](../docs/development/translating.md) has the details.
 
-**Every wait ends.** New connections use `core::socket::DeadlineSocket`, which gives up at a deadline and hears Stop. Other programs run through `core::adb::run`, which kills one that takes too long. `app/tests/architecture.rs` lists the files with sockets of their own from before.
-
 **The window drives the flow and sources.** The stream flow, sessions and sources don't use the window. What they need from it goes through `FlowHost` or `SourceHost`, and the session state has no Slint in it.
+
+**Every wait ends.** New connections use `core::socket::DeadlineSocket`, which gives up at a deadline and hears Stop. Other programs run through `core::adb::run`, which kills one that takes too long. `app/tests/architecture.rs` lists the files with sockets of their own from before.
 
 ## Plain data across the plugin boundary
 
