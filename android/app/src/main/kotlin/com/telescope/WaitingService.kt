@@ -168,6 +168,7 @@ class WaitingService : Service() {
 class WaitAgainReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ended = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-        if (ended && StreamPrefs.waitForComputer(context)) WaitingService.askToWaitAgain(context)
+        // Android can send this long after the phone started, with the app opened and waiting already
+        if (ended && !WaitingService.covering && StreamPrefs.waitForComputer(context)) WaitingService.askToWaitAgain(context)
     }
 }
