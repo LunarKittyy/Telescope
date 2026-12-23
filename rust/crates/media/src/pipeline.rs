@@ -1759,6 +1759,18 @@ impl FramePipeline for Pipeline {
         self.steps.is_empty()
     }
 
+    fn hiding(&self, ctx: &dyn FrameContext) -> Vec<(String, FrameStage)> {
+        let hides = |e: &&Entry| e.hides() && !e.idle_on(Some(ctx.source_id()), false) && (e.skipped() || match &e.kind {
+            Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.touch(ctx))).unwrap_or(Touch::Changes) != Touch::Nothing,
+            Kind::Shader(_) => true,
+        });
+        self.steps.iter().filter(hides).map(|e| (e.owner.clone(), e.stage)).collect()
+    }
+
+    fn shows_others(&self, source_id: &str) -> bool {
+        !self.steps.iter().any(Entry::covers) && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
+    }
+
     fn forget_history(&mut self) {
         self.forget_due = true;
         // A gap in the frames is one in what the balance hears too
@@ -2601,6 +2613,122 @@ pub(crate) mod tests {
         assert!(out.data[..32 * 18].iter().all(|&p| p == 16));
         assert!(out.alpha().is_none());
         assert_eq!(picture.land().data, out.data);
+    }
+
+    /// How a card fails a layout: while it is drawn (lost, or the other stream's picture won't go up) or when the finished one is read back.
+    #[derive(Clone, Copy, Debug)]
+    enum Breaks {
+        Lost,
+        Upload,
+        Readback(gpu::Fault),
+    }
+
+    const BREAKS: [Breaks; 5] = [Breaks::Lost, Breaks::Upload, Breaks::Readback(gpu::Fault::RefusedSubmit), Breaks::Readback(gpu::Fault::PollPanic), Breaks::Readback(gpu::Fault::Lost)];
+
+    /// Lays this stream's picture out beside another one's, and keeps its own from before as the layout's clock does.
+    struct Beside {
+        gpu: Arc<Gpu>,
+        other: PipelineFrame,
+        breaks: Option<Breaks>,
+        own: Arc<std::sync::Mutex<Option<PipelineFrame>>>,
+    }
+
+    impl CpuStep for Beside {
+        fn composes(&self, _source_id: &str) -> bool {
+            true
+        }
+        fn compose(&mut self, frame: &Frame, _ctx: &dyn FrameContext) -> Composition {
+            use telescope_core::compose::{Backdrop, Drawing, Scene, Tile};
+            match self.breaks.take() {
+                Some(Breaks::Lost) => self.gpu.lose(),
+                Some(Breaks::Upload) => self.gpu.inject(gpu::Fault::BadUpload),
+                Some(Breaks::Readback(fault)) => self.gpu.inject(fault),
+                None => {}
+            }
+            let (w, h) = (frame.width as usize, frame.height as usize);
+            let tile = |source: &str, x| Tile { source: source.into(), crop: (0, 0, w, h), outer: ((x, 0, w, h), 0), inner: ((x, 0, w, h), 0), border: None, share: 256 };
+            let scene = Scene::Drawn(Drawing { backdrop: Backdrop::Colour([16, 128, 128]), over: Vec::new(), tiles: vec![tile("", 0), tile("b", w)] });
+            Composition::Draw { scene, size: (frame.width * 2, frame.height), pictures: vec![("b".into(), self.other.clone())] }
+        }
+        fn composed(&mut self, own: PipelineFrame, _out: Option<&PipelineFrame>) {
+            *self.own.lock().unwrap() = Some(own);
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            *self.own.lock().unwrap() = Some(frame.clone().into());
+            let (other, w) = (self.other.land(), frame.width as usize);
+            let mut out = grey(frame.width * 2, frame.height, 128);
+            for (row, (a, b)) in out.data_mut().chunks_exact_mut(w * 2).zip(frame.data.chunks_exact(w).zip(other.data.chunks_exact(w))) {
+                row.copy_from_slice(&[a, b].concat());
+            }
+            *frame = out;
+        }
+    }
+
+    /// A step that hides on the processor, on the card with a processor half, or only on the card.
+    fn hiding(way: usize) -> StagedStep {
+        const BLACK: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }";
+        let step = ShaderStep { keeps_geometry: false, wgsl: BLACK.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        let step = match way {
+            0 => FrameStep::Cpu(Box::new(HidesDark)),
+            1 => FrameStep::Either(step, Box::new(HidesDark)),
+            _ => FrameStep::Shader(step),
+        };
+        StagedStep { owner: "privacy".into(), stage: FrameStage::Privacy, step }
+    }
+
+    /// Whether any brightness of a picture is within a few of `clear`.
+    fn shows(frame: &Frame, clear: u8) -> bool {
+        frame.data[..frame.width as usize * frame.height as usize].iter().any(|y| y.abs_diff(clear) <= 4)
+    }
+
+    const CLEAR: [u8; 2] = [200, 100];
+
+    #[test]
+    fn a_layout_the_card_fails_never_shows_what_its_own_stream_hides() {
+        if Gpu::shared().is_none_or(|g| g.is_software()) {
+            return eprintln!("no graphics card; skipped");
+        }
+        for (way, before, breaks, in_memory) in (0..3).flat_map(|way| [false, true].into_iter().flat_map(move |before| BREAKS.into_iter().flat_map(move |b| [false, true].map(|m| (way, before, b, m))))) {
+            let case = format!("hidden way {way}, a shader before it {before}, {breaks:?}, read in memory {in_memory}");
+            let gpu = Arc::new(Gpu::open().unwrap());
+            let own = Arc::new(std::sync::Mutex::new(None));
+            let mut p = card_pipeline(gpu.clone());
+            p.set_source("");
+            // One that changes nothing, so the picture is on the card before the hiding too
+            let plain = before.then(|| shader("fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }"));
+            let layout = Beside { gpu: gpu.clone(), other: grey(32, 16, CLEAR[1]).into(), breaks: Some(breaks), own: own.clone() };
+            p.set_steps(plain.into_iter().chain([hiding(way), step("layout", FrameStage::Combine, layout)]).collect());
+            for round in 0..3 {
+                let out = quietly(|| if in_memory { p.process(grey(32, 16, CLEAR[0]), &NoContext) } else { p.process_picture(grey(32, 16, CLEAR[0]), &NoContext).land() });
+                assert!(!shows(&out, CLEAR[0]), "{case}: the clear picture went out in picture {round}");
+                let own = own.lock().unwrap().take().expect("the layout keeps its stream's own picture");
+                assert!(!shows(&quietly(|| own.land()), CLEAR[0]), "{case}: the picture a stalled layout is drawn from is clear");
+            }
+            assert!(p.card_lost || gpu.is_lost(), "{case}: nothing failed");
+        }
+    }
+
+    #[test]
+    fn a_layout_the_card_fails_never_shows_what_another_stream_hides() {
+        if Gpu::shared().is_none_or(|g| g.is_software()) {
+            return eprintln!("no graphics card; skipped");
+        }
+        for (way, breaks, in_memory) in (0..3).flat_map(|way| BREAKS.into_iter().flat_map(move |b| [false, true].map(|m| (way, b, m)))) {
+            let case = format!("hidden way {way}, {breaks:?}, read in memory {in_memory}");
+            let gpu = Arc::new(Gpu::open().unwrap());
+            let mut other = card_pipeline(gpu.clone());
+            other.set_steps(vec![hiding(way)]);
+            let hidden = other.process_picture(grey(32, 16, CLEAR[1]), &NoContext);
+            assert_eq!(hidden.landed().is_none(), way > 0, "{case}: a picture hidden on the card is still there");
+            let mut p = card_pipeline(gpu.clone());
+            p.set_source("");
+            p.set_steps(vec![step("layout", FrameStage::Combine, Beside { gpu: gpu.clone(), other: hidden, breaks: Some(breaks), own: Arc::default() })]);
+            for round in 0..3 {
+                let out = quietly(|| if in_memory { p.process(grey(32, 16, CLEAR[0]), &NoContext) } else { p.process_picture(grey(32, 16, CLEAR[0]), &NoContext).land() });
+                assert!(!shows(&out, CLEAR[1]), "{case}: the other stream's clear picture went out in picture {round}");
+                assert!(shows(&out, CLEAR[0]), "{case}: this stream's own shows");
+            }
+        }
     }
 
     /// Only looks, and notes the luma it was shown.

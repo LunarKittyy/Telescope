@@ -138,6 +138,13 @@ impl Shared {
         self.store.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Lets the streams that just began hiding hand over their hidden pictures, before the hub is taken: they are dark until then.
+    fn wait_for_hidden(&self, source_id: &str) {
+        if self.is_target(source_id) {
+            self.store().wait_for_hidden(source_id);
+        }
+    }
+
     /// The newest picture of the stream source_id is, wherever it is.
     fn newest(&self, source_id: Option<&str>) -> Option<PipelineFrame> {
         self.store().stream_pictures().into_iter().find(|(id, _)| Some(id.as_str()) == source_id).map(|(_, p)| p)
@@ -180,6 +187,7 @@ impl Shared {
 
     /// step() for a frame that can stay on the card: what the card is to draw in its place.
     fn compose(&self, frame: &Frame, source_id: &str) -> Composition {
+        self.wait_for_hidden(source_id);
         let mut hub = self.hub();
         let _fed = Fed(&self.fed_at);
         if !hub.on || hub.target.as_deref() != Some(source_id) {
@@ -214,6 +222,7 @@ impl Shared {
 
     /// The frame step of whichever stream source_id is: the picture in place of the target stream's frame.
     fn step(&self, frame: &mut Frame, source_id: &str) {
+        self.wait_for_hidden(source_id);
         let mut hub = self.hub();
         // the lock goes back only after this, so the clock waiting for it sees the frame just handed on
         let _fed = Fed(&self.fed_at);
@@ -238,6 +247,12 @@ impl Shared {
     /// Draws the picture from the target stream's last frame when that's more than two frames old, if any other stream moved
     /// since; the target's frame steps draw it otherwise. True if a picture went out.
     pub(crate) fn draw_stalled(&self, now: u64) -> bool {
+        let target = self.gate.read().unwrap_or_else(|e| e.into_inner()).1.clone();
+        if let Some(target) = &target {
+            self.wait_for_hidden(target);
+        }
+        // Read before the pictures are, so a layout that has one from before a hiding is known by it
+        let hidings = self.store().hidings();
         let mut hub = self.hub();
         let (Some(target), Some((main, at))) = (hub.target.clone(), hub.main_frame.clone()) else { return false };
         // a frame that reached the step but still waits for the lock or its drawing counts as new
@@ -264,7 +279,8 @@ impl Shared {
         if !hub.compositor.has_transition() && (hub.fallback_key.as_ref() == Some(&key) || hub.compositor.live_tiles(&others) == 0) {
             return false;
         }
-        let Some(out) = hub.compositor.render(&frames, main.metadata().format) else { return false };
+        let Some(mut out) = hub.compositor.render(&frames, main.metadata().format) else { return false };
+        out.set_layout_at(Some(hidings));
         // not if the stream sent a frame in the meantime: that one has the newer picture
         if !store.replace_frame(Some(&target), out, current.metadata().number) {
             return false;

@@ -29,7 +29,19 @@ pub struct Slot {
     /// Until when (monotonic ns) something wants this stream's pictures in memory, renewed by every read of one (want_ram).
     ram_until: AtomicU64,
     resting: AtomicBool,
+    hidings: Arc<Hidings>,
 }
+
+/// How often something began hiding in any stream (FrameStore::hidings), and the slots to wake then.
+#[derive(Default)]
+struct Hidings {
+    count: AtomicU64,
+    /// The slots made so far, also to trim when history shrinks.
+    slots: Mutex<Vec<Weak<Slot>>>,
+}
+
+/// How long a layout waits for a stream's hidden picture before it shows the stream dark.
+const HIDDEN_WAIT: Duration = Duration::from_millis(150);
 
 /// How long a stream goes on landing its pictures before they go out once nothing has read one from memory.
 const RAM_LEASE_NS: u64 = 1_000_000_000;
@@ -39,6 +51,8 @@ struct SlotState {
     published: Option<PipelineFrame>,
     latest: Option<PipelineFrame>,
     version: u64,
+    /// What readers get in place of `published`, which is from before something began hiding, and since when.
+    withheld: Option<(PipelineFrame, Instant)>,
     /// The last few published frames and the epoch each was published under, oldest first, held only while something asked for history (they're shared, not copies).
     past: VecDeque<(PipelineFrame, u64)>,
 }
@@ -54,8 +68,8 @@ impl Slot {
     }
 
     /// A slot that also shares the pipeline epoch of the Frames it belongs to.
-    fn with_shared(history: Arc<AtomicUsize>, epoch: Arc<AtomicU64>) -> Arc<Slot> {
-        Arc::new(Slot { history, epoch, ..Slot::default() })
+    fn with_shared(history: Arc<AtomicUsize>, epoch: Arc<AtomicU64>, hidings: Arc<Hidings>) -> Arc<Slot> {
+        Arc::new(Slot { history, epoch, hidings, ..Slot::default() })
     }
 
     /// Lets go of past frames beyond what history allows now, so asking for fewer (or none) frees them without waiting for the next frame.
@@ -90,6 +104,7 @@ impl Slot {
                 st.past.pop_front();
             }
         }
+        st.withheld = None;
         st.published = Some(frame.clone());
         st.latest = Some(frame);
         st.version += 1;
@@ -107,6 +122,9 @@ impl Slot {
     fn replace_when(&self, mut frame: Frame, number: u64, expected: Option<&Arc<Vec<u8>>>) -> bool {
         let mut st = self.state.lock().unwrap();
         if st.latest.is_none() || st.published.as_ref().map(|f| f.metadata().number) != Some(number) {
+            return false;
+        }
+        if frame.outdated_layout(self.hidings()) {
             return false;
         }
         // A picture nobody landed has no pixels anyone could have taken, so it can't be the one `expected` came from
@@ -145,12 +163,42 @@ impl FrameSlot for Slot {
     }
 
     fn published(&self) -> Option<Frame> {
-        let frame = self.state.lock().unwrap().published.clone();
-        frame.map(|f| self.in_memory(&f))
+        self.published_picture().map(|f| self.in_memory(&f))
     }
 
     fn published_picture(&self) -> Option<PipelineFrame> {
-        self.state.lock().unwrap().published.clone()
+        let st = self.state.lock().unwrap();
+        st.withheld.as_ref().map(|(dark, _)| dark).or(st.published.as_ref()).cloned()
+    }
+
+    fn withhold(&self, on: bool) {
+        let mut st = self.state.lock().unwrap();
+        st.withheld = st.published.as_ref().filter(|_| on).map(|f| {
+            let f = f.metadata();
+            let mut dark = Frame::dark(f.width, f.height, f.format);
+            // A number of its own, or whoever keeps what it made of the clear one by number would show that
+            dark.number = FRAME_NUMBERS.fetch_add(1, Ordering::SeqCst);
+            (dark.into(), Instant::now())
+        });
+    }
+
+    fn began_hiding(&self) {
+        self.hidings.count.fetch_add(1, Ordering::SeqCst);
+        let slots: Vec<_> = self.hidings.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+        for slot in slots {
+            // Taken once, so a waiter that read the old count is asleep by now and hears this
+            drop(slot.state.lock().unwrap());
+            slot.changed.notify_all();
+        }
+    }
+
+    fn hidings(&self) -> u64 {
+        self.hidings.count.load(Ordering::SeqCst)
+    }
+
+    fn wait_newer_or_hiding(&self, seen: u64, hidings: u64, timeout: Duration) -> bool {
+        let st = self.state.lock().unwrap();
+        self.changed.wait_timeout_while(st, timeout, |st| st.version <= seen && self.hidings() == hidings).unwrap().0.version > seen
     }
 
     fn replace(&self, frame: Frame, number: u64) -> bool {
@@ -162,7 +210,9 @@ impl FrameSlot for Slot {
     }
 
     fn latest(&self) -> Option<(Frame, u64)> {
-        self.latest_picture().map(|(f, v)| (self.in_memory(&f), v))
+        let (picture, version) = self.latest_picture()?;
+        let withheld = self.state.lock().unwrap().withheld.as_ref().map(|(dark, _)| dark.clone());
+        Some((self.in_memory(&withheld.unwrap_or(picture)), version))
     }
 
     fn ram_wanted(&self) -> bool {
@@ -231,8 +281,7 @@ pub struct Frames {
     streams: RwLock<Streams>,
     /// How many past frames each stream's slot keeps (StreamFrames::set_history).
     history: Arc<AtomicUsize>,
-    /// The slots made so far, to trim when history shrinks.
-    slots: Mutex<Vec<Weak<Slot>>>,
+    hidings: Arc<Hidings>,
     /// Goes up whenever any stream's steps are handed out again (Slot::forget_history), for all of them at once.
     epoch: Arc<AtomicU64>,
 }
@@ -263,6 +312,20 @@ impl FrameStore for Frames {
 
     fn resting(&self, source_id: &str) -> bool {
         self.streams().iter().any(|e| e.0 == source_id && e.2.resting())
+    }
+
+    fn hidings(&self) -> u64 {
+        self.hidings.count.load(Ordering::SeqCst)
+    }
+
+    fn wait_for_hidden(&self, except: &str) {
+        let waits = |slot: &Slot| slot.state.lock().unwrap().withheld.as_ref().is_some_and(|(_, since)| since.elapsed() < HIDDEN_WAIT);
+        let slots: Vec<_> = self.hidings.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+        let streams = self.streams();
+        let own = streams.iter().find(|e| e.0 == except).map(|e| Arc::as_ptr(&e.2) as *const ());
+        while slots.iter().any(|s| Some(Arc::as_ptr(s) as *const ()) != own && waits(s)) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
@@ -306,8 +369,8 @@ impl FrameStore for Frames {
 
 impl StreamFrames for Frames {
     fn new_slot(&self) -> Arc<dyn FrameSlot> {
-        let slot = Slot::with_shared(self.history.clone(), self.epoch.clone());
-        let mut slots = self.slots.lock().unwrap();
+        let slot = Slot::with_shared(self.history.clone(), self.epoch.clone(), self.hidings.clone());
+        let mut slots = self.hidings.slots.lock().unwrap();
         slots.retain(|w| w.strong_count() > 0);
         slots.push(Arc::downgrade(&slot));
         slot
@@ -315,7 +378,7 @@ impl StreamFrames for Frames {
 
     fn set_history(&self, frames: usize) {
         self.history.store(frames, Ordering::Relaxed);
-        let slots: Vec<_> = self.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
+        let slots: Vec<_> = self.hidings.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
         for slot in slots {
             slot.trim_history();
         }
@@ -673,12 +736,66 @@ mod tests {
     }
 
     #[test]
+    fn a_stream_whose_hidden_picture_isnt_made_yet_is_dark_to_everyone_and_a_layout_waits_for_it() {
+        let (frames, slot) = one_stream(0);
+        slot.publish(frame(200));
+        let clear = slot.published().unwrap();
+        slot.withhold(true);
+        let dark = slot.published().unwrap();
+        assert!(dark.data[..8].iter().all(|y| *y == 16) && dark.number != clear.number, "with a number of its own, so nothing made of the clear one stands in for it");
+        assert_eq!(frames.stream_pictures()[0].1.land().data, dark.data);
+        let began = Instant::now();
+        frames.wait_for_hidden(&frames.stream_frames()[0].source_id);
+        assert!(began.elapsed() < HIDDEN_WAIT / 2, "a stream doesn't wait for itself");
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(20));
+                slot.publish(frame(60));
+            });
+            frames.wait_for_hidden("another");
+            assert_eq!(slot.published().unwrap().data[0], 60, "the hidden picture is there when the wait ends");
+        });
+        slot.withhold(true);
+        let began = Instant::now();
+        frames.wait_for_hidden("another");
+        assert!(began.elapsed() >= HIDDEN_WAIT, "one that takes long is shown dark");
+        slot.withhold(false);
+        assert_eq!(slot.published().unwrap().data[0], 60, "nothing was hidden after all");
+    }
+
+    #[test]
+    fn a_layout_from_before_a_hiding_is_told_from_one_after_and_wakes_who_waits() {
+        let (frames, slot) = one_stream(0);
+        let number = slot.publish(frame(1));
+        let laid = |hidings| {
+            let mut f = frame(2);
+            f.set_layout_at(Some(hidings));
+            f
+        };
+        let before = laid(frames.hidings());
+        std::thread::scope(|s| {
+            let waits = s.spawn(|| {
+                let (_, seen) = slot.latest_picture().unwrap();
+                let began = Instant::now();
+                assert!(!slot.wait_newer_or_hiding(seen, 0, Duration::from_secs(20)), "no newer picture");
+                began.elapsed()
+            });
+            std::thread::sleep(Duration::from_millis(30));
+            slot.began_hiding();
+            assert!(waits.join().unwrap() < Duration::from_secs(10));
+        });
+        assert!(before.outdated_layout(frames.hidings()) && !frame(1).outdated_layout(frames.hidings()));
+        assert!(!slot.replace(before, number), "it doesn't go out any more");
+        assert!(slot.replace(laid(frames.hidings()), number));
+    }
+
+    #[test]
     fn asking_for_no_history_frees_what_was_held_at_once() {
         let (frames, slot) = one_stream(4);
         for i in 0..4u8 {
             slot.publish(taken_at(i, Some(u64::from(i))));
         }
-        let held = frames.slots.lock().unwrap()[0].upgrade().unwrap();
+        let held = frames.hidings.slots.lock().unwrap()[0].upgrade().unwrap();
         assert_eq!(held.held(), 4);
         frames.set_history(0);
         assert_eq!(held.held(), 0, "no publish needed");

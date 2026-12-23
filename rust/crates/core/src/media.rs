@@ -476,6 +476,11 @@ impl PipelineFrame {
         }
     }
 
+    /// Frame::set_layout_at, for a picture that may still be on the card.
+    pub fn set_layout_at(&mut self, hidings: Option<u64>) {
+        self.frame.set_layout_at(hidings);
+    }
+
     pub fn picture(&self) -> Option<&Arc<dyn CardPicture>> {
         self.picture.as_ref()
     }
@@ -491,6 +496,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         frame
     }
 
@@ -502,6 +508,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -512,6 +519,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -532,6 +540,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -550,6 +559,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -583,6 +593,14 @@ pub trait FramePipeline: Send {
         None
     }
     fn is_empty(&self) -> bool;
+    /// The steps that would hide something in the next frame, by plugin and stage.
+    fn hiding(&self, _ctx: &dyn FrameContext) -> Vec<(String, crate::frame::FrameStage)> {
+        Vec::new()
+    }
+    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result.
+    fn shows_others(&self, _source_id: &str) -> bool {
+        false
+    }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
     /// Where to count what each step costs while the stats ask for it (Timers::on); a pipeline that can't just doesn't.
@@ -641,6 +659,18 @@ pub trait FrameSlot: Send + Sync {
     fn set_resting(&self, _resting: bool) {}
     fn resting(&self) -> bool {
         false
+    }
+    /// Something began hiding and the picture out is from before it: whoever asks for the stream's pictures gets a dark one until the next is published, or until this is taken back.
+    fn withhold(&self, _on: bool) {}
+    /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
+    fn began_hiding(&self) {}
+    /// FrameStore::hidings as this slot sees it.
+    fn hidings(&self) -> u64 {
+        0
+    }
+    /// wait_newer that also ends once hidings isn't `hidings` any more.
+    fn wait_newer_or_hiding(&self, seen: u64, _hidings: u64, timeout: Duration) -> bool {
+        self.wait_newer(seen, timeout)
     }
     /// Waits until latest's count passes seen, or timeout; true if it did.
     fn wait_newer(&self, seen: u64, timeout: Duration) -> bool;
