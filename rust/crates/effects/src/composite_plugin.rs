@@ -639,6 +639,19 @@ impl CompositePlugin {
         host.emit(Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": old, "new": new}) });
     }
 
+    /// A phone paired again under a new id keeps its tiles, in the picture and in every saved layout.
+    fn follow_source(&mut self, host: &mut dyn Host, old: &str, new: &str) {
+        for layout in self.layouts.iter_mut().chain(&mut self.left).chain([&mut self.layout]) {
+            // One layout can have the new entry in it already, and a stream is in a picture once
+            if !layout.tiles.iter().any(|t| t.source_id == new) {
+                layout.tiles.iter_mut().filter(|t| t.source_id == old).for_each(|t| t.source_id = new.to_string());
+            }
+        }
+        self.prepare();
+        self.show(host);
+        host.schedule_save();
+    }
+
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
         self.layouts.retain(|l| l.name != name);
         // the home layout is gone: the next one picked, or the one shown when it's looked at again, is home
@@ -939,6 +952,11 @@ impl Plugin for CompositePlugin {
             Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_TIMER => self.tell_cut_outs(host, false),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_NOTE_TIMER => self.note_cut_outs(host),
             Event::StreamsChanged { .. } => self.follow_camera(host),
+            Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
+                if let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) {
+                    self.follow_source(host, old, new);
+                }
+            }
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             Event::CameraOpened { slot: 0, .. } => self.follow_camera(host),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::EDITOR_TIMER => self.editor_timer(host),

@@ -986,6 +986,18 @@ fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cu
 }
 
 #[test]
+fn a_phone_paired_again_keeps_its_tiles() {
+    let mut r = rig();
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("old", "Pixel", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "b", 0.5, 0.0, 0.5, 1.0)]));
+    r.plugin.save_layout(&mut r.host, "Show");
+    let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "old", "new": "new"}) };
+    r.plugin.on_event(&mut r.host, &moved);
+    let ids = |l: &Layout| l.tiles.iter().map(|t| t.source_id.clone()).collect::<Vec<_>>();
+    assert_eq!((ids(r.plugin.layout()), ids(&r.plugin.layouts()[0])), (vec!["new".to_string(), "b".into()], vec!["new".to_string(), "b".into()]));
+    assert_eq!(r.plugin.saved_match(), "Show");
+}
+
+#[test]
 fn opening_a_background_picture_doesnt_stop_the_camera() {
     // Stands in for a slow network drive
     let reader: PictureReader = Arc::new(|_| {

@@ -2277,6 +2277,7 @@ impl ConnectionPlugin {
         log::info!("A phone paired with a new id; moving its settings over");
         self.clear_unreachable(host, &old);
         host.move_device_settings(&old, &new);
+        host.emit(Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": old, "new": new}) });
         if self.active_key.as_deref() == Some(old.as_str()) {
             self.active_key = Some(new.clone()); // the panels hold its settings already, now the new id's
         }
@@ -5631,6 +5632,8 @@ mod tests {
         assert_eq!(e.ids(), ["id-new", "id-b"]); // in the old one's place
         assert_eq!(e.shared.phones()[0].token, "tok-new");
         assert_eq!(e.count("move_device_settings id-old id-new"), 1);
+        let moved = |ev: &Event| matches!(ev, Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED && *data == json!({"old": "id-old", "new": "id-new"}));
+        assert!(e.host.events.iter().any(moved), "for what names the phone by its id");
         assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
         assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"]);
         std::thread::sleep(Duration::from_millis(50));
