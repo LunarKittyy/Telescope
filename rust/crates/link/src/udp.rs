@@ -6,7 +6,7 @@ use crate::https::{Aborter, PhoneAuth, Request, Url};
 use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -33,7 +33,8 @@ pub const KNOCK: u8 = 1;
 pub const WINDOW: i64 = 4096;
 /// Keeps the desktop's firewall open for the phone's datagrams.
 pub const HELLO_S: f64 = 0.5;
-pub const REPORT_S: f64 = 0.1;
+/// Not a multiple of the mains period (20 ms, or 16.7): a microwave oven loses what goes out in one half of it, and would get every report.
+pub const REPORT_S: f64 = 0.09;
 /// No datagram by then: they don't get here (usually a firewall), use TCP.
 pub const FIRST_FRAME_S: f64 = 3.0;
 /// Datagrams arrive but no frame comes whole by then (a link too thin for a keyframe): TCP too.
@@ -52,6 +53,10 @@ pub const NO_PICTURE_S: f64 = 10.0;
 /// Nothing from the phone for this long: the link is gone, and a hello goes out every KNOCK_S so the phone knows the moment it's back.
 pub const QUIET_S: f64 = 0.15;
 pub const KNOCK_S: f64 = 0.015;
+/// While the phone sends spare data, what the desktop tells it goes out again this much later: a microwave oven radiates for 10 of every 20 ms.
+pub const TWICE_AFTER_S: f64 = 0.01;
+/// Spare data came this recently: the link loses datagrams.
+pub const LOSSY_S: f64 = 0.5;
 /// A frame that held newer ones up this long is passed over for a whole keyframe behind it.
 pub const PASS_OVER_S: f64 = 0.02;
 /// This many frames missing in a row are an outage: a keyframe is quicker than having them all sent again.
@@ -262,6 +267,8 @@ pub struct Reassembler {
     pub dropped: u32,
     /// Pieces made from spare data instead of waiting for them to be sent again.
     pub mended: u64,
+    /// When spare data last came.
+    spare_at: Option<f64>,
     /// Video taken, each piece once, whether it came or was made.
     pub bytes: u64,
     /// The newest frame that's whole...
@@ -307,6 +314,9 @@ impl Reassembler {
             return;
         }
         let incoming = plain.len() - HEADER_LEN;
+        if spare {
+            self.spare_at = Some(now);
+        }
         let groups = if spare && incoming > SPARE_HEADER { u16::from_be_bytes([plain[HEADER_LEN], plain[HEADER_LEN + 1]]) } else { 0 };
         if spare && (idx >= groups || groups > count || self.frames.get(&seq).is_some_and(|f| f.complete() || f.spares.contains_key(&(groups, idx)))) {
             return;
@@ -600,6 +610,8 @@ struct Udp {
     heard: f64,
     /// The address in the URL it was opened with.
     opened_host: String,
+    /// What goes out a second time, and when.
+    again: VecDeque<(f64, Vec<u8>)>,
 }
 
 impl Drop for Udp {
@@ -615,6 +627,21 @@ impl Udp {
         let _ = self.sock.send_to(&sealed, self.phone);
     }
 
+    /// Sends it, and once more a little later on a link that loses datagrams.
+    fn tell(&mut self, plain: Vec<u8>, now: f64) {
+        self.send(&plain);
+        if self.frames.spare_at.is_some_and(|t| now - t < LOSSY_S) {
+            self.again.push_back((now + TWICE_AFTER_S, plain));
+        }
+    }
+
+    fn tell_again(&mut self, now: f64) {
+        while self.again.front().is_some_and(|(at, _)| *at <= now) {
+            let (_, plain) = self.again.pop_front().unwrap();
+            self.send(&plain);
+        }
+    }
+
     fn hello(&mut self, now: f64, force: bool) {
         let quiet = self.received > 0 && now - self.heard >= QUIET_S;
         if force || now - self.last_hello >= if quiet { KNOCK_S } else { HELLO_S } {
@@ -627,13 +654,13 @@ impl Udp {
         if due(now, self.last_report, REPORT_S) {
             self.last_report = now;
             let body = report(self.received, self.seal_in.highest(), &self.frames, now);
-            self.send(&body);
+            self.tell(body, now);
         }
     }
 
     /// How long to wait for a datagram before the timers get a look: short while pieces are missing (their NACKs are timed in milliseconds), long otherwise.
     fn patience(&self) -> Duration {
-        Duration::from_millis(if self.frames.frames_held() > 0 { 5 } else { 20 })
+        Duration::from_millis(if self.frames.frames_held() > 0 || !self.again.is_empty() { 5 } else { 20 })
     }
 
     fn receive(&mut self, origin: Instant) {
@@ -686,11 +713,11 @@ impl Udp {
     fn chase(&mut self, now: f64) {
         let (nacks, want_key) = self.frames.chase(now);
         for (seq, missing) in nacks {
-            self.send(&nack(seq, &missing));
+            self.tell(nack(seq, &missing), now);
         }
         if want_key && due(now, self.last_key_ask, KEY_ASK_S) {
             self.last_key_ask = now;
-            self.send(&[KEYFRAME]);
+            self.tell(vec![KEYFRAME], now);
         }
     }
 }
@@ -738,7 +765,7 @@ impl UdpFeed {
         let now = clock(self.origin);
         let mut udp = Udp { sock, _response: Some(response), phone, seal_in, seal_out, frames: Reassembler::new(), opened_at: now, received: 0,
                             last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                            skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host };
+                            skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host, again: VecDeque::new() };
         udp.hello(now, true);
         self.udp = Some(udp);
         Ok(())
@@ -797,6 +824,7 @@ impl VideoFeed for UdpFeed {
             }
             udp.hello(now, false);
             udp.report(now);
+            udp.tell_again(now);
             // A picture that came whole with the last datagrams goes out before waiting for any more
             if let Some(packet) = udp.take(now) {
                 return Ok(packet);
@@ -1025,15 +1053,37 @@ mod tests {
         assert!(r.take(1.1).is_some_and(|(data, _)| data == b"K2"));
     }
 
+    fn opened(sock: UdpSocket, phone: SocketAddr, host: &str) -> Udp {
+        sock.set_nonblocking(true).unwrap();
+        Udp { sock, _response: None, phone, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(), seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(),
+              opened_at: 0.0, received: 0, last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::default(), skipped: Arc::default(), heard: 0.0,
+              opened_host: host.into(), again: VecDeque::new() }
+    }
+
+    #[test]
+    fn what_the_phone_is_told_goes_twice_only_while_the_link_loses_datagrams() {
+        let (desk, phone) = (UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap());
+        phone.set_nonblocking(true).unwrap();
+        let mut udp = opened(desk, phone.local_addr().unwrap(), "told twice");
+        let told = || std::iter::from_fn(|| crate::net::recv_within(&phone, &mut [0; 2048], Duration::from_millis(200)).ok()).count();
+        udp.report(1.0);
+        udp.tell_again(1.0 + TWICE_AFTER_S);
+        assert_eq!(told(), 1);
+        udp.frames.add(&spares(0, &[7; 40], true, 10, 2)[0], 2.0);
+        udp.report(2.0);
+        udp.tell_again(2.0 + TWICE_AFTER_S / 2.0);
+        assert_eq!(told(), 1);
+        udp.tell_again(2.0 + TWICE_AFTER_S);
+        assert_eq!(told(), 1);
+    }
+
+    #[cfg(not(target_os = "macos"))] // which has no second loopback address
     #[test]
     fn the_phone_is_followed_to_a_new_address_and_an_old_datagram_does_not_move_it_back() {
         let origin = Instant::now();
         let (desk, old, new) = (UdpSocket::bind("0.0.0.0:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.2:0").unwrap());
-        desk.set_nonblocking(true).unwrap();
         let to = ("127.0.0.1", desk.local_addr().unwrap().port());
-        let mut udp = Udp { sock: desk, _response: None, phone: old.local_addr().unwrap(), seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
-                            seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0, last_hello: 0.0, last_report: NEVER,
-                            last_key_ask: NEVER, decoded_any: Arc::default(), skipped: Arc::default(), heard: 0.0, opened_host: "followed".into() };
+        let mut udp = opened(desk, old.local_addr().unwrap(), "followed");
         let mut phone = Seal::new(&KEY, TO_DESKTOP).unwrap();
         let sealed: Vec<_> = (0..3).map(|i| phone.seal(&fragments(i, b"x", i == 0, 10)[0])).collect();
         for (sock, datagram, at) in [(&old, &sealed[0], &old), (&new, &sealed[2], &new), (&old, &sealed[1], &new)] {
@@ -1696,7 +1746,7 @@ mod tests {
             let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
                                 seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
                                 last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                                skipped: Arc::new(AtomicU32::new(0)), heard: 0.0, opened_host: String::new() };
+                                skipped: Arc::new(AtomicU32::new(0)), heard: 0.0, opened_host: String::new(), again: VecDeque::new() };
             let sender = std::thread::spawn(move || {
                 let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
                 let data = vec![7u8; frame_bytes];

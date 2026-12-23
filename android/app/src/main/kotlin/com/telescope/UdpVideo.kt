@@ -866,7 +866,7 @@ class UdpVideoClient(
         const val KEEPALIVE_MS = 1000L
         const val FEEDBACK_TIMEOUT_MS = 5_000L
         const val LOOK_MS = 40L          // while it is, this often whether this phone has another address by now
-        const val QUIET_MS = 200L        // no word from the desktop for this long, where a report comes every 100 ms: the link is gone
+        const val QUIET_MS = 200L        // no word from the desktop for this long, where a report comes every 90 ms: the link is gone
         const val KEY_ASK_GAP_MS = 300L  // one keyframe per this, however many a lossy link asks for
     }
 }

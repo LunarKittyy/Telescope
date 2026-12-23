@@ -232,7 +232,7 @@ class MjpegServer(
             lossLately = maxOf(lossLately, link.lossLately)
         }
         val encoded = encodedBytes
-        // A report that's late (they come every 100 ms) leaves this sample out: its bytes count towards the next one
+        // A report that's late (they come every 90 ms) leaves this sample out: its bytes count towards the next one
         if (sent == Long.MAX_VALUE && !first && udpClients.any { it.reporting }) return
         encodedBytes = 0
         if (sent == Long.MAX_VALUE || first) return  // the first one only starts the count
