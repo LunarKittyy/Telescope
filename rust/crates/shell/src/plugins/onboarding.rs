@@ -8,7 +8,7 @@ use std::sync::Arc;
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::host::RequestId;
 use telescope_core::text::{app_font, Face, Weight, BODY_AVERAGE_CHAR};
 use telescope_core::version::{release_asset_url, site_page};
@@ -331,7 +331,7 @@ impl Onboarding {
             title: tr("Now pick Telescope as the camera in your call"), text: tr("Not in the list? Quit that app fully and open it again."),
             actions: vec![IssueAction { label: tr("Show me how"), does: IssueDoes::OpenUrl { url: site_page("guides/pick-telescope-in-your-app/") } }],
             kind: "info".into(), details: String::new(), tell_dismiss: true,
-        });
+        }, Until::Cleared);
     }
 
     fn render(&self, host: &mut dyn Host) {
