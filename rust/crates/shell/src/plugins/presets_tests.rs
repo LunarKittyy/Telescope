@@ -352,3 +352,18 @@ fn the_save_question_asks_what_the_plugins_want_to_know_and_saves_the_answers() 
     r.ui("name-accepted", vec![json!("Plain")]);
     assert_eq!(r.plugin.get_config()["presets"][1]["composite"], json!({"on": true, "picks": [["layout", "layout"]]}));
 }
+
+#[test]
+fn presets_keep_a_phone_that_was_paired_again() {
+    let mut r = Rig::new(&[]);
+    let layout = |ids: &[&str]| json!({"layout": {"name": "Show", "tiles": ids.iter().map(|id| json!({"source_id": id, "x": 0.5})).collect::<Vec<_>>()}});
+    r.load(json!([{"name": "Desk", "composite": layout(&["old", "webcam"])}, {"name": "Both", "composite": layout(&["old", "new"])}, {"name": "old"}]));
+    let moved = |old: &str, new: &str| Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": old, "new": new}) };
+    r.plugin.on_event(&mut r.host, &moved("someone", "else"));
+    assert_eq!(r.saves(), 0, "no preset has it");
+    r.plugin.on_event(&mut r.host, &moved("old", "new"));
+    assert_eq!(r.saves(), 1);
+    assert_eq!(r.plugin.find("Desk").unwrap()["composite"], layout(&["new", "webcam"]));
+    assert_eq!(r.plugin.find("Both").unwrap()["composite"], layout(&["old", "new"]), "a stream is in a picture once");
+    assert_eq!(r.names(), ["Desk", "Both", "old"]);
+}
