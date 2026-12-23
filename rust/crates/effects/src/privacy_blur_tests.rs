@@ -282,6 +282,24 @@ fn a_stream_seen_for_the_first_time_starts_from_what_tracking_knows() {
 }
 
 #[test]
+fn a_stream_that_restarts_with_someone_there_comes_back_blurred() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(2, 0.5);
+    rig.host.restarting = true;
+    rig.plugin.on_stream_stop(&mut rig.host);
+    rig.host.restarting = false;
+    // the first frames, before anyone is looked for again
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.process(), stripes());
+    // a real stop starts over
+    rig.see(2, 0.5);
+    rig.plugin.on_stream_stop(&mut rig.host);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
 fn people_on_a_stream_that_isnt_shown_are_ignored() {
     let mut rig = Rig::new();
     rig.switch_on();

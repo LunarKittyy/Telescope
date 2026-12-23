@@ -410,6 +410,9 @@ impl Plugin for PrivacyBlurPlugin {
         if !host.is_streaming() {
             self.behind.clear();
         }
+        if host.is_restarting() {
+            return; // back in a moment, and still hidden from its first frame if someone was there
+        }
         self.set_trigger(host, Trigger::default());
     }
 
