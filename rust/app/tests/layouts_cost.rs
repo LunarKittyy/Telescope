@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use telescope_core::balance::{Balance, Place};
 use telescope_core::frame::{Frame, FrameStage, FrameStep, PixelFormat};
 use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, Media, Packet, PacketTap, Scaler, StagedStep, StreamFrames, VideoFeed};
-use telescope_core::output::{Outputs, Slot as OutputSlot, VideoOutput};
+use telescope_core::output::{Held, Outputs, Slot as OutputSlot, VideoOutput};
 use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
 use telescope_core::ui::UiEvent;
@@ -158,7 +158,7 @@ impl Taken {
     }
 }
 
-struct Cameras(Vec<Arc<Taken>>);
+struct Cameras(Vec<Arc<Taken>>, bool, bool);
 
 struct Camera(Arc<Taken>, (u32, u32));
 
@@ -192,6 +192,25 @@ impl Outputs for Cameras {
     }
     fn locked_size(&self, _slot: u32) -> Option<(u32, u32)> {
         None
+    }
+    fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
+        Some(Box::new(Watch(on_change, if slot == 0 { self.1 } else { self.2 })))
+    }
+}
+
+/// The watch of a camera whose readers are known from the start.
+struct Watch(Box<dyn Fn(bool) + Send + Sync>, bool);
+
+impl Held for Watch {
+    fn start(&self) {
+        (self.0)(self.1);
+    }
+    fn stop(&self) {}
+    fn running(&self) -> bool {
+        true
+    }
+    fn certain(&self) -> bool {
+        true
     }
 }
 
@@ -313,7 +332,7 @@ fn run(case: &Case, clip: &Arc<Vec<Vec<u8>>>, seconds: f64) {
         }
         let setup = WorkerSetup { label: String::new(), url: "url".into(), opener, width: None, height: None, fps: 30, canvas: if i == 0 { (Some(CANVAS.0), Some(CANVAS.1)) } else { (None, None) }, slot: i as u32,
                                   source_id: id.clone(), hardware_decode: true, hardware_default: false, plugin_source: false, waiting_text: None, vision: None, steps, gate: None, idle: Some(gates[i].clone()) };
-        StreamWorker::start(setup, Arc::new(OnCard), Arc::new(Cameras(cameras.clone())), store.new_slot(), Arc::new(|_| {})).unwrap()
+        StreamWorker::start(setup, Arc::new(OnCard), Arc::new(Cameras(cameras.clone(), case.camera, case.others)), store.new_slot(), Arc::new(|_| {})).unwrap()
     }).collect();
     store.set_streams(ids.iter().zip(&workers).map(|(id, w)| (id.clone(), id.clone(), w.slot())).collect());
     if together {

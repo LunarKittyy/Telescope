@@ -1861,6 +1861,22 @@ impl Shared {
         }
     }
 
+    /// Watches for apps reading this stream's camera, where that can be told.
+    fn watch_reader(&self) -> Reader {
+        let gone_at = Arc::new(AtomicU64::new(0));
+        let told = gone_at.clone();
+        let read = AtomicBool::new(false);
+        let watch = self.outputs.watch_slot(self.slot_number, Box::new(move |watched| {
+            // One no app has read yet has nobody who could come right back
+            let had = read.fetch_or(watched, Ordering::SeqCst);
+            told.store(if watched { 0 } else if had { telescope_core::time::monotonic_ns().max(1) } else { 1 }, Ordering::SeqCst);
+        }));
+        if let Some(watch) = &watch {
+            watch.start();
+        }
+        Reader { watch, gone_at }
+    }
+
     /// Open the virtual camera at the current size and fps and feed it until a stop or a restart. False if it failed.
     fn run_vcam(&self, reader_done: &Flag) -> bool {
         let Some((picture, _)) = self.slot.latest_picture() else { return false };
@@ -1914,6 +1930,8 @@ impl Shared {
             Some(CAUGHT_UP) => *self.published.lock().unwrap(), // after a park: what was published while the camera was let go isn't skipped
             other => other.unwrap_or(0),
         };
+        let reader = self.watch_reader();
+        let mut sent_at = Instant::now();
         let mut ok = true;
         let mut delivery_log = telescope_core::time::DeliveryLog::from_env();
         let mut watch = telescope_core::perf::StallWatch::new();
@@ -1926,6 +1944,22 @@ impl Shared {
             if self.paused() {
                 watch.rest();
             }
+            // Nobody reads the camera: its pictures stay where they are but for one now and then, which keeps it looking alive. Hiding something always goes out
+            if shown.is_some() && !urgent && sent_at.elapsed() < UNREAD_EVERY && reader.nobody() && self.hidings.load(Ordering::SeqCst) == hidings && !self.hiding_owed.load(Ordering::SeqCst) {
+                watch.rest();
+                queued.clear();
+                // Nothing is made for it either. On Windows the size also decides how the pictures are decoded
+                if cfg!(target_os = "linux") {
+                    self.set_camera_fit(None);
+                }
+                {
+                    let published = self.published.lock().unwrap();
+                    published_then = *published;
+                    seen = self.slot.latest_picture().map_or(seen, |(_, count)| count);
+                }
+                self.slot.wait_newer(seen, UNREAD_LOOK);
+                continue;
+            }
             if let Some(timeout) = pacer.listen(Instant::now(), !queued.is_empty()) {
                 self.slot.wait_newer(seen, timeout);
             }
@@ -1936,10 +1970,13 @@ impl Shared {
             };
             // The camera reads pixels. A card picture of another size than the camera's is fitted on the card and only the camera's size comes back; any other
             // is landed whole, by the stream before it goes out once this has asked (one that came before that is landed here, with no lock held)
-            if lands_whole {
+            if lands_whole && !reader.nobody() {
                 self.slot.want_ram();
             }
             let want_now = cam.fit_size().unwrap_or((cam_w, cam_h));
+            if !reader.nobody() {
+                self.set_camera_fit(Some(want_now));
+            }
             let mut ready: Option<(Frame, u64)> = None;
             if let Some((picture, count)) = latest.filter(|(_, count)| *count != seen) {
                 lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some_and(|p| p.in_place().is_none());
@@ -1986,7 +2023,6 @@ impl Shared {
                 let want = cam.fit_size().unwrap_or((cam_w, cam_h));
                 if want != told_fit {
                     told_fit = want;
-                    self.set_camera_fit(Some(want));
                     (self.events)(WorkerEvent::CameraFit(want.0, want.1));
                 }
                 let (src, fresh_at) = match next {
@@ -2034,6 +2070,7 @@ impl Shared {
                     break;
                 }
                 urgent = false;
+                sent_at = Instant::now();
                 telescope_core::time::span("camera", began);
                 if let Some(published_at) = fresh_at {
                     // Frames made since the last one sent that this one passed over: a burst thinned to what the queue can keep
@@ -2099,6 +2136,7 @@ impl Shared {
         let parked = self.parked.load(Ordering::SeqCst);
         *self.sent_through.lock().unwrap() = Some(if parked { CAUGHT_UP } else { published_then });
         self.set_camera_fit(None);
+        drop(reader);
         drop(cam);
         self.vcam_free.set();
         ok
@@ -2170,6 +2208,36 @@ enum Pick {
     New(Box<Frame>, u64),
     /// Nothing new came in time, so the last picture goes again.
     Resend,
+}
+
+/// How often a camera nobody reads gets a picture.
+const UNREAD_EVERY: Duration = Duration::from_secs(1);
+/// How long after the last reader left a camera counts as unread, for apps that open it again right away.
+const UNREAD_AFTER_NS: u64 = 2_000_000_000;
+/// How soon a reader who comes is noticed when no new picture comes.
+const UNREAD_LOOK: Duration = Duration::from_millis(50);
+
+/// Whether an app reads a stream's camera, as far as that can be told.
+struct Reader {
+    watch: Option<Box<dyn telescope_core::output::Held>>,
+    /// When the last one left (ns), 0 while one reads it or nothing was heard yet.
+    gone_at: Arc<AtomicU64>,
+}
+
+impl Reader {
+    /// Whether it's certain that nobody has read it for a while.
+    fn nobody(&self) -> bool {
+        let gone = self.gone_at.load(Ordering::SeqCst);
+        gone != 0 && telescope_core::time::monotonic_ns().saturating_sub(gone) >= UNREAD_AFTER_NS && self.watch.as_ref().is_some_and(|w| w.certain())
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        if let Some(watch) = &self.watch {
+            watch.stop();
+        }
+    }
 }
 
 /// When the camera loop sends, as decisions on a clock it is handed so tests can run it on a made-up one. The gap between sends is counted from where the last one began, so what it costs to fit, convert and send a picture comes out of the gap instead of adding to it; the wait before a resend is counted from where it ended, so a resend never lands on the moment a new picture is due.
@@ -2711,6 +2779,28 @@ mod tests {
         fit_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
         /// The first byte of every frame sent with send_now.
         urgent: Mutex<Vec<u8>>,
+        /// What the watch of the camera's readers tells, None where nothing can.
+        reads: Mutex<Option<Told>>,
+        /// Its answer can't be trusted.
+        unsure: AtomicBool,
+        watchable: AtomicBool,
+    }
+
+    type Told = Arc<dyn Fn(bool) + Send + Sync>;
+
+    struct ReaderWatch(Arc<Cams>);
+
+    impl telescope_core::output::Held for ReaderWatch {
+        fn start(&self) {}
+        fn stop(&self) {
+            *self.0.reads.lock().unwrap() = None;
+        }
+        fn running(&self) -> bool {
+            true
+        }
+        fn certain(&self) -> bool {
+            !self.0.unsure.load(Ordering::SeqCst)
+        }
     }
 
     struct Cam(Arc<Cams>, (u32, u32));
@@ -2785,6 +2875,13 @@ mod tests {
         }
         fn locked_size(&self, _slot: u32) -> Option<(u32, u32)> {
             *self.0.locked.lock().unwrap()
+        }
+        fn watch_slot(&self, _slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
+            if !self.0.watchable.load(Ordering::SeqCst) {
+                return None;
+            }
+            *self.0.reads.lock().unwrap() = Some(Arc::from(on_change));
+            Some(Box::new(ReaderWatch(self.0.clone())))
         }
     }
 
@@ -6014,6 +6111,69 @@ mod tests {
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let w = start(WorkerSetup { steps, idle: Some(gate), ..setup(opener) }, Arc::new(media), &cams, &log);
         (w, cams, made, forgotten)
+    }
+
+    /// A worker on an endless feed with a camera whose readers can be told, and a way to say one came or left.
+    fn with_readers(unsure: bool) -> (StreamWorker, Arc<Cams>, Told) {
+        let cams = Arc::new(Cams::default());
+        cams.watchable.store(true, Ordering::SeqCst);
+        cams.unsure.store(unsure, Ordering::SeqCst);
+        let w = start(setup(endless_clear()), Arc::new(FakeMedia), &cams, &Arc::default());
+        wait_for(|| cams.sent.lock().unwrap().len() > 3);
+        let told = cams.reads.lock().unwrap().clone().expect("the camera's readers are watched");
+        (w, cams, told)
+    }
+
+    /// How many pictures the camera is sent in `time`.
+    fn sent_in(cams: &Cams, time: Duration) -> usize {
+        let before = cams.sent.lock().unwrap().len();
+        std::thread::sleep(time);
+        cams.sent.lock().unwrap().len() - before
+    }
+
+    #[test]
+    fn a_camera_nobody_reads_gets_a_picture_now_and_then_and_every_one_once_somebody_does() {
+        let (w, cams, told) = with_readers(false);
+        told(false);
+        std::thread::sleep(Duration::from_millis(100));
+        let few = sent_in(&cams, Duration::from_millis(1500));
+        assert!((1..=3).contains(&few), "{few} pictures in 1.5 s with no reader yet");
+        told(true);
+        std::thread::sleep(Duration::from_millis(100));
+        told(false);
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10, "an app that comes right back misses nothing");
+        std::thread::sleep(Duration::from_millis(1500));
+        let few = sent_in(&cams, Duration::from_millis(2500));
+        assert!((1..=4).contains(&few), "{few} pictures in 2.5 s with nobody reading");
+        told(true);
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10, "a reader gets them all at once");
+        w.stop();
+        assert!(cams.reads.lock().unwrap().is_none(), "the watch ends with the camera");
+    }
+
+    #[test]
+    fn a_camera_whose_readers_cant_be_told_for_sure_gets_every_picture() {
+        let (w, cams, told) = with_readers(true);
+        told(false);
+        std::thread::sleep(Duration::from_millis(2500));
+        assert!(sent_in(&cams, Duration::from_secs(1)) > 10);
+        w.stop();
+    }
+
+    #[test]
+    fn hiding_goes_out_at_once_to_a_camera_nobody_reads() {
+        let cams = Arc::new(Cams::default());
+        cams.watchable.store(true, Ordering::SeqCst);
+        let w = start(setup(endless_clear()), Arc::new(WithPipeline(Box::new(|| Box::new(HidesWhenAsked(Arc::default()))))), &cams, &Arc::default());
+        wait_for(|| cams.sent.lock().unwrap().len() > 3);
+        cams.reads.lock().unwrap().clone().unwrap()(false);
+        std::thread::sleep(Duration::from_millis(2600));
+        wait_for(|| cams.sent_at.lock().unwrap().last().is_some_and(|(_, at)| at.elapsed() < Duration::from_millis(100)));
+        let asked = Instant::now();
+        w.set_steps(privacy_step());
+        wait_for(|| cams.sent_at.lock().unwrap().iter().any(|(y, _)| *y == 7));
+        assert!(asked.elapsed() < Duration::from_millis(500), "the hidden picture took {:?}", asked.elapsed());
+        w.stop();
     }
 
     fn endless_clear() -> Opener {
