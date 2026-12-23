@@ -2251,7 +2251,8 @@ fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-pub use crate::tray::{raise, restart};
+pub use crate::tray::{quit_and_wait, raise, restart};
+use crate::tray::{Stage, RUN};
 
 /// Lets go of the window build() registered, once it's shut down (the scene renders build one after another).
 pub fn forget() {
@@ -2507,17 +2508,21 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.process();
     // Building the cards' pages leaves freed memory behind
     (app_hooks().release_memory)();
-    slint::run_event_loop_until_quit().map_err(|e| {
-        telescope_core::gpu_marker::keep();
-        e.to_string()
-    })?;
-    // A normal end is no crash, also when the window never drew (it stayed in the tray)
-    telescope_core::gpu_marker::clear();
+    RUN.reached(Stage::Running);
+    let ended = slint::run_event_loop_until_quit();
     drop(tray_timer);
-    let _ = window.ui.hide();
+    if ended.is_ok() {
+        // A normal end is no crash, also when the window never drew (it stayed in the tray)
+        telescope_core::gpu_marker::clear();
+        let _ = window.ui.hide();
+    } else {
+        telescope_core::gpu_marker::keep();
+    }
+    // Also after a desktop that went away under the window, which a logout can do before it asks Telescope to end
     window.shut_down();
     WINDOW.with(|w| *w.borrow_mut() = None);
-    Ok(())
+    RUN.reached(Stage::Ended);
+    ended.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
