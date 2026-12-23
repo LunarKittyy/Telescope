@@ -38,41 +38,51 @@ fn note(part: &'static str, since: Instant) {
     NOTED.with(|n| n.borrow_mut().push((part, since.elapsed().as_secs_f64() * 1e3)));
 }
 
-/// The window was hidden: it goes in a while unless it's opened first.
+/// The window was hidden: it goes in a while unless it's opened first. What can't go yet (the card of a stream, a window under an open
+/// Settings) is tried again until it can.
 pub(crate) fn hidden(window: &Rc<Window>) {
     let Some((after, keep_card)) = setting() else { return };
     let weak = Rc::downgrade(window);
-    WAITING.with(|t| t.start(slint::TimerMode::SingleShot, after, move || {
-        if let Some(w) = weak.upgrade() {
-            put_away(&w, keep_card);
+    WAITING.with(|t| t.start(slint::TimerMode::Repeated, after, move || {
+        if weak.upgrade().is_none_or(|w| put_away(&w, keep_card)) {
+            WAITING.with(|t| t.stop());
         }
     }));
 }
 
-fn put_away(window: &Rc<Window>, keep_card: bool) {
+/// Whether there's nothing left to put away.
+fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
     let settings_open = crate::settings::window().is_some_and(|s| s.window().is_visible());
-    if window.ui.window().is_visible() || settings_open || window.others_open() {
-        return;
+    if window.ui.window().is_visible() {
+        return true;
+    }
+    if settings_open || window.others_open() {
+        return false;
     }
     let started = Instant::now();
-    crate::settings::forget();
     let already = window.ui.is_asleep();
+    let streaming = window.state.borrow().streams.streaming;
+    if already && streaming {
+        return false;
+    }
+    crate::settings::forget();
     match window.ui.sleep(false) {
         Ok(_) if already => {}
         Ok(kept) => log::info!("The hidden window was put away in {:.1} ms ({kept} values kept, {} KB of the zone left)", started.elapsed().as_secs_f64() * 1e3, telescope_core::zone::held() >> 10),
         Err(why) => {
             log::info!("The hidden window stays: {why}");
-            return;
+            return false;
         }
     }
     // A stream draws on the same card, so it goes once nothing streams
-    if !keep_card && !window.state.borrow().streams.streaming && !CARD_GONE.get() {
+    if !keep_card && !streaming && !CARD_GONE.get() {
         window.drop_painter();
         CARD_GOES.get().iter().for_each(|goes| goes());
         i_slint_core::graphics::wgpu_30::telescope_set_card(None);
         CARD_GONE.set(true);
     }
     (app_hooks().release_memory)();
+    keep_card || !streaming
 }
 
 /// Before the window is shown: it's built again if it was put away.

@@ -55,9 +55,33 @@ impl Saved {
         self.properties.is_empty() && self.natives.is_empty() && self.subs.is_empty() && self.rows.is_empty()
     }
 
+    /// Texts of its own and no spare room: a shared one would hold on to the memory of the document it came with.
+    fn own(&mut self) {
+        self.properties.iter_mut().for_each(|(_, v)| own(v));
+        self.natives.iter_mut().for_each(|(_, _, v)| own(v));
+        self.subs.iter_mut().for_each(|(_, s)| s.own());
+        self.rows.iter_mut().flat_map(|(_, r)| r).for_each(|(_, s)| s.own());
+        self.properties = self.properties.drain(..).collect::<Vec<_>>();
+        self.properties.shrink_to_fit();
+        self.natives.shrink_to_fit();
+        self.subs.shrink_to_fit();
+        self.rows.shrink_to_fit();
+    }
+
     fn count(&self) -> usize {
         self.properties.len() + self.natives.len() + self.subs.iter().map(|(_, s)| s.count()).sum::<usize>()
             + self.rows.iter().flat_map(|(_, r)| r).map(|(_, s)| s.count()).sum::<usize>()
+    }
+}
+
+fn own(value: &mut Value) {
+    match value {
+        Value::String(s) => *s = s.as_str().into(),
+        Value::Struct(s) => {
+            s.0 = s.0.drain(..).map(|(k, mut v)| { own(&mut v); (SmolStr::new(k.as_str()), v) }).collect::<Vec<_>>();
+            s.0.shrink_to_fit();
+        }
+        _ => {}
     }
 }
 
@@ -204,8 +228,11 @@ impl Slot {
             }
         }
         let instance = live.vrc();
-        let tree = save_sub(&instance.root_sub_component, None);
-        let globals = save_globals(instance);
+        let mut tree = save_sub(&instance.root_sub_component, None);
+        tree.own();
+        let mut globals = save_globals(instance);
+        globals.iter_mut().flat_map(|(_, all)| all).for_each(|(_, v)| own(v));
+        values.values_mut().for_each(own);
         let count = tree.count() + globals.iter().map(|g| g.1.len()).sum::<usize>();
         drop(live);
         *self.asleep.borrow_mut() = Some(Asleep { definition: keep_definition.then_some(definition), values, late: Vec::new(), tree, globals });

@@ -2395,6 +2395,11 @@ fn call_builtin_function(
             if let Value::String(s) = eval_expression(ctx, &arguments[0])
                 && let Some(root) = find_root_instance(ctx)
             {
+                // Telescope patch: all windows of a thread share their fonts, and a window built again would load each file once more
+                std::thread_local!(static LOADED: core::cell::RefCell<std::collections::HashSet<SharedString>> = Default::default());
+                if LOADED.with(|l| l.borrow().contains(&s)) {
+                    return Value::Void;
+                }
                 // Log and skip if the window adapter can't be created; the
                 // same error resurfaces when the window is actually used.
                 let result =
@@ -2404,8 +2409,9 @@ fn call_builtin_function(
                             .register_font_from_path(&std::path::PathBuf::from(s.as_str()))
                             .map_err(|e| format!("Cannot load custom font {}: {e}", s.as_str()))
                     });
-                if let Err(err) = result {
-                    i_slint_core::debug_log!("{err}");
+                match result {
+                    Ok(()) => LOADED.with(|l| drop(l.borrow_mut().insert(s))),
+                    Err(err) => i_slint_core::debug_log!("{err}"),
                 }
             }
             Value::Void

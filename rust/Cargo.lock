@@ -5991,6 +5991,7 @@ dependencies = [
 name = "telescope-outputs"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "i-slint-backend-testing",
  "image",
  "libc",
