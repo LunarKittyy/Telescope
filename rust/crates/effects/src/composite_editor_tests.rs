@@ -521,3 +521,16 @@ fn the_cut_out_switch_sets_the_picked_tile_and_the_card_shows_it() {
     r.ui("cut-out-toggled", json!([true]));
     assert!(!r.tile(1).cut_out);
 }
+
+#[test]
+fn a_background_picture_that_cant_be_opened_is_said_in_the_editor() {
+    let mut r = open();
+    let mut look = |picture: &str| {
+        let layout = Layout { picture: picture.into(), ..r.plugin.layout().clone() };
+        r.plugin.set_layout(&mut r.host, layout);
+        r.plugin.editor_timer(&mut r.host);
+        r.props()["picture-problem"].as_str().unwrap().to_string()
+    };
+    assert_eq!(look("/media/usb/beach.jpg"), "Can't open that picture");
+    assert_eq!(look(""), "");
+}

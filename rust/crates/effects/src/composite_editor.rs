@@ -753,6 +753,7 @@ impl CompositePlugin {
             all.extend(side);
             // outside the json! above, which is at its recursion limit
             all.insert("tile-cut-out".into(), json!(picked.is_some_and(|t| t.cut_out)));
+            all.insert("picture-problem".into(), json!(if e.compositor.picture_missing() { tr("Can't open that picture") } else { String::new() }));
         }
         props
     }
@@ -914,9 +915,14 @@ impl CompositePlugin {
         let height = (((width as f64) * full_h as f64 / full_w as f64).round() as u32).max(9);
         let size = (width, height);
         if e.prepared.as_ref().is_none_or(|p| p.0 != layout || p.1 != size) {
+            let before = e.compositor.picture_missing();
             e.compositor.prepare(&layout, size);
             e.prepared = Some((layout, size));
+            if e.compositor.picture_missing() != before {
+                self.show_editor(host);
+            }
         }
+        let Some(e) = self.editor.as_mut() else { return };
         if let Some(picture) = e.compositor.render(&frames, PixelFormat::Rgba) {
             host.set_ui_image(WINDOW, "picture", &picture);
         }

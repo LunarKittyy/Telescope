@@ -525,6 +525,7 @@ export component CompositeEditor inherits Window {
     in property <color> background-swatch;
     in property <string> picture-name;
     in property <bool> has-picture;
+    in property <string> picture-problem;
     in property <string> colour-target;
     in property <[int]> channels: [0, 0, 0];
     in property <bool> asking-name;
@@ -954,6 +955,7 @@ export component CompositeEditor inherits Window {
                             Button { y: Theme.u(1); text: @tr("Picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
                             if has-picture: IconButton { raised: true; y: Theme.u(1.5); icon: Icons.x; label: @tr("No picture"); clicked => { root.no-picture(); } }
                         }
+                        if picture-problem != "": Note { text: picture-problem; kind: "status_err"; }
                     }
                 }
                 }
