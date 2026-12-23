@@ -790,6 +790,9 @@ msgstr "Camera"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Quyền truy cập camera đang tắt trong Windows (Settings > Privacy & security > Camera). Hãy bật lên rồi thử lại"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Tốc độ khung hình camera"
 
@@ -7439,6 +7442,9 @@ msgstr ""
 "\n"
 "Kiểm tra xem điện thoại có thông báo cấp quyền hoặc lỗi nào không."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Micrô của điện thoại đang được sử dụng"
 
@@ -7476,6 +7482,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Hình ảnh đã thay đổi. Hãy chụp lại phòng trống."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

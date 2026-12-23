@@ -792,6 +792,9 @@ msgstr "Kamera"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Dostęp do kamery jest wyłączony w systemie Windows (Ustawienia > Prywatność i bezpieczeństwo > Kamera). Włącz go, a następnie spróbuj ponownie"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Klatki na sekundę z aparatu"
 
@@ -7473,6 +7476,9 @@ msgstr ""
 "\n"
 "Sprawdź, czy na telefonie nie ma prośby o uprawnienia lub błędu."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Mikrofon telefonu jest używany"
 
@@ -7512,6 +7518,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Obraz uległ zmianie. Zarejestruj pusty pokój ponownie."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."

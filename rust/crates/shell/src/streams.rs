@@ -1793,7 +1793,7 @@ impl Window {
                 Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
             }
             "clear_unreachable" => self.clear_issue(&format!("stopped:{}", source.id_str())),
-            "clear_camera_taken" => self.clear_issue(&format!("camera_taken:{}", source.id_str())),
+            "clear_camera_gone" => self.clear_issue(&format!("camera_gone:{}", source.id_str())),
             "probe" => {
                 if let (Some(p), Some(session)) = (source.kind.as_phone(), source.session()) {
                     if source.recovering() {

@@ -1270,7 +1270,7 @@ class CameraStreamService : Service() {
             camera_off = controller?.isCameraOff() ?: false,
             camera_error = controller?.cameraError,
             camera_error_code = if (controller?.cameraError != null) "camera_in_use" else null,
-            camera_taken = cameraGone == CameraGone.OTHER_APP,
+            camera_gone = cameraGone?.name?.lowercase(),
             camera_toggle = true,
             takes_notes = true,
             takes_stats = true,
