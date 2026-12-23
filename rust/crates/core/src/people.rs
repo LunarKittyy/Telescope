@@ -347,13 +347,12 @@ impl PeopleTracking {
         self.trackers.contains_key(source_id)
     }
 
-    /// Everyone on every stream put through to(x, y), keeping their ids (the picture turned or flipped).
-    pub fn remap(&mut self, to: &dyn Fn(f64, f64) -> (f64, f64)) {
-        for (sid, tracker) in self.trackers.iter_mut() {
-            tracker.remap(to);
-            if let Some((_, entry)) = self.last.iter_mut().find(|(s, _)| s == sid) {
-                entry.0 = tracker.tracks(entry.2);
-            }
+    /// Everyone on a stream put through to(x, y), keeping their ids (its picture turned or flipped).
+    pub fn remap(&mut self, sid: &str, to: &dyn Fn(f64, f64) -> (f64, f64)) {
+        let Some(tracker) = self.trackers.get_mut(sid) else { return };
+        tracker.remap(to);
+        if let Some((_, entry)) = self.last.iter_mut().find(|(s, _)| s == sid) {
+            entry.0 = tracker.tracks(entry.2);
         }
     }
 }

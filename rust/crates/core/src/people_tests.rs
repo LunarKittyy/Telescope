@@ -147,8 +147,10 @@ fn test_flipping_the_picture_keeps_everyone_and_their_ids() {
     let mut tracking = PeopleTracking::new();
     for i in 0..4 {
         tracking.update("a", &[person(0.3), person(0.8)], i as f64 * EVERY);
+        tracking.update("b", &[person(0.3)], i as f64 * EVERY);
     }
-    tracking.remap(&|x, y| (1.0 - x, y));
+    tracking.remap("a", &|x, y| (1.0 - x, y));
+    assert!(close(tracking.last("b", 0.4).0[0].centre().0, 0.3, 0.01), "the other stream didn't turn");
     let mut xs: Vec<f64> = tracking.last("a", 0.4).0.iter().map(|t| (t.centre().0 * 100.0).round() / 100.0).collect();
     xs.sort_by(f64::total_cmp);
     assert_eq!(xs, [0.2, 0.7]);

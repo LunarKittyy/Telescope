@@ -48,9 +48,7 @@ impl Worker for ShellWorker {
     fn set_pipeline(&self, live: bool) {
         self.live.set(live);
         // A stream left behind already has its steps (freeze_steps); the one the panels show takes theirs as they are
-        if live {
-            self.steps_due.set(true);
-        }
+        self.steps_due.set(live);
     }
     fn set_packets(&self, owners: &[String]) -> bool {
         let Some(tap) = self.inner.tap() else { return false };
@@ -488,6 +486,7 @@ impl Window {
         let gone: Vec<String> = st.streams.live.iter().filter(|id| !s.streams.iter().any(|src| src.has_session() && src.id_str() == id.as_str())).cloned().collect();
         for id in gone {
             st.let_go_of_photos(Some(&id));
+            st.upright.lock().unwrap().back(&id); // one that starts again is turned as the panels say
         }
         st.streams.streaming = !s.streams.is_empty();
         st.streams.starting = s.is_starting();
@@ -573,9 +572,6 @@ impl Window {
         let due: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| w.steps_due.replace(false)).cloned().collect();
         self.state.borrow().colour.set_streams(s.streams.iter().map(|x| x.id_str()));
         for w in due {
-            if !w.live.get() {
-                self.state.borrow().colour.settle(COLOUR_SETTLE); // no later refresh reaches a stream behind the panels
-            }
             let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
             w.inner.set_steps(steps);
         }
@@ -648,11 +644,6 @@ impl Window {
         for w in live {
             let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
             w.inner.set_steps(steps);
-        }
-        // A stream behind the panels keeps its steps, and the view it has with them: a turn of the shown one's isn't its own
-        let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
-        for w in behind {
-            w.inner.follow_view_epoch();
         }
     }
 

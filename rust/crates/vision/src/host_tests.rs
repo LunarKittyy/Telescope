@@ -173,7 +173,7 @@ fn people_are_tracked_steadily_and_reach_the_bus() {
     let track = Track::from_value(&tracks[0]).unwrap();
     assert!((track.face.unwrap().0 - 0.3).abs() < 1e-9);
     assert!(track.centre().0 < 0.5);
-    h.view_turned(Turn::default(), Turn { flip_h: true, ..Turn::default() });
+    h.view_turned("phone", Turn::default(), Turn { flip_h: true, ..Turn::default() });
     let (tracks, count) = h.tracked_people("phone");
     let flipped = Track::from_value(&tracks[0]).unwrap();
     assert_eq!(count, 1);
