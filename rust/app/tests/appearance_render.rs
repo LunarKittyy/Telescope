@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Every built-in plugin there is.
-fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     let link: Arc<dyn Link> = Arc::new(NoLink);
     let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);

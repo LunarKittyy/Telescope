@@ -84,10 +84,10 @@ class Phone:
         # The restart brought this one back too
         self.shell("ip link set eth0 down")
 
-    def fresh(self) -> None:
-        """The app as just installed, open, with its permissions allowed."""
-        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm grant {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
-                   + f"; dumpsys deviceidle whitelist +{PACKAGE}; logcat -c")
+    def fresh(self, allowed: bool = True) -> None:
+        """The app as just installed, open, with its permissions allowed or still to be asked for."""
+        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm {'grant' if allowed else 'revoke'} {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
+                   + f"; dumpsys deviceidle whitelist {'+' if allowed else '-'}{PACKAGE}; logcat -c")
         self.adb("forward", "--remove-all")
         self.adb("reverse", "--remove-all")
         self.open()

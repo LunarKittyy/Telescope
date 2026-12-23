@@ -1092,7 +1092,7 @@ impl telescope_core::vision::VisionService for Vision {
     fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
         (Vec::new(), 0)
     }
-    fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+    fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
     fn drop_stream(&self, _source_id: &str) {}
     fn set_power_saving(&self, _on: bool) {}
     fn diagnostics(&self) -> Vec<(String, String)> {

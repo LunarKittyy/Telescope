@@ -230,11 +230,11 @@ class PairingTest {
             """
             Couldn't reach your computer.
 
+            Check that the phone and computer are on the same Wi-Fi. The computer's firewall may be blocking Telescope. If so, the computer shows how to allow it. A VPN that's on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.
+
             Tried:
             • 192.168.1.42 over Wi-Fi: timed out
             • 100.90.12.34 over the default network: unreachable
-
-            Check that the phone and computer are on the same Wi-Fi. The computer's firewall may be blocking Telescope. If so, the computer shows how to allow it. A VPN that's on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.
             """.trimIndent(),
             message,
         )

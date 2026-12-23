@@ -200,6 +200,8 @@ fun pairingFailureMessage(failures: List<PairingAttemptFailure>, strings: String
     }
     return buildString {
         append(strings.get(R.string.pairing_unreachable)).append("\n\n")
+        // What to do comes before what was tried
+        append(strings.get(R.string.pairing_advice)).append("\n\n")
         if (failures.isEmpty()) {
             append(strings.get(R.string.pairing_no_address)).append("\n\n")
         } else {
@@ -208,8 +210,6 @@ fun pairingFailureMessage(failures: List<PairingAttemptFailure>, strings: String
                 append(strings.plural(R.plurals.pairing_untried, untried, untried, PAIR_TOTAL_BUDGET_MS / 1000))
                 append("\n")
             }
-            append("\n")
         }
-        append(strings.get(R.string.pairing_advice))
-    }
+    }.trimEnd()
 }

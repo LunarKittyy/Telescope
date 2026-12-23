@@ -1088,6 +1088,8 @@ pub struct CommandEncoder {
     /// Telescope patch: resets since unneeded buffers were last freed, and the fewest that sat unused in one of them.
     rounds: u32,
     spare: usize,
+    /// Telescope patch: whether the frame before took more buffers than are kept.
+    heavy: bool,
 
     /// If this is true, the active renderpass enabled a debug span,
     /// and needs to be disabled on renderpass close.

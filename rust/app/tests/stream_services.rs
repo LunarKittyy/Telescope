@@ -688,7 +688,7 @@ fn stopping_a_stream_forgets_who_it_was_tracking() {
         fn tracked_people(&self, _source_id: &str) -> (Vec<Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+        fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
         fn drop_stream(&self, source_id: &str) {
             self.0.lock().unwrap().push(source_id.to_string());
         }

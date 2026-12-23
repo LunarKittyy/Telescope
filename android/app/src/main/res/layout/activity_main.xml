@@ -261,7 +261,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- First-run setup: the permissions, in order, each with its reason. Gone once all are allowed. -->
+            <!-- The permissions, in order, each with its reason. It waits until a computer is paired (or one was refused) and goes once all are allowed. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPermissions"
                 android:layout_width="match_parent"
@@ -295,7 +295,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Pairing: the first thing to do, so it sits first and is always there. Nothing paired: what it is and one button.
+            <!-- Pairing: the first thing to do, so it sits first and is always there. Nothing paired: how to connect and one button.
                  Otherwise a count and two buttons; the list itself is on ManageActivity. -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
@@ -312,6 +312,7 @@
                     android:paddingBottom="@dimen/ts_card_pad_bottom">
 
                     <com.telescope.CardHeader
+                        android:id="@+id/headerPairing"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="6dp"
@@ -331,7 +332,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
-                        android:text="@string/pair_a_computer"
+                        android:text="@string/scan_the_code"
                         app:role="primary"
                         app:buttonHue="?attr/tsHueStreaming"
                         app:icon="@drawable/ic_qr_scan"

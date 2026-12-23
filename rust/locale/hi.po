@@ -219,9 +219,6 @@ msgstr "क्लोन, अदृश्य होने वाला चोग�
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "स्रोत जोड़ें, एक चुनें, और Wi-Fi या USB से किसी फ़ोन से कनेक्ट करें."
 
-msgid "Add your phone"
-msgstr "अपना फ़ोन जोड़ें"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "{name} जोड़ें"
@@ -300,6 +297,9 @@ msgstr "फ़ोन पर USB डीबगिंग की अनुमति 
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "जब फ़्रेम देर से चल रहे हों, तो बैकग्राउंड और ऑटो फ़्रेमिंग जैसे भारी इफ़ेक्ट कम बार चलें. जगह होने पर पूरी क्वालिटी वापस आ जाएगी."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "फ़ोन पर Telescope में माइक्रोफ़ोन की अनुमति दें"
@@ -1200,11 +1200,26 @@ msgstr "कंप्यूटर"
 msgid "Confirmation required"
 msgstr "पुष्टि आवश्यक है"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "इससे कनेक्ट करें"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "कनेक्टेड"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "कनेक्ट हो रहा है"
@@ -2771,9 +2786,6 @@ msgstr "Telescope में: {status}"
 msgid "In sync"
 msgstr "सिंक में"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "फ़ोन ऐप में “एक कंप्यूटर पेयर करें” पर टैप करें"
-
 msgid "In the picture"
 msgstr "तस्वीर में"
 
@@ -2824,6 +2836,9 @@ msgstr "ड्राइवर इंस्टॉल करें"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "आपके द्वारा चालू किए गए प्लगइन्स के नए वर्ज़न इंस्टॉल करें और उन्हें फिर से चालू करें."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "USB से इंस्टॉल करें"
 
@@ -2853,6 +2868,9 @@ msgstr "इंस्टॉल हो गया"
 
 msgid "Installed."
 msgstr "इंस्टॉल हो गया."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "इंस्टॉल हो गया. अगले कदम के लिए फ़ोन पर Telescope खोलें."
@@ -2907,6 +2925,9 @@ msgstr "यह आपके स्रोतों में रहेगा औ�
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "यह आपके स्रोतों में रहेगा, पर सूची से हट जाएगा."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3818,11 +3839,17 @@ msgstr "डेस्कटॉप के डायलॉग में पुष�
 msgid "Not connected yet"
 msgstr "अभी कनेक्ट नहीं है"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "नहीं मिला. USB पर पेयरिंग और इंस्टॉल करने के लिए adb की ज़रूरत होती है; Wi-Fi को नहीं."
 
 msgid "Not going out"
 msgstr "आउटपुट बंद है"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "तस्वीर में नहीं"
@@ -3853,9 +3880,6 @@ msgstr "macOS पर अभी उपलब्ध नहीं"
 
 msgid "Not on the phone yet"
 msgstr "अभी फ़ोन पर नहीं है"
-
-msgid "Not paired"
-msgstr "पेयर नहीं किया गया"
 
 msgid "Not plugged in"
 msgstr "प्लग इन नहीं है"
@@ -3941,6 +3965,9 @@ msgstr "चलने पर सूचना दें"
 
 msgid "Now"
 msgstr "अभी"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4092,8 +4119,8 @@ msgstr "iPhone पर LensLink खोलें."
 msgid "Open Telescope on it."
 msgstr "इस पर Telescope खोलें."
 
-msgid "Open Telescope on the phone first."
-msgstr "पहले फ़ोन पर Telescope खोलें."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "फ़ोन पर एक बार Telescope खोलें, फिर कोशिश करें"
@@ -4193,8 +4220,8 @@ msgstr "विकल्प"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "या फ़ोन को USB से लगाएँ. इसके लिए USB डीबगिंग चाहिए."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "अन्य ऐप इस ड्राइवर के ज़रिए Telescope को वेबकैम के रूप में देखते हैं. इसे इंस्टॉल करने के लिए एडमिन ऐक्सेस चाहिए."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4256,9 +4283,6 @@ msgstr "पेयर किया गया, पर Telescope कनेक्ट
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "पेयर किया गया, पर फ़ोन नहीं दिखा. जाँचें कि फ़ोन और यह कंप्यूटर एक ही Wi-Fi पर हैं और वॉयरलेस डीबगिंग चालू रहे, फिर से कोशिश करें."
-
-msgid "Paired."
-msgstr "पेयर किया गया."
 
 msgid "Pairing address"
 msgstr "पेयरिंग पता"
@@ -4726,6 +4750,9 @@ msgstr "QR कोड मिल गया"
 
 msgid "QR code reader"
 msgstr "QR कोड रीडर"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "फ़ोन ऐप डाउनलोड करने वाला QR कोड"
@@ -5296,6 +5323,9 @@ msgstr "किसी अन्य डिवाइस पर साइन खो�
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "फ़ोन से कोड स्कैन करें, या हेडसेट के ब्राउज़र में लिंक टाइप करें."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "डाउनलोड के लिए स्कैन करें"
 
@@ -5774,6 +5804,9 @@ msgstr "हाथ दिखाएं"
 
 msgid "Show in the picker"
 msgstr "सूची में दिखाएं"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "इस स्ट्रीम के बैकग्राउंड या क्रोमा की का इस्तेमाल करके सिर्फ़ व्यक्ति दिखाएँ"
@@ -7252,9 +7285,6 @@ msgstr "सेट करने के लिए सटीक मान"
 msgid "The file type photos are saved as."
 msgstr "फ़ोटो किस फ़ाइल प्रकार में सेव की जाती हैं."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "पहली स्ट्रीम इसे चालू करती है, जिसके लिए आपका पासवर्ड मांगा जाएगा."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "फ़ोल्डर और प्लगइन का नाम एक ही होना चाहिए, जिसमें सिर्फ़ छोटे अक्षर, अंक और _ (अक्षर से शुरू) हों."
 
@@ -7326,6 +7356,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "फ़ोन पर पहले से नया Telescope ऐप है."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "फ़ोन ऐप जो कैमरे को इस कंप्यूटर पर स्ट्रीम करता है"
@@ -7860,6 +7893,9 @@ msgstr "यह कंप्यूटर किसी नेटवर्क स�
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "यह कंप्यूटर किसी नेटवर्क से जुड़ा नहीं है. इसे फिर से जोड़ें, या USB केबल से फ़ोन लगाएँ."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
 
@@ -8370,6 +8406,9 @@ msgstr "उल्टा"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB या Wi-Fi इस्तेमाल करें, या Telescope को चुनने दें."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "स्थिर बिटरेट इस्तेमाल करें"
 
@@ -8779,6 +8818,9 @@ msgstr "Windows फ़ायरवॉल यहाँ फ़ोन को रो
 
 msgid "Windows asks for permission."
 msgstr "Windows अनुमति मांगता है."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows इस की का उपयोग हर जगह नहीं कर सकता"
@@ -10099,6 +10141,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} केबल से कनेक्ट है"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} केबल पर स्ट्रीम कर रहा है. स्ट्रीम रोककर दोबारा कोशिश करें."
 
@@ -10283,6 +10329,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "फ़ोन जोड़ें"
+
+#~ msgid "Add your phone"
+#~ msgstr "अपना फ़ोन जोड़ें"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "पेयर किए गए फ़ोन जोड़ें, उनका नाम बदलें या उन्हें हटाएं."
@@ -10842,6 +10891,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "अगर कार्ड फ़ेल हो जाता है, तो जब तक आप Telescope रीस्टार्ट नहीं करते, प्रोसेसर काम संभाल लेता है."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "फ़ोन ऐप में “एक कंप्यूटर पेयर करें” पर टैप करें"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "इंस्टॉल हो गया, लेकिन यह लोड नहीं होगा"
 
@@ -11253,6 +11305,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "ज़रूरत नहीं है: आपने ऐसा कैमरा चुना है जो फ़ोन नहीं है."
 
+#~ msgid "Not paired"
+#~ msgstr "पेयर नहीं किया गया"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11353,6 +11408,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "सिर्फ़ पैकेज किया गया ऐप ही खुद को अपडेट कर सकता है."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "पहले फ़ोन पर Telescope खोलें."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "नोट्स देखने के लिए फ़ोन पर Telescope खोलें."
 
@@ -11396,6 +11454,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "क्रम"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "अन्य ऐप इस ड्राइवर के ज़रिए Telescope को वेबकैम के रूप में देखते हैं. इसे इंस्टॉल करने के लिए एडमिन ऐक्सेस चाहिए."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "इस कंप्यूटर पर अन्य उपयोगकर्ता इसे बदल सकते हैं, इसलिए इसे लोड नहीं किया गया है."
 
@@ -11416,6 +11477,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "फ़ोन पेयर करें, कोई डिवाइस चुनें और Wi-Fi या USB से कनेक्ट करें."
+
+#~ msgid "Paired."
+#~ msgstr "पेयर किया गया."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "फ़ोन पेयर करना, कोई फ़ोन चुनना और Wi-Fi या USB से उससे कनेक्ट करना."
@@ -12127,6 +12191,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "मौजूदा बिल्ड अब काम नहीं करता. अपने सिस्टम के FFmpeg के साथ इसे फिर से बिल्ड करें."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "पहली स्ट्रीम इसे चालू करती है, जिसके लिए आपका पासवर्ड मांगा जाएगा."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "पूरा लॉग, temp फ़ोल्डर में (सिस्टम इसे साफ़ करता रहता है)."

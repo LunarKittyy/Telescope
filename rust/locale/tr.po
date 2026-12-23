@@ -219,9 +219,6 @@ msgstr "Klonlar, görünmezlik pelerini, ışıkla boyama, retro görünümler v
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Kaynak ekle, birini seç ve Wi-Fi ya da USB üzerinden bir telefona bağlan."
 
-msgid "Add your phone"
-msgstr "Telefonunu ekle"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "{name} ekle"
@@ -300,6 +297,9 @@ msgstr "Telefonda USB hata ayıklamaya izin ver."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Kareler gecikirken Arka plan ve Otomatik kadrajlama gibi ağır efektlerin daha seyrek çalışmasına izin ver. Yer açılınca tam kalite geri döner."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Telefonda Telescope için mikrofona izin ver"
@@ -1200,11 +1200,26 @@ msgstr "Bilgisayar"
 msgid "Confirmation required"
 msgstr "Onay gerekiyor"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Şununla bağlan"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Bağlı"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Bağlanıyor"
@@ -2771,9 +2786,6 @@ msgstr "Telescope içinde: {status}"
 msgid "In sync"
 msgstr "Senkronize"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "Telefon uygulamasında Bir bilgisayar eşleştir düğmesine dokun"
-
 msgid "In the picture"
 msgstr "Görüntüde"
 
@@ -2824,6 +2836,9 @@ msgstr "Sürücüyü yükle"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Açtığın eklentilerin yeni sürümlerini yükle ve onları tekrar aç."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "USB üzerinden yükle"
 
@@ -2853,6 +2868,9 @@ msgstr "Yüklendi"
 
 msgid "Installed."
 msgstr "Yüklendi."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Yüklendi. Sonraki adım için telefonda Telescope'u aç."
@@ -2907,6 +2925,9 @@ msgstr "Kaynaklarında kalır ve listede yeniden görünür."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Kaynaklarında kalır ama listeden çıkar."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3818,11 +3839,17 @@ msgstr "Masaüstü ortamının iletişim kutusunda onaylanmadı"
 msgid "Not connected yet"
 msgstr "Henüz bağlı değil"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Bulunamadı. USB üzerinden eşleştirme ve yükleme için adb gerekir; Wi-Fi için gerekmez."
 
 msgid "Not going out"
 msgstr "Yayında değil"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Görüntüde değil"
@@ -3853,9 +3880,6 @@ msgstr "Henüz macOS'te değil"
 
 msgid "Not on the phone yet"
 msgstr "Henüz telefonda değil"
-
-msgid "Not paired"
-msgstr "Eşleştirilmedi"
 
 msgid "Not plugged in"
 msgstr "Takılı değil"
@@ -3941,6 +3965,9 @@ msgstr "Biri çalıştığında bildir"
 
 msgid "Now"
 msgstr "Şu an"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4092,8 +4119,8 @@ msgstr "iPhone'da LensLink'i aç."
 msgid "Open Telescope on it."
 msgstr "Telescope'u cihazda aç."
 
-msgid "Open Telescope on the phone first."
-msgstr "Önce telefonda Telescope'u aç."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Telefonda Telescope'u bir kez aç, ardından tekrar dene"
@@ -4193,8 +4220,8 @@ msgstr "Seçenek"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ya da telefonu USB ile tak. Bunun için USB hata ayıklama gerekir."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Diğer uygulamalar Telescope'u bu sürücü sayesinde bir web kamerası olarak görür. Yüklemek için yönetici erişimi gerekir."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4256,9 +4283,6 @@ msgstr "Eşleştirildi, ama Telescope bağlanamadı. Kablosuz hata ayıklamanın
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Eşleştirildi, ama telefon görünmedi. Telefonun ve bu bilgisayarın aynı Wi-Fi ağında olduğunu ve Kablosuz hata ayıklamanın açık kaldığını denetle, sonra tekrar dene."
-
-msgid "Paired."
-msgstr "Eşleştirildi."
 
 msgid "Pairing address"
 msgstr "Eşleştirme adresi"
@@ -4726,6 +4750,9 @@ msgstr "QR kod bulundu"
 
 msgid "QR code reader"
 msgstr "QR kod okuyucu"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "Telefon uygulamasını indiren QR kodu"
@@ -5296,6 +5323,9 @@ msgstr "Tabelayı başka bir aygıtta açmak için kodu tara"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Kodu bir telefonla tara ya da bağlantıyı VR gözlüğünün tarayıcısına yaz."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "İndirmek için tara"
 
@@ -5774,6 +5804,9 @@ msgstr "Elleri göster"
 
 msgid "Show in the picker"
 msgstr "Listede göster"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Sadece kişiyi göster; bu yayının Arka planını ya da Chroma key'ini kullan"
@@ -7252,9 +7285,6 @@ msgstr "Ayarlanacak tam değer"
 msgid "The file type photos are saved as."
 msgstr "Fotoğrafların kaydedileceği dosya türü."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "İlk yayın bunu açar ve parolanı ister."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Klasör, eklentiyle aynı ada sahip olmalı ve sadece küçük harfler, rakamlar ve _ içermelidir (bir harfle başlamalıdır)."
 
@@ -7326,6 +7356,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Telefonda zaten daha yeni bir Telescope uygulaması var."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "Kamerayı bu bilgisayara yayınlayan telefon uygulaması"
@@ -7860,6 +7893,9 @@ msgstr "Bu bilgisayar bir ağa bağlı değil. {phone} ile aynı ağa bağla ya 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Bu bilgisayar bir ağa bağlı değil. Yeniden bağla ya da telefonu USB kablosuyla tak."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Bu bilgisayar şu anda bir ağda değil. USB üzerinden eşleştir."
 
@@ -8370,6 +8406,9 @@ msgstr "Baş aşağı"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB veya Wi-Fi kullan ya da seçimi Telescope'a bırak."
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "Sabit bit hızı kullan"
 
@@ -8779,6 +8818,9 @@ msgstr "Windows Defender Güvenlik Duvarı telefonları engelliyor"
 
 msgid "Windows asks for permission."
 msgstr "Windows izin ister."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows bu tuşu her yerde kullanamaz"
@@ -10099,6 +10141,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} kablo üzerinden bağlı"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} kablo üzerinden yayın yapıyor. Yayını durdur ve yeniden dene."
 
@@ -10283,6 +10329,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Telefon ekle"
+
+#~ msgid "Add your phone"
+#~ msgstr "Telefonunu ekle"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Eşleştirdiğin telefonları ekle, yeniden adlandır veya kaldır."
@@ -10842,6 +10891,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Kart hata verirse Telescope'u yeniden başlatana kadar işlemci devralır."
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "Telefon uygulamasında Bir bilgisayar eşleştir düğmesine dokun"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Yüklendi ancak başlatılamıyor"
 
@@ -11253,6 +11305,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Gerek yok: telefon olmayan bir kamera seçtin."
 
+#~ msgid "Not paired"
+#~ msgstr "Eşleştirilmedi"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11353,6 +11408,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Sadece paketlenmiş uygulama kendini güncelleyebilir."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Önce telefonda Telescope'u aç."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Notları görmek için telefonda Telescope'u aç."
 
@@ -11396,6 +11454,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Sıralama"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Diğer uygulamalar Telescope'u bu sürücü sayesinde bir web kamerası olarak görür. Yüklemek için yönetici erişimi gerekir."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Bu bilgisayardaki diğer kullanıcılar bunu değiştirebilir, bu yüzden yüklenmedi."
 
@@ -11416,6 +11477,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Telefonları eşleştir, bir cihaz seç ve Wi-Fi veya USB üzerinden bağlan."
+
+#~ msgid "Paired."
+#~ msgstr "Eşleştirildi."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Telefonları eşleştirme, birini seçme ve Wi-Fi ya da USB üzerinden bağlanma."
@@ -12127,6 +12191,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Mevcut derleme artık çalışmıyor. Sisteminin FFmpeg sürümüne göre yeniden derle."
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "İlk yayın bunu açar ve parolanı ister."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Geçici klasördeki tam günlük (sistem bunu temizler)."

@@ -1448,6 +1448,7 @@ impl crate::Device for super::Device {
             discarded: Vec::new(),
             rounds: 0,
             spare: usize::MAX,
+            heavy: false,
             rpass_debug_marker_active: false,
             end_of_pass_timer_query: None,
             framebuffers: Default::default(),

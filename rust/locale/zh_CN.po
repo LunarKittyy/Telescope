@@ -219,9 +219,6 @@ msgstr "添加趣味特效，如分身、隐形斗篷、光绘、复古效果和
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "添加来源，选择一个，然后通过 Wi-Fi 或 USB 连接手机。"
 
-msgid "Add your phone"
-msgstr "添加手机"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "添加 {name}"
@@ -300,6 +297,9 @@ msgstr "请在手机上允许 USB 调试。"
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "当帧处理延迟时，允许背景和自动构图等高负载效果减少运行频率。恢复余量后会回到完整质量。"
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "在手机端 Telescope 中允许使用麦克风"
@@ -1199,11 +1199,26 @@ msgstr "电脑"
 msgid "Confirmation required"
 msgstr "需要确认"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "连接方式"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "已连接"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "正在连接"
@@ -2768,9 +2783,6 @@ msgstr "在 Telescope 内：{status}"
 msgid "In sync"
 msgstr "已同步"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "在手机应用中点击“配对电脑”"
-
 msgid "In the picture"
 msgstr "在画面中"
 
@@ -2821,6 +2833,9 @@ msgstr "安装驱动程序"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "安装已开启插件的新版本并重新开启它们。"
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "通过 USB 安装"
 
@@ -2850,6 +2865,9 @@ msgstr "已安装"
 
 msgid "Installed."
 msgstr "已安装。"
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "已安装。在手机上打开 Telescope 即可进行下一步。"
@@ -2901,6 +2919,9 @@ msgstr "它会保留在你的来源中，并重新出现在来源列表中。"
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "它会保留在你的来源中，但不再出现在来源列表中。"
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
@@ -3809,11 +3830,17 @@ msgstr "未在桌面环境的对话框中确认"
 msgid "Not connected yet"
 msgstr "尚未连接"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "未找到。通过 USB 配对和安装需要 adb；Wi-Fi 则不需要。"
 
 msgid "Not going out"
 msgstr "未输出"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "不在画面中"
@@ -3844,9 +3871,6 @@ msgstr "macOS 上暂不支持"
 
 msgid "Not on the phone yet"
 msgstr "尚未显示在手机上"
-
-msgid "Not paired"
-msgstr "未配对"
 
 msgid "Not plugged in"
 msgstr "未插入"
@@ -3932,6 +3956,9 @@ msgstr "执行快捷键时发送通知"
 
 msgid "Now"
 msgstr "当前"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4083,8 +4110,8 @@ msgstr "在 iPhone 上打开 LensLink。"
 msgid "Open Telescope on it."
 msgstr "请在上面打开 Telescope。"
 
-msgid "Open Telescope on the phone first."
-msgstr "请先在手机上打开 Telescope。"
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "在手机上打开一次 Telescope，然后重试"
@@ -4184,8 +4211,8 @@ msgstr "选项"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4247,9 +4274,6 @@ msgstr "已配对，但 Telescope 无法连接。请检查“无线调试”是�
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "已配对，但没有找到手机。请检查手机和这台电脑是否在同一个 Wi-Fi 下，并确保“无线调试”保持开启，然后重试。"
-
-msgid "Paired."
-msgstr "已配对。"
 
 msgid "Pairing address"
 msgstr "配对地址"
@@ -4717,6 +4741,9 @@ msgstr "发现二维码"
 
 msgid "QR code reader"
 msgstr "二维码识别"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "用于下载手机应用的二维码"
@@ -5284,6 +5311,9 @@ msgstr "扫描二维码在另一台设备上打开提示牌"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "用手机扫描二维码，或在耳机浏览器中输入链接。"
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "扫码下载"
 
@@ -5762,6 +5792,9 @@ msgstr "露出双手"
 
 msgid "Show in the picker"
 msgstr "在来源列表中显示"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "仅显示人物，使用此串流的“背景”或“色度键”效果"
@@ -7235,9 +7268,6 @@ msgstr "要设置的具体数值"
 msgid "The file type photos are saved as."
 msgstr "照片保存的文件格式。"
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "第一次串流会开启虚拟相机，需要输入你的密码。"
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "文件夹名称必须与插件同名，且只能使用小写字母、数字和 _（必须以字母开头）。"
 
@@ -7309,6 +7339,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
@@ -7842,6 +7875,9 @@ msgstr "这台电脑未连接到网络。请将它连接到与 {phone} 相同的
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "这台电脑未连接到网络。请重新连接，或用 USB 线将手机接上电脑。"
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "这台电脑当前未连接网络。请通过 USB 配对。"
 
@@ -8352,6 +8388,9 @@ msgstr "上下颠倒"
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "使用 USB 或 Wi-Fi，或由 Telescope 自动选择。"
 
+msgid "Use a cable"
+msgstr ""
+
 msgid "Use a fixed bitrate"
 msgstr "使用固定码率"
 
@@ -8761,6 +8800,9 @@ msgstr "Windows 防火墙阻止了手机连接"
 
 msgid "Windows asks for permission."
 msgstr "Windows 将请求权限。"
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows 无法在全局使用此按键"
@@ -10075,6 +10117,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} 已通过数据线连接"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} 正在通过数据线串流。请停止串流后再试一次。"
 
@@ -10255,6 +10301,9 @@ msgstr "∞"
 #~ msgstr "添加设备"
 
 #~ msgid "Add phone"
+#~ msgstr "添加手机"
+
+#~ msgid "Add your phone"
 #~ msgstr "添加手机"
 
 #~ msgid "Add, rename or remove the phones you've paired."
@@ -10815,6 +10864,9 @@ msgstr "∞"
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "如果显卡发生故障，在重启 Telescope 前将由处理器接管。"
 
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "在手机应用中点击“配对电脑”"
+
 #~ msgid "Installed, but it won't load"
 #~ msgstr "已安装，但无法加载"
 
@@ -11226,6 +11278,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "无需执行：你选择的相机不是手机。"
 
+#~ msgid "Not paired"
+#~ msgstr "未配对"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11326,6 +11381,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "仅打包版应用可以自动更新。"
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "请先在手机上打开 Telescope。"
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "在手机上打开 Telescope 即可查看提词。"
 
@@ -11369,6 +11427,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "图层顺序"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "其他应用通过此驱动程序将 Telescope 识别为摄像头。安装需要管理员权限。"
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "这台电脑上的其他用户可以更改它，因此未加载。"
 
@@ -11389,6 +11450,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接。"
+
+#~ msgid "Paired."
+#~ msgstr "已配对。"
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "配对手机，选择一台并通过 Wi-Fi 或 USB 连接。"
@@ -12099,6 +12163,9 @@ msgstr "∞"
 
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "现有构建已失效。请针对系统的 FFmpeg 重新构建。"
+
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "第一次串流会开启虚拟相机，需要输入你的密码。"
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "临时文件夹中的完整日志（系统会自动清理）。"

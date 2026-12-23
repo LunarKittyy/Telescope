@@ -327,7 +327,7 @@ impl VisionService for Pack {
     fn wants_people(&self) -> bool { false }
     fn feed_raw(&self, _source_id: &str, _frame: &telescope_core::Frame, _upright: telescope_core::vision::Upright) {}
     fn tracked_people(&self, _source_id: &str) -> (Vec<Value>, u32) { (Vec::new(), 0) }
-    fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+    fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
     fn drop_stream(&self, _source_id: &str) {}
     fn set_power_saving(&self, _on: bool) {}
     fn diagnostics(&self) -> Vec<(String, String)> { Vec::new() }

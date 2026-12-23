@@ -628,7 +628,7 @@ class PhoneControls(
         const val CHANGES_TIMEOUT_MS = 20_000L
         private const val POLL_SLICE_MS = 1_000L
 
-        // Camera2 RGGB channel gains for a temperature (K) and tint (-150 green to +150 magenta); matches Rust kelvin_to_rggb.
+        // Camera2 RGGB channel gains for a temperature (K) and tint (-150 green to +150 magenta).
         fun kelvinToRggb(kelvin: Double, tint: Double): FloatArray {
             val t = ((kelvin - WB_NEUTRAL_K.toDouble()) / WB_NEUTRAL_K.toDouble()).coerceIn(-1.0, 1.0)
             val r = maxOf(2.0 * 2.0.pow(t), 0.3)

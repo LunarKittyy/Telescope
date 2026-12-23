@@ -233,7 +233,7 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `kelvin conversion matches Rust kelvin_to_rggb formula`() {
+    fun `a temperature and tint become the channel gains`() {
         fun assertGains(kelvin: Double, tint: Double, r: Double, g: Double, b: Double) {
             val got = PhoneControls.kelvinToRggb(kelvin, tint)
             assertEquals(4, got.size)

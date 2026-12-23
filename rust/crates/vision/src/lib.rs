@@ -290,8 +290,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = shared.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_download(&shared, error);
     }
@@ -357,8 +358,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = cutout.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_cutout(&shared, &cutout, error);
     }
@@ -435,15 +437,15 @@ impl VisionService for VisionHost {
     }
 
     fn person_mask(&self, source_id: &str, frame: &Frame) -> Option<Arc<Vec<u8>>> {
-        self.mask_normal(source_id, frame, (frame.width as usize, frame.height as usize), self.view_epoch(), false)
+        self.mask_normal(source_id, frame, (frame.width as usize, frame.height as usize), self.view_epoch(source_id), false)
     }
 
     fn person_mask_at(&self, source_id: &str, frame: &Frame, w: usize, h: usize) -> Option<Arc<Vec<u8>>> {
-        self.mask_normal(source_id, frame, (w, h), self.view_epoch(), false)
+        self.mask_normal(source_id, frame, (w, h), self.view_epoch(source_id), false)
     }
 
-    fn view_epoch(&self) -> u64 {
-        self.shared.vision.view_epoch()
+    fn view_epoch(&self, source_id: &str) -> u64 {
+        self.shared.vision.view_epoch(source_id)
     }
 
     fn person_mask_in(&self, source_id: &str, frame: &Frame, w: usize, h: usize, epoch: u64) -> Option<Arc<Vec<u8>>> {
@@ -475,11 +477,11 @@ impl VisionService for VisionHost {
         (tracks.iter().map(|t| t.to_value()).collect(), count)
     }
 
-    fn view_turned(&self, old: Turn, new: Turn) {
+    fn view_turned(&self, source_id: &str, old: Turn, new: Turn) {
         if old != new {
-            self.shared.tracking.lock().unwrap().remap(&turned(old, new));
+            self.shared.tracking.lock().unwrap().remap(source_id, &turned(old, new));
             // A mask kept from before says where people were in the picture as it was
-            self.shared.vision.drop_masks();
+            self.shared.vision.drop_masks(source_id);
         }
     }
 
