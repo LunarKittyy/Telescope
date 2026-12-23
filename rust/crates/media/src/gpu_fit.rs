@@ -108,7 +108,6 @@ impl Gpu {
         if held.format != PixelFormat::I420 || width == 0 || height == 0 || held.width == 0 || held.height == 0 {
             return Err(format!("can't fit a {:?} picture into {width}x{height} on the card", held.format));
         }
-        self.draw_waiting(held, Want::Planes);
         let (w, h) = (held.width, held.height);
         let fits = plane_fits((w, h), (width, height));
         // The picture's planes as they are now: the ones it holds, or what landing would make of its colours

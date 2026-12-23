@@ -3,7 +3,7 @@
 //! along the line between those.
 
 use crate::frame::{Frame, PixelFormat};
-use crate::image::spare_bytes;
+use crate::image::{frame_rgb, rgb_to_420, spare_bytes};
 use crate::workers::each_part;
 
 /// An I420 picture's planes, w x h with the colour planes half that, rounded up.
@@ -46,26 +46,10 @@ pub fn on_planes(frame: &mut Frame, work: impl FnOnce(&mut Planes)) {
         }
         PixelFormat::Rgba | PixelFormat::Bgra => {
             let red = if frame.format == PixelFormat::Rgba { 0 } else { 2 };
+            let Some(rgb) = frame_rgb(frame) else { return };
             let data = frame.data_mut();
             let mut before = spare_bytes(w * h + 2 * cw * ch);
-            let (y, c) = before.split_at_mut(w * h);
-            let (u, v) = c.split_at_mut(cw * ch);
-            for (row, out) in data.chunks_exact(w * 4).zip(y.chunks_exact_mut(w)) {
-                for (o, p) in out.iter_mut().zip(row.as_chunks::<4>().0) {
-                    *o = byte(16.0 + 0.256_788 * p[red] as f32 + 0.504_129 * p[1] as f32 + 0.097_906 * p[2 - red] as f32);
-                }
-            }
-            for j in 0..ch {
-                for i in 0..cw {
-                    let mut sum = [0f32; 3];
-                    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let p = &data[((j * 2 + y).min(h - 1) * w + (i * 2 + x).min(w - 1)) * 4..][..3];
-                        sum = [sum[0] + p[red] as f32 / 4.0, sum[1] + p[1] as f32 / 4.0, sum[2] + p[2 - red] as f32 / 4.0];
-                    }
-                    u[j * cw + i] = byte(128.0 - 0.148_223 * sum[0] - 0.290_993 * sum[1] + 0.439_216 * sum[2]);
-                    v[j * cw + i] = byte(128.0 + 0.439_216 * sum[0] - 0.367_788 * sum[1] - 0.071_427 * sum[2]);
-                }
-            }
+            rgb_to_420(&rgb, w, h, &mut before, false);
             let mut after = before.clone();
             split(&mut after, &mut once);
             let moved = |i: usize| after[i] as f32 - before[i] as f32;
@@ -86,7 +70,7 @@ pub fn on_planes(frame: &mut Frame, work: impl FnOnce(&mut Planes)) {
 
 /// The nearest whole number, for one well inside 22 bits. `as` holds every value to its limits by itself, which costs a row its vector lanes; this reads the number off the float's low bits.
 #[inline(always)]
-pub fn whole(v: f32) -> i32 {
+fn whole(v: f32) -> i32 {
     (v + 12_582_912.0).to_bits() as i32 - 0x4B40_0000
 }
 
@@ -111,15 +95,7 @@ pub fn in_rows<T: Send>(out: &mut [T], row: usize, work: impl Fn(usize, &mut [T]
     each_part(&mut parts, |n, part| work(n * per, part));
 }
 
-pub const PARTS: usize = 8;
-
-/// The rows of blocks of a picture in parts: work(first row of blocks, y, u, v).
-pub fn in_block_rows(p: &mut Planes, work: impl Fn(usize, &mut [u8], &mut [u8], &mut [u8]) + Sync) {
-    let (w, cw, ch) = (p.w, p.w.div_ceil(2), p.h.div_ceil(2));
-    let per = ch.div_ceil(PARTS).max(1);
-    let mut parts: Vec<_> = p.y.chunks_mut(per * 2 * w).zip(p.u.chunks_mut(per * cw)).zip(p.v.chunks_mut(per * cw)).map(|((y, u), v)| (y, u, v)).collect();
-    each_part(&mut parts, |n, (y, u, v)| work(n * per, y, u, v));
-}
+const PARTS: usize = 8;
 
 /// A row of 2 x 2 blocks as colours, 0..1: the first half of r, g and b is each block's darkest pixel, the second half its brightest.
 pub struct Blocks {
@@ -130,53 +106,38 @@ pub struct Blocks {
     /// The brightness of those pixels as the planes have it, and as the colours came out clamped.
     pub level: Vec<f32>,
     pub luma: Vec<f32>,
-    lines: Lines,
-}
-
-/// What becomes of a row's brightness, by pixel: times `slope` in 1/8192ths, and `lift` added in 1/32nds of a level.
-pub struct Lines {
-    slope: Vec<i16>,
-    lift: Vec<i16>,
-}
-
-impl Lines {
-    /// For rows of n blocks.
-    pub fn new(n: usize) -> Lines {
-        Lines { slope: vec![0; 2 * n], lift: vec![0; 2 * n] }
-    }
-
-    /// Sets a row up from what each block's brightness is multiplied by, -3.9 to 3.9, and what is added, in levels.
-    pub fn set(&mut self, slope: &[f32], lift: &[f32]) {
-        lines_of(slope, lift, &mut self.slope, &mut self.lift);
-    }
-
-    pub fn apply(&self, y: &mut [u8]) {
-        move_row(&self.slope, &self.lift, y);
-    }
+    /// The two rows of brightness. An odd edge is the pixels there are, twice.
+    rows: [Vec<u8>; 2],
+    /// What becomes of the brightness by pixel: times `slope`, and `lift` added.
+    slope: Vec<f32>,
+    lift: Vec<f32>,
 }
 
 impl Blocks {
-    pub fn new(n: usize) -> Blocks {
+    fn new(n: usize) -> Blocks {
         let two = || vec![0f32; 2 * n];
-        Blocks { n, r: two(), g: two(), b: two(), level: two(), luma: two(), lines: Lines::new(n) }
+        Blocks { n, r: two(), g: two(), b: two(), level: two(), luma: two(), rows: [vec![0; 2 * n], vec![0; 2 * n]], slope: two(), lift: two() }
     }
 
-    /// Takes a row of blocks from its two rows of brightness and its colour samples.
-    pub fn load(&mut self, y0: &[u8], y1: &[u8], u: &[u8], v: &[u8]) {
-        load_blocks(self.n, y0, y1, u, v, &mut self.level, &mut self.r, &mut self.g, &mut self.b, &mut self.luma);
+    /// Takes a row of blocks from its one or two rows of brightness, w wide, and its colour samples.
+    fn load(&mut self, y: &[u8], w: usize, u: &[u8], v: &[u8]) {
+        for (row, from) in self.rows.iter_mut().zip([&y[..w], &y[y.len() - w..]]) {
+            row[..w].copy_from_slice(from);
+            row[2 * self.n - 1] = from[w - 1];
+        }
+        load_blocks(self.n, &self.rows, u, v, &mut self.level, &mut self.r, &mut self.g, &mut self.b, &mut self.luma);
     }
 
     /// Puts what became of the colours back: each pixel moves along the line between its block's darkest and brightest.
-    pub fn store(&mut self, y0: &mut [u8], y1: &mut [u8], u: &mut [u8], v: &mut [u8]) {
-        colours_back(self.n, &self.r, &self.g, &self.b, &self.level, &self.luma, &mut self.lines, u, v);
-        self.lines.apply(y0);
-        self.lines.apply(y1);
+    fn store(&mut self, y: &mut [u8], w: usize, u: &mut [u8], v: &mut [u8]) {
+        colours_back(self.n, &self.r, &self.g, &self.b, &self.level, &self.luma, &mut self.slope, &mut self.lift, u, v);
+        y.chunks_exact_mut(w).for_each(|y| move_row(&self.slope, &self.lift, y));
     }
 }
 
 crate::avx2_too! {
-    fn load_blocks(n: usize, y0: &[u8], y1: &[u8], u: &[u8], v: &[u8], level: &mut [f32], r: &mut [f32], g: &mut [f32], b: &mut [f32], luma: &mut [f32]) {
-        let (y0, y1, u, v) = (&y0[..2 * n], &y1[..2 * n], &u[..n], &v[..n]);
+    fn load_blocks(n: usize, rows: &[Vec<u8>; 2], u: &[u8], v: &[u8], level: &mut [f32], r: &mut [f32], g: &mut [f32], b: &mut [f32], luma: &mut [f32]) {
+        let (y0, y1, u, v) = (&rows[0][..2 * n], &rows[1][..2 * n], &u[..n], &v[..n]);
         {
             let (low, high) = level.split_at_mut(n);
             let (low, high) = (&mut low[..n], &mut high[..n]);
@@ -201,17 +162,16 @@ crate::avx2_too! {
 }
 
 crate::avx2_too! {
-    fn colours_back(n: usize, r: &[f32], g: &[f32], b: &[f32], level: &[f32], luma: &[f32], lines: &mut Lines, u: &mut [u8], v: &mut [u8]) {
+    fn colours_back(n: usize, r: &[f32], g: &[f32], b: &[f32], level: &[f32], luma: &[f32], slope: &mut [f32], lift: &mut [f32], u: &mut [u8], v: &mut [u8]) {
         let ((r0, r1), (g0, g1), (b0, b1)) = (r[..2 * n].split_at(n), g[..2 * n].split_at(n), b[..2 * n].split_at(n));
         let ((l0, l1), (w0, w1)) = (level[..2 * n].split_at(n), luma[..2 * n].split_at(n));
-        let (slope, lift, u, v) = (&mut lines.slope.as_chunks_mut::<2>().0[..n], &mut lines.lift.as_chunks_mut::<2>().0[..n], &mut u[..n], &mut v[..n]);
+        let (slope, lift, u, v) = (&mut slope.as_chunks_mut::<2>().0[..n], &mut lift.as_chunks_mut::<2>().0[..n], &mut u[..n], &mut v[..n]);
         for i in 0..n {
             let by0 = (luma_of(r0[i], g0[i], b0[i]) - w0[i]) * 219.0;
             let by1 = (luma_of(r1[i], g1[i], b1[i]) - w1[i]) * 219.0;
-            // Held to what fits the 16 bits, which only a pair of near-equal pixels goes past
-            let k = ((by1 - by0) / (l1[i] - l0[i]).max(1.0)).clamp(-4.9, 2.9);
-            slope[i] = [whole((1.0 + k) * 8192.0) as i16; 2];
-            lift[i] = [whole((by0 - l0[i] * k) * 32.0) as i16; 2];
+            let k = (by1 - by0) / (l1[i] - l0[i]).max(1.0);
+            slope[i] = [1.0 + k; 2];
+            lift[i] = [by0 - l0[i] * k; 2];
         }
         for i in 0..n {
             let (r, g, b) = (r0[i] + r1[i], g0[i] + g1[i], b0[i] + b1[i]);
@@ -222,37 +182,9 @@ crate::avx2_too! {
 }
 
 crate::avx2_too! {
-    fn lines_of(k: &[f32], add: &[f32], slope: &mut [i16], lift: &mut [i16]) {
-        for (o, v) in slope.as_chunks_mut::<2>().0.iter_mut().zip(k) {
-            *o = [whole(*v * 8192.0) as i16; 2];
-        }
-        for (o, v) in lift.as_chunks_mut::<2>().0.iter_mut().zip(add) {
-            *o = [whole(*v * 32.0) as i16; 2];
-        }
-    }
-}
-
-crate::lanes_too! {
-    fn move_row<L>(slope: &[i16], lift: &[i16], y: &mut [u8]) {
-        let half = L::all(16);
-        for ((y, slope), lift) in y.chunks_mut(L::N).zip(slope.chunks(L::N)).zip(lift.chunks(L::N)) {
-            L::load_bytes(y).up::<7>().times(L::load(slope)).plus(L::load(lift)).plus(half).down::<5>().store_bytes(y);
-        }
-    }
-}
-
-/// The mean brightness of each 2 x 2 block of two rows, in levels.
-pub fn means(y0: &[u8], y1: &[u8], out: &mut [f32]) {
-    mean_row(y0, y1, out);
-    if y0.len() % 2 == 1 {
-        out[y0.len() / 2] = (y0[y0.len() - 1] as f32 + y1[y0.len() - 1] as f32) * 0.5;
-    }
-}
-
-crate::avx2_too! {
-    fn mean_row(y0: &[u8], y1: &[u8], out: &mut [f32]) {
-        for (o, (a, b)) in out.iter_mut().zip(y0.as_chunks::<2>().0.iter().zip(y1.as_chunks::<2>().0)) {
-            *o = (a[0] as u16 + a[1] as u16 + b[0] as u16 + b[1] as u16) as f32 * 0.25;
+    fn move_row(slope: &[f32], lift: &[f32], y: &mut [u8]) {
+        for (y, (slope, lift)) in y.iter_mut().zip(slope.iter().zip(lift)) {
+            *y = byte(*y as f32 * slope + lift);
         }
     }
 }
@@ -260,52 +192,26 @@ crate::avx2_too! {
 /// Runs work(row of blocks, colours) over the picture and puts the colours it leaves back.
 pub fn each_block_row(p: &mut Planes, work: impl Fn(usize, &mut Blocks) + Sync) {
     let (w, n) = (p.w, p.w.div_ceil(2));
-    in_block_rows(p, |first, y, u, v| {
+    let per = p.h.div_ceil(2).div_ceil(PARTS).max(1);
+    let mut parts: Vec<_> = p.y.chunks_mut(per * 2 * w).zip(p.u.chunks_mut(per * n)).zip(p.v.chunks_mut(per * n)).collect();
+    each_part(&mut parts, |part, ((y, u), v)| {
         let mut blocks = Blocks::new(n);
-        // An odd edge is the pixels there are, twice
-        let (mut top, mut low) = (vec![0u8; 2 * n], vec![0u8; 2 * n]);
         for (k, ((y, u), v)) in y.chunks_mut(2 * w).zip(u.chunks_mut(n)).zip(v.chunks_mut(n)).enumerate() {
-            let one = y.len() < 2 * w;
-            let (y0, y1) = y.split_at_mut(w);
-            if w == 2 * n && !one {
-                blocks.load(y0, y1, u, v);
-                work(first + k, &mut blocks);
-                blocks.store(y0, y1, u, v);
-                continue;
-            }
-            let from: &[u8] = if one { y0 } else { y1 };
-            low[..w].copy_from_slice(from);
-            top[..w].copy_from_slice(y0);
-            (top[2 * n - 1], low[2 * n - 1]) = (top[w - 1], low[w - 1]);
-            blocks.load(&top, &low, u, v);
-            work(first + k, &mut blocks);
-            blocks.store(&mut top, &mut low, u, v);
-            y0.copy_from_slice(&top[..w]);
-            y1.copy_from_slice(&low[..y1.len()]);
+            blocks.load(y, w, u, v);
+            work(part * per + k, &mut blocks);
+            blocks.store(y, w, u, v);
         }
     });
 }
 
 /// What each block of the picture is, worked out by read(colours, row of the result): for a look at the whole picture before it is changed.
-pub fn look_at_blocks<T: Send + Default + Clone>(p: &Planes, per_block: usize, read: impl Fn(&Blocks, &mut [T]) + Sync) -> Vec<T> {
+pub fn look_at_blocks(p: &Planes, per_block: usize, read: impl Fn(&Blocks, &mut [u8]) + Sync) -> Vec<u8> {
     let (w, n) = (p.w, p.w.div_ceil(2));
-    let mut out = vec![T::default(); n * p.h.div_ceil(2) * per_block];
+    let mut out = vec![0; n * p.h.div_ceil(2) * per_block];
     in_rows(&mut out, n * per_block, |first, rows| {
         let mut blocks = Blocks::new(n);
-        let mut edge = [vec![0u8; 2 * n], vec![0u8; 2 * n]];
-        for (k, out) in rows.chunks_exact_mut(n * per_block).enumerate() {
-            let j = first + k;
-            let lines = [2 * j, (2 * j + 1).min(p.h - 1)].map(|y| &p.y[y * w..][..w]);
-            let (u, v) = (&p.u[j * n..][..n], &p.v[j * n..][..n]);
-            if w == 2 * n {
-                blocks.load(lines[0], lines[1], u, v);
-            } else {
-                for (e, l) in edge.iter_mut().zip(lines) {
-                    e[..w].copy_from_slice(l);
-                    e[w] = l[w - 1];
-                }
-                blocks.load(&edge[0], &edge[1], u, v);
-            }
+        for (j, out) in (first..).zip(rows.chunks_exact_mut(n * per_block)) {
+            blocks.load(&p.y[2 * j * w..((2 * j + 2) * w).min(w * p.h)], w, &p.u[j * n..][..n], &p.v[j * n..][..n]);
             read(&blocks, out);
         }
     });

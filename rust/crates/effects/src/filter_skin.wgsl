@@ -10,6 +10,10 @@ struct Params {
 
 const RANGE: f32 = 0.09;
 
+fn luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.299, 0.587, 0.114));
+}
+
 // How much a colour looks like skin: the Cb and Cr that skin of every tone sits inside, with soft edges
 fn skin_tone(c: vec3<f32>) -> f32 {
     let cb = 128.0 + 255.0 * (-0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b);
@@ -54,20 +58,21 @@ fn pass_1(at: vec2<i32>) -> telescope_soft {
     return vec4<f32>(sum / total, 1.0);
 }
 
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = sample(uv).rgb;
     if !has_person_mask() {
-        return c;
+        return vec4<f32>(c, 1.0);
     }
     let m = person_mask(uv);
     if m < 0.02 {
-        return c;
+        return vec4<f32>(c, 1.0);
     }
     let weight = params.strength * m * skin_tone(c);
     if weight < 0.004 {
-        return c;
+        return vec4<f32>(c, 1.0);
     }
     let blurred = passed_smooth_1(uv * frame.size / (params.gap * vec2<f32>(passed_size_1()))).rgb;
-    let keep = smoothstep(0.05, 0.14, abs(telescope_luma(c) - telescope_luma(blurred)));
+    let keep = smoothstep(0.05, 0.14, abs(luma(c) - luma(blurred)));
     let by = weight * (1.0 - keep);
-    return c + (blurred - c) * by;
+    return vec4<f32>(c + (blurred - c) * by, 1.0);
 }

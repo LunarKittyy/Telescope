@@ -29,7 +29,6 @@ pub mod hold;
 pub mod host;
 pub mod i18n;
 pub mod image;
-pub mod lanes;
 pub mod json;
 pub mod launch;
 pub mod lens;

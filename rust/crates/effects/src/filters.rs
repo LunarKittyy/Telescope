@@ -32,9 +32,7 @@ const DEHAZE: &str = include_str!("filter_dehaze.wgsl");
 const DENOISE_SPACE: &str = include_str!("filter_denoise_space.wgsl");
 const DENOISE_TIME: &str = include_str!("filter_denoise_time.wgsl");
 const SKIN: &str = include_str!("filter_skin.wgsl");
-const FINISH: &str = concat!(include_str!("filter_finish.wgsl"), include_str!("filter_grain.wgsl"));
-/// The film grain on its own, which only changes brightness.
-const GRAIN_ALONE: &str = concat!("struct Params { grain: f32, grain_size: f32 }\nfn light(y: f32, uv: vec2<f32>) -> f32 { return y + grain(y, uv); }\n", include_str!("filter_grain.wgsl"));
+const FINISH: &str = include_str!("filter_finish.wgsl");
 
 /// A slider of the card: saved name, label, tooltip, lowest, highest, default, the heading above it (if it starts a section) and which
 /// slider has to be above 0 for this one to show (a radius means nothing while the amount is 0).
@@ -188,7 +186,7 @@ impl Settings {
             let (amount, sigma, gate) = (p.amount, p.sigma, p.gate);
             let uniforms = move |w: u32, h: u32| {
                 let (shrink, taps) = cpu::sharpen_taps(sigma, h as usize);
-                let small = if shrink > 0 { smaller(w, h, shrink) } else { [1, 1] };
+                let small = if shrink > 0 { json!(smaller(w, h, shrink)) } else { json!(0) };
                 json!({"amount": amount, "gate": gate, "shrink": shrink, "taps": taps, "pass_sizes": [small, small]})
             };
             early(FrameStep::Either(shader(SHARPEN, uniforms(1, 1)), Box::new(Pixels::new(move |planes, _, _| cpu::sharpen(planes, &p)).sized(uniforms))));
@@ -210,13 +208,12 @@ impl Settings {
             let (glows, radius) = (p.glow > 0.0, p.glow_radius);
             let uniforms = move |w: u32, h: u32| {
                 let gap = cpu::glow_step(radius, h as usize) as u32;
-                let (quarter, small) = if glows { (smaller(w, h, 4), smaller(w, h, gap)) } else { ([1, 1], [1, 1]) };
+                let (quarter, small) = if glows { (json!(smaller(w, h, 4)), json!(smaller(w, h, gap))) } else { (json!(0), json!(0)) };
                 let mut all = look.clone();
                 (all["gap"], all["pass_sizes"]) = (json!(gap), json!([quarter, small, small, small]));
                 all
             };
-            let code = if glows || p.vignette != 0.0 { FINISH } else { GRAIN_ALONE };
-            out.push((FrameStage::Colour, FrameStep::Either(shader(code, uniforms(1, 1)), Box::new(Pixels::new(move |planes, meta, _| cpu::finish(planes, &p, meta.number)).sized(uniforms)))));
+            out.push((FrameStage::Colour, FrameStep::Either(shader(FINISH, uniforms(1, 1)), Box::new(Pixels::new(move |planes, meta, _| cpu::finish(planes, &p, meta.number)).sized(uniforms)))));
         }
         out
     }

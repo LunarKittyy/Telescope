@@ -177,9 +177,10 @@ fn level(i: i32) -> vec3<f32> {
     return decode(textureLoad(lut_hi, vec2<i32>(i, 0), 0).rgb, textureLoad(lut_lo, vec2<i32>(i, 0), 0).rgb);
 }
 
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = clamp(sample(uv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
     let i = vec3<i32>(round(c * 255.0));
-    return vec3<f32>(level(i.r).r, level(i.g).g, level(i.b).b);
+    return vec4<f32>(level(i.r).r, level(i.g).g, level(i.b).b, 1.0);
 }
 ";
 
@@ -192,7 +193,8 @@ fn pass_0(at: vec2<i32>) -> telescope_soft {
     return vec4<f32>(decode(textureLoad(lut_hi, at, 0).rgb, textureLoad(lut_lo, at, 0).rgb), 1.0);
 }
 
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = sample(uv).rgb;
     let n = params.size;
     let pos = c * (n - 1.0);
     let slice = min(floor(pos.b), n - 2.0);
@@ -200,7 +202,7 @@ fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let at = vec2<f32>(slice * n + pos.r + 0.5, pos.g + 0.5) / vec2<f32>(n * n, n);
     let low = passed_smooth_0(at).rgb;
     let high = passed_smooth_0(at + vec2<f32>(1.0 / n, 0.0)).rgb;
-    return mix(low, high, pos.b - slice);
+    return vec4<f32>(mix(low, high, pos.b - slice), 1.0);
 }
 ";
 

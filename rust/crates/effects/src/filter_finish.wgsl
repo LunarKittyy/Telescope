@@ -18,16 +18,33 @@ struct Params {
 
 const GLOW_FROM: f32 = 0.55;
 
+fn luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.299, 0.587, 0.114));
+}
+
+fn pcg(v: u32) -> u32 {
+    let s = v * 747796405u + 2891336453u;
+    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return (w >> 22u) ^ w;
+}
+
+fn grain(y: f32, uv: vec2<f32>) -> f32 {
+    let cell = max(floor(params.grain_size * frame.size.y / 1080.0 + 0.5), 1.0);
+    let at = vec2<u32>(uv * frame.size / cell);
+    let h = pcg(at.x + pcg(at.y + pcg(frame.number)));
+    let a = f32(h) / 4294967296.0;
+    let b = f32(pcg(h ^ 0x9E3779B9u)) / 4294967296.0;
+    let tones = 0.25 + 0.75 * 4.0 * y * (1.0 - y);
+    return (a + b - 1.0) * params.grain * 0.12 * tones;
+}
+
 // The bright part at a quarter of the size: every tap sits between four pixels, so it is their mean
 fn pass_0(at: vec2<i32>) -> telescope_soft {
-    if params.glow <= 0.0 {
-        return vec4<f32>(0.0);
-    }
     var sum = vec3<f32>(0.0);
     for (var j = 0; j < 2; j++) {
         for (var i = 0; i < 2; i++) {
             let c = sample((vec2<f32>(at) * 4.0 + vec2<f32>(vec2<i32>(i, j)) * 2.0 + 1.0) / frame.size).rgb;
-            sum += c * smoothstep(GLOW_FROM, 1.0, telescope_luma(c));
+            sum += c * smoothstep(GLOW_FROM, 1.0, luma(c));
         }
     }
     return vec4<f32>(sum * 0.25, 1.0);
@@ -74,8 +91,8 @@ fn pass_3(at: vec2<i32>) -> telescope_soft {
     return vec4<f32>(sum, 1.0);
 }
 
-fn pixel(start: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
-    var c = start;
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    var c = sample(uv).rgb;
     if params.glow > 0.0 {
         // The last column and row of blocks may reach past the picture
         let glow = passed_smooth_3(uv * frame.size / (params.gap * vec2<f32>(passed_size_3()))).rgb;
@@ -94,7 +111,7 @@ fn pixel(start: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
         }
     }
     if params.grain > 0.0 {
-        c = c + grain(clamp(telescope_luma(c), 0.0, 1.0), uv);
+        c = c + grain(clamp(luma(c), 0.0, 1.0), uv);
     }
-    return c;
+    return vec4<f32>(c, 1.0);
 }

@@ -210,16 +210,7 @@ impl Gray {
         if edges <= 0 && cut <= 0 {
             return self.clone();
         }
-        self.softened(edges, cut, 4)
-    }
-
-    /// `soften` of a mask that is already 4 / `by` times smaller than its picture.
-    pub fn soften_from(&self, edges: i64, by: usize) -> Gray {
-        if edges <= 0 { self.clone() } else { self.softened(edges, 0, by) }
-    }
-
-    fn softened(&self, edges: i64, cut: i64, by: usize) -> Gray {
-        let mut small = self.area((self.w / by).max(1), (self.h / by).max(1));
+        let mut small = self.area((self.w / 4).max(1), (self.h / 4).max(1));
         small = small.cut_in(cut);
         if edges > 0 {
             small = small.blur(edges as f64 * 0.6);
@@ -464,7 +455,7 @@ pub fn blur_f32(src: &[f32], w: usize, h: usize, ch: usize, sigma: f64) -> Vec<f
 }
 
 avx2_too! {
-    fn add_scaled_f32(line: &[f32], k: f32, out: &mut [f32]) {
+    pub(crate) fn add_scaled_f32(line: &[f32], k: f32, out: &mut [f32]) {
         for (o, v) in out.iter_mut().zip(line) {
             *o += k * *v;
         }

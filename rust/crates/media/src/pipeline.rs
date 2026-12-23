@@ -341,9 +341,6 @@ impl Drop for Pipeline {
             stop.store(true, Ordering::SeqCst);
             let _ = handle.join();
         }
-        if let Some(gpu) = self.gpu.as_ref().and_then(Option::as_ref) {
-            gpu.settle_joins();
-        }
         if self.on_card && ON_THE_CARD.fetch_sub(1, Ordering::SeqCst) == 1 {
             if let Some(gpu) = self.gpu.take().flatten() {
                 gpu.release_idle();

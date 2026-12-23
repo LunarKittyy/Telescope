@@ -20,19 +20,11 @@
 //! A vec4 pass is kept in 8 bits a channel like the picture, a soft one (`-> telescope_soft`, a vec4 by another name) in half floats, an f32 pass as one exact float. Later passes and effect() read pass k with `passed_k(at)`, which repeats the edge
 //! pixel past the edges, its size with `passed_size_k()` and, but for an f32 one, `passed_smooth_k(uv)` blended between its pixels; see passes. An f32 pass's bits are kept in an 8-bit RGBA picture, as not every card can draw into a float one.
 
-//!
-//! A shader whose colour at uv only needs the colour there (and its passes) defines `fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32>` in place of effect(), and one that moves
-//! all three colours by the same amount `fn light(y: f32, uv: vec2<f32>) -> f32`, the new brightness for the old. Neighbours in the chain are then drawn as one shader, straight from
-//! the camera's planes to the outgoing ones, and a run of light() alone never touches the colour planes; see join. telescope_light(uv) is the brightness sample(uv) has.
-
 use crate::frame::ShaderStep;
 use serde_json::Value;
 
 /// The function every plugin shader defines: the colour at uv in the changed picture.
 pub const ENTRY: &str = "effect";
-/// What it may define instead: the colour made of the colour there, or the brightness made of the brightness there.
-pub const PIXEL: &str = "pixel";
-pub const LIGHT: &str = "light";
 /// The struct a shader declares for its uniforms (ShaderStep::uniforms, by field name).
 pub const PARAMS: &str = "Params";
 /// Entry points assemble() adds, for the executor's pipeline.
@@ -74,14 +66,6 @@ struct FrameInfo {
 
 fn sample(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(telescope_input, telescope_sampler, uv, 0.0);
-}
-
-fn telescope_luma(c: vec3<f32>) -> f32 {
-    return dot(c, vec3<f32>(0.299, 0.587, 0.114));
-}
-
-fn telescope_light(uv: vec2<f32>) -> f32 {
-    return telescope_luma(sample(uv).rgb);
 }
 
 fn sample_texture(t: texture_2d<f32>, uv: vec2<f32>) -> vec4<f32> {
@@ -144,7 +128,7 @@ fn telescope_unpack(c: vec4<f32>) -> f32 {
 
 /// Most passes a shader can define before effect().
 pub const MAX_PASSES: usize = 8;
-/// The step's uniform with each pass's size, [width, height] or a number for how many times smaller than the picture it is (rounded down): a pass left out works at the picture's size.
+/// The step's uniform with each pass's size, [width, height] or a number for how many times smaller than the picture it is (rounded down), 0 for one that isn't needed now and reads as black: a pass left out works at the picture's size.
 pub const PASS_SIZES: &str = "pass_sizes";
 
 /// What a pass gives: four channels kept in 8 bits as the picture is, four half floats, or one exact number (32-bit float, its bits kept in the four 8-bit channels).
@@ -398,6 +382,11 @@ pub fn pass_entry(k: usize) -> String {
     format!("telescope_pass_{k}")
 }
 
+/// Whether pass k is drawn: not when PASS_SIZES has a 0 for it.
+pub fn pass_wanted(uniforms: &Value, k: usize) -> bool {
+    uniforms.get(PASS_SIZES).and_then(|s| s.get(k)).and_then(Value::as_f64) != Some(0.0)
+}
+
 /// The size of pass k for a picture of w x h: what PASS_SIZES says, or the picture's own, and at least 1 x 1.
 pub fn pass_size(uniforms: &Value, k: usize, w: u32, h: u32) -> (u32, u32) {
     let given = uniforms.get(PASS_SIZES).and_then(|s| s.get(k)).and_then(|s| match s.as_f64() {
@@ -445,8 +434,7 @@ pub fn assemble(step: &ShaderStep) -> Result<String, String> {
 
 fn assemble_body(step: &ShaderStep) -> Result<String, String> {
     let code = strip_comments(&step.wgsl);
-    let kind = step_kind(&step.wgsl);
-    if kind == StepKind::Effect && find_word(&code, &format!("fn {ENTRY}"), '(').is_none() {
+    if find_word(&code, &format!("fn {ENTRY}"), '(').is_none() {
         return Err(format!("the shader has no fn {ENTRY}(uv: vec2<f32>) -> vec4<f32>"));
     }
     if code.contains("@group") || code.contains("@binding") {
@@ -479,55 +467,18 @@ fn assemble_body(step: &ShaderStep) -> Result<String, String> {
         out += PACK_HELPERS;
     }
     for (k, kind) in kinds.into_iter().enumerate() {
-        out += &pass_helpers(k, kind, first + k as u32, "");
+        let (ty, open, close) = if kind == PassKind::Number { ("f32", "telescope_unpack(", ")") } else { ("vec4<f32>", "", "") };
+        out += &format!("@group({GROUP_STEP}) @binding({}) var telescope_passed_{k}: texture_2d<f32>;\n", first + k as u32);
+        out += &format!("fn passed_size_{k}() -> vec2<i32> {{\n    return vec2<i32>(textureDimensions(telescope_passed_{k}));\n}}\n");
+        out += &format!("fn passed_{k}(at: vec2<i32>) -> {ty} {{\n    return {open}textureLoad(telescope_passed_{k}, clamp(at, vec2<i32>(0), passed_size_{k}() - vec2<i32>(1)), 0){close};\n}}\n");
+        if kind != PassKind::Number {
+            out += &format!("fn passed_smooth_{k}(uv: vec2<f32>) -> vec4<f32> {{\n    return textureSampleLevel(telescope_passed_{k}, telescope_sampler, uv, 0.0);\n}}\n");
+        }
     }
     out += "\n";
     out += &step.wgsl;
-    out += match kind {
-        StepKind::Effect => "",
-        StepKind::Pixel => "\nfn effect(uv: vec2<f32>) -> vec4<f32> {\n    return vec4<f32>(pixel(sample(uv).rgb, uv), 1.0);\n}\n",
-        StepKind::Light => "\nfn effect(uv: vec2<f32>) -> vec4<f32> {\n    let c = sample(uv).rgb;\n    let y = telescope_luma(c);\n    return vec4<f32>(clamp(c + light(y, uv) - y, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);\n}\n",
-    };
     Ok(out)
 }
-
-/// Pass k's picture at `binding` and the functions that read it, each name ending in `suffix`.
-fn pass_helpers(k: usize, kind: PassKind, binding: u32, suffix: &str) -> String {
-    let (ty, open, close) = if kind == PassKind::Number { ("f32", "telescope_unpack(", ")") } else { ("vec4<f32>", "", "") };
-    let texture = format!("telescope_passed_{k}{suffix}");
-    let mut out = format!("@group({GROUP_STEP}) @binding({binding}) var {texture}: texture_2d<f32>;\n");
-    out += &format!("fn passed_size_{k}{suffix}() -> vec2<i32> {{\n    return vec2<i32>(textureDimensions({texture}));\n}}\n");
-    out += &format!("fn passed_{k}{suffix}(at: vec2<i32>) -> {ty} {{\n    return {open}textureLoad({texture}, clamp(at, vec2<i32>(0), passed_size_{k}{suffix}() - vec2<i32>(1)), 0){close};\n}}\n");
-    if kind != PassKind::Number {
-        out += &format!("fn passed_smooth_{k}{suffix}(uv: vec2<f32>) -> vec4<f32> {{\n    return textureSampleLevel({texture}, telescope_sampler, uv, 0.0);\n}}\n");
-    }
-    out
-}
-
-/// What a shader says about a pixel: anything at all, its colour from the colour there, or its brightness from the brightness there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StepKind {
-    Effect,
-    Pixel,
-    Light,
-}
-
-/// Which of effect(), pixel() and light() a shader defines; one with an effect() may call a function of its own what it likes.
-pub fn step_kind(wgsl: &str) -> StepKind {
-    let code = strip_comments(wgsl);
-    if defines_fn(&code, ENTRY) {
-        StepKind::Effect
-    } else if defines_fn(&code, PIXEL) {
-        StepKind::Pixel
-    } else if defines_fn(&code, LIGHT) {
-        StepKind::Light
-    } else {
-        StepKind::Effect
-    }
-}
-
-#[path = "shader_join.rs"]
-pub mod join;
 
 #[cfg(test)]
 mod tests {
@@ -636,6 +587,7 @@ mod tests {
         assert_eq!(pass_size(&json!({"pass_sizes": [[40, 20]]}), 1, 1920, 1080), (1920, 1080));
         assert_eq!(pass_size(&json!({"pass_sizes": [[0, 0]]}), 0, 1920, 1080), (1, 1));
         assert_eq!(pass_size(&json!({"pass_sizes": [[1, 1], 2]}), 1, 1921, 1080), (960, 540));
+        assert_eq!([0, 1, 2].map(|k| pass_wanted(&json!({"pass_sizes": [0, [0, 0]]}), k)), [false, true, true]);
     }
 
     #[test]

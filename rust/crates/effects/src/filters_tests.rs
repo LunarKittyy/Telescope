@@ -436,24 +436,6 @@ fn the_card_and_the_cpu_agree_on_each_filter() {
 
 // ── The card, the settings and the plugin ─────────────────────────
 
-#[test]
-fn filters_drawn_in_one_go_look_as_they_do_one_by_one() {
-    if !gpu_here() {
-        return;
-    }
-    let settings = with(&[(DENOISE, 60), (DEHAZE_AT, 40), (SHARPEN_AT, 70), (CLARITY_AT, 40), (VIGNETTE, 50), (GLOW, 50), (GRAIN, 60)]);
-    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-    pipeline.set_steps(settings.steps().into_iter().map(|(stage, step)| StagedStep { owner: NAME.into(), stage, step }).collect());
-    let (ctx, picture) = (Ctx(None), timed(as_sent(&scene(640, 360)), 1));
-    // The joined shader is asked for by the first picture, which is drawn without it
-    let single = pipeline.process(picture.clone(), &ctx);
-    telescope_media::gpu::Gpu::shared().unwrap().settle_joins();
-    let joined = pipeline.process(picture, &ctx);
-    let (mean, most) = apart(&single, &joined);
-    eprintln!("one by one against in one go: mean {mean:.3}, most {most}");
-    assert!(mean < 0.6 && most <= 8, "mean {mean}, most {most}");
-}
-
 fn rig() -> (FiltersPlugin, FakeHost) {
     let (mut p, mut host) = (FiltersPlugin::new(), FakeHost::new());
     p.setup(&mut host);

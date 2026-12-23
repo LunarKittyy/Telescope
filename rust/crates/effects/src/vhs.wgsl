@@ -126,6 +126,6 @@ fn pass_1(at: vec2<i32>) -> vec4<f32> {
 }
 
 // cv2.resize(INTER_LINEAR) from the small picture back to the frame's size
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
-    return passed_smooth_1(uv).rgb;
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    return vec4<f32>(passed_smooth_1(uv).rgb, 1.0);
 }

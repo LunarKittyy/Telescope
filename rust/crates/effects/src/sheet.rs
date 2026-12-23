@@ -1,10 +1,10 @@
 //! Desk mode's maths: four corners marked on the preview, the sheet's real shape worked out from them, the
 //! perspective warp that straightens it and the clean-up that makes the writing stand out. Pixels are RGB, 3 bytes each.
 
-use crate::imgops::Remap;
+use crate::imgops::{fixed_kernel, gauss_exact, grey_of, resize_area, resize_linear_fixed, Remap};
 use telescope_core::actions::round_half_even;
 use telescope_core::avx2_too;
-use telescope_core::image::{over_rows, rint, spare_bytes};
+use telescope_core::image::{keep_bytes, over_rows, rint, spare_bytes};
 use telescope_core::view::{view_to_shown, Geometry};
 
 /// Width over height of a paper size, standing up.
@@ -23,12 +23,13 @@ pub const STRETCH_MAX: i32 = 200;
 pub const FOCAL: f64 = 0.71;
 /// BGR around a sheet that keeps its shape, as grey (all three are the same).
 pub const BACKDROP: u8 = 28;
+const PAPER: u8 = 255;
 /// The paper's shading is worked out at an eighth of the size.
 const SHADE_SMALL: usize = 8;
 /// The sheet is cut this much inside the corners as marked.
 const INSET: f64 = 0.985;
 /// Contrast: the paper's brightness is divided out, then scaled by this so ink stays dark.
-pub(crate) const INK: f32 = 0.92;
+const INK: f64 = 0.92;
 /// A sheet covering less than this share of the picture is corners bunched up, not a sheet.
 const MIN_AREA: f64 = 0.01;
 /// Degrees: a sharper corner, or one this close to flat, means corners in a line.
@@ -283,7 +284,7 @@ fn most_nearby(row: &[u8], ch: usize, out: &mut [u8]) {
 }
 
 /// cv2.dilate with OpenCV's 5 x 5 MORPH_ELLIPSE: three full middle rows and one pixel above and below.
-pub(crate) fn dilate_ellipse(src: &[u8], w: usize, h: usize, ch: usize) -> Vec<u8> {
+fn dilate_ellipse(src: &[u8], w: usize, h: usize, ch: usize) -> Vec<u8> {
     let rl = w * ch;
     let mut wide = vec![0u8; rl * h];
     wide.chunks_exact_mut(rl).zip(src.chunks_exact(rl)).for_each(|(o, row)| most_nearby(row, ch, o));
@@ -303,14 +304,98 @@ pub(crate) fn dilate_ellipse(src: &[u8], w: usize, h: usize, ch: usize) -> Vec<u
     out
 }
 
-/// The size a clean-up works the light on a w x h sheet out at.
+avx2_too! {
+    /// cv2.divide in floats, a zero below giving zero.
+    fn over_paper(sheet: &[u8], paper: &[u8], scale: f32, out: &mut [u8]) {
+        for (o, (s, p)) in out.iter_mut().zip(sheet.iter().zip(paper)) {
+            let d = *p as f32;
+            let v = (*s as f32 * scale / d).round_ties_even().clamp(0.0, 255.0);
+            *o = if *p == 0 { 0 } else { v as i32 as u8 };
+        }
+    }
+}
+
+/// The sigma the paper's shading is blurred with at its small size.
+const SHADE_SIGMA: f64 = 2.0;
+
+/// The size whiten works the paper's shading out at for a w x h sheet.
 pub fn shade_size(w: usize, h: usize) -> (usize, usize) {
     ((w / SHADE_SMALL).max(1), (h / SHADE_SMALL).max(1))
 }
 
-/// The window Black and white compares each pixel of a w x h sheet with, in pixels across.
+/// The weights (out of 256) whiten blurs the shading with, 13 of them.
+pub fn shade_kernel() -> Vec<u32> {
+    fixed_kernel(((SHADE_SIGMA * 3.0 * 2.0 + 1.0).round_ties_even() as usize) | 1, SHADE_SIGMA)
+}
+
+/// The window black_and_white compares each pixel of a w x h sheet with, in pixels across.
 pub fn bw_block(w: usize, h: usize) -> usize {
     15usize.max((w.min(h) / 24) | 1)
+}
+
+/// The paper's uneven light divided out, so it goes white and the ink stays dark.
+pub fn whiten(sheet: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let (sw, sh) = shade_size(w, h);
+    let small = resize_area(sheet, w, h, 3, sw, sh);
+    // Ink is thin: the max is paper
+    let dilated = dilate_ellipse(&small, sw, sh, 3);
+    let paper = resize_linear_fixed(&gauss_exact(&dilated, sw, sh, 3, SHADE_SIGMA), sw, sh, 3, w, h);
+    let scale = (255.0 * INK) as f32;
+    let mut out = spare_bytes(sheet.len());
+    let rl = w * 3;
+    over_rows(&mut out, rl, |y, line| over_paper(&sheet[y * rl..][..rl], &paper[y * rl..][..rl], scale, line));
+    keep_bytes(small);
+    keep_bytes(paper);
+    out
+}
+
+/// cv2.cvtColor(BGR2GRAY) of a sheet held as R, G, B: OpenCV's whole-number weights, not the float ones.
+fn grey_plane(sheet: &[u8]) -> Vec<u8> {
+    sheet.as_chunks::<3>().0.iter().map(|p| grey_of(p[0], p[1], p[2])).collect()
+}
+
+avx2_too! {
+    fn slide_columns(leaving: &[u8], coming: &[u8], sums: &mut [u32]) {
+        for (s, (l, c)) in sums.iter_mut().zip(leaving.iter().zip(coming)) {
+            *s = *s + *c as u32 - *l as u32;
+        }
+    }
+}
+
+/// Ink black, paper white: an adaptive threshold that follows the light across the sheet.
+pub fn black_and_white(sheet: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let grey = grey_plane(sheet);
+    let block = bw_block(w, h);
+    let half = block / 2;
+    let area = (block * block) as u32;
+    let row_at = |y: isize| &grey[y.clamp(0, h as isize - 1) as usize * w..][..w];
+    let grey = &grey;
+    let mut out = spare_bytes(w * h * 3);
+    // Column sums slide down and a window slides across them, the edges repeating the pixel they end on
+    telescope_core::image::over_bands(&mut out, w * 3, |first, part| {
+        let mut columns = vec![0u32; w];
+        for j in 0..block as isize {
+            let row = row_at(first as isize + j - half as isize);
+            columns.iter_mut().zip(row).for_each(|(s, v)| *s += *v as u32);
+        }
+        let rows = part.len() / (w * 3);
+        for (i, line) in part.chunks_exact_mut(w * 3).enumerate() {
+            let y = first + i;
+            let column = |x: isize| columns[x.clamp(0, w as isize - 1) as usize];
+            let mut total: u32 = (0..block as isize).map(|j| column(j - half as isize)).sum();
+            for (x, o) in line.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+                // v > the rounded mean - 12, with no division
+                let on = (grey[y * w + x] as u32 + 12) * area > total + area / 2;
+                *o = [if on { 255 } else { 0 }; 3];
+                total = total + column((x + half + 1) as isize) - column(x as isize - half as isize);
+            }
+            if i + 1 < rows {
+                let top = y as isize - half as isize;
+                slide_columns(row_at(top), row_at(top + block as isize), &mut columns);
+            }
+        }
+    });
+    out
 }
 
 /// Where the sheet goes and how, for one frame size.
@@ -354,14 +439,14 @@ pub fn warp_for(sheet: &Sheet, w: usize, h: usize) -> Warp {
     Warp { matrix, rect: (x, y, rw, rh), on_preview }
 }
 
-/// The picture with the sheet straightened, laid on the frame's own size.
-pub fn straighten(rgb: &[u8], w: usize, h: usize, warp: &Warp) -> Vec<u8> {
+/// The picture with the sheet straightened (and cleaned up), laid on the frame's own size.
+pub fn straighten(rgb: &[u8], w: usize, h: usize, sheet: &Sheet, warp: &Warp) -> Vec<u8> {
     let (_, _, rw, rh) = warp.rect;
-    straighten_with(rgb, w, h, warp, &warp_map(w, h, &warp.matrix, rw, rh))
+    straighten_with(rgb, w, h, sheet, warp, &warp_map(w, h, &warp.matrix, rw, rh))
 }
 
-/// straighten with its warp_map already made: each row is remapped straight into the frame-sized picture, with only the borders filled.
-pub fn straighten_with(rgb: &[u8], w: usize, h: usize, warp: &Warp, map: &Remap) -> Vec<u8> {
+/// The sheet straightened with no cleanup: each row is remapped straight into the frame-sized picture, with only the borders filled.
+fn straightened_in_place(rgb: &[u8], w: usize, h: usize, warp: &Warp, map: &Remap) -> Vec<u8> {
     let (x, y, rw, rh) = warp.rect;
     let mut out = spare_bytes(w * h * 3);
     over_rows(&mut out, w * 3, |row, line| match row.checked_sub(y).filter(|r| *r < rh) {
@@ -381,6 +466,27 @@ pub fn straighten_with(rgb: &[u8], w: usize, h: usize, warp: &Warp, map: &Remap)
 pub fn card_rows(warp: &Warp) -> [[f64; 4]; 3] {
     let inv = invert_like_opencv(&warp.matrix);
     inv.map(|r| [r[0], r[1], r[2], 0.0])
+}
+
+/// straighten with its warp_map already made.
+pub fn straighten_with(rgb: &[u8], w: usize, h: usize, sheet: &Sheet, warp: &Warp, map: &Remap) -> Vec<u8> {
+    let (x, y, rw, rh) = warp.rect;
+    if !matches!(sheet.cleanup.as_str(), "contrast" | "bw") {
+        return straightened_in_place(rgb, w, h, warp, map);
+    }
+    let mut flat = spare_bytes(rw * rh * 3);
+    map.run(rgb, &mut flat);
+    flat = if sheet.cleanup == "contrast" { whiten(&flat, rw, rh) } else { black_and_white(&flat, rw, rh) };
+    if (rw, rh) == (w, h) {
+        return flat;
+    }
+    let mut out = spare_bytes(w * h * 3);
+    out.fill(PAPER);
+    for row in 0..rh {
+        out[((y + row) * w + x) * 3..][..rw * 3].copy_from_slice(&flat[row * rw * 3..][..rw * 3]);
+    }
+    keep_bytes(flat);
+    out
 }
 
 #[cfg(test)]

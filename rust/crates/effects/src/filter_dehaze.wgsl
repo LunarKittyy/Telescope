@@ -41,10 +41,11 @@ fn pass_1(at: vec2<i32>) -> vec4<f32> {
     return vec4<f32>(dark, 0.0, 0.0, 1.0);
 }
 
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = sample(uv).rgb;
     let dark = passed_smooth_1(uv * frame.size * 0.5 / vec2<f32>(passed_size_1())).r / AIR;
     let t = max(1.0 - params.strength * MOST * pow(dark, GAMMA), FLOOR);
     let air = pow(AIR, GAMMA);
     let j = clamp((pow(c, vec3<f32>(GAMMA)) - air) / t + air, vec3<f32>(0.0), vec3<f32>(1.0));
-    return pow(j, vec3<f32>(1.0 / GAMMA));
+    return vec4<f32>(pow(j, vec3<f32>(1.0 / GAMMA)), 1.0);
 }

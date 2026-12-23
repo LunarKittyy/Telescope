@@ -58,9 +58,6 @@ const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
 mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
-#[path = "gpu_join.rs"]
-mod join;
-use join::Want;
 #[cfg(all(target_os = "linux", ffmpeg))]
 #[path = "gpu_pack.rs"]
 mod pack;
@@ -118,10 +115,6 @@ pub struct Gpu {
     tint_kit: Mutex<Option<Arc<tint::Kit>>>,
     /// The camera fit's pipeline (gpu_fit.rs), built when a picture is first fitted.
     fit_kit: OnceLock<fit::Kit>,
-    /// Neighbouring steps' shaders joined into one (gpu_join.rs).
-    joins: join::Joins,
-    /// Draws both colour planes of an RGBA picture in one go, built when one is first wanted.
-    pair_kit: OnceLock<wgpu::RenderPipeline>,
     /// Set once fitting a picture on this card failed: the processor fits them from then on.
     fit_refused: AtomicBool,
     /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
@@ -191,26 +184,6 @@ fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
         ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
         count: None,
     }
-}
-
-fn pipeline_on(device: &wgpu::Device, label: &str, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, entries: (&str, &str), targets: &[wgpu::TextureFormat]) -> wgpu::RenderPipeline {
-    let targets: Vec<Option<wgpu::ColorTargetState>> = targets.iter().map(|t| Some((*t).into())).collect();
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(layout),
-        vertex: wgpu::VertexState { module, entry_point: Some(entries.0), compilation_options: Default::default(), buffers: &[] },
-        primitive: Default::default(),
-        depth_stencil: None,
-        multisample: Default::default(),
-        fragment: Some(wgpu::FragmentState { module, entry_point: Some(entries.1), compilation_options: Default::default(), targets: &targets }),
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-/// How a pass's picture is kept: a number is packed into 8-bit RGBA (core::shader), as not every card can draw into R32Float.
-fn pass_format(kind: shader::PassKind) -> wgpu::TextureFormat {
-    if kind == shader::PassKind::Soft { BLUR_FORMAT } else { WORK }
 }
 
 fn chroma(n: u32) -> u32 {
@@ -409,7 +382,7 @@ impl Gpu {
         let info = adapter.get_info();
         let (device, queue) = gpu_marker::marked_while(card, || pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope frames"),
-            required_features: surface_features(adapter) | crate::costs::features(adapter),
+            required_features: surface_features(adapter),
             required_limits: layout_limits(wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()), adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
@@ -466,7 +439,6 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         }).create_view(&Default::default());
-        crate::costs::on_device(&device, &queue);
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
         device.set_device_lost_callback(move |reason, why| {
@@ -491,8 +463,6 @@ impl Gpu {
             pool: Mutex::new(Pool::new(POOL_BUDGET)),
             tint_kit: Mutex::default(),
             fit_kit: OnceLock::new(),
-            joins: Default::default(),
-            pair_kit: OnceLock::new(),
             fit_refused: AtomicBool::new(false),
             #[cfg(all(target_os = "linux", ffmpeg))]
             previewed: AtomicU64::new(0),
@@ -523,7 +493,36 @@ impl Gpu {
     }
 
     fn render_pipeline(&self, label: &str, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, entries: (&str, &str), target: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-        pipeline_on(&self.device, label, layout, module, entries, &[target])
+        self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex: wgpu::VertexState { module, entry_point: Some(entries.0), compilation_options: Default::default(), buffers: &[] },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module,
+                entry_point: Some(entries.1),
+                compilation_options: Default::default(),
+                targets: &[Some(target.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+
+    /// A texture of its own (not the pool's) that a step keeps its last frame in.
+    fn history_texture(&self, w: u32, h: u32) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("history"),
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: WORK,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
     }
 
     fn texture(&self, w: u32, h: u32, format: wgpu::TextureFormat) -> wgpu::Texture {
@@ -665,13 +664,9 @@ impl Gpu {
     }
 
     fn convert_draw(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], target: &wgpu::Texture, settings: &[u32; 12]) {
-        let bind = self.convert_group(planes, settings);
-        draw(enc, &self.convert_pipeline(target.format()), &[&bind], &target.create_view(&Default::default()));
-    }
-
-    fn convert_group(&self, planes: &[wgpu::TextureView; 3], settings: &[u32; 12]) -> wgpu::BindGroup {
         let buf = self.uniform(bytemuck::cast_slice(settings));
-        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let view = target.create_view(&Default::default());
+        let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("convert"),
             layout: &self.convert_layout,
             entries: &[
@@ -681,7 +676,8 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.linear) },
                 wgpu::BindGroupEntry { binding: 4, resource: buf.as_entire_binding() },
             ],
-        })
+        });
+        draw(enc, &self.convert_pipeline(target.format()), &[&bind], &view);
     }
 
     fn uniform(&self, bytes: &[u8]) -> wgpu::Buffer {
@@ -963,7 +959,7 @@ impl Gpu {
             }
         })?;
         span("upload", began);
-        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, lent: Vec::new(), waiting: Vec::new() })
+        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false })
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
@@ -999,7 +995,7 @@ impl Gpu {
             self.queue.on_submitted_work_done(move || drop((source, planes)));
             Ok(out)
         })??;
-        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, lent: Vec::new(), waiting: Vec::new() })
+        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false })
     }
 
     /// Ensures held.a holds the current picture as RGBA, converting from held.planes on demand.
@@ -1056,7 +1052,7 @@ impl Gpu {
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
         })??;
-        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, lent: Vec::new(), waiting: Vec::new() }))
+        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false }))
     }
 
     /// One shader step on the held picture. Nothing runs yet; land sends it all to the card in one go.
@@ -1078,11 +1074,7 @@ impl Gpu {
         if self.take_fault(|f| matches!(f, Fault::ShadePanic)) {
             panic!("an injected panic while shading");
         }
-        if let Some(step) = slot.waiting(held, time, mask) {
-            return self.wait_with(held, step);
-        }
         let size = (held.width, held.height);
-        self.draw_waiting(held, if slot.wants_planes(held.width, held.height) { Want::Planes } else { Want::Rgba });
         if slot.wants_planes(held.width, held.height) {
             if let Some(input_planes) = self.take_planes(held) {
                 let blurred = slot.blur(self, &mut held.enc, size, None, Some(&input_planes), &mut held.used);
@@ -1106,7 +1098,7 @@ impl Gpu {
                             let info = self.uniform(&shader::frame_uniform(held.width, held.height, time, held.number, mask.is_some(), past.is_some()));
                             let passed = slot.passes(self, &mut held.enc, &a, &info, mask, past.as_ref(), blurred.as_ref(), &mut held.used);
                             slot.draw(self, &mut held.enc, &a, &b, &info, mask, past.as_ref(), blurred.as_ref(), &passed);
-                            slot.keep(held, &b);
+                            slot.keep(self, &mut held.enc, &b, held.time_ns);
                             held.used.push(b);
                         }
                         if let Some(a) = held.a.take() {
@@ -1130,10 +1122,9 @@ impl Gpu {
         let info = self.uniform(&shader::frame_uniform(held.width, held.height, time, held.number, mask.is_some(), past.is_some()));
         let passed = slot.passes(self, &mut held.enc, &a, &info, mask, past.as_ref(), blurred.as_ref(), &mut held.used);
         slot.draw(self, &mut held.enc, &a, &b, &info, mask, past.as_ref(), blurred.as_ref(), &passed);
-        slot.keep(held, &b);
+        slot.keep(self, &mut held.enc, &b, held.time_ns);
         held.a = Some(b);
-        // A picture some step keeps is only read from now on
-        held.b = (!held.is_lent(&a)).then_some(a);
+        held.b = Some(a);
     }
 
     /// Takes an I420 picture's planes as the picture is now: the ones it already holds, or else what landing would make of its colours. None for other formats.
@@ -1147,10 +1138,11 @@ impl Gpu {
         let (w, h) = (held.width, held.height);
         let a = held.a.as_ref()?;
         let work = [a.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
-        let y = self.texture(w, h, wgpu::TextureFormat::R8Unorm);
-        self.convert_pass(&mut held.enc, &work, Mode::ToY, &y, 1, (w, h));
-        let [u, v] = self.colour_planes(&mut held.enc, a, (w, h));
-        Some([y, u, v])
+        let planes = [self.texture(w, h, wgpu::TextureFormat::R8Unorm), self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm), self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm)];
+        for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
+            self.convert_pass(&mut held.enc, &work, mode, plane, 1, (w, h));
+        }
+        Some(planes)
     }
 
     /// The picture so far, read back in the frame's own format. The card keeps its copy, so more shaders can follow without an upload.
@@ -1165,12 +1157,6 @@ impl Gpu {
         self.card_ok()?;
         held.usable()?;
         let (w, h) = (held.width, held.height);
-        if !held.waiting.is_empty() {
-            self.guarded("drawing the steps", || {
-                self.draw_waiting(held, Want::Planes);
-                Ok(())
-            })?;
-        }
         let rgba = if held.format == PixelFormat::I420 && held.planes.is_some() {
             None
         } else {
@@ -1190,10 +1176,11 @@ impl Gpu {
             }
             PixelFormat::I420 => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
-                let y = target(w, h, wgpu::TextureFormat::R8Unorm);
+                let (y, u, v) = (target(w, h, wgpu::TextureFormat::R8Unorm), target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
+                                 target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm));
                 self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
-                let [u, v] = self.colour_planes(&mut enc, rgba.as_ref().unwrap(), (w, h));
-                targets.extend([u.clone(), v.clone()]);
+                self.convert_pass(&mut enc, &work, Mode::ToU, &u, 1, (w, h));
+                self.convert_pass(&mut enc, &work, Mode::ToV, &v, 1, (w, h));
                 self.download_until(enc, &[&y, &u, &v], &[1, 1, 1], cancel)?
             }
             PixelFormat::Nv12 => {
@@ -1225,7 +1212,6 @@ impl Gpu {
         self.guarded("reading a small picture back", || {
             self.card_ok()?;
             held.usable()?;
-            self.draw_waiting(held, Want::Planes);
             let (w, h) = (held.width, held.height);
             let (sw, sh) = size;
             // One output pixel averages a grid of this many samples a side, enough to cover the source pixels it stands for
@@ -1290,7 +1276,6 @@ impl Gpu {
                 held.waited_ns += monotonic_ns().saturating_sub(began);
             }
             let index = self.scoped(|| {
-                self.draw_waiting(held, Want::Planes);
                 let enc = std::mem::replace(&mut held.enc, self.device.create_command_encoder(&Default::default()));
                 self.queue.submit([enc.finish()])
             })?;
@@ -1319,16 +1304,13 @@ impl Gpu {
 
     /// Done with a held picture: its textures go back for the next frame.
     pub fn put_down(&self, held: Held) {
-        let Held { a, b, planes, mut used, lent, .. } = held;
+        let Held { a, b, planes, mut used, .. } = held;
         used.extend(a);
         used.extend(b);
         if let Some(planes) = planes {
             used.extend(planes);
         }
-        self.give_back(free_of(used, &lent));
-        // A test that ends while a joined shader is still being built takes the driver down with it; the pipeline waits when it closes
-        #[cfg(test)]
-        self.settle_joins();
+        self.give_back(used);
     }
 
     /// The person mask on the card in kept, uploaded only if it isn't the one already there. False for a mask of another size than w x h.
@@ -1475,23 +1457,16 @@ fn device_removed(_device: &wgpu::Device) -> Option<String> {
 }
 
 fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], view: &wgpu::TextureView) {
-    draw_to(enc, pipeline, binds, &[view]);
-}
-
-/// One pass that fills pictures of the same size.
-fn draw_to(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], views: &[&wgpu::TextureView]) {
-    let timed = crate::costs::pass(views[0].texture());
-    let attachments: Vec<_> = views.iter().map(|view| Some(wgpu::RenderPassColorAttachment {
-        view,
-        depth_slice: None,
-        resolve_target: None,
-        ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-    })).collect();
     let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: None,
-        color_attachments: &attachments,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+        })],
         depth_stencil_attachment: None,
-        timestamp_writes: timed.as_ref().map(crate::costs::Timed::writes),
+        timestamp_writes: None,
         occlusion_query_set: None,
         multiview_mask: None,
     });
@@ -1522,8 +1497,6 @@ struct Past {
     width: u32,
     height: u32,
     time_ns: u64,
-    /// Held by every picture that still shows this texture too.
-    loan: Arc<()>,
 }
 
 /// A picture on the card with shaders recorded on it. land reads it back and it can go on from there.
@@ -1548,23 +1521,9 @@ pub struct Held {
     imported: bool,
     /// Set when a readback that took the recorded steps failed: they may never have run, so nothing on the card is this picture any more.
     broken: bool,
-    /// Pictures a step keeps for its next frame, which nothing draws over while this one shows them.
-    lent: Vec<(wgpu::Texture, Arc<()>)>,
-    /// Steps recorded and not drawn yet (gpu_join.rs), in order.
-    waiting: Vec<join::Waiting>,
-}
-
-/// The textures no step still keeps: whoever lets go of a kept one last gives it back.
-fn free_of(mut textures: Vec<wgpu::Texture>, lent: &[(wgpu::Texture, Arc<()>)]) -> Vec<wgpu::Texture> {
-    textures.retain(|t| lent.iter().all(|(kept, loan)| kept != t || Arc::strong_count(loan) == 1));
-    textures
 }
 
 impl Held {
-    fn is_lent(&self, texture: &wgpu::Texture) -> bool {
-        self.lent.iter().any(|(t, _)| t == texture)
-    }
-
     pub(crate) fn was_imported(&self) -> bool { self.imported }
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
@@ -1626,11 +1585,7 @@ impl CardFrame {
         } else {
             Shown::Rgba(held.a.clone().expect("submitted card picture has neither planes nor RGBA"))
         };
-        gpu.give_back(free_of(release, &held.lent));
-        if held.a.is_none() {
-            // It shows none of the kept pictures any more
-            held.lent.clear();
-        }
+        gpu.give_back(release);
         let size = held.size();
         Self { gpu, shown: (shown, size), held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), shape, fallback, failed, balance }
     }
@@ -1769,7 +1724,6 @@ pub struct MaskPlane {
     view: wgpu::TextureView,
 }
 
-#[derive(Clone)]
 struct Built {
     pipeline: wgpu::RenderPipeline,
     /// Group 1: the plugin's uniforms and textures, or None when it has neither (or a blur, whose group is made for each frame).
@@ -1786,51 +1740,7 @@ struct Built {
     blur: Option<BlurKit>,
     /// The step's passes (shader::passes) in order: the pipeline and the format its picture is kept in.
     passes: Vec<(wgpu::RenderPipeline, wgpu::TextureFormat)>,
-    /// The bindings of the blurred copies and of the first pass's picture.
-    blur_bindings: Option<(u32, u32)>,
-    first_pass: u32,
-    /// The step as a part of a joined shader (gpu_join.rs) and a number for its code, None for one that can't be.
-    part: Option<(u64, Arc<shader::join::Part>)>,
     _keep: Vec<wgpu::Texture>,
-}
-
-impl Built {
-    fn draw(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup, blurred: Option<&(wgpu::TextureView, wgpu::TextureView)>, passed: &[wgpu::TextureView], dst: &wgpu::Texture) {
-        let made = self.frame_extras(gpu, blurred, passed);
-        let mut binds = vec![frame];
-        binds.extend(made.as_ref().or(self.extras.as_ref()));
-        draw(enc, &self.pipeline, &binds, &dst.create_view(&Default::default()));
-    }
-
-    /// Group 1 made for this frame, for a step whose blurred copies or passes are new each frame; None for one whose group was made once.
-    fn frame_extras(&self, gpu: &Gpu, blurred: Option<&(wgpu::TextureView, wgpu::TextureView)>, passed: &[wgpu::TextureView]) -> Option<wgpu::BindGroup> {
-        let layout = self.extras_layout.as_ref()?;
-        if blurred.is_none() && self.passes.is_empty() {
-            return None;
-        }
-        let mut more: Vec<(u32, &wgpu::TextureView)> = Vec::new();
-        if let (Some(b), Some((p, w))) = (blurred, self.blur_bindings) {
-            more.extend([(p, &b.0), (w, &b.1)]);
-        }
-        more.extend((0..self.passes.len()).map(|k| (self.first_pass + k as u32, passed.get(k).unwrap_or(&gpu.blank))));
-        Some(extras_group(gpu, layout, self.ubuf.as_ref(), &self.views, &more))
-    }
-
-    /// The passes' pictures, each drawn at its size with the ones before it to read.
-    fn draw_passes(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup, sizes: &[(u32, u32)], blurred: Option<&(wgpu::TextureView, wgpu::TextureView)>, used: &mut Vec<wgpu::Texture>) -> Vec<wgpu::TextureView> {
-        let most = gpu.device.limits().max_texture_dimension_2d;
-        let mut passed = Vec::with_capacity(self.passes.len());
-        for ((pipeline, format), (w, h)) in self.passes.iter().zip(sizes) {
-            let target = gpu.texture(*w.min(&most), *h.min(&most), *format);
-            used.push(target.clone());
-            let extras = self.frame_extras(gpu, blurred, &passed);
-            let mut binds = vec![frame];
-            binds.extend(extras.as_ref());
-            draw(enc, pipeline, &binds, &target.create_view(&Default::default()));
-            passed.push(target.create_view(&Default::default()));
-        }
-        passed
-    }
 }
 
 #[cfg(test)]
@@ -1850,7 +1760,6 @@ impl Built {
 }
 
 /// What a shader that calls blurred() needs: the passes that shrink the picture and blur it, and for an I420 picture the ones that work on its planes.
-#[derive(Clone)]
 struct BlurKit {
     layout: wgpu::BindGroupLayout,
     shrink: wgpu::RenderPipeline,
@@ -1954,17 +1863,19 @@ impl ShaderSlot {
         ((p.width, p.height) == (held.width, held.height) && age < shader::HISTORY_MAX_AGE_NS).then(|| p.texture.create_view(&Default::default()))
     }
 
-    /// Keeps the picture the step just drew for its next frame. The held picture goes on with the same texture, only reading it.
-    fn keep(&self, held: &mut Held, drawn: &wgpu::Texture) {
+    /// Copies what the step just drew, so the next frame can use it.
+    fn keep(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, drawn: &wgpu::Texture, time_ns: u64) {
         if !self.wants_history {
             return;
         }
-        let loan = Arc::new(());
-        let past = Past { texture: drawn.clone(), width: held.width, height: held.height, time_ns: held.time_ns, loan: loan.clone() };
-        held.lent.push((drawn.clone(), loan));
-        let old = self.history.lock().unwrap().replace(past);
-        // Drawn over again only when no older picture still shows it
-        held.used.extend(old.filter(|p| Arc::strong_count(&p.loan) == 1).map(|p| p.texture));
+        let mut kept = self.history.lock().unwrap();
+        let (width, height) = (drawn.width(), drawn.height());
+        if !kept.as_ref().is_some_and(|p| (p.width, p.height) == (width, height)) {
+            *kept = Some(Past { texture: gpu.history_texture(width, height), width, height, time_ns });
+        }
+        let p = kept.as_mut().unwrap();
+        enc.copy_texture_to_texture(drawn.as_image_copy(), p.texture.as_image_copy(), wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
+        p.time_ns = time_ns;
     }
 
     /// Changes the shader's uniforms; once built, the new values go into its buffer. A shader with no Params ignores them.
@@ -2070,17 +1981,52 @@ impl ShaderSlot {
         let Some(Ok(built)) = &self.built else { return };
         #[cfg(test)]
         self.draws.fetch_add(1, Ordering::Relaxed);
-        built.draw(gpu, enc, &frame_group(gpu, src, info, mask.map(|m| &m.view), past), blurred, passed, dst);
+        let frame_bind = frame_group(gpu, src, info, mask, past);
+        let made = self.frame_extras(gpu, built, blurred, passed);
+        let mut binds = vec![&frame_bind];
+        binds.extend(made.as_ref().or(built.extras.as_ref()));
+        draw(enc, &built.pipeline, &binds, &dst.create_view(&Default::default()));
+    }
+
+    /// Group 1 made for this frame, for a step whose blurred copies or passes are new each frame; None for one whose group was made once.
+    fn frame_extras(&self, gpu: &Gpu, built: &Built, blurred: Option<&(wgpu::TextureView, wgpu::TextureView)>, passed: &[wgpu::TextureView]) -> Option<wgpu::BindGroup> {
+        let layout = built.extras_layout.as_ref()?;
+        if blurred.is_none() && built.passes.is_empty() {
+            return None;
+        }
+        let mut more: Vec<(u32, &wgpu::TextureView)> = Vec::new();
+        if let (Some(b), Some((p, w))) = (blurred, self.blur_bindings()) {
+            more.extend([(p, &b.0), (w, &b.1)]);
+        }
+        let first = shader::pass_binding(&self.step);
+        more.extend((0..built.passes.len()).map(|k| (first + k as u32, passed.get(k).unwrap_or(&gpu.blank))));
+        Some(extras_group(gpu, layout, built.ubuf.as_ref(), &built.views, &more))
     }
 
     /// Records the step's passes (shader::passes) one after the other, each into a picture of its own at its size, and gives their views for effect(); empty for a step without any.
     fn passes(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, src: &wgpu::Texture, info: &wgpu::Buffer, mask: Option<&MaskPlane>, past: Option<&wgpu::TextureView>, blurred: Option<&(wgpu::TextureView, wgpu::TextureView)>, used: &mut Vec<wgpu::Texture>) -> Vec<wgpu::TextureView> {
         let Some(Ok(built)) = &self.built else { return Vec::new() };
-        let sizes: Vec<_> = (0..built.passes.len()).map(|k| shader::pass_size(&self.step.uniforms, k, src.width(), src.height())).collect();
-        if sizes.is_empty() {
+        if built.passes.is_empty() {
             return Vec::new();
         }
-        built.draw_passes(gpu, enc, &frame_group(gpu, src, info, mask.map(|m| &m.view), past), &sizes, blurred, used)
+        let frame_bind = frame_group(gpu, src, info, mask, past);
+        let most = gpu.device.limits().max_texture_dimension_2d;
+        let mut passed = Vec::with_capacity(built.passes.len());
+        for (k, (pipeline, format)) in built.passes.iter().enumerate() {
+            if !shader::pass_wanted(&self.step.uniforms, k) {
+                passed.push(gpu.blank.clone());
+                continue;
+            }
+            let (w, h) = shader::pass_size(&self.step.uniforms, k, src.width(), src.height());
+            let target = gpu.texture(w.min(most), h.min(most), *format);
+            used.push(target.clone());
+            let extras = self.frame_extras(gpu, built, blurred, &passed);
+            let mut binds = vec![&frame_bind];
+            binds.extend(extras.as_ref());
+            draw(enc, pipeline, &binds, &target.create_view(&Default::default()));
+            passed.push(target.create_view(&Default::default()));
+        }
+        passed
     }
 
     /// The step's picture for the room (shader::ROOM_PICTURE) as it is bound now.
@@ -2197,7 +2143,7 @@ impl ShaderSlot {
 }
 
 /// Group 0 for a step: the picture so far, the sampler, the frame's info, the mask and the step's last frame.
-fn frame_group(gpu: &Gpu, src: &wgpu::Texture, info: &wgpu::Buffer, mask: Option<&wgpu::TextureView>, past: Option<&wgpu::TextureView>) -> wgpu::BindGroup {
+fn frame_group(gpu: &Gpu, src: &wgpu::Texture, info: &wgpu::Buffer, mask: Option<&MaskPlane>, past: Option<&wgpu::TextureView>) -> wgpu::BindGroup {
     let src_view = src.create_view(&Default::default());
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("frame"),
@@ -2206,7 +2152,7 @@ fn frame_group(gpu: &Gpu, src: &wgpu::Texture, info: &wgpu::Buffer, mask: Option
             wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&src_view) },
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&gpu.linear) },
             wgpu::BindGroupEntry { binding: 2, resource: info.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: shader::BINDING_MASK, resource: wgpu::BindingResource::TextureView(mask.unwrap_or(&gpu.blank)) },
+            wgpu::BindGroupEntry { binding: shader::BINDING_MASK, resource: wgpu::BindingResource::TextureView(mask.map_or(&gpu.blank, |m| &m.view)) },
             wgpu::BindGroupEntry { binding: shader::BINDING_HISTORY, resource: wgpu::BindingResource::TextureView(past.unwrap_or(&gpu.blank)) },
         ],
     })
@@ -2292,8 +2238,9 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     let layouts: Vec<Option<&wgpu::BindGroupLayout>> = [Some(&gpu.frame_layout), extras_layout.as_ref()].into_iter().take(if extras_layout.is_some() { 2 } else { 1 }).collect();
     let layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("plugin"), bind_group_layouts: &layouts, immediate_size: 0 });
     let pipeline = gpu.render_pipeline("plugin", &layout, &module, (shader::VERTEX_ENTRY, shader::FRAGMENT_ENTRY), WORK);
+    // A number pass is packed into 8-bit RGBA (core::shader): every card can draw into that, where R32Float isn't renderable on all of them
     let passes = kinds.iter().enumerate().map(|(k, kind)| {
-        let format = pass_format(*kind);
+        let format = if *kind == shader::PassKind::Soft { BLUR_FORMAT } else { WORK };
         (gpu.render_pipeline("plugin pass", &layout, &module, (shader::VERTEX_ENTRY, &shader::pass_entry(k)), format), format)
     }).collect();
 
@@ -2323,13 +2270,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
         return Err(e.to_string());
     }
     let n = views.len();
-    let part = shader::join::Part::of(step).map(|p| {
-        use std::hash::{Hash, Hasher};
-        let mut code = std::collections::hash_map::DefaultHasher::new();
-        (&p.wgsl, &p.textures).hash(&mut code);
-        (code.finish(), Arc::new(p))
-    });
-    Ok(Built { pipeline, extras, extras_layout, ubuf, first_views: views.clone(), views, sources: vec![None; n], replaced: vec![None; n], blur, passes, blur_bindings, first_pass, part, _keep: keep })
+    Ok(Built { pipeline, extras, extras_layout, ubuf, first_views: views.clone(), views, sources: vec![None; n], replaced: vec![None; n], blur, passes, _keep: keep })
 }
 
 #[cfg(test)]
@@ -2449,7 +2390,6 @@ mod tests {
                 Graded::new(lut).process(&mut cpu, &Nothing);
                 let apart: Vec<i32> = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).collect();
                 let (mean, worst) = (apart.iter().sum::<i32>() as f32 / apart.len() as f32, apart.iter().max().unwrap());
-                eprintln!("{w}x{h} {} on {}: mean {mean:.3}, most {worst}", lut.kind(), gpu.adapter_name);
                 // Without a card a block of pixels is graded together, which is a little off where it has an edge in it
                 assert!(mean < 0.7 && *worst <= 6, "{w}x{h} {} on {}: mean {mean}, most {worst}", lut.kind(), gpu.adapter_name);
             }

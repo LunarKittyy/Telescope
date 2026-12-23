@@ -33,7 +33,7 @@ fn sheet(corners: [P; 4], shape: &str) -> Sheet {
 }
 
 fn straight(frame: &[u8], s: &Sheet) -> Vec<u8> {
-    straighten(frame, W, H, &warp_for(s, W, H))
+    straighten(frame, W, H, s, &warp_for(s, W, H))
 }
 
 fn at(out: &[u8], w: usize, x: usize, y: usize) -> u8 {
@@ -156,14 +156,14 @@ fn a_standing_a4_in_a_wide_frame_keeps_its_shape_instead_of_filling_it() {
         }
     }
     let s = sheet(corners.map(|[x, y]| [x / w as f64, y / h as f64]), "auto");
-    let out = straighten(&frame, w, h, &warp_for(&s, w, h));
+    let out = straighten(&frame, w, h, &s, &warp_for(&s, w, h));
     let columns: Vec<usize> = (0..w).filter(|x| at(&out, w, *x, h / 2) > 200).collect();
     assert_eq!(out.len(), w * h * 3);
     assert!((0..h).all(|y| (0..20).all(|x| at(&out, w, x, y) == 28 && at(&out, w, w - 1 - x, y) == 28)));
     // not 16:9
     assert!(near((columns[columns.len() - 1] - columns[0] + 1) as f64 / h as f64, A4, 0.04));
     let wider = Sheet { stretch: [120, 100], ..s };
-    let out = straighten(&frame, w, h, &warp_for(&wider, w, h));
+    let out = straighten(&frame, w, h, &wider, &warp_for(&wider, w, h));
     let count = (0..w).filter(|x| at(&out, w, *x, h / 2) > 200).count();
     assert!(near(count as f64, columns.len() as f64 * 1.2, 0.03), "{count}");
 }
@@ -220,6 +220,26 @@ fn corners_stay_on_the_sheet_when_the_view_flips() {
 }
 
 #[test]
+fn clean_up_whitens_shaded_paper_and_black_and_white_is_only_black_and_white() {
+    let (w, h) = (200usize, 100usize);
+    let mut paper = vec![0u8; w * h * 3];
+    for y in 0..h {
+        for x in 0..w {
+            let v = if (45..55).contains(&y) && (50..150).contains(&x) { 30 } else { (120.0 + 110.0 * x as f64 / (w - 1) as f64) as u8 };
+            paper[(y * w + x) * 3..][..3].fill(v);
+        }
+    }
+    let clean = whiten(&paper, w, h);
+    // the dim side came up as much as the bright one
+    assert!(at(&clean, w, 5, 10) > 200 && at(&clean, w, 195, 10) > 200);
+    assert!(at(&clean, w, 100, 50) < 100);
+    let bw = black_and_white(&paper, w, h);
+    assert!(bw.iter().all(|v| *v == 0 || *v == 255));
+    assert_eq!(at(&bw, w, 100, 50), 0);
+    assert_eq!(at(&bw, w, 5, 10), 255);
+}
+
+#[test]
 fn a_perspective_matrix_takes_each_corner_where_it_was_asked_to() {
     let to = [[0.0, 0.0], [100.0, 0.0], [100.0, 140.0], [0.0, 140.0]];
     let m = perspective(&CORNERS, &to);
@@ -233,8 +253,8 @@ fn a_perspective_matrix_takes_each_corner_where_it_was_asked_to() {
 #[test]
 fn grey_is_opencvs_fixed_point_not_the_float_weights() {
     // recorded from cv2.cvtColor(BGR2GRAY): the float weights round the first and last of these a level off
-    let grey = |[r, g, b]: [u8; 3]| crate::imgops::grey_of(r, g, b);
-    assert_eq!([[138, 167, 72], [48, 17, 212], [125, 233, 161]].map(grey), [148, 48, 193]);
+    let sheet = [138, 167, 72, 48, 17, 212, 125, 233, 161];
+    assert_eq!(grey_plane(&sheet), vec![148, 48, 193]);
 }
 
 fn warp_test_picture(w: usize, h: usize) -> Vec<u8> {
@@ -289,6 +309,30 @@ fn warp_perspective_matches_cv2_on_recorded_cases() {
     }
 }
 
+/// The window's mean as black_and_white takes it, the slow way.
+fn thresholded_slowly(grey: &[u8], w: usize, h: usize, block: usize) -> Vec<u8> {
+    let half = (block / 2) as i64;
+    let at = |x: i64, y: i64| grey[y.clamp(0, h as i64 - 1) as usize * w + x.clamp(0, w as i64 - 1) as usize] as u64;
+    (0..w * h).map(|i| {
+        let (x, y) = ((i % w) as i64, (i / w) as i64);
+        let total: u64 = (-half..=half).flat_map(|b| (-half..=half).map(move |a| (a, b))).map(|(a, b)| at(x + a, y + b)).sum();
+        let area = (block * block) as u64;
+        let mean = (total + area / 2) / area;
+        if grey[i] as i64 > mean as i64 - 12 { 255 } else { 0 }
+    }).collect()
+}
+
+#[test]
+fn black_and_white_takes_each_blocks_mean_with_the_edges_repeated() {
+    for (w, h) in [(60usize, 40usize), (331, 187), (17, 300)] {
+        let sheet: Vec<u8> = (0..w * h * 3).map(|i| ((i / 3 % 71) * 3 + (i / 3 / w) % 40) as u8).collect();
+        let grey: Vec<u8> = sheet.as_chunks::<3>().0.iter().map(|p| grey_of(p[0], p[1], p[2])).collect();
+        let want = thresholded_slowly(&grey, w, h, 15usize.max((w.min(h) / 24) | 1));
+        let got = black_and_white(&sheet, w, h);
+        assert_eq!(got.as_chunks::<3>().0.iter().map(|p| p[0]).collect::<Vec<_>>(), want, "{w}x{h}");
+    }
+}
+
 #[test]
 fn the_ellipse_is_the_one_opencv_makes() {
     let (w, h) = (9, 7);
@@ -316,16 +360,18 @@ fn bench_straighten() {
         let (fw, fh) = (w as f64 / W as f64, h as f64 / H as f64);
         let rgb: Vec<u8> = (0..w * h * 3).map(|i| ((i / 3 % w) * 7 + (i / 3 / w) * 3 + i % 3 * 50) as u8).collect();
         for shape in ["auto", "a4", "fill"] {
-            let s = sheet(CORNERS.map(|[x, y]| [x * fw, y * fh]), shape);
-            let warp = warp_for(&s, w, h);
-            let map = warp_map(w, h, &warp.matrix, warp.rect.2, warp.rect.3);
-            let mut best = f64::MAX;
-            for _ in 0..30 {
-                let start = std::time::Instant::now();
-                telescope_core::image::keep_bytes(straighten_with(&rgb, w, h, &warp, &map));
-                best = best.min(start.elapsed().as_secs_f64() * 1000.0);
+            for cleanup in ["off", "contrast"] {
+                let s = Sheet { cleanup: cleanup.into(), ..sheet(CORNERS.map(|[x, y]| [x * fw, y * fh]), shape) };
+                let warp = warp_for(&s, w, h);
+                let map = warp_map(w, h, &warp.matrix, warp.rect.2, warp.rect.3);
+                let mut best = f64::MAX;
+                for _ in 0..30 {
+                    let start = std::time::Instant::now();
+                    keep_bytes(straighten_with(&rgb, w, h, &s, &warp, &map));
+                    best = best.min(start.elapsed().as_secs_f64() * 1000.0);
+                }
+                println!("straighten {w}x{h} shape {shape} cleanup {cleanup} rect {:?}: {best:.2} ms", warp.rect);
             }
-            println!("straighten {w}x{h} shape {shape} rect {:?}: {best:.2} ms", warp.rect);
         }
     }
 }
@@ -344,6 +390,6 @@ fn a_sheet_with_no_cleanup_remapped_in_place_is_the_copy_it_replaced() {
         for row in 0..rh {
             want[((y + row) * W + x) * 3..][..rw * 3].copy_from_slice(&flat[row * rw * 3..][..rw * 3]);
         }
-        assert!(straighten_with(&frame, W, H, &warp, &map) == want, "{shape}");
+        assert!(straighten_with(&frame, W, H, &s, &warp, &map) == want, "{shape}");
     }
 }

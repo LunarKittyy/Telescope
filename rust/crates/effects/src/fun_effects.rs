@@ -3,7 +3,6 @@
 //! afresh. Game Boy, CRT, VHS and ASCII also have a shader (game_boy.wgsl, crt.wgsl, vhs.wgsl, ascii.wgsl) that does the same on the graphics card.
 
 use crate::cpu::Rgb;
-use crate::cutout_planes::{self, Laid};
 use crate::cv_draw::{plain_scale_from_height, plain_text_width, Canvas};
 use crate::imgops::{compose, shrink_plane, times, Gray, Remap};
 use std::borrow::Cow;
@@ -63,7 +62,7 @@ fn fits(iw: usize, ih: usize, w: usize, h: usize) -> bool {
 }
 
 /// image at frame's size, or None when it's missing or a different shape, which stretching would only bend. One that is the right size is borrowed.
-pub(crate) fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb>> {
+fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb>> {
     let image = image?;
     if (image.w, image.h) == (w, h) {
         return Some(Cow::Borrowed(image));
@@ -71,7 +70,7 @@ pub(crate) fn fit(image: Option<&Rgb>, w: usize, h: usize) -> Option<Cow<'_, Rgb
     fits(image.w, image.h, w, h).then(|| Cow::Owned(image.linear_exact(w, h)))
 }
 
-pub(crate) fn fit_gray(mask: &Gray, w: usize, h: usize) -> Option<Cow<'_, Gray>> {
+fn fit_gray(mask: &Gray, w: usize, h: usize) -> Option<Cow<'_, Gray>> {
     if (mask.w, mask.h) == (w, h) {
         return Some(Cow::Borrowed(mask));
     }
@@ -93,40 +92,19 @@ impl PlateMask {
         if !fits(plate.w, plate.h, w, h) {
             return None;
         }
-        let (sw, sh) = Self::small_size(w, h);
-        Some(self.compare(frame.area(sw, sh), (w, h), plate).linear_exact(w, h))
-    }
-
-    /// The same from a frame, at a size of its own; the frame is only read small.
-    pub fn run_frame(&mut self, frame: &Frame, plate: &Arc<Rgb>, to: (usize, usize)) -> Option<Gray> {
-        let (w, h) = (frame.width as usize, frame.height as usize);
-        if !fits(plate.w, plate.h, w, h) {
-            return None;
-        }
-        let (sw, sh) = Self::small_size(w, h);
-        let small = Rgb { w: sw, h: sh, data: small_rgb(frame, sw, sh, false)? };
-        Some(self.compare(small, (w, h), plate).linear_exact(to.0, to.1))
-    }
-
-    fn small_size(w: usize, h: usize) -> (usize, usize) {
-        ((w / MASK_SMALL).max(1), (h / MASK_SMALL).max(1))
-    }
-
-    /// Where the shrunk frame of w x h differs from the plate shrunk alike.
-    fn compare(&mut self, small: Rgb, (w, h): (usize, usize), plate: &Arc<Rgb>) -> Gray {
-        let (sw, sh) = (small.w, small.h);
+        let (sw, sh) = ((w / MASK_SMALL).max(1), (h / MASK_SMALL).max(1));
         if !self.held.as_ref().is_some_and(|(p, hw, hh)| Arc::ptr_eq(p, plate) && (*hw, *hh) == (w, h)) {
             let fitted = ((plate.w, plate.h) != (w, h)).then(|| plate.linear_exact(w, h));
             self.small = Some(fitted.as_ref().unwrap_or(plate).area(sw, sh).blur3());
             self.held = Some((plate.clone(), w, h));
         }
-        let small = small.blur3();
+        let small = frame.area(sw, sh).blur3();
         let held = self.small.as_ref().unwrap();
         let mut diff = Gray::new(sw, sh);
         for (i, d) in diff.data.iter_mut().enumerate() {
             *d = (0..3).map(|c| small.data[i * 3 + c].abs_diff(held.data[i * 3 + c])).max().unwrap_or(0);
         }
-        diff.above(DIFFERENCE).open(3).close(7)
+        Some(diff.above(DIFFERENCE).open(3).close(7).linear_exact(w, h))
     }
 }
 
@@ -162,8 +140,8 @@ pub struct Inputs {
 }
 
 pub enum Effect {
-    Clones(PlateMask, Laid),
-    Cloak(PlateMask, Laid),
+    Clones(PlateMask),
+    Cloak(PlateMask),
     Light(Light),
     Slit(Slit),
     Stick(Option<StickPaper>),
@@ -177,8 +155,8 @@ pub enum Effect {
 impl Effect {
     pub fn named(name: &str) -> Option<Effect> {
         Some(match name {
-            "clones" => Effect::Clones(PlateMask::default(), Laid::default()),
-            "cloak" => Effect::Cloak(PlateMask::default(), Laid::default()),
+            "clones" => Effect::Clones(PlateMask::default()),
+            "cloak" => Effect::Cloak(PlateMask::default()),
             "light" => Effect::Light(Light::default()),
             "slit" => Effect::Slit(Slit::default()),
             "stick" => Effect::Stick(None),
@@ -210,18 +188,10 @@ impl Effect {
         }
     }
 
-    /// The two effects that cut the person out, on the frame's own data; `person` gives the vision download's mask at a size. None for the rest and for a frame that isn't YUV.
-    pub fn run_cutout(&mut self, frame: &mut Frame, look: &Look, person: &dyn Fn(&Frame, usize, usize) -> Option<Gray>) -> Option<()> {
-        match self {
-            Effect::Clones(pm, laid) | Effect::Cloak(pm, laid) => cutout_planes::run(laid, pm, frame, look, person),
-            _ => None,
-        }
-    }
-
     pub fn run(&mut self, frame: &Rgb, look: &Look, inputs: Inputs) -> Rgb {
         let (w, h) = (frame.w, frame.h);
         match self {
-            Effect::Clones(pm, _) => {
+            Effect::Clones(pm) => {
                 let Some(clones) = look.clones.as_ref() else { return frame.clone() };
                 let (Some(picture), Some(cmask)) = (fit(Some(&clones.picture), w, h), fit_gray(&clones.mask, w, h)) else { return frame.clone() };
                 let out = compose(&picture, &cmask, frame);
@@ -230,7 +200,7 @@ impl Effect {
                     None => out,
                 }
             }
-            Effect::Cloak(pm, _) => {
+            Effect::Cloak(pm) => {
                 let Some(plate) = fit(look.plate.as_deref(), w, h) else { return frame.clone() };
                 let mask = match inputs.mask {
                     // the model's edge sits a little inside the person

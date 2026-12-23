@@ -10,7 +10,7 @@ use crate::cpu::Rgb;
 use crate::fun_effects::{self as fx, Clones, Effect, Inputs, Look, PlateMask};
 use crate::imgops::Gray;
 use crate::mosh::{Mosh, MosherFactory};
-use crate::shared::{mask_of, mask_small, Paired};
+use crate::shared::{mask_of, Paired};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
@@ -247,12 +247,6 @@ impl Runner {
         self.effect.as_mut().is_some_and(|e| e.run_frame(frame, look).is_some())
     }
 
-    /// The same for the effects that cut the person out.
-    fn run_cutout(&mut self, frame: &mut Frame, look: &Look, person: &dyn Fn(&Frame, usize, usize) -> Option<Gray>) -> bool {
-        self.pick(look);
-        self.effect.as_mut().is_some_and(|e| e.run_cutout(frame, look, person).is_some())
-    }
-
     pub(crate) fn run(&mut self, frame: &Rgb, look: &Look, mask: Option<Gray>) -> Rgb {
         self.pick(look);
         match &mut self.effect {
@@ -410,9 +404,8 @@ impl FunStep {
         }
         // Taking the room or a clone needs the picture; the effects that only need a plane of it work on the frame as it is
         if grab.is_none() {
-            let mut held = shown.then(|| self.hub.runner.lock().unwrap());
-            let runner = held.as_deref_mut().unwrap_or(&mut self.own);
-            if runner.run_frame(frame, &look) || (edges && runner.run_cutout(frame, &look, &|frame, w, h| mask_small(ctx, frame, w, h))) {
+            let done = if shown { self.hub.runner.lock().unwrap().run_frame(frame, &look) } else { self.own.run_frame(frame, &look) };
+            if done {
                 return;
             }
         }

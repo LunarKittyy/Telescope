@@ -13,18 +13,22 @@ const RANGE: f32 = 0.1;
 
 // A block's pixels told as two brightnesses with the same mean, spread and lopsidedness: the two, the share of the brighter one, and how far
 // the block's darkest and brightest pixels are past them
+fn light(uv: vec2<f32>) -> f32 {
+    return dot(sample(uv).rgb, vec3<f32>(0.299, 0.587, 0.114));
+}
+
 fn pass_0(at: vec2<i32>) -> telescope_soft {
     let start = vec2<f32>(at) * params.gap;
     let to = min(start + params.gap, frame.size);
     let n = clamp(vec2<i32>(ceil(to - start)), vec2<i32>(1), vec2<i32>(6));
     let step = (to - start) / vec2<f32>(n);
-    let first = telescope_light((start + 0.5 * step) / frame.size);
+    let first = light((start + 0.5 * step) / frame.size);
     var low = first;
     var high = first;
     var sums = vec3<f32>(0.0);
     for (var j = 0; j < n.y; j++) {
         for (var i = 0; i < n.x; i++) {
-            let y = telescope_light((start + (vec2<f32>(vec2<i32>(i, j)) + 0.5) * step) / frame.size);
+            let y = light((start + (vec2<f32>(vec2<i32>(i, j)) + 0.5) * step) / frame.size);
             let d = y - first;
             sums += vec3<f32>(d, d * d, d * d * d);
             low = min(low, y);
@@ -90,12 +94,14 @@ fn base_at(at: vec2<i32>, y: f32, share: f32) -> vec2<f32> {
     return vec2<f32>(dot(bases, between) * weight, weight);
 }
 
-fn light(y: f32, uv: vec2<f32>) -> f32 {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = sample(uv).rgb;
+    let y = light(uv);
     let p = max(uv * frame.size / params.gap - 0.5, vec2<f32>(0.0));
     let i = vec2<i32>(p);
     let f = p - floor(p);
     let base = base_at(i, y, (1.0 - f.x) * (1.0 - f.y)) + base_at(i + vec2<i32>(1, 0), y, f.x * (1.0 - f.y))
         + base_at(i + vec2<i32>(0, 1), y, (1.0 - f.x) * f.y) + base_at(i + vec2<i32>(1, 1), y, f.x * f.y);
     let tones = 0.3 + 0.7 * 4.0 * y * (1.0 - y);
-    return y + clamp(params.amount * (y - base.x / base.y) * tones, -1.0, 1.0);
+    return vec4<f32>(clamp(c + params.amount * (y - base.x / base.y) * tones, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }

@@ -25,7 +25,7 @@ pub mod cpu;
 pub mod cube;
 pub mod cv_draw;
 pub mod desk;
-#[cfg(all(test, feature = "costs"))]
+#[cfg(test)]
 mod effect_costs;
 pub mod face_exposure;
 pub mod filters;
@@ -54,11 +54,9 @@ pub mod pixels;
 pub mod privacy_blur;
 pub mod qr_reader;
 pub mod colour_grading;
-mod cutout_planes;
 pub mod shared;
 pub mod scopes;
 pub mod sheet;
-mod sheet_clean;
 pub mod stereo;
 pub mod stereo_headset;
 pub mod stereo_match;

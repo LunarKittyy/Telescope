@@ -77,7 +77,8 @@ fn behind(px: vec2<f32>) -> vec3<f32> {
     return round(sum / total * 255.0);
 }
 
-fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+fn effect(uv: vec2<f32>) -> vec4<f32> {
+    let c = sample(uv).rgb;
     let px = uv * frame.size;
     // cv2.resize's linear scaling back up from the half-size picture: pixel centres line up, the edge repeats
     let k = passed_smooth_0(uv).rgb * 255.0;
@@ -91,5 +92,5 @@ fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
                                            y + ((cb * 29049 + 8192) >> 14u)), vec3<i32>(0), vec3<i32>(255)));
     // compose(): two multiplies by 1/255, each rounded, and an add
     let out = round(clean * (alpha / 255.0)) + round(behind(px) * ((255.0 - alpha) / 255.0));
-    return out / 255.0;
+    return vec4<f32>(out / 255.0, 1.0);
 }
