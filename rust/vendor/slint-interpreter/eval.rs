@@ -776,7 +776,10 @@ pub fn eval_expression(ctx: &mut EvalContext, expression: &Expression) -> Value 
             )
         }),
         Expression::PropertyReference(mr) => load_property(ctx, mr),
-        Expression::FunctionParameterReference { index } => ctx.function_arguments[*index].clone(),
+        Expression::FunctionParameterReference { index } => match ctx.compilation_unit.misread(expression) {
+            Some(e) => eval_expression(ctx, &e),
+            None => ctx.function_arguments[*index].clone(),
+        },
         Expression::StoreLocalVariable { name, value } => {
             let v = eval_expression(ctx, value);
             ctx.locals.insert(name.clone(), v);
@@ -1582,7 +1585,7 @@ fn push_repeater_grid_input_data(
         // column repeater this is the full result.
         let mut statics: Vec<Value> = vec![Value::Void; static_count];
         if let Some(expr) = &sc.grid_layout_input_for_repeated {
-            let expr = expr.borrow();
+            let expr = cu.read(expr);
             let mut inner_ctx = EvalContext::new(inner_sub.clone());
             let result_model: Rc<VecModel<Value>> = Rc::new(VecModel::default());
             for _ in 0..static_count {
@@ -1680,7 +1683,7 @@ fn eval_grid_input_for_repeated(
     let Some(expr) = &sc.grid_layout_input_for_repeated else {
         return vec![auto_grid_input_data()];
     };
-    let expr = expr.borrow();
+    let expr = cu.read(expr);
     let mut ctx = EvalContext::new(sub.clone());
     let result_model: Rc<VecModel<Value>> = Rc::new(VecModel::default());
     for _ in 0..count {

@@ -11,6 +11,7 @@ use telescope_core::frame::{FrameStep, PixelFormat, ShaderStep};
 use telescope_core::host::{Host, HostStreams, OutputChange};
 use telescope_core::output::{Held, Outputs, Slot, VideoOutput, WaitScreen};
 use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::ui::Until;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_outputs::wait_screen_plugin::WaitScreenPlugin;
 use telescope_shell::shell::Effect;
@@ -239,16 +240,16 @@ fn start_shows_the_reason_and_builds_nothing_when_the_wake_fails() {
 #[test]
 fn a_start_problem_banner_clears_on_the_next_start_and_on_a_working_stream() {
     let r = Rig::new("start-banner-clears");
-    r.show_issue("start", "Can't connect");
-    r.show_issue("vcam", "Resize");
+    r.show_issue("start", "Can't connect", Until::Connected);
+    r.show_issue("vcam", "Resize", Until::Connected);
     *r.link.wake_error.lock().unwrap() = Some("still closed".into());
     r.w.toggle_stream();
     r.until("the new reason", |r| r.banner("start").is_some_and(|b| b["text"] == "still closed"));
     *r.link.wake_error.lock().unwrap() = None;
     r.start();
     assert!(r.banner("start").is_none(), "the next start takes it away");
-    r.show_issue("start", "Can't connect");
-    r.show_issue("vcam", "Resize");
+    r.show_issue("start", "Can't connect", Until::Connected);
+    r.show_issue("vcam", "Resize", Until::Connected);
     r.worker(0).says("ok", "Streaming");
     r.pump();
     assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
@@ -257,7 +258,7 @@ fn a_start_problem_banner_clears_on_the_next_start_and_on_a_working_stream() {
 #[test]
 fn a_working_stream_keeps_the_note_on_why_it_fell_back_to_mjpeg() {
     let r = on_air("start-keeps-note");
-    r.show_issue("h264", "Switched to Heavy");
+    r.show_issue("h264", "Switched to Heavy", Until::Cleared);
     r.worker(0).says("ok", "Streaming");
     r.pump();
     assert!(r.banner("h264").is_some());

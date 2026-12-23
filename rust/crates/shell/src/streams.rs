@@ -21,7 +21,7 @@ use telescope_core::event::Event;
 use telescope_core::i18n::tr;
 use telescope_core::media::FrameSlot;
 use telescope_core::source::{RouteSpec, StreamSource};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 /// How long a stream going behind the panels waits for its LUT, which no later refresh brings it.
 const COLOUR_SETTLE: Duration = Duration::from_secs(1);
@@ -798,7 +798,7 @@ impl Window {
         if !shows_command && !result.ok && (!command.is_empty() || blocked_now) {
             let actions = if command.is_empty() { vec![] } else { vec![IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }] };
             let issue = Issue { title: tr("Resize the virtual camera"), text: result.message.clone(), actions, kind: "warn".into(), details: command.clone(), tell_dismiss: false };
-            self.state.borrow_mut().banners.show("vcam", issue);
+            self.state.borrow_mut().banners.show("vcam", issue, Until::Connected);
             self.show_banners();
         }
         let data = serde_json::json!({"command": command});
@@ -1046,7 +1046,7 @@ impl Window {
                 let issue = Issue {
                     title: tr("Virtual camera problem"), text: why, actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
                 };
-                self.state.borrow_mut().banners.show(&format!("vcam:{}", source.id_str()), issue);
+                self.state.borrow_mut().banners.show(&format!("vcam:{}", source.id_str()), issue, Until::CameraStops(source.id_str().into()));
                 self.show_banners();
             }
         }
@@ -1086,10 +1086,7 @@ impl Window {
         if !active {
             match kind {
                 "waiting" | "reconnecting" => self.with_flow(|flow, host| flow.begin_recovery(host, Some(source.clone()))),
-                "ok" => {
-                    self.state.borrow_mut().bus.emit(Event::StreamConnected { source_id: source.id_str().into() });
-                    self.process();
-                }
+                "ok" => self.camera_connected(source, false),
                 "idle" if source.has_session() => self.ended_by_itself(source, true),
                 _ => {}
             }
@@ -1110,18 +1107,7 @@ impl Window {
                 self.set_status_for(Some(source), msg, "ok");
                 self.set_status_parts(running.as_ref());
                 self.set_behind(source, false);
-                // A camera's problem stays until that camera opens or its stream stops
-                let keep_others = |k: &str| k == "h264" || k.starts_with("vcam:") || (k.starts_with("stopped:") && k != format!("stopped:{}", source.id_str()));
-                {
-                    let mut st = self.state.borrow_mut();
-                    for k in st.banners.keys() {
-                        if !keep_others(&k) {
-                            st.banners.clear(Some(&k), None);
-                        }
-                    }
-                    st.bus.emit(Event::StreamConnected { source_id: source.id_str().into() });
-                }
-                self.process();
+                self.camera_connected(source, true);
             }
             "warn" => self.set_status_for(Some(source), msg, "warn"),
             "waiting" => {
@@ -1148,6 +1134,15 @@ impl Window {
         }
     }
 
+    fn camera_connected(self: &Rc<Self>, source: &SourceRef, shown: bool) {
+        {
+            let mut st = self.state.borrow_mut();
+            st.banners.camera_connected(source.id_str(), shown);
+            st.bus.emit(Event::StreamConnected { source_id: source.id_str().into() });
+        }
+        self.process();
+    }
+
     fn ended_by_itself(self: &Rc<Self>, source: &SourceRef, background: bool) {
         log::warn!("{}: The stream worker ended by itself", crate::session::stream_label(source));
         let s = source.clone();
@@ -1161,7 +1156,7 @@ impl Window {
             tr("The stream stopped unexpectedly")
         };
         self.show_issue(&format!("stopped:{}", source.id_str()), &title, &tr("Copy diagnostics has the details."),
-                        vec![start_action(source.id.clone())]);
+                        vec![start_action(source.id.clone())], Until::CameraConnects(source.id_str().into()));
     }
 
     /// _on_slow_arrival: frames arrive under the rate asked for. If the phone's camera makes about that many, it's not the link.
@@ -1388,10 +1383,10 @@ impl Window {
         }
     }
 
-    fn show_issue(self: &Rc<Self>, key: &str, title: &str, text: &str, actions: Vec<IssueAction>) {
+    fn show_issue(self: &Rc<Self>, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, until: Until) {
         self.state.borrow_mut().banners.show(key, Issue {
             title: title.into(), text: text.into(), actions, kind: "warn".into(), details: String::new(), tell_dismiss: false,
-        });
+        }, until);
         self.show_banners();
     }
 
@@ -1836,11 +1831,10 @@ impl Window {
                 }
                 source.kind.note_unreachable(true);
                 let title = fill(&tr("Can't reach {name}"), &[("name", &source.kind.name())]);
-                Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![]);
+                Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
             }
             "clear_unreachable" => self.clear_issue(&format!("stopped:{}", source.id_str())),
             "clear_camera_taken" => self.clear_issue(&format!("camera_taken:{}", source.id_str())),
-            "clear_heat" => self.clear_issue(&format!("heat:{}", source.id_str())),
             "probe" => {
                 if let (Some(p), Some(session)) = (source.kind.as_phone(), source.session()) {
                     if source.recovering() {
@@ -1890,8 +1884,8 @@ impl Window {
 }
 
 impl SourceHost for Rc<Window> {
-    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>) {
-        Window::show_issue(self, key, title, text, actions);
+    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, until: Until) {
+        Window::show_issue(self, key, title, text, actions, until);
     }
     fn clear_issue(&self, key: &str) {
         Window::clear_issue(self, key);
@@ -2018,10 +2012,13 @@ impl FlowHost for Host<'_> {
         self.w.state.borrow_mut().banners.show("start", Issue {
             title: title.into(), text: text.into(), actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: None, before: None } }],
             kind: "warn".into(), details: String::new(), tell_dismiss: false,
-        });
+        }, Until::Connected);
     }
     fn clear_issue(&mut self, key: &str) {
         self.w.state.borrow_mut().banners.clear(Some(key), None);
+    }
+    fn camera_stopped(&mut self, source: &SourceRef) {
+        self.w.state.borrow_mut().banners.camera_stopped(source.id_str());
     }
     fn set_start_button(&mut self, streaming: bool) {
         if streaming {

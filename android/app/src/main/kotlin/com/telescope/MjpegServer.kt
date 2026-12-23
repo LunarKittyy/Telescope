@@ -64,6 +64,7 @@ class MjpegServer(
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
     private var serverSocket: ServerSocket? = null
+    private var opened = false
     private val clients = CopyOnWriteArrayList<MjpegClient>()
     private val h264Clients = CopyOnWriteArrayList<H264Client>()
     private val udpClients = CopyOnWriteArrayList<UdpVideoClient>()
@@ -110,7 +111,8 @@ class MjpegServer(
     // The poll each token has open now: a newer one from the same computer ends it
     private val openPolls = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
 
-    fun start() {
+    // Takes the port. Viewers already get through and wait, but nobody is answered before start()
+    fun open() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
         // Set SO_REUSEADDR before binding to avoid EADDRINUSE on quick restart.
@@ -124,6 +126,12 @@ class MjpegServer(
             throw e
         }
         serverSocket = socket
+        opened = true
+    }
+
+    fun start() {
+        if (!opened) open()
+        opened = false
         thread(name = "mjpeg-accept", isDaemon = true) {
             while (running.get()) {
                 try {
@@ -174,7 +182,7 @@ class MjpegServer(
             return
         }
         frameRate.tick()
-        udpClients.forEach { it.offer(packet, key) }
+        udpClients.forEach { it.offer(packet, key, h264Config) }
         if (h264Clients.isEmpty() && udpClients.isEmpty()) return
         var wantKey = false
         for (c in h264Clients) {
@@ -340,6 +348,8 @@ class MjpegServer(
                     try {
                         val client = MjpegClient(socket, request)
                         clients.add(client)
+                        // Stopped meanwhile: stop() may have gone through the list before this one was in it
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_MJPEG, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         client.stream()          // blocks until disconnected
                         clients.remove(client)
@@ -357,6 +367,7 @@ class MjpegServer(
                             h264Config?.let { client.queue.offerConfig(it) }
                             h264Clients.add(client)
                         }
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         requestKeyFrame()        // a decoder can only start at one
                         client.stream()
@@ -384,7 +395,7 @@ class MjpegServer(
                             udpClients.add(client)
                             onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                             requestKeyFrame()  // a decoder can only start at one
-                            client.run { h264Config }
+                            client.run()
                         } finally { udpClients.remove(client); client.close() }
                     } finally { streamSlots.release() }
                 }

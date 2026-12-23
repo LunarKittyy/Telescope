@@ -656,7 +656,7 @@ impl Instance {
             let child_offset = k as u32;
             match source {
                 llr::ZSource::Expression(e) => {
-                    let z: f64 = crate::eval::eval_expression(&mut ctx, &e.borrow())
+                    let z: f64 = crate::eval::eval_expression(&mut ctx, &self.root_sub_component.compilation_unit.read(e))
                         .try_into()
                         .unwrap_or(0.0);
                     push(child_offset, None, z as f32);
@@ -1115,7 +1115,7 @@ fn repeated_align_self(
 ) -> i_slint_core::items::CrossAxisAlignment {
     match &sc.cross_axis_self_alignment_for_repeated {
         Some((cross_o, expr)) if crate::eval::llr_to_core_orientation(*cross_o) == orientation => {
-            crate::eval::eval_expression(ctx, &expr.borrow()).try_into().unwrap_or_default()
+            crate::eval::eval_expression(ctx, &ctx.compilation_unit.clone().read(expr)).try_into().unwrap_or_default()
         }
         _ => Default::default(),
     }
@@ -1130,7 +1130,7 @@ fn repeated_layout_order(
 ) -> i32 {
     match &sc.layout_order_for_repeated {
         Some((main_o, expr)) if crate::eval::llr_to_core_orientation(*main_o) == orientation => {
-            match crate::eval::eval_expression(ctx, &expr.borrow()) {
+            match crate::eval::eval_expression(ctx, &ctx.compilation_unit.clone().read(expr)) {
                 crate::Value::Number(n) => n as i32,
                 _ => 0,
             }
@@ -1249,8 +1249,8 @@ impl i_slint_core::model::RepeatedItemTree for Instance {
         }
 
         let expr = match orientation {
-            i_slint_core::items::Orientation::Horizontal => sc.layout_info_h.borrow(),
-            i_slint_core::items::Orientation::Vertical => sc.layout_info_v.borrow(),
+            i_slint_core::items::Orientation::Horizontal => cu.read(&sc.layout_info_h),
+            i_slint_core::items::Orientation::Vertical => cu.read(&sc.layout_info_v),
         };
         let mut ctx = crate::eval::EvalContext::new(this.root_sub_component.clone());
         let constraint =
@@ -1285,7 +1285,7 @@ impl i_slint_core::model::RepeatedItemTree for Instance {
         let mut ctx = crate::eval::EvalContext::new(self.root_sub_component.clone());
         ctx.locals.insert(CROSS_WIDTH_LOCAL.into(), crate::Value::Number(cross_width as f64));
         let constraint =
-            crate::eval::eval_expression(&mut ctx, &expr.borrow()).try_into().unwrap_or_default();
+            crate::eval::eval_expression(&mut ctx, &cu.read(expr)).try_into().unwrap_or_default();
         // The per-item fields are the same as in `layout_item_info`, which is
         // not called here: it measures the constraint through `layout_info`,
         // which is what this accessor exists to avoid.
@@ -1308,7 +1308,7 @@ impl i_slint_core::model::RepeatedItemTree for Instance {
         let sc_idx = self.root_sub_component.sub_component_idx;
         let sc = &cu.sub_components[sc_idx];
         if let Some(expr) = &sc.flexbox_layout_item_info_for_repeated {
-            let expr = expr.borrow();
+            let expr = cu.read(expr);
             let mut ctx = crate::eval::EvalContext::new(self.root_sub_component.clone());
             let value = crate::eval::eval_expression(&mut ctx, &expr);
             let mut info = value_to_flexbox_layout_item_info(value, orientation, self);
@@ -1322,7 +1322,7 @@ impl i_slint_core::model::RepeatedItemTree for Instance {
                 && let Some(v_expr) = &sc.layout_info_v_constrained_for_repeated
             {
                 let mut ctx = crate::eval::EvalContext::new(self.root_sub_component.clone());
-                info.constraint = crate::eval::eval_expression(&mut ctx, &v_expr.borrow())
+                info.constraint = crate::eval::eval_expression(&mut ctx, &cu.read(v_expr))
                     .try_into()
                     .unwrap_or_default();
                 return info;
@@ -1357,7 +1357,7 @@ impl Instance {
                 i_slint_compiler::llr::lower_layout_expression::CROSS_WIDTH_LOCAL.into(),
                 crate::Value::Number(cross_width as f64),
             );
-            info.constraint = crate::eval::eval_expression(&mut ctx, &v_expr.borrow())
+            info.constraint = crate::eval::eval_expression(&mut ctx, &cu.read(v_expr))
                 .try_into()
                 .unwrap_or_default();
         }
@@ -1387,9 +1387,9 @@ fn row_child_layout_item_info(
                     let child = &sc.grid_layout_children[*child_index];
                     let expr = match orientation {
                         i_slint_core::items::Orientation::Horizontal => {
-                            child.layout_info_h.borrow()
+                            this.root_sub_component.compilation_unit.read(&child.layout_info_h)
                         }
-                        i_slint_core::items::Orientation::Vertical => child.layout_info_v.borrow(),
+                        i_slint_core::items::Orientation::Vertical => this.root_sub_component.compilation_unit.read(&child.layout_info_v),
                     };
                     let mut ctx = crate::eval::EvalContext::new(this.root_sub_component.clone());
                     let constraint = crate::eval::eval_expression(&mut ctx, &expr)
@@ -1449,7 +1449,7 @@ fn row_child_cross_width(
     let mut ctx = crate::eval::EvalContext::new(this.root_sub_component.clone());
     ctx.locals
         .insert(GRID_MEASURE_CHILD_INDEX_LOCAL.into(), crate::Value::Number(flat_index as f64));
-    crate::eval::eval_expression(&mut ctx, &expr.borrow()).try_into().ok()
+    crate::eval::eval_expression(&mut ctx, &this.root_sub_component.compilation_unit.read(expr)).try_into().ok()
 }
 
 fn value_to_flexbox_layout_item_info(

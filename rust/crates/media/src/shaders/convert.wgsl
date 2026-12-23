@@ -137,6 +137,18 @@ fn rgb_at(uv: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(p0, smp, uv, 0.0).rgb;
 }
 
+// The place in the decoder's plane that place `at` of a moved picture shows: 1 a quarter clockwise, 2 a quarter back, 3 mirrored, 4 upside down, 5 a half turn
+fn origin(view: u32, at: vec2<u32>, last: vec2<u32>) -> vec2<u32> {
+    switch view {
+        case 1u: { return vec2<u32>(at.y, last.y - at.x); }
+        case 2u: { return vec2<u32>(last.x - at.y, at.x); }
+        case 3u: { return vec2<u32>(last.x - at.x, at.y); }
+        case 4u: { return vec2<u32>(at.x, last.y - at.y); }
+        case 5u: { return last - at; }
+        default: { return at; }
+    }
+}
+
 // A sample of plane `mode` (3 Y, 4 U, 5 V, 6 both chroma) straight from the decoder's NV12, in whole bytes with the CPU's integer maths
 fn from_nv12(at: vec2<i32>, mode: u32) -> vec4<f32> {
     if (conv.settings.x & 48u) == 0u {
@@ -243,6 +255,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // All of it in whole bytes with the CPU's integer maths (rgb_to_420), so the two sides round the same way.
     var c = vec3<i32>(0);
     if (conv.settings.x & 64u) != 0u {
+        // Taps mean nothing here: they say how the picture is moved, from 1 for not at all
+        let size = select(conv.settings.zw / 2u, conv.settings.zw, mode == 3u);
+        if conv.settings.y > 1u {
+            return from_nv12(vec2<i32>(origin(conv.settings.y - 1u, vec2<u32>(in.pos.xy), size - 1u)), mode);
+        }
         return from_nv12(vec2<i32>(in.pos.xy), mode);
     } else if mode >= 4u {
         let at = vec2<i32>(in.pos.xy) * 2;

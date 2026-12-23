@@ -34,12 +34,11 @@ struct State {
     device: String,
     frame: Option<Frame>,
     fresh: bool,
-    kept: Instant,
 }
 
 impl Shared {
     fn new(device: &str) -> Shared {
-        let state = State { holders: 1, released: Instant::now(), device: device.to_string(), frame: None, fresh: false, kept: Instant::now() };
+        let state = State { holders: 1, released: Instant::now(), device: device.to_string(), frame: None, fresh: false };
         Shared { state: Mutex::new(state), wake: Condvar::new(), read: AtomicBool::new(false) }
     }
 
@@ -84,22 +83,18 @@ impl Feed {
         Feed(shared)
     }
 
-    /// The picture just written to the camera. While nobody reads, one is kept now and then: enough for a new reader, without a copy of every frame.
+    /// The picture just written to the camera, kept (without copying it) even while nobody reads: a new reader's first one must never be from before a stop or something that hides.
     pub(crate) fn offer(&self, frame: &Frame) {
-        let read = self.0.read.load(Ordering::SeqCst);
         let mut state = self.0.state();
-        if read || state.frame.is_none() || state.kept.elapsed() >= IDLE {
-            let old = state.frame.replace(frame.clone());
-            state.fresh = true;
-            state.kept = Instant::now();
-            drop(state);
-            // The buffer goes back to the spares when this was its last holder
-            if let Some(old) = old {
-                old.recycle();
-            }
-            if read {
-                self.0.wake.notify_one();
-            }
+        let old = state.frame.replace(frame.clone());
+        state.fresh = true;
+        drop(state);
+        // The buffer goes back to the spares when this was its last holder
+        if let Some(old) = old {
+            old.recycle();
+        }
+        if self.0.read.load(Ordering::SeqCst) {
+            self.0.wake.notify_one();
         }
     }
 }
@@ -239,10 +234,6 @@ mod tests {
         Node { props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Node::default() }
     }
 
-    fn frame() -> Frame {
-        Frame::new(4, 2, PixelFormat::I420, vec![0; 12])
-    }
-
     #[test]
     fn a_camera_wireplumber_lists_is_not_offered_twice() {
         let theirs = node(&[("media.class", "Video/Source"), ("node.name", "v4l2_input.pci"), ("object.path", "v4l2:/dev/video11")]);
@@ -263,16 +254,14 @@ mod tests {
     }
 
     #[test]
-    fn pictures_are_kept_rarely_until_someone_reads() {
+    fn the_wait_screen_takes_the_place_of_the_cameras_last_picture() {
         let feed = Feed(Arc::new(Shared::new("/dev/video11")));
-        let kept = || feed.0.state().frame.as_ref().map(|f| f.number);
-        let first = frame();
-        feed.offer(&first);
-        feed.offer(&frame());
-        assert_eq!(kept(), Some(first.number));
-        feed.0.read.store(true, Ordering::SeqCst);
-        let newest = frame();
-        feed.offer(&newest);
-        assert_eq!(kept(), Some(newest.number));
+        let camera = Frame::new(4, 2, PixelFormat::I420, vec![200; 12]);
+        let wait_screen = Frame::new(4, 2, PixelFormat::I420, vec![16; 12]);
+        // Nobody reads. The stream's last picture, then Stop and the wait screen's one picture right after
+        feed.offer(&camera);
+        feed.offer(&wait_screen);
+        // What an app that opens the camera now is sent first
+        assert_eq!(feed.0.state().frame.as_ref().unwrap().data, wait_screen.data);
     }
 }

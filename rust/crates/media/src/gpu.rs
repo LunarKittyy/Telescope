@@ -120,6 +120,11 @@ pub struct Gpu {
     /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
     #[cfg(all(target_os = "linux", ffmpeg))]
     previewed: AtomicU64,
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_kit: OnceLock<pack::Kit>,
+    /// Set once laying a picture out in one pass failed on this card: the older way does it from then on.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_refused: AtomicBool,
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
@@ -202,12 +207,30 @@ type ImportCapabilities = ();
 pub fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
     } else {
         wgpu::Features::empty()
+    }
+}
+
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+pub fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
     }
 }
 
@@ -360,7 +383,7 @@ impl Gpu {
         let (device, queue) = gpu_marker::marked_while(card, || pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope frames"),
             required_features: surface_features(adapter),
-            required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            required_limits: layout_limits(wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()), adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         }))).map_err(|e| e.to_string())?;
@@ -443,6 +466,10 @@ impl Gpu {
             fit_refused: AtomicBool::new(false),
             #[cfg(all(target_os = "linux", ffmpeg))]
             previewed: AtomicU64::new(0),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_kit: OnceLock::new(),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
             wait_limit,
