@@ -139,7 +139,7 @@ fn the_cards_have_what_their_plugins_use() {
     has_what_the_plugin_uses(&mut qr, &["switch-toggled-by-hand", "notify-toggled", "copy-clicked"]);
     let mut background = BackgroundPlugin::new();
     compile(&mut background);
-    has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "picture-clicked", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "high-quality-toggled", "cutout-download-clicked", "reset-clicked"]);
     let mut privacy = PrivacyBlurPlugin::new();
     compile(&mut privacy);
     has_what_the_plugin_uses(&mut privacy, &["switch-toggled-by-hand", "mode-picked", "now-clicked", "download-clicked", "reset-clicked"]);

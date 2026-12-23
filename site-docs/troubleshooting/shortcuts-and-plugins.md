@@ -54,6 +54,10 @@ Other desktops
 
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
 
+{% <upcoming version="5.5.0"> %}
+Background doesn't need the download any more. It also works on processors without AVX and AES.
+{% </upcoming> %}
+
 If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
 
 ## "This doesn't work on this computer's processor." {#processor}

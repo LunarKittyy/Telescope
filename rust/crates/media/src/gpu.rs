@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use telescope_core::gpu_marker::{self, Card};
 use telescope_core::gpu_pick::{self, Api, Candidate, Kind};
-use telescope_core::frame::{Frame, PixelFormat, ShaderStep};
+use telescope_core::frame::{Frame, PersonCut, PixelFormat, ShaderStep};
 use telescope_core::image::{spare_bytes, spare_room};
 use telescope_core::shader;
 use telescope_core::time::{monotonic_ns, span};
@@ -58,6 +58,8 @@ const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
 mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
+#[path = "gpu_person.rs"]
+mod person;
 #[cfg(all(target_os = "linux", ffmpeg))]
 #[path = "gpu_pack.rs"]
 mod pack;
@@ -115,6 +117,8 @@ pub struct Gpu {
     tint_kit: Mutex<Option<Arc<tint::Kit>>>,
     /// The camera fit's pipeline (gpu_fit.rs), built when a picture is first fitted.
     fit_kit: OnceLock<fit::Kit>,
+    /// What finds people on this card (gpu_person.rs), made when a step first asks for it.
+    person_kit: person::KitCell,
     /// Set once fitting a picture on this card failed: the processor fits them from then on.
     fit_refused: AtomicBool,
     /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
@@ -213,6 +217,26 @@ pub fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
     } else {
         wgpu::Features::empty()
+    }
+}
+
+/// The little the frame steps need, and what finding people takes (gpu_person.rs) where the card has it.
+fn frame_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let (has, least) = (adapter.limits(), wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()));
+    if !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS) {
+        return least;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: has.max_storage_buffers_per_shader_stage,
+        max_storage_textures_per_shader_stage: has.max_storage_textures_per_shader_stage,
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_workgroup_storage_size: has.max_compute_workgroup_storage_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..least
     }
 }
 
@@ -383,7 +407,7 @@ impl Gpu {
         let (device, queue) = gpu_marker::marked_while(card, || pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope frames"),
             required_features: surface_features(adapter),
-            required_limits: layout_limits(wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()), adapter),
+            required_limits: layout_limits(frame_limits(adapter), adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         }))).map_err(|e| e.to_string())?;
@@ -463,6 +487,7 @@ impl Gpu {
             pool: Mutex::new(Pool::new(POOL_BUDGET)),
             tint_kit: Mutex::default(),
             fit_kit: OnceLock::new(),
+            person_kit: OnceLock::new(),
             fit_refused: AtomicBool::new(false),
             #[cfg(all(target_os = "linux", ffmpeg))]
             previewed: AtomicU64::new(0),
@@ -708,6 +733,11 @@ impl Gpu {
     /// Whether the frame is a decoder's picture this card can take in where it is, with no copy through memory.
     pub(crate) fn importable(frame: &Frame) -> bool {
         frame.surface().is_some_and(|source| decoder_surface(source.as_any()))
+    }
+
+    /// Whether the card finds people by itself. None while that is still being made ready: nobody has been found yet then.
+    pub fn finds_people(self: &Arc<Self>) -> Option<bool> {
+        person::kit(self).map(|kit| matches!(kit, person::Kit::Ready(_)))
     }
 
     /// Whether this card can still be used.
@@ -1077,10 +1107,11 @@ impl Gpu {
         let size = (held.width, held.height);
         if slot.wants_planes(held.width, held.height) {
             if let Some(input_planes) = self.take_planes(held) {
-                let blurred = slot.blur(self, &mut held.enc, size, None, Some(&input_planes), &mut held.used);
+                let cutout = slot.find_person(self, held, &input_planes);
+                let blurred = slot.blur(self, &mut held.enc, size, None, Some(&input_planes), cutout.as_ref().map(|(_, room)| room), &mut held.used);
                 let room = blurred.as_ref().map(|(_, room)| room.clone()).or_else(|| slot.room_picture());
                 if let Some(room) = &room {
-                    if let Some(composed) = slot.compose(self, &mut held.enc, &input_planes, room) {
+                    if let Some(composed) = slot.compose(self, &mut held.enc, &input_planes, room, cutout.as_ref().map(|(fit, _)| fit)) {
                         // When compose produced the I420 planes, slot.draw is dead work unless keep() reads the drawn RGBA for history.
                         if slot.wants_history {
                             let a = match &held.a {
@@ -1116,7 +1147,7 @@ impl Gpu {
         if let Some(old_planes) = held.planes.take() {
             held.used.extend(old_planes);
         }
-        let blurred = slot.blur(self, &mut held.enc, size, Some(&a), None, &mut held.used);
+        let blurred = slot.blur(self, &mut held.enc, size, Some(&a), None, None, &mut held.used);
         let b = held.b.take().unwrap_or_else(|| self.texture(held.width, held.height, WORK));
         let past = slot.past(held).filter(|_| history);
         let info = self.uniform(&shader::frame_uniform(held.width, held.height, time, held.number, mask.is_some(), past.is_some()));
@@ -1487,6 +1518,9 @@ pub struct ShaderSlot {
     pending_uniforms: Option<serde_json::Value>,
     /// What the step drew for the stream's last frame, for a shader that asks for it (previous).
     history: Mutex<Option<Past>>,
+    /// How the card cuts the person out for the frame being drawn, and what that keeps between frames.
+    cut: Option<(PersonCut, u8)>,
+    person: Mutex<Option<person::PersonState>>,
     #[cfg(test)]
     draws: AtomicU64,
 }
@@ -1842,6 +1876,8 @@ impl ShaderSlot {
             built: None,
             pending_uniforms: None,
             history: Mutex::new(None),
+            cut: None,
+            person: Mutex::new(None),
             #[cfg(test)]
             draws: AtomicU64::new(0),
         }
@@ -1913,6 +1949,9 @@ impl ShaderSlot {
     /// Takes over what `old` (the same shader from a step the plugin has since replaced) drew for the last frame, so a step whose settings
     /// changed goes on from its history instead of starting again. Nothing happens for a different shader or one that keeps none.
     pub fn take_history_from(&self, old: &ShaderSlot) {
+        if self.step.wgsl == old.step.wgsl {
+            *self.person.lock().unwrap() = old.person.lock().unwrap().take();
+        }
         if self.wants_history && old.wants_history && self.step.wgsl == old.step.wgsl {
             let kept = old.history.lock().unwrap().take();
             *self.history.lock().unwrap() = kept;
@@ -2029,6 +2068,24 @@ impl ShaderSlot {
         passed
     }
 
+    /// Whether the card finds the person for the frame about to be drawn, how it cuts them out, and FrameContext's effort.
+    pub fn set_person(&mut self, cut: Option<(PersonCut, u8)>) {
+        self.cut = cut;
+        if cut.is_none() {
+            // The next one doesn't follow on from a mask of some time ago
+            *self.person.lock().unwrap() = None;
+        }
+    }
+
+    /// Records the finding of the person where set_person asked for it, and gives the cutout and what is room.
+    fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
+        let ((cut, effort), Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
+        let mut state = self.person.lock().unwrap();
+        let state = state.get_or_insert_with(|| kit.state(gpu));
+        kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, (cut, *effort));
+        Some((state.fit.clone(), state.room.clone()))
+    }
+
     /// The step's picture for the room (shader::ROOM_PICTURE) as it is bound now.
     fn room_picture(&self) -> Option<wgpu::TextureView> {
         let Some(Ok(Built { views, .. })) = &self.built else { return None };
@@ -2052,7 +2109,7 @@ impl ShaderSlot {
     }
 
     /// Records the passes that make the blurred copies of src (shrunk, from planes when it has them, blurred and, where the CPU half gave weights, blurred without what they leave out) and gives (plain, weighted) as views; None for a step that doesn't ask.
-    fn blur(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, size: (u32, u32), src: Option<&wgpu::Texture>, planes: Option<&[wgpu::Texture; 3]>, used: &mut Vec<wgpu::Texture>) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
+    fn blur(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, size: (u32, u32), src: Option<&wgpu::Texture>, planes: Option<&[wgpu::Texture; 3]>, room: Option<&wgpu::TextureView>, used: &mut Vec<wgpu::Texture>) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         // A step with a picture for its room and no blur of its own only has the kit for composing
         self.blur_bindings()?;
@@ -2078,23 +2135,26 @@ impl ShaderSlot {
         kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &plain, blur((0, 1), 0));
         // Weights count only at the size the blur is worked at, whether the step declared them or its CPU half gave them
         let weights = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_WEIGHTS)
-            .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh));
+            .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh)).map(|i| &views[i]);
+        // Where the card found the person itself, its own word for what is room
+        let weights = room.or(weights);
         let Some(weights) = weights else { return Some((view(&plain), view(&plain))) };
         let total = texture();
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small), &views[weights]], &across, blur((1, 0), 1));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], &across, blur((1, 0), 1));
         kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &total, blur((0, 1), 0));
         kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], &across, Pass::of((sw, sh)));
         Some((view(&plain), view(&across)))
     }
 
     /// The picture's own planes laid over the blur plane by plane where the step's cutout says (shader::BLUR_CUTOUT, nothing where it has none), made as the CPU makes them so what the cutout keeps is the picture's samples untouched; the three planes as textures.
-    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView) -> Option<[wgpu::Texture; 3]> {
+    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView, fit: Option<&wgpu::TextureView>) -> Option<[wgpu::Texture; 3]> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         let cutout = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_CUTOUT).map_or(&gpu.blank, |i| &views[i]);
+        let cutout = fit.unwrap_or(cutout);
         let own = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let out = planes.each_ref().map(|t| gpu.texture(t.width(), t.height(), wgpu::TextureFormat::R8Unorm));
         for (plane, target) in out.iter().enumerate() {
-            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, ..Pass::of((target.width(), target.height())) });
+            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), ..Pass::of((target.width(), target.height())) });
         }
         Some(out)
     }

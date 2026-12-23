@@ -4034,9 +4034,6 @@ msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB). 완료될 때까지는 일반 인물 분리를 사용해요."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수 있어요."
 
@@ -11267,6 +11264,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable 설치 완료 메시지가 나타나면 컴퓨터를 다시 시작한 다음 이 기능을 껐다가 켜세요."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "이 기능에 필요한 비디오는 휴대폰 스트림에만 있어요."
