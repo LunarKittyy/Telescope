@@ -1,11 +1,16 @@
 //! The person model (MediaPipe's selfie segmenter for landscape pictures, Apache 2.0) as a list of layers and their weights, run here on the processor and by media on the graphics card.
-//! It takes a 256 x 144 picture and says how sure it is that each pixel is a person. tools/person_net.py makes the weights from the .tflite file.
+//! It takes a picture of 256 x 144, or 144 x 256 for a tall one, and says how sure it is that each pixel is a person. tools/person_net.py makes the weights from the .tflite file.
 
 use std::sync::OnceLock;
 
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 144;
 static HALVES: &[u8] = include_bytes!("../assets/person_net.f16");
+
+/// The size a picture of this size is looked at in: as wide or as tall as it is itself.
+pub fn grid(w: usize, h: usize) -> (usize, usize) {
+    if h > w { (HEIGHT, WIDTH) } else { (WIDTH, HEIGHT) }
+}
 
 /// Where a layer's numbers start in the memory all layers share, counted in groups of four.
 pub type At = usize;
@@ -46,6 +51,13 @@ pub struct Layer {
     pub outs: usize,
     /// Where its weights start, in groups of four.
     pub weights: usize,
+}
+
+impl Layer {
+    /// The same layer for a tall picture.
+    pub fn tall(self) -> Layer {
+        Layer { w: self.h, h: self.w, ..self }
+    }
 }
 
 pub struct Net {
@@ -264,17 +276,17 @@ impl Runner {
         &self.data[self.net.answer * 4..][..WIDTH * HEIGHT]
     }
 
-    /// How sure it is that each pixel of a 256 x 144 R, G, B picture is a person, 0..255.
-    pub fn run(&mut self, rgb: &[u8]) -> Vec<u8> {
-        assert_eq!(rgb.len(), WIDTH * HEIGHT * 3);
+    /// How sure it is that each pixel of an R, G, B picture of 256 x 144 or 144 x 256 is a person, 0..255.
+    pub fn run(&mut self, rgb: &[u8], (w, h): (usize, usize)) -> Vec<u8> {
+        assert!((w, h) == grid(w, h) && rgb.len() == w * h * 3);
         for (layer, &start) in self.net.layers.iter().zip(&self.starts) {
-            step(layer, &self.weights[start..], &mut self.data, &mut self.row, rgb);
+            step(&if h > w { layer.tall() } else { *layer }, &self.weights[start..], &mut self.data, &mut self.row, rgb);
         }
         let blocks = &self.data[self.net.answer * 4..][..WIDTH * HEIGHT];
         let table = SURE.get_or_init(|| std::array::from_fn(|i| (sigmoid((i as f32 - 2048.0) / 256.0) * 255.0).round_ties_even() as u8));
         let mut out = vec![0; WIDTH * HEIGHT];
-        for (y, row) in out.as_chunks_mut::<WIDTH>().0.iter_mut().enumerate() {
-            let line = &blocks[y / 2 * WIDTH * 2..][..WIDTH * 2];
+        for (y, row) in out.chunks_exact_mut(w).enumerate() {
+            let line = &blocks[y / 2 * w * 2..][..w * 2];
             for (pair, block) in row.as_chunks_mut::<2>().0.iter_mut().zip(line.as_chunks::<4>().0) {
                 *pair = [0, 1].map(|x| table[(block[y % 2 * 2 + x] * 256.0 + 2048.5).clamp(0.0, 4095.0) as usize]);
             }
