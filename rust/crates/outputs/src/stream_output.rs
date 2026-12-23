@@ -10,7 +10,7 @@ use telescope_core::host::{Host, OutputChange};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
-use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "stream_output";
 const UI: &str = include_str!("../ui/stream_output.slint");
@@ -820,7 +820,7 @@ impl StreamOutputPlugin {
             text = format!("{hint} {text}");
         }
         host.show_issue("behind", Issue { title: tr("Can't keep up"), text, actions: action.into_iter().collect(), kind: "warn".into(),
-                                          details: String::new(), tell_dismiss: false });
+                                          details: String::new(), tell_dismiss: false }, Until::Connected);
     }
 
     /// The shown stream's own numbers: whether the computer is the one falling behind, which turns the network advice off and back on.
@@ -878,14 +878,14 @@ impl StreamOutputPlugin {
                 tr("{error}. Try a lower resolution or FPS, or switch to Heavy.").field("error", &error)
             };
             host.show_issue("encoder", Issue { title: tr("Too much for the phone's H.264 encoder"), text, actions, kind: "warn".into(),
-                                               details: String::new(), tell_dismiss: false });
+                                               details: String::new(), tell_dismiss: false }, Until::Connected);
         } else if self.format == FORMAT_H264 && codec_error {
             // The phone went back to MJPEG; so does the stream, or it would keep asking for H.264
             host.show_issue("h264", Issue {
                 title: tr("Switched to Heavy"),
                 text: tr("{error}. You can try Light again in Stream output.").field("error", codec_error_text(state)),
                 actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Cleared);
             self.set_format(host, FORMAT_MJPEG);
         }
         let Some(cams) = state.get("cameras").and_then(Value::as_array) else { return };

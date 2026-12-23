@@ -367,6 +367,39 @@ mod tests {
         assert!(tunnels.held.lock().unwrap().is_empty());
     }
 
+    /// adb that can't open a forward, noting whether the model was locked each time it tried.
+    #[derive(Default)]
+    struct Refusing {
+        shared: std::sync::OnceLock<std::sync::Weak<Shared>>,
+        tries: Mutex<Vec<bool>>,
+    }
+
+    impl Tunnels for Refusing {
+        fn acquire(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
+            let shared = self.shared.get().and_then(|w| w.upgrade()).unwrap();
+            let locked = shared.conn.try_lock().is_err();
+            self.tries.lock().unwrap().push(locked);
+            None
+        }
+
+        // Joins a forward that is there, and there never is one
+        fn acquire_now(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
+            None
+        }
+
+        fn release(&self, _serial: &str, _remote_port: u16) {}
+    }
+
+    #[test]
+    fn adb_that_fails_is_never_tried_with_the_model_locked() {
+        let tunnels = Arc::new(Refusing::default());
+        let (shared, _host) = with_phone(tunnels.clone());
+        tunnels.shared.set(Arc::downgrade(&shared)).unwrap();
+        assert!(shared.start_route(None, H264, &|_, _| ready(usb())).is_err());
+        let locked = tunnels.tries.lock().unwrap().clone();
+        assert!(locked.iter().all(|locked| !locked), "adb ran with the window's lock held: {locked:?}");
+    }
+
     fn phone(pid: &str) -> PairedPhone {
         PairedPhone { id: pid.into(), name: "Pixel".into(), token: "tok".into(), ips: vec!["10.0.0.5".into()], active_ip: None,
                       cert_sha256: "ab".repeat(32) }

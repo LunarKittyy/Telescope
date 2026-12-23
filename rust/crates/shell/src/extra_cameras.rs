@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::output::{SetupAction, SetupResult, SETUP_CANCELLED};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 const QUESTION: &str = r#"
 import { Ask } from "shell/settings.slint";
@@ -170,7 +170,7 @@ impl Window {
             self.state.borrow_mut().banners.show("vcam", Issue {
                 title: tr("Couldn't add more virtual cameras"), text: result.message, actions: actions.into_iter().collect(),
                 kind: "warn".into(), details: command, tell_dismiss: false,
-            });
+            }, Until::Connected);
         }
         self.process();
     }

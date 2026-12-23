@@ -4873,9 +4873,6 @@ msgstr "अस्वीकार किया गया (सिर्फ़ प�
 msgid "Register it again as “{name}”."
 msgstr "इसे “{name}” के रूप में फिर से रजिस्टर करें."
 
-msgid "Registering (admin access required)..."
-msgstr "रजिस्टर किया जा रहा है (एडमिन ऐक्सेस आवश्यक)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "रजिस्ट्रेशन विफल रहा (रद्द किया गया या अस्वीकार किया गया?)"
 
@@ -7617,6 +7614,10 @@ msgstr "वह तापमान जिसे बहुत गर्म मा�
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "दोनों तस्वीरें एक-दूसरे के आधे फ़्रेम के भीतर ली गई थीं."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "अपडेट विफल रहा."
 
@@ -8536,6 +8537,9 @@ msgstr "ब्राउज़र का इंतज़ार है"
 msgid "Waiting for a phone that can take photos"
 msgstr "ऐसे फ़ोन का इंतज़ार है जो फ़ोटो ले सके"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "कैमरे का इंतज़ार किया जा रहा है"
 
@@ -8741,9 +8745,6 @@ msgstr "{camera} पर स्ट्रीम द्वारा तस्वी
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Windows फ़ायरवॉल यहाँ फ़ोन को रोक रहा है"
-
-msgid "Windows asks for admin access."
-msgstr "Windows एडमिन अनुमति मांगता है."
 
 msgid "Windows asks for permission."
 msgstr "Windows अनुमति मांगता है."
@@ -11518,6 +11519,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "इसे फिर से इस नाम से रजिस्टर करें: “{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "रजिस्टर किया जा रहा है (एडमिन ऐक्सेस आवश्यक)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "क्या आप \"{name}\" को हटाना चाहते हैं? इससे इस कंप्यूटर पर मौजूद इसकी कैमरा सेटिंग्स मिट जाएंगी, और अगर Telescope उस तक पहुंच सकता है तो यह फ़ोन पर भी अनपेयर हो जाएगा."
@@ -12456,6 +12460,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "व्यू को चौड़ा करता है ताकि आपके हाथ भी दिखें."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows एडमिन अनुमति मांगता है."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "फ़ोन का माइक चालू रहने पर, सिर्फ़ कैमरा बंद होता है."

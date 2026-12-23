@@ -27,7 +27,7 @@ use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED,
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::{PairedPhone, RouteSpec};
 use telescope_core::version::site_page;
-use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "connection";
 const UI: &str = include_str!("../ui/connection.slint");
@@ -434,7 +434,7 @@ impl ConnectionPlugin {
         };
         if notice != self.version_notice {
             if let Some((_, issue)) = &notice {
-                host.show_issue("app_version", issue.clone());
+                host.show_issue("app_version", issue.clone(), Until::Connected);
             } else {
                 host.clear_issue(Some("app_version"), None);
             }
@@ -637,7 +637,7 @@ impl ConnectionPlugin {
                 PresenceUpdate::Degraded(why) => {
                     host.show_issue("presence", Issue { title: tr("Network presence unavailable"),
                         text: tr("Phones will be checked over HTTPS instead."), kind: "warn".into(),
-                        details: why, actions: vec![], tell_dismiss: false });
+                        details: why, actions: vec![], tell_dismiss: false }, Until::Connected);
                 }
             }
         }
@@ -738,7 +738,7 @@ impl ConnectionPlugin {
             ProbeOutcome::Refuse { title, text, preference } => {
                 self.render(host);
                 let again = IssueAction { label: tr("Try again"), does: IssueDoes::Plugin { id: format!("route:{}", preference.as_str()) } };
-                host.show_issue("route", Issue { title, text, actions: vec![again], kind: "warn".into(), details: String::new(), tell_dismiss: false });
+                host.show_issue("route", Issue { title, text, actions: vec![again], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
             }
         }
     }
@@ -754,7 +754,7 @@ impl ConnectionPlugin {
                     kind: "warn".into(), details: String::new(), tell_dismiss: false,
                 };
                 self.no_phone_issue = Some(issue.clone());
-                host.show_issue("start", issue);
+                host.show_issue("start", issue, Until::Connected);
             }
             StartProblem::Unreachable { source_id, resolution } => {
                 let (name, preference) = {
@@ -769,7 +769,7 @@ impl ConnectionPlugin {
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
                 self.unreachable_issue = Some((source_id, issue.clone()));
-                host.show_issue("start", issue);
+                host.show_issue("start", issue, Until::Connected);
             }
             StartProblem::Forward { source_id } => {
                 host.show_issue("start", Issue {
@@ -777,7 +777,7 @@ impl ConnectionPlugin {
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
-                });
+                }, Until::Connected);
             }
         }
     }
@@ -808,7 +808,7 @@ impl ConnectionPlugin {
             host.show_issue("start", Issue {
                 title: tr("Set up the virtual camera"), text: result.message, actions: vec![copy_action(&command)],
                 kind: "warn".into(), details: command, tell_dismiss: false,
-            });
+            }, Until::Connected);
         } else if result.message != SETUP_CANCELLED {
             let mut actions = vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: self.vcam_source.clone(), before: None } }];
             // Linux's page covers the missing package, Secure Boot and other apps holding the camera
@@ -818,7 +818,7 @@ impl ConnectionPlugin {
             host.show_issue("start", Issue {
                 title: tr("Couldn't set up the virtual camera"), text: result.message, actions,
                 kind: "err".into(), details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Connected);
         }
     }
 
@@ -1345,7 +1345,7 @@ impl ConnectionPlugin {
             actions: vec![IssueAction { label: tr("Use the cable"), does: IssueDoes::Plugin { id: "usb_phone:yes".into() } }],
             kind: "info".into(), details: String::new(), tell_dismiss: true,
         };
-        host.show_issue("usb_phone", issue.clone());
+        host.show_issue("usb_phone", issue.clone(), Until::Cleared);
         self.conn().usb_asked.push(phone.serial.clone());
         host.schedule_save();
         self.cable_question = Some((phone, issue));
@@ -2177,7 +2177,7 @@ impl ConnectionPlugin {
             host.show_issue("old_phone", Issue {
                 title: tr("Phone app is out of date"), text: tr("Update the Telescope app on {phone} to connect").field("phone", &name),
                 kind: "warn".into(), actions: vec![], details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Cleared);
         }
         let Some(phone) = offer.poll() else {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
@@ -2233,7 +2233,7 @@ impl ConnectionPlugin {
                           IssueAction { label: tr("No"), does: IssueDoes::Plugin { id: "same_phone:no".into() } }],
             kind: "info".into(), details: String::new(), tell_dismiss: true,
         };
-        host.show_issue("same_phone", issue.clone());
+        host.show_issue("same_phone", issue.clone(), Until::Cleared);
         self.same_phone = Some(SamePhone { new: phone.id, old: old.id, issue });
     }
 
@@ -3229,7 +3229,7 @@ impl Plugin for ConnectionPlugin {
                 text: tr("Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:")
                     .field("device", V4L2_PHONE_DEV),
                 actions: vec![copy_action(command)], kind: "err".into(), details: command.into(), tell_dismiss: false,
-            });
+            }, Until::Connected);
             return false;
         }
         if !interactive {
@@ -3241,7 +3241,7 @@ impl Plugin for ConnectionPlugin {
                     else { tr("Your password is needed to switch on the virtual camera and set up the USB link.") },
                 actions: vec![IssueAction { label: tr("Switch on"), does: again }],
                 kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Connected);
             return false;
         }
         // Python's question held the Start up; here it ends this one and an OK starts again once the camera is on

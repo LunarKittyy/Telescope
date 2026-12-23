@@ -49,8 +49,8 @@ pub type VcamCheck = Arc<dyn Fn() -> VcamState + Send + Sync>;
 /// What the checklist's buttons do, each off the UI thread but usb_ready.
 #[derive(Clone)]
 pub struct Installers {
-    /// Installs the virtual camera: (whether it's there now, what went wrong).
-    pub camera: Arc<dyn Fn() -> (bool, String) + Send + Sync>,
+    /// Installs the virtual camera, saying how far it is: (whether it's there now, what went wrong).
+    pub camera: Arc<dyn Fn(&dyn Fn(&str)) -> (bool, String) + Send + Sync>,
     /// The phone app is bundled and adb can put it on a phone.
     pub usb_ready: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Installs the phone app over USB; the error is what to tell the user.
@@ -61,6 +61,7 @@ pub struct Installers {
 const VCAM_CHECKED: RequestId = RequestId(u64::MAX - 1);
 const VCAM_INSTALLED: RequestId = RequestId(u64::MAX - 2);
 const APP_INSTALLED: RequestId = RequestId(u64::MAX - 3);
+const VCAM_PROGRESS: RequestId = RequestId(u64::MAX - 4);
 
 /// The lines a label's sizeHint gives this text at the body size, which the card's height follows on the stage.
 fn hint_lines(text: &str, weight: Weight) -> u32 {
@@ -85,8 +86,9 @@ pub struct Onboarding {
     /// This system has no virtual camera at all (macOS): the step says so and doesn't hold the checklist open.
     no_vcam: bool,
     installers: Option<Installers>,
-    /// The driver is installing, and why it last didn't.
+    /// The driver is installing, how far it is, and why it last didn't.
     vcam_busy: bool,
+    vcam_progress: String,
     vcam_failed: String,
     /// The phone app is installing over USB, and what the last try came to: (text, kind), until something else changes.
     app_busy: bool,
@@ -98,7 +100,7 @@ impl Onboarding {
         Onboarding {
             phones: 0, vcam_ready: false, vcam_checked: false, vcam: VcamState::default(), streaming: false, streamed: false, picked: false,
             source: String::new(),
-            asked: false, check, bus, linux: cfg!(target_os = "linux"), no_vcam: false, installers: None, vcam_busy: false, vcam_failed: String::new(),
+            asked: false, check, bus, linux: cfg!(target_os = "linux"), no_vcam: false, installers: None, vcam_busy: false, vcam_progress: String::new(), vcam_failed: String::new(),
             app_busy: false, app_note: None,
         }
     }
@@ -117,10 +119,12 @@ impl Onboarding {
     fn install_camera(&mut self, host: &mut dyn Host) {
         let (Some(installers), Some(bus)) = (self.installers.clone(), self.bus.clone()) else { return };
         self.vcam_busy = true;
+        self.vcam_progress = tr("Installing…");
         self.vcam_failed.clear();
         self.render(host);
         std::thread::spawn(move || {
-            let (ready, detail) = reporting(installers.camera.as_ref()).unwrap_or_else(|stopped| (false, stopped));
+            let progress = |message: &str| bus.emit(Event::RequestDone { request: VCAM_PROGRESS, ok: true, message: message.into(), data: Value::Null });
+            let (ready, detail) = reporting(&|| (installers.camera)(&progress)).unwrap_or_else(|stopped| (false, stopped));
             bus.emit(Event::RequestDone { request: VCAM_INSTALLED, ok: ready, message: detail, data: Value::Null });
         });
     }
@@ -198,7 +202,7 @@ impl Onboarding {
             s["command"] = json!(self.vcam.command);
             s
         } else if self.vcam_busy {
-            let mut installing = tipped(step("Virtual camera", tr("Installing…"), "status_dim", false, tr("Install driver"), true), tr("Windows asks for admin access."));
+            let mut installing = step("Virtual camera", self.vcam_progress.clone(), "status_dim", false, tr("Install driver"), true);
             installing["busy"] = json!(true);
             installing
         } else if !self.vcam_failed.is_empty() {
@@ -317,6 +321,9 @@ impl Plugin for Onboarding {
             Event::RequestDone { request, ok, data, .. } if *request == VCAM_CHECKED => {
                 (self.vcam_checked, self.vcam_ready) = (true, *ok);
                 self.vcam = VcamState::from_json(data);
+            }
+            Event::RequestDone { request, message, .. } if *request == VCAM_PROGRESS => {
+                (self.app_note, self.vcam_progress) = (note, message.clone());
             }
             Event::RequestDone { request, ok, message, .. } if *request == VCAM_INSTALLED => {
                 (self.vcam_checked, self.vcam_ready, self.vcam_busy) = (true, *ok, false);
@@ -723,7 +730,10 @@ mod tests {
 
     fn installers(usb: bool, camera: (bool, &'static str), app: Result<(), &'static str>) -> Option<Installers> {
         Some(Installers {
-            camera: Arc::new(move || (camera.0, camera.1.to_string())),
+            camera: Arc::new(move |progress| {
+                progress("Waiting");
+                (camera.0, camera.1.to_string())
+            }),
             usb_ready: Arc::new(move || usb),
             phone_app: Arc::new(move || app.map_err(String::from)),
         })
@@ -798,11 +808,15 @@ mod tests {
         let busy = step_of(&o, 0);
         assert_eq!((busy["text"].as_str(), busy["busy"].as_bool()), (Some("Installing…"), Some(true)));
         answer(&mut o, &mut host, &bus);
+        let waiting = step_of(&o, 0);
+        assert_eq!((waiting["text"].as_str(), waiting["busy"].as_bool()), (Some("Waiting"), Some(true)), "how far it is shows meanwhile");
+        answer(&mut o, &mut host, &bus);
         let failed = step_of(&o, 0);
         assert_eq!((failed["text"].as_str(), failed["kind"].as_str(), failed["button"].as_str()), (Some("Didn't install: Refused"), Some("status_err"), Some("Try again")));
 
         let (mut o, mut host, bus) = installing((true, ""), Ok(()));
         click(&mut o, &mut host, 0);
+        answer(&mut o, &mut host, &bus);
         answer(&mut o, &mut host, &bus);
         assert_eq!(step_of(&o, 0)["done"], true);
     }
@@ -810,7 +824,7 @@ mod tests {
     #[test]
     fn an_install_that_stops_still_reports_back() {
         let (mut o, mut host, bus) = installing((true, ""), Ok(()));
-        o.installers = Some(Installers { camera: Arc::new(|| panic!("boom")), usb_ready: Arc::new(|| true), phone_app: Arc::new(|| panic!("no adb")) });
+        o.installers = Some(Installers { camera: Arc::new(|_| panic!("boom")), usb_ready: Arc::new(|| true), phone_app: Arc::new(|| panic!("no adb")) });
         click(&mut o, &mut host, 0);
         answer(&mut o, &mut host, &bus);
         assert_eq!((step_of(&o, 0)["text"].as_str(), step_of(&o, 0)["busy"].as_bool()), (Some("Didn't install: boom"), Some(false)));

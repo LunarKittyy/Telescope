@@ -16,7 +16,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::time::monotonic_ns;
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::web::{Serve, Web, WebServer};
 
 pub const NAME: &str = "on_air";
@@ -281,7 +281,7 @@ impl OnAirPlugin {
                 kind: "warn".into(),
                 details: String::new(),
                 tell_dismiss: false,
-            });
+            }, Until::Cleared);
         }
         let delay = RETRY_S[self.retries.min(RETRY_S.len() - 1)];
         self.retries += 1;

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::plugin::{Plugin, PluginInfo};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 use telescope_core::Host;
 use telescope_shell::window::{self, Window};
 
@@ -23,7 +23,7 @@ impl Plugin for Asker {
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
         self.0.lock().unwrap().push((key.to_string(), id.to_string()));
         if id == "replace" {
-            host.show_issue(key, issue("New", ""));
+            host.show_issue(key, issue("New", ""), Until::Connected);
         }
     }
 }
@@ -72,7 +72,7 @@ fn plugin_action(id: &str) -> IssueDoes {
 }
 
 fn show(w: &Rc<Window>, key: &str, shown: Issue) {
-    w.state.borrow_mut().banners.show(key, shown);
+    w.state.borrow_mut().banners.show(key, shown, Until::Connected);
     w.process();
     settled(w);
 }

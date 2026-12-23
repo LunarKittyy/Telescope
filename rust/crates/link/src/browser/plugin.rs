@@ -32,7 +32,7 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Media, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::web::{ServerStats, Step, Web};
 
 pub const NAME: &str = "browser_camera";
@@ -156,7 +156,7 @@ pub trait BrowserHost {
     fn focused_source_id(&self) -> Option<String>;
     fn has_device_settings(&self, source_id: &str) -> bool;
     fn forget_device_settings(&mut self, source_id: &str);
-    fn show_issue(&mut self, key: &str, issue: Issue);
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until);
     fn clear_issue(&mut self, key: &str);
     fn is_streaming_from(&self, source_id: &str) -> bool;
     fn is_starting(&self) -> bool;
@@ -200,8 +200,8 @@ impl BrowserHost for Hosted<'_> {
     fn forget_device_settings(&mut self, source_id: &str) {
         self.0.forget_device_settings(source_id)
     }
-    fn show_issue(&mut self, key: &str, issue: Issue) {
-        self.0.show_issue(key, issue)
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until) {
+        self.0.show_issue(key, issue, until)
     }
     fn clear_issue(&mut self, key: &str) {
         self.0.clear_issue(Some(key), None)
@@ -830,7 +830,7 @@ impl BrowserCameraPlugin {
         } else {
             tr("The device's browser can't send any faster.")
         };
-        h.show_issue("behind", Issue { title: tr("Can't keep up"), text, kind: "warn".into(), ..issue() });
+        h.show_issue("behind", Issue { title: tr("Can't keep up"), text, kind: "warn".into(), ..issue() }, Until::Connected);
     }
 
     pub fn on_source_selected(&mut self, h: &mut dyn BrowserHost, sid: &str) {
@@ -958,7 +958,7 @@ impl BrowserCameraPlugin {
         // An ended link that isn't saved could come back at the next start, so nothing is served until it is
         if let Some(Err(e)) = self.links.ended_unsaved().then(|| self.links.save()) {
             self.problem = tr("Couldn't start: the camera links can't be saved ({error}).").field("error", &e);
-            h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), ..issue() });
+            h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), ..issue() }, Until::Connected);
             return false;
         }
         let server = match (self.make_server)(self.hub.clone(), on_change.clone()) {
@@ -1040,7 +1040,7 @@ impl BrowserCameraPlugin {
         } else {
             tr("The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}").field("error", &unsaved.error)
         };
-        h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera links couldn't be saved"), text, ..issue() });
+        h.show_issue(ISSUE_LINKS, Issue { title: tr("Browser camera links couldn't be saved"), text, ..issue() }, Until::Cleared);
     }
 
     /// Tells the server the links that work now and ends the stream of a camera whose link just stopped.
@@ -1072,7 +1072,7 @@ impl BrowserCameraPlugin {
             h.clear_issue(ISSUE_LINKS); // this banner says the same
             let again = IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: None, before: None } };
             h.show_issue("start", Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), actions: vec![again],
-                                          ..issue() });
+                                          ..issue() }, Until::Connected);
             return;
         }
         self.shared.set_waiting(Some(id));
@@ -1084,7 +1084,7 @@ impl BrowserCameraPlugin {
                 title: tr("Waiting for a browser"),
                 text: tr("Open the camera's link on the device or scan the code on the Browser camera card."),
                 actions: vec![cancel], kind: "warn".into(), tell_dismiss: true, ..issue()
-            });
+            }, Until::Connected);
         }
         self.join_waiting(h); // one may have connected while this was on its way
     }

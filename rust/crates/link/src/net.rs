@@ -52,6 +52,17 @@ pub fn looks_like_vpn_interface(name: &str) -> bool {
     VPN_PREFIXES.iter().any(|p| lowered.starts_with(p)) || VPN_SUBSTRINGS.iter().any(|s| lowered.contains(s))
 }
 
+/// Hyper-V's own adapters (WSL's too). One bridged to the real network looks the same and is how the computer is reached, so they stay in the list.
+fn is_hyper_v_interface(name: &str) -> bool {
+    name.trim().to_lowercase().starts_with("vethernet")
+}
+
+/// The Hyper-V networks Windows makes by itself, which nothing outside this computer can reach.
+fn is_inside_only_interface(name: &str) -> bool {
+    let lowered = name.to_lowercase();
+    is_hyper_v_interface(name) && (lowered.contains("(wsl") || lowered.contains("(default switch"))
+}
+
 /// The candidates from (adapter name, address) pairs in the order the system lists them, best first.
 pub fn pick_addresses(adapters: &[(String, IpAddr)]) -> Vec<PairingAddress> {
     let mut out: Vec<PairingAddress> = Vec::new();
@@ -69,7 +80,7 @@ pub fn pick_addresses(adapters: &[(String, IpAddr)]) -> Vec<PairingAddress> {
     }
     // Stable: within a kind the system's order is as good a guess at the primary adapter as any
     let order = |k: &str| match k { "lan" => 0, "tailscale" => 1, _ => 2 };
-    out.sort_by_key(|c| (order(c.kind), looks_like_vpn_interface(&c.interface)));
+    out.sort_by_key(|c| (is_inside_only_interface(&c.interface), order(c.kind), looks_like_vpn_interface(&c.interface), is_hyper_v_interface(&c.interface)));
     out.truncate(MAX_PAIRING_CANDIDATES);
     out
 }
@@ -197,6 +208,15 @@ mod tests {
                          ("01.2.3.4", false), ("1.2.3", false), ("a.b.c.d", false), ("+1.2.3.4", false)] {
             assert_eq!(valid_ipv4(ip), ok, "{ip}");
         }
+    }
+
+    #[test]
+    fn hyper_v_adapters_come_after_the_real_ones_and_are_never_hidden() {
+        let order = |list: &[(&str, &str)]| adapters(list).into_iter().map(|a| a.interface).collect::<Vec<_>>();
+        assert_eq!(order(&[("vEthernet (WSL (Hyper-V firewall))", "172.28.0.1"), ("vEthernet (Default Switch)", "172.20.0.1"), ("vEthernet (External)", "192.168.1.9"),
+                           ("Tailscale", "100.90.12.34"), ("Wi-Fi", "192.168.1.5")]),
+                   ["Wi-Fi", "vEthernet (External)", "Tailscale", "vEthernet (WSL (Hyper-V firewall", "vEthernet (Default Switch)"]);
+        assert_eq!(order(&[("vEthernet (Default Switch)", "172.20.0.1")]), ["vEthernet (Default Switch)"], "all there is");
     }
 
     #[test]

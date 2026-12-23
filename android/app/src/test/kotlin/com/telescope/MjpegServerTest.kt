@@ -1192,4 +1192,43 @@ class MjpegServerTest {
             server.stop()
         }
     }
+
+    private fun stoppedAsAViewerJoins(path: String) {
+        lateinit var server: MjpegServer
+        val stopped = java.util.concurrent.atomic.AtomicBoolean()
+        // The token check comes right after the request's own check that the server runs, so the stop lands between it and the viewer's place in the list
+        server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = {
+            if (stopped.compareAndSet(false, true)) server.stop()
+            listOf("t")
+        })
+        server.start()
+        Socket("127.0.0.1", actualPort(server)).use { socket ->
+            socket.soTimeout = 3_000
+            socket.getOutputStream().write("GET $path HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+            val ended = try { socket.getInputStream().readBytes(); true } catch (_: java.net.SocketTimeoutException) { false } catch (_: java.net.SocketException) { true }
+            assertTrue(ended, "a stopped stream still holds the viewer of $path")
+        }
+    }
+
+    @Test
+    fun `a video viewer joining as the stream stops is let go`() = stoppedAsAViewerJoins("/v1/video")
+
+    @Test
+    fun `an H264 viewer joining as the stream stops is let go`() = stoppedAsAViewerJoins("/v1/video.h264")
+
+    @Test
+    fun `a viewer that comes before the camera is there waits and is answered once it is`() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val server = MjpegServer(0, { asked.countDown(); "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
+        server.open()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 3_000
+                socket.getOutputStream().write("GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                assertFalse(asked.await(200, java.util.concurrent.TimeUnit.MILLISECONDS), "answered before there was a camera")
+                server.start()
+                assertTrue(asked.await(3, java.util.concurrent.TimeUnit.SECONDS), "never answered")
+            }
+        } finally { server.stop() }
+    }
 }
