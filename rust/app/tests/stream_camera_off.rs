@@ -16,7 +16,7 @@ use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::source::RouteSpec;
 use telescope_outputs::wait_screen_plugin::WaitScreenPlugin;
 use telescope_shell::plugins::preview::Preview;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 
 fn with_mic(name: &str, enabled: bool) -> Rig {
     Rig::with(name, move |_, heard| {
@@ -308,8 +308,8 @@ fn a_camera_that_wont_come_back_on_stays_off_and_says_why() {
     r.w.set_camera_on(true, false);
     r.pump();
     let session_id = r.session_id("pixel");
-    r.w.phone_report(Report::CameraCheck { source_id: "pixel".into(), session_id,
-                                           state: Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."})) });
+    r.answers("pixel", Run::Stream(session_id), Answer::CameraCheck(
+        Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."}))));
     r.pump();
     assert!(!r.host_says_camera_on());
     assert!(r.source("pixel").session().unwrap().worker.is_none() && r.worker(1).stops());
@@ -391,8 +391,8 @@ fn the_banners_try_again_turns_the_camera_back_on() {
     r.w.set_camera_on(true, false);
     r.pump();
     let session_id = r.session_id("pixel");
-    r.w.phone_report(Report::CameraCheck { source_id: "pixel".into(), session_id,
-                                           state: Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."})) });
+    r.answers("pixel", Run::Stream(session_id), Answer::CameraCheck(
+        Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."}))));
     r.pump();
     assert!(!r.host_says_camera_on());
     r.w.ui.invoke("banner-action", &[SValue::String("camera".into()), SValue::Number(0.0)]).unwrap();
@@ -412,8 +412,8 @@ fn a_mic_stream_that_moves_route_says_so_and_the_mic_goes_with_it() {
     r.link.answers_recovery("pixel", Resolution { route: Some(wifi.clone()), streaming: true, ..Resolution::new(PhoneStatus::Ready) });
     let session_id = r.session_id("pixel");
     r.forget_heard();
-    r.w.phone_report(Report::Alive { source_id: "pixel".into(), session_id, ok: false });
-    r.w.phone_report(Report::Alive { source_id: "pixel".into(), session_id, ok: false });
+    r.answers("pixel", Run::Stream(session_id), Answer::Alive(false));
+    r.answers("pixel", Run::Stream(session_id), Answer::Alive(false));
     r.until("the mic moved", |r| r.did_hear("microphone start pixel"));
     assert_eq!(r.link.logged(&format!("adopt pixel {wifi:?}")), 1);
     assert_eq!(r.source("pixel").session().unwrap().url, "https://192.168.1.20:8080/v1/video.h264");
@@ -507,7 +507,7 @@ fn with_the_camera_off_a_phone_that_stops_answering_is_looked_for() {
     r.w.set_camera_on(false, false);
     r.pump();
     let session_id = r.session_id("pixel");
-    let alive = |ok| r.w.phone_report(Report::Alive { source_id: "pixel".into(), session_id, ok });
+    let alive = |ok| r.answers("pixel", Run::Stream(session_id), Answer::Alive(ok));
     alive(false);
     assert!(!r.source("pixel").recovering(), "one miss can be a blip");
     alive(false);

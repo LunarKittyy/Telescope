@@ -3,7 +3,7 @@
 
 use telescope_core::i18n::Fields;
 use crate::session::{Source, SourceRef, Worker};
-use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, truthy, wake_progress, PhoneKind, PlanNow, PluginKind, Report, SourceHost, StreamPlan};
+use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, truthy, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
 use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, MAX_SLOTS};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
@@ -1402,107 +1402,68 @@ impl Window {
 
     // ── What phones' threads report ──
 
-    pub fn phone_report(self: &Rc<Self>, report: Report) {
-        match report {
-            Report::WakeProgress { source_id, wake_id, text } => {
-                let source = self.source(Some(&source_id).filter(|s| !s.is_empty()).map(|s| s.as_str()));
-                wake_progress(self, &source, wake_id, &text);
-            }
-            Report::WakeDone { source_id, wake_id, result } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                let Some(phone) = source.kind.as_phone() else { return };
-                let waking = self.streams.flow.borrow().sessions.is_waking(source.id.as_deref());
-                if wake_id != phone.wake_id() || !waking {
+    /// The one way in for what phones' threads found out: an answer whose wake or stream is over goes no further.
+    pub fn phone_report(self: &Rc<Self>, Report { source_id, run, answer }: Report) {
+        let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
+        let phone = source.kind.as_phone();
+        let session_id = match run {
+            Run::Wake(id) if phone.is_some_and(|p| p.wake_id() == id) && self.streams.flow.borrow().sessions.is_waking(source.id.as_deref()) => id,
+            Run::Stream(id) if source.session().is_some_and(|s| s.id == id) => id,
+            Run::Wake(_) | Run::Stream(_) => {
+                log::debug!("{}: an answer came after its run ended", crate::session::stream_label(&source));
+                if let (Answer::WakeDone(Ok(session)), Some(phone)) = (answer, phone) {
                     // Stopped while it woke: the stop may have reached the phone first, leaving its camera on
-                    if let Ok(session) = result {
-                        let its_own_wake = crate::session::same(&self.streams.flow.borrow().sessions.wake_source, &source);
-                        if !its_own_wake && !source.has_session() {
-                            phone.stop_late(session);
-                        } else {
-                            std::thread::spawn(move || session.release());
-                        }
+                    let waking_again = crate::session::same(&self.streams.flow.borrow().sessions.wake_source, &source);
+                    if !waking_again && !source.has_session() {
+                        phone.stop_late(session);
                     }
-                    return;
                 }
-                match result {
-                    Ok(session) => {
-                        phone.woke(session);
-                        self.with_flow(|flow, host| flow.wake_done(host, &source, true, ""));
-                    }
-                    Err(Some(reason)) => self.with_flow(|flow, host| flow.wake_done(host, &source, false, &reason)),
-                    Err(None) => self.with_flow(|flow, host| flow.wake_refused(host, &source)),
-                }
+                return;
             }
-            Report::State { source_id, session_id, state } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                self.apply_state(&source, session_id, state);
+        };
+        match answer {
+            Answer::WakeProgress(text) => self.with_flow(|_, host| host.source_status(&source, &text, "dim")),
+            Answer::WakeDone(Ok(session)) => {
+                let Some(phone) = phone else { return };
+                phone.woke(session);
+                self.with_flow(|flow, host| flow.wake_done(host, &source, true, ""));
             }
-            Report::Polled { source_id, session_id, state } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                self.state_polled(&source, session_id, state);
-            }
-            Report::LensSwitched { source_id, session_id, number } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                if source.session().is_some_and(|s| s.id == session_id) && crate::session::same(&self.streams.flow.borrow().sessions.focus, &source) {
+            Answer::WakeDone(Err(Some(reason))) => self.with_flow(|flow, host| flow.wake_done(host, &source, false, &reason)),
+            Answer::WakeDone(Err(None)) => self.with_flow(|flow, host| flow.wake_refused(host, &source)),
+            Answer::State(state) => self.apply_state(&source, session_id, state),
+            Answer::Polled(state) => self.state_polled(&source, session_id, state),
+            Answer::LensSwitched(number) => {
+                if crate::session::same(&self.streams.flow.borrow().sessions.focus, &source) {
                     self.state.borrow_mut().vc.lens_switched(number, crate::shell::now_s());
                 }
             }
-            Report::ControlRefused { source_id, session_id, action, error } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                if source.session().is_some_and(|s| s.id == session_id) {
-                    let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, &source);
-                    self.state.borrow().bus.emit(Event::PhoneControlRefused { source_id, session: session_id, shown, action, error });
-                    self.process();
-                }
+            Answer::ControlRefused { action, error } => {
+                let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, &source);
+                self.state.borrow().bus.emit(Event::PhoneControlRefused { source_id, session: session_id, shown, action, error });
+                self.process();
             }
-            Report::RecoveryProbed { source_id, session_id, generation, resolution } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                recovery_probed(self, &source, session_id, generation, &resolution);
-            }
-            Report::VersionChecked { source_id, session_id, phone, version } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                crate::sources::version_checked(&source, session_id, &phone, &version);
-            }
-            Report::MoveFailed { source_id } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                if let Some(phone) = source.kind.as_phone() {
+            Answer::RecoveryProbed { generation, resolution } => recovery_probed(self, &source, generation, &resolution),
+            Answer::VersionChecked { phone, version } => crate::sources::version_checked(&source, &phone, &version),
+            Answer::MoveFailed => {
+                if let Some(phone) = phone {
                     phone.move_failed();
                 }
             }
-            Report::Alive { source_id, session_id, ok } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                on_alive(self, &source, session_id, ok);
-            }
-            Report::CameraCheck { source_id, session_id, state } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                on_camera_check(self, &source, session_id, state.as_ref());
-            }
-            Report::HandedOver { source_id, session_id, url, opened } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                let Some(phone) = source.kind.as_phone() else {
-                    if let Some(s) = opened.lock().unwrap().take() {
-                        std::thread::spawn(move || s.release());
-                    }
-                    return;
-                };
-                if phone.handed_over(source.session().map(|s| s.id), session_id, &url, &opened) {
+            Answer::Alive(ok) => on_alive(self, &source, ok),
+            Answer::CameraCheck(state) => on_camera_check(self, &source, state.as_ref()),
+            Answer::HandedOver { url, opened } => {
+                if phone.is_some_and(|p| p.handed_over(&url, &opened)) {
                     self.moved_over(&source, None, &url);
                 }
             }
-            Report::Moved { source_id, session_id, generation, route, session } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                let Some(phone) = source.kind.as_phone() else { return };
-                let Some(current) = source.session().filter(|s| s.id == session_id) else {
-                    phone.move_failed();
-                    session.release();
-                    return;
-                };
+            Answer::Moved { generation, route, session } => {
+                let (Some(phone), Some(current)) = (phone, source.session()) else { return };
                 if !source.recovering() || generation != phone.recovery_generation() {
                     phone.move_too_late(session); // the stream came back meanwhile, and the route this opened may be gone
                     return;
                 }
                 let url = session.video_url();
-                let opener: crate::worker::Opener = { let s = session.clone(); Arc::new(move |stop| s.open_video_stoppable(stop).map(|o| crate::worker::Opened::of_session(&*s, o))) };
+                let opener: crate::worker::Opener = { let s = Arc::clone(&session); Arc::new(move |stop| s.open_video_stoppable(stop).map(|o| crate::worker::Opened::of_session(&*s, o))) };
                 let tries = current.worker.as_ref().map_or(0, |w| w.failed_tries());
                 phone.moved(route, session, tries);
                 let worker = current.worker.as_ref().and_then(|w| self.shell_worker(w));
@@ -1516,18 +1477,16 @@ impl Window {
                     self.with_flow(|flow, host| flow.mic_reconnected(host, &source)); // the mic follows the new route, and nothing else waits for it
                 }
             }
-            Report::Heat { source_id, session_id, state } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
+            Answer::Heat(state) => {
                 if let Some(state) = state {
                     show_heat(self, &source, session_id, &state);
                 }
             }
-            Report::CameraRate { source_id, session_id, arrival, rates } => {
-                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                let Some(phone) = source.kind.as_phone() else { return };
-                let current = source.session().is_some_and(|s| s.id == session_id) && self.is_shown(&source);
-                phone.rates_came(current.then_some(rates));
-                if current && source.state.borrow().arrival_slow {
+            Answer::CameraRate { arrival, rates } => {
+                let Some(phone) = phone else { return };
+                let shown = self.is_shown(&source);
+                phone.rates_came(shown.then_some(rates));
+                if shown && source.state.borrow().arrival_slow {
                     self.show_slow(&source, true, limited_by_camera(rates, arrival));
                 }
             }
@@ -1898,12 +1857,6 @@ impl SourceHost for Rc<Window> {
     }
     fn is_streaming(&self) -> bool {
         Window::is_streaming(self)
-    }
-    fn is_waking(&self) -> bool {
-        self.streams.flow.borrow().sessions.waking
-    }
-    fn wake_progress(&self, source: &SourceRef, msg: &str) {
-        self.with_flow(|_, host| host.source_status(source, msg, "dim"));
     }
     fn stop_source(&self, source: &SourceRef) {
         let s = source.clone();
@@ -2365,14 +2318,13 @@ mod live_tests {
             flow.sessions.add(&source, session(1));
             flow.sessions.focus = Some(source.clone());
         }
-        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: state(1, 1, 100) });
+        let answer = |id, answer| Report { source_id: "phone".into(), run: Run::Stream(id), answer };
+        w.phone_report(answer(1, Answer::State(state(1, 1, 100))));
         let newest = state(4, 4, 800);
-        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: newest.clone() });
-        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: state(2, 2, 200) });
-        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: state(3, 3, 400) });
-        let heat = |ticket| Report::Heat {
-            source_id: "phone".into(), session_id: 1, state: Some(json!({STATE_READ_TICKET: ticket, "heat_paused": true})),
-        };
+        w.phone_report(answer(1, Answer::Polled(newest.clone())));
+        w.phone_report(answer(1, Answer::State(state(2, 2, 200))));
+        w.phone_report(answer(1, Answer::Polled(state(3, 3, 400))));
+        let heat = |ticket| answer(1, Answer::Heat(Some(json!({STATE_READ_TICKET: ticket, "heat_paused": true}))));
         w.phone_report(heat(3));
         assert!(w.state.borrow().banners.issue("heat:phone").is_none());
         w.phone_report(heat(6));
@@ -2382,14 +2334,14 @@ mod live_tests {
         let mut cooler = state(5, 5, 800);
         cooler["heat_width"] = json!(1280);
         cooler["heat_height"] = json!(720);
-        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: cooler });
+        w.phone_report(answer(1, Answer::State(cooler)));
         assert_eq!(client.0.get(), 5);
         assert_eq!(w.state.borrow().banners.issue("heat:phone").unwrap().text, hot);
 
         w.streams.flow.borrow_mut().sessions.add(&source, session(2));
         let restarted = state(1, 1, 200);
-        w.phone_report(Report::State { source_id: "phone".into(), session_id: 2, state: restarted.clone() });
-        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: state(5, 5, 1600) });
+        w.phone_report(answer(2, Answer::State(restarted.clone())));
+        w.phone_report(answer(1, Answer::Polled(state(5, 5, 1600))));
         assert_eq!(w.state.borrow().streams.phone_state, Some(restarted));
         assert_eq!(client.0.get(), 1);
         crate::window::forget();
