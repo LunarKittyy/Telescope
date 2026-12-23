@@ -544,6 +544,9 @@ impl HostShell for FakeHost {
     fn open_settings(&mut self, tab: &str) {
         self.note(format!("open_settings {tab}"));
     }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.note(format!("switch_on_plugin {name}"));
+    }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.actions.clone()
     }
