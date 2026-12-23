@@ -808,11 +808,16 @@ class CameraStreamService : Service() {
         createNotificationChannel()
     }
 
+    // The newest start this service has seen. A stop names it, so Android keeps the service for a start made since: without
+    // it that start would be lost, and Android ends the app when a foreground start never gets its notification
+    private var lastStartId = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val incomingLease = intent?.getLongExtra(EXTRA_OWNERSHIP_LEASE, 0L) ?: 0L
         if (intent?.action == ACTION_STOP) {
             // The notification's Stop streaming button
-            if (controller != null) stopStreaming("notificationStop") else { releaseOwnership(); stopSelf() }
+            if (controller != null) stopStreaming("notificationStop") else { releaseOwnership(); stopSelf(lastStartId) }
             return START_NOT_STICKY
         }
         if (controller != null) {
@@ -827,7 +832,7 @@ class CameraStreamService : Service() {
             if (incomingLease != 0L) CameraOwnership.release(incomingLease)
             stateMachine.record("startAborted")
             if (intent?.getBooleanExtra(EXTRA_COVERED, false) != true) promoteAndDrop()
-            stopSelf()
+            stopSelf(lastStartId)
             return START_NOT_STICKY
         }
         // Adopt the lease reserved by StreamLauncher, or acquire one if started directly; refuse if a probe now holds the camera.
@@ -847,7 +852,7 @@ class CameraStreamService : Service() {
         if (!adopted) {
             stateMachine.record("ownershipRefused")
             if (intent?.getBooleanExtra(EXTRA_COVERED, false) != true) promoteAndDrop()
-            stopSelf()
+            stopSelf(lastStartId)
             return START_NOT_STICKY
         }
         started = true
@@ -889,7 +894,7 @@ class CameraStreamService : Service() {
             // Android 14+ refuses the camera to a service started while the app is in the background.
             setState(StreamState.Failed, "startForeground", e)
             releaseOwnership()
-            stopSelf()
+            stopSelf(lastStartId)
             return START_NOT_STICKY
         }
         // Keep session reachable after MainActivity loses focus (idempotent refcount)
@@ -913,7 +918,7 @@ class CameraStreamService : Service() {
             SessionEndpoint.release(SessionEndpoint.OWNER_SERVICE)
             if (covered) WaitingService.showStreaming(this, false)
             releaseOwnership()
-            stopSelf()
+            stopSelf(lastStartId)
             return START_NOT_STICKY
         }
         acquireWakeLock()
@@ -1475,7 +1480,7 @@ class CameraStreamService : Service() {
         SessionEndpoint.release(SessionEndpoint.OWNER_SERVICE)
         if (inForeground) { stopForeground(STOP_FOREGROUND_REMOVE); inForeground = false }
         if (covered) WaitingService.showStreaming(this, false)
-        stopSelf()
+        stopSelf(lastStartId)
     }
 
     // WaitingService is going away. A stream running under it needs its own foreground service now, which Android only
