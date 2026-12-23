@@ -32,6 +32,11 @@ HRESULT MakeType(const Mode& mode, IMFMediaType** out) {
     MFSetAttributeSize(type.Get(), MF_MT_FRAME_SIZE, mode.width, mode.height);
     MFSetAttributeRatio(type.Get(), MF_MT_FRAME_RATE, mode.fps, 1);
     MFSetAttributeRatio(type.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
+    // What Telescope writes (outputs/src/bt709.rs); without these, apps guess
+    type->SetUINT32(MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709);
+    type->SetUINT32(MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235);
+    type->SetUINT32(MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709);
+    type->SetUINT32(MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709);
     type->SetUINT32(MF_MT_AVG_BITRATE, mode.width * mode.height * 12 * mode.fps);
     *out = type.Detach();
     return S_OK;
