@@ -25,7 +25,7 @@ use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::vision::{self, status_text};
 
 pub const NAME: &str = "filters";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/filters.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/filters.slint"));
 
 const SHARPEN: &str = include_str!("filter_sharpen.wgsl");
 const CLARITY: &str = include_str!("filter_clarity.wgsl");
