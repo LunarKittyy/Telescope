@@ -575,25 +575,19 @@ fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
     }
 }
 
-#[cfg(unix)]
 type LastAct = Box<dyn FnOnce() + Send>;
-#[cfg(unix)]
 static BEFORE_TERMINATE: std::sync::Mutex<Option<LastAct>> = std::sync::Mutex::new(None);
-/// How long that last act may take before the signal is let through.
-#[cfg(unix)]
-const LAST_ACT_WAIT: Duration = Duration::from_secs(5);
+/// How long that last act may take before the system goes on. Windows names an app that needs 5 s as holding up the shutdown.
+const LAST_ACT_WAIT: Duration = Duration::from_secs(if cfg!(windows) { 3 } else { 5 });
 
-/// What to tidy up when a signal ends the app, which skips everything a normal quit does.
-#[cfg(unix)]
+/// What to tidy up when the system ends the app (a signal, a Windows logout or shutdown), which skips everything a normal quit does.
 pub fn before_terminate(act: impl FnOnce() + Send + 'static) {
     *BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(act));
 }
 
-#[cfg(not(unix))]
-pub fn before_terminate(_act: impl FnOnce() + Send + 'static) {}
-
-#[cfg(unix)]
-fn last_act() {
+/// Runs it once, for at most LAST_ACT_WAIT.
+#[cfg(any(unix, windows))]
+pub(crate) fn last_act() {
     let act = BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()).take();
     let Some(act) = act else { return };
     let (done, wait) = std::sync::mpsc::channel();
@@ -603,7 +597,7 @@ fn last_act() {
 }
 
 /// A logout or shutdown (SIGTERM, SIGHUP) before confirm() is the system's doing, not a failed start: confirm, then die the way the signal would have.
-/// A handler rather than a blocked mask, which every program this one starts would inherit. Not on Windows, where a shutdown closes the window instead.
+/// A handler rather than a blocked mask, which every program this one starts would inherit. Not on Windows, where the tray's window hears of a shutdown.
 #[cfg(unix)]
 pub fn confirm_on_terminate(directory: PathBuf) {
     confirm_on_terminate_as(directory, crate::version::build());

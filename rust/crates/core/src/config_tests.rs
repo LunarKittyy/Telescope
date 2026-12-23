@@ -322,13 +322,21 @@ fn a_briefly_locked_config_is_read_again_not_reset() {
     let flaky = |path: &Path| {
         calls.set(calls.get() + 1);
         if calls.get() == 1 {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "locked"));
+            return Err(io::Error::new(io::ErrorKind::ResourceBusy, "locked"));
         }
         fs::read(path)
     };
     let loaded = f.read_with(Mode::Lenient, &flaky, &|_| {}).unwrap();
     assert_eq!(loaded["selected_device"], json!("Phone1"));
     assert_eq!(calls.get(), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_config_without_the_rights_to_read_it_is_given_up_without_a_wait() {
+    let f = file_in(&scratch_dir("config"));
+    let denied = |_: &Path| Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    assert!(f.read_with(Mode::Strict, &denied, &|_| panic!("waited")).is_err());
 }
 
 #[test]

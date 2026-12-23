@@ -21,9 +21,10 @@ env:
   RUST_MIN_STACK: 8388608
   CARGO_PROFILE_DEV_DEBUG: 0
 
+# On master a running check finishes and the newest merge goes next
 concurrency:
   group: rust-macos-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The tests are split in three by nextest, each part building the workspace itself like on Linux. "start" opens the app beside them
@@ -35,6 +36,10 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3, start]
+    # The checks after a merge go one at a time, to leave the machines to pull requests
+    concurrency:
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
+      queue: max
     defaults:
       run:
         working-directory: rust

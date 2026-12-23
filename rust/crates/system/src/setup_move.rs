@@ -451,8 +451,9 @@ pub fn not_started_text() -> String {
 }
 
 /// The switches that run the setup silently over an install for all users in directory, and have it start Telescope again once it's done.
+/// Its message boxes stay: Telescope has quit by then, which leaves the setup alone to say that an update failed.
 pub fn admin_setup_args(directory: &Path) -> String {
-    format!("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
+    format!("/VERYSILENT /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
 }
 
 /// What updating in place as admin needs from the computer, so a test can stand in for it.
