@@ -16,7 +16,7 @@
 //! picture going from its last frame for a few seconds, then from the other eye alone, so the camera never sits on one frozen picture.
 
 use crate::stereo::{self, Eye, Look, SyncStatus, Tune, DEFAULT_FRAME_NS, SHIFT_LIMIT, TILT_LIMIT, TIMING_LIMIT_MS};
-use crate::shared::{new_token, token_ok, with_props};
+use crate::shared::{main_stream, new_token, token_ok, with_props};
 use crate::stereo_headset::{self, Feed, Headset, Job};
 use crate::stereo_match::{self, Act, Lut, Outcome, Run, Stats, BRIGHTNESS_LIMIT, OWN_LOOK_NS, SIZE_MAX, SIZE_MIN};
 use serde_json::{json, Value};
@@ -772,12 +772,7 @@ impl StereoPlugin {
 
     fn follow_camera(&mut self, host: &mut dyn Host) {
         self.canvas = host.canvas_size();
-        let on_camera = host.stream_on_camera(0);
-        let target = on_camera.as_ref().map(|c| c.0.clone());
-        let size = on_camera.as_ref().and_then(|c| match (c.1, c.2) {
-            (Some(w), Some(h)) if w > 0 && h > 0 => Some((w, h)),
-            _ => None,
-        });
+        let (target, size) = main_stream(host);
         if target != self.target {
             self.target = target.clone();
             let mut hub = self.shared.hub();

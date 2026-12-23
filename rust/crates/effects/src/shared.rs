@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use telescope_core::frame::{Frame, FrameContext};
+use telescope_core::host::Host;
 use telescope_core::media::Media;
 use telescope_core::py;
 pub use telescope_core::controls::Paired;
@@ -82,6 +83,11 @@ pub(crate) fn with_props(mut props: Value, more: Value) -> Value {
         all.extend(more);
     }
     props
+}
+
+/// The stream on the main virtual camera, and its size once that's known.
+pub(crate) fn main_stream(host: &dyn Host) -> (Option<String>, Option<(u32, u32)>) {
+    host.stream_on_camera(0).map_or((None, None), |(id, w, h)| (Some(id), w.zip(h).filter(|&(w, h)| w > 0 && h > 0)))
 }
 
 /// A small copy of a picture for a control to show: at most this many columns wide.
