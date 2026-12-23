@@ -35,6 +35,7 @@ def main() -> int:
     parser.add_argument("--sdk", type=Path, default=Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or Path.home() / "Android" / "Sdk"))
     parser.add_argument("--image", default="system-images/android-36/google_apis/x86_64")
     parser.add_argument("--memory", type=int, default=2560, help="the emulator's, in MB")
+    parser.add_argument("--gpu", default="swiftshader_indirect", help="what the emulator draws with: host is this computer's graphics card")
     parser.add_argument("--camera", help="a spare v4l2loopback device to go through, instead of the stand-in")
     parser.add_argument("--vm", help="with cable: the whole ssh command that gets into a Fedora virtual machine")
     parser.add_argument("--no-phone", action="store_true", help="with try: the desktop alone, no emulator")
