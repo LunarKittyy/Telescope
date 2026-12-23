@@ -1368,6 +1368,20 @@ impl Decoder for H264 {
         Decoded { newest: None, count }
     }
 
+    fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+        // Two decoders being compared are judged by the pictures they hand over
+        if self.candidate.is_some() || self.trial.is_some() {
+            return self.decode(packet);
+        }
+        #[cfg(surfaces)]
+        self.apply_wish();
+        let (newest, count) = self.feed_running(&packet.data, false);
+        if let Some(total) = delivered_total() {
+            self.rate.record(slow::now(), total);
+        }
+        Decoded { newest, count }
+    }
+
     fn hardware(&self) -> bool {
         self.codec.hw.is_some()
     }

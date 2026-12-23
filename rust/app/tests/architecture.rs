@@ -131,6 +131,39 @@ fn plugin_files(all: &[(String, PathBuf, String)]) -> Vec<&(String, PathBuf, Str
     all.iter().filter(|(krate, path, text)| krate != "core" && code(text).contains("impl Plugin for ") && !path.ends_with("shell/src/scenes.rs") && !path.ends_with("shell/src/shell.rs")).collect()
 }
 
+/// Files with a plain socket of their own from before `telescope_core::socket`, each with its own time limits. The list only gets shorter.
+const PLAIN_SOCKETS: &[&str] = &[
+    "core/src/forwards.rs", "effects/src/stereo_headset.rs", "link/src/adb.rs", "link/src/aoa/mux.rs", "link/src/browser/mdns.rs",
+    "link/src/browser/names.rs", "link/src/browser/server.rs", "link/src/browser/ws.rs", "link/src/https.rs", "link/src/pairing.rs",
+    "link/src/phones.rs", "link/src/web.rs", "media/src/rtmp.rs", "streams/src/scrcpy/feed.rs", "system/src/single_instance.rs",
+];
+
+/// Whether a file opens or times a plain socket, and whether it runs a command with no time limit.
+fn endless_waits(text: &str) -> (bool, bool) {
+    (text.contains("TcpStream::connect") || text.contains(".set_read_timeout("), text.contains(".output()"))
+}
+
+#[test]
+fn new_code_cant_wait_forever() {
+    let crates = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates");
+    let mut plain = Vec::new();
+    for (_, file, text) in sources() {
+        let name = file.strip_prefix(&crates).unwrap().to_string_lossy().replace('\\', "/");
+        if name.contains("/fake") {
+            continue; // stand-ins for tests
+        }
+        let (socket, command) = endless_waits(code(&text));
+        assert!(!command, "{name}: .output() waits as long as the program runs. Use telescope_core::adb::run, which has a limit");
+        if socket {
+            plain.push(name);
+        }
+    }
+    let new: Vec<_> = plain.iter().filter(|name| !PLAIN_SOCKETS.contains(&name.as_str())).collect();
+    assert!(new.is_empty(), "{new:?}: use telescope_core::socket::DeadlineSocket, which gives up at a deadline and hears Stop");
+    let gone: Vec<_> = PLAIN_SOCKETS.iter().filter(|name| !plain.iter().any(|p| p == *name)).collect();
+    assert!(gone.is_empty(), "{gone:?} have no plain socket any more, take them off PLAIN_SOCKETS");
+}
+
 /// Where a file sits in its crate, as the path other files reach it by: `crate`, then its folders, then its name.
 fn module_of(file: &std::path::Path) -> Vec<String> {
     let text = file.to_string_lossy().replace('\\', "/");

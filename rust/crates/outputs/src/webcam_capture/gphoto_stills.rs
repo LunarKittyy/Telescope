@@ -679,6 +679,8 @@ pub struct Shared {
     capturing: AtomicBool,
     /// A photo is being taken, from the countdown to the saved files.
     in_flight: AtomicBool,
+    /// The camera's thread has ended, so nothing would take a photo asked for now. Set and read under `pending`'s lock.
+    closed: AtomicBool,
 }
 
 impl Shared {
@@ -702,7 +704,9 @@ impl Shared {
     /// The camera's thread is ending: nothing is offered, and a job still waiting for it ends as interrupted.
     pub fn close(&self) {
         self.set_caps(None);
-        self.pending.lock().unwrap().take();
+        let mut pending = self.pending.lock().unwrap();
+        self.closed.store(true, Ordering::SeqCst);
+        pending.take();
     }
 
     /// Takes the photo asked for, if one is, and brings live view back. Whether there was one.
@@ -908,7 +912,13 @@ fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Valu
     }
     let longest = wait_for_photo(longest, exposure_of(shared, &wish));
     let (reply, waiter) = handover();
-    *shared.pending.lock().unwrap() = Some(Job { wish, reply, late, guard: Some(guard.clone()) });
+    {
+        let mut pending = shared.pending.lock().unwrap();
+        if shared.closed.load(Ordering::SeqCst) {
+            return failed(&Failure::Interrupted, &[]);
+        }
+        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()) });
+    }
     on_progress(progress("capturing", 0, true));
     let (began, mut looks) = (Instant::now(), 0u32);
     let outcome = loop {

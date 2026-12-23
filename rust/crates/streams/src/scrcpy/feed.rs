@@ -4,7 +4,7 @@ use super::adb::Server;
 use super::control::Live;
 use super::protocol::{self, Message};
 use crate::feed::{Protocol, SocketFeed};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};

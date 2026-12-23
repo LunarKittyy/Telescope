@@ -670,6 +670,33 @@ export component Hinted inherits Card {
 "#;
 
     #[test]
+    fn a_plugins_own_words_never_become_part_of_the_document() {
+        i_slint_backend_testing::init_no_event_loop();
+        let info = telescope_core::plugin::PluginInfo { name: "one".into(), title: "One".into(), ..Default::default() };
+        let mut wrong = Vec::new();
+        for title in ["{ 1 + 1 }", "{ nonsense", "}", "a \\\\ b"] {
+            let source = STAGE.replace("title: \"Stage\"", &format!("title: \"{title}\""));
+            let ui = telescope_core::ui::UiSpec { source: telescope_core::ui::SlintSource::Text(source), component: "Stage".into(), props: serde_json::json!({}) };
+            let (place, file) = crate::window::card_place(&info, &telescope_core::ui::CardSpec { ui, region: "right".into() }, "p0");
+            let mut panels = Panels::default();
+            panels.place(Region::Right, 0, false, "sound");
+            let doc = window(&[place], &panels, &[]);
+            let built = crate::compile::compile("window.slint", &doc, vec![file], "TelescopeWindow").map(|_| ());
+            if built.is_err() || !doc.contains(&format!("\"one/{title}\"")) {
+                wrong.push(format!("title {title:?}: {built:?}"));
+            }
+        }
+        for group in ["{ 1 + 1 }", "a\\{b", "\u{202e}", "\0"] {
+            let (piece, file) = piece("s0", "plugins/one/settings-a.slint", "Stage", STAGE);
+            let doc = settings(1, None, None, &[SectionPlace { piece, tab: 0, footer: None, hue: Some(group.into()) }]);
+            if let Err(e) = crate::compile::compile("settings.slint", &doc, vec![file], "TelescopeSettings") {
+                wrong.push(format!("section colour {group:?}: {e}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
     fn every_card_takes_its_plugins_group_colour() {
         let (piece, _) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
         let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() }];
@@ -927,7 +954,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
         out.push_str(&format!(
             "    page{t} := ScrollPage {{\n        x: 260px;\n        y: 53px;\n        width: root.width - 276px;\n        height: root.height - 69px - {footer_h};\n        visible: !root.searching && root.current == {t};\n        index: {t};\n"));
         for s in sections.iter().filter(|s| s.tab == t) {
-            let hue = s.hue.as_ref().map(|c| format!("hue: Theme.plugin-hue({c:?}); ")).unwrap_or_default();
+            let hue = s.hue.as_ref().map(|c| format!("hue: Theme.plugin-hue({}); ", quote(c))).unwrap_or_default();
             out.push_str(&format!("        {} := {}C {{ {hue}}}\n", s.piece.id, s.piece.id));
         }
         if Some(t) == plugins_tab {

@@ -256,6 +256,20 @@ fn a_new_phone_pairs_with_nothing_but_the_cable() {
 }
 
 #[test]
+fn a_phone_that_accepted_as_the_step_closed_is_kept() {
+    let mut r = Rig::open(CableAccess::Allowed);
+    r.pick();
+    r.until("the code", |r| r.view().code == "123 456");
+    r.link.request.answers.lock().unwrap().push(PairAnswer::Accepted { phone: saved(CERT) });
+    r.ui("add-confirm", "");
+    // The answer is on its way to the window as the step closes
+    std::thread::sleep(Duration::from_millis(100));
+    r.ui("add-closed", "");
+    r.until("the phone in the list", |r| r.shared.phones().iter().any(|p| p.id == "px"));
+    assert_eq!(r.shared.conn().usb_serials["px"], "S1");
+}
+
+#[test]
 fn a_phone_that_is_saved_connects_without_pairing_again() {
     let mut r = Rig::new(CableAccess::Allowed);
     r.plugin.phone_paired(&mut r.host, saved(CERT));

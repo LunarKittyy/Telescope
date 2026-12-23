@@ -92,7 +92,11 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        self.slot.stop.store(true, Ordering::SeqCst);
+        {
+            // Under the lock, or the thread could have looked at the flag just before and sleep through the wake-up
+            let _latest = self.slot.latest.lock().unwrap_or_else(|e| e.into_inner());
+            self.slot.stop.store(true, Ordering::SeqCst);
+        }
         self.slot.ready.notify_all();
         let Some(thread) = self.thread.take() else { return };
         let until = std::time::Instant::now() + JOIN_WAIT;

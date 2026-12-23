@@ -48,6 +48,8 @@ struct Inner {
     camera: Option<String>,
     torch: bool,
     zoom: i32,
+    /// The torch and zoom the last start asked its server for.
+    started: (bool, i32),
 }
 
 /// Where the torch and zoom are, with the socket that moves them while a camera streams.
@@ -70,10 +72,20 @@ impl Live {
         }
     }
 
-    /// The socket of the server that just started, which holds what the start asked for.
+    /// The socket of the server that just started, which holds what the start asked for: what was pressed since goes out now.
     pub fn attach(&self, socket: TcpStream) {
+        let mut inner = self.inner();
         // The card's orders come on the window's thread, so a phone that stopped listening loses them rather than hold it up
-        self.inner().socket = socket.set_nonblocking(true).is_ok().then_some(socket);
+        inner.socket = socket.set_nonblocking(true).is_ok().then_some(socket);
+        let (torch, zoom) = inner.started;
+        let mut since = zoom_messages(zoom, inner.zoom);
+        if torch != inner.torch {
+            since.extend(torch_message(inner.torch));
+        }
+        if !since.is_empty() {
+            // A phone that doesn't take them has its socket dropped, as with a press
+            let _ = Self::write(&mut inner, &since);
+        }
     }
 
     pub fn detach(&self) {
@@ -88,7 +100,11 @@ impl Live {
 
     /// What a start asks the server for. A camera that starts again keeps both.
     pub fn start_options(&self) -> Vec<String> {
-        let (torch, zoom) = self.state();
+        let (torch, zoom) = {
+            let mut inner = self.inner();
+            inner.started = (inner.torch, inner.zoom);
+            inner.started
+        };
         let mut options = Vec::new();
         if torch {
             options.push("camera_torch=true".into());

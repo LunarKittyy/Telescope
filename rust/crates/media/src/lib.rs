@@ -8,6 +8,7 @@ mod netfeed;
 #[cfg(ffmpeg)]
 mod rtmp;
 mod decode_card;
+mod cut;
 pub mod frames;
 pub mod gpu;
 #[cfg(ffmpeg)]
