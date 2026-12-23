@@ -213,6 +213,7 @@ A lens of a multi-lens camera has no full resolution mode or maker modes (those 
 
 | Param | Effect |
 |---|---|
+| `id` | 16 hex digits the computer picked, which the photo goes by from then on. Sending the same one twice takes one photo, which lets a computer that never got the answer try again. Left out, the phone picks one |
 | `format` | `jpeg`, `heic`, `ultrahdr`, or `none` for RAW only |
 | `raw` | `1` for a DNG as well (from the same exposure as the JPEG) |
 | `quality` | 1-100 for JPEG, HEIC and Ultra HDR, 95 when left out |
@@ -231,7 +232,7 @@ A lens of a multi-lens camera has no full resolution mode or maker modes (those 
 
 Everything else comes from the stream, meaning the lens, zoom and crop, manual exposure, white balance, focus, exposure compensation, OIS and the torch.
 
-The answer is `{"ok": true, "id": "<id>"}`, or `{"ok": false, "error": "...", "code": "..."}` with one of these codes: `unsupported` (the lens can't do what was asked, or can't take photos at all), `bad_option`, `not_ready` (the phone hasn't read the lens yet, or bracketing has no light reading to start from), `busy` (another photo is still being taken, as only one goes at a time) and `camera_off`.
+The answer is `{"ok": true, "id": "<id>"}`, or `{"ok": false, "error": "...", "code": "..."}` with one of these codes: `unsupported` (the lens can't do what was asked, or can't take photos at all), `bad_option`, `not_ready` (the phone hasn't read the lens yet, or bracketing has no light reading to start from), `busy` (another photo is still being taken, as only one goes at a time), `full` (no room for the files on the phone, nothing is taken) and `camera_off`. The desktop lines up presses itself and sends the next photo once the one before it is `done`, while its files are still coming over.
 
 A plain photo goes into the stream's own camera session next to the video and the video doesn't stop for it. Only the first photo makes a hitch of a fraction of a second, while the session is set up again with the photo's output. The next ones reuse it. When the phone won't take that output next to the stream's (and always for the maker's modes) the photo gets a separate session and the video pauses for a second or two, plus the exposure. The phone checks with `isSessionConfigurationSupported` where it can (Android 10) and remembers what didn't fit until the stream ends. While a photo is being taken the phone doesn't drop a viewer for sending it no frames.
 
@@ -240,7 +241,7 @@ A plain photo goes into the stream's own camera session next to the video and th
 `GET /v1/still?id=<id>` reports how it's going:
 
 ```json
-{"id": "61155b2c22c2ab28", "state": "capturing", "shots": 3, "taken": 1, "paused": false,
+{"id": "61155b2c22c2ab28", "rev": 4, "state": "capturing", "shots": 3, "taken": 1, "paused": false,
  "files": [{"name": "IMG_20261026_142501_01.dng", "size": 48711980, "type": "image/x-adobe-dng"}]}
 ```
 
@@ -250,11 +251,17 @@ A file of a photo taken with `desktop_transforms` can have `lens_ratio`, the opt
 
 `state` goes from `waiting` (the timer, with `countdown_ms` left) to `capturing` and ends at `done` or `failed` (with `error` and `code`, the latter one of the codes above, or `interrupted` when the lens changed, the camera reopened (a new size or codec) or turned off, or the stream stopped, `timeout` and `failed`). A setting that only rebuilds the stream's camera setup (the frame rate, low light, the phone's preview) doesn't end a photo. The photo continues and the phone requests whatever the rebuild dropped once more. Changes the phone makes without being asked, like Dynamic's frame rate step or the heat, wait until the photo is done. Every photo ends. It gets 10 s plus 5 s a picture plus its exposures after the timer and a photo that shot and then hears nothing from the camera for 6 s (plus its longest exposure) has stalled. A stalled photo with any of the best quality modes (`nr_hq`, `edge_hq`, `hot_pixel_hq`) goes again once without them. Photos of that format on that stream leave them out from then on; otherwise it ends with `timeout`. Should the camera thread itself get stuck in the phone's camera service, the phone still reports `timeout` a few seconds after that limit (twice it, with the best quality modes). The best quality modes leave the photo's frame out of the video. `paused` is true while the video is paused for it, which also covers any manual exposure next to the stream, since those frames are left out of the video and the phone then delays the preview until its exposure has settled again (1.5 s at most). `files` lists every file written so far in the order they were taken. A desktop can start fetching them before the last one is done.
 
-`GET /v1/still/file?id=<id>&n=<index>` sends file `n` (from 0) with its `Content-Length` and `Content-Type`, streamed in pieces since a RAW file is often 50 MB or more. It takes one of the stream slots while it sends, and a download that stops moving for 30 seconds is cut off. Both `GET` requests answer `404` for an `id` or file the phone doesn't have (any more).
+`rev` goes up with every change. With `&rev=<the last one>` the answer comes when there's a newer one or after 2 seconds. That's how the desktop learns of a picture the moment it's written.
 
-`POST /v1/still` with `{"action": "forget", "id": "<id>"}` deletes the files once the desktop has them. It always answers ok, also for an `id` that's already gone. For a photo still being taken it cancels the photo. The captures still queued are dropped and the files already written or still arriving are deleted. Otherwise they are cached on the phone for ten minutes (at most the last four requests and 1 GB) and deletes all of them when the stream stops.
+`GET /v1/still/file?id=<id>&n=<index>` sends file `n` (from 0) with its `Content-Length` and `Content-Type`, streamed in pieces since a RAW file is often 50 MB or more. Up to eight files go out at once, on slots of their own which leave the video's alone. One that finds them all taken gets a `503` after a moment. The desktop fetches at most four at a time from a phone. A download that stops moving for 30 seconds is cut off. With `&wait=1` a file that isn't written yet gets up to 5 seconds to be. The desktop requests the next file that way ahead of time and has two downloads going, which leaves no connection to set up once the picture is there. Both `GET` requests answer `404` for an `id` or file the phone doesn't have (any more) and for another computer's photo.
 
-The desktop gives up on a photo whose status hasn't moved for 45 s plus its exposures (`timeout`, and the phone is told to forget it), and ends one as `interrupted` as soon as its own stream to that phone stops or restarts, rather than waiting to lose the phone.
+`GET /v1/still` without an `id` lists the photos this computer (by its token) hasn't told the phone to forget, as `{"photos": [{"id": "...", ...}]}`.
+
+`POST /v1/still` with `{"action": "forget", "id": "<id>"}` deletes the files once the desktop has them on its disk. It always answers ok, also for an `id` that's already gone or was never there. A photo with that `id` isn't taken afterwards either. Another computer's photo isn't touched. For a photo still being taken it cancels the photo. The captures still queued are dropped and the files already written or still arriving are deleted. Until then they stay on the phone, also after the stream or the app stops, for 30 days. The phone checks that limit when the app starts as well. When a computer is removed, from either side, its photos are deleted from the phone.
+
+The desktop gives up on a photo whose status hasn't moved for 45 s plus its exposures (`timeout`) and ends one as `interrupted` as soon as its own stream to that phone stops or restarts. A photo it gave up on, couldn't save or lost the phone during isn't forgotten. Before requesting a photo it writes down the `id`, the folder and the turn in `photos-waiting.json` next to its settings, and when that phone streams again (or after half a minute, if it still does) it fetches what the phone lists and saves it where it belongs. A photo that was cancelled or hidden is marked there as unwanted at that moment and never fetched. The mark goes once the phone has confirmed that it deleted the photo.
+
+The video's picture saved at the press is written down there too. A JPEG that comes late takes its name. A RAW photo or a burst is saved under its own names and the picture goes. A picture that was edited or moved meanwhile is left alone.
 
 ## Capture time in H.264
 

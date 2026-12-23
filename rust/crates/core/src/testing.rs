@@ -243,7 +243,7 @@ pub struct FakeHost {
     pub sensor_reading: Arc<Mutex<Option<Value>>>,
     /// What still_caps() answers: the lens's photo options as JSON, or None for a stream that can't take photos.
     pub still_caps: Option<Value>,
-    /// What still_busy() answers.
+    /// What still_busy() answers; take_still() then refuses, as it does for a camera that went.
     pub still_busy: bool,
     /// The photos asked for, as (options, folder) in order.
     pub stills_taken: Vec<(Value, String)>,

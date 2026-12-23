@@ -48,12 +48,14 @@ class MjpegServer(
     private val sensorStallMs: Long = SENSOR_STALL_MS,
     // And so has one whose computer sent no request at all for this long (it asks /v1/sensors/alive meanwhile)
     private val sensorAliveMs: Long = SENSOR_ALIVE_MS,
-    // POST /v1/still: start a photo (or forget one); the JSON answer
-    val handleStill: (Map<String, String>) -> String = { """{"ok":false,"error":"no photos"}""" },
-    // GET /v1/still?id=: how that photo is getting on, as JSON; null for an id it doesn't know
-    val stillStatus: (String) -> String? = { null },
-    // GET /v1/still/file?id=&n=: the file and the name to send it as; null when there's no such file
-    val stillFile: (String, Int) -> Pair<java.io.File, String>? = { _, _ -> null },
+    // POST /v1/still: start a photo (or forget one) for the computer with this token; the JSON answer
+    val handleStill: (params: Map<String, String>, token: String?) -> String = { _, _ -> """{"ok":false,"error":"no photos"}""" },
+    // GET /v1/still?id=: how that photo is getting on, as JSON; null for an id it doesn't know. With a rev it may wait while allowed() for a newer one
+    val stillStatus: (id: String, token: String?, rev: Int?, allowed: () -> Boolean) -> String? = { _, _, _, _ -> null },
+    // GET /v1/still: the photos the computer with this token hasn't fetched, as JSON
+    val stillsWaiting: (token: String?) -> String? = { null },
+    // GET /v1/still/file?id=&n=: the file and the name to send it as; null when there's no such file. wait: it may still come
+    val stillFile: (id: String, token: String?, n: Int, wait: Boolean, allowed: () -> Boolean) -> Pair<java.io.File, String>? = { _, _, _, _, _ -> null },
     // A file download that makes no progress for this long is cut off
     private val fileTimeoutMs: Int = FILE_TIMEOUT_MS,
     // Every interval here runs on a monotonic clock, so a wall-clock step (network time, a manual change) can't stretch or cut one
@@ -108,6 +110,10 @@ class MjpegServer(
 
     // /v1/changes polls wait up to 20 s each: their own few slots, so a reconnecting computer can't use up the video ones
     private val changeSlots = Semaphore(MAX_CONCURRENT_CHANGES)
+
+    // Photos come over several at a time and wait for ones still being taken: their own slots too, so they never keep the video out
+    private val photoSlots = Semaphore(MAX_CONCURRENT_PHOTOS)
+    private val statusSlots = Semaphore(MAX_CONCURRENT_PHOTOS)
     // The poll each token has open now: a newer one from the same computer ends it
     private val openPolls = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
 
@@ -454,7 +460,17 @@ class MjpegServer(
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
                     when (request.method) {
                         "GET" -> {
-                            val status = queryParam(request.query, "id")?.let(stillStatus)
+                            val id = queryParam(request.query, "id")
+                            val rev = queryParam(request.query, "rev")?.toIntOrNull()
+                            // With too many waiting for news already it's told how things are at once
+                            val waits = rev != null && statusSlots.tryAcquire()
+                            // A request that waits is no longer one that might never authorize
+                            if (waits) releasePending()
+                            val token = HttpWire.bearerToken(request)
+                            val status = try {
+                                if (id == null) stillsWaiting(token)
+                                else stillStatus(id, token, rev.takeIf { waits }) { running.get() && stillPaired(request) && !peerGone(socket) }
+                            } finally { if (waits) statusSlots.release() }
                             if (status == null) HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
                             else HttpWire.sendJson(socket.getOutputStream(), status)
                         }
@@ -463,7 +479,7 @@ class MjpegServer(
                             val body = HttpWire.readBody(socket, request) ?: return
                             val params = HttpWire.parseJsonParams(body)
                             if (params == null) HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request")
-                            else HttpWire.sendJson(socket.getOutputStream(), handleStill(params))
+                            else HttpWire.sendJson(socket.getOutputStream(), handleStill(params, HttpWire.bearerToken(request)))
                         }
                         else -> HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed")
                     }
@@ -473,10 +489,17 @@ class MjpegServer(
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
                     val id = queryParam(request.query, "id")
                     val n = queryParam(request.query, "n")?.toIntOrNull()
-                    val found = if (id != null && n != null) stillFile(id, n) else null
-                    if (found == null) { HttpWire.sendError(socket.getOutputStream(), 404, "Not Found"); return }
-                    if (!takeStreamSlot()) return
-                    try { sendFile(socket, found.first, found.second) { running.get() && stillPaired(request) } } finally { streamSlots.release() }
+                    val wait = queryParam(request.query, "wait") == "1"
+                    releasePending()
+                    if (!photoSlots.tryAcquire(SLOT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        HttpWire.sendError(socket.getOutputStream(), 503, "Service Unavailable")
+                        return
+                    }
+                    try {
+                        val found = if (id != null && n != null) stillFile(id, HttpWire.bearerToken(request), n, wait) { running.get() && stillPaired(request) && !peerGone(socket) } else null
+                        if (found == null) HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
+                        else sendFile(socket, found.first, found.second) { running.get() && stillPaired(request) }
+                    } finally { photoSlots.release() }
                 }
                 else -> HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
             }
@@ -596,6 +619,7 @@ class MjpegServer(
 
         private const val MAX_CONCURRENT_STREAMS = 16
         private const val MAX_CONCURRENT_CHANGES = 4
+        private const val MAX_CONCURRENT_PHOTOS = 8  // a computer fetches at most 4 files at once
         private const val SLOT_WAIT_MS = 1_500L  // a superseded poll lets go within a second
         private const val PEER_PROBE_MS = 1
         const val FILE_TIMEOUT_MS = 30_000

@@ -716,12 +716,10 @@ impl HostStills for Ctx<'_> {
     }
     fn take_still(&mut self, options: &Value, folder: &str, source_id: Option<&str>) -> Option<RequestId> {
         let id = self.still_source(source_id)?;
+        // One asked for while another is being taken waits its turn there
         let ready = match self.camera_stills(&id) {
-            Some(camera) => camera.caps().is_some() && !camera.busy(),
-            None => {
-                let stills = self.stills()?;
-                stills.caps(Some(&id)).is_some() && !stills.busy(Some(&id))
-            }
+            Some(camera) => camera.caps().is_some(),
+            None => self.stills()?.caps(Some(&id)).is_some(),
         };
         if !ready {
             return None;
@@ -744,7 +742,11 @@ impl HostStills for Ctx<'_> {
         if !self.state.stills.iter().any(|(id, owner, _)| *id == request && *owner == self.me) {
             return;
         }
-        if let Some((_, _, alive)) = self.state.still_alive.iter().find(|(id, ..)| *id == request) {
+        if let Some((_, source, alive)) = self.state.still_alive.iter().find(|(id, ..)| *id == request) {
+            self.state.unwanted_stills.lock().unwrap().push(request);
+            if let Some(camera) = self.camera_stills(source) {
+                camera.let_go(request.0);
+            }
             alive.store(false, std::sync::atomic::Ordering::SeqCst);
         }
     }

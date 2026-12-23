@@ -797,7 +797,8 @@ pub trait HostPreview {
 pub trait HostStills {
     /// Available photo settings, including optional shot ranges and numeric DSLR choices with their raw labels.
     fn still_caps(&self, source_id: Option<&str>) -> Option<Value>;
-    /// Takes a photo with /v1/still options and optional neutral shot overrides into folder; None when it can't start, otherwise progress and results include applied settings and DSLR restore errors.
+    /// Takes a photo with /v1/still options and optional neutral shot overrides into folder, after the ones asked for before it; None when it can't start, otherwise progress and results include applied settings and DSLR restore errors.
+    /// With `at_once` the video's picture of the press is saved right away (progress state "at_once" with its `file`), and the photo takes its place. A result with `at_once` says that picture is all there is.
     fn take_still(&mut self, options: &Value, folder: &str, source_id: Option<&str>) -> Option<RequestId>;
     /// Cancels this plugin's pending photo; its thread discards the result and tells the phone to forget it.
     fn cancel_still(&mut self, request: RequestId);

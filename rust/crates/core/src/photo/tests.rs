@@ -1095,3 +1095,34 @@ fn a_nearly_full_exif_segment_gives_up_its_thumbnail_to_make_room_for_the_tag() 
         assert!(entries.iter().any(|e| e.0 == 0x010f && e.3 == b"Telescope\0"), "the camera's own tags stay");
     }
 }
+
+#[test]
+fn a_video_picture_becomes_a_photo_with_its_colours_and_the_moment_it_was_taken() {
+    let data = (0..48).flat_map(|_| (0..64).flat_map(|x| if x < 32 { [230, 20, 20, 255] } else { [20, 20, 230, 255] })).collect();
+    let data = from_frame(&crate::frame::Frame::new(64, 48, crate::frame::PixelFormat::Rgba, data), 92, "20261223_120501").unwrap();
+    let image = decompress(&data).unwrap();
+    assert_eq!((image.width, image.height), (64, 48));
+    for (x, want) in [(8, [230, 20, 20]), (56, [20, 20, 230])] {
+        let at = (24 * 64 + x) * 3;
+        assert!(image.data[at..at + 3].iter().zip(want).all(|(a, b): (&u8, i32)| (i32::from(*a) - b).abs() < 12), "{:?}", &image.data[at..at + 3]);
+    }
+    let date = b"2026:12:23 12:05:01\0";
+    assert_eq!(data.windows(date.len()).filter(|w| w == date).count(), 2);
+    // It turns like any photo, and says nothing but when
+    apply_bytes(&data, &PhotoTransform { rotation: 90, ..PhotoTransform::default() }).unwrap();
+    assert_eq!(exif_of("a name"), None);
+}
+
+#[test]
+fn a_turned_and_zoomed_photo_keeps_its_date_and_colour_profile() {
+    let (icc, tiff) = (b"a profile ".repeat(60), exif_of("20261223_120501").unwrap());
+    let pixels = vec![120u8; 256 * 192 * 3];
+    let source = libjpeg_turbo_rs::compress_with_metadata(&pixels, 256, 192, PixelFormat::Rgb, 91, Subsampling::S420, Some(&icc), Some(&tiff)).unwrap();
+    for t in [PhotoTransform { rotation: 90, ..PhotoTransform::default() }, PhotoTransform { flip_h: true, zoom: 2.0, ..PhotoTransform::default() }] {
+        let turned = apply_bytes(&source, &t).unwrap();
+        assert!(turned != source);
+        for kept in [&icc[..], b"2026:12:23 12:05:01"] {
+            assert!(turned.windows(kept.len()).any(|w| w == kept), "{t:?}");
+        }
+    }
+}

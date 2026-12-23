@@ -478,6 +478,8 @@ struct Shared {
     vcam_free: Flag,
     settle: Mutex<Settle>,
     photo_until: Mutex<Option<Instant>>,
+    /// Who waits for the next picture as it is decoded (the picture of a press on Take photo).
+    wanted: Mutex<Vec<std::sync::mpsc::Sender<Frame>>>,
     /// The frame steps, and the newest packet number that made it out (one frame at a time, never an older one).
     publish: Mutex<(Box<dyn FramePipeline>, u64)>,
     next_steps: Mutex<Option<(Vec<StagedStep>, u64, u64)>>,
@@ -557,6 +559,10 @@ pub trait VideoWorker: Send + Sync {
     fn judge_by(&self, _fps: u32) {}
     fn settle(&self);
     fn hold_for_photo(&self, seconds: f32);
+    /// The next picture that arrives, before any step touched it.
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<Frame> {
+        std::sync::mpsc::channel().1
+    }
     fn stop(&self);
     fn parked(&self) -> bool;
     fn set_parked(&self, parked: bool);
@@ -609,6 +615,9 @@ impl VideoWorker for StreamWorker {
     }
     fn hold_for_photo(&self, seconds: f32) {
         StreamWorker::hold_for_photo(self, seconds);
+    }
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<Frame> {
+        StreamWorker::next_picture(self)
     }
     fn stop(&self) {
         StreamWorker::stop(self);
@@ -678,7 +687,7 @@ impl StreamWorker {
             fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
-            photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
+            photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
@@ -778,6 +787,13 @@ impl StreamWorker {
     pub fn hold_for_photo(&self, seconds: f32) {
         *self.shared.photo_until.lock().unwrap() = Some(Instant::now() + Duration::from_secs_f32(seconds));
         self.settle();
+    }
+
+    /// The next picture that arrives, before any step touched it, also while the steps are paused.
+    pub fn next_picture(&self) -> std::sync::mpsc::Receiver<Frame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.shared.wanted.lock().unwrap().push(tx);
+        rx
     }
 
     pub fn request_stop(&self) {
@@ -1458,7 +1474,7 @@ impl Shared {
     /// Whether the camera has its first frame and is paused, noting it in the log the first time.
     fn demand_paused(&self) -> bool {
         // The slot's lock only once the gate says paused: the reader asks before every picture
-        if self.paused() && self.slot.latest_picture().is_some() {
+        if self.paused() && self.wanted.lock().unwrap().is_empty() && self.slot.latest_picture().is_some() {
             if !self.was_paused.swap(true, Ordering::SeqCst) {
                 log::info!("No app is reading the camera: the frame steps and vision pause, the stream stays up");
                 (crate::window::app_hooks().release_memory_soon)();
@@ -1470,6 +1486,9 @@ impl Shared {
 
     /// A decoded frame from the steps thread or a reconnect, dropped while paused unless the camera still waits for its first frame to be sized: whether it went out.
     fn accept(&self, seq: u64, frame: Frame) -> bool {
+        for wanted in self.wanted.lock().unwrap().drain(..) {
+            let _ = wanted.send(frame.clone());
+        }
         if self.demand_paused() {
             return false;
         }

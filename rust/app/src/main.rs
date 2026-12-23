@@ -203,6 +203,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let link = Arc::new(link.with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     if let Some(folder) = telescope_core::config::config_path().parent() {
+        link.keep_photo_notes_in(folder);
         telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
     }
     let ending = link.clone();

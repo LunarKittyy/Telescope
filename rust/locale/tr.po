@@ -1453,6 +1453,9 @@ msgstr "Yeniden başlatılamadı"
 msgid "Couldn't restore the camera settings."
 msgstr "Kamera ayarları geri yüklenemedi."
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "Görüntü kaydedilemedi"
 
@@ -4092,6 +4095,10 @@ msgstr "Sadece durum Hazır olmadığında gerekir."
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB üzerinden telefon kullanmaya sadece bu bilgisayarda oturum açmış kişi izinlidir. Orada oturum aç ve yeniden dene."
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "Sadece otomatik pozlamada kullanılır."
 
@@ -4445,6 +4452,10 @@ msgstr "Fotoğraflar"
 
 msgid "Photos per trigger"
 msgstr "Tetikleme başına fotoğraf"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "Çekilecek fotoğraf"
@@ -5304,6 +5315,9 @@ msgstr[1] "{name} ve {n} tane daha kaydedildi"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "{name}, {frames} fotoğrafın {used} tanesinden oluşturulup kaydedildi. Fotoğraflar yine de kayıtlı."
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "Ölçeklendir"
@@ -6313,6 +6327,9 @@ msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
 msgstr[0] "Erken durduruldu ve sahip olduğu en keskin {n} kareyi yığınladı"
 msgstr[1] "Erken durduruldu ve sahip olduğu en keskin {n} kareyi yığınladı"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Telefonun soğumasını sağlamak için yayın durduruldu."
 
@@ -6793,6 +6810,10 @@ msgstr "Telescope LUT'u oraya kaydedemedi."
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Telescope değişikliği kaydedemedi: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope fotoğrafı kaydedemedi."
@@ -7388,6 +7409,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "Telefon ısındı ve kare hızını {fps} fps değerine düşürdü."
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7522,6 +7546,9 @@ msgstr "Telefonun mikrofonu kullanımda"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "Fotoğraf geç ulaştı. {name} kaydedildi"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "Fotoğraf, mevcut bellekte yığınlanamayacak kadar büyük"
@@ -7782,6 +7809,9 @@ msgstr "Bu bilgisayar için henüz yüksek kaliteli kırpma yok. Bunun yerine no
 
 msgid "There's no nightly release yet."
 msgstr "Henüz bir Nightly sürümü yok."
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "Henüz kararlı bir sürüm yok."

@@ -1454,6 +1454,9 @@ msgstr "Nie udało się uruchomić ponownie"
 msgid "Couldn't restore the camera settings."
 msgstr "Nie udało się przywrócić ustawień kamery."
 
+msgid "Couldn't save the photo here. It's kept on the phone."
+msgstr ""
+
 msgid "Couldn't save the picture"
 msgstr "Nie udało się zapisać obrazu"
 
@@ -4101,6 +4104,10 @@ msgstr "Potrzebne tylko wtedy, gdy stan to nie Gotowe."
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Przez USB telefon może używać tylko osoba zalogowana na tym komputerze. Zaloguj się tam i spróbuj ponownie."
 
+#, python-brace-format
+msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
 msgid "Only used in Auto exposure."
 msgstr "Używane tylko przy automatycznej ekspozycji."
 
@@ -4454,6 +4461,10 @@ msgstr "Zdjęcia"
 
 msgid "Photos per trigger"
 msgstr "Zdjęć na wyzwolenie"
+
+#, python-brace-format
+msgid "Photos that were still on the phone or camera are now in {folder}"
+msgstr ""
 
 msgid "Photos to take"
 msgstr "Zdjęcia do zrobienia"
@@ -5316,6 +5327,9 @@ msgstr[2] "Zapisano {name} i {n} innych"
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "Zapisano {name}: użyto {used} z {frames} zdjęć. Zdjęcia nadal są zapisane."
+
+msgid "Saved. The full photo is on its way…"
+msgstr ""
 
 msgid "Scale"
 msgstr "Skaluj"
@@ -6328,6 +6342,9 @@ msgstr[0] "Zatrzymano wcześnie i złożono {n} najostrzejszą klatkę, jaką mi
 msgstr[1] "Zatrzymano wcześnie i złożono {n} najostrzejsze klatki, jakie miało"
 msgstr[2] "Zatrzymano wcześnie i złożono {n} najostrzejszych klatek, jakie miało"
 
+msgid "Stopped early. What the phone took comes over later."
+msgstr ""
+
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Zatrzymano strumieniowanie, aby telefon mógł ostygnąć."
 
@@ -6809,6 +6826,10 @@ msgstr "Telescope nie mógł zapisać tam pliku LUT."
 #, python-brace-format
 msgid "Telescope couldn't save the change: {error}"
 msgstr "Program Telescope nie mógł zapisać zmiany: {error}"
+
+#, python-brace-format
+msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
+msgstr ""
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope nie mógł zapisać zdjęcia."
@@ -7405,6 +7426,9 @@ msgstr ""
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "Telefon nagrzał się i obniżył liczbę klatek na sekundę do {fps} fps."
 
+msgid "The phone has no room for the photo. Free up some space on it and try again."
+msgstr ""
+
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
 "\n"
@@ -7539,6 +7563,9 @@ msgstr "Mikrofon telefonu jest używany"
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "Zdjęcie dotarło z opóźnieniem. Zapisano: {name}"
+
+msgid "The photo is kept on the phone and comes over later."
+msgstr ""
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "Zdjęcie jest za duże, by złożyć je w dostępnej pamięci"
@@ -7800,6 +7827,9 @@ msgstr "Nie ma jeszcze wycinania wysokiej jakości dla tego komputera. Zamiast t
 
 msgid "There's no nightly release yet."
 msgstr "Nie ma jeszcze wydania nightly."
+
+msgid "There's no room for the photo on this computer. Free up some space and try again."
+msgstr ""
 
 msgid "There's no stable release yet."
 msgstr "Nie ma jeszcze wydania stabilnego."

@@ -140,6 +140,7 @@ class MainActivity : LookActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RecentRuns.recordCrashes(this)
+        KeptPhotos.tidy(this)
         setContentView(R.layout.activity_main)
         SystemBars.pad(findViewById(R.id.root), top = findViewById(R.id.header))
         // The screen stays on while the app is open (the Wi-Fi locks only work with it on); the power button still turns it off
