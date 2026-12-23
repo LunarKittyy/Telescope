@@ -13,12 +13,19 @@ pub const MINIMIZED: &str = "--minimized";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(windows)]
 const VALUE: &str = "Telescope";
+/// Where Windows' own startup settings (Settings, Task Manager) keep their switch for each Run value; no value counts as on.
+#[cfg(windows)]
+const APPROVED_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
 /// The per-user Run key's Telescope value, behind a trait so tests can fake the registry.
 pub trait RunKey {
     fn get(&self) -> Result<Option<String>, String>;
     fn set(&self, line: &str) -> Result<(), String>;
     fn delete(&self) -> Result<(), String>;
+    /// Windows' own startup settings switched it off, which keeps the Run value and starts nothing.
+    fn switched_off(&self) -> bool;
+    /// Takes that switch away, which counts as on.
+    fn clear_switch(&self) -> Result<(), String>;
 }
 
 /// Where opening at sign-in is kept on this computer.
@@ -216,7 +223,7 @@ fn switched_off(entry: &str) -> bool {
 pub fn is_enabled(place: &Place) -> bool {
     match place {
         Place::Xdg(home) => std::fs::read_to_string(desktop_file(home)).is_ok_and(|entry| !switched_off(&entry)),
-        Place::Registry(key) => matches!(key.get(), Ok(Some(_))),
+        Place::Registry(key) => matches!(key.get(), Ok(Some(_))) && !key.switched_off(),
     }
 }
 
@@ -233,13 +240,13 @@ pub fn enable(command: &[String], place: &Place) -> Result<(), String> {
             if line.encode_utf16().count() > RUN_LINE_MAX {
                 return Err(tr("Couldn't set Telescope to open at sign-in. Its folder path is too long for Windows. Move Telescope somewhere shorter."));
             }
-            key.set(&line)
+            key.set(&line).and_then(|()| key.clear_switch())
         }
     };
     done.map_err(|e| tr("Couldn't set Telescope to open at sign-in: {error}").field("error", &e))
 }
 
-/// If opening at sign-in is on but points at another copy (the folder moved), points it at this one. One the desktop's settings switched off stays off.
+/// If opening at sign-in is on but points at another copy (the folder moved), points it at this one. One the system's settings switched off stays off.
 pub fn refresh(command: &[String], place: &Place) -> bool {
     let current = match place {
         Place::Xdg(home) => match std::fs::read_to_string(desktop_file(home)) {
@@ -247,7 +254,7 @@ pub fn refresh(command: &[String], place: &Place) -> bool {
             Err(_) => return false,
         },
         Place::Registry(key) => match key.get() {
-            Ok(Some(line)) => line == run_line(command),
+            Ok(Some(line)) => key.switched_off() || line == run_line(command),
             _ => return false,
         },
     };
@@ -283,6 +290,16 @@ impl RunKey for Registry {
     fn delete(&self) -> Result<(), String> {
         crate::registry::delete_value("HKCU", RUN_KEY, VALUE).map_err(|e| e.to_string())
     }
+
+    fn switched_off(&self) -> bool {
+        let switch = crate::registry::read_value("HKCU", APPROVED_KEY, VALUE).ok().flatten();
+        // Its first byte is odd when off (3 or 1), even when on (2 or 6)
+        switch.is_some_and(|(_, data)| data.first().is_some_and(|first| first & 1 == 1))
+    }
+
+    fn clear_switch(&self) -> Result<(), String> {
+        crate::registry::delete_value("HKCU", APPROVED_KEY, VALUE).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(not(windows))]
@@ -296,6 +313,14 @@ impl RunKey for Registry {
     }
 
     fn delete(&self) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn switched_off(&self) -> bool {
+        false
+    }
+
+    fn clear_switch(&self) -> Result<(), String> {
         Ok(())
     }
 }
@@ -468,7 +493,7 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct FakeKey(RefCell<Option<String>>);
+    struct FakeKey(RefCell<Option<String>>, std::cell::Cell<bool>);
 
     impl RunKey for FakeKey {
         fn get(&self) -> Result<Option<String>, String> {
@@ -482,6 +507,26 @@ mod tests {
             *self.0.borrow_mut() = None;
             Ok(())
         }
+        fn switched_off(&self) -> bool {
+            self.1.get()
+        }
+        fn clear_switch(&self) -> Result<(), String> {
+            self.1.set(false);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn windows_own_startup_switch_counts_as_off_and_stays_so_until_ours_is_used() {
+        let key = FakeKey::default();
+        let place = Place::Registry(&key);
+        enable(&argv(&["C:\\Old\\telescope.exe"]), &place).unwrap();
+        key.1.set(true);
+        assert!(!is_enabled(&place));
+        let command = argv(&["C:\\New\\telescope.exe"]);
+        assert!(!refresh(&command, &place) && !is_enabled(&place), "a start doesn't overrule Windows' settings");
+        enable(&command, &place).unwrap();
+        assert!(is_enabled(&place) && key.0.borrow().as_deref() == Some("C:\\New\\telescope.exe"));
     }
 
     #[test]
