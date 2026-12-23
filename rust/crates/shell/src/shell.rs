@@ -1598,7 +1598,7 @@ impl State {
                         }
                     }
                     // A picture kept before it was switched on went out with the room in it
-                    let idle = matches!(&step, telescope_core::frame::FrameStep::Cpu(step) if step.idle());
+                    let idle = matches!(&step, telescope_core::frame::FrameStep::Cpu(step) | telescope_core::frame::FrameStep::Either(_, step) if step.idle(source_id, false));
                     background |= comparing && stage == FrameStage::Background && !idle;
                     let step = match step {
                         telescope_core::frame::FrameStep::Cpu(inner) if comparing && hides => {

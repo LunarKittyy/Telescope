@@ -644,9 +644,9 @@ impl FrameContext for Watched {
     }
 }
 
-#[test]
-fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
-    let r = with("cut-out-behind", vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
+/// Cut out on and off again for the camera behind the panels, whose steps run here.
+fn cut_out_behind_the_panels(name: &str, place: Place) {
+    let r = with(name, vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
     r.start();
     second(&r);
     assert_eq!(r.shown().as_deref(), Some("oneplus"));
@@ -661,7 +661,7 @@ fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
     r.configure("composite", json!({"on": false, "layout": layout_dict(&Layout { background: "#000000".into(), ..Layout::of(tiles) })}));
     let behind = r.worker(0);
     let handed = behind.steps.lock().unwrap().len();
-    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
+    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(std::mem::take(&mut *behind.staged.lock().unwrap()));
     let mut out = |found: bool| {
         r.worker(1).slot().publish(grey(90));
@@ -681,4 +681,17 @@ fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
     assert_eq!(behind.steps.lock().unwrap().len(), handed, "all with the steps it had");
     r.w.stop_all_streams();
     r.pump();
+}
+
+#[test]
+fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
+    cut_out_behind_the_panels("cut-out-behind", Place::Cpu);
+}
+
+#[test]
+fn cut_out_works_on_the_card_for_a_camera_behind_the_panels_and_never_shows_its_room() {
+    let card = telescope_media::gpu::Gpu::shared().is_some();
+    let before = telescope_media::transfers::totals().up;
+    cut_out_behind_the_panels("cut-out-behind-card", Place::Card);
+    assert_eq!(telescope_media::transfers::totals().up > before, card, "the blur ran on the card where there is one");
 }

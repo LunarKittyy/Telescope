@@ -170,7 +170,7 @@ fn off_leaves_frames_alone_without_asking_for_a_mask() {
 
 /// Whether the step it hands out now has nothing to do on any stream.
 fn rests(rig: &mut Rig) -> bool {
-    matches!(rig.plugin.frame_step(), Some(FrameStep::Cpu(step)) if step.idle())
+    matches!(rig.plugin.frame_step(), Some(FrameStep::Either(_, step)) if step.idle(None, false))
 }
 
 #[test]
@@ -550,7 +550,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: false }, wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_mask: None, card_room: None }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: false }, wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
@@ -1653,19 +1653,41 @@ fn a_stream_behind_the_panels_is_cut_out_while_asked_with_the_steps_it_has() {
             rig.event(ask(true));
             assert_eq!(rig.plugin.mode_name(), "blur");
         }
-        let Some(FrameStep::Cpu(mut step)) = rig.plugin.frame_step() else { panic!("a step that can't be left on the card") };
+        let Some(FrameStep::Either(_, mut step)) = rig.plugin.frame_step() else { panic!("the blur, on the card where there's room") };
         rig.host.focused = Some("another".into());
         rig.event(ask(true));
         assert_eq!(step.touch(&served), Touch::Changes);
+        assert!(!step.idle(Some("phone"), false) && step.idle(Some("another"), false), "only the stream that was asked");
+        assert!(step.idle(Some("phone"), true), "Chroma key made the cut-out already");
+        assert!(step.card_cut_out(&i420_of(&scene), &served).is_some_and(|a| a.data.contains(&255) && a.data.contains(&0)), "the card's way gives it too");
         let mut asked = i420_of(&scene);
         step.process(&mut asked, &served);
         assert!(asked.alpha().is_some_and(|a| a.data.contains(&255) && a.data.contains(&0)));
         rig.event(ask(false));
-        assert!(step.idle() && step.touch(&served) == Touch::Nothing);
+        assert!(step.idle(None, false) && step.idle(Some("phone"), false) && step.touch(&served) == Touch::Nothing);
         let mut let_go = i420_of(&scene);
         step.process(&mut let_go, &served);
         assert!(let_go.alpha().is_none() && let_go.data == i420_of(&scene).data, "no blur stays on it");
     }
+}
+
+#[test]
+fn a_frame_the_card_lost_after_its_cut_out_was_made_is_still_blurred() {
+    let (scene, mask) = peek::sample_scene(160, 90);
+    let served = Served::new(mask.shrink(40, 22));
+    let mut on_the_cpu = i420_of(&scene);
+    cutting(true, "off").process(&mut on_the_cpu, &served);
+    assert_ne!(on_the_cpu.data, i420_of(&scene).data);
+    let mut step = cutting(true, "off");
+    let mut lost = i420_of(&scene);
+    let alpha = step.card_cut_out(&lost, &served).expect("a cut-out for the card's frame");
+    assert!(lost.set_alpha(alpha));
+    step.process(&mut lost, &served);
+    assert_eq!(lost.data, on_the_cpu.data);
+    let mut keyed = i420_of(&scene);
+    assert!(keyed.set_alpha(Arc::new(Alpha::new(160, 90, vec![9; 160 * 90], true))));
+    step.process(&mut keyed, &served);
+    assert_eq!(keyed.data, i420_of(&scene).data, "Chroma key's own is left as it is");
 }
 
 #[test]

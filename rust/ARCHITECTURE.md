@@ -97,7 +97,7 @@ How the whole computer is doing (processor, graphics card, memory, power, the us
 
 A frame can also carry an alpha plane (`Frame::alpha`), the cut-out Background or Chroma key makes. It survives only steps that leave every pixel where it was. A CPU step declares that with `keeps_geometry`. A step that only reads (`Touch::Reads`) doesn't lose it. A plugin's shader after Background drops it unless the shader sets `keeps_geometry`, which only the built-in colour shaders do. A step that paints on the picture makes the alpha solid under what it draws (`Frame::opaque_rect`). The virtual camera has no transparency. Frames get laid over a plain colour (`Frame::flattened`) before they go to it.
 
-Only the stream the panels show gets new steps. Background hands out a step even while it's off, because a stream behind the panels can be asked for its cut-out later. A CPU step with nothing to do on any stream returns true from `CpuStep::idle` and is skipped.
+Only the stream the panels show gets new steps. Background hands out a step even while it's off, because a stream behind the panels can be asked for its cut-out later. A step with nothing to do on a stream returns true from `CpuStep::idle` and frames of that stream skip it. `idle` is asked on every frame and a step that can also run on the graphics card doesn't build its shader before it's needed.
 
 ## Pausing while the camera isn't watched
 

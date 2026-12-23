@@ -94,7 +94,7 @@ struct Entry {
     stage: FrameStage,
     kind: Kind,
     fails: u32,
-    /// It said it has nothing to do for now (CpuStep::idle), asked once a frame.
+    /// It said it has nothing to do for now (CpuStep::idle), asked at the start of each frame.
     idle: bool,
     /// Its shader won't build here, so a step with a CPU way stays on that.
     no_shader: bool,
@@ -109,15 +109,19 @@ struct Entry {
 }
 
 impl Entry {
-    fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>) -> Entry {
+    fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>, source: Option<&str>) -> Entry {
         let kind = Kind::of(step);
         let mut entry = Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, idle: false, no_shader: false, no_textures: false, has_textures: false, timer };
-        entry.note_idle();
+        entry.idle = entry.idle_on(source, false);
         entry
     }
 
-    fn note_idle(&mut self) {
-        self.idle = matches!(&self.kind, Kind::Cpu(step) if catch_unwind(AssertUnwindSafe(|| step.idle())).unwrap_or(false));
+    /// What it answers for this stream and a frame that carries a cut-out or not.
+    fn idle_on(&self, source: Option<&str>, cut_out: bool) -> bool {
+        match &self.kind {
+            Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.idle(source, cut_out))).unwrap_or(false),
+            Kind::Shader(_) => false,
+        }
     }
 
     /// Whether frames go by without this step: it failed too often, or has nothing to do for now.
@@ -295,6 +299,8 @@ pub struct Pipeline {
     balance: Lane,
     /// The size of the last picture through the steps.
     size: (u32, u32),
+    /// The stream the frames come from, None before the first one.
+    source: Option<String>,
     /// The card failed a frame: steps that can run on the CPU stay there until the next stream, whatever the balance says.
     card_lost: bool,
     deferred_failed: Arc<AtomicBool>,
@@ -356,7 +362,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -390,7 +396,7 @@ impl Pipeline {
         // What the CPU does this frame that the card would have done, for the balance: the decoder's copy off the card (noted on the frame
         // when the card's way would have spared it) and making a surface's picture ready in memory, when the first step would have taken
         // the picture on the card
-        self.steps.iter_mut().for_each(Entry::note_idle);
+        self.note_idle(ctx.source_id());
         let card_takes_it = self.steps.iter().find(|e| !e.left_out()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
@@ -436,7 +442,7 @@ impl Pipeline {
                 self.drop_card_work(&mut chain);
                 break;
             }
-            if self.steps[i].idle {
+            if self.steps[i].idle || self.steps[i].idle_on(Some(ctx.source_id()), frame.alpha().is_some()) {
                 continue;
             }
             if self.steps[i].skipped() {
@@ -559,6 +565,26 @@ impl Pipeline {
         self.note_surface_wish();
         span("pipeline", began);
         PipelineFrame::new(frame, picture)
+    }
+
+    /// Asks every step whether it has something to do on this stream. One that woke up or went idle changes what a frame costs, as new steps would.
+    fn note_idle(&mut self, source: &str) {
+        if self.source.as_deref() != Some(source) {
+            self.source = Some(source.to_string());
+        }
+        let mut changed = false;
+        for entry in &mut self.steps {
+            let idle = entry.idle_on(Some(source), false);
+            changed |= std::mem::replace(&mut entry.idle, idle) != idle;
+        }
+        if changed {
+            self.balance.work_changed();
+        }
+    }
+
+    /// Whether the card reads chroma the way the CPU does: when any step that runs has a CPU way that takes it by its block, so both ways see the same colours.
+    fn block_chroma(&self) -> bool {
+        self.steps.iter().any(|e| !e.idle && matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()))
     }
 
     fn timer_of(&self, owner: &str) -> Option<Arc<Timer>> {
@@ -960,8 +986,7 @@ impl Pipeline {
                 None => {}
             }
         }
-        // Read the way the CPU reads it if any step here has a CPU way that takes chroma by its block, so both ways see the same colours
-        let block_chroma = self.steps.iter().any(|e| matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()));
+        let block_chroma = self.block_chroma();
         let entry = &mut self.steps[i];
         if chain.held.is_none() {
             match gpu.lift_with(frame, block_chroma) {
@@ -1088,8 +1113,7 @@ impl Pipeline {
             if !Gpu::importable(frame) {
                 return Small::Whole;
             }
-            let block_chroma = self.steps.iter().any(|e| matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()));
-            match gpu.lift_with(frame, block_chroma) {
+            match gpu.lift_with(frame, self.block_chroma()) {
                 Ok(held) if held.was_imported() => chain.held = Some(held),
                 Ok(held) => {
                     gpu.put_down(held);
@@ -1318,7 +1342,7 @@ fn sound(frame: &Frame) -> bool {
 
 impl FramePipeline for Pipeline {
     fn set_steps(&mut self, steps: Vec<StagedStep>) {
-        let mut entries: Vec<Entry> = steps.into_iter().map(|s| Entry::new(s.owner.clone(), s.stage, s.step, self.timer_of(&s.owner))).collect();
+        let mut entries: Vec<Entry> = steps.into_iter().map(|s| Entry::new(s.owner.clone(), s.stage, s.step, self.timer_of(&s.owner), self.source.as_deref())).collect();
         // A step that keeps its last frame (denoising over time) and comes again with other settings goes on from it
         let mut old: Vec<Option<&Entry>> = self.steps.iter().map(Some).collect();
         for entry in &entries {
@@ -1340,7 +1364,7 @@ impl FramePipeline for Pipeline {
         let (mut old, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.steps).into_iter().partition(|e| e.owner == owner);
         self.steps = kept;
         let timer = self.timer_of(owner);
-        let mut fresh: Vec<Entry> = steps.into_iter().map(|step| Entry::new(owner.to_string(), stage, step, timer.clone())).collect();
+        let mut fresh: Vec<Entry> = steps.into_iter().map(|step| Entry::new(owner.to_string(), stage, step, timer.clone(), self.source.as_deref())).collect();
         adopt_shaders(&mut fresh, &mut old);
         // First within the stage, where the window's own steps go
         let at = self.steps.iter().position(|e| e.stage >= stage).unwrap_or(self.steps.len());
@@ -1474,7 +1498,7 @@ impl FramePipeline for Pipeline {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use telescope_core::frame::{Alpha, PixelFormat, ShaderStep};
 
     pub(crate) struct NoContext;
@@ -2295,7 +2319,7 @@ pub(crate) mod tests {
     struct Asleep(Arc<AtomicBool>);
 
     impl CpuStep for Asleep {
-        fn idle(&self) -> bool {
+        fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
             !self.0.load(Ordering::SeqCst)
         }
         fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
@@ -2317,6 +2341,77 @@ pub(crate) mod tests {
         awake.store(false, Ordering::SeqCst);
         assert_eq!(p.process(picture(), &NoContext).data[0], 7);
         assert!(p.no_steps_run());
+    }
+
+    /// The CPU half of an Either that only works on the streams in its list, and not on a frame that has a cut-out.
+    struct OnlyOn(Arc<Mutex<Vec<&'static str>>>);
+
+    impl CpuStep for OnlyOn {
+        fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+            let on = self.0.lock().unwrap();
+            cut_out || source_id.map_or(on.is_empty(), |id| !on.contains(&id))
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut()[0] = 99;
+        }
+        fn card_block_chroma(&self) -> bool {
+            true
+        }
+    }
+
+    fn only_on(on: &Arc<Mutex<Vec<&'static str>>>) -> StagedStep {
+        let dim = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Either(dim, Box::new(OnlyOn(on.clone()))) }
+    }
+
+    /// NoContext for the stream with this id.
+    struct From(&'static str);
+
+    impl FrameContext for From {
+        fn source_id(&self) -> &str {
+            self.0
+        }
+        fn person_mask(&self, _frame: &Frame) -> Option<Arc<Vec<u8>>> {
+            None
+        }
+        fn colour_preview(&self, frame: &Frame) -> Frame {
+            frame.clone()
+        }
+    }
+
+    #[test]
+    fn a_step_with_two_ways_is_left_out_of_the_streams_it_has_nothing_to_do_on() {
+        let on = Arc::new(Mutex::new(Vec::new()));
+        for place in [Place::Card, Place::Cpu] {
+            on.lock().unwrap().clear();
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+            p.set_steps(vec![only_on(&on)]);
+            assert!(p.no_steps_run() && !p.block_chroma(), "nothing to do on any stream, before one is known");
+            on.lock().unwrap().push("other");
+            assert_eq!(p.process(grey(8, 8, 100), &From("mine")).data, grey(8, 8, 100).data);
+            assert!(p.no_steps_run() && !p.block_chroma(), "only the other stream has it");
+            assert!(p.gpu.is_none(), "no card was opened and no shader built for it");
+            p.set_steps(vec![only_on(&on)]);
+            assert!(p.no_steps_run(), "new steps are asked about the stream the frames come from");
+            on.lock().unwrap().push("mine");
+            assert_ne!(p.process(grey(8, 8, 100), &From("mine")).data[0], 100, "from the next frame, with the step it has");
+            assert!(!p.no_steps_run() && p.block_chroma());
+            on.lock().unwrap().clear();
+            assert_eq!(p.process(grey(8, 8, 100), &From("mine")).data[0], 100);
+            assert!(p.no_steps_run());
+        }
+    }
+
+    #[test]
+    fn a_step_is_asked_again_once_the_frame_has_a_cut_out() {
+        let on = Arc::new(Mutex::new(vec!["mine"]));
+        for place in [Place::Card, Place::Cpu] {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+            p.set_steps(vec![step("chroma_key", FrameStage::Background, Cuts), only_on(&on)]);
+            let out = p.process(grey(8, 8, 100), &From("mine"));
+            assert_eq!(out.data, grey(8, 8, 100).data, "an earlier step made it already");
+            assert_eq!(out.alpha().map(|a| a.data[0]), Some(128));
+        }
     }
 
     /// Sits this frame out.
@@ -4069,7 +4164,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_plugin_shader_drops_the_cut_out_unless_it_is_known_to_keep_pixels_in_place() {
-        let owned = |stage, keeps| Entry::new("p".into(), stage, FrameStep::Shader(ShaderStep { keeps_geometry: keeps, wgsl: String::new(), uniforms: serde_json::json!({}), textures: Vec::new() }), None);
+        let owned = |stage, keeps| Entry::new("p".into(), stage, FrameStep::Shader(ShaderStep { keeps_geometry: keeps, wgsl: String::new(), uniforms: serde_json::json!({}), textures: Vec::new() }), None, None);
         for stage in [FrameStage::Effects, FrameStage::Colour, FrameStage::Privacy, FrameStage::Overlay, FrameStage::Combine, FrameStage::Cover, FrameStage::Final] {
             assert!(owned(stage, false).drops_alpha(), "{stage:?}");
             assert!(!owned(stage, true).drops_alpha(), "{stage:?}");

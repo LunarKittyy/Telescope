@@ -642,8 +642,9 @@ pub trait CpuStep: Send {
     fn card_size_textures(&mut self, _width: u32, _height: u32) -> Option<Vec<(String, Frame)>> {
         None
     }
-    /// Whether the step has nothing to do on any stream until it says otherwise, so a frame goes on as if it wasn't there (it isn't brought off the card for its sake).
-    fn idle(&self) -> bool {
+    /// Whether the step has nothing to do on this stream (None asks about every stream) until it says otherwise: frames go on as if it wasn't there, and an Either's shader isn't built.
+    /// Asked at the start of each frame, and again right before the step with whether the frame already carries a cut-out (Frame::alpha).
+    fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
         false
     }
     /// For the CPU half of an Either: Rgba frames (red is the value) the shader samples by name, asked with the frame on the CPU; the card re-uploads one only when its data Arc changed, None means never any.
