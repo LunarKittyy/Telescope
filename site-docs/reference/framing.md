@@ -95,6 +95,12 @@ Blur now
 
 With several cameras it watches the one shown in the window, and blurs the others while that one is covered.
 
+{% <upcoming version="5.5.0"> %}
+A camera that starts while Privacy blur is on is blurred until people have been looked for in its picture once. That usually takes less than a second.
+
+**Blur now** is still on after you close Telescope and open it again.
+{% </upcoming> %}
+
 ## Chroma key {#chroma-key}
 
 Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
