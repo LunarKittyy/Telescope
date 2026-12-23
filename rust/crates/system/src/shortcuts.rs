@@ -1231,6 +1231,12 @@ impl Plugin for ShortcutsPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
+        self.set_config(cfg)?;
+        self.refresh(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         if self.bindings.is_empty() {
             return vec![("Keyboard shortcuts".into(), "none".into())];

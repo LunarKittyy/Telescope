@@ -613,6 +613,12 @@ impl Plugin for DeskPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let state = if self.on { "on" } else { "off" };
         let marked = if self.corners.is_some() { "marked" } else { "not marked" };

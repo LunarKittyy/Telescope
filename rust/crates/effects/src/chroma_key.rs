@@ -894,6 +894,12 @@ impl Plugin for ChromaKeyPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         vec![("Chroma key".into(), format!("{}, {} screen, {} behind", if self.on { "on" } else { "off" }, self.screen, self.background))]
     }
