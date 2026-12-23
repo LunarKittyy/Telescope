@@ -12,10 +12,13 @@ list = []
 settings = []
 interpreter = ["dep:slint-interpreter"]
 languages = []
+live = ["slint/live-preview"]
 
 [dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
 slint-interpreter = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "internal"], optional = true }
+# Pictures in the program without the interpreter
+i-slint-core = { version = "=1.19.1", default-features = false, features = ["std", "image-decoders", "svg"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 png = "0.18"
 

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: try-compiled
+  group: try-compiled-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -84,6 +84,10 @@ jobs:
           for lang in de ja; do TELESCOPE_LANG=$lang SLINT_DUMP=$raw/$lang $t scenes $raw/$lang-pictures main-wide --scale 1; done
           find $raw -maxdepth 3 | head -60
           python3 try-compiled/prepare.py $raw
+          cargo build --locked -p telescope-shell --example measure_window
+          for run in 1 2 3 4; do
+            for w in "few window TelescopeWindow" "all window TelescopeWindow" "all settings TelescopeSettings"; do set -- $w; target/debug/examples/measure_window $raw/$1/$2 $RUNNER_TEMP/saved-$1 $2 $3; done
+          done
 
       - uses: actions/upload-artifact@v7
         with:
@@ -109,9 +113,9 @@ jobs:
           - { name: all, features: "interpreter,all", windows: "window all", profile: quick, dir: quick, edit: true }
           - { name: settings, features: "interpreter,settings", windows: settings, profile: quick, dir: quick }
           - { name: languages, features: "interpreter,all,languages", windows: all, profile: quick, dir: quick, languages: "1" }
-          - { name: every, features: "popout,all,settings,languages", windows: "", profile: quick, dir: quick, size: true }
+          - { name: every, features: "popout,all,settings,languages", windows: "popout all settings", profile: quick, dir: quick, size: true, languages: "1", hows: compiled }
+          - { name: live, features: "live,all", windows: all, profile: dev, dir: debug, edit: true, live: "1", hows: compiled }
           - { name: dev, features: "interpreter,all", windows: all, profile: dev, dir: debug, edit: true }
-          - { name: release, features: "interpreter,all", windows: all, profile: release, dir: release }
     defaults:
       run:
         working-directory: rust/try-compiled
@@ -127,6 +131,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang pkg-config libfontconfig1-dev libxkbcommon-dev fonts-inter fonts-noto-core fonts-noto-cjk python3-numpy python3-pil time
+      - name: Read the windows while the program runs
+        if: matrix.live
+        run: echo SLINT_LIVE_PREVIEW=1 >> $GITHUB_ENV
       - name: Build what doesn't change with the window
         run: |
           if [ -n "${{ matrix.size }}" ]; then
@@ -145,6 +152,7 @@ jobs:
         if: matrix.windows != ''
         env:
           LANGUAGES: ${{ matrix.languages }}
+          HOWS: ${{ matrix.hows || 'interpreted compiled' }}
         run: /usr/bin/python3 compare.py target/${{ matrix.dir }}/try-compiled out ${{ matrix.windows }}
       - name: Build again after changing one word in a card
         if: matrix.edit

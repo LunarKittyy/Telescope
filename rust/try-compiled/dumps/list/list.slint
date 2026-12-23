@@ -6,13 +6,14 @@ component ListCard inherits Card {
     in property <[Row]> rows;
     in property <bool> active: true;
     callback control(string, float);
+    pure function icon-of(name: string) -> image { name == "strength" ? Icons.strength : name == "aperture" ? Icons.aperture : Icons.named(name) }
     idle: !active; enabled: active; blocked: !active;
     for row in rows: VerticalLayout {
         if row.heading != "": SectionHeading { text: row.heading; }
-        if row.kind == "slider": RailSlider { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.label; tip-detail: row.tip; minimum: row.low; maximum: row.high; value: row.value; readout: row.text; has-default: true; default-value: row.start; moved(v) => { root.control(row.key, v); } }
-        if row.kind == "switch": SwitchRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.tip; checked: row.value != 0; toggled(v) => { root.control(row.key, v ? 1 : 0); } }
-        if row.kind == "choice": RailRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; ChoiceField { enabled: row.enabled; compact: true; caption: row.label; items: row.items; current: row.value; tip: row.label; tip-detail: row.tip; picked(i) => { root.control(row.key, i); } } }
-        if row.kind == "button": RailRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; Button { horizontal-stretch: 1; enabled: row.enabled; text: row.label; tip: row.label; tip-detail: row.tip; role: row.value != 0 ? "primary" : ""; hue: root.hue; clicked => { root.control(row.key, row.value != 0 ? 0 : 1); } } }
+        if row.kind == "slider": RailSlider { icon: root.icon-of(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.label; tip-detail: row.tip; minimum: row.low; maximum: row.high; value: row.value; readout: row.text; has-default: true; default-value: row.start; moved(v) => { root.control(row.key, v); } }
+        if row.kind == "switch": SwitchRow { icon: root.icon-of(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.tip; checked: row.value != 0; toggled(v) => { root.control(row.key, v ? 1 : 0); } }
+        if row.kind == "choice": RailRow { icon: root.icon-of(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; ChoiceField { enabled: row.enabled; compact: true; caption: row.label; items: row.items; current: row.value; tip: row.label; tip-detail: row.tip; picked(i) => { root.control(row.key, i); } } }
+        if row.kind == "button": RailRow { icon: root.icon-of(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; Button { horizontal-stretch: 1; enabled: row.enabled; text: row.label; tip: row.label; tip-detail: row.tip; role: row.value != 0 ? "primary" : ""; hue: root.hue; clicked => { root.control(row.key, row.value != 0 ? 0 : 1); } } }
     }
 }
 

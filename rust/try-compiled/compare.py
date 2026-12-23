@@ -13,12 +13,14 @@ program, out = sys.argv[1], Path(sys.argv[2])
 dumps = Path(__file__).parent / "dumps"
 out.mkdir(parents=True, exist_ok=True)
 # Only a program with the languages in it can draw the ones in another
+# Without the interpreter in the program there is only one way to draw
+HOWS = os.environ.get("HOWS", "interpreted compiled").split()
 LANGUAGES = os.environ.get("LANGUAGES") == "1"
 rows, wrong = [], 0
 for window in sys.argv[3:]:
     for state in sorted(p for p in dumps.glob(f"{window}-*.json") if LANGUAGES or json.loads(p.read_text()).get("language", "en") == "en"):
         took = {}
-        for how in ("interpreted", "compiled"):
+        for how in HOWS:
             runs = []
             for _ in range(5):
                 done = subprocess.run([program, how, window, str(state), str(out / f"{state.stem}-{how}")], capture_output=True, text=True, timeout=600)
@@ -27,7 +29,7 @@ for window in sys.argv[3:]:
                     break
                 runs.append(json.loads(done.stdout.strip().splitlines()[-1])["took"])
             if runs:
-                took[how] = {k: sorted(r.get(k, 0) for r in runs)[len(runs) // 2] for k in ("compile_ms", "made_ms", "set_ms", "first_paint_ms", "made_mb", "painted_mb")}
+                took[how] = {k: sorted(r.get(k, 0) for r in runs)[len(runs) // 2] for k in ("compile_ms", "made_ms", "set_ms", "first_paint_ms", "made_mb", "painted_mb", "all_mb")}
                 took[how]["clicks_ms"] = [sorted(r["clicks_ms"][i] for r in runs)[len(runs) // 2] for i in range(len(runs[0]["clicks_ms"]))]
                 if runs[0]["unset"]:
                     print(f"{state.stem} {how} couldn't set {runs[0]['unset'][:12]} ({len(runs[0]['unset'])})")

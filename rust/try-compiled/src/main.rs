@@ -28,11 +28,19 @@ impl Platform for Screen {
     }
 }
 
-/// This process's own memory in MB, without what it shares with others.
-fn private_mb() -> f64 {
-    let text = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap_or_default();
-    text.lines().filter(|l| l.starts_with("Private_")).filter_map(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).sum::<f64>() / 1024.0
+/// Memory that is this process's own, in MB, without the program's file.
+fn anon() -> f64 {
+    let text = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    text.lines().find(|l| l.starts_with("RssAnon")).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap_or(0.0) / 1024.0
 }
+
+/// All of this process that is in memory, the program's file included.
+fn all_mb() -> f64 {
+    let text = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    text.lines().find(|l| l.starts_with("VmRSS")).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap_or(0.0) / 1024.0
+}
+
+thread_local!(static AT_START: Cell<f64> = const { Cell::new(0.0) });
 
 fn ms(since: Instant) -> f64 {
     (since.elapsed().as_secs_f64() * 1e5).round() / 100.0
@@ -68,11 +76,11 @@ impl Drawn {
 }
 
 fn run<C: ComponentHandle>(window: &Rc<MinimalSoftwareWindow>, state: &Value, out: &str, make: impl FnOnce() -> C, set: impl Fn(&C, &str, &str, &Value) -> bool) -> Value {
-    let before = private_mb();
+    let before = AT_START.get();
     let t = Instant::now();
     let ui = make();
     let made = ms(t);
-    let made_mb = private_mb();
+    let made_mb = anon();
     let t = Instant::now();
     let mut unset = Vec::new();
     for (global, values) in state["globals"].as_object().into_iter().flatten() {
@@ -98,7 +106,7 @@ fn run<C: ComponentHandle>(window: &Rc<MinimalSoftwareWindow>, state: &Value, ou
     settle();
     drawn.draw(window);
     drawn.save(&format!("{out}.png"));
-    let painted_mb = private_mb();
+    let (painted_mb, rss) = (anon(), all_mb());
     let mut clicks = Vec::new();
     for (i, at) in state["clicks"].as_array().into_iter().flatten().enumerate() {
         let position = LogicalPosition::new(at[0].as_f64().unwrap() as f32, at[1].as_f64().unwrap() as f32);
@@ -122,7 +130,7 @@ fn run<C: ComponentHandle>(window: &Rc<MinimalSoftwareWindow>, state: &Value, ou
         drawn.save(&format!("{out}-click{i}.png"));
         clicks.push(took[5]);
     }
-    json!({"made_ms": made, "set_ms": set_ms, "first_paint_ms": first_paint, "clicks_ms": clicks, "before_mb": before, "made_mb": made_mb - before, "painted_mb": painted_mb - before, "unset": unset})
+    json!({"made_ms": made, "set_ms": set_ms, "first_paint_ms": first_paint, "clicks_ms": clicks, "before_mb": before, "made_mb": made_mb - before, "painted_mb": painted_mb - before, "all_mb": rss, "unset": unset})
 }
 
 macro_rules! compiled {
@@ -139,6 +147,7 @@ macro_rules! compiled {
 
 fn main() {
     let [_, how, name, state, out] = std::env::args().collect::<Vec<_>>().try_into().expect("compiled|interpreted WINDOW STATE OUT");
+    AT_START.set(anon());
     let state: Value = serde_json::from_str(&std::fs::read_to_string(state).unwrap()).unwrap();
     let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     slint::platform::set_platform(Box::new(Screen(window.clone()))).unwrap();
