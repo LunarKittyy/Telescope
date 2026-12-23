@@ -2546,8 +2546,8 @@ impl ConnectionPlugin {
             (c.selected_id.as_deref() == pid, c.streaming)
         };
         if same && !force {
-            if pid.is_some() {
-                self.conn().pending_pick = None; // picking the phone already shown still overrules a waiting saved pick
+            if pid.is_some() && self.conn().pending_pick.take().is_some() {
+                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
             }
             return;
         }
@@ -4331,7 +4331,9 @@ mod tests {
         let mut e = env();
         let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
+        let before = e.count("schedule_save");
         e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
+        assert!(e.count("schedule_save") > before, "or the next start waits for the browser again");
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
         assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"));
         assert_eq!(e.plugin.get_config()["selected_phone"], "id-a");
