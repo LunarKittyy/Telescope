@@ -83,7 +83,7 @@ impl MicWorker for AudioWorker {
         self.controls().set_auto_level(on)
     }
     fn set_noise_reduction(&self, on: bool) {
-        self.controls().set_noise_reduction(on)
+        AudioWorker::set_noise_reduction(self, on)
     }
     fn take_level(&self) -> (f32, f32, bool) {
         AudioWorker::take_level(self)

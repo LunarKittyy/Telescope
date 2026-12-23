@@ -197,10 +197,11 @@ impl<P: FrameProcessor> Denoise for Denoiser<P> {
 
 /// A fresh denoiser, or None without the library.
 pub fn make() -> Result<Option<Box<dyn Denoise>>, String> {
-    match load() {
-        Some(lib) => Ok(Some(Box::new(Denoiser::new(Rnnoise::new(lib)?)))),
-        None => Ok(None),
-    }
+    let Some(lib) = load() else { return Ok(None) };
+    // One loud frame through another one first: that reads the library in from the disk, which the sound can't wait for
+    let loud = std::array::from_fn(|i| if i % 48 < 24 { 3000.0 } else { -3000.0 });
+    Rnnoise::new(lib.clone())?.process_frame(&mut [0.0; FRAME], &loud);
+    Ok(Some(Box::new(Denoiser::new(Rnnoise::new(lib)?))))
 }
 
 #[cfg(test)]

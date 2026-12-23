@@ -153,6 +153,13 @@ impl AudioWorker {
         }
     }
 
+    /// Wakes the writer too, which makes it and lets go of it.
+    pub fn set_noise_reduction(&self, on: bool) {
+        let _wakes = self.shared.wakes.lock().unwrap_or_else(|e| e.into_inner());
+        self.shared.controls.set_noise_reduction(on);
+        self.shared.signal.notify_all();
+    }
+
     pub fn controls(&self) -> &Controls {
         &self.shared.controls
     }
@@ -174,7 +181,7 @@ impl AudioWorker {
         let open_sink = self.open_sink.clone();
         let make = self.make_denoiser.take().unwrap_or_else(|| Box::new(|| Ok(None)));
         self.threads.push(std::thread::Builder::new().name("mic-write".into())
-            .spawn(move || write_loop(&s, &open_sink, &Filler::new(s.clone(), Shaper::new(make)))).expect("thread"));
+            .spawn(move || write_loop(&s, &open_sink, &Filler::new(s.clone()), Some(make))).expect("thread"));
     }
 
     pub fn stop(&mut self) {
@@ -237,8 +244,8 @@ impl MicStream for AudioWorker {
         c.set_muted(settings.muted);
         c.set_gain(10f32.powf(settings.gain_db / 20.0));
         c.set_limit(settings.limiter);
-        c.set_noise_reduction(settings.noise_reduction);
         c.set_auto_level(settings.auto_level);
+        self.set_noise_reduction(settings.noise_reduction);
     }
 
     fn level(&self) -> MicLevel {
@@ -371,8 +378,8 @@ struct Filler {
 }
 
 impl Filler {
-    fn new(shared: Arc<Shared>, shaper: Shaper) -> Arc<Mutex<Filler>> {
-        Arc::new(Mutex::new(Filler { shared, shaper, left: Vec::new() }))
+    fn new(shared: Arc<Shared>) -> Arc<Mutex<Filler>> {
+        Arc::new(Mutex::new(Filler { shared, shaper: Shaper::default(), left: Vec::new() }))
     }
 
     /// The next 10 ms.
@@ -404,14 +411,33 @@ fn lock(filler: &Mutex<Filler>) -> std::sync::MutexGuard<'_, Filler> {
     filler.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Makes noise reduction for the filler and lets go of what it's done with, on the writer thread and with the filler free meanwhile. Gives
+/// whether noise reduction is on.
+fn tend(c: &Controls, filler: &Mutex<Filler>, make: &mut Option<MakeDenoiser>) -> bool {
+    let done = lock(filler).shaper.take_done();
+    drop(done);
+    let on = c.noise_reduction();
+    if on && !lock(filler).shaper.has_denoiser() {
+        match make.as_mut().map(|make| make()) {
+            Some(Ok(Some(made))) => lock(filler).shaper.set_denoiser(made),
+            Some(Err(e)) => {
+                log::error!("Couldn't start noise reduction: {e}");
+                *make = None; // logged once; the audio carries on without it
+            }
+            _ => {}
+        }
+    }
+    on
+}
+
 /// How long a stopping microphone that asks for its sound gets to take the fade to silence: a cut in the middle of a word clicks.
 const FADE_OUT: Duration = Duration::from_millis(30);
 
-fn write_loop(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>) {
+fn write_loop(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, mut make: Option<MakeDenoiser>) {
     // The output is reopened after a failure (a restarted sound server, a reader that went away)
     let mut failed = false;
     while !s.stopped() {
-        let Some(problem) = write_once(s, open_sink, filler, failed) else { break };
+        let Some(problem) = write_once(s, open_sink, filler, &mut make, failed) else { break };
         if s.stopped() {
             break;
         }
@@ -424,7 +450,7 @@ fn write_loop(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>) {
     }
 }
 
-fn write_once(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, recovering: bool) -> Option<String> {
+fn write_once(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, make: &mut Option<MakeDenoiser>, recovering: bool) -> Option<String> {
     let mut sink = match open_sink() {
         Ok(sink) => sink,
         Err(e) => {
@@ -438,10 +464,11 @@ fn write_once(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, rec
         (s.on_status)("ok", "");
     }
     let failure = match sink.device() {
-        Some(device) => hand_to(s, &*device, filler),
+        Some(device) => hand_to(s, &*device, filler, make),
         None => loop {
             // Asked before the chunk is made, so the last one written is the fade to silence
             let last = s.stopped();
+            tend(&s.controls, filler, make);
             let data = lock(filler).chunk();
             match sink.write(&data) {
                 Err(e) => break Some(e.to_string()),
@@ -461,12 +488,14 @@ fn write_once(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, rec
 }
 
 /// Lets a microphone that asks for its sound take it until the worker stops or the microphone is gone, which is said why.
-fn hand_to(s: &Shared, device: &dyn MicDevice, filler: &Arc<Mutex<Filler>>) -> Option<String> {
+fn hand_to(s: &Shared, device: &dyn MicDevice, filler: &Arc<Mutex<Filler>>, make: &mut Option<MakeDenoiser>) -> Option<String> {
     let f = filler.clone();
+    tend(&s.controls, filler, make);
     device.fill_from(Some(Box::new(move |out| lock(&f).fill(out))));
     while !s.stopped() && device.alive() {
+        let on = tend(&s.controls, filler, make);
         let wakes = s.wakes.lock().unwrap_or_else(|e| e.into_inner());
-        if !s.stopped() {
+        if !s.stopped() && s.controls.noise_reduction() == on {
             drop(s.signal.wait_timeout(wakes, Duration::from_secs(1)));
         }
     }
@@ -677,6 +706,73 @@ pub(crate) mod tests {
         assert!(until(|| devices.lock().unwrap()[1].fill.lock().unwrap().is_some(), 3.0));
         w.stop();
         assert!(statuses.lock().unwrap().iter().any(|(k, _)| k == "err"));
+    }
+
+    #[test]
+    fn noise_reduction_is_made_and_let_go_of_away_from_the_thread_an_app_waits_on() {
+        type Where = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
+        struct Halves(Where);
+        impl crate::denoise::Denoise for Halves {
+            fn process(&mut self, samples: &[f32]) -> Vec<f32> {
+                samples.iter().map(|v| v / 2.0).collect()
+            }
+        }
+        fn note(w: &Where, what: &'static str) {
+            w.lock().unwrap().push((what, std::thread::current().name().map(str::to_string)));
+        }
+        impl Drop for Halves {
+            fn drop(&mut self) {
+                note(&self.0, "gone");
+            }
+        }
+        let seen = Where::default();
+        let (device, m, closed) = (Arc::new(Recorded::default()), seen.clone(), Arc::<AtomicBool>::default());
+        let d = device.clone();
+        let mut w = AudioWorker::with("a", endless(20, &closed), Arc::new(move || Ok(Box::new(Asking(d.clone())) as Box<dyn MicSink>)), Arc::new(|_, _| {}),
+                                      Duration::from_millis(20), Box::new(move || {
+            note(&m, "made");
+            Ok(Some(Box::new(Halves(m.clone())) as Box<dyn crate::denoise::Denoise>))
+        }));
+        w.start();
+        for (on, level) in [(false, 20), (true, 10), (false, 20)] {
+            w.set_noise_reduction(on);
+            assert!(until(|| device.take(480).iter().all(|&s| s == level), 3.0), "{on}");
+        }
+        assert!(until(|| { device.take(480); seen.lock().unwrap().len() == 2 }, 3.0), "it was kept");
+        w.stop();
+        assert_eq!(*seen.lock().unwrap(), [("made", Some("mic-write".to_string())), ("gone", Some("mic-write".to_string()))]);
+    }
+
+    struct Caught;
+
+    static LOGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    impl log::Log for Caught {
+        fn enabled(&self, _: &log::Metadata) -> bool {
+            true
+        }
+        fn log(&self, record: &log::Record) {
+            LOGGED.lock().unwrap().push(record.args().to_string());
+        }
+        fn flush(&self) {}
+    }
+
+    #[test]
+    fn noise_reduction_that_fails_to_start_is_logged_once_and_the_audio_carries_on() {
+        let _ = log::set_logger(&Caught);
+        log::set_max_level(log::LevelFilter::Error);
+        let (sink, closed, tries) = (Sink::default(), Arc::<AtomicBool>::default(), Arc::new(AtomicU64::new(0)));
+        let t = tries.clone();
+        let mut w = AudioWorker::with("a", endless(1000, &closed), sink_opener(&sink), Arc::new(|_, _| {}), Duration::from_millis(20), Box::new(move || {
+            t.fetch_add(1, Ordering::SeqCst);
+            Err("it has no room".into())
+        }));
+        w.set_noise_reduction(true);
+        w.start();
+        assert!(until(|| sink.data.lock().unwrap().iter().filter(|&&s| s == 1000).count() > 4800, 3.0));
+        w.stop();
+        assert_eq!(tries.load(Ordering::SeqCst), 1);
+        assert_eq!(LOGGED.lock().unwrap().iter().filter(|l| l.contains("noise reduction: it has no room")).count(), 1);
     }
 
     #[test]
