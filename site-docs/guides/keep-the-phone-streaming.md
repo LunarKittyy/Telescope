@@ -54,7 +54,11 @@ The **Phone** card on the computer can warn you or stop the stream at a battery 
 
 ## Start it without touching the phone {#wait .step}
 
-Turn on **Wait for my computer** in the phone app. You can then start the camera from your desk with the screen off or the app closed. **Stop waiting** in the phone's notification ends it. After a restart of the phone or an update of the app, tap the notification that asks to keep waiting.
+Turn on **Wait for my computer** in the phone app. You can then start the camera from your desk with the screen off or the app closed. **Stop waiting** in the phone's notification ends it.
+
+{% <upcoming version="5.5.0"> %}
+After you restart the phone or update the app, tap the **Tap to keep waiting for your computer** notification.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/wait-for-computer.webp" alt="The phone app's Network card with the Wait for my computer switch outlined" /> }}
