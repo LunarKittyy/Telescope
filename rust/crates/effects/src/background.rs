@@ -1,4 +1,4 @@
-//! The Background plugin: blurs what's behind you or swaps it for a picture. It's a CPU step on purpose: the person mask only reaches a frame step through FrameContext, and a shader step has no way to ask for it.
+//! The Background plugin: blurs what's behind you or swaps it for a picture. The person is found with the frame itself, on the graphics card (media's person.wgsl) or here (core::person_cut); only the High quality cutout comes from the vision service, through FrameContext.
 
 use crate::compositor::cover;
 use crate::cpu::Rgb;
@@ -8,14 +8,16 @@ use crate::shared::{no_pictures, thumb_of, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::Path;
-use std::sync::{Arc, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::config::clamped_int;
 use telescope_core::event::Event;
-use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
+use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PersonCut, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
-use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares};
+use telescope_core::image::{keep_bytes, over_rows, planes_up_to_420, resize_area, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares};
+use telescope_core::person_cut::{PersonFinder, Yuv};
+use telescope_core::person_net;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
@@ -165,8 +167,14 @@ enum Backdrop {
     Picture(Arc<Rgb>),
 }
 
+/// The finders of steps that were replaced, by stream, so a stream whose settings change goes on with its own.
+type Finders = Arc<Mutex<Vec<(String, PersonFinder)>>>;
+
 struct Step {
     settings: Settings,
+    /// What finds this stream's person, made with the first frame it is needed for
+    finder: Option<(String, PersonFinder)>,
+    finders: Finders,
     /// Whose cut-out goes onto the frame as its alpha plane
     wanted: Wanted,
     /// The picture scaled to cover this frame's size
@@ -192,7 +200,14 @@ struct CardMask {
     source: String,
     number: u64,
     size: (usize, usize),
-    mask: Option<Arc<Vec<u8>>>,
+    mask: Option<Mask>,
+}
+
+/// A person mask and what is still to be done to its edge: the two sliders for the vision service's, nothing for one the finder cut out.
+#[derive(Clone)]
+struct Mask {
+    data: Arc<Vec<u8>>,
+    shaping: (i64, i64),
 }
 
 /// What a mask turned into for the card (Rgba, red the value): the feathered cutout at a quarter size and the share left for the blur at an eighth, each with what it was made from. None where there's nothing to say.
@@ -249,10 +264,13 @@ impl Derived {
 impl Quarter {
     /// The feathered mask scaled up to a frame of this size, None while nobody is in it.
     fn wide(&mut self, (w, h): (usize, usize)) -> Option<&Wide> {
+        if self.wide.is_some() {
+            return self.wide.as_ref();
+        }
         let (qw, qh) = self.size;
         let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
         let soft = self.soft.as_ref().map(|(_, g)| g).filter(|g| g.data.iter().any(|&v| v != 0))?;
-        Some(self.wide.get_or_insert_with(|| Wide { luma: resize_linear_fixed(&soft.data, qw, qh, 1, w, h), chroma: resize_linear_fixed(&soft.data, qw, qh, 1, cw, ch) }))
+        Some(self.wide.insert(Wide { luma: resize_linear_fixed(&soft.data, qw, qh, 1, w, h), chroma: resize_linear_fixed(&soft.data, qw, qh, 1, cw, ch) }))
     }
 
     /// The feathered mask as the frame's alpha plane: nobody in it is all zero.
@@ -267,6 +285,18 @@ impl Quarter {
 
 fn background_alpha(w: usize, h: usize, data: Vec<u8>) -> Arc<Alpha> {
     Arc::new(Alpha::new(w as u32, h as u32, data, false).keep_opaque_when_empty())
+}
+
+impl Drop for Step {
+    fn drop(&mut self) {
+        if let (Some(finder), Ok(mut kept)) = (self.finder.take(), self.finders.lock()) {
+            // One a stream, and streams come and go
+            kept.retain(|(of, _)| *of != finder.0);
+            kept.push(finder);
+            let extra = kept.len().saturating_sub(4);
+            kept.drain(..extra);
+        }
+    }
 }
 
 impl CpuStep for Step {
@@ -301,6 +331,15 @@ impl CpuStep for Step {
         true
     }
 
+    /// The normal cutout is found on the card; the high quality one and a cut-out for another plugin still come from the vision service.
+    fn card_person(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
+        if self.settings.high_quality || self.wants_cut_out(frame, ctx) {
+            return None;
+        }
+        let room = self.card_room_picture((frame.width as usize, frame.height as usize)).map(|f| (ROOM_PICTURE.to_string(), f));
+        Some((person_cut(self.settings.edges, self.settings.cut_in), room.into_iter().collect()))
+    }
+
     /// The cut-out for a stream that wants it, made on the CPU the way `run` makes it, since the card's blur never gives the frame one.
     fn card_cut_out(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<Alpha>> {
         let snapshot = self.card_mask.take();
@@ -319,7 +358,6 @@ impl CpuStep for Step {
         let size = if by_planes { ((w / 4).max(1), (h / 4).max(1)) } else { (w, h) };
         let mask = self.mask_at(frame, ctx, size);
         self.card_mask = Some(CardMask { source: ctx.source_id().to_string(), number: frame.number, size, mask: mask.clone() });
-        let quarter = by_planes.then(|| mask.clone()).flatten();
         let blur = matches!(self.backdrop(), Backdrop::Blur);
         let room = self.card_room_picture((w, h)).map(|f| (ROOM_PICTURE.to_string(), f));
         let Some(src) = mask else {
@@ -327,8 +365,8 @@ impl CpuStep for Step {
             self.card = CardPictures::default();
             return Some(room.into_iter().collect());
         };
-        let key: CardKey = (src.clone(), (self.settings.edges, self.settings.cut_in), (w, h));
-        if let Some(src) = quarter {
+        let key: CardKey = (src.data.clone(), src.shaping, (w, h));
+        if by_planes {
             let q = self.derive(src, (w, h), blur);
             if self.card.soft.as_ref().is_none_or(|(k, _)| !same_card_key(k, &key)) {
                 let soft = q.soft.as_ref().map(|(_, g)| g).filter(|g| g.data.iter().any(|&v| v != 0));
@@ -341,7 +379,7 @@ impl CpuStep for Step {
             }
             self.quarter = Some(q);
         } else {
-            self.full_card_pictures(&src, key, (w, h));
+            self.full_card_pictures(&src.data, key, (w, h));
         }
         let mut out = Vec::new();
         for (name, kept) in [(BLUR_CUTOUT, &self.card.soft), (BLUR_WEIGHTS, &self.card.weights)] {
@@ -393,7 +431,7 @@ impl Step {
 
     /// The pictures for a frame the CPU way does with its full-size mask: the cutout is the mask itself when there's no feathering or cutting in, else what `soften_cut` makes before it's scaled up (the card scales it as it samples), and the share is the mask shrunk to the blur's size.
     fn full_card_pictures(&mut self, src: &Arc<Vec<u8>>, key: CardKey, (w, h): (usize, usize)) {
-        let (edges, cut) = (self.settings.edges, self.settings.cut_in);
+        let (edges, cut) = key.1;
         let whole = || Gray { w, h, data: src.to_vec() };
         if self.card.soft.as_ref().is_none_or(|(k, _)| !same_card_key(k, &key)) {
             let soft = if edges <= 0 && cut <= 0 {
@@ -409,6 +447,14 @@ impl Step {
             self.card.weights = Some((key, Some(rest).filter(|r| r.data.iter().any(|&m| m != 0)).map(|r| card_picture(r.w, r.h, r.data.iter().map(|m| 255 - m)))));
         }
     }
+}
+
+/// The card's cut for the two sliders: up to the default Edges the border follows the picture, from crisp to natural, and past it it turns into the plain soft mask.
+fn person_cut(edges: i64, cut_in: i64) -> PersonCut {
+    let crisp = 0.2 * (1.0 - edges.min(DEFAULT_EDGES) as f32 / DEFAULT_EDGES as f32);
+    let soft = (edges - DEFAULT_EDGES).max(0) as f32 / (10 - DEFAULT_EDGES) as f32;
+    // Cut in counts pixels of the quarter-size mask, 480 across a 1080p picture
+    PersonCut { soft: soft * 0.9, pull_in: cut_in as f32 * 256.0 / 480.0, ramp: (0.15 + crisp, 0.85 - crisp) }
 }
 
 fn same_card_key(a: &CardKey, b: &CardKey) -> bool {
@@ -485,12 +531,11 @@ impl Step {
     }
 
     /// What the full-size mask leads to for these settings, the last frame's where the mask is the same one.
-    fn derived_for(&mut self, mask: Arc<Vec<u8>>, size: (usize, usize)) -> Derived {
+    fn derived_for(&mut self, Mask { data, shaping }: Mask, size: (usize, usize)) -> Derived {
         let mut derived = match self.derived.take() {
-            Some(d) if Arc::ptr_eq(&d.src, &mask) && d.size == size => d,
-            _ => Derived { src: mask, size, soft: None, rest: None, alpha: None },
+            Some(d) if Arc::ptr_eq(&d.src, &data) && d.size == size => d,
+            _ => Derived { src: data, size, soft: None, rest: None, alpha: None },
         };
-        let shaping = (self.settings.edges, self.settings.cut_in);
         if derived.soft.as_ref().is_none_or(|(e, _)| *e != shaping) {
             let whole = Gray { w: size.0, h: size.1, data: derived.src.to_vec() };
             derived.soft = Some((shaping, whole.soften_cut(shaping.0, shaping.1)));
@@ -519,15 +564,48 @@ impl Step {
         self.covered.get_or_insert_with(|| cover(picture, rgb.w, rgb.h))
     }
 
-    /// The last good mask at the requested size, mapped onto this frame while a fresh mask is computed.
-    fn mask_at(&self, frame: &Frame, ctx: &dyn FrameContext, (qw, qh): (usize, usize)) -> Option<Arc<Vec<u8>>> {
-        ctx.background_mask_at(frame, qw, qh, self.settings.high_quality).filter(|m| m.len() == qw * qh)
+    /// The High quality cutout's last good mask at the requested size, mapped onto this frame while a fresh one is computed. None with it off, or while the vision service has nothing to give.
+    fn better_mask_at(&self, frame: &Frame, ctx: &dyn FrameContext, (qw, qh): (usize, usize)) -> Option<Arc<Vec<u8>>> {
+        self.settings.high_quality.then(|| ctx.background_mask_at(frame, qw, qh, true)).flatten().filter(|m| m.len() == qw * qh)
+    }
+
+    /// The mask at the requested size: the High quality cutout's, or else this frame's own from the finder.
+    fn mask_at(&mut self, frame: &Frame, ctx: &dyn FrameContext, (qw, qh): (usize, usize)) -> Option<Mask> {
+        if let Some(data) = self.better_mask_at(frame, ctx, (qw, qh)) {
+            return Some(Mask { data, shaping: (self.settings.edges, self.settings.cut_in) });
+        }
+        let picture = ctx.small_picture().unwrap_or(frame);
+        let data = self.find(picture, ctx)?.share_at(picture, qw, qh)?;
+        Some(Mask { data: Arc::new(data), shaping: (0, 0) })
+    }
+
+    /// The stream's finder once it has found the person in this picture; None for a picture that can't be read.
+    fn find(&mut self, picture: &Frame, ctx: &dyn FrameContext) -> Option<&mut PersonFinder> {
+        let source = ctx.source_id();
+        if self.finder.as_ref().is_none_or(|(of, _)| of != source) {
+            let mut kept = self.finders.lock().unwrap();
+            let own = kept.iter().position(|(of, _)| of == source).map(|i| kept.swap_remove(i));
+            self.finder = Some(own.unwrap_or_else(|| (source.to_string(), PersonFinder::default())));
+        }
+        let cut = person_cut(self.settings.edges, self.settings.cut_in);
+        let (_, finder) = self.finder.as_mut()?;
+        finder.find(picture, &cut, ctx.effort()).then_some(finder)
+    }
+
+    /// The person found in a frame in YUV and cut out along the edges of its own planes.
+    fn found(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Quarter> {
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        let finder = self.find(frame, ctx)?;
+        let luma = finder.share(Yuv { planes: frame.i420_planes()?, size: (w, h), chroma: (cw, ch) });
+        let chroma = resize_area(&luma, w, h, 1, cw, ch);
+        let rest = Gray { w: person_net::WIDTH, h: person_net::HEIGHT, data: finder.person() }.shrink((w / BLUR_SMALL).max(1), (h / BLUR_SMALL).max(1));
+        Some(Quarter { src: Arc::default(), size: (0, 0), full: (w, h), soft: None, rest: Some(rest), wide: Some(Wide { luma, chroma }), weights: None, alpha: None })
     }
 
     /// What the quarter-size mask leads to for these settings: the cutout feathered, and for the blur the mask at an eighth. What was kept from the last frame is used where the mask is the same one.
-    fn derive(&mut self, src: Arc<Vec<u8>>, (w, h): (usize, usize), blur: bool) -> Quarter {
+    fn derive(&mut self, Mask { data: src, shaping: edges }: Mask, (w, h): (usize, usize), blur: bool) -> Quarter {
         let (qw, qh) = ((w / 4).max(1), (h / 4).max(1));
-        let edges = (self.settings.edges, self.settings.cut_in);
         let mut q = match self.quarter.take() {
             Some(q) if Arc::ptr_eq(&q.src, &src) && q.size == (qw, qh) && q.full == (w, h) => q,
             _ => Quarter { src, size: (qw, qh), full: (w, h), soft: None, rest: None, wide: None, weights: None, alpha: None },
@@ -559,9 +637,12 @@ impl Step {
         }
         let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
         let (qw, qh) = ((w / 4).max(1), (h / 4).max(1));
-        // The high quality mask is the normal one while that model isn't downloaded, loaded or in time, so this never has less
-        let mask = self.mask_at(frame, ctx, (qw, qh));
-        let mut quarter = mask.map(|src| self.derive(src, (w, h), blur));
+        let better = self.better_mask_at(frame, ctx, (qw, qh));
+        let keep = better.is_some();
+        let mut quarter = match better {
+            Some(data) => Some(self.derive(Mask { data, shaping: (self.settings.edges, self.settings.cut_in) }, (w, h), blur)),
+            None => self.found(frame, ctx),
+        };
         let mut out = spare_bytes(frame.data.len());
         // the background goes down first, and the frame goes over it where the mask is
         if blur {
@@ -603,7 +684,13 @@ impl Step {
             };
             frame.set_alpha(alpha);
         }
-        self.quarter = quarter;
+        if keep {
+            self.quarter = quarter;
+        } else if let Some(Wide { luma, chroma }) = quarter.and_then(|q| q.wide) {
+            // Made anew with every frame, so the memory goes round
+            keep_bytes(luma);
+            keep_bytes(chroma);
+        }
         true
     }
 
@@ -641,6 +728,7 @@ pub struct BackgroundPlugin {
     retell_hiding: bool,
     /// The streams whose cut-out is wanted (Event::CutOutWantedBy), which the steps read
     wanted: Wanted,
+    finders: Finders,
     /// Blur was switched on by a stream wanting its cut-out while the mode was Off, not picked on the card: it goes back to Off with the last stream's, and is saved as Off meanwhile.
     auto_on: bool,
 }
@@ -681,6 +769,7 @@ impl BackgroundPlugin {
             told_hiding: None,
             retell_hiding: false,
             wanted: Wanted::default(),
+            finders: Finders::default(),
             auto_on: false,
         }
     }
@@ -730,18 +819,12 @@ impl BackgroundPlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.report_hiding(host);
         let mut props = self.all_props();
-        let (only_cutout, problem) = (vision_row::only_cutout(&*host), vision_row::background_problem(&*host));
-        let row = vision_row::props(&*host, self.mode != 0 && !(only_cutout && self.high_quality), &problem);
-        // The preview shows the blur only while it streams and the person can be told from the room; until then the bubble does
-        let working = host.is_streaming() && row.get("vision-text").and_then(Value::as_str) == Some("");
         if let Value::Object(p) = &mut props {
-            if let Value::Object(row) = row {
-                p.extend(row);
-            }
             if let Value::Object(note) = vision_row::cutout_props(&*host, self.mode != 0 && self.high_quality) {
                 p.extend(note);
             }
-            p.insert("blur-peek".into(), json!(if self.mode_name() == "blur" && working { "" } else { "picture" }));
+            // The preview shows the blur only while it streams; until then the bubble does
+            p.insert("blur-peek".into(), json!(if self.mode_name() == "blur" && host.is_streaming() { "" } else { "picture" }));
         }
         host.set_ui_props("card", &props);
         if !self.thumb_sent {
@@ -830,7 +913,6 @@ impl Plugin for BackgroundPlugin {
             category: "look".into(),
             icon: "image".into(),
             optional: true,
-            needs_vision: true,
             in_presets: true,
             // a blur or picture behind you on one camera, not on the desk camera too
             device_local: true,
@@ -873,7 +955,7 @@ impl Plugin for BackgroundPlugin {
         if let Some(on) = self.paired.hear(event) {
             host.set_ui_props("card", &json!({"active": on}));
         }
-        if vision_row::changes_it(event) || vision_row::changes_cutout(event) || matches!(event, Event::StreamStarted { .. } | Event::StreamStopped) {
+        if vision_row::changes_cutout(event) || matches!(event, Event::StreamStarted { .. } | Event::StreamStopped) {
             self.show(host);
         }
         if let Event::RequestDone { request, ok, data, .. } = event {
@@ -945,10 +1027,6 @@ impl Plugin for BackgroundPlugin {
                     host.schedule_save();
                 }
             }
-            "download-clicked" => {
-                host.download_vision();
-                self.show(host);
-            }
             "cutout-download-clicked" => {
                 host.download_matting();
                 self.show(host);
@@ -997,7 +1075,11 @@ impl Plugin for BackgroundPlugin {
         // Blur that only a cut-out switched on isn't the chosen mode, and its step stops by itself
         let mode = if self.auto_on { 0 } else { self.mode };
         let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
-        let step = Box::new(Step { settings, wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None });
+        if mode == 0 {
+            // What was kept goes with the last step that uses it
+            self.finders = Finders::default();
+        }
+        let step = Box::new(Step { settings, finder: None, finders: self.finders.clone(), wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None });
         // Both go to the graphics card while it has room; a picture that can't be read leaves Picture mode on the CPU, where it blurs
         Some(match (MODES[mode].0, &self.picture) {
             ("picture", Some(_)) => FrameStep::Either(card_picture_step(), step),
@@ -1071,3 +1153,7 @@ pub(crate) mod tests;
 #[cfg(test)]
 #[path = "background_card_tests.rs"]
 mod card_tests;
+
+#[cfg(test)]
+#[path = "background_person_tests.rs"]
+mod person_tests;

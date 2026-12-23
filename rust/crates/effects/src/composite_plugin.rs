@@ -12,7 +12,6 @@ use crate::composite::{clean_layout, clean_layouts, clean_name, layout_dict, sam
 use crate::compositor::{Compositor, Frames};
 use crate::shared::{no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
-use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -322,7 +321,7 @@ pub struct CompositePlugin {
     /// The streams whose Cut out was last announced on (Event::CutOutWantedBy), so only a change is announced again.
     cut_outs_told: BTreeSet<String>,
     /// Why a cut-out tile shows nothing, and whether a download would help; None while no such tile is on.
-    cut_out_note: Option<(String, bool)>,
+    cut_out_note: Option<String>,
     /// How the picture goes from one layout to the next when one is switched to.
     transition: Spec,
     /// The Auto director's switch, and what it has seen while it's on.
@@ -645,12 +644,10 @@ impl CompositePlugin {
     fn card_props(&self) -> Value {
         let names = self.names();
         let current = names.iter().position(|n| *n == self.saved_match()).map_or(-1, |i| i as i64);
-        let (problem, download) = self.cut_out_note.clone().unwrap_or_default();
         let mut props = Self::fixed_props();
         if let Value::Object(o) = &mut props {
             o.extend([
-                ("vision-text".to_string(), json!(problem)),
-                ("vision-download".to_string(), json!(download)),
+                ("cut-out-text".to_string(), json!(self.cut_out_note.as_deref().unwrap_or_default())),
                 ("on".to_string(), json!(self.on)),
                 ("layout-items".to_string(), json!(names)),
                 ("layout-current".to_string(), json!(current)),
@@ -725,14 +722,12 @@ impl CompositePlugin {
     const CUT_OUT_NOTE_TIMER: &'static str = "cut-out-note";
     const CUT_OUT_NOTE_MS: u64 = 1000;
 
-    /// Why this tile's cut-out has nobody in it, and whether a download would help. "" when it has, or nobody is there.
-    fn cut_out_problem(&self, host: &dyn Host, tile: &Tile, frames: &Frames) -> (String, bool) {
-        let Some((frame, _)) = frames.get(&tile.source_id) else { return Default::default() };
-        match frame.alpha() {
-            Some(alpha) if alpha.found_nobody() => vision_row::status(host, &vision_row::background_problem(host)),
-            Some(_) => Default::default(),
-            None if host.has_plugin("background") => (tr("{camera} has an effect on that doesn't work with Cut out.").field("camera", &tile.name), false),
-            None => (tr("Cut out needs the Background or Chroma key plugin."), false),
+    /// Why this tile has no cut-out, "" when it has.
+    fn cut_out_problem(&self, host: &dyn Host, tile: &Tile, frames: &Frames) -> String {
+        match frames.get(&tile.source_id) {
+            Some((frame, _)) if frame.alpha().is_none() && host.has_plugin("background") => tr("{camera} has an effect on that doesn't work with Cut out.").field("camera", &tile.name),
+            Some((frame, _)) if frame.alpha().is_none() => tr("Cut out needs the Background or Chroma key plugin."),
+            _ => String::new(),
         }
     }
 
@@ -754,7 +749,7 @@ impl CompositePlugin {
         host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
         let cut_out = self.layout.tiles.iter().filter(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id)));
         let frames = self.shared.frames(&self.shared.hub(), None, monotonic_ns());
-        let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|(text, _)| !text.is_empty()).unwrap_or_default();
+        let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|text| !text.is_empty()).unwrap_or_default();
         if note != before {
             self.cut_out_note = Some(note);
             host.set_ui_props("card", &self.card_props());
@@ -960,7 +955,6 @@ impl Plugin for CompositePlugin {
                 self.set_director(host, on);
             }
             "reset-clicked" => self.reset(host),
-            "download-clicked" => host.download_vision(),
             "switch-toggled-by-hand" => {
                 let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
                 self.set_on(host, on);

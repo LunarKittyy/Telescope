@@ -133,11 +133,6 @@ impl Alpha {
         self
     }
 
-    /// Whether Background made this with nobody in it, which is also what it gives while it can't look for anyone.
-    pub fn found_nobody(&self) -> bool {
-        self.keep_opaque
-    }
-
 }
 
 /// x / 255 rounded, for x up to 255 * 255.

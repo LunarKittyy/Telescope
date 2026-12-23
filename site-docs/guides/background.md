@@ -18,10 +18,10 @@ checked = "cf78e81a2"
 ## Pick the way that fits {#pick .step}
 
 **Background**
-: Needs nothing but your camera. Blurs the room or puts a picture there. Edges and hair are good (better with High quality). It works the computer harder and downloads something once (about 47 MB on Linux, 28 MB on Windows).
+: Needs nothing but your camera. Blurs the room or puts a picture there. Edges and hair are good (better with High quality).
 
 **Chroma key**
-: Needs a green or blue screen. Swaps the screen for a colour or a picture. Edges are sharper if the screen is lit evenly, it's much easier on the computer and there's nothing to download.
+: Needs a green or blue screen. Swaps the screen for a colour or a picture. Edges are sharper if the screen is lit evenly.
 
 Neither one is a privacy tool. The room can still show for a moment or at the edges.
 
@@ -29,8 +29,7 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 1. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Background** under **Look**.
 2. Press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
-3. Let it download what it needs, the first time only.
-4. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
+3. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
 {% <pictures> %}
 {{ <picture src="steps/background-blur.webp" alt="The Background card with Blur outlined" /> }}
@@ -40,10 +39,7 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 {% <trouble> %}
 My hair or hands get cut off
-: Switch on **High quality cutout** on the card. It's a second download (about 25 MB on Linux, 20 MB on Windows) and uses more of the processor. Better light on you also helps.
-
-It's greyed out or won't download
-: It needs a 64-bit Intel or AMD computer.
+: Switch on **High quality cutout** on the card. It's a download (about 25 MB on Linux, 20 MB on Windows) and uses more of the processor. Better light on you also helps.
 {% </trouble> %}
 
 ## Or use a green screen {#chroma-key .step}

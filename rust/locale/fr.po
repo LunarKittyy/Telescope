@@ -4043,9 +4043,6 @@ msgstr "Téléchargement unique requis (environ {mb} Mo)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Téléchargement unique requis (environ {mb} Mo). En attendant, le détourage standard est utilisé."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Avec le processeur de cet ordinateur, seul « Détourage haute qualité » fonctionne."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Seul un téléphone peut désactiver sa caméra tout en continuant de diffuser son micro."
 
@@ -11293,6 +11290,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Une fois l'installation de VB-Cable terminée, redémarrez l'ordinateur, puis désactivez et réactivez cette option."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Avec le processeur de cet ordinateur, seul « Détourage haute qualité » fonctionne."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Seul le flux d'un téléphone contient la vidéo nécessaire à cette opération."

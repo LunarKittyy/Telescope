@@ -4043,9 +4043,6 @@ msgstr "Download una tantum richiesto (circa {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "È necessario un download una tantum (circa {mb} MB). Fino ad allora verrà usato il ritaglio normale."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Con il processore di questo computer funziona solo il ritaglio di alta qualità."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Solo un telefono può disattivare la fotocamera e continuare a trasmettere il microfono."
 
@@ -11293,6 +11290,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Quando la configurazione di VB-Cable segnala che è finita, riavvia il computer, poi disattiva e attiva questa funzione."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Con il processore di questo computer funziona solo il ritaglio di alta qualità."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Solo lo streaming di un telefono include il video richiesto."

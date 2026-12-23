@@ -4043,9 +4043,6 @@ msgstr "Einmaliger Download erforderlich (ca. {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Einmaliger Download erforderlich (ca. {mb} MB). Bis dahin wird die normale Freistellung verwendet."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Nur „Hochwertiges Freistellen“ funktioniert auf dem Prozessor dieses Computers."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Nur ein Smartphone kann seine Kamera ausschalten und das Mikrofon weiter streamen."
 
@@ -11293,6 +11290,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Sobald die Installation von VB-Cable abgeschlossen ist, starte den Computer neu und schalte dies dann aus und wieder ein."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Nur „Hochwertiges Freistellen“ funktioniert auf dem Prozessor dieses Computers."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Nur der Stream eines Smartphones liefert das dafür benötigte Video."
