@@ -4882,9 +4882,6 @@ msgstr "Odmówiono (tylko do odczytu): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Zarejestruj ponownie jako „{name}”."
 
-msgid "Registering (admin access required)..."
-msgstr "Rejestrowanie (wymagane uprawnienia administratora)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Rejestracja nie powiodła się (anulowano lub odmówiono uprawnień?)"
 
@@ -7635,6 +7632,10 @@ msgstr "Temperatura uznawana za zbyt wysoką."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Oba obrazy zostały zarejestrowane z różnicą mniejszą niż pół klatki."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Aktualizacja nie powiodła się."
 
@@ -8554,6 +8555,9 @@ msgstr "Oczekiwanie na przeglądarkę"
 msgid "Waiting for a phone that can take photos"
 msgstr "Oczekiwanie na telefon, który potrafi robić zdjęcia"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Oczekiwanie na kamerę"
 
@@ -8759,9 +8763,6 @@ msgstr "Prześle obraz na {camera}, gdy tylko tamtejszy strumień zacznie przesy
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Zapora Windows blokuje tu telefony"
-
-msgid "Windows asks for admin access."
-msgstr "Windows poprosi o uprawnienia administratora."
 
 msgid "Windows asks for permission."
 msgstr "System Windows poprosi o zgodę."
@@ -11545,6 +11546,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Zarejestruj ponownie jako „{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Rejestrowanie (wymagane uprawnienia administratora)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Czy chcesz usunąć „{name}”? Spowoduje to usunięcie ustawień kamery na tym komputerze i rozparowanie telefonu, jeśli Telescope zdoła się z nim połączyć."
@@ -12484,6 +12488,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Poszerza kadr, aby było widać także dłonie."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows poprosi o uprawnienia administratora."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Gdy mikrofon telefonu jest włączony, wyłącza się tylko kamera."

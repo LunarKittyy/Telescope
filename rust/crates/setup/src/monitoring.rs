@@ -12,7 +12,7 @@ use telescope_core::host::Host;
 use telescope_core::i18n::{n_, number, percent, tr, tr_ctx};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "monitoring";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/monitoring.slint"));
@@ -397,6 +397,7 @@ impl MonitoringPlugin {
             };
             let issue_key = format!("stopped:{}", key.as_deref().unwrap_or("None"));
             self.stops.insert(issue_key.clone(), (key.clone(), stop_low, stop_hot));
+            let until = key.clone().map_or(Until::Connected, Until::CameraConnects);
             host.show_issue(&issue_key, Issue {
                 title,
                 text,
@@ -407,7 +408,7 @@ impl MonitoringPlugin {
                 kind: "warn".into(),
                 details: String::new(),
                 tell_dismiss: false,
-            });
+            }, until);
         }
     }
 

@@ -31,7 +31,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -1064,7 +1064,7 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB)),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB), Until::Connected),
                     _ => {}
                 }
                 self.render(host);

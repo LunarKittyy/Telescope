@@ -18,7 +18,7 @@ use telescope_core::host::{RequestId, View};
 use telescope_core::i18n::tr;
 use telescope_core::plugin::{load_config_tolerantly, Plugin, PluginInfo};
 use telescope_core::services::PluginProblem;
-use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, TrayAction, UiEvent, UiSpec};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, TrayAction, UiEvent, UiSpec, Until};
 use telescope_core::EventBus;
 
 /// One registered plugin and what it put in the window. `plugin` is out (None) only while one of its hooks runs.
@@ -935,7 +935,7 @@ impl State {
         self.banners.show("plugins_stopped", Issue {
             title, text, kind: "warn".into(), details, tell_dismiss: false,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
-        });
+        }, Until::Connected);
     }
 
     /// Whose settings plugin i holds: a device-local plugin holds the shown camera's, so what moved is told apart per camera, and any other plugin has
@@ -1194,7 +1194,7 @@ impl State {
         self.banners.show("plugins", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: false,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
-        });
+        }, Until::Connected);
     }
 
     /// Once per change: which built-in plugins are off, so a card that's gone doesn't look like a bug.
@@ -1214,7 +1214,7 @@ impl State {
         self.banners.show("plugins_off", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: true,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
-        });
+        }, Until::Connected);
     }
 
     fn device_local(&self) -> Vec<String> {
@@ -1237,12 +1237,12 @@ impl State {
                 title: tr("Your settings couldn't be read"),
                 text: tr("Telescope started with its defaults and paired phones need pairing again.") + &where_,
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Connected);
         }
         // Windows says it in a message box once the window has shown; elsewhere nothing else would
         if let Some(card) = telescope_core::gpu_marker::take_crash_notice().filter(|_| !cfg!(windows)) {
             let (title, text) = telescope_core::gpu_marker::crash_text(&card);
-            self.banners.show("graphics_card_skipped", Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false });
+            self.banners.show("graphics_card_skipped", Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
         }
     }
 
@@ -2007,7 +2007,7 @@ impl State {
             text: data.get("error").and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from)
                 .unwrap_or_else(|| tr("Check the camera settings before taking another photo.")),
             details: errors, kind: "warn".into(), actions: Vec::new(), tell_dismiss: false,
-        });
+        }, Until::Connected);
     }
 
     /// A photo's end: its stream is free for another, and every plugin hears that and what was saved.
@@ -2385,8 +2385,8 @@ mod tests {
         crate::host::Ctx { state: &mut s, me: "own".into() }.send_notification("Update available", "Click here", true);
         assert_eq!(titles(&s), ["Plugin “Telescope”: Update available", "Update available"]);
         // Even a key that isn't prefixed (a plugin that doesn't go through the guest door) is put under the plugin's name
-        crate::host::Ctx { state: &mut s, me: "fake".into() }.show_issue("update", issue());
-        crate::host::Ctx { state: &mut s, me: "own".into() }.show_issue("update", issue());
+        crate::host::Ctx { state: &mut s, me: "fake".into() }.show_issue("update", issue(), Until::Connected);
+        crate::host::Ctx { state: &mut s, me: "own".into() }.show_issue("update", issue(), Until::Connected);
         let keys = s.banners.keys();
         assert_eq!(keys.iter().filter_map(|k| telescope_core::ui::issue_owner(k).map(|(o, _)| o)).collect::<Vec<_>>(), ["fake"]);
         assert!(keys.iter().any(|k| k == "update"), "a built-in's key stays as it is");
@@ -3064,7 +3064,7 @@ mod tests {
         events().note("Status: a line from before");
         s.banners.show("k", telescope_core::ui::Issue {
             title: "Phone hot".into(), text: "Let it cool".into(), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-        });
+        }, Until::Cleared);
         let i = s.index("asks").unwrap();
         let mut report = String::new();
         s.call(i, |_, host| report = host.diagnostics_report(&[]));
@@ -3404,7 +3404,7 @@ mod tests {
             }
             fn setup(&mut self, host: &mut dyn telescope_core::Host) {
                 let issue = Issue { title: "Hi".into(), text: String::new(), actions: Vec::new(), kind: "info".into(), details: String::new(), tell_dismiss: false };
-                host.show_issue(&telescope_core::ui::added_issue_key("loud", "k"), issue);
+                host.show_issue(&telescope_core::ui::added_issue_key("loud", "k"), issue, Until::Connected);
             }
             fn on_event(&mut self, _h: &mut dyn telescope_core::Host, _e: &Event) {
                 panic!("no");
@@ -3422,7 +3422,7 @@ mod tests {
         // A built-in plugin keeps its object, and a banner of the app's own is nobody's to clear
         let mut s = state();
         s.register(Box::new(Banner(false))).unwrap();
-        s.banners.show("plain", Issue { title: "Other".into(), text: String::new(), actions: Vec::new(), kind: "info".into(), details: String::new(), tell_dismiss: false });
+        s.banners.show("plain", Issue { title: "Other".into(), text: String::new(), actions: Vec::new(), kind: "info".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
         s.bus.emit(Event::StreamStopped);
         s.deliver_events();
         assert!(s.slots[0].plugin.is_some() && s.banners.issue("plain").is_some());

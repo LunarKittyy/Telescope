@@ -981,6 +981,43 @@ impl super::Device {
     }
 }
 
+/// Telescope patch: the cached types among `allowed` when none of those is coherent as well, else None.
+pub fn cached_only_types(types: &[vk::MemoryType], allowed: u32) -> Option<u32> {
+    use vk::MemoryPropertyFlags as Flags;
+    let with = |flags: Flags| {
+        types
+            .iter()
+            .enumerate()
+            .filter(|(i, ty)| {
+                allowed & (1 << i) != 0
+                    && ty.property_flags.contains(flags)
+                    && !ty
+                        .property_flags
+                        .intersects(Flags::LAZILY_ALLOCATED | Flags::PROTECTED)
+            })
+            .fold(0, |bits, (i, _)| bits | (1 << i))
+    };
+    let cached = with(Flags::HOST_VISIBLE | Flags::HOST_CACHED);
+    let both = with(Flags::HOST_VISIBLE | Flags::HOST_CACHED | Flags::HOST_COHERENT);
+    (both == 0 && cached != 0).then_some(cached)
+}
+
+impl super::Device {
+    /// Telescope patch: see cached_only_types.
+    fn cached_readback_types(&self, allowed: u32) -> Option<u32> {
+        let properties = unsafe {
+            self.shared
+                .instance
+                .raw
+                .get_physical_device_memory_properties(self.shared.physical_device)
+        };
+        cached_only_types(
+            properties.memory_types_as_slice(),
+            allowed & self.valid_ash_memory_types,
+        )
+    }
+}
+
 impl crate::Device for super::Device {
     type A = super::Api;
 
@@ -1010,6 +1047,21 @@ impl crate::Device for super::Device {
             (true, false) => gpu_allocator::MemoryLocation::GpuToCpu,
             (false, true) => gpu_allocator::MemoryLocation::CpuToGpu,
             (false, false) => gpu_allocator::MemoryLocation::GpuOnly,
+        };
+
+        // Telescope patch: without a type that is both cached and coherent, gpu-allocator reads back through uncached memory
+        let location = match location {
+            gpu_allocator::MemoryLocation::GpuToCpu => {
+                match self.cached_readback_types(requirements.memory_type_bits) {
+                    Some(bits) => {
+                        log::debug!("Reading back through cached memory (types {bits:#b}), which has to be refreshed by hand");
+                        requirements.memory_type_bits = bits;
+                        gpu_allocator::MemoryLocation::Unknown
+                    }
+                    None => location,
+                }
+            }
+            _ => location,
         };
 
         self.error_if_would_oom_on_resource_allocation(location, &requirements)

@@ -104,7 +104,7 @@ pub(crate) fn id(name: &str, doc: &str, files: &[(String, String)], component: &
     hash(made_by.into_iter().chain(texts).map(str::as_bytes)).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn load(document: &[u8], component: &str) -> Option<ComponentDefinition> {
+fn load(document: Vec<u8>, component: &str) -> Option<ComponentDefinition> {
     let translate = |context: &str, english: &str| if context.is_empty() { tr(english) } else { tr_ctx(context, english) };
     ComponentDefinition::load(document, component, &telescope_ui_kit::library_path().to_string_lossy(), &translate)
 }
@@ -133,12 +133,12 @@ impl Place {
     }
 
     pub(crate) fn read(&self, component: &str) -> Option<ComponentDefinition> {
-        if let Some(def) = self.document(&self.own).and_then(|document| load(&document, component)) {
+        if let Some(def) = self.document(&self.own).and_then(|document| load(document, component)) {
             // The ones in use are the last to go
             let _ = std::fs::File::options().append(true).open(&self.own).and_then(|f| f.set_modified(std::time::SystemTime::now()));
             return Some(def);
         }
-        load(&self.document(&self.shipped)?, component)
+        load(self.document(&self.shipped)?, component)
     }
 
     pub(crate) fn is_saved(&self) -> bool {
@@ -148,8 +148,9 @@ impl Place {
     /// Writes a window that was just compiled in English, and gives it back the way the next start will read it.
     pub(crate) fn write(&self, component: &str, def: &ComponentDefinition) -> Result<ComponentDefinition, String> {
         let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
-        let back = load(&document, component).ok_or("it can't be read back")?;
-        if let Err(e) = put_in_place(&self.own, &[hash([self.id.as_bytes(), &document]).as_ref(), &document].concat(), KEPT) {
+        let file = [hash([self.id.as_bytes(), &document]).as_ref(), &document].concat();
+        let back = load(document, component).ok_or("it can't be read back")?;
+        if let Err(e) = put_in_place(&self.own, &file, KEPT) {
             log::warn!("A compiled window couldn't be saved in {}: {e}", self.own.display());
         }
         Ok(back)
@@ -179,7 +180,7 @@ fn put_in_place(file: &Path, data: &[u8], kept: usize) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slint_interpreter::Value;
+    use slint_interpreter::{ComponentHandle, Value};
     use telescope_core::testing::scratch_dir;
 
     const CARD: &str = r#"
@@ -275,7 +276,7 @@ export component Probe inherits Window {
         assert!(first[32..] == back.save(&kit).unwrap(), "what is read back isn't what was written");
         assert!(!first.windows(kit.len()).any(|w| w == kit.as_bytes()), "it names the kit's folder on this computer");
         let _used = back.create().unwrap();
-        assert!(back.save(&kit).is_none(), "an instance takes the expressions out, so there is nothing whole left to save");
+        assert!(first[32..] == back.save(&kit).unwrap(), "using it changes what it's made of");
     }
 
     #[test]
@@ -300,7 +301,10 @@ export component Probe inherits Window {
             ui.set_property("shown", Value::Bool(shown)).unwrap();
             ui.get_property("tall").unwrap()
         });
-        let (on, off, again) = (tall(true), tall(false), tall(true));
+        let (on, off) = (tall(true), tall(false));
+        // What ran since the last time stays unpacked, the rest is unpacked again when it's needed
+        assert!(slint_interpreter::let_go_of_idle_code() == 0 && slint_interpreter::let_go_of_idle_code() > 0);
+        let again = tall(true);
         assert_eq!(on[0], on[1]);
         assert_eq!(off[0], off[1]);
         assert_eq!(on, again);
@@ -323,6 +327,58 @@ export component Probe inherits Window {
         let german = says();
         telescope_core::i18n::set_translator(|_| None);
         assert_eq!(german, (["Suchen", "Alle"].map(|t| Value::String(t.into())), true));
+    }
+
+    #[test]
+    fn a_window_keeps_the_language_it_was_read_in() {
+        let folder = scratch_dir("saved-one-language");
+        probe(&folder);
+        telescope_core::i18n::set_translator(|m| (m == "Search settings").then(|| "Suchen".into()));
+        let def = probe(&folder).0;
+        telescope_core::i18n::set_translator(|m| Some(format!("{m} in Swedish")));
+        // The second round is of the ones that were packed away again
+        for _ in 0..2 {
+            let ui = def.create().unwrap();
+            assert_eq!(["says", "elsewhere"].map(|name| ui.get_property(name).unwrap()), ["Suchen", "All"].map(|t| Value::String(t.into())));
+            slint_interpreter::let_go_of_idle_code();
+            slint_interpreter::let_go_of_idle_code();
+        }
+        telescope_core::i18n::set_translator(|_| None);
+    }
+
+    #[test]
+    fn a_slot_read_the_wrong_way_still_runs_and_tests_hear_of_it() {
+        let folder = scratch_dir("saved-misread");
+        probe(&folder);
+        let def = probe(&folder).0;
+        for function in def.compilation_unit(i_slint_core::InternalToken).sub_components.iter().flat_map(|sub| sub.functions.iter()).filter(|f| f.name == "pick") {
+            // What a reader finds that borrows the slot and never asks the unit
+            let found = function.code.borrow().clone();
+            *function.code.borrow_mut() = i_slint_compiler::llr::Expression::CodeBlock(vec![found]);
+        }
+        let ui = def.create().unwrap();
+        let heard = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let into = heard.clone();
+        ui.set_callback("picked", move |args| { into.borrow_mut().push(args.to_vec()); Value::Void }).unwrap();
+        let first = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ui.invoke("pick", &[]).unwrap()));
+        assert_eq!(first.is_err(), cfg!(debug_assertions));
+        ui.invoke("pick", &[]).unwrap();
+        assert_eq!(heard.borrow().last().unwrap()[..], [Value::String("one".into()), Value::Number(0.5)]);
+    }
+
+    #[test]
+    fn a_window_that_is_gone_leaves_nothing_behind() {
+        let folder = scratch_dir("saved-gone");
+        probe(&folder);
+        for _ in 0..20 {
+            let (def, read) = probe(&folder);
+            let ui = def.create().unwrap();
+            ui.show().unwrap();
+            ui.invoke("pick", &[]).unwrap();
+            ui.hide().unwrap();
+            assert!(read && slint_interpreter::packed_windows() == 1);
+        }
+        assert_eq!(slint_interpreter::packed_windows(), 0);
     }
 
     #[test]

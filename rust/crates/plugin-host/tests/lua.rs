@@ -1142,7 +1142,7 @@ const BANNERS: &str = r#"
 fn a_plugins_banner_keys_are_its_own() {
     let mut t = PluginTest::open(plugin("banner_a", BANNERS, json!({}))).unwrap();
     // The app's banner, under a key the plugin knows
-    t.host.show_issue("start", telescope_core::ui::Issue { title: "App's".into(), text: String::new(), actions: vec![], kind: "err".into(), details: String::new(), tell_dismiss: false });
+    t.host.show_issue("start", telescope_core::ui::Issue { title: "App's".into(), text: String::new(), actions: vec![], kind: "err".into(), details: String::new(), tell_dismiss: false }, telescope_core::ui::Until::Connected);
     t.call("show", vec![json!("start")]).unwrap();
     let keys: Vec<&str> = t.host.issues.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, ["start", added_issue_key("banner_a", "start").as_str()], "the plugin's \"start\" is another banner than the app's");

@@ -219,7 +219,12 @@ class StillCapture(
     }
 
     private fun begin(id: String, request: StillRequest, caps: StillCaps, cameraId: String) {
-        if (stopped) return
+        if (stopped) {
+            // Asked for as the stream stopped, after stop() had failed the one there was
+            jobs.fail(id, "interrupted", "The stream stopped before the photo")
+            onBusy(false)
+            return
+        }
         val device = controller.stillDevice()
         if (device == null || controller.stillSession() == null && !request.ownSession) {
             jobs.fail(id, "camera_off", "The camera isn't running")

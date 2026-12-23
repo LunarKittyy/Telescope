@@ -32,7 +32,7 @@ use telescope_core::event::Event;
 use telescope_core::media::{Codec, Decoded, Decoder, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "spout";
 pub const SOURCE_PREFIX: &str = "spout:";
@@ -673,7 +673,7 @@ impl Plugin for SpoutPlugin {
                 } else if token == P_GONE {
                     let name = data.as_str().unwrap_or("");
                     host.show_issue("start", Issue { title: tr("{name} isn't running").field("name", name), text: tr("Start it again or pick another source."),
-                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
+                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
                 }
             }
             Event::SourceSelected { source_id } => {

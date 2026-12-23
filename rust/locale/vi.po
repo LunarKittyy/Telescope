@@ -4864,9 +4864,6 @@ msgstr "Đã từ chối (chỉ đọc): {what}"
 msgid "Register it again as “{name}”."
 msgstr "Đăng ký lại với tên “{name}”."
 
-msgid "Registering (admin access required)..."
-msgstr "Đang đăng ký (cần quyền quản trị)..."
-
 msgid "Registration failed (cancelled or denied?)"
 msgstr "Đăng ký thất bại (bị hủy hoặc bị từ chối?)"
 
@@ -7599,6 +7596,10 @@ msgstr "Mức nhiệt độ được tính là quá nóng."
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Hai hình ảnh được chụp cách nhau chưa đầy nửa khung hình."
 
+#, python-brace-format
+msgid "The update couldn't be unpacked: {error}"
+msgstr ""
+
 msgid "The update failed."
 msgstr "Cập nhật thất bại."
 
@@ -8518,6 +8519,9 @@ msgstr "Đang chờ trình duyệt"
 msgid "Waiting for a phone that can take photos"
 msgstr "Đang chờ điện thoại có thể chụp ảnh"
 
+msgid "Waiting for admin access. Pick Yes when Windows asks."
+msgstr ""
+
 msgid "Waiting for camera"
 msgstr "Đang chờ camera"
 
@@ -8723,9 +8727,6 @@ msgstr "Sẽ xuất ra {camera} khi luồng phát ở đó gửi hình ảnh."
 
 msgid "Windows Firewall blocks phones here"
 msgstr "Tường lửa Windows đang chặn điện thoại ở đây"
-
-msgid "Windows asks for admin access."
-msgstr "Windows sẽ hỏi quyền quản trị."
 
 msgid "Windows asks for permission."
 msgstr "Windows yêu cầu cấp quyền."
@@ -11491,6 +11492,9 @@ msgstr "∞"
 #~ msgid "Register it again as “{name}”"
 #~ msgstr "Đăng ký lại dưới tên “{name}”"
 
+#~ msgid "Registering (admin access required)..."
+#~ msgstr "Đang đăng ký (cần quyền quản trị)..."
+
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Gỡ bỏ \"{name}\"? Thao tác này sẽ xóa cài đặt camera của điện thoại trên máy tính này, đồng thời hủy ghép đôi trên điện thoại nếu Telescope kết nối được."
@@ -12428,6 +12432,9 @@ msgstr "∞"
 
 #~ msgid "Widens the view so your hands are in it too."
 #~ msgstr "Mở rộng góc nhìn để thấy cả bàn tay của bạn."
+
+#~ msgid "Windows asks for admin access."
+#~ msgstr "Windows sẽ hỏi quyền quản trị."
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Khi mic điện thoại đang bật, chỉ có camera bị tắt."

@@ -65,6 +65,8 @@ pub trait FlowHost {
     fn later(&mut self, what: Later);
     fn start_problem(&mut self, title: &str, text: &str);
     fn clear_issue(&mut self, key: &str);
+    /// Takes down the banners that were about this camera's stream.
+    fn camera_stopped(&mut self, source: &SourceRef);
     fn set_start_button(&mut self, streaming: bool);
     fn enable_start(&mut self, enabled: bool);
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str);
@@ -859,13 +861,13 @@ impl StreamFlow {
             }
         }
         host.clear_pending_resolution(&source);
-        host.clear_issue(&format!("vcam:{}", source.id_str()));
+        host.camera_stopped(&source);
         {
             let mut st = source.state.borrow_mut();
             st.settling_reports = 0;
             st.arrival_slow = false;
+            st.forget_stream_status();
         }
-        source.kind.forget_stream_status(&source);
         host.set_behind(false, &source);
 
         if !self.sessions.streams.is_empty() {
@@ -891,9 +893,6 @@ impl StreamFlow {
             return;
         }
 
-        if shown {
-            host.clear_issue("camera");
-        }
         self.sessions.focus = None;
         self.sessions.main = None;
         // The last stream next to it stopped: it's picked
@@ -1124,6 +1123,7 @@ mod tests {
             self.problems.push(title.into());
         }
         fn clear_issue(&mut self, _key: &str) {}
+        fn camera_stopped(&mut self, _source: &SourceRef) {}
         fn set_start_button(&mut self, _streaming: bool) {}
         fn enable_start(&mut self, _enabled: bool) {}
         fn source_status(&mut self, _source: &SourceRef, _msg: &str, _kind: &str) {}

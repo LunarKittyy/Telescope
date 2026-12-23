@@ -164,12 +164,15 @@ impl<J: Job> Held<J> {
         self.inner.state.lock().unwrap().wanted
     }
 
-    /// Stops the thread, runs change while nothing runs, then starts again if wanted: a restart with new settings.
+    /// A restart with new settings: runs change, tells the thread to stop and starts again once it has. Nothing waits for that here, as the thread may be loading a big picture and this is the window's.
     pub fn restart_with(&self, change: impl FnOnce()) {
-        let st = self.inner.state.lock().unwrap();
-        let mut st = self.inner.join(st);
+        let mut st = self.inner.state.lock().unwrap();
         change();
         st.wanted = true;
+        if let Some((_, stop, _)) = st.thread.as_ref() {
+            stop.set();
+            self.inner.job.wake();
+        }
         self.inner.spawn(&mut st);
     }
 
@@ -390,6 +393,16 @@ mod tests {
     }
 
     #[test]
+    fn a_restart_doesnt_wait_for_a_thread_that_is_slow_to_stop() {
+        let (held, _gate) = slow_to_stop();
+        let asked = std::time::Instant::now();
+        held.restart_with(|| {});
+        assert!(asked.elapsed() < JOIN_WAIT / 2, "the caller stood still for {:?}", asked.elapsed());
+        held.job().leave.store(true, Ordering::SeqCst);
+        assert!(runs_reach(&held, 2));
+    }
+
+    #[test]
     fn a_stop_after_a_waiting_restart_cancels_it() {
         let (held, _gate) = slow_to_stop();
         held.restart_with(|| {});
@@ -398,5 +411,42 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(held.job().runs.load(Ordering::SeqCst), 1);
         assert!(!held.wanted());
+    }
+
+    /// Shows whatever its setting was when the run began; the first run ends only once told to.
+    struct Showing {
+        setting: AtomicUsize,
+        leave_first: AtomicBool,
+        shown: Mutex<Vec<usize>>,
+    }
+
+    impl Job for Showing {
+        fn run(&self, stop: &Stop) {
+            let first = {
+                let mut shown = self.shown.lock().unwrap();
+                shown.push(self.setting.load(Ordering::SeqCst));
+                shown.len() == 1
+            };
+            while first && !self.leave_first.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            stop.wait(Duration::from_secs(30));
+        }
+    }
+
+    #[test]
+    fn a_second_change_made_while_the_old_thread_ends_is_shown() {
+        let held = Held::new(Showing { setting: AtomicUsize::new(1), leave_first: AtomicBool::new(false), shown: Mutex::default() }, &Arc::new(Gate::default()));
+        held.start();
+        while held.job().shown.lock().unwrap().is_empty() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // Two changes while the thread is still loading its picture, which it finishes only then
+        held.restart_with(|| held.job().setting.store(2, Ordering::SeqCst));
+        held.restart_with(|| held.job().setting.store(3, Ordering::SeqCst));
+        held.job().leave_first.store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(500));
+        let shown = held.job().shown.lock().unwrap().clone();
+        assert_eq!(shown.last(), Some(&3), "what each run showed: {shown:?}");
     }
 }

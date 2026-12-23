@@ -678,7 +678,7 @@ fn an_encoder_failure_goes_back_to_mjpeg_with_a_banner() {
 fn falling_behind_on_heavy_suggests_light_with_a_button() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"format": "mjpeg"})).unwrap();
-    host.show_issue("h264", Issue { title: "Switched to Heavy".into(), text: String::new(), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
+    host.show_issue("h264", Issue { title: "Switched to Heavy".into(), text: String::new(), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
     assert_eq!((i.title.as_str(), i.text.as_str(), i.kind.as_str()), ("Can't keep up", "Try Light or lower quality.", "warn"));
