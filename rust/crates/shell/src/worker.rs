@@ -3096,13 +3096,13 @@ mod tests {
             wait_for(|| cams.sent.lock().unwrap().len() > sent + 5);
         };
         goes_on();
-        VideoWorker::judge_by(&*w, 30);
+        VideoWorker::judge_by(&w, 30);
         goes_on();
         w.update_output(None, None, Some(60));
         goes_on();
         assert_eq!(opened(), [60], "whoever reads the camera never sees it close");
         // The rate the phone already sends, but picked: the camera takes it too
-        VideoWorker::judge_by(&*w, 30);
+        VideoWorker::judge_by(&w, 30);
         w.update_output(None, None, Some(30));
         wait_for(|| cams.opened.lock().unwrap().len() == 2);
         assert_eq!((opened(), opens.calls()), (vec![60, 30], 1));
