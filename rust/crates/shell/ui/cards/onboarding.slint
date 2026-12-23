@@ -125,7 +125,7 @@ component StepRow inherits HorizontalLayout {
                 copy(text) => { root.copy(text); }
             }
         }
-        if (step.kind == "status_warn" || qr-shown) && step.link != "" && step.url != "": HorizontalLayout {
+        if step.kind == "status_warn" && !qr-shown && step.link != "" && step.url != "": HorizontalLayout {
             padding-top: Theme.u(2);
             alignment: start;
             LinkText { text: step.link; url: step.url; font-size: Theme.body; wraps: true; opened(u) => { root.opened(u); } }
@@ -134,6 +134,7 @@ component StepRow inherits HorizontalLayout {
         if qr-shown: HorizontalLayout {
             padding-top: Theme.u(4);
             alignment: start;
+            spacing: root.spacing;
             QrCode {
                 cells: qr-cells;
                 size: qr-size;
@@ -141,11 +142,17 @@ component StepRow inherits HorizontalLayout {
                 label: root.qr-label;
                 flush: true;
             }
-        }
-        if qr-shown && step.link != "" && step.url == "": HorizontalLayout {
-            padding-top: Theme.u(4);
-            alignment: start;
-            LinkText { text: step.link; font-size: Theme.body; wraps: true; opened => { root.link-clicked(); } }
+            // Beside the code, so the card's last step stays in view
+            if step.link != "": VerticalLayout {
+                alignment: start;
+                LinkText {
+                    text: step.link;
+                    url: step.url;
+                    font-size: Theme.body;
+                    wraps: true;
+                    opened(u) => { if (step.url == "") { root.link-clicked(); } else { root.opened(u); } }
+                }
+            }
         }
     }
 }
