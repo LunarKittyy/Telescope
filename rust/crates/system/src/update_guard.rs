@@ -585,9 +585,16 @@ pub fn before_terminate(act: impl FnOnce() + Send + 'static) {
     *BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(act));
 }
 
+/// The system is ending the app: the last act, once the graphics card is cleared, as a logout early in a start is no crash of it.
+#[cfg(any(unix, windows))]
+pub(crate) fn ending() {
+    telescope_core::gpu_marker::clear();
+    last_act();
+}
+
 /// Runs it once, for at most LAST_ACT_WAIT.
 #[cfg(any(unix, windows))]
-pub(crate) fn last_act() {
+fn last_act() {
     let act = BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()).take();
     let Some(act) = act else { return };
     let (done, wait) = std::sync::mpsc::channel();
@@ -632,9 +639,7 @@ pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
         // read_exact retries a read that a signal interrupted
         if (&read).read_exact(&mut byte).is_ok() {
             confirm_build(&directory, build);
-            // A logout while the window waits to be confirmed is no crash of its graphics card
-            telescope_core::gpu_marker::clear();
-            last_act();
+            ending();
             let signal = libc::c_int::from(byte[0]);
             // SAFETY: back to the default action, then that action
             unsafe {
@@ -995,6 +1000,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_logout_early_in_a_start_isnt_put_on_the_graphics_card() {
+        let folder = root("logout-marker");
+        telescope_core::gpu_marker::begin_start(&folder);
+        telescope_core::gpu_marker::mark(&telescope_core::gpu_marker::Card::new("A card", "dx12", "1"));
+        let marker = folder.join(telescope_core::gpu_marker::MARKER_FILE);
+        assert!(marker.exists());
+        ending();
+        assert!(!marker.exists());
+        assert!(telescope_core::gpu_marker::begin_start(&folder).is_none(), "the next start opens the card as usual");
     }
 
     fn write(path: &Path, data: &str) {
