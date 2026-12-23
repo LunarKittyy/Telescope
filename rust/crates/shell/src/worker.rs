@@ -1191,7 +1191,11 @@ impl Shared {
             }
             // Nothing is left to hide, and the dark frame that went out for it isn't needed
             (None, Some(before)) => (before, false),
-            (None, None) => return,
+            (None, None) => {
+                let _published = self.published.lock().unwrap();
+                self.slot.hiding_done(entered);
+                return;
+            }
         };
         if !install {
             // Only now that there is something to hide: a stream with nothing to hide keeps the history a plugin pairing frames reads, and a replay still running isn't cut short for nothing
@@ -1279,7 +1283,10 @@ impl Shared {
         let out = hidden.filter(|_| !self.stopped());
         // Hidden, or nothing to hide after all: either way the frame out is the one to send
         self.hiding_owed.store(false, Ordering::SeqCst);
-        let Some(out) = out else { return };
+        let Some(out) = out else {
+            self.slot.hiding_done(entered);
+            return;
+        };
         self.hidings.fetch_add(1, Ordering::SeqCst);
         self.slot.publish_at(out, entered);
         *published += 1;
@@ -1860,6 +1867,16 @@ impl Shared {
         }
     }
 
+    /// How many hidings the camera loop has to know of: the ones run on the frame already out, and the ones asked for since (FrameSlot::hiding_epoch).
+    fn hidings_so_far(&self) -> u64 {
+        self.hidings.load(Ordering::SeqCst) + self.slot.hiding_epoch()
+    }
+
+    /// Whether the newest picture is from before a hiding that was asked for, so the camera mustn't send it.
+    fn owes_hiding(&self) -> bool {
+        self.hiding_owed.load(Ordering::SeqCst) || self.slot.owes_hiding(None)
+    }
+
     /// Open the virtual camera at the current size and fps and feed it until a stop or a restart. False if it failed.
     fn run_vcam(&self, reader_done: &Flag) -> bool {
         let Some((picture, _)) = self.slot.latest_picture() else { return false };
@@ -1900,7 +1917,7 @@ impl Shared {
         // Frames that came in while the last one was being paced, each with how many had been published by then, and the newest one sent
         let mut queued: std::collections::VecDeque<(Frame, u64)> = std::collections::VecDeque::new();
         // How many times the steps that hide things had been run on the frame already out when the queue was last looked at
-        let mut hidings = self.hidings.load(Ordering::SeqCst);
+        let mut hidings = self.hidings_so_far();
         let mut urgent = false;
         let mut shown: Option<Frame> = None;
         // The pictures that came off the card already fitted to the camera's size (the ones queued, and the one shown), by number, to fit them again at another size
@@ -1929,9 +1946,9 @@ impl Shared {
                 self.slot.wait_newer(seen, timeout);
             }
             // The count is read with the frame, under the lock publishing takes, or a frame published in between would be counted as skipped now and again when it goes out
-            let (latest, published_at, hid) = {
+            let (latest, published_at, hid, owed) = {
                 let published = self.published.lock().unwrap();
-                (self.slot.latest_picture(), *published, self.hidings.load(Ordering::SeqCst))
+                (self.slot.latest_picture(), *published, self.hidings_so_far(), self.owes_hiding())
             };
             // The camera reads pixels. A card picture of another size than the camera's is fitted on the card and only the camera's size comes back; any other
             // is landed whole, by the stream before it goes out once this has asked (one that came before that is landed here, with no lock held)
@@ -1940,7 +1957,9 @@ impl Shared {
             }
             let want_now = cam.fit_size().unwrap_or((cam_w, cam_h));
             let mut ready: Option<(Frame, u64)> = None;
-            if let Some((picture, count)) = latest.filter(|(_, count)| *count != seen) {
+            // A picture from before a hiding isn't taken while it owes that, or it would still go out ahead of the hidden one
+            let newest = latest.as_ref().map_or(seen, |(_, count)| *count);
+            if let Some((picture, count)) = latest.filter(|(_, count)| !owed && *count != seen) {
                 lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some_and(|p| p.in_place().is_none());
                 // A frame a plugin replaced in the slot has its number and other pixels, so it is never fitted from the picture it replaced
                 let number = picture.metadata().number;
@@ -1964,9 +1983,9 @@ impl Shared {
             }
             // Only what is queued or shown can be fitted again
             fitted_on_card.retain(|(n, _)| queued.iter().any(|(f, _)| f.number == *n) || shown.as_ref().is_some_and(|f| f.number == *n));
-            // Hiding was asked for and there was nothing in memory to hide from yet: nothing goes out, the camera keeps the frame it has, until the hidden one is made
-            if self.hiding_owed.load(Ordering::SeqCst) {
-                self.slot.wait_newer(seen, Duration::from_millis(5));
+            // Hiding was asked for and the hidden picture isn't made yet: nothing goes out until it is, the camera keeps the frame it has
+            if owed || self.owes_hiding() {
+                self.slot.wait_newer(newest, Duration::from_millis(5));
                 continue;
             }
             let next = match pacer.pick(Instant::now(), &mut queued, fitted.is_some()) {
@@ -1975,7 +1994,7 @@ impl Shared {
                 Pick::Resend => None,
             };
             // A hiding that came after the frame was taken: it's not sent, the next pass takes the hidden one
-            if self.hidings.load(Ordering::SeqCst) != hidings {
+            if self.hidings_so_far() != hidings {
                 continue;
             }
             {
@@ -2013,7 +2032,7 @@ impl Shared {
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
-                if self.hidings.load(Ordering::SeqCst) != hidings || self.hiding_owed.load(Ordering::SeqCst) {
+                if self.hidings_so_far() != hidings || self.owes_hiding() {
                     continue;
                 }
                 let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
@@ -3731,6 +3750,95 @@ mod tests {
         assert_eq!(w.shared.hidings.load(Ordering::SeqCst), hidings, "nothing was published in its place");
         assert_eq!(w.shared.slot.epoch(), epoch, "the history a plugin pairing frames reads is kept");
         w.stop();
+    }
+
+    /// A slot that keeps which epoch its picture was made under and from which one on it has to be hidden (FrameSlot::hide_from), as media's does.
+    struct Marked {
+        inner: Arc<dyn FrameSlot>,
+        epoch: AtomicU64,
+        entered: AtomicU64,
+        from: AtomicU64,
+    }
+
+    impl FrameSlot for Marked {
+        fn publish(&self, frame: Frame) -> u64 {
+            self.publish_at(frame, self.epoch())
+        }
+        fn publish_at(&self, frame: Frame, epoch: u64) -> u64 {
+            self.entered.store(epoch, Ordering::SeqCst);
+            self.inner.publish(frame)
+        }
+        fn published(&self) -> Option<Frame> {
+            self.inner.published()
+        }
+        fn replace(&self, frame: Frame, number: u64) -> bool {
+            self.inner.replace(frame, number)
+        }
+        fn latest(&self) -> Option<(Frame, u64)> {
+            self.inner.latest()
+        }
+        fn wait_newer(&self, seen: u64, timeout: Duration) -> bool {
+            self.inner.wait_newer(seen, timeout)
+        }
+        fn epoch(&self) -> u64 {
+            self.epoch.load(Ordering::SeqCst)
+        }
+        fn hide_from(&self, epoch: u64) {
+            self.epoch.store(epoch, Ordering::SeqCst);
+            self.from.store(epoch, Ordering::SeqCst);
+        }
+        fn hiding_epoch(&self) -> u64 {
+            self.from.load(Ordering::SeqCst)
+        }
+        fn owes_hiding(&self, entered: Option<u64>) -> bool {
+            entered.unwrap_or_else(|| self.entered.load(Ordering::SeqCst)) < self.hiding_epoch()
+        }
+        fn hiding_done(&self, entered: u64) {
+            self.entered.fetch_max(entered, Ordering::SeqCst);
+        }
+    }
+
+    /// A stream whose one frame (200) is on its camera, that hides (7) while `cue` is on.
+    fn on_camera_with_a_cue(cue: &Arc<AtomicBool>, cams: &Arc<Cams>) -> StreamWorker {
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+        let cue = cue.clone();
+        let media = WithPipeline(Box::new(move || Box::new(HidesOnCue(cue.clone()))));
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0) };
+        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
+        wait_for(|| cams.sent.lock().unwrap().len() > 2);
+        w
+    }
+
+    #[test]
+    fn the_camera_sends_nothing_from_before_a_hiding_from_the_moment_it_is_asked_for() {
+        let (cams, cue) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)));
+        let w = on_camera_with_a_cue(&cue, &cams);
+        w.shared.slot.hide_from(2);
+        // One send may have been past its last look
+        std::thread::sleep(Duration::from_millis(50));
+        let asked = cams.sent.lock().unwrap().len();
+        // The window hides the streams one after another, and this one's turn comes late
+        w.shared.slot.publish_at(grey(4, 2, 201), 1);
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(cams.sent.lock().unwrap().len(), asked, "a clear picture went out while the hiding was on its way");
+        cue.store(true, Ordering::SeqCst);
+        w.hide_behind();
+        wait_for(|| cams.sent.lock().unwrap().len() > asked);
+        w.stop();
+        assert!(cams.sent.lock().unwrap()[asked..].iter().all(|v| *v == 7));
+    }
+
+    #[test]
+    fn a_camera_told_of_a_hiding_goes_on_when_its_stream_has_nothing_to_hide() {
+        let (cams, cue) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)));
+        let w = on_camera_with_a_cue(&cue, &cams);
+        w.shared.slot.hide_from(2);
+        std::thread::sleep(Duration::from_millis(50));
+        let asked = cams.sent.lock().unwrap().len();
+        w.hide_behind();
+        wait_for(|| cams.sent.lock().unwrap().len() > asked + 2);
+        w.stop();
+        assert!(cams.sent.lock().unwrap().len() > asked + 2, "the camera stood still");
     }
 
     fn privacy_step() -> Vec<StagedStep> {

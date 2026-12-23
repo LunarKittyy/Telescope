@@ -77,6 +77,8 @@ pub(crate) struct Hub {
     pub(crate) target: Option<String>,
     /// (frame, when) the target stream had before the picture.
     pub(crate) main_frame: Option<(Frame, u64)>,
+    /// The pipeline epoch that frame's steps began under.
+    main_entered: Option<u64>,
     /// What the step last handed on in the target stream, picture or not.
     pub(crate) handed: Option<Frame>,
     pub(crate) last_picture_at: Option<u64>,
@@ -137,8 +139,31 @@ impl Shared {
         self.store.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
+    /// `drawable` with every picture from before a Blur now or the like blurred whole: one stream's hidden picture never goes out next to another's clear one.
     fn frames(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
+        // Asked before the pictures are taken, or a stream that sends its hidden one in between would have its clear one pass
+        let store = self.store();
+        let mut owing = store.streams_owing_hiding();
+        if let (Some(target), Some(entered)) = (&hub.target, hub.main_entered) {
+            owing.retain(|id| id != target);
+            if store.owes_hiding(Some(target), entered) {
+                owing.push(target.clone());
+            }
+        }
+        let mut out = self.drawable(hub, main, now);
+        out.retain(|sid, (frame, number)| {
+            if !owing.contains(sid) {
+                return true;
+            }
+            // Without its number the compositor can't draw the copy it scaled while the picture was clear
+            *number = None;
+            crate::whole_blur::blur_whole(frame)
+        });
+        out
+    }
+
+    /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
+    fn drawable(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
         let kept = hub.main_frame.as_ref().filter(|(_, at)| now.saturating_sub(*at) < STALE_NS).map(|(f, _)| f);
         let main = main.or(kept);
         let mut out = Frames::new();
@@ -163,7 +188,7 @@ impl Shared {
     }
 
     /// The frame step of whichever stream source_id is: the picture in place of the target stream's frame.
-    fn step(&self, frame: &mut Frame, source_id: &str) {
+    fn step(&self, frame: &mut Frame, source_id: &str, entered: Option<u64>) {
         let mut hub = self.hub();
         // the lock goes back only after this, so the clock waiting for it sees the frame just handed on
         let _fed = Fed(&self.fed_at);
@@ -171,7 +196,7 @@ impl Shared {
             return;
         }
         let now = monotonic_ns();
-        hub.main_frame = Some((frame.clone(), now));
+        (hub.main_frame, hub.main_entered) = (Some((frame.clone(), now)), entered);
         let frames = self.frames(&hub, Some(frame), now);
         let out = if hub.compositor.live_tiles(&frames) >= 2 { hub.compositor.render(&frames, frame.format) } else { None };
         let Some(mut out) = out else {
@@ -286,7 +311,7 @@ impl CpuStep for CompositeStep {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        self.0.step(frame, ctx.source_id());
+        self.0.step(frame, ctx.source_id(), ctx.entry_epoch());
     }
 }
 
@@ -346,7 +371,7 @@ impl CompositePlugin {
     pub fn with(reader: PictureReader, outputs: Option<Arc<dyn Outputs>>) -> CompositePlugin {
         let camera_label = outputs.map_or_else(|| "Telescope".to_string(), |o| o.slot_label(0));
         let hub = Hub {
-            on: false, target: None, main_frame: None, handed: None, last_picture_at: None, fallback_key: None,
+            on: false, target: None, main_frame: None, main_entered: None, handed: None, last_picture_at: None, fallback_key: None,
             compositor: Compositor::new(reader.clone()), shut: false, ticks: 0,
         };
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });

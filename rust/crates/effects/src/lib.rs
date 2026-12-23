@@ -62,3 +62,4 @@ pub mod stereo_plugin;
 pub mod tag;
 pub mod transforms;
 pub mod vision_row;
+pub mod whole_blur;

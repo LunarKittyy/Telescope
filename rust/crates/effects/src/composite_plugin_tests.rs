@@ -15,13 +15,26 @@ struct Store {
     frames: Mutex<Vec<StreamFrame>>,
     /// replace_frame finds the stream has sent a newer frame.
     newer: AtomicBool,
+    /// The streams whose pictures are from before a hiding began.
+    owing: Mutex<Vec<String>>,
+    /// The next pictures handed out are the last ones that owe a hiding: each stream sends a hidden one right after.
+    pays: AtomicBool,
     /// (source id, frame, number) handed to replace_frame.
     replaced: Mutex<Vec<(String, Frame, u64)>>,
 }
 
 impl FrameStore for Store {
     fn stream_frames(&self) -> Vec<StreamFrame> {
+        if self.pays.swap(false, Ordering::SeqCst) {
+            self.owe(&[]);
+        }
         self.frames.lock().unwrap().clone()
+    }
+    fn owes_hiding(&self, source_id: Option<&str>, _entered: u64) -> bool {
+        self.owing.lock().unwrap().iter().any(|id| Some(id.as_str()) == source_id)
+    }
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        self.owing.lock().unwrap().clone()
     }
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
         self.frames.lock().unwrap().iter().find(|f| Some(f.source_id.as_str()) == source_id).cloned()
@@ -37,6 +50,10 @@ impl FrameStore for Store {
 }
 
 impl Store {
+    fn owe(&self, ids: &[&str]) {
+        *self.owing.lock().unwrap() = ids.iter().map(|id| id.to_string()).collect();
+    }
+
     fn set(&self, i: usize, sf: StreamFrame) {
         self.frames.lock().unwrap()[i] = sf;
     }
@@ -1028,4 +1045,31 @@ fn opening_a_background_picture_doesnt_stop_the_camera() {
     done.store(true, Ordering::SeqCst);
     let worst = camera.join().unwrap();
     assert!(worst < Duration::from_millis(600), "the camera waited {worst:?}");
+}
+
+#[test]
+fn a_picture_from_before_blur_now_is_blurred_in_the_tile_until_its_stream_sends_a_hidden_one() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let stripes = |number| {
+        let mut f = solid([0, 0, 0], (90, 160));
+        f.data = (0..90 * 160).flat_map(|i| [if i % 160 / 4 % 2 == 0 { 255u8 } else { 0 }, 0, 0, 255]).collect::<Vec<u8>>().into();
+        numbered(f, number, monotonic_ns())
+    };
+    let spread = |f: &Frame, x0: usize| {
+        let row: Vec<u8> = (x0 + 20..x0 + 140).map(|x| px(f, 90, x)[0]).collect();
+        row.iter().max().unwrap() - row.iter().min().unwrap()
+    };
+    r.store.set(1, stream("b", "Phone B", stripes(5)));
+    let clear = r.process(&stripes(6), "a");
+    assert!(spread(&clear, 0) > 200 && spread(&clear, 160) > 200);
+    r.store.owe(&["b"]);
+    let out = r.process(&stripes(7), "a");
+    assert!(spread(&out, 0) > 200 && spread(&out, 160) < 40, "only the one that owes it: {} {}", spread(&out, 0), spread(&out, 160));
+    r.store.owe(&["a", "b"]);
+    let out = r.process(&stripes(8), "a");
+    assert!(spread(&out, 0) < 40 && spread(&out, 160) < 40, "a picture that was in the steps already too");
+    r.store.pays.store(true, Ordering::SeqCst);
+    assert!(spread(&r.process(&stripes(9), "a"), 160) < 40, "its hidden one came out just after this one was taken");
+    assert!(spread(&r.process(&stripes(10), "a"), 160) > 200, "nothing owes it any more");
 }

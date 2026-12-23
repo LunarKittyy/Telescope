@@ -2239,6 +2239,18 @@ impl FrameSlot for WakingSlot {
     fn epoch(&self) -> u64 {
         self.inner.epoch()
     }
+    fn hide_from(&self, epoch: u64) {
+        self.inner.hide_from(epoch);
+    }
+    fn owes_hiding(&self, entered: Option<u64>) -> bool {
+        self.inner.owes_hiding(entered)
+    }
+    fn hiding_epoch(&self) -> u64 {
+        self.inner.hiding_epoch()
+    }
+    fn hiding_done(&self, entered: u64) {
+        self.inner.hiding_done(entered);
+    }
     fn published(&self) -> Option<telescope_core::frame::Frame> {
         self.inner.published()
     }

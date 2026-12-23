@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::background::tests::Ctx;
+use crate::cpu::Rgb;
+use crate::whole_blur::{blur_planes, blurred};
 use std::sync::Mutex;
 use telescope_core::frame::PixelFormat;
 use telescope_core::testing::FakeHost;
@@ -576,4 +578,18 @@ fn a_blurred_stream_stays_reported_hidden_while_another_is_in_front() {
     // the phone's last word is still that it hides
     let last_for = |id: &str| told.iter().rev().find(|(_, s, _)| s.as_deref() == Some(id)).map(|(_, _, on)| *on);
     assert_eq!(last_for("phone"), Some(true));
+}
+
+#[test]
+fn blur_now_is_told_for_every_stream_again_while_one_behind_the_panels_is_blurred_already() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(2, 0.5);
+    rig.plugin.on_focus_lost(&mut rig.host);
+    rig.host.focused = Some("laptop".into());
+    rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: "x".into(), url: "url".into(), session: 0 });
+    rig.host.hiding.clear();
+    rig.ui("now-clicked", vec![]);
+    let every: Vec<bool> = rig.host.hiding.iter().filter(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on).collect();
+    assert_eq!(every, [false, true], "a third stream starts blurring now, and nobody was told");
 }

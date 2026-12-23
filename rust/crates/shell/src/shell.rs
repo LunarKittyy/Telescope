@@ -1565,7 +1565,13 @@ impl State {
             None if local => self.streams.source_id.clone().or_else(|| self.selected.clone()).unwrap_or_default(),
             None => String::new(),
         };
-        self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        let was = self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        // Background and the like come on with new steps and cover no other stream, so only what speaks for streams by itself is marked
+        if on && was != Some(true) && (source_id.is_some() || !local) {
+            if let Some(frames) = &self.stream_frames {
+                frames.hiding_began(source_id);
+            }
+        }
         self.sync_hidden_flags();
     }
 
@@ -4951,6 +4957,46 @@ mod tests {
         crate::host::Ctx { state: &mut s, me: "other".into() }.want_frame_history("other", 0);
         crate::host::Ctx { state: &mut s, me: "stereo".into() }.release_everything();
         assert_eq!(*told.0.lock().unwrap(), [6, 10, 6, 0]);
+    }
+
+    #[test]
+    fn the_pictures_out_are_marked_once_as_blur_now_comes_on_and_not_for_background() {
+        use telescope_core::media::{FrameSlot, StreamFrames};
+        #[derive(Default)]
+        struct Told(Mutex<Vec<Option<String>>>);
+        impl telescope_core::host::FrameStore for Told {
+            fn stream_frames(&self) -> Vec<telescope_core::frame::StreamFrame> {
+                Vec::new()
+            }
+            fn stream_frame(&self, _: Option<&str>) -> Option<telescope_core::frame::StreamFrame> {
+                None
+            }
+            fn replace_frame(&self, _: Option<&str>, _: telescope_core::Frame, _: u64) -> bool {
+                false
+            }
+        }
+        impl StreamFrames for Told {
+            fn new_slot(&self) -> Arc<dyn FrameSlot> {
+                unreachable!("no streams here")
+            }
+            fn set_streams(&self, _: Vec<(String, String, Arc<dyn FrameSlot>)>) {}
+            fn hiding_began(&self, source_id: Option<&str>) {
+                self.0.lock().unwrap().push(source_id.map(String::from));
+            }
+        }
+        let told = Arc::new(Told::default());
+        let mut s = state();
+        s.register(Box::new(Hears("background".into(), Arc::default()))).unwrap();
+        s.slots.last_mut().unwrap().info.device_local = true;
+        s.stream_frames = Some(told.clone());
+        s.set_hiding("background", None, true);
+        s.set_hiding("blur", None, false);
+        assert!(told.0.lock().unwrap().is_empty());
+        for on in [true, true, false, true] {
+            s.set_hiding("blur", None, on);
+        }
+        s.set_hiding("blur", Some("a"), true);
+        assert_eq!(*told.0.lock().unwrap(), [None, None, Some("a".to_string())]);
     }
 
     #[test]
