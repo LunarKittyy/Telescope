@@ -1778,10 +1778,11 @@ impl Shared {
                         }
                     }
                     let mut ready = self.handover_ready.lock().unwrap();
-                    if ready.as_ref().is_some_and(|r| Arc::ptr_eq(&r.2, &taken)) {
+                    // Gone from there: the reader has it, even if it hasn't got round to saying so
+                    handed = !ready.as_ref().is_some_and(|r| Arc::ptr_eq(&r.2, &taken));
+                    if !handed {
                         *ready = None;
                     }
-                    handed = taken.is_set();
                 }
             }
             Err(e) => log::info!("Trying the new route failed: {e}"),
@@ -3935,6 +3936,27 @@ mod tests {
         let running = cells.lock().unwrap()[0].load(Ordering::SeqCst);
         w.stop();
         assert_eq!(running, 15, "the new rate went to the decoder that was thrown away");
+    }
+
+    #[test]
+    fn a_hand_over_taken_as_its_wait_runs_out_isnt_called_failed_too() {
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        // The reader waits for its next picture, so the test plays its take_handover with the pause between the lock and the flag
+        let (old, _) = scripted(vec![Some(vec![Step::Frame(1), Step::Pause(Duration::from_secs(60))])]);
+        let w = started(setup(old), &cams, &log);
+        wait_for(|| !cams.sent.lock().unwrap().is_empty());
+        let (new, _) = scripted(vec![Some(flowing(77, 3000))]);
+        assert!(w.hand_over("https://usb/v1/video", new));
+        wait_for(|| w.shared.handover_ready.lock().unwrap().is_some());
+        std::thread::sleep(HANDOVER_TAKE - Duration::from_millis(400));
+        let (cap, _, taken, _) = w.shared.handover_ready.lock().unwrap().take().expect("still on offer");
+        std::thread::sleep(Duration::from_millis(900));
+        taken.set();
+        std::thread::sleep(Duration::from_millis(200));
+        let said = moves(&log);
+        drop(cap);
+        w.stop();
+        assert!(said.is_empty(), "the stream took the new route and is told the move failed: {said:?}");
     }
 
     /// Hides at once when hurried; otherwise waits until it is stopped or its hand-over is replaced, then takes a while to answer, counting its runs and saying when it is done.
