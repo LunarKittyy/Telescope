@@ -460,8 +460,8 @@ impl HostStreams for FakeHost {
     fn make_main(&mut self, _source_id: &str) -> bool {
         false
     }
-    fn update_stream_output(&mut self, change: OutputChange, _source_id: Option<&str>) {
-        self.note(format!("update_stream_output {change:?}"));
+    fn update_stream_output(&mut self, change: OutputChange, source_id: Option<&str>) {
+        self.note(format!("update_stream_output {change:?} for {}", source_id.unwrap_or("the shown stream")));
     }
     fn canvas_size(&self) -> (Option<u32>, Option<u32>) {
         self.canvas

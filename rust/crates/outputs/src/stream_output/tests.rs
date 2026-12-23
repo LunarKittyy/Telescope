@@ -1321,6 +1321,16 @@ fn a_computer_that_cant_hold_the_pick_gets_what_it_can_and_the_pick_stays_saved(
 }
 
 #[test]
+fn a_camera_the_panels_leave_gets_its_own_rate_back_and_not_the_next_one() {
+    let (mut p, mut host) = too_much();
+    let own = p.stream.clone().unwrap();
+    host.calls.clear();
+    p.on_focus_lost(&mut host);
+    let rates: Vec<_> = host.calls.iter().filter(|c| c.starts_with("update_stream_output")).collect();
+    assert!(!rates.is_empty() && rates.iter().all(|c| c.contains("Some(60)") && c.ends_with(&format!("for {own}"))), "{rates:?}");
+}
+
+#[test]
 fn a_pick_a_hold_or_a_preset_ends_what_the_computer_was_sent() {
     let over = |p: &StreamOutputPlugin, host: &FakeHost| (p.trim.is_none() && p.pace.level().is_none(), asked(host));
     let (mut p, mut host) = too_much();
