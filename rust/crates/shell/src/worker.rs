@@ -387,6 +387,14 @@ impl FrameContext for Ctx<'_> {
     }
 }
 
+/// What comes with a connection and is the stream's once it reads from it: the phone's clock, the rate its feed runs at and the ways in to its decoder.
+struct Extras {
+    clock: Option<Arc<telescope_core::clock::PhoneClock>>,
+    feed_rate: Option<telescope_core::frame_rate::SharedRate>,
+    fps_cell: Option<Arc<AtomicU32>>,
+    timing_probe: Option<telescope_core::media::TimingProbe>,
+}
+
 /// Where frames come from while connected: H.264 through media's frame reader, or JPEGs each decoded on their own.
 enum Cap {
     Frames(Box<dyn FrameReader>),
@@ -515,7 +523,7 @@ struct Shared {
     opening: Mutex<Vec<telescope_core::media::OpenStop>>,
     handover_busy: AtomicBool,
     /// A hand_over()'s reader, healthy and waiting to take over: (cap, url, taken).
-    handover_ready: Mutex<Option<(Cap, String, Arc<Flag>, Option<Arc<telescope_core::clock::PhoneClock>>)>>,
+    handover_ready: Mutex<Option<(Cap, String, Arc<Flag>, Extras)>>,
     handover_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
@@ -938,7 +946,7 @@ impl Shared {
     }
 
     /// The reader the opener makes and the clock its capture times are read against (the slot takes it once the reader is the stream's).
-    fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Option<Arc<telescope_core::clock::PhoneClock>>), String> {
+    fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Extras), String> {
         // Listed before the stop flag is looked at, so a stop either sees this open in the list or is seen here
         let events = self.events.clone();
         let open = telescope_core::media::OpenStop::with_waiting(move |text| {
@@ -953,21 +961,21 @@ impl Shared {
         let opened = opener(&open);
         self.opening.lock().unwrap().retain(|o| !o.is(&open));
         let Opened { codec, feed, own_decoder, clock } = opened?;
-        *self.feed_rate.lock().unwrap() = feed.frame_rate();
+        let extras = Extras { clock, feed_rate: feed.frame_rate(), fps_cell: None, timing_probe: None };
         let options = DecodeOptions { hardware: self.hardware };
         // Packets only the source understands go through its decoder, one at a time like JPEGs, newest first
         if let Some(decoder) = own_decoder {
-            return Ok((Cap::Jpegs { feed, decoder, own: true }, clock));
+            return Ok((Cap::Jpegs { feed, decoder, own: true }, extras));
         }
         match codec {
-            Codec::Mjpeg => Ok((Cap::Jpegs { feed, decoder: self.media.decoder(codec, &options)?, own: false }, clock)),
+            Codec::Mjpeg => Ok((Cap::Jpegs { feed, decoder: self.media.decoder(codec, &options)?, own: false }, extras)),
             _ => {
                 let options = DecodeOptions { hardware: self.hardware || self.default_card() };
                 let mut decoder = match &self.tap {
                     Some(tap) => self.media.decoder_with_tap(codec, &options, tap.clone())?,
                     None => self.media.decoder(codec, &options)?,
                 };
-                if let Some(clock) = clock.clone() {
+                if let Some(clock) = extras.clock.clone() {
                     decoder.set_phone_clock(clock);
                 }
                 let events = self.events.clone();
@@ -979,21 +987,33 @@ impl Shared {
                 if let Some(cell) = &cell {
                     cell.store(self.fps.load(Ordering::SeqCst), Ordering::Relaxed);
                 }
-                *self.fps_cell.lock().unwrap() = cell;
-                *self.timing_probe.lock().unwrap() = decoder.timing_probe();
-                Ok((Cap::Frames(self.media.frame_reader(feed, decoder)?), clock))
+                let extras = Extras { fps_cell: cell, timing_probe: decoder.timing_probe(), ..extras };
+                Ok((Cap::Frames(self.media.frame_reader(feed, decoder)?), extras))
             }
         }
     }
 
+    /// The stream reads from the connection these came with from now on.
+    fn take_in(&self, extras: Extras) {
+        self.slot.set_phone_clock(extras.clock);
+        *self.feed_rate.lock().unwrap() = extras.feed_rate;
+        *self.timing_probe.lock().unwrap() = extras.timing_probe;
+        let mut current = self.fps_cell.lock().unwrap();
+        // The rate may have changed since it opened
+        if let Some(cell) = &extras.fps_cell {
+            cell.store(self.fps.load(Ordering::SeqCst), Ordering::Relaxed);
+        }
+        *current = extras.fps_cell;
+    }
+
     fn open_cap(&self) -> Result<Cap, String> {
         let opener = self.opener.lock().unwrap().clone();
-        let (cap, clock) = self.open_cap_with(&opener)?;
+        let (cap, extras) = self.open_cap_with(&opener)?;
         // A new connection: the crop the last one's frames had says nothing of this one's, whenever the window hears of it
         if let Some(gate) = &self.gate {
             gate.connection_reset(&self.source_id);
         }
-        self.slot.set_phone_clock(clock);
+        self.take_in(extras);
         *self.stopper.lock().unwrap() = Some(cap.stopper());
         if self.stopped() {
             cap.stopper().stop();
@@ -1747,9 +1767,9 @@ impl Shared {
             self.open_cap_with(&opener)
         };
         match opened {
-            Ok((mut cap, clock)) => {
+            Ok((mut cap, extras)) => {
                 if self.healthy(&mut cap) {
-                    *self.handover_ready.lock().unwrap() = Some((cap, url.clone(), taken.clone(), clock));
+                    *self.handover_ready.lock().unwrap() = Some((cap, url.clone(), taken.clone(), extras));
                     self.nudge.set();
                     let give_up = Instant::now() + HANDOVER_TAKE;
                     while !taken.wait(Duration::from_millis(100)) {
@@ -1794,9 +1814,9 @@ impl Shared {
 
     /// The new route's reader, if one is ready to take over; the stream moves to it.
     fn take_handover(&self) -> Option<Cap> {
-        let (cap, url, taken, clock) = self.handover_ready.lock().unwrap().take()?;
+        let (cap, url, taken, extras) = self.handover_ready.lock().unwrap().take()?;
         taken.set();
-        self.slot.set_phone_clock(clock);
+        self.take_in(extras);
         *self.url.lock().unwrap() = url.clone();
         self.stats.set_link(&url, self.plugin_source);
         *self.stopper.lock().unwrap() = Some(cap.stopper());
@@ -3851,6 +3871,70 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().contains(&7));
         assert!(w.shared.hidings.load(Ordering::SeqCst) > before, "the queue of frames made under the old steps would still go out first");
         w.stop();
+    }
+
+    #[test]
+    fn a_new_rate_reaches_the_running_decoder_after_a_hand_over_that_failed() {
+        /// Every decoder made, by the cell its rate goes in.
+        struct Rated(Arc<Mutex<Vec<Arc<AtomicU32>>>>);
+        struct Rate(Arc<AtomicU32>);
+        impl Decoder for Rate {
+            fn decode(&mut self, packet: &Packet) -> Decoded {
+                Jpeg.decode(packet)
+            }
+            fn hardware(&self) -> bool {
+                false
+            }
+            fn target_fps_cell(&self) -> Option<Arc<AtomicU32>> {
+                Some(self.0.clone())
+            }
+        }
+        struct Reads(Box<dyn VideoFeed>, Box<dyn Decoder>);
+        impl FrameReader for Reads {
+            fn read(&mut self) -> Result<ReadFrame, FeedEnd> {
+                let packet = self.0.read()?;
+                Ok(ReadFrame { frame: self.1.decode(&packet).newest.unwrap(), bytes: 1, count: 1 })
+            }
+            fn stopper(&self) -> Box<dyn FeedStopper> {
+                self.0.stopper()
+            }
+            fn hardware(&self) -> bool {
+                false
+            }
+        }
+        impl Media for Rated {
+            fn decoder(&self, _codec: Codec, _options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
+                let cell = Arc::new(AtomicU32::new(0));
+                self.0.lock().unwrap().push(cell.clone());
+                Ok(Box::new(Rate(cell)))
+            }
+            fn frame_reader(&self, feed: Box<dyn VideoFeed>, decoder: Box<dyn Decoder>) -> Result<Box<dyn FrameReader>, String> {
+                Ok(Box::new(Reads(feed, decoder)))
+            }
+            fn scaler(&self) -> Box<dyn Scaler> {
+                FakeMedia.scaler()
+            }
+            fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
+                FakeMedia.pipeline()
+            }
+        }
+        let h264 = |steps: Vec<Step>| -> Opener {
+            Arc::new(move |_| {
+                let feed = Script { steps: steps.clone().into(), stop: Arc::default(), gone: Arc::default() };
+                Ok((Codec::H264, Box::new(feed) as Box<dyn VideoFeed>).into())
+            })
+        };
+        let (cams, log, cells) = (Arc::new(Cams::default()), Log::default(), Arc::new(Mutex::new(Vec::new())));
+        let w = start(setup(h264(flowing(1, 1000))), Arc::new(Rated(cells.clone())), &cams, &log);
+        wait_for(|| !cams.sent.lock().unwrap().is_empty());
+        // The new route opens, then gives nothing
+        assert!(w.hand_over("https://usb/v1/video", h264(vec![Step::End])));
+        wait_for(|| !moves(&log).is_empty());
+        assert!(matches!(moves(&log)[..], [WorkerEvent::MoveFailed(_)]));
+        w.shared.set_rate(15, false);
+        let running = cells.lock().unwrap()[0].load(Ordering::SeqCst);
+        w.stop();
+        assert_eq!(running, 15, "the new rate went to the decoder that was thrown away");
     }
 
     /// Hides at once when hurried; otherwise waits until it is stopped or its hand-over is replaced, then takes a while to answer, counting its runs and saying when it is done.
