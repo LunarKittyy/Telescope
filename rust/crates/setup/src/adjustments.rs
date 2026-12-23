@@ -17,7 +17,7 @@ use telescope_core::monitor::{likely_cause, Cause, SystemReading};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::off_default;
 use telescope_core::stats::{BalanceSnapshot, NamedTiming, Route, Snapshot, SourceSnapshot, SHED_BEHIND};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "adjustments";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/adjustments.slint"));
@@ -575,7 +575,7 @@ impl AdjustmentsPlugin {
                     Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding) },
                     None => SlowPart::Effects,
                 };
-                host.show_issue(BANNER, behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str())));
+                host.show_issue(BANNER, behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str())), Until::Cleared);
                 self.showing_banner = true;
             }
         } else {

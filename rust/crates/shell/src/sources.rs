@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
-use telescope_core::ui::{IssueAction, IssueDoes};
+use telescope_core::ui::{IssueAction, IssueDoes, Until};
 
 /// A dropped stream: how often to look for a route back to the phone.
 pub const RECOVER_RETRY: Duration = Duration::from_secs(3);
@@ -81,7 +81,7 @@ pub enum Report {
 
 /// What a source asks of the window (sources.SourceHost), so what it decides can be tested without one.
 pub trait SourceHost {
-    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>);
+    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, until: Until);
     fn clear_issue(&self, key: &str);
     /// Whether any stream runs.
     fn is_streaming(&self) -> bool;
@@ -126,7 +126,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
     if truthy(state, "camera_taken") {
         // Android gives the camera to the app on screen; the phone opens it again once that app lets go
         host.show_issue(&key, &tr("Another app on the phone is using the camera"),
-                        &tr("The stream resumes automatically once the other app closes or releases the camera."), vec![]);
+                        &tr("The stream resumes automatically once the other app closes or releases the camera."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
     } else {
         host.clear_issue(&key);
     }
@@ -137,7 +137,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
         if source.camera_off() {
             host.set_camera_on(true);
             host.show_issue("camera", &tr("This phone can't turn its camera off yet"),
-                            &tr("Update Telescope on the phone to stream the mic with the camera off."), vec![]);
+                            &tr("Update Telescope on the phone to stream the mic with the camera off."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
         }
         return;
     }
@@ -153,17 +153,8 @@ pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, session_id: u64, sta
     }
     let heat_key = format!("heat:{}", source.id_str());
     match heat_text(state) {
-        Some(text) => {
-            host.show_issue(&heat_key, &tr("The phone is very hot"), &text, vec![]);
-            if let Some(p) = source.kind.as_phone() {
-                p.note_heat(true);
-            }
-        }
-        None => {
-            if source.kind.as_phone().is_some_and(|p| p.note_heat(false)) {
-                host.clear_issue(&heat_key);
-            }
-        }
+        Some(text) => host.show_issue(&heat_key, &tr("The phone is very hot"), &text, vec![], Until::CameraStops(source.id_str().into())),
+        None => host.clear_issue(&heat_key),
     }
 }
 
@@ -191,7 +182,8 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u6
             } else {
                 sentence(&fill(&tr("{phone} is streaming to {computer}"), &[("phone", &source.kind.name()), ("computer", &res.streaming_for)]))
             };
-            host.show_issue(&stopped_key, &title, &tr("Stop the stream there or on the phone, then start again."), vec![start_action(source.id.clone())]);
+            host.show_issue(&stopped_key, &title, &tr("Stop the stream there or on the phone, then start again."), vec![start_action(source.id.clone())],
+                            Until::CameraConnects(source.id_str().into()));
             return;
         }
         PhoneStatus::Ready if !res.streaming && !res.busy => {
@@ -202,7 +194,8 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u6
             } else {
                 sentence(&fill(&tr("{phone} stopped streaming"), &[("phone", &source.kind.name())]))
             };
-            host.show_issue(&stopped_key, &title, &tr("Start again to continue streaming."), vec![start_action(source.id.clone())]);
+            host.show_issue(&stopped_key, &title, &tr("Start again to continue streaming."), vec![start_action(source.id.clone())],
+                            Until::CameraConnects(source.id_str().into()));
             return;
         }
         PhoneStatus::Ready if res.streaming => {
@@ -263,7 +256,7 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, session_id: u6
         }
         host.camera_stayed_off(source);
         host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
-                        vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }]);
+                        vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }], Until::CameraConnectsOrStops(source.id_str().into()));
     }
 }
 
@@ -461,7 +454,6 @@ struct PhoneInner {
     /// A wake that lands after a stop has to be stopped too, unless the stop left the phone streaming on purpose.
     stop_late_wake: bool,
     unreachable_shown: bool,
-    heat_shown: bool,
     handover: Option<Handover>,
     /// What the phone said about its rates, while it holds, and whether it's being asked.
     rates: Option<CameraRates>,
@@ -973,11 +965,6 @@ impl PhoneKind {
         self.inner.borrow().rates.unwrap_or_default()
     }
 
-    /// Says so while the phone streams a smaller picture than asked because it's critically hot; true if it shows.
-    pub fn note_heat(&self, shown: bool) -> bool {
-        std::mem::replace(&mut self.inner.borrow_mut().heat_shown, shown)
-    }
-
 }
 
 impl SourceKind for PhoneKind {
@@ -1171,13 +1158,6 @@ impl SourceKind for PhoneKind {
             (self.on_timer)("clear_unreachable", &self.sid());
         }
         (self.on_timer)("clear_camera_taken", &self.sid());
-    }
-
-    fn forget_stream_status(&self, source: &Source) {
-        source.state.borrow_mut().forget_stream_status();
-        if self.note_heat(false) {
-            (self.on_timer)("clear_heat", &self.sid()); // a stopped stream isn't running small any more
-        }
     }
 
     fn opener(&self) -> Option<Opener> {
@@ -1970,7 +1950,7 @@ mod tests {
     }
 
     impl SourceHost for Stand {
-        fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>) {
+        fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, _until: Until) {
             self.issues.borrow_mut().push((key.into(), (title.into(), text.into(), actions)));
         }
         fn clear_issue(&self, key: &str) {

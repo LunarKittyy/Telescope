@@ -6,7 +6,7 @@ use crate::host::*;
 use crate::plugin::Plugin;
 use crate::settings::{get_path, merge_changes, same_value, SettingKind, SettingSpec};
 use crate::source::{RouteSpec, StreamSource};
-use crate::ui::{ActionSpec, Issue, TrayAction};
+use crate::ui::{ActionSpec, Issue, TrayAction, Until};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -520,7 +520,7 @@ impl HostSources for FakeHost {
 }
 
 impl HostShell for FakeHost {
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.note(format!("show_issue {key} {}", issue.title));
         self.issues.retain(|(k, _)| k != key);
         self.issues.push((key.to_string(), issue));
