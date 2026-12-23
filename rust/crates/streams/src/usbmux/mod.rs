@@ -4,7 +4,7 @@
 //! A packet is a 16 byte little-endian header (length with the header, version 1, message 8, tag) and an XML property list. A
 //! Connect that succeeds turns that same connection into a plain byte pipe to the port on the phone.
 
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
@@ -354,8 +354,13 @@ fn packet(tag: u32, body: &[u8]) -> Vec<u8> {
 
 /// An XML property list as JSON: dicts, arrays, strings, integers and booleans; anything else is null.
 fn plist(bytes: &[u8]) -> Option<Value> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    // A real one has none
+    if text.contains("<!ENTITY") {
+        return None;
+    }
     let options = roxmltree::ParsingOptions { allow_dtd: true, nodes_limit: 100_000, ..Default::default() };
-    let document = roxmltree::Document::parse_with_options(std::str::from_utf8(bytes).ok()?, options).ok()?;
+    let document = roxmltree::Document::parse_with_options(text, options).ok()?;
     let root = document.root_element();
     if !root.has_tag_name("plist") {
         return None;

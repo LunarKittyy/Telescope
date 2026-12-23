@@ -101,13 +101,22 @@ impl Default for ConfigFile {
 #[derive(Default)]
 struct SetAside {
     last: Option<Vec<u8>>,
-    notice: Option<String>,
+    notice: Option<ResetNotice>,
     /// The file was there but never read, so what the app holds is defaults and must not be saved over it.
     unread: bool,
     /// A reset wrote the file and the app is about to restart, so nothing saves over it.
     discarding: bool,
     /// Saves fail on purpose, so a test can see what the app does when the disk refuses.
     refusing: bool,
+}
+
+/// What a start with an unusable file has to say.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResetNotice {
+    /// Where the unusable file was copied, "" when it couldn't be.
+    pub copy: String,
+    /// The settings of the last start that could read them came back in its place.
+    pub restored: bool,
 }
 
 /// How a read treats a file that stays unreadable: an error, an empty start, or an empty start that closes saving.
@@ -176,8 +185,9 @@ impl ConfigFile {
             match read(&self.path) {
                 Ok(data) => break data,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(empty()),
-                // Often brief (a virus scanner or sync app holding the file); starting fresh would save over it later
-                Err(e) if attempt == 2 => {
+                // Often brief (a virus scanner or sync app holding the file); starting fresh would save over it later. Missing rights
+                // on Linux don't pass by themselves, and a wait would hold up the window at every save
+                Err(e) if attempt == 2 || (cfg!(unix) && e.kind() == io::ErrorKind::PermissionDenied) => {
                     if mode == Mode::Strict {
                         return Err(e);
                     }
@@ -210,8 +220,38 @@ impl ConfigFile {
                        self.path.display());
             return self.backed_up_or_held(mode, &data);
         }
+        if mode == Mode::Start {
+            self.keep_good(&data);
+        }
         let Value::Object(map) = raw else { unreachable!() };
         Ok(Value::Object(validate_sections(map)))
+    }
+
+    /// The copy of the settings as the last start that could read them found them.
+    fn good_copy(&self) -> ConfigFile {
+        let mut name = self.path.file_name().unwrap_or_default().to_os_string();
+        name.push(".good");
+        ConfigFile { path: self.path.with_file_name(name), clock: self.clock }
+    }
+
+    fn keep_good(&self, data: &[u8]) {
+        let good = self.good_copy();
+        if fs::read(&good.path).is_ok_and(|kept| kept == data) {
+            return;
+        }
+        if let Err(e) = good.write_atomically(data) {
+            log::warn!("Couldn't keep a copy of the settings: {e}");
+        }
+    }
+
+    /// What good_copy holds, if this app can use it.
+    fn good_settings(&self) -> Option<Value> {
+        let data = fs::read(self.good_copy().path).ok()?;
+        let text = std::str::from_utf8(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data)).ok()?;
+        match json::loads(text).ok()? {
+            Value::Object(map) if is_whole_config_valid(&Value::Object(map.clone())) => Some(Value::Object(validate_sections(map))),
+            _ => None,
+        }
     }
 
     /// save_config(): writes cfg atomically (version set to the current one), only this user able to read it.
@@ -332,16 +372,20 @@ impl ConfigFile {
         Err(io::Error::from(io::ErrorKind::AlreadyExists))
     }
 
-    /// take_reset_notice(): once, after the file was set aside, where the copy went ("" when it couldn't be kept).
-    pub fn take_reset_notice(&self) -> Option<String> {
+    /// take_reset_notice(): once, after the file was set aside, where the copy went and whether earlier settings took its place.
+    pub fn take_reset_notice(&self) -> Option<ResetNotice> {
         with_set_aside(&self.path, |s| s.notice.take())
     }
 
-    /// A fresh start once the unusable file is backed up. When the copy can't be made the original is the only one left, so a strict read
+    /// The last good settings, or a fresh start, once the unusable file is backed up. When the copy can't be made the original is the only one left, so a strict read
     /// errors and a start closes saving (until reread_after_unread_start gets the copy made); a lenient read just sees an empty file.
     fn backed_up_or_held(&self, mode: Mode, original: &[u8]) -> io::Result<Value> {
         match self.back_up_invalid(original) {
-            Ok(()) => Ok(empty()),
+            Ok(()) => {
+                let good = self.good_settings();
+                with_set_aside(&self.path, |s| s.notice.iter_mut().for_each(|n| n.restored = good.is_some()));
+                Ok(good.unwrap_or_else(empty))
+            }
             Err(e) => match mode {
                 Mode::Strict => Err(e),
                 Mode::Start => {
@@ -353,30 +397,39 @@ impl ConfigFile {
         }
     }
 
+    /// The file beside this one whose name starts with prefix and that holds exactly these bytes.
+    fn copy_of(&self, original: &[u8], prefix: &str) -> Option<PathBuf> {
+        let beside = fs::read_dir(self.path.parent()?).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(prefix));
+        beside.map(|e| e.path()).find(|p| fs::metadata(p).is_ok_and(|m| m.len() == original.len() as u64) && fs::read(p).is_ok_and(|kept| kept == original))
+    }
+
     fn back_up_invalid(&self, original: &[u8]) -> io::Result<()> {
         let fresh = with_set_aside(&self.path, |s| {
             // Every load before the first save sees the same file; one copy is enough
             if s.last.as_deref() == Some(original) {
                 return false;
             }
-            s.notice = Some(String::new());
+            s.notice = Some(ResetNotice::default());
             true
         });
         if !fresh {
             return Ok(());
         }
-        let stamp = (self.clock)();
         let mut name = self.path.file_name().unwrap_or_default().to_os_string();
-        name.push(format!(".invalid-{stamp}"));
-        let backup = self.path.with_file_name(name);
-        let written = open_private(&backup, &set_mode).and_then(|mut f| f.write_all(original).and_then(|_| f.sync_all()));
+        name.push(".invalid-");
+        // Each start and each --action finds the same file until something is saved
+        let earlier = self.copy_of(original, &name.to_string_lossy());
+        name.push((self.clock)());
+        let known = earlier.is_some();
+        let backup = earlier.unwrap_or_else(|| self.path.with_file_name(name));
+        let written = if known { Ok(()) } else { open_private(&backup, &set_mode).and_then(|mut f| f.write_all(original).and_then(|_| f.sync_all())) };
         match written {
             Ok(()) => {
                 log::info!("Backed up invalid config to {}", backup.display());
                 // Only now does the next load skip the copy
                 with_set_aside(&self.path, |s| {
                     s.last = Some(original.to_vec());
-                    s.notice = Some(backup.display().to_string());
+                    s.notice = Some(ResetNotice { copy: backup.display().to_string(), restored: false });
                 });
                 Ok(())
             }
@@ -769,7 +822,7 @@ mod tests {
         let copies = backups(&dir);
         assert_eq!(copies.len(), 1);
         assert_eq!(fs::read(&copies[0]).unwrap(), b"{\"version\": 3,");
-        assert_eq!(f.take_reset_notice(), Some(copies[0].display().to_string()));
+        assert_eq!(f.take_reset_notice(), Some(ResetNotice { copy: copies[0].display().to_string(), restored: false }));
         assert_eq!(f.take_reset_notice(), None);
     }
 

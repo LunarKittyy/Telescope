@@ -76,7 +76,8 @@ component FoldTitle inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-handle; x: 0; y: -Theme.u(1.5); width: parent.width; height: parent.height + Theme.u(3); }
-    usage := Tip { says: root.tip != "" ? root.text : ""; detail: root.tip; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    property <bool> cut: label.preferred-width > root.width + 0.5px;
+    usage := Tip { says: root.tip != "" ? root.text : ""; detail: root.tip; cut: root.cut ? root.text : ""; hover: touch.has-hover; inert: root.cut && !foldable; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         enabled: foldable;
         mouse-cursor: foldable ? pointer : default;
@@ -446,7 +447,7 @@ export component FormRow inherits HorizontalLayout {
     // The name is in a box of its own so it can be lifted, which a layout's own children can't be
     if !quiet: Rectangle {
         width: Theme.u(48);
-        Text {
+        words := Text {
             y: -lift;
             width: parent.width;
             height: parent.height;
@@ -457,6 +458,7 @@ export component FormRow inherits HorizontalLayout {
             color: enabled ? Theme.ink : Theme.dis;
             vertical-alignment: center;
             overflow: elide;
+            if words.preferred-width > words.width + 0.5px: Tip { says: label; inert: true; }
             // control_row's label is what the settings search finds
             accessible-id: "setting";
             if keywords != "": SearchWords { words: keywords; }
@@ -464,7 +466,7 @@ export component FormRow inherits HorizontalLayout {
     }
     if quiet: Rectangle {
         width: Theme.u(48);
-        Text {
+        quiet-words := Text {
             y: -lift;
             width: parent.width;
             height: parent.height;
@@ -476,6 +478,7 @@ export component FormRow inherits HorizontalLayout {
             vertical-alignment: center;
             overflow: elide;
             accessible-role: none;
+            if quiet-words.preferred-width > quiet-words.width + 0.5px: Tip { says: label; inert: true; }
             SettingMark { width: parent.width; height: parent.height; name: label; keywords: keywords; }
         }
     }
@@ -561,7 +564,8 @@ export component RailRow inherits HorizontalLayout {
             overflow: elide;
             // The row is named by it already
             accessible-role: none;
-            if tip != "": Tip { says: tip; detail: tip-detail; hint: tip-hint; inert: true; }
+            property <bool> cut: self.preferred-width > self.width + 0.5px;
+            if tip != "" || cut: Tip { says: tip; detail: tip-detail; hint: tip-hint; cut: name-text.cut ? label : ""; inert: true; }
         }
     }
     if named && tags.length > 0: HorizontalLayout {
@@ -590,6 +594,8 @@ export component SwitchRow inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> changed;
     in property <string> shortcut;
+    // The id of the setting it is, as on Switch
+    in property <string> setting;
     in-out property <bool> checked;
     // Something is wrong with what this switch needs (a missing library): a round red "!" before the switch, so the switch stays where
     // every other one is. `problem-title` and `problem` are its tooltip's name and body; blank `problem` shows no mark. Not a status dot.
@@ -647,6 +653,7 @@ export component SwitchRow inherits Rectangle {
                     tip: root.tip;
                     tip-detail: root.tip-detail; tip-hint: root.tip-hint;
                     shortcut: root.shortcut;
+                    setting: root.setting;
                     hue: root.hue;
                     enabled: root.enabled;
                     checked: root.checked;

@@ -232,7 +232,7 @@ fn install_global_change_trackers(g: &Rc<GlobalInstance>, storage: &Rc<GlobalSto
         let weak_storage_set = Rc::downgrade(storage);
         let global_idx = g.global_idx;
         let prop_idx = *prop_idx;
-        let notify_expr = expr.borrow().clone();
+        let notify_expr = cu.code(expr);
         g.change_trackers[idx].init(
             (),
             move |()| -> Value {
@@ -245,7 +245,7 @@ fn install_global_change_trackers(g: &Rc<GlobalInstance>, storage: &Rc<GlobalSto
                 move |(), _| {
                     let Some(st) = weak_storage_set.upgrade() else { return };
                     let mut ctx = EvalContext::for_global(Rc::downgrade(&st), cu.clone());
-                    eval_expression(&mut ctx, &notify_expr);
+                    eval_expression(&mut ctx, &notify_expr.get());
                 }
             },
         );
@@ -261,7 +261,7 @@ fn install_for_global(g: &Rc<GlobalInstance>, storage: &Rc<GlobalStorage>) {
     let cu = g.compilation_unit.clone();
     let global = &cu.globals[g.global_idx];
     for (member, binding) in &global.init_values {
-        let expr = binding.expression.borrow().clone();
+        let expr = cu.code(&binding.expression);
         let weak_storage = Rc::downgrade(storage);
 
         match member {
@@ -269,14 +269,14 @@ fn install_for_global(g: &Rc<GlobalInstance>, storage: &Rc<GlobalStorage>) {
                 let prop = Pin::as_ref(&g.properties[*idx]);
                 if binding.kind == i_slint_compiler::llr::BindingKind::Constant {
                     let mut ctx = EvalContext::for_global(weak_storage.clone(), cu.clone());
-                    prop.set(eval_expression(&mut ctx, &expr));
+                    prop.set(eval_expression(&mut ctx, &expr.get()));
                     continue;
                 }
                 let expr = expr.clone();
                 let cu = cu.clone();
                 prop.set_binding(move || {
                     let mut ctx = EvalContext::for_global(weak_storage.clone(), cu.clone());
-                    eval_expression(&mut ctx, &expr)
+                    eval_expression(&mut ctx, &expr.get())
                 });
             }
             LocalMemberIndex::Callback(idx) => {
@@ -288,7 +288,7 @@ fn install_for_global(g: &Rc<GlobalInstance>, storage: &Rc<GlobalStorage>) {
                     let mut ctx = EvalContext::for_global(weak_storage.clone(), cu.clone());
                     ctx.function_arg_types = arg_types.clone();
                     ctx.function_arguments = args.to_vec();
-                    eval_expression(&mut ctx, &expr)
+                    eval_expression(&mut ctx, &expr.get())
                 });
             }
             LocalMemberIndex::Function(_)

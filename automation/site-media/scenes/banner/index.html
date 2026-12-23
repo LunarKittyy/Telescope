@@ -42,6 +42,7 @@
 <script>
   const q = new URLSearchParams(location.search), root = document.documentElement;
   root.className = q.get("kind") || "readme";
+  if (q.get("window")) root.style.setProperty("--app", `url("${q.get("window")}")`);
   if (q.get("picture")) root.style.setProperty("--picture", `url("${q.get("picture")}")`);
   window.READY = document.fonts.ready;
 </script>

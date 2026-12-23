@@ -12,9 +12,10 @@ use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStep, ShaderStep};
 use telescope_core::host::{ColourStage, Host, OutputChange, PickKind, PreviewLayer, PreviewMessage, ViewChange};
+use telescope_core::controls::Controls;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::RouteSpec;
-use telescope_core::ui::{added_issue_key, issue_owner, ActionSpec, CardSpec, Issue, IssueDoes, SettingsSection, SlintSource, TrayAction, UiEvent, UiSpec};
+use telescope_core::ui::{added_issue_key, issue_owner, ActionSpec, CardSpec, Issue, IssueDoes, SettingsSection, SlintSource, TrayAction, UiEvent, UiSpec, Until};
 use telescope_core::Event;
 
 /// A plugin running in a runtime. Hooks are Plugin's method names; args is a JSON array of the hook's arguments.
@@ -37,6 +38,7 @@ pub const HOOKS: &[(&str, &str, bool)] = &[
     ("shutdown", "", true),
     ("on_event", "event", true),
     ("card", "", false),
+    ("controls", "", false),
     ("header_widget", "", false),
     ("settings_sections", "", false),
     ("tray_actions", "", false),
@@ -45,6 +47,7 @@ pub const HOOKS: &[(&str, &str, bool)] = &[
     ("run_action", "id, params", true),
     ("release_action", "id, params", true),
     ("on_ui", "event", true),
+    ("on_control", "key", true),
     ("on_issue_action", "key, id", true),
     ("on_stream_starting", "", true),
     ("on_stream_start", "stream", true),
@@ -54,7 +57,7 @@ pub const HOOKS: &[(&str, &str, bool)] = &[
     ("on_camera_off", "", true),
     ("on_camera_on", "", true),
     ("on_phone_state", "state", true),
-    ("frame_step", "", false),
+    ("frame_step", "values?", false),
     ("get_config", "", false),
     ("set_config", "cfg", false),
     ("apply_preset", "cfg", true),
@@ -327,7 +330,7 @@ impl PluginContext {
         let Ok(found) = crate::package::files(&self.folder, true) else { return };
         let mut modules = std::collections::BTreeMap::new();
         for rel in found.iter().filter(|r| r.extension().is_some_and(|e| ["lua", "wgsl"].iter().any(|want| if cfg!(windows) { e.eq_ignore_ascii_case(want) } else { e == *want }))) {
-            let Ok(text) = std::fs::read_to_string(self.folder.join(rel)) else { return };
+            let Ok(text) = crate::package::read_plain_text(&self.folder.join(rel)) else { return };
             modules.insert(rel.to_string_lossy().replace('\\', "/"), text);
         }
         self.modules = Some(modules);
@@ -341,7 +344,7 @@ impl PluginContext {
     }
 
     pub fn read_text(&self, relative: &str) -> Result<String, String> {
-        std::fs::read_to_string(self.resolve(relative)?).map_err(|e| format!("couldn't read {relative}: {e}"))
+        crate::package::read_plain_text(&self.resolve(relative)?).map_err(|e| format!("couldn't read {relative}: {e}"))
     }
 
     /// The one door from a guest into the host: method from HOST_API with its arguments by name.
@@ -569,7 +572,7 @@ pub fn call_host(host: &mut dyn Host, info: &PluginInfo, method: &str, args: &Va
         "is_camera_off_auto" => return out(host.is_camera_off_auto()),
         "can_turn_camera_off" => return out(host.can_turn_camera_off()),
         "set_camera_on" => host.set_camera_on(arg(args, "on")?, arg::<Option<bool>>(args, "auto")?.unwrap_or(false)),
-        "show_issue" => host.show_issue(&arg::<String>(args, "key")?, arg::<Issue>(args, "issue")?),
+        "show_issue" => host.show_issue(&arg::<String>(args, "key")?, arg::<Issue>(args, "issue")?, Until::Connected),
         "clear_issue" => host.clear_issue(s("key").as_deref(), None),
         "send_notification" => host.send_notification(&arg::<String>(args, "title")?, &arg::<String>(args, "body")?,
                                                       arg::<Option<bool>>(args, "urgent")?.unwrap_or(true)),
@@ -638,13 +641,20 @@ pub struct GuestPlugin<G: Guest> {
     guest: RefCell<G>,
     context: RefCell<PluginContext>,
     info: PluginInfo,
+    /// Its card when that is a table of controls, which then keeps the settings too.
+    controls: Option<Controls>,
     /// The hook that failed last, so the same failure isn't logged every frame.
     failing: RefCell<Option<String>>,
 }
 
 impl<G: Guest> GuestPlugin<G> {
     pub fn new(context: PluginContext, guest: G) -> Self {
-        GuestPlugin { info: context.info.clone(), guest: RefCell::new(guest), context: RefCell::new(context), failing: RefCell::new(None) }
+        let mut plugin = GuestPlugin { info: context.info.clone(), guest: RefCell::new(guest), context: RefCell::new(context), controls: None, failing: RefCell::new(None) };
+        plugin.controls = match plugin.hook(None, "controls", vec![]) {
+            None | Some(Value::Null) => None,
+            Some(v) => Controls::from_json(&plugin.info.name, &v, telescope_ui_kit::has_icon).map_err(|e| log::error!("Plugin {}: controls: {e}", plugin.info.name)).ok(),
+        };
+        plugin
     }
 
     pub(crate) fn guest_ref(&self) -> std::cell::Ref<'_, G> {
@@ -776,6 +786,14 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
         self.info.clone()
     }
 
+    fn card_controls_mut(&mut self) -> Option<&mut Controls> {
+        self.controls.as_mut()
+    }
+
+    fn card_controls(&self) -> Option<&Controls> {
+        self.controls.as_ref()
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         self.with_host(host, "setup", vec![]);
     }
@@ -791,6 +809,9 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         if let Event::Custom { name, data } = event {
             self.context.borrow_mut().event_delivered(name, data);
+        }
+        if let Some(c) = &mut self.controls {
+            c.hear(host, event);
         }
         let name = match event {
             Event::Custom { name, .. } => name.as_str(),
@@ -808,6 +829,9 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
+        if let Some(c) = &self.controls {
+            return c.card();
+        }
         let v = self.hook(None, "card", vec![])?;
         let ui = self.ui_or_log("card", &v)?;
         let region = v.get("region").and_then(Value::as_str).unwrap_or("left").to_string();
@@ -838,19 +862,46 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
         self.with_host(host, "on_tray_action", vec![json!(id)]);
     }
 
+    fn on_control(&mut self, host: &mut dyn Host, key: &str) {
+        self.with_host(host, "on_control", vec![json!(key)]);
+        host.refresh_frame_step();
+    }
+
     fn actions(&mut self) -> Vec<ActionSpec> {
+        if let Some(c) = &self.controls {
+            return c.actions();
+        }
         self.hook(None, "actions", vec![]).and_then(|v| self.parse("actions", v)).unwrap_or_default()
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        if let Some(c) = &mut self.controls {
+            let (said, changed) = c.run_action(host, id, params)?;
+            if let Some(key) = changed {
+                self.on_control(host, &key);
+            }
+            return Some(said);
+        }
         self.with_host(host, "run_action", vec![json!(id), params.clone()])?.as_str().map(str::to_string)
     }
 
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
+        if let Some(c) = &mut self.controls {
+            if let Some(key) = c.release_action(host, id, params) {
+                self.on_control(host, &key);
+            }
+            return;
+        }
         self.with_host(host, "release_action", vec![json!(id), params.clone()]);
     }
 
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
+        if let Some(c) = self.controls.as_mut().filter(|_| event.ui == "card") {
+            if let Some(key) = c.on_ui(host, event) {
+                self.on_control(host, &key);
+            }
+            return;
+        }
         // Slint treats - and _ in names alike; a guest always sees _, which every runtime's names allow
         let event = UiEvent { callback: event.callback.replace('-', "_"), ..event.clone() };
         self.with_host(host, "on_ui", vec![serde_json::to_value(event).unwrap_or_default()]);
@@ -899,7 +950,7 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
 
     fn frame_step(&mut self) -> Option<FrameStep> {
         // A step that fails is not a step that isn't there: for a plugin that hides things, no step would let the clear picture through
-        let outcome = match self.try_hook(None, "frame_step", vec![])? {
+        let outcome = match self.try_hook(None, "frame_step", vec![self.controls.as_ref().map_or(Value::Null, Controls::values)])? {
             Ok(Value::Null) => return None,
             Ok(v) => self.shader_step(&v).inspect_err(|e| log::error!("Plugin {}: frame_step: {e}", self.info.name)),
             Err(e) => Err(e),
@@ -912,6 +963,9 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
     }
 
     fn get_config(&self) -> Value {
+        if let Some(c) = &self.controls {
+            return c.config();
+        }
         if !self.guest.borrow().defines("get_config") {
             return json!({});
         }
@@ -923,6 +977,10 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
+        if let Some(c) = &mut self.controls {
+            c.set_config(cfg);
+            return Ok(());
+        }
         if !self.guest.borrow().defines("set_config") {
             return Ok(());
         }
@@ -930,6 +988,11 @@ impl<G: Guest> Plugin for GuestPlugin<G> {
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        if self.controls.is_some() {
+            self.set_config(cfg)?;
+            self.on_control(host, telescope_core::controls::ALL);
+            return Ok(());
+        }
         if !self.guest.borrow().defines("apply_preset") {
             return self.set_config(cfg);
         }

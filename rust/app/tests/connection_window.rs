@@ -240,8 +240,10 @@ fn a_reinstalled_phone_confirmed_as_the_same_one_takes_its_settings_to_the_new_p
     set_iso(&r, 400);
     assert!(r.w.state.borrow_mut().save_now());
     pair(&r, &link, "id-new", "Pixel", "tok-new"); // asks "Same phone?" once the old id has been checked
+    assert_eq!(listed(&r), ["id-old", "id-new"], "saved before the question is answered");
+    set_iso(&r, 100); // something of its own meanwhile, which the old one's settings replace
     for _ in 0..200 {
-        if shared.phones().iter().any(|p| p.id == "id-new") {
+        if shared.phones().len() == 1 {
             break;
         }
         to_connection(&r, |p, host| p.on_issue_action(host, "same_phone", "same_phone:yes"));
@@ -260,23 +262,17 @@ fn a_reinstalled_phone_confirmed_as_the_same_one_takes_its_settings_to_the_new_p
 }
 
 #[test]
-fn saying_it_is_not_the_same_phone_leaves_the_old_entry_and_its_settings_alone() {
-    let (r, link, shared) = window("reinstalled-no");
+fn a_reinstalled_phone_nobody_answered_about_is_there_after_a_restart_with_the_old_one_and_its_settings() {
+    let (r, link, _) = window("reinstalled-unanswered");
     pair(&r, &link, "id-old", "Pixel", "tok-old");
     set_iso(&r, 400);
     assert!(r.w.state.borrow_mut().save_now());
     pair(&r, &link, "id-new", "Pixel", "tok-new");
-    for _ in 0..200 {
-        if shared.phones().iter().any(|p| p.id == "id-new") {
-            break;
-        }
-        to_connection(&r, |p, host| p.on_issue_action(host, "same_phone", "same_phone:no"));
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert_eq!(listed(&r), ["id-old", "id-new"]);
-    assert!(r.w.state.borrow_mut().save_now());
-    let (again, _) = restarted(r, "reinstalled-no-restart");
-    assert!(again.w.state.borrow().file.load()["devices"].get("id-old").is_some());
+    let (again, shared) = restarted(r, "reinstalled-unanswered-restart");
+    assert_eq!(shared.phones().iter().map(|p| p.token.clone()).collect::<Vec<_>>(), ["tok-old", "tok-new"]);
+    assert_eq!(shared.picked_source().as_deref(), Some("id-new"));
+    ui(&again, "header", "picked", vec![json!(0)]);
+    assert!((iso(&again) - 400.0).abs() <= 1.0, "{}", iso(&again));
 }
 
 #[test]
@@ -298,4 +294,17 @@ fn a_phone_whose_pairing_entry_was_damaged_keeps_its_settings_on_later_starts() 
     let kept = third.w.state.borrow().file.load();
     assert!(kept["devices"].get("id-b").is_some(), "{kept}");
     assert!(kept["devices"].get("id-a").is_some(), "{kept}");
+}
+
+#[test]
+fn a_question_about_a_reinstalled_phone_outlives_its_start() {
+    let (r, link, _) = window("same-phone-start");
+    pair(&r, &link, "id-old", "Pixel", "tok-old");
+    *link.dropped.lock().unwrap() = true;
+    pair(&r, &link, "id-new", "Pixel", "tok-new");
+    r.until("the question", |r| r.banner("same_phone").is_some());
+    r.start();
+    r.last_worker().says("ok", "Streaming");
+    r.pump();
+    assert!(r.banner("same_phone").is_some(), "nobody answered it yet");
 }

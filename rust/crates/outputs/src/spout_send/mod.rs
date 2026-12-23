@@ -21,6 +21,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::media::PipelineFrame;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use worker::{Problem, State, Worker};
@@ -133,24 +134,15 @@ impl Shared {
         Arc::new(Shared { backend, entries: Arc::default(), generations: std::sync::atomic::AtomicU64::new(1), states: Arc::default(), idle: worker::IDLE, retry: worker::RETRY })
     }
 
-    fn wanted(&self, source: &str) -> bool {
-        self.entries.lock().unwrap_or_else(|e| e.into_inner()).contains_key(source)
-    }
-
     fn any(&self) -> bool {
         !self.entries.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
 
     /// Hands a stream's newest picture to its sender thread, starting one if the last ended.
-    fn offer(&self, source: &str, frame: &Frame) {
+    fn offer(&self, source: &str, picture: &PipelineFrame, may_go: worker::MayGo) {
         let Some(backend) = self.backend.clone() else { return };
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = entries.get_mut(source) else { return };
-        // The step leaves the cut-out on the picture it hands over only for a sender that asked for it
-        let mut frame = frame.clone();
-        if !entry.transparent {
-            frame.clear_alpha();
-        }
         if entry.worker.as_ref().is_some_and(|w| !w.alive()) {
             entry.worker = None;
         }
@@ -167,7 +159,7 @@ impl Shared {
             entry.worker = Worker::spawn(entry.name.clone(), backend, tell, self.idle, self.retry, keep);
         }
         if let Some(worker) = &entry.worker {
-            worker.put(frame);
+            worker.put(picture.clone(), entry.transparent, may_go);
         }
     }
 
@@ -213,6 +205,20 @@ impl Shared {
         true
     }
 
+    /// A phone paired again under a new id goes on being shared, under the name its sender had. Whether it was shared.
+    fn follow_source(&self, old: &str, new: &str) -> bool {
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut entry) = entries.remove(old) else { return false };
+        // The thread says how it's doing under the old id, so the next picture starts another
+        let worker = entry.worker.take();
+        entry.generation = self.generations.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        entries.entry(new.to_string()).or_insert(entry);
+        drop(entries);
+        self.states.lock().unwrap_or_else(|e| e.into_inner()).remove(old);
+        drop(worker);
+        true
+    }
+
     fn stop_all(&self) {
         let all = std::mem::take(&mut *self.entries.lock().unwrap_or_else(|e| e.into_inner()));
         self.states.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -220,16 +226,23 @@ impl Shared {
     }
 }
 
-/// The last frame step: reads each stream's picture and leaves it as it is.
+/// Takes each stream's finished picture as it goes out; the sender's own thread reads it from wherever it is.
 struct Tap(Arc<Shared>);
 
 impl CpuStep for Tap {
-    fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        self.0.offer(ctx.source_id(), frame);
+    fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+
+    fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
+        Touch::Nothing
     }
 
-    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
-        if self.0.wanted(ctx.source_id()) { Touch::Reads } else { Touch::Nothing }
+    fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
+        true
+    }
+
+    fn finished(&mut self, picture: &PipelineFrame, ctx: &dyn FrameContext) {
+        let leave = ctx.leave();
+        self.0.offer(ctx.source_id(), picture, Box::new(move || leave.as_ref().is_none_or(telescope_core::media::Leave::ok)));
     }
 }
 
@@ -396,6 +409,14 @@ impl Plugin for SpoutSendPlugin {
             // A phone picked while another streams is announced before the old stream has stopped, so the window names the old one until this
             Event::DeviceChanged { source_id } => self.follow(host, source_id),
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
+            Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
+                let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
+                if self.shared.follow_source(old, new) {
+                    self.tell_cut_outs(host, false);
+                    host.schedule_save();
+                    self.render(host);
+                }
+            }
             _ => {}
         }
     }

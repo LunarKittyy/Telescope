@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use telescope_core::h264;
 use telescope_core::i18n::tr;
 use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::Value;
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
@@ -16,6 +16,8 @@ const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
 
 // A phone's VIDEO_CONFIG may be on its way in a format we have asked it to leave, or its STATE may not have arrived yet.
 const FORMAT_GRACE: Duration = Duration::from_secs(2);
+/// A phone in standby that has pinged and then says nothing this long is gone.
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
 
 pub(super) struct LensLinkFeed {
     socket: DeadlineSocket,
@@ -63,8 +65,11 @@ impl LensLinkFeed {
         let mut starting = false;
         let mut state_seen = false;
         let mut unusable = false;
+        let mut pinged = false;
         loop {
-            let message = match protocol::receive(&mut feed.socket, progress) {
+            // Standby has no time limit of its own, so a phone that left without closing shows only as silence
+            let until = progress.or_else(|| pinged.then(|| (Instant::now() + SILENCE, "the phone stopped answering")));
+            let message = match protocol::receive(&mut feed.socket, until) {
                 // A phone that sends a format we can't show and then goes quiet or away is explained by that format
                 Err(_) if unusable => return Err(protocol::UNSUPPORTED.into()),
                 received => received?,
@@ -109,11 +114,12 @@ impl LensLinkFeed {
                     state_seen = true;
                     if feed.take_state(&state) && unusable {
                         progress = Some((Instant::now() + HANDSHAKE_TIME, protocol::UNSUPPORTED));
-                    } else if unusable {
+                    } else if unusable && !feed.expecting_format() {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
                 Message::Audio(data) => feed.mic.push_stereo(&data),
+                Message::Ping => pinged = true,
                 Message::Skipped => {}
             }
         }
@@ -176,7 +182,7 @@ impl LensLinkFeed {
                     self.video_by = Instant::now() + FIRST_PICTURE_IDLE;
                 }
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
-                Message::Skipped => {}
+                Message::Ping | Message::Skipped => {}
                 Message::State(state) => {
                     self.take_state(&state);
                 }

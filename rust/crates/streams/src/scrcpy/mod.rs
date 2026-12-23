@@ -31,7 +31,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -511,8 +511,10 @@ impl Shared {
                     state.phones.entry(serial.clone()).or_default().name = name;
                 }
                 let plan = state.plan();
-                // Another camera than the last starts with its torch off and no zoom. The same one keeps both
-                self.live.for_camera(plan.camera.as_deref());
+                // Another phone or camera than the last starts with its torch off and no zoom. The same one keeps both
+                let phone = Some(state.id_of(&serial)).filter(|id| !id.is_empty()).unwrap_or(&serial);
+                let camera = plan.camera.as_ref().map(|camera| format!("{phone}/{camera}"));
+                self.live.for_camera(camera.as_deref());
                 let mut options = server_options(&plan, held);
                 options.extend(self.live.start_options());
                 (options, chosen)
@@ -713,6 +715,8 @@ pub struct ScrcpyPlugin {
     stopped: bool,
     /// What the Camera card was last told it can change.
     announced: Value,
+    /// The phones on the card, in its order.
+    drawn: Vec<String>,
     /// Ends the listing threads' adb commands at shutdown.
     background: OpenStop,
 }
@@ -721,7 +725,7 @@ impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
         let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default(), live: control::Live::default() };
-        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: Value::Null, background: OpenStop::default() }
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: Value::Null, drawn: Vec::new(), background: OpenStop::default() }
     }
 
     /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
@@ -859,8 +863,7 @@ impl ScrcpyPlugin {
         rates
     }
 
-    fn props(&self, streaming: bool) -> Value {
-        let devices = self.devices();
+    fn props(&self, streaming: bool, devices: &[(String, String)]) -> Value {
         let cameras = self.camera_items();
         let sizes = self.sizes();
         let rates = self.rates();
@@ -904,8 +907,16 @@ impl ScrcpyPlugin {
         })
     }
 
+    /// The card's props, noting which phones it lists.
+    fn draw(&mut self, streaming: bool) -> Value {
+        let devices = self.devices();
+        let props = self.props(streaming, &devices);
+        self.drawn = devices.into_iter().map(|(serial, _)| serial).collect();
+        props
+    }
+
     fn render(&mut self, host: &mut dyn Host) {
-        let props = self.props(Self::streaming(host));
+        let props = self.draw(Self::streaming(host));
         host.set_ui_props("card", &props);
         // The Camera card shows the torch and zoom of whatever the phone's camera can do
         let state = self.shared.camera_state();
@@ -1010,7 +1021,7 @@ impl Plugin for ScrcpyPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let props = self.props(false);
+        let props = self.draw(false);
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ScrcpyCard".into(), props }, region: "right".into() })
     }
 
@@ -1062,7 +1073,7 @@ impl Plugin for ScrcpyPlugin {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
                     P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB)),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB), Until::Connected),
                     _ => {}
                 }
                 self.render(host);
@@ -1083,7 +1094,8 @@ impl Plugin for ScrcpyPlugin {
         let Some(i) = event.args.first().and_then(Value::as_u64).map(|i| i as usize) else { return };
         match event.callback.as_str() {
             "device-picked" => {
-                let Some((serial, _)) = self.devices().get(i).cloned() else { return };
+                // By the list the card shows, which a look at the phones may have changed since
+                let Some(serial) = self.drawn.get(i).cloned() else { return };
                 self.shared.state().device = Some(serial);
                 Self::restart(host);
                 self.list_cameras();

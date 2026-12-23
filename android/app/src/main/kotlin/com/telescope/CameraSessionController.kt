@@ -1,5 +1,6 @@
 package com.telescope
 
+import android.app.AppOpsManager
 import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Rect
@@ -15,6 +16,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Message
+import android.os.Process
 import android.os.SystemClock
 import android.view.Surface
 import java.util.concurrent.Executor
@@ -109,7 +111,7 @@ class CameraSessionController(
     private val onControlError: (String, Throwable) -> Unit = { _, _ -> },
     private val onH264: (bytes: ByteArray, key: Boolean, config: Boolean) -> Unit = { _, _, _ -> },
     // The encoder failed and the stream went back to MJPEG; the message says why.
-    private val onCodecFailed: (String) -> Unit = {},
+    private val onCodecFailed: () -> Unit = {},
     // Called on the camera thread before the camera is opened: false when something else in the app still holds one
     private val freeCamera: () -> Boolean = { true },
 ) {
@@ -117,6 +119,7 @@ class CameraSessionController(
         private const val TAG = "CameraSessionController"
         private const val REOPEN_TRIES = 8        // after the camera failed: up to about 4 s for it to come back
         private const val REOPEN_RETRY_MS = 500L
+        private const val ACCESS_LOOK_MS = 2_000L
         private const val OPEN_SETTLE_MS = 5_000L  // how long stop() waits for an open to answer
         private const val CLOSE_WAIT_MS = 1_000L  // how long a session rebuild waits for the old one to say it closed
         private const val ENCODER_CAP_CHECK_MS = 3_000L
@@ -213,6 +216,9 @@ class CameraSessionController(
     @Volatile private var askedWidth:   Int = initialStreamWidth
     @Volatile private var askedHeight:  Int = initialStreamHeight
     @Volatile private var codec: String = H264Stream.CODEC_MJPEG
+    // The last one asked for, which the camera thread may not have got to yet
+    @Volatile var wantedCodec: String = H264Stream.CODEC_MJPEG
+        private set
     @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps (Auto), H264Stream.DYNAMIC = dynamic, H264Stream.STEADY = Auto that stays put
     // Cleaner video for a run that stacks frames: Dynamic with the encoder's whole range, whatever the bitrate asked for
     @Volatile var cleanVideo: Boolean = false
@@ -251,14 +257,15 @@ class CameraSessionController(
     @Volatile private var cameraOff = false
     // Turning back on: a failure now leaves the camera off rather than ending the stream (and the mic with it).
     @Volatile private var turningOn = false
-    // Another app has the camera: waiting for it to be free again (cameraTaken).
-    @Volatile private var taken = false
+    // Why the camera is gone mid-stream, while waiting to open it again (cameraGone).
+    @Volatile var gone: CameraGone? = null
+        private set
     // Too hot: the camera is closed (the stream and mic carry on) until the phone has cooled; see HeatStep.paused.
     @Volatile private var heatPaused = false
     // The camera has made frames for this stream at least once; a camera taken before then fails the start instead.
     @Volatile private var streamedOnce = false
-    // Why the camera didn't come back on; cleared on the next try.
-    @Volatile var cameraError: String? = null
+    // The camera didn't come back on; cleared on the next try.
+    @Volatile var cameraFailed = false
         private set
 
     // Guards against stale onOpened/onConfigured callbacks after a new open.
@@ -273,13 +280,14 @@ class CameraSessionController(
     fun getCurrentCameraId(): String? = getCurrentCamera()?.id
     fun getCurrentCamera(): CameraEntry? = wantedLens ?: currentCamera
     fun isCameraOff(): Boolean = cameraOff
-    fun isCameraTaken(): Boolean = taken
     fun isHeatPaused(): Boolean = heatPaused
     fun getStreamSize(): android.util.Size = android.util.Size(streamWidth, streamHeight)
     // What the computer picked, which the heat may have dropped the stream below
     fun getAskedSize(): android.util.Size = askedSize().let { (w, h) -> android.util.Size(w, h) }
     // The size picked, even while this codec streams another because the camera only has it for the other one
     fun getPickedSize(): android.util.Size = android.util.Size(askedWidth, askedHeight)
+    // The same, or one asked for since that the camera thread hasn't got to yet
+    fun getWantedSize(): android.util.Size = wantedSize?.let { (w, h) -> android.util.Size(w, h) } ?: getPickedSize()
 
     // True while PreviewActivity has a surface attached - the idle watchdog must not stop this.
     fun hasPreviewSurface(): Boolean = previewSurface != null
@@ -500,7 +508,7 @@ class CameraSessionController(
             android.util.Log.i(TAG, "Thermal status $status: ${if (pause) "paused" else "resumed"}")
             if (pause) {
                 if (cameraOff) return  // already closed
-                taken = false
+                gone = null
                 unwatchAvailability()
                 teardown()
                 onStateChanged(StreamState.Streaming, "heatPause", null)
@@ -548,13 +556,15 @@ class CameraSessionController(
 
     // The codec a start asked for, set before the first open so there's no second one when the video request arrives.
     fun presetCodec(value: String) {
+        wantedCodec = value
         codec = value
     }
 
     // Which route the viewer connected to decides the codec; switching rebuilds the output (a reopen).
     fun setCodec(value: String) {
+        wantedCodec = value
         post {
-            if (value == codec) return@post
+            if (value != wantedCodec || value == codec) return@post
             codec = value
             codecFailure = null
             forgetFrameRate()  // the reopen below picks the rate up again
@@ -715,15 +725,6 @@ class CameraSessionController(
         currentWbKelvin = null
         currentWbTint = null
         heldCCM = null
-    }
-    fun setWbGains(gains: RggbChannelVector) {
-        currentAwbLock = false
-        currentWbGains = gains
-        currentWbMode = PhoneControls.WB_MODE_GAINS
-        currentWbKelvin = null
-        currentWbTint = null
-        heldCCM = null
-        post { applyExposure() }
     }
     fun setWbKelvin(kelvin: Int, tint: Float, gains: RggbChannelVector) {
         currentAwbLock = false
@@ -930,9 +931,9 @@ class CameraSessionController(
         if (cameraOff) return
         cameraOff = true
         turningOn = false
-        taken = false  // off on purpose: no longer waiting for it
+        gone = null  // off on purpose: no longer waiting for it
         unwatchAvailability()
-        cameraError = null
+        cameraFailed = false
         teardown()  // also drops a lens switch or reopen still opening
         onStateChanged(StreamState.Streaming, "cameraOff", null)
     }
@@ -941,7 +942,7 @@ class CameraSessionController(
         if (!cameraOff) return
         cameraOff = false
         turningOn = true
-        cameraError = null
+        cameraFailed = false
         reopen("cameraOn")
     }
 
@@ -951,7 +952,7 @@ class CameraSessionController(
             turningOn = false
             cameraOff = true
             teardown()
-            cameraError = "The camera didn't turn back on. Another app may be using it."
+            cameraFailed = true
             onControlError(op, e ?: IllegalStateException(op))
             onStateChanged(StreamState.Streaming, "$op.cameraStaysOff", null)
             return
@@ -960,38 +961,58 @@ class CameraSessionController(
         onFatalError()
     }
 
-    // Android hands the camera to the app on screen, so another app opening it takes it from this one.
-    private fun takenBy(error: Int): Boolean =
-        error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE || error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE
-
-    private fun takenBy(e: Exception): Boolean = e is CameraAccessException &&
-        (e.reason == CameraAccessException.CAMERA_IN_USE || e.reason == CameraAccessException.MAX_CAMERAS_IN_USE)
-
-    // Another app took the camera mid-stream: the stream (and the mic) carries on without it, and the camera opens
-    // again once it's free. Before the first frame, or while turning back on, it fails as before.
-    private fun cameraTaken(op: String, e: Throwable?) {
+    // The camera is gone mid-stream: the stream (and the mic) carries on without it, and it's opened again once it can be.
+    // Before the first frame, or while turning back on, it fails as before.
+    private fun cameraGone(op: String, e: Throwable?, why: CameraGone) {
         if (turningOn || cameraOff || !streamedOnce) { fail(op, e); return }
         teardown()
-        if (!taken) onControlError(op, e ?: IllegalStateException("another app took the camera"))
-        taken = true
-        // Streaming, not Recovering, also after a reopen that found it still taken: the busy watchdog would end it
-        onStateChanged(StreamState.Streaming, "$op.cameraTaken", null)
+        if (gone == null) onControlError(op, e ?: IllegalStateException("another app took the camera"))
+        gone = why
+        // Streaming, not Recovering, also after a reopen that found it still gone: the busy watchdog would end it
+        onStateChanged(StreamState.Streaming, "$op.cameraGone", null)
         watchAvailability()
+        retryCamera()
     }
 
+    private fun cameraGone(op: String, e: Exception) = cameraGone(op, e, CameraGone.ofReason((e as? CameraAccessException)?.reason))
+
+    private val retryWait = RetryWait()
+
+    private fun retryCamera(delayMs: Long = retryWait.next(SystemClock.elapsedRealtime())) {
+        handler?.removeCallbacks(cameraRetry)
+        handler?.postDelayed(cameraRetry, delayMs)
+    }
+
+    private val cameraRetry: Runnable = Runnable {
+        when {
+            stopped || gone == null -> {}
+            // Trying would take the lens from the app on screen; onCameraAvailable tries once it's free
+            gone == CameraGone.OTHER_APP && openLensId() in busyLenses -> {}
+            gone == CameraGone.ACCESS_OFF && accessOff() -> retryCamera(ACCESS_LOOK_MS)
+            else -> { unwatchAvailability(); reopen("cameraBack") }
+        }
+    }
+
+    private fun openLensId(): String? = currentCamera?.let { it.logicalId ?: it.id }
+
+    // Android doesn't tell when access is back, and opening the camera without it puts Android's own question on screen
+    private fun accessOff(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        context.getSystemService(AppOpsManager::class.java)
+            .checkOpNoThrow(AppOpsManager.OPSTR_CAMERA, Process.myUid(), context.packageName) == AppOpsManager.MODE_IGNORED
+
     @Volatile private var availability: CameraManager.AvailabilityCallback? = null
+    private val busyLenses = mutableSetOf<String>()  // held by an app, only touched on the camera thread
 
     private fun watchAvailability() {
         if (availability != null || stopped) return
+        busyLenses.clear()
         val callback = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraUnavailable(cameraId: String) { busyLenses += cameraId }
             override fun onCameraAvailable(cameraId: String) {
-                val cam = currentCamera ?: return
-                if (stopped || !taken || cameraOff || cameraId != (cam.logicalId ?: cam.id)) return
-                unwatchAvailability()
-                // A moment's wait, so a camera listed free that still won't open doesn't make a tight loop of tries
-                handler?.postDelayed({
-                    if (!stopped && taken && !cameraOff) reopen("cameraFree")  // taken again if it isn't free after all
-                }, REOPEN_RETRY_MS)
+                // Also called once for each lens that was free all along
+                if (!busyLenses.remove(cameraId) || gone != CameraGone.OTHER_APP) return
+                retryWait.startOver()
+                retryCamera()
             }
         }
         availability = callback
@@ -1242,10 +1263,11 @@ class CameraSessionController(
                 return
             } catch (e: Exception) {
                 codec = H264Stream.CODEC_MJPEG
+                wantedCodec = codec
                 forgetFrameRate()  // Dynamic's step was for H.264; JPEG goes back to the rate asked for
                 codecFailure = CodecFailure(CodecFailure.UNAVAILABLE, streamWidth, streamHeight)
                 onControlError("h264Encoder", e)
-                onCodecFailed(codecFailure!!.text)
+                onCodecFailed()
                 fitToCodec()
             }
         }
@@ -1258,10 +1280,11 @@ class CameraSessionController(
     private fun encoderFailed(e: Throwable, code: String = CodecFailure.ENCODER_STOPPED, reopenTries: Int = 0) {
         if (codec != H264Stream.CODEC_H264) return
         codec = H264Stream.CODEC_MJPEG
+        wantedCodec = codec
         forgetFrameRate()  // Dynamic's step was for H.264, and it can't step back up on JPEG
         codecFailure = CodecFailure(code, streamWidth, streamHeight)
         onControlError("h264Encoder", e)
-        onCodecFailed(codecFailure!!.text)
+        onCodecFailed()
         reopen("encoderFailed", reopenTries)
     }
 
@@ -1333,7 +1356,7 @@ class CameraSessionController(
                     open.end()
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
-                        cameraTaken("openCamera.onDisconnected", null)
+                        cameraGone("openCamera.onDisconnected", null, CameraGone.OTHER_APP)
                     }
                 }
                 override fun onError(camera: CameraDevice, error: Int) {
@@ -1342,13 +1365,12 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (takenBy(error)) { cameraTaken("openCamera.onError", e); return }
                         if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
                             // Same as a reopen: a size or rate the camera can't feed the encoder is MJPEG, not the end
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)
                             return
                         }
-                        fail("openCamera.onError", e)
+                        cameraGone("openCamera.onError", e, CameraGone.ofError(error))
                     }
                 }
                 override fun onClosed(camera: CameraDevice) { live.end() }
@@ -1356,7 +1378,7 @@ class CameraSessionController(
         } catch (e: Exception) {
             open.end()
             live.end()
-            if (takenBy(e)) cameraTaken("openCamera", e) else fail("openCamera", e)
+            cameraGone("openCamera", e)
         }
     }
 
@@ -1578,7 +1600,7 @@ class CameraSessionController(
             if (previewRecovery.recovering()) { previewRecovery.restartDeadline(); armPreviewRecovery() }
             turningOn = false
             streamedOnce = true
-            if (taken) { taken = false; unwatchAvailability() }
+            if (gone != null) { gone = null; unwatchAvailability() }
             // Only after Camera2 accepts the repeating request are frames guaranteed en route
             onStateChanged(StreamState.Streaming, "startRepeating", null)
             watchForSilence()
@@ -1800,7 +1822,7 @@ class CameraSessionController(
 
             setControl(this, CaptureRequest.JPEG_QUALITY, currentJpegQuality.toByte())
 
-            // White balance - gains from Kelvin, wb_hold, or raw wb_gains
+            // White balance - gains from Kelvin or wb_hold
             val gains = currentWbGains
             if (gains != null && cam?.supportsManualWB == true) {
                 setControl(this, CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
@@ -2116,7 +2138,7 @@ class CameraSessionController(
                     open.end()
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
-                        cameraTaken("switchCameraTo.onDisconnected", null)
+                        cameraGone("switchCameraTo.onDisconnected", null, CameraGone.OTHER_APP)
                     }
                 }
                 override fun onError(camera: CameraDevice, error: Int) {
@@ -2125,13 +2147,12 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (takenBy(error)) { cameraTaken("switchCameraTo.onError", e); return }
                         if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
                             // As in openCamera: the new lens can't feed the encoder at this size or rate, so MJPEG
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)
                             return
                         }
-                        fail("switchCameraTo.onError", e)
+                        cameraGone("switchCameraTo.onError", e, CameraGone.ofError(error))
                     }
                 }
                 override fun onClosed(camera: CameraDevice) { live.end() }
@@ -2139,7 +2160,7 @@ class CameraSessionController(
         } catch (e: Exception) {
             open.end()
             live.end()
-            if (takenBy(e)) cameraTaken("switchCameraTo", e) else fail("switchCameraTo", e)
+            cameraGone("switchCameraTo", e)
         }
     }
 
@@ -2199,7 +2220,7 @@ class CameraSessionController(
                     open.end()
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
-                        cameraTaken("$op.onDisconnected", null)
+                        cameraGone("$op.onDisconnected", null, CameraGone.OTHER_APP)
                     }
                 }
                 override fun onError(camera: CameraDevice, error: Int) {
@@ -2208,15 +2229,15 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (takenBy(error)) { cameraTaken("$op.onError", e); return }
                         if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
                             // The camera gave up feeding the encoder (a size or rate it can't): MJPEG, not the end.
                             // The camera service restarts it first, so opening it again waits a little.
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)
                             return
                         }
-                        if (tries > 0 && retryReopen(op, tries, myGeneration)) return
-                        fail("$op.onError", e)
+                        val why = CameraGone.ofError(error)
+                        if (why == CameraGone.FAILED && tries > 0 && retryReopen(op, tries, myGeneration)) return
+                        cameraGone("$op.onError", e, why)
                     }
                 }
                 override fun onClosed(camera: CameraDevice) { live.end() }
@@ -2224,10 +2245,9 @@ class CameraSessionController(
         } catch (e: Exception) {
             open.end()
             live.end()
-            if (takenBy(e)) { cameraTaken(op, e); return }
             // Right after the camera failed it can be briefly unknown ("Unable to retrieve camera characteristics")
             if (tries > 0 && retryReopen(op, tries, myGeneration)) return
-            fail(op, e)
+            cameraGone(op, e)
         }
     }
 

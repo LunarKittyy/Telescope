@@ -451,8 +451,9 @@ pub fn not_started_text() -> String {
 }
 
 /// The switches that run the setup silently over an install for all users in directory, and have it start Telescope again once it's done.
+/// Its message boxes stay: Telescope has quit by then, which leaves the setup alone to say that an update failed.
 pub fn admin_setup_args(directory: &Path) -> String {
-    format!("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
+    format!("/VERYSILENT /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
 }
 
 /// What updating in place as admin needs from the computer, so a test can stand in for it.
@@ -568,10 +569,13 @@ fn only_kit_files(dir: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's four with their major version in the name.
+/// FFmpeg's libraries as a release names them, each followed by its major version; installer/Telescope.iss removes the same ones.
+const FFMPEG_LIBRARIES: [&str; 5] = ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"];
+
+/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's with their major version in the name.
 fn is_our_library(name: &str) -> bool {
     let versioned = |prefix: &str| name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".dll")).is_some_and(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()));
-    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"].into_iter().any(versioned)
+    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || FFMPEG_LIBRARIES.into_iter().any(versioned)
 }
 
 /// Where the adb Telescope downloads goes for this user (adb_download.downloaded_dir): outside the app's folder, so moves leave it alone.

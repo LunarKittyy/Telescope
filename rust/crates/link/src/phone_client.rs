@@ -2,7 +2,7 @@
 //! sent again on a stalling link, and checked against the phone's /v1/state so a setting it lost goes out again.
 
 use crate::https::{Error, PhoneAuth, Request, MAX_REPLY_BYTES};
-use crate::session_client::truthy;
+use telescope_core::py::{self, truthy};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
 /// Pace camera changes while the desktop crops the frames in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
-const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
+const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
                             "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
 
 /// The field get_state puts in a state it read: how many sends there were when the read began.
@@ -24,9 +24,8 @@ const ASKED: &str = "asked_after_send";
 
 /// How long one /v1/changes request may take: the phone holds it for 20 s.
 const CHANGES_WAIT: Duration = Duration::from_secs(25);
-/// Between tries when the phone didn't answer /v1/changes, and when it doesn't know it.
+/// Between tries when the phone didn't answer /v1/changes.
 const CHANGES_RETRY: Duration = Duration::from_secs(2);
-const CHANGES_ABSENT: Duration = Duration::from_secs(30);
 
 /// A request lost on a stalling link is sent again, a little later each time, for this long. Every action sets a
 /// value, so one that did arrive and only lost its reply does no harm arriving twice.
@@ -45,25 +44,6 @@ impl Default for Retry {
 
 fn get<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.as_object().and_then(|o| o.get(key))
-}
-
-/// int(value) as Python reads it; None where Python raises.
-fn py_int(v: Option<&Value>) -> Option<i64> {
-    match v? {
-        Value::Bool(b) => Some(*b as i64),
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
-        Value::String(s) => s.trim().replace('_', "").parse().ok(),
-        _ => None,
-    }
-}
-
-fn py_float(v: Option<&Value>) -> Option<f64> {
-    match v? {
-        Value::Bool(b) => Some(*b as i64 as f64),
-        Value::Number(n) => n.as_f64(),
-        Value::String(s) => s.trim().parse().ok(),
-        _ => None,
-    }
 }
 
 /// str(value) == "1", how the switches' values are read.
@@ -98,7 +78,7 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
         }
     };
     let (t, f, zero, one) = (Value::Bool(true), Value::Bool(false), Value::from(0), Value::from(1));
-    let auto_on = truthy(Some(state_or(state, "auto", &t)));
+    let auto_on = truthy(state_or(state, "auto", &t));
     let mut first: Vec<Value> = Vec::new();
     // `exposure` sets both in one step: it counts when it was sent after the separate ones
     let combined = find("exposure").filter(|_| index("exposure") > index("iso") && index("exposure") > index("shutter") && after("exposure", "auto") && after("exposure", "exposure_hold"));
@@ -110,8 +90,8 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
         }
     } else if let Some(exposure) = combined {
         let kept = !auto_on && {
-            let or_zero = |k: &str| get(state, k).filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::from(0));
-            match (py_int(Some(&or_zero("iso"))), py_int(get(exposure, "iso")), py_int(Some(&or_zero("shutter_ns"))), py_int(get(exposure, "shutter"))) {
+            let or_zero = |k: &str| get(state, k).filter(|v| truthy(*v)).cloned().unwrap_or(Value::from(0));
+            match (py::int(Some(&or_zero("iso"))), py::int(get(exposure, "iso")), py::int(Some(&or_zero("shutter_ns"))), py::int(get(exposure, "shutter"))) {
                 (Some(a), Some(b), Some(c), Some(d)) => a == b && c == d,
                 _ => true,
             }
@@ -121,12 +101,12 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
         }
     } else {
     match (find("iso"), find("shutter")) {
-        (Some(iso), Some(shutter)) if truthy(Some(iso)) && truthy(Some(shutter)) && after("iso", "auto") && after("shutter", "auto") => {
+        (Some(iso), Some(shutter)) if truthy(iso) && truthy(shutter) && after("iso", "auto") && after("shutter", "auto") => {
             let kept = if auto_on {
                 false
             } else {
-                let or_zero = |k: &str| get(state, k).filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::from(0));
-                match (py_int(Some(&or_zero("iso"))), py_int(get(iso, "value")), py_int(Some(&or_zero("shutter_ns"))), py_int(get(shutter, "value"))) {
+                let or_zero = |k: &str| get(state, k).filter(|v| truthy(*v)).cloned().unwrap_or(Value::from(0));
+                match (py::int(Some(&or_zero("iso"))), py::int(get(iso, "value")), py::int(Some(&or_zero("shutter_ns"))), py::int(get(shutter, "value"))) {
                     (Some(a), Some(b), Some(c), Some(d)) => a == b && c == d,
                     _ => true,
                 }
@@ -143,26 +123,16 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     }
     }
     let wb_manual = truthy(get(state, "wb_manual"));
-    let latest_wb = ["wb_auto", "wb_gains", "wb_kelvin", "wb_hold"].into_iter().filter_map(|a| Some((index(a)?, a))).max().map(|(_, a)| a);
+    let latest_wb = ["wb_auto", "wb_kelvin", "wb_hold"].into_iter().filter_map(|a| Some((index(a)?, a))).max().map(|(_, a)| a);
+    let wb_mode = get(state, "wb_mode").and_then(Value::as_str).unwrap_or("auto");
     match latest_wb {
-        Some("wb_gains") => check("wb_gains", &|_| Some(wb_manual)),
-        // A phone that doesn't say its mode shows nothing to compare
-        Some("wb_hold") => {
-            if let Some(held) = get(state, "wb_mode").and_then(Value::as_str).map(|m| m == "hold") {
-                check("wb_hold", &|_| Some(held));
-            }
-        }
+        Some("wb_hold") => check("wb_hold", &|_| Some(wb_mode == "hold")),
         Some("wb_kelvin") => {
-            // A phone that says its mode shows the Kelvin it was given; an older one only whether it's manual
-            let shown = get(state, "wb_mode").and_then(Value::as_str).map(|m| (m == "kelvin", py_float(get(state, "wb_kelvin")), py_float(get(state, "wb_tint"))));
             if let Some(params) = find("wb_kelvin") {
-                let (kelvin, tint) = (py_float(get(params, "kelvin")), py_float(get(params, "tint")));
+                let (kelvin, tint) = (py::float(get(params, "kelvin")), py::float(get(params, "tint")));
                 let near = |a: Option<f64>, b: Option<f64>, within: f64| a.zip(b).is_some_and(|(a, b)| (a - b).abs() <= within);
-                let kept = match shown {
-                    Some((true, k, t)) => near(k, kelvin, 1.0) && near(Some(t.unwrap_or(0.0)), Some(tint.unwrap_or(0.0)), 1.0),
-                    Some((false, _, _)) => false,
-                    None => wb_manual,
-                };
+                let kept = wb_mode == "kelvin" && near(py::float(get(state, "wb_kelvin")), kelvin, 1.0)
+                    && near(Some(py::float(get(state, "wb_tint")).unwrap_or(0.0)), Some(tint.unwrap_or(0.0)), 1.0);
                 if !kept {
                     first.push(params.clone());
                 }
@@ -175,37 +145,34 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
         check("focus_mode", &|v| Some(v == Some(&Value::from(focus))));
         if focus == "manual" {
             let zero_f = Value::from(0.0);
-            let have = py_float(Some(state_or(state, "focus_distance", &zero_f)));
-            check("focus_distance", &|v| Some((have? - py_float(v)?).abs() < 0.01));
+            let have = py::float(state_or(state, "focus_distance", &zero_f));
+            check("focus_distance", &|v| Some((have? - py::float(v)?).abs() < 0.01));
         }
     }
     // Mode commands clear Camera2 locks, so a repair sends the mode first.
     for lock in ["ae_lock", "awb_lock", "af_lock"] {
         if let Some(shown) = get(state, lock) {
-            let shown = truthy(Some(shown));
+            let shown = truthy(shown);
             check(lock, &|v| Some(shown == is_one(v)));
         }
     }
     let int_check = |key: &str, default: &Value| {
-        let have = py_int(Some(state_or(state, key, default)));
-        move |v: Option<&Value>| Some(have? == py_int(v)?)
+        let have = py::int(state_or(state, key, default));
+        move |v: Option<&Value>| Some(have? == py::int(v)?)
     };
     if auto_on {
         check("ae_comp", &int_check("ae_comp", &zero));
     }
     check("fps_target", &int_check("phone_fps", &zero));
     check("jpeg_quality", &int_check("jpeg_quality", &zero));
-    let ois = truthy(Some(state_or(state, "ois", &t)));
+    let ois = truthy(state_or(state, "ois", &t));
     check("ois", &|v| Some(ois == is_one(v)));
-    let lock = truthy(Some(state_or(state, "black_level_lock", &f)));
+    let lock = truthy(state_or(state, "black_level_lock", &f));
     check("black_level_lock", &|v| Some(lock == is_one(v)));
     check("nr_mode", &int_check("nr_mode", &one));
     check("edge_mode", &int_check("edge_mode", &one));
-    if truthy(get(state, "low_light_toggle")) {
-        // An older phone doesn't know it: sending it again wouldn't change that
-        let low = truthy(Some(state_or(state, "low_light", &f)));
-        check("low_light", &|v| Some(low == is_one(v)));
-    }
+    let low = truthy(state_or(state, "low_light", &f));
+    check("low_light", &|v| Some(low == is_one(v)));
     first.extend(out);
     first
 }
@@ -243,6 +210,8 @@ struct State {
     /// The reads of /v1/state started, and the newest one let through: an older one that ends later is stale.
     reads: u64,
     reads_taken: u64,
+    /// The state that read brought.
+    newest_state: Option<Value>,
     /// How the phone is held (0, 90, 180 or 270), from the last state read.
     held: Option<i64>,
     order: CommandOrder,
@@ -266,8 +235,8 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
     let number = |k: &str| get(state, k).filter(|v| v.is_number());
     match group {
         "exposure" => {
-            let (iso, shutter) = (py_int(get(state, "iso")).filter(|v| *v > 0), py_int(get(state, "shutter_ns")).filter(|v| *v > 0));
-            match (truthy(Some(state_or(state, "auto", &Value::Bool(true)))), iso, shutter) {
+            let (iso, shutter) = (py::int(get(state, "iso")).filter(|v| *v > 0), py::int(get(state, "shutter_ns")).filter(|v| *v > 0));
+            match (truthy(state_or(state, "auto", &Value::Bool(true))), iso, shutter) {
                 (false, Some(iso), Some(shutter)) => put("exposure", serde_json::json!({"action": "exposure", "iso": iso, "shutter": shutter})),
                 (true, _, _) => put("auto", serde_json::json!({"action": "auto"})),
                 _ => {}
@@ -278,15 +247,14 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             put_lock(&mut put, state, "ae_lock");
         }
         "wb" => {
-            match get(state, "wb_mode").and_then(Value::as_str) {
-            Some("auto") => put("wb_auto", serde_json::json!({"action": "wb_auto"})),
-            Some("kelvin") => {
+            match get(state, "wb_mode").and_then(Value::as_str).unwrap_or("auto") {
+            "auto" => put("wb_auto", serde_json::json!({"action": "wb_auto"})),
+            "kelvin" => {
                 if let Some(kelvin) = number("wb_kelvin") {
                     put("wb_kelvin", serde_json::json!({"action": "wb_kelvin", "kelvin": kelvin, "tint": number("wb_tint").cloned().unwrap_or(Value::from(0))}));
                 }
             }
-            Some("hold") => put("wb_hold", serde_json::json!({"action": "wb_hold"})),
-            // A raw white balance can't be sent again from what the state says
+            "hold" => put("wb_hold", serde_json::json!({"action": "wb_hold"})),
             _ => {}
             }
             put_lock(&mut put, state, "awb_lock");
@@ -491,7 +459,7 @@ impl ControlClient {
         let mut revs = Revs::new();
         // How the phone is held, once it has said: forward an orientation found here so Transforms turns without waiting for a move
         if self.inner.state.lock().unwrap().held.is_none() {
-            if let Some(state) = self.get_state().filter(|s| !self.closed() && py_int(s.get("orientation")).is_some()) {
+            if let Some(state) = self.get_state().filter(|s| !self.closed() && py::int(s.get("orientation")).is_some()) {
                 on_change(state);
             }
         }
@@ -505,13 +473,6 @@ impl ControlClient {
             let asked = Instant::now();
             let reply = match self.inner.auth.open(Request::get(&url, CHANGES_WAIT)) {
                 Ok(mut r) => r.read_capped(MAX_REPLY_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()).filter(|v| v.get("revs").is_some()),
-                Err(Error::Http(code)) => {
-                    log::debug!("The phone doesn't take /v1/changes: HTTP {code}");
-                    if self.pause(CHANGES_ABSENT) {
-                        return;
-                    }
-                    continue;
-                }
                 Err(e) => {
                     log::debug!("Asking the phone what changed failed: {e}");
                     None
@@ -524,8 +485,8 @@ impl ControlClient {
                 continue;
             };
             let now_revs = revs_of(&reply);
-            // A reply without it (an older phone, or lying flat) leaves what was last said
-            let now_held = py_int(reply.get("orientation")).or(held);
+            // A reply without it (lying flat) leaves what was last said
+            let now_held = py::int(reply.get("orientation")).or(held);
             if now_revs == revs && now_held == held {
                 // The hold ran out with nothing new; one that came back at once would otherwise spin
                 if asked.elapsed() < Duration::from_millis(200) && self.pause(Duration::from_secs(1)) {
@@ -610,8 +571,17 @@ impl ControlClient {
     }
 
     /// The phone's /v1/state, or None; sends again a setting the state doesn't show. A read that ends after a later one did is stale (its
-    /// revisions and values are older than ones already taken) and gives None, so it rolls nothing back and sends nothing again.
+    /// revisions and values are older than ones already taken) and gives what the later one brought: the phone answered, and nothing is rolled back or sent again.
     pub fn get_state(&self) -> Option<Value> {
+        self.read_state(true)
+    }
+
+    /// get_state without sending anything again: a setting gets that once, which a look at a phone that just started would use up.
+    pub fn peek_state(&self) -> Option<Value> {
+        self.read_state(false)
+    }
+
+    fn read_state(&self, resync: bool) -> Option<Value> {
         let (ticket, asked) = {
             let mut st = self.inner.state.lock().unwrap();
             st.reads += 1;
@@ -627,15 +597,16 @@ impl ControlClient {
         let mut st = self.inner.state.lock().unwrap();
         if ticket < st.reads_taken {
             log::debug!("Dropping a /v1/state read that ended after a newer one");
-            return None;
+            return st.newest_state.clone();
         }
         st.reads_taken = ticket;
-        if let Some(held) = py_int(state.get("orientation")) {
+        if let Some(held) = py::int(state.get("orientation")) {
             st.held = Some(held);
         }
         state[ASKED] = Value::from(asked);
         state[STATE_READ_TICKET] = Value::from(ticket);
-        if !self.closed() {
+        st.newest_state = Some(state.clone());
+        if resync && !self.closed() {
             self.resync_locked(&mut st, &state);
         }
         Some(state)
@@ -885,6 +856,10 @@ impl PhoneControl for ControlClient {
 
     fn get_state(&self) -> Option<Value> {
         ControlClient::get_state(self)
+    }
+
+    fn peek_state(&self) -> Option<Value> {
+        ControlClient::peek_state(self)
     }
 
     fn switch_number(&self) -> Option<u32> {
@@ -1591,6 +1566,11 @@ mod tests {
         client.end_queue();
         client.run_worker();
         tries.lock().unwrap().clear();
+        // A peek sends nothing, and leaves the one time to a real read
+        assert_eq!(client.peek_state().unwrap()["phone_fps"], json!(1));
+        client.end_queue();
+        client.run_worker();
+        assert!(tries.lock().unwrap().is_empty());
         for _ in 0..3 {
             assert_eq!(client.get_state().unwrap()["phone_fps"], json!(1));
             client.end_queue();
@@ -1616,12 +1596,10 @@ mod tests {
     }
 
     #[test]
-    fn low_light_is_checked_only_on_a_phone_that_takes_it() {
+    fn a_lost_low_light_is_found() {
         let s = settings(&[json!({"action": "low_light", "value": "1"})]);
-        assert!(drifted_settings(&s, &state()).is_empty());
-        let newer = with(json!({"low_light_toggle": true}));
-        assert_eq!(drifted_settings(&s, &newer), [json!({"action": "low_light", "value": "1"})]);
-        assert!(drifted_settings(&s, &with(json!({"low_light_toggle": true, "low_light": true}))).is_empty());
+        assert_eq!(drifted_settings(&s, &state()), [json!({"action": "low_light", "value": "1"})]);
+        assert!(drifted_settings(&s, &with(json!({"low_light": true}))).is_empty());
     }
 
     // ── Revisions, locks and /v1/changes ──
@@ -1964,7 +1942,7 @@ mod tests {
     }
 
     #[test]
-    fn state_reads_taken_in_order_carry_tickets_and_a_late_older_reply_is_dropped() {
+    fn state_reads_taken_in_order_carry_tickets_and_a_late_older_reply_gives_the_newest() {
         use std::sync::mpsc;
         let (asked, first_asked) = mpsc::channel();
         let (release, first_release) = mpsc::channel();
@@ -1992,9 +1970,35 @@ mod tests {
                 assert_eq!((state[STATE_READ_TICKET].as_u64(), state["ae_comp"].as_i64()), (Some(ticket), Some(3)));
             }
             release.send(()).unwrap();
-            assert_eq!(first.join().unwrap(), None);
+            let late = first.join().unwrap().expect("the phone answered");
+            assert_eq!((late[STATE_READ_TICKET].as_u64(), late["ae_comp"].as_i64()), (Some(3), Some(3)), "what the newest read brought");
         });
         assert!(client.drain_queue().is_empty(), "the late state sent nothing over what the newer ones showed");
+    }
+
+    #[test]
+    fn a_read_overtaken_by_a_newer_one_doesnt_look_like_a_phone_that_is_gone() {
+        use std::sync::mpsc;
+        let (asked, first_asked) = mpsc::channel();
+        let (release, first_release) = mpsc::channel();
+        let first_release = Mutex::new(first_release);
+        let reads = std::sync::atomic::AtomicUsize::new(0);
+        let server = serve(None, Arc::new(move |_| {
+            if reads.fetch_add(1, Ordering::SeqCst) == 0 {
+                asked.send(()).unwrap();
+                first_release.lock().unwrap().recv_timeout(Duration::from_secs(3)).unwrap();
+            }
+            (200, "application/json".into(), br#"{"battery": 81}"#.to_vec())
+        }));
+        let client = ControlClient::unstarted(&format!("{}/video", server.base(false)), PhoneAuth::new("tok", ""), quick(), None);
+        std::thread::scope(|scope| {
+            // What check_alive asks: did the phone answer
+            let alive = scope.spawn(|| client.get_state().is_some());
+            first_asked.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(client.get_state().is_some());
+            release.send(()).unwrap();
+            assert!(alive.join().unwrap(), "the phone answered with 200 and still counts as a miss");
+        });
     }
 
     // ── White balance Hold ──

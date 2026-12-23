@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
+use telescope_core::host::HostShell;
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
 use telescope_core::services::Services;
@@ -86,12 +87,12 @@ fn site_phone_name() -> &'static str {
 impl PairingOffer for SceneOffer {
     /// As long as a real one, so the code has as many squares, with nothing in it that pairs.
     fn payload(&self) -> String {
-        json!({"version": 4, "port": 47000, "pairing_port": 47000, "candidates": [{"ip": WIFI_IP, "interface": "Wi-Fi", "kind": "lan"}],
+        json!({"version": 4, "port": 7479, "pairing_port": 7479, "candidates": [{"ip": WIFI_IP, "interface": "Wi-Fi", "kind": "lan"}],
                "nonce": "example-nonce-example", "token": "example-token-example-token-example", "computer_id": "example-computer",
                "computer_name": "Studio PC"}).to_string()
     }
     fn port(&self) -> u16 {
-        47000
+        7479
     }
     fn addresses(&self) -> Vec<String> {
         if self.network { vec![WIFI_IP.into()] } else { Vec::new() }
@@ -167,8 +168,8 @@ impl Link for SceneLink {
     }
     fn usb_hello(&self, _serial: &str) -> Option<telescope_core::link::UsbHello> {
         self.aoa.map(|scene| telescope_core::link::UsbHello {
-            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32), outdated: false, accessory: true,
-            pairs_over_cable: scene != CableScene::OldApp, protocol: telescope_link::session_client::SESSION_PROTOCOL,
+            phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: scene != CableScene::NotInFront, cert_sha256: "ab".repeat(32),
+            protocol: telescope_link::session_client::SESSION_PROTOCOL - i64::from(scene == CableScene::OldApp),
         })
     }
     fn ask_over_cable(&self, _serial: &str, _hello: &telescope_core::link::UsbHello, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
@@ -349,7 +350,10 @@ impl Download {
 }
 
 /// What Setup's checks find: translation_scenes_setup.fake_linux's machine, with v4l2loopback not loaded.
-struct SetupOutputs;
+struct SetupOutputs {
+    /// The camera's module is loaded and stays on.
+    loaded: bool,
+}
 
 impl Outputs for SetupOutputs {
     fn slots(&self) -> Vec<Slot> {
@@ -362,7 +366,7 @@ impl Outputs for SetupOutputs {
         Err("no virtual camera in scenes".into())
     }
     fn setup_status(&self) -> telescope_core::output::SetupStatus {
-        telescope_core::output::SetupStatus::default()
+        telescope_core::output::SetupStatus { ready: self.loaded, loaded: self.loaded, obs_node: self.loaded, persisted: self.loaded, ..Default::default() }
     }
 }
 
@@ -391,15 +395,15 @@ impl Link for SetupLink {
 static HAS_LOG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Setup as the scenes have it.
-fn setup_plugin() -> telescope_setup::setup::SetupPlugin {
+fn setup_plugin(loaded: bool, card: Option<&str>) -> telescope_setup::setup::SetupPlugin {
     let locale = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../locale"));
-    let mut plugin = telescope_setup::setup::SetupPlugin::new(Arc::new(SetupOutputs), Arc::new(SetupLink), Arc::new(telescope_media::FfmpegMedia),
+    let mut plugin = telescope_setup::setup::SetupPlugin::new(Arc::new(SetupOutputs { loaded }), Arc::new(SetupLink), Arc::new(telescope_media::FfmpegMedia),
                                                               &telescope_system::version::display_version(),
                                                               telescope_setup::setup::Language::found(&[locale]));
     plugin.log_path = HAS_LOG.load(std::sync::atomic::Ordering::Relaxed).then(|| "/tmp/telescope.log".into());
-    // translation_scenes' hardware_device: no card, so the picture doesn't depend on this computer
+    // translation_scenes' hardware_device: the scene's own card or none, so the picture doesn't depend on this computer
     plugin.panel.hw_looked = true;
-    plugin.show_graphics_card(None, false);
+    plugin.show_graphics_card(card, false);
     plugin
 }
 
@@ -661,6 +665,16 @@ struct Changes {
     links: bool,
     /// Every plugin with a source of its own is there (Browser camera, scrcpy, Moblin), with no server, adb or cables.
     sources: bool,
+    /// The virtual camera's module is loaded, for its Settings page.
+    module_ready: bool,
+    /// There is a graphics card that can decode.
+    graphics: bool,
+    /// Shortcuts work everywhere, with nothing asked of this computer's desktop.
+    hotkeys: bool,
+    /// The optional cards the window scenes leave out are there too (run_card draws one of them).
+    every_card: bool,
+    /// The plugins no other change adds are there as well, for the list of all of them.
+    all: bool,
     /// The Wait screen and Startup plugins are there, which put their cards on the Streaming page.
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
@@ -673,6 +687,26 @@ struct Changes {
     rule_asks: bool,
     /// How getting adb goes (the USB line in Add a source).
     download: Download,
+}
+
+/// Global shortcuts that all work as they do through the Linux desktops' portal, though nothing listens for them.
+#[derive(Default)]
+struct SceneHotkeys(Vec<telescope_system::hotkeys::Hotkey>);
+
+impl telescope_system::hotkeys::HotkeyBackend for SceneHotkeys {
+    fn name(&self) -> &'static str {
+        "scene"
+    }
+    fn apply(&mut self, hotkeys: &[telescope_system::hotkeys::Hotkey]) {
+        self.0 = hotkeys.to_vec();
+    }
+    fn status(&self, id: &str) -> Option<telescope_system::hotkeys::HotkeyStatus> {
+        let hotkey = self.0.iter().find(|h| h.id == id)?;
+        Some(telescope_system::hotkeys::HotkeyStatus::new(true, tr("Everywhere: {keys}").field("keys", &hotkey.keys)))
+    }
+    fn system_picks_keys(&self) -> bool {
+        true
+    }
 }
 
 /// An autostart entry that is never written.
@@ -740,6 +774,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         plugins: Box::new(move || {
             let shared = telescope_link::shared::Shared::new(Arc::new(NoTunnels));
             let pictures = telescope_effects::shared::picture_reader(Arc::new(telescope_media::FfmpegMedia));
+            let more_pictures = pictures.clone();
             let denoise: Box<dyn Fn() -> String + Send> = if changes.no_rnnoise {
                 Box::new(|| telescope_audio::denoise::problem_text(&("missing", String::new())))
             } else {
@@ -748,7 +783,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             // The effects as main.rs has them; the ones that reach this computer's desktop or cameras are left out
             let stats = changes.stats.then(|| Box::new(telescope_setup::stats::StatsPlugin::new()) as Box<dyn telescope_core::plugin::Plugin>);
             let mut plugins = vec![
-                Box::new(setup_plugin()) as Box<dyn telescope_core::plugin::Plugin>,
+                Box::new(setup_plugin(changes.module_ready, changes.graphics.then_some("vaapi"))) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
@@ -772,7 +807,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                     .with_parts(Box::new(|_, _, _, status| Box::new(SceneMicWorker { status, peaked: Default::default() })), Box::new(|job| job()), denoise).with_source_audio(Arc::new(SceneSound))),
                 Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
                 // No global shortcuts: the scenes stay away from this computer's desktop
-                Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
+                Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(move |_| changes.hotkeys.then(|| Box::new(SceneHotkeys::default()) as Box<dyn telescope_system::hotkeys::HotkeyBackend>)))),
                 Box::new(telescope_effects::photos::PhotosPlugin::new()),
                 Box::new(telescope_effects::phototrap::PhototrapPlugin::new()),
                 Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
@@ -790,6 +825,12 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir())));
                 plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery()));
             }
+            if changes.every_card {
+                plugins.push(Box::new(telescope_outputs::stream_output::StreamOutputPlugin::new(true)));
+                plugins.push(Box::new(telescope_effects::cinema::CinemaPlugin::new()));
+                plugins.push(Box::new(telescope_effects::background::BackgroundPlugin::with_reader(more_pictures)));
+                plugins.push(Box::new(telescope_effects::stargazer::StargazerPlugin::new()));
+            }
             if changes.streaming {
                 plugins.push(Box::new(telescope_outputs::wait_screen_plugin::WaitScreenPlugin::new(Arc::new(SceneOutputs))));
                 plugins.push(Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(SceneAutostart))));
@@ -801,6 +842,15 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
                 plugins.push(Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()));
                 plugins.push(Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(nothing, Vec::new)));
+            }
+            if changes.all {
+                use telescope_outputs::webcam::{System, WebcamPlugin};
+                plugins.push(Box::new(WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default())));
+                plugins.push(Box::new(telescope_outputs::spout::SpoutPlugin::new(None)));
+                plugins.push(Box::new(telescope_effects::privacy_blur::PrivacyBlurPlugin::new()));
+                plugins.push(Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()));
+                plugins.push(Box::new(telescope_effects::composite_plugin::CompositePlugin::new()));
+                plugins.push(Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))));
             }
             plugins.extend(changes.webcam.map(|w| Box::new(w.plugin()) as Box<dyn telescope_core::plugin::Plugin>));
             plugins
@@ -843,6 +893,29 @@ fn drive(w: &std::rc::Rc<telescope_shell::window::Window>, session: u64, calls: 
         let _ = asked.join();
     }
     w.process();
+}
+
+/// The window right after a shortcut that could do nothing, streaming or not.
+fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
+    let said = if live { tr("This lens has no flash to use as a torch") } else { tr("Not streaming") };
+    Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            if live {
+                start_stream(w, "phone:a", None);
+                w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+                w.process();
+                telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            }
+            let mut state = w.state.borrow_mut();
+            telescope_shell::host::Ctx { state: &mut state, me: "shortcuts".into() }.tell(&format!("{}: {said}", tr("Torch")));
+            drop(state);
+            w.process();
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
+    }
 }
 
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
@@ -896,6 +969,19 @@ fn turned_off(names: &[&str]) -> Setup {
     let mut config = main_window_config(true);
     config["plugins"] = json!({"off": names});
     Setup { every_optional: false, ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 900.0) }
+}
+
+/// A computer that can't hold the 1080p60 picked and gets 720p30.
+fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    let sent = Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
+    start_stream(w, "phone-1", None);
+    w.emit(sent);
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
 }
 
 /// What a stream that dropped a few frames over a Wi-Fi link looks like to the Stats card.
@@ -1030,7 +1116,8 @@ fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
-    let mut config = main_window_config(false);
+    // The very first phone closes the dialog, so one that pairs here is the second
+    let mut config = main_window_config(pairs);
     config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
     let link = phone_link(adb, network, pairs);
@@ -1266,6 +1353,31 @@ fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, stream
     }
 }
 
+/// The Get set up card with the code a phone scans to connect.
+fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
+    let changes = Changes { vcam_ready: true, firewall, ..Changes::default() };
+    let mut config = main_window_config(false);
+    config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    Setup {
+        then: Some(Box::new(|w| wait(w, 2600))),
+        ..Setup::window(Some(services_with(SceneLink { found, ..phone_link(false, true, false) }, changes)), config, WIDTH_THREE_COL, 900.0)
+    }
+}
+
+/// A phone connected and nothing streamed yet: the step points at Start streaming, which glows.
+fn first_start(width: f32) -> Setup {
+    let changes = Changes { vcam_ready: true, ..Changes::default() };
+    Setup {
+        then: Some(Box::new(|w| {
+            // The glow as it stands once its breaths are over
+            telescope_shell::motion::set(&w.ui, telescope_shell::motion::Motion::Reduced);
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(phone_link(false, true, false), changes)), main_window_config(true), width, 900.0)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1290,6 +1402,15 @@ pub fn all() -> Vec<Scene> {
             install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
         }), false), "light")),
         Scene::new("checklist-pick-app", || checklist(None, true)),
+        // A first start with the code to scan: alone, with the phone found nearby and with a firewall in the way
+        Scene::new("checklist-connect", || connecting(None, SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-light", || with_look(connecting(None, SceneFirewall::Nothing), "light")),
+        Scene::new("checklist-start", || first_start(WIDTH_THREE_COL)),
+        Scene::new("checklist-start-light", || with_look(first_start(WIDTH_THREE_COL), "light")),
+        Scene::new("checklist-start-oled", || with_look(first_start(WIDTH_THREE_COL), "oled")),
+        Scene::new("checklist-start-narrow", || first_start(620.0)),
+        Scene::new("checklist-connect-nearby", || connecting(Some("Pixel 8"), SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-firewall", || connecting(None, SceneFirewall::Firewalld)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false) }),
@@ -1340,6 +1461,19 @@ pub fn all() -> Vec<Scene> {
                 telescope_shell::scenes::hold_still(w);
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
+        // The phone sends less than was picked, said once in a banner and kept in the Adjusting list
+        Scene::new("lighter-stream", || Setup {
+            then: Some(Box::new(lighter_stream)),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
+        Scene::new("lighter-stream-list", || Setup {
+            then: Some(Box::new(|w| {
+                lighter_stream(w);
+                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
@@ -1405,7 +1539,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "takes_stats": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });
@@ -1426,6 +1560,10 @@ pub fn all() -> Vec<Scene> {
     }
     // The controls an AI app changes get an outline for a moment
     scenes.push(Scene::new("mcp-outline", || mcp_scene(Mcp::Changing, Page::Card { plugin: "colour_grading".into() }, CARD_WIDTH)));
+    // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
+    for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
+        scenes.push(Scene::new(id, move || refused_key(live, size)));
+    }
     // The Webcam card for a DSLR, a webcam, and a narrow card (where the strip of tiles wraps)
     for (id, camera, width) in [("webcam-dslr", Webcam::Dslr, CARD_WIDTH), ("webcam-dslr-narrow", Webcam::Dslr, 350.0), ("webcam-usb", Webcam::Usb, CARD_WIDTH),
                                 ("webcam-usb-narrow", Webcam::Usb, 350.0)] {
@@ -1667,9 +1805,9 @@ pub fn all() -> Vec<Scene> {
         }
     }));
     // translation_scenes_setup's pages: the settings window on a tab as Setup leaves it
-    for (id, tab) in [("setup-about", "about"), ("setup-module-not-loaded", "devices")] {
+    for (id, tab) in [("setup-about", "about"), ("setup-module-not-loaded", "devices"), ("setup-module-ready", "devices")] {
         scenes.push(Scene::new(id, move || {
-            let services = services(quiet());
+            let services = services_with(quiet(), Changes { module_ready: id == "setup-module-ready", ..Changes::default() });
             HAS_LOG.store(id == "setup-about", std::sync::atomic::Ordering::Relaxed);
             Setup { page: Page::Settings(tab.into()), ..Setup::window(Some(services), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1) }
         }));
@@ -1711,12 +1849,39 @@ pub fn all() -> Vec<Scene> {
             }
         }
     }
+    // Presets and their shortcuts, as the website's guide shows them
+    let with_presets = || {
+        let mut config = main_window_config(true);
+        config["selected_device"] = json!("phone-1");
+        config["devices"] = json!({"phone-1": {"plugin_configs": {"presets": {"presets": [{"name": "Talking"}, {"name": "Hands on the desk"}, {"name": "Whiteboard"}]}}}});
+        config["plugin_configs"]["shortcuts"] = json!({"bindings": [
+            {"id": "a", "keys": "Ctrl+Alt+1", "action": "presets.apply", "params": {"name": "Talking"}, "global": true},
+            {"id": "b", "keys": "Ctrl+Alt+2", "action": "presets.apply", "params": {"name": "Hands on the desk"}, "global": true},
+            {"id": "c", "keys": "Ctrl+Alt+M", "action": "microphone.mute", "params": {"mode": "hold"}, "global": true},
+            {"id": "d", "keys": "F8", "action": "camera.torch", "params": {}, "global": false}]});
+        config
+    };
+    scenes.push(Scene::new("presets-menu", move || {
+        let mut config = with_presets();
+        config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+        Setup {
+            page: Page::Picker { label: "Presets".into(), size: (640.0, 240.0) },
+            ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
+        }
+    }));
+    scenes.push(Scene::new("presets-shortcuts", move || Setup {
+        page: Page::Settings("shortcuts".into()),
+        ..Setup::window(Some(services_with(quiet(), Changes { hotkeys: true, ..Changes::default() })), with_presets(), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+    }));
     // The rest of the Settings pages and the search, the same way (r2set-<page>-<2000|narrow>)
     for tab in ["general", "video", "audio", "devices", "shortcuts", "plugins"] {
         for (label, size) in [("2000", (2000.0, 1000.0)), ("narrow", (720.0, 700.0))] {
             scenes.push(Scene::new(format!("r2set-{tab}-{label}"), move || {
-                let services = services_with(quiet(), Changes { streaming: true, ..Changes::default() });
+                let services = services_with(quiet(), Changes { streaming: true, graphics: tab == "video", ..Changes::default() });
                 let mut config = main_window_config(true);
+                if tab == "plugins" {
+                    config = with_photos_off(config);
+                }
                 if tab == "shortcuts" {
                     config["plugin_configs"]["shortcuts"] = json!({"bindings": [
                         {"id": "a", "keys": "Ctrl+Shift+M", "action": "microphone.mute", "params": {}, "global": true},
@@ -1733,13 +1898,23 @@ pub fn all() -> Vec<Scene> {
             Setup { page: Page::SettingsSearch { tab: "general".into(), query: "camera".into() }, ..Setup::window(Some(services), main_window_config(true), size.0, size.1) }
         }));
     }
-    for &tab in SETTINGS_PAGES {
+    for &tab in SETTINGS_PAGES.iter().filter(|t| **t != "plugins") {
         scenes.push(Scene::new(format!("settings-{tab}"), move || Setup {
             page: Page::Settings(tab.into()),
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }));
     }
+    scenes.push(Scene::new("settings-plugins", || {
+        let changes = Changes { sources: true, every_card: true, stats: true, on_air: true, streaming: true, mcp: true, all: true, ..Changes::default() };
+        Setup { page: Page::Settings("plugins".into()), ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, SETTINGS_SIZE.1) }
+    }));
     scenes
+}
+
+/// Every optional plugin on but Photos, which was just switched off.
+fn with_photos_off(config: Value) -> Value {
+    let on: Vec<&str> = telescope_shell::plugins::ORDER.iter().copied().filter(|p| *p != "photos").collect();
+    with_plugins_on(config, &on)
 }
 
 /// The plugins the scene window loads and the scenes it can draw, as JSON, for parity scripts to match on the Qt side.
@@ -1749,10 +1924,10 @@ fn list() -> Value {
     let mut plugins = telescope_shell::plugins::builtins(Some(&s), &bus.sender());
     plugins.extend((s.plugins)());
     let names: Vec<String> = telescope_shell::plugins::in_order(plugins).iter().map(|p| p.info().name).collect();
-    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), "options": ["controls", "width"]})
+    json!({"plugins": names, "scenes": all().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), "options": ["controls", "width", "pictures"]})
 }
 
-/// `scenes OUT --card PLUGIN [--config JSON | --config-lines FILE] [--card-width N] [--window] [--scale S] [--name NAME]`: one plugin's card alone
+/// `scenes OUT --card PLUGIN [--config JSON | --config-lines FILE] [--card-width N] [--window] [--controls] [--scale S] [--name NAME]`: one plugin's card alone
 /// (as Page::Card draws it) with that plugin's settings (an event goes out first, so plugins that load settings quietly show them), for the site's clip tiles. A lines file holds one JSON settings object per
 /// line and gives one picture each, NAME-000.png and on (NAME is the plugin's name unless given). A line's "_props" go straight on the card and its "_appearance" is the look it is drawn in. Dev tool, changes nothing in the app.
 fn run_card(out: &str, words: &[String]) -> Result<(), String> {
@@ -1762,6 +1937,7 @@ fn run_card(out: &str, words: &[String]) -> Result<(), String> {
     let scale = value("--scale").map_or(Ok(1.0), |w| w.parse::<f32>().map_err(|_| format!("not a scale: {w}")))?;
     let name = value("--name").unwrap_or_else(|| plugin.clone());
     let whole_window = words.iter().any(|w| w == "--window");
+    let controls = words.iter().any(|w| w == "--controls");
     let parse = |t: &str| serde_json::from_str::<Value>(t).map_err(|e| format!("settings aren't JSON: {e}"));
     let states: Vec<(String, Value)> = match (value("--config-lines"), value("--config")) {
         (Some(file), _) => {
@@ -1799,10 +1975,10 @@ fn run_card(out: &str, words: &[String]) -> Result<(), String> {
                     streaming_phone(w, state);
                 }
                 card_props(w, &plugin2, &props);
-            })), ..Setup::window(Some(services(quiet())), config, width, if whole_window { 900.0 } else { 400.0 }) }
+            })), ..Setup::window(Some(services_with(quiet(), Changes { every_card: true, ..Changes::default() })), config, width, if whole_window { 900.0 } else { 400.0 }) }
         })
     }).collect();
-    let (n, failed) = telescope_shell::scenes::render(&scenes, &[scale], std::path::Path::new(out))?;
+    let (n, failed) = telescope_shell::scenes::render_with(&scenes, &[scale], std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
@@ -1814,6 +1990,17 @@ fn run_card(out: &str, words: &[String]) -> Result<(), String> {
 /// what the phone says about itself, as a real start does.
 fn streaming_phone(w: &std::rc::Rc<telescope_shell::window::Window>, state: &Value) {
     start_stream(w, "phone:a", Some(state));
+}
+
+/// What the phone says about itself, to every plugin, with no stream.
+fn tell_phone_state(w: &std::rc::Rc<telescope_shell::window::Window>, state: &Value) {
+    {
+        let mut st = w.state.borrow_mut();
+        for i in 0..st.slots.len() {
+            st.call(i, |p, host| p.on_phone_state(host, state));
+        }
+    }
+    w.process();
 }
 
 /// A source live and shown, with the plugins told and what its phone says about itself when it is one.
@@ -1892,7 +2079,7 @@ fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
     ])
 }
 
-/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state.
+/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state. A state with "_idle" isn't streaming yet.
 fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     lines.lines().filter(|l| !l.trim().is_empty()).enumerate().map(|(i, line)| {
         let state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
@@ -1904,6 +2091,10 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
                 telescope_shell::scenes::hold_still(w);
                 w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
+                if state.get("_idle").is_some() {
+                    tell_phone_state(w, &state);
+                    return;
+                }
                 streaming_phone(w, &state);
                 w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
                 w.process();
@@ -1956,6 +2147,8 @@ fn resized(scene: Scene, width: f32, height: Option<f32>) -> Scene {
 /// `scenes --play ID [--size WxH] [--scale S]`: that scene's window, or one of starts(), driven by commands on stdin (telescope_shell::play).
 fn run_play(words: &[String]) -> Result<(), String> {
     let value = |flag: &str| words.iter().position(|w| w == flag).and_then(|i| words.get(i + 1));
+    // the how-to clips show a code people can scan
+    telescope_core::version::link_newest();
     let id = value("--play").ok_or("--play needs a scene")?;
     let scale = value("--scale").map_or(Ok(2.0), |s| s.parse::<f32>().map_err(|_| format!("not a scale: {s}")))?;
     let mut scene = starts().into_iter().chain(all()).find(|s| &s.id == id).ok_or_else(|| format!("no such scene: {id}"))?;
@@ -2015,10 +2208,11 @@ pub fn run(words: &[String]) -> Result<(), String> {
     let file_after = |flag: &str| words.iter().position(|w| w == flag).map(|i| words.get(i + 1).ok_or(format!("{flag} needs a file"))).transpose();
     let (site_window, setup_clip) = (file_after("--site-window")?, file_after("--setup-clip")?);
     if let Some(file) = site_window.or(setup_clip) {
+        telescope_core::version::link_newest();
         let lines = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
         let scenes = if site_window.is_some() { site_window_scenes(&lines)? } else { setup_clip_scenes(&lines)? };
         let scale = words.iter().position(|w| w == "--scale").and_then(|i| words.get(i + 1)).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.0);
-        let (n, failed) = telescope_shell::scenes::render(&scenes, &[scale], std::path::Path::new(out))?;
+        let (n, failed) = telescope_shell::scenes::render_with(&scenes, &[scale], std::path::Path::new(out), words.iter().any(|w| w == "--controls"))?;
         for line in &failed {
             eprintln!("couldn't render {line}");
         }
@@ -2082,7 +2276,7 @@ fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::e
         let name = ["Galaxy S10+", "V2413", "Pixel 8"].get(i).map_or_else(|| format!("Phone {}", i + 1), |n| n.to_string());
         json!({"id": format!("phone-{}", i + 1), "name": name, "token": "token", "ips": [format!("192.168.50.{}", 30 + i)], "active_ip": format!("192.168.50.{}", 30 + i)})
     }).collect();
-    config["plugin_configs"]["connection"] = json!({"computer_id": "computer-id", "computer_name": "newmoon", "phones": list,
+    config["plugin_configs"]["connection"] = json!({"computer_id": "computer-id", "computer_name": "Studio PC", "phones": list,
         "selected_phone": if phones > 1 { "phone-2" } else { "phone-1" }});
     let mut sources = vec![browser_camera()];
     for i in 0..webcams {
@@ -2113,7 +2307,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
                 page: Page::Settings("sources".into()),
                 then: Some(Box::new(move |w| {
                     w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
-                    w.emit(telescope_core::Event::FoundSources { sources: vec![
+                    w.emit(telescope_core::Event::FoundKindSources { kind: "found".into(), sources: vec![
                         telescope_core::event::FoundSource { id: "found:pixel".into(), name: "Pixel 8".into(), kind: "Phone with Telescope".into(), address: "192.168.50.20".into(), icon: String::new() }] });
                     telescope_shell::settings::open(w, "sources");
                 })),

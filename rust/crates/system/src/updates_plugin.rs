@@ -161,7 +161,7 @@ impl RealBackend {
     /// Downloads into a folder of its own and hands the file and the build it turned out to be to put_in.
     fn download_and(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool,
                     put_in: impl FnOnce(&Path, i64) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
-        let folder = download_folder().map_err(|_| tr("The update failed."))?;
+        let folder = download_folder().map_err(|e| updates::not_saved(&e).0)?;
         let done = self.with(|u| u.download_update(manifest, asset, &folder, &mut |d, t| progress(Some((d, t))), cancelled)).and_then(|(selected, file)| {
             progress(None);
             // A stream started meanwhile may run over USB; platform-tools can wait
@@ -546,6 +546,8 @@ impl UpdatesPlugin {
         }
         self.switch_channel(channel);
         host.schedule_save();
+        // One under way asks for the other channel's version, so its answer isn't waited for
+        self.checking = false;
         self.check(host, true);
     }
 
@@ -812,7 +814,11 @@ impl Plugin for UpdatesPlugin {
                 self.maybe_auto_check(host);
             }
             Event::TimerFired { token, .. } if token == "restart" => {
-                if let Some(argv) = self.relaunch_argv.take() {
+                if self.relaunch_argv.is_some() && in_use(host) {
+                    // A stream began since the stop that brought this: its own stop brings it again
+                    self.phase = Phase::RestartPending;
+                    self.refresh(host);
+                } else if let Some(argv) = self.relaunch_argv.take() {
                     self.restart_into(host, &argv);
                 }
             }
@@ -904,6 +910,12 @@ impl Plugin for UpdatesPlugin {
         self.auto_check = cfg.get("auto_check") != Some(&Value::Bool(false));
         self.keep_portable = cfg.get("keep_portable") == Some(&Value::Bool(true));
         self.last_check = cfg.get("last_check").and_then(Value::as_f64).unwrap_or(0.0);
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.refresh(host);
         Ok(())
     }
 }
@@ -1077,6 +1089,22 @@ mod tests {
         assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"]);
         assert!(button_shown(&host));
         assert!(last_props(&host, "header")["tip"].as_str().unwrap().contains("0.6.0 nightly 200"));
+    }
+
+    #[test]
+    fn a_channel_picked_during_a_check_doesnt_offer_the_other_channels_version() {
+        let (mut plugin, mut host, fake) = env();
+        // Stable has nothing newer
+        *fake.result.lock().unwrap() = Some(Ok(None));
+        // A check of nightly is on its way
+        plugin.check_id += 1;
+        plugin.checking = true;
+        let id = plugin.check_id;
+        plugin.set_channel(&mut host, "stable");
+        plugin.on_checked(&mut host, id, Ok(Some(newer())));
+        assert_eq!(plugin.channel, "stable");
+        assert_eq!(*fake.channels.lock().unwrap(), vec!["stable"]);
+        assert!(plugin.available.is_none(), "on stable, {:?} is offered", plugin.status_text(&host));
     }
 
     #[test]
@@ -1394,6 +1422,24 @@ mod tests {
         plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
         assert_eq!(*fake.relaunched.lock().unwrap(), vec![vec!["start.sh".to_string()]]);
         assert_eq!(quits(&host), 1);
+    }
+
+    #[test]
+    fn a_stream_begun_just_before_the_restart_isnt_cut_off_by_it() {
+        let (mut plugin, mut host, fake) = env();
+        plugin.check(&mut host, false);
+        plugin.phase = Phase::Downloading;
+        host.streaming = true;
+        plugin.on_installed(&mut host, Ok((200, InstallResult { relaunch: vec!["start.sh".into()], skipped: vec![] })));
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        host.streaming = true;
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert!(fake.relaunched.lock().unwrap().is_empty() && quits(&host) == 0);
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert_eq!((fake.relaunched.lock().unwrap().len(), quits(&host)), (1, 1), "it restarts once that one stops");
     }
 
     #[test]

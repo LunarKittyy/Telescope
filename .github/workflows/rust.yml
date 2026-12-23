@@ -15,6 +15,8 @@ env:
   RUST_MIN_STACK: 8388608
   # Debug info only costs a runner's disk here
   CARGO_PROFILE_DEV_DEBUG: 0
+  # Only useful for building twice on one machine
+  CARGO_INCREMENTAL: 0
   # A warning fails the check. Unlike RUSTFLAGS this leaves build fingerprints alone, so it needs no cache of its own
   CARGO_BUILD_WARNINGS: deny
 
@@ -25,7 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.diff.outputs.run || 'true' }}
+      line: ${{ steps.line.outputs.line }}
     steps:
+      # GitHub runs 20 jobs at once. Each test job of a draft waits in one of three lines, which leaves machines for finished work
+      - id: line
+        run: echo "line=$((GITHUB_RUN_NUMBER % 3))" >> "$GITHUB_OUTPUT"
+
       # A pull request checks out its merge into master, whose first parent is master: the diff is what it changes
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -65,9 +72,10 @@ jobs:
       matrix:
         part: [1, 2]
     # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
-    # runs on its own (its group has the commit in it), so each one finishes and reports.
+    # waits in its line without holding a machine, finishes and reports.
     concurrency:
-      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:
@@ -98,23 +106,30 @@ jobs:
           done
           sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
           sudo chown -R "$USER" ~/apt-archives
-          # Fontconfig's build script reruns when this folder is newer than the cache, and half of Slint is rebuilt after it
-          sudo touch -d 2020-01-01 /usr/lib/x86_64-linux-gnu
+          # Fontconfig's build script reruns when anything in this folder is newer than the kept build, and half of Slint is rebuilt
+          # after it. The versions are in the cache's key, so an update still builds it all again
+          sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
 
-      # Cargo goes by file dates, and a checkout's are always newer than the cache
-      - name: Keep the vendored crates' builds
-        shell: bash
-        run: git ls-files -z vendor | xargs -0 touch -d 2020-01-01
+      - name: Name the kept build
+        id: kept
+        run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      # The parts build the same thing, so they share one cache and one of them saves it
-      - uses: Swatinem/rust-cache@v2
+      # The whole build folder of the last merge, Telescope's own crates included. Swatinem/rust-cache would leave out the vendored crates
+      - uses: actions/cache/restore@v6
         with:
-          workspaces: rust
-          # Only builds of the same vendored files may be taken over, since their dates no longer tell
-          shared-key: linux-${{ hashFiles('rust/vendor/**') }}
-          save-if: ${{ matrix.part == 1 }}
-          # Path crates are only kept with this on, and the last step takes Telescope's own back out
-          cache-workspace-crates: true
+          path: &kept |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Tell Cargo what is unchanged since the kept build
+        id: dates
+        working-directory: .
+        run: rust/.config/build_dates.sh apply
 
       - uses: taiki-e/install-action@v2
         with:
@@ -131,6 +146,9 @@ jobs:
         if: matrix.part == 1
         run: cargo clippy --workspace --locked --all-targets -- -D warnings
 
+      - name: Build
+        run: cargo nextest run --workspace --locked --no-run
+
       # Tests run side by side and only failures print. rust/.config/nextest.toml has what can't share a machine
       - name: Test
         run: cargo nextest run --workspace --locked --profile ci --partition slice:${{ matrix.part }}/2
@@ -143,11 +161,18 @@ jobs:
           path: rust/target/nextest/ci/junit.xml
           retention-days: 7
 
-      # Telescope's own crates are built every time, so they'd only make the cache bigger
-      - name: Leave Telescope's crates out of the cache
-        if: matrix.part == 1
+      # Only from runs after a merge: pull requests read it and never write one
+      - name: Note what this build was made from
+        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        working-directory: .
         shell: bash
-        run: rm -rf target/debug/{deps,build,.fingerprint}/*telescope*
+        run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
+
+      - uses: actions/cache/save@v6
+        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        with:
+          path: *kept
+          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   # The required check: green when every part passed, or when changes skipped them all
   linux:
@@ -174,7 +199,8 @@ jobs:
       matrix:
         part: [1, 2]
     concurrency:
-      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:
@@ -200,19 +226,24 @@ jobs:
           "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
           "$env:FFMPEG_DIR\bin" >> $env:GITHUB_PATH
 
-      # Cargo goes by file dates, and a checkout's are always newer than the cache
-      - name: Keep the vendored crates' builds
+      - name: Name the kept build
+        id: kept
         shell: bash
-        run: git ls-files -z vendor | xargs -0 touch -d 2020-01-01
+        run: echo "tools=$( (rustc -vV; echo "$FFMPEG_DIR") | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache/restore@v6
         with:
-          workspaces: rust
-          # Only builds of the same vendored files may be taken over, since their dates no longer tell
-          shared-key: windows-${{ hashFiles('rust/vendor/**') }}
-          save-if: ${{ matrix.part == 1 }}
-          # Path crates are only kept with this on, and the last step takes Telescope's own back out
-          cache-workspace-crates: true
+          path: *kept
+          key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-windows-${{ steps.kept.outputs.tools }}-
+
+      - name: Tell Cargo what is unchanged since the kept build
+        id: dates
+        working-directory: .
+        shell: bash
+        run: rust/.config/build_dates.sh apply
 
       - uses: taiki-e/install-action@v2
         with:
@@ -221,6 +252,9 @@ jobs:
       - name: Clippy
         if: matrix.part == 1
         run: cargo clippy --workspace --locked --all-targets --features telescope-app/ffmpeg-windows -- -D warnings
+
+      - name: Build
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
 
       - name: Test
         run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --profile ci --partition slice:${{ matrix.part }}/2
@@ -232,11 +266,18 @@ jobs:
           path: rust/target/nextest/ci/junit.xml
           retention-days: 7
 
-      # Telescope's own crates are built every time, so they'd only make the cache bigger
-      - name: Leave Telescope's crates out of the cache
-        if: matrix.part == 1
+      # Only from runs after a merge: pull requests read it and never write one
+      - name: Note what this build was made from
+        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        working-directory: .
         shell: bash
-        run: rm -rf target/debug/{deps,build,.fingerprint}/*telescope*
+        run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
+
+      - uses: actions/cache/save@v6
+        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        with:
+          path: *kept
+          key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   windows:
     name: windows

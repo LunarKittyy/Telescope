@@ -2,15 +2,16 @@
 
 use crate::https::{self, Error, PhoneAuth, Request, MAX_REPLY_BYTES};
 use crate::util::clean_name;
+use telescope_core::py::truthy;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 
 pub const PING_PORT: u16 = 7480;
-/// Where the phone's session port was before the move to 7480: a phone not yet updated still listens only here.
+/// Where the phone's session port was up to 5.1: an app that old is only found here, to be told to update.
 pub const OLD_PING_PORT: u16 = 8766;
-/// Shape of the phone's session API (its SessionServer.PROTOCOL_VERSION); both apps must match.
-/// 3: TLS on both of the phone's ports, pinned to the certificate fingerprint it gave at pairing.
-pub const SESSION_PROTOCOL: i64 = 3;
+/// What both apps speak (the phone's SessionServer.PROTOCOL_VERSION). Apps with different numbers ask for an update instead of connecting, so
+/// it goes up whenever either one needs something the other's last release doesn't have. Releases from 5.0 to 5.4 are 3.
+pub const SESSION_PROTOCOL: i64 = 4;
 /// Ping timeout: long enough for slow Wi-Fi, short enough for polling.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 /// Waiting for the camera to come up after the phone accepted a start.
@@ -39,13 +40,8 @@ pub struct Ping {
     pub phone_name: Option<String>,
     /// The other paired computer the phone streams to (or starts for); None when it's this one or nobody.
     pub streaming_for: Option<String>,
-    /// Runs Dynamic over UDP from this desktop's reports; an older phone leaves it out.
-    pub udp_dynamic: bool,
-    pub udp_auto: bool,
-    /// Optional authenticated presence capability; absent on older phones.
-    pub presence: bool,
     /// The phone's `SystemClock.elapsedRealtimeNanos()` and `System.nanoTime()` as it answered (clock_boot_ns, clock_mono_ns), and when the request went
-    /// out and the answer came in on this computer's monotonic clock. An older phone leaves the clocks out.
+    /// out and the answer came in on this computer's monotonic clock.
     pub clocks: Option<PhoneClocks>,
 }
 
@@ -61,7 +57,7 @@ pub struct PhoneClocks {
 impl Ping {
     pub fn status(status: PingStatus) -> Ping {
         Ping { status, streaming: false, busy: false, local_only: false, phone_id: None, phone_name: None,
-               streaming_for: None, udp_dynamic: false, udp_auto: false, presence: false, clocks: None }
+               streaming_for: None, clocks: None }
     }
 
     pub fn paired(&self) -> bool {
@@ -73,8 +69,6 @@ impl Ping {
 pub enum HelloStatus {
     /// A Telescope app answered with its identity.
     Ok,
-    /// The phone answered over its pinned TLS but has no /v1/hello: an app too old.
-    Missing,
     /// Nothing answered.
     None,
     /// The phone has Local only on and answers only ping off USB (403).
@@ -94,13 +88,11 @@ pub struct Hello {
     pub protocol: i64,
     pub app_version: String,
     pub build: i64,
-    /// The phone app can carry the session over a USB accessory link (Linux uses it); absent on older apps.
-    pub accessory: bool,
 }
 
 impl Hello {
     pub fn status(status: HelloStatus) -> Hello {
-        Hello { status, phone_id: String::new(), phone_name: String::new(), protocol: 0, app_version: String::new(), build: 0, accessory: false }
+        Hello { status, phone_id: String::new(), phone_name: String::new(), protocol: 0, app_version: String::new(), build: 0 }
     }
 
     pub fn ok(&self) -> bool {
@@ -160,11 +152,9 @@ impl SessionClient {
         let url = format!("{}/v1/hello", self.base);
         let body = match self.auth.json(Request::get(&url, timeout).without_token()) {
             Ok(body) => body,
-            // The session server answers 404 for routes it doesn't know: an app from before /v1/hello
-            Err(Error::Http(404)) => return Hello::status(HelloStatus::Missing),
             Err(Error::Http(403)) => return Hello::status(HelloStatus::UsbOnly),
             Err(e) if https::pin_rejected(&e) => return self.who_answered(timeout),
-            // A paired phone speaks TLS with its pin, so a plain HTTP listener here is something else (a recycled address, say), never proof of an old app
+            // A paired phone speaks TLS with its pin, so a plain HTTP listener here is something else (a recycled address, say)
             Err(e) if https::handshake_failed(&e) && plain_look(timeout) => return Hello::status(HelloStatus::NotTelescope),
             Err(_) => return Hello::status(HelloStatus::None),
         };
@@ -174,7 +164,7 @@ impl SessionClient {
         let text = |key: &str| body.get(key).and_then(Value::as_str).unwrap_or("").to_string();
         let int = |key: &str| body.get(key).and_then(Value::as_i64).unwrap_or(0);
         Hello { status: HelloStatus::Ok, phone_id: phone_id.to_string(), phone_name: clean_name(&text("phoneName")),
-                protocol: int("protocol"), app_version: text("appVersion"), build: int("build"), accessory: int("accessory") == 1 }
+                protocol: int("protocol"), app_version: text("appVersion"), build: int("build") }
     }
 
     /// The pin said no: OtherCert only if a Telescope app answers with its own identity, else just another program.
@@ -248,7 +238,7 @@ impl SessionClient {
         match self.auth.json(Request::post(&url, payload.as_bytes(), REQUEST_TIMEOUT)) {
             Ok(reply) if truthy(reply.get("ok")) => SessionResult::ok(),
             Ok(reply) if reply.is_object() => {
-                let error = reply.get("error").filter(|e| truthy(Some(e))).map(|e| match e {
+                let error = reply.get("error").filter(|e| truthy(*e)).map(|e| match e {
                     Value::String(s) => s.clone(),
                     other => other.to_string(),
                 });
@@ -275,19 +265,7 @@ impl SessionApi for SessionClient {
     }
 }
 
-/// Python's truthiness for a JSON value.
-pub fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
-}
-
-/// Anything but a JSON object isn't Telescope (or is an app too old to pair with this computer).
+/// Anything but a JSON object isn't Telescope.
 pub fn parse_ping(raw: &[u8]) -> Ping {
     let Ok(Value::Object(body)) = serde_json::from_slice::<Value>(raw) else { return Ping::status(PingStatus::Unreachable) };
     Ping {
@@ -298,9 +276,6 @@ pub fn parse_ping(raw: &[u8]) -> Ping {
         phone_id: body.get("phoneId").and_then(Value::as_str).map(str::to_string),
         phone_name: body.get("phoneName").and_then(Value::as_str).map(clean_name),
         streaming_for: computer_name(body.get("streamingFor")),
-        udp_dynamic: body.get("udpDynamic") == Some(&Value::Bool(true)),
-        udp_auto: body.get("udpAuto") == Some(&Value::Bool(true)),
-        presence: body.get("presence").and_then(Value::as_u64) == Some(1),
         clocks: parse_clocks(&body),
     }
 }
@@ -331,14 +306,6 @@ mod tests {
 
     fn sent(server: &Server) -> Vec<Seen> {
         server.seen.lock().unwrap().clone()
-    }
-
-    #[test]
-    fn presence_is_an_optional_capability_without_changing_session_protocol() {
-        for raw in [br#"{}"#.as_slice(), br#"{"presence":true}"#, br#"{"presence":2}"#, br#"{"presence":"1"}"#] {
-            assert!(!parse_ping(raw).presence);
-        }
-        assert!(parse_ping(br#"{"presence":1,"protocol":3}"#).presence);
     }
 
     #[test]
@@ -418,12 +385,6 @@ mod tests {
     }
 
     #[test]
-    fn ping_says_whether_the_phone_runs_dynamic_over_udp() {
-        assert!(phone(200, br#"{"udpDynamic": true}"#).1.ping().udp_dynamic);
-        assert!(!phone(200, br#"{"streaming": true}"#).1.ping().udp_dynamic);
-    }
-
-    #[test]
     fn ping_carries_the_phones_clocks_with_the_round_trip_they_were_read_in() {
         let before = telescope_core::time::monotonic_ns();
         let ping = phone(200, br#"{"streaming": true, "clock_boot_ns": 812345678901234, "clock_mono_ns": 812345012345678}"#).1.ping();
@@ -467,19 +428,13 @@ mod tests {
     fn hello_reads_identity_and_version() {
         let (server, client) = phone(200, br#"{"protocol": 2, "phoneId": "p1", "phoneName": "Pixel", "appVersion": "0.5.0", "build": 60}"#);
         assert_eq!(client.hello(REQUEST_TIMEOUT), Hello { status: HelloStatus::Ok, phone_id: "p1".into(), phone_name: "Pixel".into(),
-                                                          protocol: 2, app_version: "0.5.0".into(), build: 60, accessory: false });
+                                                          protocol: 2, app_version: "0.5.0".into(), build: 60 });
         assert_eq!(sent(&server)[0].auth, None);
     }
 
     #[test]
-    fn hello_from_an_app_without_version_fields_still_identifies_it() {
-        let hello = phone(200, br#"{"protocol": 2, "phoneId": "p1", "phoneName": "Pixel"}"#).1.hello(REQUEST_TIMEOUT);
-        assert!(hello.ok() && hello.phone_id == "p1" && hello.app_version.is_empty() && hello.build == 0);
-    }
-
-    #[test]
-    fn hello_tells_an_old_app_from_nothing_at_all() {
-        assert_eq!(phone(404, b"").1.hello(REQUEST_TIMEOUT).status, HelloStatus::Missing);
+    fn anything_but_a_hello_is_no_phone() {
+        assert_eq!(phone(404, b"").1.hello(REQUEST_TIMEOUT).status, HelloStatus::None);
         assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).hello(REQUEST_TIMEOUT).status, HelloStatus::None);
         assert_eq!(phone(200, b"[1]").1.hello(REQUEST_TIMEOUT).status, HelloStatus::None);
     }
@@ -550,14 +505,14 @@ mod tests {
     }
 
     #[test]
-    fn the_look_for_an_old_app_skips_a_configured_proxy() {
+    fn the_plain_http_look_skips_a_configured_proxy() {
         // A proxy answering 502 for a closed phone app would read as "something is here". Run as a child with the
         // proxy set, since a test can't safely change its own process's variables
         let proxy = serve(None, Arc::new(|_req| (502, "text/plain".into(), Vec::new())));
         const CHILD: &str = "TELESCOPE_TEST_PROXIED";
         if std::env::var_os(CHILD).is_none() {
             let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "session_client::tests::the_look_for_an_old_app_skips_a_configured_proxy"])
+                .args(["--exact", "session_client::tests::the_plain_http_look_skips_a_configured_proxy"])
                 .env(CHILD, proxy.base(false)).env("http_proxy", proxy.base(false)).env("HTTP_PROXY", proxy.base(false))
                 .env_remove("no_proxy").env_remove("NO_PROXY").status().unwrap();
             assert!(status.success());

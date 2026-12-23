@@ -1,4 +1,5 @@
 use super::*;
+use telescope_core::effort::MOST;
 use telescope_core::frame::Frame;
 use telescope_core::media::{Codec, DecodeOptions, Decoder, Scaler};
 use telescope_core::monitor::ProcessUse;
@@ -142,9 +143,9 @@ fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both
     assert_eq!((p.get_config()["power"].clone(), p.get_config()["effects"].clone()), (json!(false), json!(true)));
     assert!(host.calls.contains(&"set_effects_follow_power false".to_string()) && host.calls.contains(&"schedule_save".to_string()));
     // Settings moves it back
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "power-toggled".into(), args: vec![json!(true)] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "control".into(), args: vec![json!("power"), json!(1)] });
     assert_eq!(p.get_config()["power"], true);
-    assert!(host.calls.last().is_some_and(|c| c.starts_with("set_ui_props adjustments")));
+    assert!(host.calls.iter().rev().find(|c| c.starts_with("set_ui_props adjustments")).is_some_and(|c| c.contains("\"value-power\":true")));
 }
 
 #[test]
@@ -187,7 +188,7 @@ fn decoding_on_the_processor_offers_the_video_settings() {
 
 #[test]
 fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
-    let seen = Seen { trimmed: Some(((1920, 1080), (3840, 2160))), ..quiet() };
+    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }), ..quiet() };
     let all = items(&seen);
     assert_eq!(kinds(&seen), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
@@ -203,7 +204,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         dynamic_in_use: true,
         phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None },
         decoding_slow: true,
-        trimmed: Some(((1920, 1080), (3840, 2160))),
+        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
         ..Default::default()
     };
     for item in items(&seen) {
@@ -315,8 +316,8 @@ fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
 #[test]
 fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch() {
     let (mut p, mut host) = plugin();
-    p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160 });
-    assert_eq!(p.trimmed, Some(((1920, 1080), (3840, 2160))));
+    p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false });
+    assert_eq!(p.trimmed.map(|s| (s.size, s.picked)), Some(((1920, 1080), (3840, 2160))));
     p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
     let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
         p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(0), json!(which)] });
@@ -330,6 +331,34 @@ fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch()
 }
 
 #[test]
+fn a_lighter_stream_is_told_once_and_the_button_goes_back_to_the_pick() {
+    let (mut p, mut host) = plugin();
+    let lighter = |height: u32, slow: bool| Event::StreamSizeTrimmed { trimmed: slow, width: height * 16 / 9, height, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow };
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns());
+    assert_eq!(host.issues[0].0, BANNER);
+    p.on_event(&mut host, &lighter(720, true));
+    assert_eq!(host.issues.len(), 1, "one banner for it, not two");
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns());
+    assert_eq!(host.issues.len(), 1, "the lighter stream gets time to help");
+    behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns() + SETTLES_NS);
+    assert_eq!(host.issues.len(), 2, "still behind after that");
+    dismiss(&mut p, &mut host);
+    let issue = host.issues.iter().find(|(key, _)| key == LIGHTER).map(|(_, issue)| issue.clone()).expect("said");
+    assert_eq!(issue.title, "Smaller picture for now: 1280 × 720 at 30 fps");
+    assert!(issue.text.contains("1920 × 1080 at 60 fps"), "{}", issue.text);
+    p.on_issue_action(&mut host, LIGHTER, "dismiss");
+    assert!(host.issues.iter().all(|(key, _)| key != LIGHTER));
+    p.on_event(&mut host, &lighter(540, true));
+    p.on_event(&mut host, &lighter(1080, false));
+    p.on_event(&mut host, &lighter(720, true));
+    assert!(host.issues.iter().all(|(key, _)| key != LIGHTER), "once a stream");
+    p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
+    assert_eq!(p.rows[0].kind, Kind::Lighter);
+    p.on_issue_action(&mut host, LIGHTER, A_PICKED);
+    assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
+}
+
+#[test]
 fn the_switches_are_applied_at_the_start_and_reset_puts_them_back_on() {
     let (mut p, mut host) = plugin();
     p.set_config(&json!({"effects": false, "heads": false, "balance": false, "dynamic": false, "power": false, "stream_size": false})).unwrap();
@@ -338,7 +367,7 @@ fn the_switches_are_applied_at_the_start_and_reset_puts_them_back_on() {
         assert!(host.calls.contains(&call.to_string()), "{call}: {:?}", host.calls);
     }
     assert_eq!(host.events, [Event::FixedBitrateRequested { on: true }, Event::StreamSizeHeld { on: true }]);
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "reset-clicked".into(), args: vec![] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "reset-clicked".into(), args: vec![] });
     assert_eq!(p.get_config(), json!({"effects": true, "heads": true, "balance": true, "dynamic": true, "power": true, "stream_size": true}));
     assert!(host.calls.contains(&"set_effects_follow_power true".to_string()));
     assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads true"));
@@ -464,16 +493,6 @@ fn the_banner_asks_to_hear_about_its_dismissal() {
 }
 
 #[test]
-fn every_switch_in_settings_is_one_the_plugin_has() {
-    let ui = include_str!("../ui/adjustments.slint");
-    assert_eq!(ui.matches("SwitchRow {").count(), 6);
-    for switch in ["effects", "heads", "balance", "dynamic", "power", "stream-size"] {
-        assert!(ui.contains(&format!("root.{switch}-toggled(on)")), "{switch}");
-    }
-    assert!(!ui.contains("enabled: false"));
-}
-
-#[test]
 fn following_faces_is_its_own_item_for_the_same_reason_as_the_lighter_effects() {
     let saving = Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() };
     let list = items(&saving);
@@ -508,7 +527,7 @@ fn following_faces_can_be_kept_off_for_this_run_or_switched_off() {
     assert!(host.calls.contains(&"allow_heads true".to_string()));
     // The switch in Settings
     let (mut p, mut host) = plugin();
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "heads-toggled".into(), args: vec![json!(false)] });
+    p.on_ui(&mut host, &UiEvent { ui: NAME.into(), callback: "control".into(), args: vec![json!("heads"), json!(0)] });
     assert_eq!(p.get_config()["heads"], false);
     assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads false"));
 }
@@ -590,6 +609,34 @@ fn a_slow_decoder_offers_hardware_acceleration_and_the_button_switches_it_on() {
     assert_eq!(hardware_decode_choice(host.plugin_configs.get("setup")), Some(true));
     assert_eq!(host.plugin_configs["setup"]["max_zoom"], 8, "the other settings stay");
     assert!(host.calls.iter().any(|c| c == "schedule_save") && host.calls.iter().any(|c| c.starts_with("reconnect_stream")), "{:?}", host.calls);
+}
+
+#[test]
+fn the_banner_over_a_decoder_that_only_just_cant_keep_up_holds_still_until_there_is_clear_room() {
+    let hub = Hub::new();
+    let stats = hub.register("phone", 0);
+    stats.set_target_fps(30);
+    let _counting = telescope_core::stats::bind(&stats);
+    let began = telescope_core::time::monotonic_ns();
+    let mut host = FakeHost::new();
+    host.focused = Some("phone".into());
+    let mut p = AdjustmentsPlugin::new(Arc::new(CardMedia(on_processor())));
+    let mut second = 0;
+    let mut shown_after = |pictures: u64, busy_ms: u64| {
+        second += 1;
+        stats.received(pictures, 100_000);
+        stats.decoded(pictures);
+        telescope_core::stats::note_decoder_busy(busy_ms * 1_000_000);
+        p.on_stats_at(&mut host, &hub.snapshot_at(began + second * SECOND, None, None), second * SECOND);
+        !host.issues.is_empty()
+    };
+    let tight: Vec<bool> = (0..20).map(|i| shown_after(25 + i % 2, 990)).collect();
+    let came = tight.iter().position(|shown| *shown).expect("it shows");
+    assert!(tight[came..].iter().all(|shown| *shown), "{tight:?}");
+    let better: Vec<bool> = (0..4).map(|_| shown_after(28, 930)).collect();
+    assert_eq!(better, [true; 4], "a little better isn't room yet");
+    let room: Vec<bool> = (0..3).map(|_| shown_after(30, 600)).collect();
+    assert_eq!(room, [true, true, false], "it goes after a few seconds of room");
 }
 
 #[test]

@@ -6,7 +6,7 @@ use crate::host::*;
 use crate::plugin::Plugin;
 use crate::settings::{get_path, merge_changes, same_value, SettingKind, SettingSpec};
 use crate::source::{RouteSpec, StreamSource};
-use crate::ui::{ActionSpec, Issue, TrayAction};
+use crate::ui::{ActionSpec, Issue, TrayAction, Until};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -46,18 +46,33 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     dir
 }
 
-struct NoFrames;
+/// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
+#[derive(Clone, Copy, Debug)]
+pub struct Share {
+    pub part: usize,
+    pub of: usize,
+}
 
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
+impl Share {
+    /// The cases that are this part's.
+    pub fn of<T>(self, cases: impl IntoIterator<Item = T>) -> impl Iterator<Item = T> {
+        cases.into_iter().skip(self.part).step_by(self.of)
     }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
+}
+
+/// Makes a check that takes a `Share` into one test per name, so a long one runs on several cores and CI runners: `shares!(check: a, b, c);`
+#[macro_export]
+macro_rules! shares {
+    ($check:ident: $($name:ident),+ $(,)?) => {
+        mod $check {
+            const NAMES: &[&str] = &[$(stringify!($name)),+];
+            $(#[test]
+            fn $name() {
+                let part = NAMES.iter().position(|n| *n == stringify!($name)).unwrap();
+                super::$check($crate::testing::Share { part, of: NAMES.len() });
+            })+
+        }
+    };
 }
 
 /// The frames FakeHost::stream_frames holds.
@@ -72,12 +87,6 @@ impl FrameStore for HeldFrames {
     }
     fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
         false
-    }
-}
-
-impl SensorReader for NoFrames {
-    fn reading(&self, _source_id: Option<&str>) -> Option<Value> {
-        None
     }
 }
 
@@ -139,6 +148,12 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What plugin_off answers for a plugin's name.
+    pub plugins_off: HashMap<String, String>,
+    /// Every tell().
+    pub told: Vec<String>,
+    /// What why_not answers for an action id.
+    pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
     pub action_effects: HashMap<String, (String, Value)>,
     /// How often toggle_window ran: it shows, then hides.
@@ -212,7 +227,7 @@ pub struct FakeHost {
     pub sensor_reading: Arc<Mutex<Option<Value>>>,
     /// What still_caps() answers: the lens's photo options as JSON, or None for a stream that can't take photos.
     pub still_caps: Option<Value>,
-    /// What still_busy() answers.
+    /// What still_busy() answers; take_still() then refuses, as it does for a camera that went.
     pub still_busy: bool,
     /// The photos asked for, as (options, folder) in order.
     pub stills_taken: Vec<(Value, String)>,
@@ -429,8 +444,8 @@ impl HostStreams for FakeHost {
     fn make_main(&mut self, _source_id: &str) -> bool {
         false
     }
-    fn update_stream_output(&mut self, change: OutputChange, _source_id: Option<&str>) {
-        self.note(format!("update_stream_output {change:?}"));
+    fn update_stream_output(&mut self, change: OutputChange, source_id: Option<&str>) {
+        self.note(format!("update_stream_output {change:?} for {}", source_id.unwrap_or("the shown stream")));
     }
     fn canvas_size(&self) -> (Option<u32>, Option<u32>) {
         self.canvas
@@ -491,7 +506,7 @@ impl HostSources for FakeHost {
 }
 
 impl HostShell for FakeHost {
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.note(format!("show_issue {key} {}", issue.title));
         self.issues.retain(|(k, _)| k != key);
         self.issues.push((key.to_string(), issue));
@@ -542,6 +557,15 @@ impl HostShell for FakeHost {
             return answer.clone();
         }
         self.actions.iter().any(|(p, a)| p == plugin && a.id == id).then(|| format!("{id} ran"))
+    }
+    fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
+        self.action_reasons.get(id).cloned()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.plugins_off.get(name).cloned()
+    }
+    fn tell(&mut self, text: &str) {
+        self.told.push(text.into());
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));
@@ -1012,6 +1036,11 @@ fn other(spec: &SettingSpec, now: &Value) -> Value {
     }
 }
 
+/// Whether a plugin lists this action now, and as actions::PHONE_ACTIONS has it.
+pub fn is_phone_action(plugin: &str, listed: &[crate::ui::ActionSpec], id: &str) -> bool {
+    listed.iter().any(|a| a.id == id && crate::actions::PHONE_ACTIONS.iter().any(|p| (p.plugin, p.id, p.label) == (plugin, id, a.label.as_str())))
+}
+
 /// Every declared key is in get_config() at its default, the default passes its own check, and a changed value goes in through apply_preset and comes back out.
 pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
     let specs = plugin.settings();
@@ -1035,3 +1064,16 @@ pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::Share;
+
+    #[test]
+    fn shares_deal_out_every_case_once() {
+        for (cases, of) in [(0, 3), (1, 3), (26, 8), (6, 6)] {
+            let mut dealt: Vec<i32> = (0..of).flat_map(|part| Share { part, of }.of(0..cases)).collect();
+            dealt.sort();
+            assert_eq!(dealt, (0..cases).collect::<Vec<_>>());
+        }
+    }
+}

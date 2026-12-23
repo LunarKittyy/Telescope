@@ -9,7 +9,7 @@ nav = "All downloads"
 h1 = "Download Telescope"
 lede = "Free and without a watermark. You need the computer app, plus the phone app if you use an Android phone."
 covers = ["tools/install.sh", ".github/DOWNLOADS.md", ".github/workflows/release.yml"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Windows {#windows}

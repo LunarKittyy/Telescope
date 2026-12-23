@@ -12,7 +12,7 @@
 //! lower case), where the usual wording ("Zoom: increase by 5%") doesn't fit.
 
 use telescope_core::i18n::Fields;
-use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, run_own, shown, WINDOW_SHOWN};
+use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, refusal, run_own, shown, why_missing, IN_TERMINAL, WINDOW_SHOWN};
 use crate::hotkeys::{self, Hotkey, HotkeyBackend, Signals, HOTKEY};
 use crate::keys;
 use serde_json::{json, Map, Value};
@@ -21,7 +21,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::actions;
+use telescope_core::actions::{self, PhoneAction, PHONE_ACTIONS};
 use telescope_core::event::Event;
 use telescope_core::fuzzy::{self, Doc};
 use telescope_core::host::{Host, Poster};
@@ -74,6 +74,9 @@ impl RemoteActions {
 pub const MAX_BINDINGS: usize = 200;
 /// A global and an in-app press of one binding this close together are one key press.
 const DOUBLED: Duration = Duration::from_millis(150);
+/// A key that does nothing for the same reason within this long of its last press isn't told again (a held one can come as many presses).
+const SAME_REFUSAL: Duration = Duration::from_secs(5);
+const NOT_HERE: &str = n_("Not in this version of Telescope");
 
 /// A key bound to an action: keys in Qt's portable text, global when it should also work in other apps. The id stays
 /// the same across restarts, so the system remembers the key a user picked for it (Plasma keys them by it).
@@ -182,6 +185,10 @@ pub struct ShortcutsPlugin {
     last_global: Option<Vec<Hotkey>>,
     /// Binding id: (source, time) of its last press, to drop a doubled one.
     recent: HashMap<String, (Source, Instant)>,
+    /// What the last key that did nothing was told, and when it was last pressed.
+    refused: Option<(String, Instant)>,
+    /// Why the actions of some shortcuts aren't there, by action id.
+    missing: HashMap<String, String>,
     editor: Option<Editor>,
     /// Settings asked for the page, so its props are worth sending.
     section_made: bool,
@@ -203,7 +210,7 @@ impl ShortcutsPlugin {
         ShortcutsPlugin {
             remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(),
             backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
-            editor: None, section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
+            refused: None, missing: HashMap::new(), editor: None, section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
 
@@ -230,6 +237,16 @@ impl ShortcutsPlugin {
         self.actions.iter().find(|(_, a)| a.id == id)
     }
 
+    /// An action that comes and goes with the phone, while the plugin that lists it is there.
+    fn phone_action(&self, id: &str) -> Option<&'static PhoneAction> {
+        PHONE_ACTIONS.iter().find(|a| a.id == id && self.actions.iter().any(|(plugin, _)| plugin.as_deref() == Some(a.plugin)))
+    }
+
+    /// Whether this version has the action, on the phone that's connected or on another.
+    fn has_action(&self, id: &str) -> bool {
+        self.action(id).is_some() || self.phone_action(id).is_some()
+    }
+
     pub fn bindings(&self) -> &[Binding] {
         &self.bindings
     }
@@ -245,16 +262,19 @@ impl ShortcutsPlugin {
         self.apply(host);
     }
 
-    /// A preset was renamed: the shortcuts that apply it by its name apply it by the new one.
-    fn follow_preset_rename(&mut self, host: &mut dyn Host, old: &str, new: &str) {
-        let renamed = |b: &Binding| b.action == "presets.apply" && b.params.get("name").and_then(Value::as_str) == Some(old);
+    /// What `action` holds by name in `param` was renamed: the shortcuts for the old name take the new one.
+    fn follow_rename(&mut self, host: &mut dyn Host, (action, param): (&str, &str), data: &Value) {
+        let (old, new) = (data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
+        let renamed = |b: &Binding| b.action == action && b.params.get(param).and_then(Value::as_str) == Some(old);
         if old.is_empty() || new.is_empty() || !self.bindings.iter().any(renamed) {
             return;
         }
         let mut bindings = self.bindings.clone();
         for b in bindings.iter_mut().filter(|b| renamed(b)) {
-            b.params.insert("name".into(), Value::String(new.into()));
+            b.params.insert(param.into(), Value::String(new.into()));
         }
+        // The options as they are now, or the new name isn't one of them
+        self.sync_actions(host);
         self.set_bindings(host, bindings);
     }
 
@@ -263,6 +283,8 @@ impl ShortcutsPlugin {
         for id in self.held.keys().cloned().collect::<Vec<_>>() {
             self.release(host, &id);
         }
+        self.missing = self.bindings.iter().filter(|b| self.started && !self.has_action(&b.action))
+            .filter_map(|b| Some((b.action.clone(), why_missing(host, &b.action)?))).collect();
         self.apply_backend();
         self.refresh(host);
     }
@@ -271,8 +293,9 @@ impl ShortcutsPlugin {
         if let (true, Some(_)) = (self.started, self.backend.as_ref()) {
             let skip = clashes(&self.bindings);
             let hotkeys: Vec<Hotkey> = self.bindings.iter()
-                .filter(|b| b.global && !skip.contains(&b.id) && self.action(&b.action).is_some())
-                .map(|b| Hotkey { id: b.id.clone(), keys: b.keys.clone(), description: self.describe(b) })
+                .filter(|b| b.global && !skip.contains(&b.id) && self.has_action(&b.action))
+                // One the phone brings is named the same with and without it, so its coming changes nothing here
+                .map(|b| Hotkey { id: b.id.clone(), keys: b.keys.clone(), description: self.phone_action(&b.action).map_or_else(|| self.describe(b), |a| tr(a.label)) })
                 .collect();
             // Rebinding can ask the user to confirm them all again (Plasma)
             if self.last_global.as_ref() != Some(&hotkeys) {
@@ -288,7 +311,7 @@ impl ShortcutsPlugin {
     pub fn describe(&self, binding: &Binding) -> String {
         match self.action(&binding.action) {
             Some((_, action)) => summary(action, &clean_full_params(action, &binding.params)),
-            None => binding.action.clone(),
+            None => self.phone_action(&binding.action).map_or_else(|| binding.action.clone(), |a| tr(a.label)),
         }
     }
 
@@ -297,8 +320,8 @@ impl ShortcutsPlugin {
         if clashes(&self.bindings).contains(&binding.id) {
             return (tr("Key used by a shortcut above"), false);
         }
-        if self.action(&binding.action).is_none() {
-            return (tr("Not in this version of Telescope"), false);
+        if !self.has_action(&binding.action) {
+            return (self.missing.get(&binding.action).cloned().unwrap_or_else(|| tr(NOT_HERE)), false);
         }
         if !binding.global {
             return (tr("In Telescope"), true);
@@ -312,11 +335,19 @@ impl ShortcutsPlugin {
         }
     }
 
-    /// The binding keys pressed inside Telescope run: the first with those keys, if this version has its action. A
-    /// global one too: a system that took the key never lets it reach us, and the portal may have bound another key.
+    /// The binding keys pressed inside Telescope run: the first with those keys. A global one too: a system that took
+    /// the key never lets it reach us, and the portal may have bound another key.
     fn binding_for_keys(&self, keys: &str) -> Option<&Binding> {
-        let b = self.bindings.iter().find(|b| b.keys == keys)?;
-        self.action(&b.action).is_some().then_some(b)
+        self.bindings.iter().find(|b| b.keys == keys)
+    }
+
+    /// Says why a key or a Stream Deck button did nothing, once for as long as it goes on being pressed.
+    fn refuse(&mut self, host: &mut dyn Host, why: String) {
+        let now = Instant::now();
+        if !self.refused.as_ref().is_some_and(|(last, at)| *last == why && now.duration_since(*at) < SAME_REFUSAL) {
+            host.tell(&why);
+        }
+        self.refused = Some((why, now));
     }
 
     fn press(&mut self, host: &mut dyn Host, id: &str, source: Source, repeat: bool, scan: u32) -> Option<String> {
@@ -326,7 +357,13 @@ impl ShortcutsPlugin {
             return None;
         }
         self.sync_actions(host);
-        let (owner, action) = self.action(&binding.action)?.clone();
+        let Some((owner, action)) = self.action(&binding.action).cloned() else {
+            if !repeat {
+                let why = why_missing(host, &binding.action).unwrap_or_else(|| tr(NOT_HERE));
+                self.refuse(host, why);
+            }
+            return None;
+        };
         let params = clean_full_params(&action, &binding.params);
         if repeat && !repeats(&action, &params) {
             return None;
@@ -352,9 +389,12 @@ impl ShortcutsPlugin {
             if !repeat {
                 // Nothing happened, so there's nothing to undo on release
                 self.held.remove(id);
+                let why = refusal(host, owner.as_deref(), &action, &params);
+                self.refuse(host, why);
             }
             return None;
         };
+        self.refused = None;
         // Showing the window says it all, and Windows only activates it a moment later
         if source != Source::App && self.notify && !host.window_active() && said != tr(WINDOW_SHOWN) {
             host.send_notification("Telescope", &said, false);
@@ -424,8 +464,18 @@ impl ShortcutsPlugin {
     /// A `telescope --action` request, which also notifies from the background like a global key.
     fn run_remote(&mut self, host: &mut dyn Host, request: &Value) -> Value {
         let answer = answered(|| handle_remote(host, request));
-        if request["list"] != true && answer["ok"] == true && self.notify && !host.window_active() {
-            host.send_notification("Telescope", answer["text"].as_str().unwrap_or(""), false);
+        let text = answer["text"].as_str().unwrap_or("");
+        if request["list"] == true {
+            return answer;
+        }
+        if answer["ok"] == true {
+            self.refused = None;
+            if self.notify && !host.window_active() {
+                host.send_notification("Telescope", text, false);
+            }
+        } else if request[IN_TERMINAL] != true {
+            // From a Stream Deck or a desktop's own shortcut, nobody sees what the command prints
+            self.refuse(host, text.to_string());
         }
         answer
     }
@@ -1217,6 +1267,12 @@ impl Plugin for ShortcutsPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
+        self.set_config(cfg)?;
+        self.refresh(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         if self.bindings.is_empty() {
             return vec![("Keyboard shortcuts".into(), "none".into())];
@@ -1234,6 +1290,10 @@ impl Plugin for ShortcutsPlugin {
         run_own(host, id, params)
     }
 
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        crate::remote::why_own(host, id)
+    }
+
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         if let Event::TimerFired { owner, token } = event {
             if owner == "shortcuts" && token == COPIED {
@@ -1249,8 +1309,11 @@ impl Plugin for ShortcutsPlugin {
             return;
         }
         if let Event::Custom { name, data } = event {
-            if name == telescope_core::event::PRESET_RENAMED {
-                self.follow_preset_rename(host, data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
+            match name.as_str() {
+                telescope_core::event::PRESET_RENAMED => self.follow_rename(host, ("presets.apply", "name"), data),
+                telescope_core::event::LAYOUT_RENAMED => self.follow_rename(host, ("composite.layout", "option"), data),
+                telescope_core::event::SOURCE_MOVED => self.follow_rename(host, ("phone.pick", "option"), data),
+                _ => {}
             }
             return;
         }
@@ -1517,6 +1580,61 @@ mod tests {
         let props = plugin.section_props();
         assert_eq!(props["save-enabled"], json!(true));
         assert!(props["problem"].as_str().unwrap().contains("text boxes of other apps"), "{}", props["problem"]);
+    }
+
+    #[test]
+    fn a_shortcut_for_what_the_phone_brings_works_once_the_phone_is_there() {
+        let set = json!({"op": "set", "option": "50hz"});
+        let (mut plugin, mut host, seen) = make(json!([
+            b("a", "Ctrl+Alt+F", "camera.anti_flicker", set.clone(), true),
+            b("b", "Ctrl+Alt+G", "camera.anti_flicker", set, false),
+            b("c", "Ctrl+Alt+H", "camera.from_the_future", json!({}), true),
+            b("d", "Ctrl+Alt+I", "stream.phone_quality", json!({}), true),
+        ]), false, true);
+        let handed = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().applied.clone();
+        let before = handed(&seen);
+        let named: Vec<_> = before[0].iter().map(|h| (h.id.as_str(), h.description.as_str())).collect();
+        assert_eq!(named, [("a", "Anti-flicker")], "at the start, not the one of a plugin that's off or one nobody has");
+        assert_eq!(plugin.where_works(&plugin.bindings()[1]), ("In Telescope".into(), true));
+        assert!(!plugin.on_key(&mut host, &key("g", true, true)), "without the phone the key does nothing");
+        host.actions.push(("camera_control".into(), actions::choice_action("camera.anti_flicker", "Anti-flicker", "Camera", "", &[("50hz", "50 Hz".into())])));
+        plugin.on_key(&mut host, &key("g", true, true));
+        plugin.on_event(&mut host, &Event::Posted { owner: "shortcuts".into(), token: HOTKEY.into(), data: json!({"kind": "pressed", "id": "a"}) });
+        assert_eq!(ran(&host).len(), 2, "{:?}", ran(&host));
+        // Settings changed with the phone there still hands the system nothing new
+        ui(&mut plugin, &mut host, "remove", json!([1]));
+        plugin.apply(&mut host);
+        assert_eq!(handed(&seen), before);
+    }
+
+    #[test]
+    fn a_shortcut_for_a_layout_follows_its_rename() {
+        let pick = |name: &str| json!({"op": "set", "option": name});
+        let (mut plugin, mut host, seen) = make(json!([
+            b("a", "F5", "composite.layout", pick("Desk"), true),
+            b("b", "F6", "composite.layout", pick("Night"), false),
+            b("c", "F7", "presets.apply", json!({"name": "Desk"}), false),
+        ]), false, true);
+        host.actions.push(("composite".into(), actions::choice_action("composite.layout", "Picture layout", "One picture", "", &[("Studio", "Studio".into()), ("Night", "Night".into())])));
+        let renamed = Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": "Desk", "new": "Studio"}) };
+        plugin.on_event(&mut host, &renamed);
+        let params: Vec<_> = plugin.bindings().iter().map(|b| (b.params.get("option").cloned(), b.params.get("name").cloned())).collect();
+        assert_eq!(params, [(Some(json!("Studio")), None), (Some(json!("Night")), None), (None, Some(json!("Desk")))]);
+        assert_eq!(seen.lock().unwrap().applied.last().unwrap()[0].description, "Picture layout: Studio");
+    }
+
+    #[test]
+    fn a_shortcut_that_picks_a_phone_follows_it_when_it_is_paired_again() {
+        let pick = |id: &str| json!({"op": "set", "option": id});
+        let (mut plugin, mut host, _) = make(json!([
+            b("a", "F5", "phone.pick", pick("id-old"), true),
+            b("b", "F6", "phone.pick", pick("other"), false),
+            b("c", "F7", "composite.layout", pick("id-old"), false),
+        ]), false, true);
+        let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "id-old", "new": "id-new"}) };
+        plugin.on_event(&mut host, &moved);
+        let picks: Vec<_> = plugin.bindings().iter().map(|b| b.params["option"].clone()).collect();
+        assert_eq!(picks, ["id-new", "other", "id-old"], "only a key that picks a phone means one");
     }
 
     #[test]
@@ -2002,6 +2120,53 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_key_says_why_once_however_long_it_is_pressed() {
+        let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), true), b("t", "T", "camera.torch", json!({}), true)]), false, true);
+        host.action_answers.insert("transforms.zoom".into(), None);
+        host.action_reasons.insert("transforms.zoom".into(), "Auto framing is moving the zoom and pan".into());
+        plugin.on_key(&mut host, &key("z", false, false));
+        for _ in 0..3 {
+            plugin.on_key(&mut host, &KeyInput { repeat: true, ..key("z", false, false) });
+            // A desktop that sends a held key as many presses
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+        }
+        assert_eq!(host.told, ["Zoom: Auto framing is moving the zoom and pan"]);
+        assert!(host.notifications.is_empty(), "the window decides where it is said");
+        // Another key that works, and then the same refusal is news again
+        assert!(plugin.on_key(&mut host, &key("t", false, false)));
+        plugin.on_key(&mut host, &key("z", false, false));
+        assert_eq!(host.told.len(), 2);
+    }
+
+    #[test]
+    fn a_shortcut_of_a_plugin_thats_off_or_a_choice_thats_gone_says_so() {
+        let bindings = json!([b("a", "F5", "chroma_key.on", json!({}), false), b("b", "F6", "presets.apply", json!({"name": "Desk"}), false)]);
+        let (mut plugin, mut host, _) = make(bindings, false, true);
+        host.plugins_off.insert("chroma_key".into(), "Chroma key".into());
+        let preset = ActionSpec { id: "presets.apply".into(), label: "Apply preset".into(), group: "Presets".into(), repeats: false, on_release: false, current: None, keywords: String::new(),
+                                  params: vec![json!({"name": "name", "kind": "choice", "default": "", "dynamic": true, "choices": [["Night", "Night"]]})] };
+        host.actions.push(("presets".into(), preset));
+        host.action_answers.insert("presets.apply".into(), None);
+        plugin.apply(&mut host);
+        assert_eq!(plugin.where_works(&plugin.bindings()[0]), ("Chroma key is turned off".into(), false));
+        plugin.on_key(&mut host, &KeyInput { text: "\u{F708}".into(), ..Default::default() });
+        plugin.on_key(&mut host, &KeyInput { text: "\u{F709}".into(), ..Default::default() });
+        assert_eq!(host.told, ["Chroma key is turned off", "Apply preset: Desk (no longer available)"]);
+        assert_eq!(handle_remote(&mut host, &json!({"action": "chroma_key.on"})), json!({"ok": false, "text": "Chroma key is turned off"}));
+    }
+
+    #[test]
+    fn a_refused_request_is_told_unless_a_terminal_shows_it() {
+        let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.action_answers.insert("camera.torch".into(), None);
+        plugin.run_remote(&mut host, &json!({"action": "camera.torch", IN_TERMINAL: true}));
+        plugin.run_remote(&mut host, &json!({"list": true}));
+        assert!(host.told.is_empty());
+        plugin.run_remote(&mut host, &json!({"action": "camera.torch"}));
+        assert_eq!(host.told.len(), 1);
+    }
+
+    #[test]
     fn config_round_trip_and_editing() {
         let (mut plugin, mut host, seen) = make(json!([]), false, true);
         let binding = |id: &str, keys: &str, global: bool| Binding { id: id.into(), keys: keys.into(), action: "camera.torch".into(), params: Map::new(), global };
@@ -2049,7 +2214,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "nope"}))["ok"], json!(false));
         assert!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"colour": "red"}}))["text"].as_str().unwrap().contains("no setting 'colour'"));
         host.action_answers.insert("camera.torch".into(), None);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"}))["ok"], json!(false));
+        let off = json!({"ok": false, "text": format!("{} can't be used right now (no device, or the control is off).", "Torch")});
+        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"})), off);
+        host.action_reasons.insert("camera.torch".into(), "This lens has no flash to use as a torch".into());
+        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"})), json!({"ok": false, "text": "Torch: This lens has no flash to use as a torch"}));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"})), json!({"ok": true, "text": "Streaming: starting"}));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));

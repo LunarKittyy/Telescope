@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-// Serves GET /v1/video (MJPEG), GET /v1/video.h264 (Annex-B), GET /v1/audio, GET /v1/sensors, GET /v1/state,
+// Serves GET /v1/video (MJPEG), GET /v1/video.h264 (Annex-B), GET /v1/audio(.udp), GET /v1/sensors, GET /v1/state,
 // GET /v1/changes, POST /v1/control, and photos on /v1/still and /v1/still/file; all require bearer token. Opening a
 // video route tells the service which codec to run.
 class MjpegServer(
@@ -48,22 +48,25 @@ class MjpegServer(
     private val sensorStallMs: Long = SENSOR_STALL_MS,
     // And so has one whose computer sent no request at all for this long (it asks /v1/sensors/alive meanwhile)
     private val sensorAliveMs: Long = SENSOR_ALIVE_MS,
-    // POST /v1/still: start a photo (or forget one); the JSON answer
-    val handleStill: (Map<String, String>) -> String = { """{"ok":false,"error":"no photos"}""" },
-    // GET /v1/still?id=: how that photo is getting on, as JSON; null for an id it doesn't know
-    val stillStatus: (String) -> String? = { null },
-    // GET /v1/still/file?id=&n=: the file and the name to send it as; null when there's no such file
-    val stillFile: (String, Int) -> Pair<java.io.File, String>? = { _, _ -> null },
+    // POST /v1/still: start a photo (or forget one) for the computer with this token; the JSON answer
+    val handleStill: (params: Map<String, String>, token: String?) -> String = { _, _ -> """{"ok":false,"error":"no photos"}""" },
+    // GET /v1/still?id=: how that photo is getting on, as JSON; null for an id it doesn't know. With a rev it may wait while allowed() for a newer one
+    val stillStatus: (id: String, token: String?, rev: Int?, allowed: () -> Boolean) -> String? = { _, _, _, _ -> null },
+    // GET /v1/still: the photos the computer with this token hasn't fetched, as JSON
+    val stillsWaiting: (token: String?) -> String? = { null },
+    // GET /v1/still/file?id=&n=: the file and the name to send it as; null when there's no such file. wait: it may still come
+    val stillFile: (id: String, token: String?, n: Int, wait: Boolean, allowed: () -> Boolean) -> Pair<java.io.File, String>? = { _, _, _, _, _ -> null },
     // A file download that makes no progress for this long is cut off
     private val fileTimeoutMs: Int = FILE_TIMEOUT_MS,
     // Every interval here runs on a monotonic clock, so a wall-clock step (network time, a manual change) can't stretch or cut one
     private val clock: () -> Long = IntervalClock::nowMs,
     // GET /v1/changes: long poll for control revision and lock changes; null answers 404.
-    val handleChanges: ((query: String, token: String?, stillAllowed: () -> Boolean) -> String?)? = null,
+    val handleChanges: ((query: String, stillAllowed: () -> Boolean) -> String?)? = null,
     // Called on every authorized request on port 8080 so X-Telescope-Version and addresses are recorded.
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
     private var serverSocket: ServerSocket? = null
+    private var opened = false
     private val clients = CopyOnWriteArrayList<MjpegClient>()
     private val h264Clients = CopyOnWriteArrayList<H264Client>()
     private val udpClients = CopyOnWriteArrayList<UdpVideoClient>()
@@ -75,7 +78,8 @@ class MjpegServer(
     private var rateBytes = 0L            // since the last link sample of any kind, for encodedBps
     private var encodedBps = 0.0          // smoothed, for sizing Dynamic's socket buffers
     private var lastLinkSampleMs = 0L
-    private val audioClients = CopyOnWriteArrayList<AudioClient>()
+    private val audioClients = CopyOnWriteArrayList<AudioListener>()
+    private val audioNumbers = ChunkCounter()
     private val audioLock = Any()
     private val sensorClients = CopyOnWriteArrayList<SensorClient>()
     private val lastSeenByToken = java.util.concurrent.ConcurrentHashMap<String, Long>()  // token: its last authorized request
@@ -107,10 +111,15 @@ class MjpegServer(
 
     // /v1/changes polls wait up to 20 s each: their own few slots, so a reconnecting computer can't use up the video ones
     private val changeSlots = Semaphore(MAX_CONCURRENT_CHANGES)
+
+    // Photos come over several at a time and wait for ones still being taken: their own slots too, so they never keep the video out
+    private val photoSlots = Semaphore(MAX_CONCURRENT_PHOTOS)
+    private val statusSlots = Semaphore(MAX_CONCURRENT_PHOTOS)
     // The poll each token has open now: a newer one from the same computer ends it
     private val openPolls = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
 
-    fun start() {
+    // Takes the port. Viewers already get through and wait, but nobody is answered before start()
+    fun open() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
         // Set SO_REUSEADDR before binding to avoid EADDRINUSE on quick restart.
@@ -124,6 +133,12 @@ class MjpegServer(
             throw e
         }
         serverSocket = socket
+        opened = true
+    }
+
+    fun start() {
+        if (!opened) open()
+        opened = false
         thread(name = "mjpeg-accept", isDaemon = true) {
             while (running.get()) {
                 try {
@@ -174,7 +189,7 @@ class MjpegServer(
             return
         }
         frameRate.tick()
-        udpClients.forEach { it.offer(packet, key) }
+        udpClients.forEach { it.offer(packet, key, h264Config) }
         if (h264Clients.isEmpty() && udpClients.isEmpty()) return
         var wantKey = false
         for (c in h264Clients) {
@@ -205,7 +220,7 @@ class MjpegServer(
             queueMs = maxOf(queueMs, c.queue.takeQueueMs())
             sent = minOf(sent, c.queue.takeSentBytes())
         }
-        // A UDP desktop's reports say how its link did; one that sends none (an older desktop) can't be measured
+        // A UDP desktop's reports say how its link did; until the first one it can't be measured
         for (u in udpClients) {
             u.limitBuffer(if (dynamicH264) dynamicSendBuffer(encodedBps) else 0)
             u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0, roomy = !dynamicFull()) else 0
@@ -225,7 +240,8 @@ class MjpegServer(
     }
 
     fun sendAudio(chunk: ByteArray) {
-        for (c in audioClients) { if (givenUp(c.lastWriteAtMs)) c.close() else c.queue.offer(chunk) }
+        val numbered = AudioStream.numbered(audioNumbers.next(), chunk)
+        for (c in audioClients) { if (givenUp(c.lastWriteAtMs)) c.close() else c.offer(numbered) }
     }
 
     // Drop MJPEG viewers (the stream moved to H.264): with no frames to write they'd never notice a closed socket and keep their slot.
@@ -306,7 +322,7 @@ class MjpegServer(
                         return
                     }
                     try {
-                        val body = changes(request.query, HttpWire.bearerToken(request)) {
+                        val body = changes(request.query) {
                             running.get() && stillPaired(request) && !superseded.get() && !peerGone(socket)
                         }
                         if (body != null && running.get() && !superseded.get()) {
@@ -340,6 +356,8 @@ class MjpegServer(
                     try {
                         val client = MjpegClient(socket, request)
                         clients.add(client)
+                        // Stopped meanwhile: stop() may have gone through the list before this one was in it
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_MJPEG, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         client.stream()          // blocks until disconnected
                         clients.remove(client)
@@ -357,6 +375,7 @@ class MjpegServer(
                             h264Config?.let { client.queue.offerConfig(it) }
                             h264Clients.add(client)
                         }
+                        if (!running.get()) client.close()
                         onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                         requestKeyFrame()        // a decoder can only start at one
                         client.stream()
@@ -384,21 +403,30 @@ class MjpegServer(
                             udpClients.add(client)
                             onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                             requestKeyFrame()  // a decoder can only start at one
-                            client.run { h264Config }
+                            client.run()
                         } finally { udpClients.remove(client); client.close() }
                     } finally { streamSlots.release() }
                 }
-                "/v1/audio" -> {
+                "/v1/audio", "/v1/audio.udp" -> {
                     if (request.method != "GET") { HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed"); return }
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
+                    val overUdp = request.path == "/v1/audio.udp"
+                    val port = udpPort(request.query)
+                    if (overUdp && port == null) { HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request"); return }
+                    if (overUdp && socket.inetAddress.isLoopbackAddress) { HttpWire.sendError(socket.getOutputStream(), 409, "UDP needs Wi-Fi"); return }
                     if (!takeStreamSlot()) return
                     try {
-                        val client = AudioClient(socket, request)
+                        val client = if (!overUdp || port == null) AudioClient(socket, request)
+                            else UdpAudioClient(socket, java.net.InetSocketAddress(socket.inetAddress, port), { running.get() && stillPaired(request) })
                         val problem = synchronized(audioLock) {
                             if (!running.get()) MicProblem.NOT_STREAMING
                             else (if (audioClients.isEmpty()) startAudio() else null).also { if (it == null) audioClients.add(client) }
                         }
-                        if (problem != null) { HttpWire.sendError(socket.getOutputStream(), 403, problem.text, problem.code); return }
+                        if (problem != null) {
+                            HttpWire.sendError(socket.getOutputStream(), 403, problem.text, problem.code)
+                            client.close()
+                            return
+                        }
                         trackViewer(socket, true)
                         try {
                             client.stream()
@@ -443,7 +471,17 @@ class MjpegServer(
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
                     when (request.method) {
                         "GET" -> {
-                            val status = queryParam(request.query, "id")?.let(stillStatus)
+                            val id = queryParam(request.query, "id")
+                            val rev = queryParam(request.query, "rev")?.toIntOrNull()
+                            // With too many waiting for news already it's told how things are at once
+                            val waits = rev != null && statusSlots.tryAcquire()
+                            // A request that waits is no longer one that might never authorize
+                            if (waits) releasePending()
+                            val token = HttpWire.bearerToken(request)
+                            val status = try {
+                                if (id == null) stillsWaiting(token)
+                                else stillStatus(id, token, rev.takeIf { waits }) { running.get() && stillPaired(request) && !peerGone(socket) }
+                            } finally { if (waits) statusSlots.release() }
                             if (status == null) HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
                             else HttpWire.sendJson(socket.getOutputStream(), status)
                         }
@@ -452,7 +490,7 @@ class MjpegServer(
                             val body = HttpWire.readBody(socket, request) ?: return
                             val params = HttpWire.parseJsonParams(body)
                             if (params == null) HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request")
-                            else HttpWire.sendJson(socket.getOutputStream(), handleStill(params))
+                            else HttpWire.sendJson(socket.getOutputStream(), handleStill(params, HttpWire.bearerToken(request)))
                         }
                         else -> HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed")
                     }
@@ -462,10 +500,17 @@ class MjpegServer(
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
                     val id = queryParam(request.query, "id")
                     val n = queryParam(request.query, "n")?.toIntOrNull()
-                    val found = if (id != null && n != null) stillFile(id, n) else null
-                    if (found == null) { HttpWire.sendError(socket.getOutputStream(), 404, "Not Found"); return }
-                    if (!takeStreamSlot()) return
-                    try { sendFile(socket, found.first, found.second) { running.get() && stillPaired(request) } } finally { streamSlots.release() }
+                    val wait = queryParam(request.query, "wait") == "1"
+                    releasePending()
+                    if (!photoSlots.tryAcquire(SLOT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        HttpWire.sendError(socket.getOutputStream(), 503, "Service Unavailable")
+                        return
+                    }
+                    try {
+                        val found = if (id != null && n != null) stillFile(id, HttpWire.bearerToken(request), n, wait) { running.get() && stillPaired(request) && !peerGone(socket) } else null
+                        if (found == null) HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
+                        else sendFile(socket, found.first, found.second) { running.get() && stillPaired(request) }
+                    } finally { photoSlots.release() }
                 }
                 else -> HttpWire.sendError(socket.getOutputStream(), 404, "Not Found")
             }
@@ -585,6 +630,7 @@ class MjpegServer(
 
         private const val MAX_CONCURRENT_STREAMS = 16
         private const val MAX_CONCURRENT_CHANGES = 4
+        private const val MAX_CONCURRENT_PHOTOS = 8  // a computer fetches at most 4 files at once
         private const val SLOT_WAIT_MS = 1_500L  // a superseded poll lets go within a second
         private const val PEER_PROBE_MS = 1
         const val FILE_TIMEOUT_MS = 30_000
@@ -698,15 +744,18 @@ class MjpegServer(
         fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
     }
 
-    inner class AudioClient(val socket: Socket, private val request: HttpWire.Request) {
-        val queue = PcmClientQueue()
+    inner class AudioClient(override val socket: Socket, private val request: HttpWire.Request) : AudioListener {
+        private val queue = PcmClientQueue()
         private val alive = AtomicBoolean(true)
-        @Volatile var lastWriteAtMs: Long = clock()
+        @Volatile override var lastWriteAtMs: Long = clock()
             private set
 
-        fun stream() {
+        override fun offer(chunk: ByteArray) = queue.offer(chunk)
+
+        override fun stream() {
             try {
                 val out = openStream(socket)
+                runCatching { socket.trafficClass = AudioStream.VOICE }
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: ${AudioStream.CONTENT_TYPE}\r\n" +
                     "Cache-Control: no-cache\r\nConnection: close\r\n\r\n").toByteArray(Charsets.UTF_8))
                 out.flush()
@@ -720,7 +769,7 @@ class MjpegServer(
             finally { alive.set(false); try { socket.close() } catch (_: Exception) {} }
         }
 
-        fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
+        override fun close() { alive.set(false); try { socket.close() } catch (_: Exception) {} }
     }
 
     // Writes the newest readings of the kinds it started, only the ones that changed, until the computer goes away.

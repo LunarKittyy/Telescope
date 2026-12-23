@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Every built-in plugin there is.
-fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     let link: Arc<dyn Link> = Arc::new(NoLink);
     let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
@@ -586,14 +586,15 @@ fn contrast_is_drawn_in_each_look() {
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
 }
 
+telescope_core::shares!(the_longest_languages_fit_at_the_largest_text: a, b, c, d, e, f);
+
 /// The longest languages at the largest text: German's compounds, Russian's and French's length, Hindi's tall script, Polish and Turkish.
-#[test]
-fn the_longest_languages_fit_at_the_largest_text() {
+fn the_longest_languages_fit_at_the_largest_text(share: telescope_core::testing::Share) {
     telescope_core::i18n::use_folder(Path::new(env!("CARGO_MANIFEST_DIR")).join("../locale"));
     let mut problems = Vec::new();
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut newly = String::new();
-    for language in ["de", "ru", "fr", "hi", "pl", "tr"] {
+    for language in share.of(["de", "ru", "fr", "hi", "pl", "tr"]) {
         assert_eq!(telescope_core::i18n::load(Some(language)), language);
         let w = build(&format!("appearance-lang-{language}"));
         let large = Appearance { text: TextSize::Large, ..Default::default() };
@@ -618,12 +619,12 @@ fn the_longest_languages_fit_at_the_largest_text() {
         w.shut_down();
     }
     if let Some(dir) = shots() {
-        std::fs::write(dir.join("languages-newly-elided.txt"), &newly).unwrap();
-        save(&dir, "languages", &all);
+        std::fs::write(dir.join(format!("languages-newly-elided-{}.txt", share.part)), &newly).unwrap();
+        save(&dir, &format!("languages-{}", share.part), &all);
         for tab in ["main", "settings-general", "settings-video", "settings-audio", "settings-devices"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with(&format!("{tab}-"))).map(|(_, s)| &s.picture).collect();
             if !pictures.is_empty() {
-                sheet(&pictures, 3).save_png(&dir.join(format!("sheet-languages-{tab}.png"))).unwrap();
+                sheet(&pictures, 3).save_png(&dir.join(format!("sheet-languages-{tab}-{}.png", share.part))).unwrap();
             }
         }
     }

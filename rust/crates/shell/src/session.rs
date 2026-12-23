@@ -61,8 +61,8 @@ pub struct SourceState {
     pub camera_off: bool,
     /// Automatic streaming turned it off, so an app opening the camera turns it on.
     pub camera_off_auto: bool,
-    /// Whether this stream's phone can turn its camera off; None: not known yet.
-    pub camera_toggle: Option<bool>,
+    /// Why the phone last said it has no camera for now, whose banner is up unless someone closed it.
+    pub camera_gone: Option<String>,
     /// A dropped stream looking for its way back.
     pub recovering: bool,
     pub behind: bool,
@@ -84,8 +84,8 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
-            recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false,
+            camera_gone: None, recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
         st.forget_stream_status();
@@ -269,9 +269,6 @@ pub trait SourceKind {
     /// The stream is back or over: what start_lost_clock started stops.
     fn end_recovery(&self, source: &Source) {
         source.state.borrow_mut().recovering = false;
-    }
-    fn forget_stream_status(&self, source: &Source) {
-        source.state.borrow_mut().forget_stream_status();
     }
     /// Opens a fresh feed of its video for the worker; None while there's nothing to open.
     fn opener(&self) -> Option<crate::worker::Opener> {

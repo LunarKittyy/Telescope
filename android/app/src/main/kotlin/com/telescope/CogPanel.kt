@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -72,7 +71,7 @@ internal class CogPanel(
     var fromEnd = true
         set(v) { if (field != v) { field = v; invalidate() } }
 
-    /** The most height the parent can give it, before it goes to two columns, then tightens, then scrolls. */
+    /** The most height the parent can give it, before it goes to two columns, then scrolls. */
     var maxHeight = Int.MAX_VALUE
         // The parent measures it with the same specs every time, so a new room has to ask for a new measure itself
         set(v) { if (field != v) { field = v; forceLayout() } }
@@ -91,7 +90,6 @@ internal class CogPanel(
     }
 
     private var wide = false
-    private var compact = false
     private var pendingShape = false
     private var room = 0 to 0
 
@@ -122,7 +120,7 @@ internal class CogPanel(
             setOnClickListener { onClosePreview() }
         }
         buildRows()
-        arrange(wide = false, compact = false)
+        arrange(wide = false)
         applyProgress()
     }
 
@@ -151,9 +149,11 @@ internal class CogPanel(
             }
         }
         fun choice(text: Int, labels: List<String>, pick: Int, onPick: (Int) -> Unit) {
+            // At a large font the choices go under their label
+            val stacked = resources.configuration.fontScale >= LARGE_FONT
             val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
             }
             val label = TextView(context).apply {
                 setText(text)
@@ -161,15 +161,17 @@ internal class CogPanel(
                 setTextColor(ink.ink)
                 typeface = ink.medium
                 includeFontPadding = false
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
             }
             choiceLabels += label
-            row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(LookSegmented(context).apply {
+            row.addView(label, if (stacked) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val choices = LookSegmented(context).apply {
                 setChoices(labels, pick)
                 this.onPicked = onPick
-            }, LinearLayout.LayoutParams(px(132), ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            // The picked word is a little bolder, so there's a little room for another pick
+            val wide = maxOf(px(132), choices.sideBySide() + px(8))
+            row.addView(choices, LinearLayout.LayoutParams(if (stacked) ViewGroup.LayoutParams.MATCH_PARENT else wide, ViewGroup.LayoutParams.WRAP_CONTENT))
             tail += row
         }
 
@@ -184,7 +186,8 @@ internal class CogPanel(
             }
             // Its buttons span the panel, so the title starts at the edge with them instead of under the toggles' labels
             label.setPaddingRelative(px(4), 0, px(8), 0)
-            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(28)).apply { topMargin = px(4) })
+            label.minHeight = px(28)
+            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
             box.addView(LookSegmented(context).apply {
                 setChoices(listOf(R.string.preview_turn_auto, R.string.preview_turn_portrait, R.string.preview_turn_left, R.string.preview_turn_right).map(context::getString),
                     options.turn.ordinal, listOf(R.drawable.ic_turn_auto, R.drawable.ic_turn_portrait, R.drawable.ic_turn_left, R.drawable.ic_turn_right))
@@ -259,34 +262,35 @@ internal class CogPanel(
     }
 
     // Puts the rows in one column, or the switches beside the choices with Close preview at the foot of the second
-    private fun arrange(wide: Boolean, compact: Boolean) {
-        if (this.wide == wide && this.compact == compact && rows.childCount > 0) return
+    private fun arrange(wide: Boolean) {
+        if (this.wide == wide && rows.childCount > 0) return
         this.wide = wide
-        this.compact = compact
         (toggles + tail + closeButton).forEach { (it.parent as? ViewGroup)?.removeView(it) }
         rows.removeAllViews()
-        // Tightened, a switch row goes from 48 to 40 dp, still a full row wide to hit; the choices keep their size
-        val toggleH = px(if (compact) 40 else 48)
-        val subH = px(if (compact) 34 else 40)
-        guideRows.forEach { it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, subH) }
+        // The 48 dp Android asks for, also where the panel then has to scroll
+        val rowH = px(ROW_H)
+        // Heights are the least a row takes: a large font or a long translation gets the lines it needs
+        fun full() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        fun View.atLeast(tall: Int) { minimumHeight = tall; (this as? TextView)?.minHeight = tall }
+        guideRows.forEach { it.atLeast(rowH); it.layoutParams = full() }
         fun LinearLayout.rowsOf(views: List<View>, tall: Int) = views.forEach {
-            val h = when { it is Reveal -> LinearLayout.LayoutParams.WRAP_CONTENT; it === turnBox -> px(TURN_H); else -> tall }
-            addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h))
+            if (it !is Reveal) it.atLeast(if (it === turnBox) px(TURN_H) else tall)
+            addView(it, full())
         }
-        val closeParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48))
+        val closeParams = full()
         // Beside the switches, the choices' labels need no room for icons; in one column they line up with the switches' text
         choiceLabels.forEach { it.setPaddingRelative(px(if (wide || toggles.isEmpty()) 4 else 32), 0, px(8), 0) }
         if (!wide) {
             rows.orientation = LinearLayout.VERTICAL
-            rows.rowsOf(toggles, toggleH)
+            rows.rowsOf(toggles, rowH)
             rows.rowsOf(tail, px(CHOICE_H))
             rows.addView(closeButton, closeParams.apply { topMargin = px(10) })
-            if (compact) rows.setPadding(px(16), px(4), px(16), px(10)) else rows.setPadding(px(16), px(10), px(16), px(16))
+            rows.setPadding(px(16), px(10), px(16), px(16))
             return
         }
         rows.orientation = LinearLayout.HORIZONTAL
-        if (compact) rows.setPadding(px(16), px(4), px(16), px(10)) else rows.setPadding(px(16), px(10), px(16), px(16))
-        val first = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; rowsOf(toggles, toggleH) }
+        rows.setPadding(px(16), px(10), px(16), px(16))
+        val first = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; rowsOf(toggles, rowH) }
         val second = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             rowsOf(tail, px(CHOICE_H))
@@ -325,18 +329,13 @@ internal class CogPanel(
         val shape = maxWidth to maxHeight
         if (room != shape || rows.childCount == 0) {
             room = shape
-            arrange(wide = false, compact = false)
+            arrange(wide = false)
             w = narrow
-            if (measureRows(w, allGuides = true) > maxHeight) {
-                if (twoColumns <= maxWidth && toggles.isNotEmpty()) {
-                    // Turned sideways the panel's height runs along the screen's width, so the switches and the choices sit side by side,
-                    // tightened before it gives in to scrolling (two columns are never taller than one)
-                    arrange(wide = true, compact = false)
-                    w = twoColumns
-                    if (measureRows(w, allGuides = true) > maxHeight) arrange(wide = true, compact = true)
-                } else {
-                    arrange(wide = false, compact = true)
-                }
+            // Turned sideways the panel's height runs along the screen's width, so the switches and the choices sit side by side
+            // before it gives in to scrolling (two columns are never taller than one)
+            if (measureRows(w, allGuides = true) > maxHeight && twoColumns <= maxWidth && toggles.isNotEmpty()) {
+                arrange(wide = true)
+                w = twoColumns
             }
         }
         measureRows(w)
@@ -454,11 +453,14 @@ internal class CogPanel(
     companion object {
         const val OPEN_MS = 250
         const val BUTTON = 44
+        /** How far from the cog's centre a tap still counts: 48 dp across, a little more than is drawn. */
+        const val REACH = 24
         const val RADIUS = 16f
         const val WIDTH = 288
         private const val COLUMN = 248
         private const val COLUMN_GAP = 24
         private const val CHOICE_H = 52
+        private const val ROW_H = 48
         private const val TURN_H = 84
     }
 }

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::plugin::{Plugin, PluginInfo};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 use telescope_core::Host;
 use telescope_shell::window::{self, Window};
 
@@ -23,7 +23,7 @@ impl Plugin for Asker {
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
         self.0.lock().unwrap().push((key.to_string(), id.to_string()));
         if id == "replace" {
-            host.show_issue(key, issue("New", ""));
+            host.show_issue(key, issue("New", ""), Until::Connected);
         }
     }
 }
@@ -72,7 +72,7 @@ fn plugin_action(id: &str) -> IssueDoes {
 }
 
 fn show(w: &Rc<Window>, key: &str, shown: Issue) {
-    w.state.borrow_mut().banners.show(key, shown);
+    w.state.borrow_mut().banners.show(key, shown, Until::Connected);
     w.process();
     settled(w);
 }
@@ -106,7 +106,7 @@ fn drawn(w: &Rc<Window>, label: &str) -> Vec<ElementHandle> {
 
 /// BannerArea's own height: nothing at all while it holds no banners, as a hidden widget takes up no room.
 fn area_height(w: &Rc<Window>) -> f32 {
-    let area: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w.ui, "BannerArea").collect();
+    let area: Vec<ElementHandle> = ElementHandle::find_by_element_id(&w.ui, "TelescopeWindow::banner-area").collect();
     assert_eq!(area.len(), 1);
     area[0].size().height
 }
@@ -231,4 +231,11 @@ fn clearing_one_issue_leaves_a_newer_one_under_the_same_key() {
     assert_eq!(title(&w, "start").as_deref(), Some("New"));
     clear(&w, Some("start"), Some(&new));
     assert_eq!(title(&w, "start"), None);
+}
+
+#[test]
+fn a_banner_for_the_picture_goes_with_the_others_while_there_is_no_preview() {
+    let (w, _) = opened("banner-no-preview");
+    show(&w, telescope_core::ui::PICTURE_BANNERS[0], issue("Now pick it", ""));
+    assert!(area_height(&w) > 0.0 && !drawn(&w, "Now pick it").is_empty());
 }

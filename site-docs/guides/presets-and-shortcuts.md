@@ -1,6 +1,6 @@
 +++
 title = "Presets and shortcuts: Telescope"
-description = "Save looks as presets and switch, mute or push to talk with keyboard shortcuts."
+description = "Save looks as presets and switch, mute or push to talk with keyboard shortcuts or a Stream Deck."
 weight = 17
 
 [extra]
@@ -11,7 +11,7 @@ h1 = "Presets and shortcuts"
 lede = "Save how the picture looks, switch with one key and mute without finding the window."
 next = ["reference/desktop-app.md", "guides/desk-and-whiteboard.md", "guides/several-cameras.md", "troubleshooting/shortcuts-and-plugins.md"]
 covers = ["rust/crates/shell/src/plugins/presets.rs", "rust/crates/system/src/shortcuts.rs"]
-checked = "8ca8eafdf"
+checked = "48c6c1683"
 +++
 
 ## Save a preset {#save .step}
@@ -41,6 +41,18 @@ Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set it to work o
 ## Set other controls {#more .step}
 
 Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. A key can raise exposure by 1 while another lowers it by 0.3, or toggle a switch.
+
+## Use a Stream Deck {#stream-deck .step}
+
+Everything you can put on a key works from a Stream Deck button too.
+
+On Windows
+: Drag a **Hotkey** action onto a button and give it the same keys as the shortcut in Telescope. The shortcut has to work while another app is in front, which is how new ones start out.
+
+On Linux
+: Right-click the shortcut in Telescope and pick **Copy command line**. Paste it into a button that runs a command, like **Run Command** in StreamController. This way works on any desktop.
+
+Push to talk needs a real key or a hotkey button. A command can't be held down.
 
 {% <trouble> %}
 Keys only work while Telescope is in front (Linux)

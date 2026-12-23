@@ -12,7 +12,7 @@ lede = "Most of Telescope is plugins. Switch off what you don't use, switch on t
 describes = "5.4"
 next = ["guides/things-to-try.md", "reference/desktop-app.md"]
 covers = ["rust/crates/shell/src/plugins_tab.rs", "rust/crates/core/src/plugin_admin.rs", "rust/crates/plugin-host/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Switching plugins on and off {#switching-plugins-on-and-off}
@@ -44,7 +44,7 @@ A button or setting is gone
 ### Badges {#badges}
 
 Vision download required
-: On Auto framing, Background, Expose for my face and Privacy blur, which need a separate download the first time. **Remove download** next to the **People** heading deletes it. Privacy blur's **Blur now** works without it.
+: On plugins that need a separate download the first time, like Auto framing, Expose for my face and Privacy blur. **Remove download** next to the **People** heading deletes it. Privacy blur's **Blur now** works without it.
 
 Required
 : Devices and connection, Advanced settings and Updates can't be switched off.
@@ -71,6 +71,10 @@ Shared plugins come as a `.zip` file.
 4. Click **Restart now**.
 
 **A plugin is a script that runs inside Telescope.** It can't open files, start programs or use the network, but it can change what your camera shows, control your phone and show notifications. Only install ones from someone you trust.
+
+{% <upcoming version="5.5.0"> %}
+A plugin's card can't open web pages or read your clipboard. Links from a plugin are buttons in a banner that you press.
+{% </upcoming> %}
 
 Updating
 : Install the new `.zip` the same way. Telescope shows a prompt before replacing the old one, keeps its settings and leaves the new version off until you decide to trust it.

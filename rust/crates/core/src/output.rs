@@ -21,6 +21,8 @@ pub trait VideoOutput: Send {
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         self.send(frame)
     }
+    /// Goes with the next frame sent, for an output that passes frames on from a thread of its own: that thread asks `Leave::ok` right before each one leaves.
+    fn goes_with(&mut self, _leave: crate::media::Leave) {}
     fn size(&self) -> (u32, u32);
     /// The size to fit frames to now, when an app reading the camera has taken another one than it was opened at.
     fn fit_size(&mut self) -> Option<(u32, u32)> {
@@ -44,6 +46,10 @@ pub trait Held: Send + Sync {
     fn start(&self);
     fn stop(&self);
     fn running(&self) -> bool;
+    /// For a camera's watch (Outputs::watch_slot): whether its "nobody reads" can be trusted right now, as watch_reliable says for the main camera's.
+    fn certain(&self) -> bool {
+        false
+    }
 }
 
 /// What the virtual camera shows while nothing streams to it (vcam.WaitScreen).

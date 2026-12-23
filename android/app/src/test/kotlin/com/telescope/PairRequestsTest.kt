@@ -341,11 +341,12 @@ class PairRequestsTest {
         }
     }
 
-    private fun send(port: Int, method: String, path: String, body: String = "", host: String = "127.0.0.1"): Pair<Int, String> {
+    private fun send(port: Int, method: String, path: String, body: String = "", host: String = "127.0.0.1",
+                     protocol: Int = SessionServer.PROTOCOL_VERSION): Pair<Int, String> {
         Socket(host, port).use { socket ->
             socket.soTimeout = 20_000
             val bytes = body.toByteArray(StandardCharsets.UTF_8)
-            val head = if (method == "POST") "Content-Type: application/json\r\nContent-Length: ${bytes.size}\r\n" else ""
+            val head = if (method == "POST") "Content-Type: application/json\r\nContent-Length: ${bytes.size}\r\nX-Telescope-Protocol: $protocol\r\n" else ""
             socket.getOutputStream().apply { write("$method $path HTTP/1.1\r\n$head\r\n$body".toByteArray(StandardCharsets.UTF_8)); flush() }
             val text = socket.getInputStream().readBytes().toString(StandardCharsets.UTF_8)
             val split = text.indexOf("\r\n\r\n")
@@ -383,6 +384,7 @@ class PairRequestsTest {
         assertEquals("false", field(body, "ok"))
         assertEquals("unavailable", field(body, "error"))
         assertEquals(400, send(port, "POST", "/v1/pair/request", """{"computer_id":"c"}""").first)
+        assertEquals(426, send(port, "POST", "/v1/pair/request", requestBody, protocol = SessionServer.PROTOCOL_VERSION - 1).first)
     }
 
     @Test
@@ -454,7 +456,8 @@ class PairRequestsTest {
     private fun post(socket: Socket, path: String, body: String): String {
         socket.soTimeout = 5_000
         socket.getOutputStream().apply {
-            write("POST $path HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray(StandardCharsets.UTF_8))
+            write(("POST $path HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n" +
+                "X-Telescope-Protocol: ${SessionServer.PROTOCOL_VERSION}\r\n\r\n$body").toByteArray(StandardCharsets.UTF_8))
             flush()
         }
         return socket.getInputStream().readBytes().toString(StandardCharsets.UTF_8)

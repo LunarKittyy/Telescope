@@ -135,7 +135,7 @@ class UdpLink {
     private var clockFrom: Long? = null  // the desktop's clock less this phone's, as of the first report
     private val peaks = ArrayDeque<DoubleArray>()  // (when, bps), falling: its first is the fastest lately
 
-    /** Whether this desktop sends reports at all (an older one doesn't). */
+    /** Whether this desktop's first report has come. */
     @Volatile var reporting = false
         private set
 
@@ -564,15 +564,16 @@ class UdpVideoClient(
     fun hello(): String =
         """{"key":"${java.util.Base64.getEncoder().encodeToString(key)}","port":${udp.localPort}}"""
 
-    // From the encoder's thread: never blocks it; a backed-up queue drops frames and waits for a keyframe
-    fun offer(frame: ByteArray, key: Boolean) {
+    // From the encoder's thread: never blocks it; a backed-up queue drops frames and waits for a keyframe.
+    // A keyframe carries the setup of the encoder that made it, so a desktop can start from any of them
+    fun offer(frame: ByteArray, key: Boolean, setup: ByteArray? = null) {
         if (closed) return
-        if (queue.offer(frame, key)) requestKeyFrame()
+        if (queue.offer(if (key && setup != null) setup + frame else frame, key)) requestKeyFrame()
     }
 
     // Blocks until the desktop goes: a sender thread, a feedback thread, and the HTTPS request kept alive here
-    fun run(config: () -> ByteArray?) {
-        val sender = Thread({ sendLoop(config) }, "udp-video-send").apply { start() }
+    fun run() {
+        val sender = Thread({ sendLoop() }, "udp-video-send").apply { start() }
         val feedback = Thread({ feedbackLoop() }, "udp-video-feedback").apply { start() }
         try {
             val stream: OutputStream = socket.getOutputStream()
@@ -588,14 +589,12 @@ class UdpVideoClient(
         }
     }
 
-    private fun sendLoop(config: () -> ByteArray?) {
+    private fun sendLoop() {
         try {
             while (!closed) {
                 when (val job = queue.poll(500) ?: continue) {
                     is UdpJob.Live -> {
-                        // A keyframe carries the encoder's setup, so a desktop can start from any of them
-                        val data = if (job.key) config()?.let { it + job.frame } ?: job.frame else job.frame
-                        val frame = UdpFrame(frameSeq++, data, job.key)
+                        val frame = UdpFrame(frameSeq++, job.frame, job.key)
                         synchronized(sent) {
                             sent[frame.seq] = frame
                             dropOldFrames(sent, frame.madeMs)
@@ -661,10 +660,10 @@ class UdpVideoClient(
         } catch (_: Exception) {}
     }
 
-    /** Whether this desktop reports how its link does (an older one doesn't). */
+    /** Whether this desktop has reported how its link does yet. */
     val reporting: Boolean get() = link.reporting
 
-    /** How the link to this desktop did since the last call, for Dynamic; null while it sends no reports. */
+    /** How the link to this desktop did since the last call, for Dynamic; null before its first report. */
     fun takeLink(): UdpLink.Take? = link.take(nowMs(), queue.oldestAgeMs())
 
     /** The fastest video reached this desktop lately while it queued on the way (UdpLink.peakBps), 0 when not known. */

@@ -124,12 +124,15 @@ Something that isn't in a stable release yet.
 Click **Add a source**{{ <button_icon name="plus" /> }} or tap the moon button{{ <button_icon name="moon" app="phone" /> }}.
 
 {{ <download os="linux" /> }}
+
+{{ <howto name="pair-a-phone" alt="What happens in the clip" /> }}
 ```
 
 - `upcoming` shows up folded as "New in the next version". Once that version is released it turns into normal text
 - `shot` takes a file from `site/media` and is as wide as the text
 - `pictures` puts small `picture`s next to each other, two in a row. On a phone they're stacked. `caption` is optional. Under a term in a list of settings, start the line without an indent
 - `button_icon` draws a button's icon after its name, without a space between them. `name` is a file from `rust/crates/ui-kit/ui/icons`, or with `app="phone"` one from `android/app/src/main/res/drawable` without its `ic_`. Look up which icon the button has in the running app. Use it for the first mention in a step, at most two in a sentence and never in a heading. A button without a label is named in words, like "the moon button"
+- `howto` shows a clip from `site/media/howto`: `NAME.mp4`, `NAME.av1.mp4` and `NAME-poster.webp`. Narrow windows get the same three named `NAME-vertical`. It loads when it comes into view and stays a poster for people who ask for less motion. The text around it has to make sense without it
 - `download` takes `linux`, `windows` or `android`
 - Tabs with the same `group` switch together and the site remembers the choice. Use `os` for Linux and Windows and `distro` for distros
 - A fold inside a definition list has to be indented by two spaces, like the rest of the text there
@@ -141,12 +144,12 @@ To swap a picture, replace the file with one of the same name and shape. They're
 | Folder | What's in it |
 |---|---|
 | `pictures` | What the camera sees on the home page, one 1600x900 file for each lens button |
-| `hero` | The app's window around that picture |
+| `hero` | The app's window around that picture, made by `pictures.py` |
 | `steps` | Screenshots and drawings in the guides |
 | `sky` | The nebula behind every page |
 | `lost` | The still planet on the "page not found" page, for browsers that can't draw the moving one |
 
-The small screenshots in `steps` are cut out by `automation/site-media/doc_pictures.py`, which gives them all the same size, background and outline. [Its README](../../automation/site-media/README.md#pictures-in-the-guides) explains how to make one. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
+The pictures of the desktop app are made by `automation/site-media/pictures.py` after each release. [Its README](../../automation/site-media/README.md#after-a-release) explains how to add one. The others in `steps` are [cut from captures](../../automation/site-media/README.md#pictures-of-other-programs-and-the-phone). They all have the same size, background and outline. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
 
 The home page also has room for a photo across its whole width. Add `wide.webp` (2520x1080) and `wide-phone.webp` (1080x1350) to `pictures` and it shows up. Until then the published page leaves it out and the preview shows an empty box.
 

@@ -1,0 +1,169 @@
+// Whole rows of a card's icon rail that several cards share.
+
+import { Theme } from "../theme.slint";
+import { Button } from "basics.slint";
+import { RailRow } from "card.slint";
+import { Slider } from "slider.slint";
+import { Status } from "setting.slint";
+import { Unfolding } from "unfolding.slint";
+
+// A slider on the card's icon rail: the icon is the label, its word the tooltip. The row marks itself changed when the value is off its default.
+export component RailSlider inherits Rectangle {
+    out property <string> control-kind: "row";
+    in property <image> icon;
+    in property <string> label;
+    in property <string> tip;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> value: 0;
+    in property <float> step: 1;
+    in property <string> readout;
+    in property <length> readout-width: Theme.readout-w;
+    in property <color> hue: Theme.accent;
+    in property <bool> enabled: true;
+    in property <bool> has-default;
+    in property <float> default-value;
+    // The tick at the slider's neutral point: where it is by default is the middle, or 0 when the range crosses it. A slider whose default sits elsewhere
+    // (Size at 100 %) turns it on and says where.
+    in property <bool> two-way: minimum < 0 && maximum > 0;
+    in property <float> centre: minimum < 0 && maximum > 0 ? 0 : (minimum + maximum) / 2;
+    in property <[float]> marks;
+    in property <string> fill: "plain";
+    in property <color> grad-a: Theme.ink2;
+    in property <color> grad-b: Theme.ink2;
+    in property <color> grad-c: Theme.ink2;
+    // The tooltip's body under the title (tip, or the label when tip is empty) and its hint line; either one switches the tip to title, body and hint
+    in property <string> tip-detail;
+    in property <string> tip-hint;
+    in property <string> shortcut;
+    in property <string> setting;
+    in property <string> peek;
+    in property <image> peek-picture;
+    callback moved(float);
+    callback peek-changed(bool);
+    height: Theme.row;
+    horizontal-stretch: 1;
+    RailRow {
+        width: parent.width;
+        height: parent.height;
+        icon: root.icon;
+        label: root.label;
+        tip: root.tip-detail != "" || root.tip-hint != "" ? root.tip : "";
+        tip-detail: root.tip-detail;
+        hue: root.hue;
+        enabled: root.enabled;
+        changed: root.has-default && abs(root.value - root.default-value) > root.step / 2;
+        Rectangle {
+            horizontal-stretch: 1;
+            Slider {
+                peek: root.peek;
+                peek-picture: root.peek-picture;
+                peek-changed(o) => { root.peek-changed(o); }
+                setting: root.setting;
+                tip: root.tip != "" ? root.tip : root.tip-detail != "" || root.tip-hint != "" || root.has-default ? root.label : "";
+                tip-detail: root.tip-detail;
+                tip-hint: root.has-default ? root.tip-hint : "";
+                shortcut: root.shortcut;
+                width: parent.width;
+                height: parent.height;
+                hue: root.hue;
+                enabled: root.enabled;
+                label: root.label;
+                minimum: root.minimum;
+                maximum: root.maximum;
+                step: root.step;
+                value: root.value;
+                readout: root.readout;
+                readout-width: root.readout-width;
+                has-default: root.has-default;
+                default-value: root.default-value;
+                two-way: root.two-way;
+                centre: root.centre;
+                marks: root.marks;
+                fill: root.fill;
+                grad-a: root.grad-a;
+                grad-b: root.grad-b;
+                grad-c: root.grad-c;
+                moved(v) => { root.moved(v); }
+            }
+        }
+    }
+}
+
+// One line of status for a plugin's own kinds ("status_warn"...): the kit's Status, a short word with its sentence as the tooltip
+export component StatusLine inherits Rectangle {
+    out property <string> control-kind: "row";
+    in property <string> text;
+    in property <string> kind: "status_dim";
+    in property <string> detail;
+    in property <string> horizontal: "start";
+    height: Theme.row;
+    horizontal-stretch: 1;
+    Status {
+        width: parent.width;
+        text: root.text;
+        detail: root.detail;
+        horizontal: root.horizontal;
+        kind: root.kind == "status_ok" ? "ok" : root.kind == "status_warn" ? "warn" : root.kind == "status_err" ? "err" : "";
+    }
+}
+
+// VisionStatus: why nothing's happening yet, with a Download button when that's why. One line: a short status, and the full reason as its tooltip.
+// It unfolds in and out with its text (never `if vision-text != ""`) and keeps its last words while it shuts; put it in an UnfoldGroup after the row it hangs from.
+export component VisionStatus inherits Unfolding {
+    in property <string> text;
+    in property <bool> download;
+    callback download-clicked;
+    property <string> held-text;
+    property <bool> held-download;
+    function keep() {
+        if (root.text != "") {
+            held-text = root.text;
+            held-download = root.download;
+        }
+    }
+    open: text != "";
+    init => { keep(); }
+    changed text => { keep(); }
+    changed download => { keep(); }
+    RailRow {
+        has-icon: false;
+        HorizontalLayout {
+            spacing: Theme.u(4);
+            StatusLine {
+                text: root.held-download ? @tr("Download required") : root.held-text;
+                kind: "status_warn";
+                detail: root.held-download ? root.held-text : "";
+            }
+            if root.held-download: Button { text: @tr("Download"); clicked => { root.download-clicked(); } }
+        }
+    }
+}
+
+// A line of status that unfolds in and out with its words (never `if status != ""`), and keeps its last words while it shuts. Put it in an
+// UnfoldGroup after the row it hangs from.
+export component StatusUnfold inherits Unfolding {
+    in property <string> text;
+    in property <string> kind: "status_dim";
+    in property <string> detail;
+    in property <string> horizontal: "start";
+    property <string> held-text;
+    property <string> held-kind;
+    property <string> held-detail;
+    function keep() {
+        if (root.text != "") {
+            held-text = root.text;
+            held-kind = root.kind;
+            held-detail = root.detail;
+        }
+    }
+    open: text != "";
+    init => { keep(); }
+    changed text => { keep(); }
+    changed kind => { keep(); }
+    changed detail => { keep(); }
+    RailRow {
+        has-icon: false;
+        StatusLine { text: held-text; kind: held-kind; detail: held-detail; horizontal: root.horizontal; }
+    }
+}

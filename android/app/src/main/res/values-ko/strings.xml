@@ -7,7 +7,6 @@
     <string name="black_screen_description">스트리밍을 중지하지 않고 화면을 검게 만들기</string>
     <string name="black_screen_hint">두 번 탭하여 화면 켜기</string>
     <string name="port_busy_title">다른 앱이 Telescope 포트를 사용 중</string>
-    <string name="port_busy_text">다른 앱이 Telescope에 필요한 포트를 사용하고 있어서 컴퓨터가 이 휴대폰에 연결할 수 없어요. Telescope (dev)처럼 다른 Telescope 빌드일 가능성이 높아요. 그 앱을 닫은 다음 이 앱을 다시 열어 보세요.</string>
     <string name="old_computer_title">컴퓨터 앱이 오래됐어요</string>
     <string name="old_computer_text">이 휴대폰을 계속 사용하려면 %1$s의 Telescope를 업데이트하세요</string>
     <string name="old_computer_text_unnamed">이 휴대폰을 계속 사용하려면 컴퓨터의 Telescope를 업데이트하세요</string>
@@ -54,7 +53,6 @@
     <string name="allow">허용</string>
     <string name="open_settings">설정 열기</string>
     <string name="pairing_title">페어링</string>
-    <string name="pair_intro">컴퓨터의 Telescope와 페어링하여 이 휴대폰의 카메라를 사용할 수 있도록 해요.</string>
     <string name="pair_a_computer">컴퓨터 페어링</string>
     <string name="manage">관리</string>
     <plurals name="computers_paired">
@@ -73,7 +71,6 @@
     <string name="remove_all_title">모든 컴퓨터를 제거할까요?</string>
     <string name="remove_all_message">다시 페어링할 때까지 어떤 컴퓨터에서도 이 휴대폰의 카메라를 사용할 수 없어요.</string>
     <string name="scan_prompt">컴퓨터 화면의 페어링 코드를 카메라로 비춰 주세요</string>
-    <string name="scan_download_link">이 코드는 앱을 다운로드해요. 페어링용은 컴퓨터에서 소스 추가, Android, Telescope 앱에 있어요.</string>
     <string name="scan_not_pairing_code">Telescope 페어링 코드가 아니에요.</string>
     <string name="scan_other_version">다른 Telescope 버전의 코드예요. 컴퓨터 앱과 이 앱을 동일한 버전으로 업데이트한 후 다시 시도해 보세요.</string>
     <string name="default_computer_name">컴퓨터</string>
@@ -235,7 +232,6 @@
     <string name="preview_set_focus">컴퓨터에서 초점 설정됨</string>
     <string name="preview_set_zoom">컴퓨터에서 줌 설정됨</string>
     <string name="preview_set_lens">컴퓨터에서 렌즈 변경됨</string>
-    <string name="preview_update_computer">컴퓨터의 Telescope를 업데이트하세요</string>
     <string name="preview_settings">미리보기 설정</string>
     <string name="preview_peaking">피킹</string>
     <string name="preview_magnify">초점 맞출 때 확대</string>

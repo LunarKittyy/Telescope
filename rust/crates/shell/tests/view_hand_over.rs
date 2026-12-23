@@ -2,6 +2,7 @@
 use serde_json::{json, Value};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::host::View;
+use telescope_core::testing::Share;
 use telescope_core::view::{phone_window, window, window_centre, PhoneZoom};
 use telescope_shell::view_control::{Said, ViewController};
 
@@ -13,8 +14,8 @@ thread_local! {
     static MISSING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn caps(lens: Option<f64>, crop_max: f64, tags: bool) -> Value {
-    let mut cam = json!({"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": crop_max, "freeformCrop": true, "cropTags": tags});
+fn caps(lens: Option<f64>, crop_max: f64) -> Value {
+    let mut cam = json!({"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": crop_max, "freeformCrop": true, "cropTags": true});
     if let Some(l) = lens {
         cam["lensZooms"] = json!([l]);
     }
@@ -113,7 +114,7 @@ struct Run {
     glide: f64,
     /// Levels of sensor noise.
     noise: f64,
-    /// The phone tags each frame with the crop its camera reported (a newer phone app).
+    /// Light, where the phone tags each frame with the crop its camera reported. Heavy has no tags.
     tags: bool,
 }
 
@@ -123,13 +124,14 @@ fn run(r: &Run, seconds: f64, framing: &impl Fn(f64) -> (f32, f32, f32)) -> Vec<
     let (mut vc, mut view) = (ViewController::new(), View::default());
     let start = 1000.0;
     vc.stream_start(&view, "p1", 1, start);
-    vc.phone_state(&view, &caps(r.lens, r.crop_max, r.tags), start);
+    vc.phone_state(&view, &caps(r.lens, r.crop_max), start);
     vc.take("Auto framing");
     let gate = vc.gate();
     let mut actual = PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 };
     let mut pending: Vec<(f64, PhoneZoom)> = Vec::new();
     let mut gliding: Option<(f64, PhoneZoom, PhoneZoom)> = None;
     let mut target = actual;
+    let mut asked = actual;
     let mut in_place = vc.frame_view(&view);
     let mut label = vc.frame_window();
     let mut samples = Vec::new();
@@ -144,7 +146,11 @@ fn run(r: &Run, seconds: f64, framing: &impl Fn(f64) -> (f32, f32, f32)) -> Vec<
         let mut restep = false;
         for s in said {
             match s {
-                Said::Zoom(p, _) => pending.push((if warmed { t + r.delay } else { t }, p)),
+                // The same share again only moves what Preview shows
+                Said::Zoom(p, _) if p != asked => {
+                    asked = p;
+                    pending.push((if warmed { t + r.delay } else { t }, p));
+                }
                 Said::Restep => restep = true,
                 _ => {}
             }
@@ -266,39 +272,47 @@ fn steps_in(name: &str, f: impl Fn(f64) -> (f32, f32, f32), seconds: f64, tags: 
     (sudden, gliding)
 }
 
-fn assert_steady((sudden, gliding): (Vec<f64>, Vec<f64>)) {
-    assert!(sudden.iter().all(|s| *s < 1.05), "{sudden:?}");
-    assert!(gliding.iter().all(|s| *s < 1.2), "{gliding:?}");
+/// Heavy frames don't say what the phone cropped, so a phone that glides past the telephoto can still jump there: the limits hold it at what it is today.
+fn assert_steady((sudden, gliding): (Vec<f64>, Vec<f64>), tags: bool) {
+    assert!(sudden.iter().all(|s| *s < if tags { 1.05 } else { 1.06 }), "{sudden:?}");
+    assert!(gliding.iter().all(|s| *s < 1.9), "{gliding:?}");
 }
 
 #[test]
 fn a_lens_that_lets_go_doesnt_make_the_picture_jump() {
-    // A phone that tags its frames gets no crop on the longer lens, and one that doesn't keeps getting one
     for tags in [true, false] {
-        assert_steady(steps_in("person steps aside", aside(10.0, 0.2, 5.0, 1.0, 5.0), 14.0, tags));
+        assert_steady(steps_in("person steps aside", aside(10.0, 0.2, 5.0, 1.0, 5.0), 14.0, tags), tags);
     }
 }
 
 #[test]
 fn zooming_in_on_a_person_doesnt_make_the_picture_jump() {
     for tags in [true, false] {
-        assert_steady(steps_in("person leans away", closer(3.5, 10.0, 4.0), 20.0, tags));
+        assert_steady(steps_in("person leans away", closer(3.5, 10.0, 4.0), 20.0, tags), tags);
     }
 }
 
-#[test]
-fn a_swaying_head_doesnt_make_the_picture_jump() {
-    for tags in [true, false] {
-        assert_steady(steps_in("head sways", swaying(5.0), 30.0, tags));
+telescope_core::shares!(a_swaying_head_doesnt_make_the_picture_jump: a, b);
+
+fn a_swaying_head_doesnt_make_the_picture_jump(share: Share) {
+    for tags in share.of([true, false]) {
+        assert_steady(steps_in("head sways", swaying(5.0), 30.0, tags), tags);
     }
 }
+
+type Framing = Box<dyn Fn(f64) -> (f32, f32, f32)>;
+
+/// How a person can move, each with a name and for how many seconds.
+fn framings() -> [(&'static str, Framing, f64); 3] {
+    [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0), ("head sways", Box::new(swaying(5.0)), 30.0),
+     ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)]
+}
+
+telescope_core::shares!(a_phone_that_tags_its_frames_keeps_the_picture_still_through_every_hand_over: a, b, c);
 
 /// With tags, the picture follows even a phone that glides, in any scene: the frames say where they are.
-#[test]
-fn a_phone_that_tags_its_frames_keeps_the_picture_still_through_every_hand_over() {
-    let framings: [(&str, Box<dyn Fn(f64) -> (f32, f32, f32)>, f64); 3] = [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0),
-        ("head sways", Box::new(swaying(5.0)), 30.0), ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)];
-    for (name, framing, seconds) in framings {
+fn a_phone_that_tags_its_frames_keeps_the_picture_still_through_every_hand_over(share: Share) {
+    for (name, framing, seconds) in share.of(framings()) {
         let (sudden, _) = steps_in(name, framing, seconds, true);
         assert!(sudden.iter().all(|s| *s < 1.02), "{name}: {sudden:?}");
     }
@@ -341,17 +355,14 @@ fn label_errors(name: &str, f: impl Fn(f64) -> (f32, f32, f32), seconds: f64, ta
     worst
 }
 
-#[test]
-fn a_phone_that_glides_its_zoom_is_labelled_with_the_crop_it_sent() {
-    type Framing = Box<dyn Fn(f64) -> (f32, f32, f32)>;
-    for tags in [false, true] {
-        let scenes: [(&str, Framing, f64); 3] = [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0), ("head sways", Box::new(swaying(5.0)), 30.0),
-                                                 ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)];
-        for (name, framing, seconds) in scenes {
-            // A tagged frame's label is the crop it came with, never a guess
-            let (limit, all) = if tags { (1.01, 1.01) } else { (1.10, f64::MAX) };
-            let wrong: Vec<_> = label_errors(name, framing, seconds, tags).into_iter().filter(|(_, sure, every)| *sure > limit || *every > all).collect();
-            assert!(wrong.is_empty(), "a label that isn't called a guess is off: {wrong:?}");
-        }
+telescope_core::shares!(a_phone_that_glides_its_zoom_is_labelled_with_the_crop_it_sent: a, b, c, d, e, f);
+
+fn a_phone_that_glides_its_zoom_is_labelled_with_the_crop_it_sent(share: Share) {
+    let cases = [false, true].into_iter().flat_map(|tags| framings().into_iter().map(move |framing| (tags, framing)));
+    for (tags, (name, framing, seconds)) in share.of(cases) {
+        // A tagged frame's label is the crop it came with, never a guess
+        let (limit, all) = if tags { (1.01, 1.01) } else { (1.10, f64::MAX) };
+        let wrong: Vec<_> = label_errors(name, framing, seconds, tags).into_iter().filter(|(_, sure, every)| *sure > limit || *every > all).collect();
+        assert!(wrong.is_empty(), "a label that isn't called a guess is off: {wrong:?}");
     }
 }

@@ -14,8 +14,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
+use telescope_core::py::truthy;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
-use telescope_core::ui::{IssueAction, IssueDoes};
+use telescope_core::ui::{IssueAction, IssueDoes, Until};
 
 /// A dropped stream: how often to look for a route back to the phone.
 pub const RECOVER_RETRY: Duration = Duration::from_secs(3);
@@ -50,45 +51,103 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 /// A stop that got there this recently may still be winding the phone's stream down.
 const STOP_SETTLE: Duration = Duration::from_secs(3);
 
-/// What a phone's thread hands back to the window (the Qt signals of PhoneSource).
-pub enum Report {
-    WakeProgress { source_id: String, wake_id: u64, text: String },
+/// What a phone's thread hands back to the window. phone_report drops one that comes after its run ended.
+pub struct Report {
+    pub source_id: String,
+    pub run: Run,
+    pub answer: Answer,
+}
+
+/// The wake or the stream an answer is for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Run {
+    Wake(u64),
+    Stream(u64),
+}
+
+pub enum Answer {
+    WakeProgress(String),
     /// Err(None): no route to start on, and the Connection plugin says why; Err(Some(reason)): the wake failed.
-    WakeDone { source_id: String, wake_id: u64, result: Result<Arc<dyn PhoneSession>, Option<String>> },
-    State { source_id: String, session_id: u64, state: Value },
+    WakeDone(Result<OpenSession, Option<String>>),
+    State(Value),
     /// A poll's answer (host.request_phone_state).
-    Polled { source_id: String, session_id: u64, state: Value },
-    ControlRefused { source_id: String, session_id: u64, action: String, error: String },
+    Polled(Value),
+    ControlRefused { action: String, error: String },
     /// The phone answered the lens switch with this number.
-    LensSwitched { source_id: String, session_id: u64, number: u32 },
-    RecoveryProbed { source_id: String, session_id: u64, generation: u64, resolution: Resolution },
-    VersionChecked { source_id: String, session_id: u64, phone: PairedPhone, version: String },
+    LensSwitched(u32),
+    RecoveryProbed { generation: u64, resolution: Resolution },
+    VersionChecked { phone: PairedPhone, version: String },
     /// recovery moved the stream to a new route: its session there.
-    Moved { source_id: String, session_id: u64, generation: u64, route: RouteSpec, session: Arc<dyn PhoneSession> },
+    Moved { generation: u64, route: RouteSpec, session: OpenSession },
+    /// Recovery couldn't open the stream on the route it tried.
+    MoveFailed,
     /// A hand-over with the camera off opened its session on url (the slot stays empty when it couldn't).
-    HandedOver { source_id: String, session_id: u64, url: String, opened: HandoverSlot },
+    HandedOver { url: String, opened: HandoverSlot },
     /// The regular heat check's answer.
-    Heat { source_id: String, session_id: u64, state: Option<Value> },
+    Heat(Option<Value>),
     /// How fast the phone's camera goes, for frames arriving slowly (0: it doesn't say).
-    CameraRate { source_id: String, session_id: u64, arrival: f32, rates: CameraRates },
-    /// Recovery couldn't open the stream on route.
-    MoveFailed { source_id: String },
+    CameraRate { arrival: f32, rates: CameraRates },
     /// Camera off: whether the phone answered.
-    Alive { source_id: String, session_id: u64, ok: bool },
+    Alive(bool),
     /// The phone's state after turning the camera on (or None).
-    CameraCheck { source_id: String, session_id: u64, state: Option<Value> },
+    CameraCheck(Option<Value>),
+}
+
+/// Posts one run's answers to the window, from any thread.
+#[derive(Clone)]
+struct Answers {
+    post: Post,
+    source_id: String,
+    run: Run,
+}
+
+impl Answers {
+    fn send(&self, answer: Answer) {
+        (self.post)(Report { source_id: self.source_id.clone(), run: self.run, answer });
+    }
+}
+
+/// A session that was opened. Whoever drops it lets go of its connection and its forward, on a thread quitting waits for.
+pub struct OpenSession {
+    session: Arc<dyn PhoneSession>,
+    pool: Stops,
+    released: bool,
+}
+
+impl OpenSession {
+    pub fn new(session: Arc<dyn PhoneSession>, pool: &Stops) -> OpenSession {
+        OpenSession { session, pool: pool.clone(), released: false }
+    }
+
+    /// Lets go now, on this thread.
+    fn release(mut self) {
+        self.released = true;
+        self.session.release();
+    }
+}
+
+impl std::ops::Deref for OpenSession {
+    type Target = Arc<dyn PhoneSession>;
+    fn deref(&self) -> &Self::Target {
+        &self.session
+    }
+}
+
+impl Drop for OpenSession {
+    fn drop(&mut self) {
+        if !self.released {
+            let session = self.session.clone();
+            self.pool.spawn(false, move || session.release());
+        }
+    }
 }
 
 /// What a source asks of the window (sources.SourceHost), so what it decides can be tested without one.
 pub trait SourceHost {
-    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>);
+    fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, until: Until);
     fn clear_issue(&self, key: &str);
     /// Whether any stream runs.
     fn is_streaming(&self) -> bool;
-    /// Whether a start is waking a phone now.
-    fn is_waking(&self) -> bool;
-    /// A step of source's wake, for its status line.
-    fn wake_progress(&self, source: &SourceRef, msg: &str);
     /// Stop source's stream, leaving the phone alone (it's gone, or someone else's now).
     fn stop_source(&self, source: &SourceRef);
     /// Turn the shown stream's camera on or off.
@@ -111,37 +170,33 @@ fn sentence(text: &str) -> String {
     chars.next().map_or_else(String::new, |c| c.to_uppercase().collect::<String>() + chars.as_str())
 }
 
-/// PhoneSource._on_wake_progress: a step of a wake, while the start is still waiting for it.
-pub fn wake_progress(host: &dyn SourceHost, source: &SourceRef, wake_id: u64, text: &str) {
-    if source.kind.as_phone().is_some_and(|p| p.wake_id() == wake_id) && host.is_waking() {
-        host.wake_progress(source, text);
-    }
-}
-
 /// PhoneSource.on_phone_state: the camera taken by another app, the heat note, and the phone's camera on or off as this
-/// stream wants it (a restart keeps it off, and an older phone can't).
+/// stream wants it (a restart keeps it off).
 pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
     let Some(session) = source.session() else { return };
-    let key = format!("camera_taken:{}", source.id_str());
-    if truthy(state, "camera_taken") {
-        // Android gives the camera to the app on screen; the phone opens it again once that app lets go
-        host.show_issue(&key, &tr("Another app on the phone is using the camera"),
-                        &tr("The stream resumes automatically once the other app closes or releases the camera."), vec![]);
-    } else {
-        host.clear_issue(&key);
+    // The phone keeps the stream and opens the camera again by itself
+    let gone = state.get("camera_gone").and_then(Value::as_str);
+    if let (Some(_), Some(phone)) = (gone, source.kind.as_phone().filter(|_| source.recovering())) {
+        phone.answers_without_camera();
+    }
+    let before = std::mem::replace(&mut source.state.borrow_mut().camera_gone, gone.map(str::to_string));
+    // Asked every few seconds: a banner someone closed only returns with another reason
+    if before.as_deref() != gone {
+        let key = format!("camera_gone:{}", source.id_str());
+        let show = |title: String, text: String| host.show_issue(&key, &title, &text, vec![], Until::CameraConnectsOrStops(source.id_str().into()));
+        match gone {
+            None => host.clear_issue(&key),
+            // Android gives the camera to the app on screen
+            Some("other_app") => show(tr("Another app on the phone is using the camera"),
+                                      tr("The stream resumes automatically once the other app closes or releases the camera.")),
+            Some("access_off") => show(tr("Camera access is switched off on the phone"),
+                                       tr("The picture returns once Camera access is turned on in the phone's quick settings.")),
+            Some(_) => show(tr("The phone's camera stopped working"),
+                            tr("The picture returns once the camera opens again. Restart the phone if that takes long.")),
+        }
     }
     show_heat(host, source, session.id, state);
-    let toggle = truthy(state, "camera_toggle");
-    source.state.borrow_mut().camera_toggle = Some(toggle);
-    if !toggle {
-        if source.camera_off() {
-            host.set_camera_on(true);
-            host.show_issue("camera", &tr("This phone can't turn its camera off yet"),
-                            &tr("Update Telescope on the phone to stream the mic with the camera off."), vec![]);
-        }
-        return;
-    }
-    if truthy(state, "camera_off") != source.camera_off() {
+    if truthy(state.get("camera_off")) != source.camera_off() {
         session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
     }
 }
@@ -153,25 +208,16 @@ pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, session_id: u64, sta
     }
     let heat_key = format!("heat:{}", source.id_str());
     match heat_text(state) {
-        Some(text) => {
-            host.show_issue(&heat_key, &tr("The phone is very hot"), &text, vec![]);
-            if let Some(p) = source.kind.as_phone() {
-                p.note_heat(true);
-            }
-        }
-        None => {
-            if source.kind.as_phone().is_some_and(|p| p.note_heat(false)) {
-                host.clear_issue(&heat_key);
-            }
-        }
+        Some(text) => host.show_issue(&heat_key, &tr("The phone is very hot"), &text, vec![], Until::CameraStops(source.id_str().into())),
+        None => host.clear_issue(&heat_key),
     }
 }
 
 /// PhoneSource._on_recovery_probed: how a dropped stream's look for the phone went.
-pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u64, generation: u64, res: &Resolution) {
+pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, generation: u64, res: &Resolution) {
     let Some(phone) = source.kind.as_phone() else { return };
     let Some(session) = source.session() else { return };
-    if !source.recovering() || generation != phone.recovery_generation() || session.id != session_id {
+    if !source.recovering() || generation != phone.recovery_generation() {
         return;
     }
     phone.link.accept_recovery(phone.id.as_deref(), res);
@@ -191,7 +237,8 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u6
             } else {
                 sentence(&fill(&tr("{phone} is streaming to {computer}"), &[("phone", &source.kind.name()), ("computer", &res.streaming_for)]))
             };
-            host.show_issue(&stopped_key, &title, &tr("Stop the stream there or on the phone, then start again."), vec![start_action(source.id.clone())]);
+            host.show_issue(&stopped_key, &title, &tr("Stop the stream there or on the phone, then start again."), vec![start_action(source.id.clone())],
+                            Until::CameraConnects(source.id_str().into()));
             return;
         }
         PhoneStatus::Ready if !res.streaming && !res.busy => {
@@ -202,14 +249,15 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u6
             } else {
                 sentence(&fill(&tr("{phone} stopped streaming"), &[("phone", &source.kind.name())]))
             };
-            host.show_issue(&stopped_key, &title, &tr("Start again to continue streaming."), vec![start_action(source.id.clone())]);
+            host.show_issue(&stopped_key, &title, &tr("Start again to continue streaming."), vec![start_action(source.id.clone())],
+                            Until::CameraConnects(source.id_str().into()));
             return;
         }
         PhoneStatus::Ready if res.streaming => {
             let tries = session.worker.as_ref().map(|w| w.failed_tries());
             if let Some(route) = res.route.clone() {
                 if Some(&route) != phone.recovery_route().as_ref() || phone.forward_failed(tries) {
-                    phone.move_to(session_id, route);
+                    phone.move_to(session.id, route);
                 }
             }
         }
@@ -218,18 +266,19 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, session_id: u6
     phone.retry_recovery();
 }
 
-pub fn version_checked(source: &SourceRef, session_id: u64, phone: &PairedPhone, version: &str) {
+pub fn version_checked(source: &SourceRef, phone: &PairedPhone, version: &str) {
     let Some(kind) = source.kind.as_phone() else { return };
-    if source.session().is_some_and(|s| s.id == session_id) && kind.phone().is_some_and(|p| p.id == phone.id) {
+    if kind.phone().is_some_and(|p| p.id == phone.id) {
         kind.link.accept_phone_version(phone, version);
     }
 }
 
 /// PhoneSource._on_alive: camera off, whether the phone answered.
-pub fn on_alive(host: &dyn SourceHost, source: &SourceRef, session_id: u64, ok: bool) {
+pub fn on_alive(host: &dyn SourceHost, source: &SourceRef, ok: bool) {
     let Some(phone) = source.kind.as_phone() else { return };
-    let Some(session) = source.session().filter(|s| s.id == session_id && s.worker.is_none()) else { return };
-    drop(session);
+    if source.session().is_none_or(|s| s.worker.is_some()) {
+        return; // the camera came back on, and its video tells now
+    }
     if ok {
         phone.inner.borrow_mut().alive_misses = 0;
         if source.recovering() {
@@ -249,21 +298,22 @@ pub fn on_alive(host: &dyn SourceHost, source: &SourceRef, session_id: u64, ok: 
 
 /// PhoneSource._on_camera_check: the phone says whether the camera came back on; one that couldn't (in use elsewhere) stays
 /// off.
-pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, session_id: u64, state: Option<&Value>) {
+pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<&Value>) {
     let Some(state) = state.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
-    if source.session().is_none_or(|s| s.id != session_id) || source.camera_off() {
+    if source.camera_off() {
         return;
     }
-    if truthy(state, "camera_off") && truthy(state, "camera_error") {
+    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
         source.state.borrow_mut().camera_off = true;
+        let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
             if let Some(id) = phone.id.as_deref() {
-                phone.link.camera_failed(id, &camera_error_text(state));
+                phone.link.camera_failed(id, &why);
             }
         }
         host.camera_stayed_off(source);
-        host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
-                        vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }]);
+        host.show_issue("camera", &tr("The camera didn't turn back on"), &why,
+                        vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }], Until::CameraConnectsOrStops(source.id_str().into()));
     }
 }
 
@@ -282,17 +332,6 @@ pub struct StreamPlan {
     /// None without a Stream output plugin.
     pub params: Option<(Option<u32>, Option<u32>, u32)>,
     pub opening: Option<StreamRequest>,
-}
-
-pub(crate) fn truthy(state: &Value, key: &str) -> bool {
-    state.get(key).is_some_and(|v| match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    })
 }
 
 /// A positive whole number the phone sent (a bool isn't one).
@@ -324,7 +363,36 @@ pub(crate) fn fetch_state(controls: &dyn PhoneControl, pause: impl Fn(Duration),
     }
 }
 
-/// 0: a phone too old to say, or no answer: the link, as before.
+/// Whether a stream's first picture came, for a thread that waits for it.
+#[derive(Default)]
+pub struct FirstPicture(Mutex<bool>, std::sync::Condvar);
+
+impl FirstPicture {
+    fn came(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        self.1.notify_all();
+    }
+
+    /// Whether it came within `time`.
+    fn wait(&self, time: Duration) -> bool {
+        let came = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        *self.1.wait_timeout_while(came, time, |came| !*came).unwrap_or_else(|e| e.into_inner()).0
+    }
+}
+
+/// The state of a stream that just began: as soon as its first picture came, and again at the usual moment, when the phone has taken in the
+/// settings and knows about a codec that failed. An early answer that names no camera in use counts as none.
+fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
+    let began = Instant::now();
+    let early = picture.wait(STATE_WAIT) && !controls.closed();
+    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
+    let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
+    // Long enough after an early answer for one that was too early to be put right
+    let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
+    fetch_state(controls, |time| pause(if time == STATE_WAIT { again } else { time }), !told, report);
+}
+
+/// 0 (not known yet, or no answer) blames the link.
 pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
 }
@@ -332,6 +400,7 @@ pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
 /// How long after a stream began its state is asked for, and how long between tries when the phone isn't ready.
 const STATE_WAIT: Duration = Duration::from_millis(1500);
 const STATE_RETRY: Duration = Duration::from_secs(2);
+const STATE_AGAIN: Duration = Duration::from_millis(500);
 
 /// Hands a report to the window's thread.
 pub type Post = Arc<dyn Fn(Report) + Send + Sync>;
@@ -341,17 +410,9 @@ pub fn video_path(url: &str) -> &str {
     url.find("/v1/").map_or("/v1/video.h264", |i| &url[i..])
 }
 
-/// Why the phone's camera didn't turn back on, in the current language.
-pub fn camera_error_text(state: &Value) -> String {
-    if state.get("camera_error_code").and_then(Value::as_str) == Some("camera_in_use") {
-        return tr("The camera didn't turn back on. Another app may be using it.");
-    }
-    state.get("camera_error").map(|e| e.as_str().map_or_else(|| e.to_string(), String::from)).unwrap_or_default()
-}
-
 /// The heat banner's text while the phone has paused its camera, or streams smaller than asked, because it's critically hot, or None.
 pub fn heat_text(state: &Value) -> Option<String> {
-    if truthy(state, "heat_paused") {
+    if truthy(state.get("heat_paused")) {
         return Some(tr("The camera is paused and the picture is frozen until the phone cools down."));
     }
     let int = |k: &str| state.get(k).filter(|v| !v.is_boolean()).and_then(Value::as_i64).filter(|n| *n > 0);
@@ -415,7 +476,7 @@ impl Client for PluginClient {
 struct PhoneInner {
     wake_id: u64,
     /// The session the latest wake opened, while it streams.
-    session: Option<Arc<dyn PhoneSession>>,
+    session: Option<OpenSession>,
     route: Option<RouteSpec>,
     url: String,
     recovery_gen: u64,
@@ -431,15 +492,16 @@ struct PhoneInner {
     /// A wake that lands after a stop has to be stopped too, unless the stop left the phone streaming on purpose.
     stop_late_wake: bool,
     unreachable_shown: bool,
-    heat_shown: bool,
     handover: Option<Handover>,
     /// What the phone said about its rates, while it holds, and whether it's being asked.
     rates: Option<CameraRates>,
     rate_check_busy: bool,
+    /// Who waits for this stream's first picture, until it came.
+    first_picture: Option<Arc<FirstPicture>>,
 }
 
 /// Where a hand-over keeps the session it opened, until the stream takes it or it goes.
-pub type HandoverSlot = Arc<Mutex<Option<Arc<dyn PhoneSession>>>>;
+pub type HandoverSlot = Arc<Mutex<Option<OpenSession>>>;
 
 /// A hand-over under way: the session it's for, the route and URL it tries, and the session it opened there.
 struct Handover {
@@ -447,6 +509,17 @@ struct Handover {
     route: RouteSpec,
     url: String,
     opened: HandoverSlot,
+    /// Set under the slot's lock once it's called off, so a route still being opened isn't kept.
+    off: Arc<AtomicBool>,
+}
+
+impl Handover {
+    /// Calls it off and lets go of the session it opened. One still opening lets go of itself.
+    fn call_off(&self) {
+        let mut slot = self.opened.lock().unwrap();
+        self.off.store(true, Ordering::SeqCst);
+        drop(slot.take());
+    }
 }
 
 /// The window's hooks the timers call, with what fired and the source id.
@@ -459,7 +532,7 @@ pub type SharedSource = Arc<Mutex<Arc<dyn StreamSource>>>;
 /// Stops on their way to a phone, and when the last one got there. A wake waits for them, and so does quitting: whoever
 /// waits only looks, so the next one still sees a stop that outlasted its wait.
 #[derive(Clone, Default)]
-struct Stops {
+pub struct Stops {
     running: Arc<Mutex<Vec<Arc<AtomicBool>>>>,
     finished: Arc<Mutex<Option<Instant>>>,
 }
@@ -519,7 +592,7 @@ pub struct PhoneKind {
     inner: RefCell<PhoneInner>,
     /// Stops still on their way to the phone; a wake waits for them so it doesn't join the stream they end.
     stopping: Stops,
-    /// Wakes still under way, which quitting waits for.
+    /// Wakes still under way and sessions being let go, which only quitting waits for.
     wakes: Stops,
     /// Set at quit: a wake that gets through after that stops the phone itself, since nothing reads its report any more.
     quitting: Arc<AtomicBool>,
@@ -562,7 +635,18 @@ impl PhoneKind {
     }
 
     pub fn session(&self) -> Option<Arc<dyn PhoneSession>> {
-        self.inner.borrow().session.clone()
+        self.inner.borrow().session.as_deref().cloned()
+    }
+
+    fn answers(&self, run: Run) -> Answers {
+        Answers { post: self.post.clone(), source_id: self.sid(), run }
+    }
+
+    /// The stream shows a picture: whoever waited for its first one goes on.
+    pub fn picture_came(&self) {
+        if let Some(waiting) = self.inner.borrow_mut().first_picture.take() {
+            waiting.came();
+        }
     }
 
     pub fn wake_id(&self) -> u64 {
@@ -570,7 +654,7 @@ impl PhoneKind {
     }
 
     /// A wake came back: the session it opened is the stream's now.
-    pub fn woke(&self, session: Arc<dyn PhoneSession>) {
+    pub fn woke(&self, session: OpenSession) {
         let mut inner = self.inner.borrow_mut();
         inner.url = session.video_url();
         inner.route = Some(session.route());
@@ -579,9 +663,8 @@ impl PhoneKind {
 
     /// A wake that finished after a stop: the phone may have started anyway, so it's told to stop, unless that stop meant
     /// it to keep going.
-    pub fn stop_late(&self, session: Arc<dyn PhoneSession>) {
+    pub fn stop_late(&self, session: OpenSession) {
         if !self.inner.borrow().stop_late_wake {
-            std::thread::spawn(move || session.release());
             return;
         }
         let (link, phone, route) = (self.link.clone(), self.phone(), session.route());
@@ -609,27 +692,32 @@ impl PhoneKind {
     pub fn begin_hand_over(&self, session_id: u64, route: RouteSpec, url: String, camera_off: bool) -> Option<Opener> {
         let phone = self.phone()?;
         let controls = self.session().and_then(|s| s.controls());
-        let opened: HandoverSlot = Arc::default();
-        self.inner.borrow_mut().handover = Some(Handover { session_id, route: route.clone(), url: url.clone(), opened: opened.clone() });
-        let link = self.link.clone();
+        let (opened, off): (HandoverSlot, Arc<AtomicBool>) = Default::default();
+        self.inner.borrow_mut().handover = Some(Handover { session_id, route: route.clone(), url: url.clone(), opened: opened.clone(), off: off.clone() });
+        let (link, pool) = (self.link.clone(), self.wakes.clone());
         let held = opened.clone();
         let open = move || -> Result<Arc<dyn PhoneSession>, String> {
-            let mut slot = opened.lock().unwrap();
-            if let Some(s) = slot.as_ref() {
-                return Ok(s.clone());
+            if let Some(s) = opened.lock().unwrap().as_ref() {
+                return Ok(Arc::clone(s));
             }
+            // Opening waits for adb and the phone, and the window's thread takes the lock on a stop
             let session: Arc<dyn PhoneSession> = link.open_route(&phone, &route, video_path(&url), controls.clone())?.into();
-            *slot = Some(session.clone());
+            let kept = OpenSession::new(session.clone(), &pool);
+            let mut slot = opened.lock().unwrap();
+            if off.load(Ordering::SeqCst) {
+                return Err("called off".into()); // `kept` goes, and the route with it
+            }
+            *slot = Some(kept);
             Ok(session)
         };
         if camera_off {
-            let (post, sid, slot) = (self.post.clone(), self.sid(), held.clone());
+            let (answers, slot) = (self.answers(Run::Stream(session_id)), held.clone());
             let url = self.inner.borrow().handover.as_ref().map(|h| h.url.clone()).unwrap_or_default();
             std::thread::spawn(move || {
                 if let Err(e) = open() {
                     log::info!("Moving the stream failed: {e}");
                 }
-                post(Report::HandedOver { source_id: sid, session_id, url, opened: slot });
+                answers.send(Answer::HandedOver { url, opened: slot });
             });
             return None;
         }
@@ -637,9 +725,7 @@ impl PhoneKind {
             let session = open()?;
             // Stopped while the route opened: the stop took the hand-over before there was a session to release, so it goes here
             if stop.stopped() {
-                if let Some(session) = held.lock().unwrap().take() {
-                    std::thread::spawn(move || session.release());
-                }
+                drop(held.lock().unwrap().take());
                 return Err("stopped".into());
             }
             session.open_video_stoppable(stop).map(|o| Opened::of_session(&*session, o))
@@ -665,10 +751,9 @@ impl PhoneKind {
         let mut inner = self.inner.borrow_mut();
         inner.route = Some(pending.route);
         inner.url = session.video_url();
-        if let Some(old) = inner.session.replace(session.clone()) {
-            std::thread::spawn(move || old.release());
-        }
-        Some(session)
+        let moved = Arc::clone(&session);
+        inner.session = Some(session);
+        Some(moved)
     }
 
     /// The hand-over to url didn't happen (failed: the route didn't keep frames coming, so it sits out a while).
@@ -683,18 +768,13 @@ impl PhoneKind {
         self.inner.borrow().handover.is_some()
     }
 
-    /// A camera-off hand-over for session_id came back with what it opened, while current is the stream's session: true
-    /// when the stream moves over now (moved_over follows). One that isn't the hand-over under way (stopped or called off
-    /// meanwhile, maybe with a newer one to the same route begun since) only lets go of what it opened.
-    pub fn handed_over(&self, current: Option<u64>, session_id: u64, url: &str, opened: &HandoverSlot) -> bool {
-        let ours = self.inner.borrow().handover.as_ref().is_some_and(|h| Arc::ptr_eq(&h.opened, opened));
-        if !ours {
-            if let Some(s) = opened.lock().unwrap().take() {
-                std::thread::spawn(move || s.release());
-            }
+    /// A camera-off hand-over came back with what it opened: true when the stream moves over now (moved_over follows). One
+    /// that was called off meanwhile, maybe with a newer one to the same route begun since, changes nothing.
+    pub fn handed_over(&self, url: &str, opened: &HandoverSlot) -> bool {
+        if !self.inner.borrow().handover.as_ref().is_some_and(|h| Arc::ptr_eq(&h.opened, opened)) {
             return false;
         }
-        if current == Some(session_id) && opened.lock().unwrap().is_some() {
+        if opened.lock().unwrap().is_some() {
             return true;
         }
         self.hand_over_failed(url, true);
@@ -708,16 +788,14 @@ impl PhoneKind {
     }
 
     fn drop_hand_over(&self, pending: Handover, failed: bool) {
-        if let Some(session) = pending.opened.lock().unwrap().take() {
-            std::thread::spawn(move || session.release());
-        }
+        pending.call_off();
         if let Some(id) = &self.id {
             self.link.drop_route(id, failed);
         }
     }
 
     /// Recovery moved the stream to session's route.
-    pub fn moved(&self, route: RouteSpec, session: Arc<dyn PhoneSession>, failed_tries: u32) {
+    pub fn moved(&self, route: RouteSpec, session: OpenSession, failed_tries: u32) {
         if let Some(controls) = session.controls() {
             controls.retarget(&session.stream_base()); // the old route is gone, so they follow straight away
         }
@@ -728,9 +806,7 @@ impl PhoneKind {
         inner.alive_misses = 0;
         inner.route = Some(route);
         inner.url = session.video_url();
-        if let Some(old) = inner.session.replace(session) {
-            std::thread::spawn(move || old.release());
-        }
+        inner.session = Some(session);
     }
 
     pub fn recovery_generation(&self) -> u64 {
@@ -748,7 +824,7 @@ impl PhoneKind {
 
     /// A move that landed after its recovery ended: the stream stays on the route it's on, which goes back to being the one
     /// the link holds for it (the move took that over before it opened anything).
-    pub fn move_too_late(&self, session: Arc<dyn PhoneSession>) {
+    pub fn move_too_late(&self, session: OpenSession) {
         self.move_failed();
         let (link, id, route) = (self.link.clone(), self.id.clone(), self.inner.borrow().route.clone());
         std::thread::spawn(move || {
@@ -772,10 +848,10 @@ impl PhoneKind {
         if self.state_poll_busy.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (post, sid, busy) = (self.post.clone(), self.sid(), self.state_poll_busy.clone());
+        let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error") || truthy(s, "camera_taken")) {
-                post(Report::State { source_id: sid, session_id, state });
+            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
+                answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
         });
@@ -786,10 +862,10 @@ impl PhoneKind {
     /// after the stream stops, so that's asked every round.
     pub fn probe(&self, session_id: u64) {
         self.poll_codec_state(session_id);
-        let (link, post, id, sid, generation) = (self.link.clone(), self.post.clone(), self.id.clone(), self.sid(), self.recovery_generation());
+        let (link, answers, id, generation) = (self.link.clone(), self.answers(Run::Stream(session_id)), self.id.clone(), self.recovery_generation());
         std::thread::spawn(move || {
             let resolution = link.recovery_check(id.as_deref());
-            post(Report::RecoveryProbed { source_id: sid, session_id, generation, resolution });
+            answers.send(Answer::RecoveryProbed { generation, resolution });
         });
     }
 
@@ -800,13 +876,25 @@ impl PhoneKind {
             RouteSpec::Usb { .. } => RoutePreference::Usb,
             RouteSpec::Network { .. } => RoutePreference::Wifi,
         };
-        let (link, post, sid) = (self.link.clone(), self.post.clone(), self.sid());
+        let (link, answers) = (self.link.clone(), self.answers(Run::Stream(session_id)));
         std::thread::spawn(move || {
             let res = link.check(&phone, preference);
             if res.status == PhoneStatus::Ready && !res.phone_version.is_empty() {
-                post(Report::VersionChecked { source_id: sid, session_id, phone, version: res.phone_version });
+                answers.send(Answer::VersionChecked { phone, version: res.phone_version });
             }
         });
+    }
+
+    /// The phone can be reached and only its camera is gone: the clock for "Can't reach" starts over.
+    fn answers_without_camera(&self) {
+        self.gone_timer.restart();
+        self.clear_unreachable();
+    }
+
+    fn clear_unreachable(&self) {
+        if self.note_unreachable(false) {
+            (self.on_timer)("clear_unreachable", &self.sid());
+        }
     }
 
     pub fn retry_recovery(&self) {
@@ -826,15 +914,16 @@ impl PhoneKind {
             return;
         }
         let controls = self.session().and_then(|s| s.controls());
-        let (link, post, id, sid, generation) = (self.link.clone(), self.post.clone(), self.id.clone(), self.sid(), self.recovery_generation());
+        let (link, answers, id, generation) = (self.link.clone(), self.answers(Run::Stream(session_id)), self.id.clone(), self.recovery_generation());
+        let pool = self.wakes.clone();
         std::thread::spawn(move || {
             let opened = link.adopt_route(id.as_deref(), &route).ok_or_else(|| "no route".to_string())
                 .and_then(|url| link.open_route(&phone, &route, video_path(&url), controls));
             match opened {
-                Ok(session) => post(Report::Moved { source_id: sid, session_id, generation, route, session: session.into() }),
+                Ok(session) => answers.send(Answer::Moved { generation, route, session: OpenSession::new(session.into(), &pool) }),
                 Err(e) => {
                     log::info!("Moving the stream to {route:?} failed: {e}");
-                    post(Report::MoveFailed { source_id: sid });
+                    answers.send(Answer::MoveFailed);
                 }
             }
         });
@@ -848,10 +937,10 @@ impl PhoneKind {
     /// Asks the phone for its state on a thread, for the plugin that polls it: the answer goes to that plugin alone.
     pub fn ask_state(&self, session_id: u64) {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
-        let (post, sid) = (self.post.clone(), self.sid());
+        let answers = self.answers(Run::Stream(session_id));
         std::thread::spawn(move || {
             if let Some(state) = controls.get_state() {
-                post(Report::Polled { source_id: sid, session_id, state });
+                answers.send(Answer::Polled(state));
             }
         });
     }
@@ -862,11 +951,11 @@ impl PhoneKind {
         if self.heat_check_busy.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (post, sid, busy) = (self.post.clone(), self.sid(), self.heat_check_busy.clone());
+        let (answers, busy) = (self.answers(Run::Stream(session_id)), self.heat_check_busy.clone());
         std::thread::spawn(move || {
             let state = controls.get_state();
             busy.store(false, Ordering::SeqCst);
-            post(Report::Heat { source_id: sid, session_id, state });
+            answers.send(Answer::Heat(state));
         });
     }
 
@@ -876,11 +965,11 @@ impl PhoneKind {
         if self.alive_busy.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (post, sid, busy) = (self.post.clone(), self.sid(), self.alive_busy.clone());
+        let (answers, busy) = (self.answers(Run::Stream(session_id)), self.alive_busy.clone());
         std::thread::spawn(move || {
             let ok = controls.get_state().is_some();
             busy.store(false, Ordering::SeqCst);
-            post(Report::Alive { source_id: sid, session_id, ok });
+            answers.send(Answer::Alive(ok));
         });
     }
 
@@ -888,10 +977,9 @@ impl PhoneKind {
     pub fn check_camera_on(&self, session_id: u64) {
         let asked = self.inner.borrow().camera_on_session == session_id;
         let Some(controls) = self.session().and_then(|s| s.controls()).filter(|_| asked) else { return };
-        let (post, sid) = (self.post.clone(), self.sid());
+        let answers = self.answers(Run::Stream(session_id));
         std::thread::spawn(move || {
-            let state = controls.get_state();
-            post(Report::CameraCheck { source_id: sid, session_id, state });
+            answers.send(Answer::CameraCheck(controls.get_state()));
         });
     }
 
@@ -907,14 +995,14 @@ impl PhoneKind {
             return;
         }
         let controls = self.session().and_then(|s| s.controls());
-        let (post, sid) = (self.post.clone(), self.sid());
+        let answers = self.answers(Run::Stream(session_id));
         std::thread::spawn(move || {
             let state = controls.and_then(|c| c.get_state());
-            post(Report::CameraRate { source_id: sid, session_id, arrival, rates: camera_rates(state.as_ref()) });
+            answers.send(Answer::CameraRate { arrival, rates: camera_rates(state.as_ref()) });
         });
     }
 
-    /// The phone's answer holds for a while; None: it was for a stream that's gone.
+    /// The phone's answer holds for a while; None: its stream isn't the shown one any more.
     pub fn rates_came(&self, rates: Option<CameraRates>) {
         let mut inner = self.inner.borrow_mut();
         inner.rate_check_busy = false;
@@ -934,11 +1022,6 @@ impl PhoneKind {
         self.inner.borrow().rates.unwrap_or_default()
     }
 
-    /// Says so while the phone streams a smaller picture than asked because it's critically hot; true if it shows.
-    pub fn note_heat(&self, shown: bool) -> bool {
-        std::mem::replace(&mut self.inner.borrow_mut().heat_shown, shown)
-    }
-
 }
 
 impl SourceKind for PhoneKind {
@@ -949,6 +1032,9 @@ impl SourceKind for PhoneKind {
         // Only a stream that came over the network is lost with it; one on a cable has nothing to do with the computer's network
         if matches!(self.inner.borrow().route, Some(RouteSpec::Network { .. })) && !self.link.network_up() {
             return tr("This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
+        }
+        if matches!(&self.inner.borrow().route, Some(RouteSpec::Usb { serial }) if self.link.cable_keeps_dropping(serial)) {
+            return tr("The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
         }
         tr("Open Telescope on it.")
     }
@@ -981,7 +1067,8 @@ impl SourceKind for PhoneKind {
         let format = plan.format;
         let mut opening = plan.opening.unwrap_or(self.request);
         opening.camera_off = source.camera_off();
-        let (link, post, id, sid, stopping) = (self.link.clone(), self.post.clone(), self.id.clone(), self.sid(), self.stopping.clone());
+        let (link, answers, id, stopping) = (self.link.clone(), self.answers(Run::Wake(wake_id)), self.id.clone(), self.stopping.clone());
+        let pool = self.wakes.clone();
         let (quitting, phone) = (self.quitting.clone(), self.phone());
         let label = crate::session::stream_label(source);
         self.wakes.spawn(false, move || {
@@ -990,9 +1077,7 @@ impl SourceKind for PhoneKind {
             if quitting.load(Ordering::SeqCst) {
                 return;
             }
-            let progress_post = post.clone();
-            let progress_sid = sid.clone();
-            let progress = move |text: &str| progress_post(Report::WakeProgress { source_id: progress_sid.clone(), wake_id, text: text.into() });
+            let progress = |text: &str| answers.send(Answer::WakeProgress(text.into()));
             let result = (|| {
                 let target = link.start_route(id.as_deref(), format).map_err(|e| {
                     log::info!("{label}: No route to start on: {e}");
@@ -1001,7 +1086,7 @@ impl SourceKind for PhoneKind {
                 let path = video_path(&target.video_url);
                 // So the phone opens its camera once, with the codec this route reads
                 let opening = StreamRequest { h264: path != "/v1/video", ..opening };
-                let session: Arc<dyn PhoneSession> = link.open_route(&target.phone, &target.route, path, None).map_err(Some)?.into();
+                let session = OpenSession::new(link.open_route(&target.phone, &target.route, path, None).map_err(Some)?.into(), &pool);
                 if let Err(e) = link.ensure_streaming(&target.phone, &target.route, Some(opening), after_stop, &progress) {
                     session.release();
                     return Err(Some(e));
@@ -1009,12 +1094,13 @@ impl SourceKind for PhoneKind {
                 Ok(session)
             })();
             // Quit came while the phone was starting: nothing will read the report, so the phone is stopped here
-            if let (true, Ok(session), Some(phone)) = (quitting.load(Ordering::SeqCst), &result, &phone) {
-                link.stop_streaming(phone, &session.route());
-                session.release();
-                return;
+            match (result, &phone) {
+                (Ok(session), Some(phone)) if quitting.load(Ordering::SeqCst) => {
+                    link.stop_streaming(phone, &session.route());
+                    session.release();
+                }
+                (result, _) => answers.send(Answer::WakeDone(result)),
             }
-            post(Report::WakeDone { source_id: sid, wake_id, result });
         });
     }
 
@@ -1028,25 +1114,26 @@ impl SourceKind for PhoneKind {
 
     fn started(&self, _source: &Source, session_id: u64) {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
-        let (post, sid) = (self.post.clone(), self.sid());
+        let answers = self.answers(Run::Stream(session_id));
         let watched = controls.clone();
+        let picture = Arc::new(FirstPicture::default());
+        self.inner.borrow_mut().first_picture = Some(picture.clone());
+        let first = answers.clone();
         let _ = std::thread::Builder::new().name("state-fetch".into()).spawn(move || {
-            fetch_state(&*controls, std::thread::sleep, true, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
+            fetch_first_state(&*controls, &picture, std::thread::sleep, |state| first.send(Answer::State(state)));
         });
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         self.heat_timer.start(slint::TimerMode::Repeated, HEAT_CHECK, move || cb("heat", &sid));
         // Route handovers retain the session id, so a report can keep the id of the run that started the watcher.
-        let (post, sid) = (self.post.clone(), self.sid());
         watched.watch_changes(Box::new(move |state| {
-            let source_id = sid.clone();
             if let Some(refusal) = state.get(telescope_core::control_groups::REFUSED) {
                 if let (Some(action), Some(error)) = (refusal["action"].as_str(), refusal["error"].as_str()) {
-                    post(Report::ControlRefused { source_id, session_id, action: action.into(), error: error.into() });
+                    answers.send(Answer::ControlRefused { action: action.into(), error: error.into() });
                 }
             } else if let Some(number) = state.get(telescope_core::control_groups::SWITCHED).and_then(Value::as_u64) {
-                post(Report::LensSwitched { source_id, session_id, number: number as u32 });
+                answers.send(Answer::LensSwitched(number as u32));
             } else {
-                post(Report::Polled { source_id, session_id, state });
+                answers.send(Answer::Polled(state));
             }
         }));
     }
@@ -1058,9 +1145,9 @@ impl SourceKind for PhoneKind {
     fn refresh_state(&self, _source: &Source, session_id: u64) {
         // After the panels' settings went out, so it holds them rather than the ones the stream started with
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
-        let (post, sid) = (self.post.clone(), self.sid());
+        let answers = self.answers(Run::Stream(session_id));
         let _ = std::thread::Builder::new().name("state-refresh".into()).spawn(move || {
-            fetch_state(&*controls, std::thread::sleep, false, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
+            fetch_state(&*controls, std::thread::sleep, false, |state| answers.send(Answer::State(state)));
         });
     }
 
@@ -1074,13 +1161,14 @@ impl SourceKind for PhoneKind {
             inner.wake_id += 1;
             inner.rates = None;
             inner.moving = false;
+            inner.rate_check_busy = false; // an answer still on its way is dropped, and the next stream asks its own
             if !remote_stop {
                 inner.stop_late_wake = false; // the phone is meant to keep going, so a wake landing late isn't stopped either
             }
             (inner.session.take(), inner.handover.take())
         };
-        if let Some(session) = handover.and_then(|h| h.opened.lock().unwrap().take()) {
-            std::thread::spawn(move || session.release()); // a stopped worker says nothing more about it
+        if let Some(handover) = handover {
+            handover.call_off(); // a stopped worker says nothing more about it
         }
         let target = self.link.session_target(self.id.as_deref())
             .or_else(|| Some((self.phone()?, session.as_ref()?.route())));
@@ -1126,17 +1214,9 @@ impl SourceKind for PhoneKind {
             inner.recovery_gen += 1;
             inner.recovery_rounds = 0;
         }
-        if self.note_unreachable(false) {
-            (self.on_timer)("clear_unreachable", &self.sid());
-        }
-        (self.on_timer)("clear_camera_taken", &self.sid());
-    }
-
-    fn forget_stream_status(&self, source: &Source) {
-        source.state.borrow_mut().forget_stream_status();
-        if self.note_heat(false) {
-            (self.on_timer)("clear_heat", &self.sid()); // a stopped stream isn't running small any more
-        }
+        source.state.borrow_mut().camera_gone = None;
+        self.clear_unreachable();
+        (self.on_timer)("clear_camera_gone", &self.sid());
     }
 
     fn opener(&self) -> Option<Opener> {
@@ -1185,6 +1265,8 @@ pub struct PluginKind {
     pub on_timer: Option<TimerHook>,
     /// Where the states of a source with camera controls go.
     pub post: Option<Post>,
+    /// Knows the name it was given in the Sources tab.
+    pub link: Option<Arc<dyn telescope_core::link::Link>>,
     pub park_timer: slint::Timer,
     pub gone_timer: slint::Timer,
     pub unreachable_shown: Cell<bool>,
@@ -1192,11 +1274,15 @@ pub struct PluginKind {
 
 impl PluginKind {
     pub fn new(source: SharedSource, on_timer: Option<TimerHook>) -> PluginKind {
-        PluginKind { source, on_timer, post: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+        PluginKind { source, on_timer, post: None, link: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
     }
 
     pub fn reporting(self, post: Post) -> PluginKind {
         PluginKind { post: Some(post), ..self }
+    }
+
+    pub fn named_by(self, link: Option<Arc<dyn telescope_core::link::Link>>) -> PluginKind {
+        PluginKind { link, ..self }
     }
 
     fn source(&self) -> Arc<dyn StreamSource> {
@@ -1204,17 +1290,18 @@ impl PluginKind {
     }
 
     /// The state as it is now, from a source that has one.
-    fn tell_state(&self, source: &Source, report: impl FnOnce(String, Value) -> Report) {
+    fn tell_state(&self, source: &Source, session_id: u64, answer: fn(Value) -> Answer) {
         let Some(client) = self.source().control_client().filter(|c| c.queues()) else { return };
         if let (Some(post), Ok(state)) = (&self.post, client.state()) {
-            post(report(source.id_str().into(), state));
+            post(Report { source_id: source.id_str().into(), run: Run::Stream(session_id), answer: answer(state) });
         }
     }
 }
 
 impl SourceKind for PluginKind {
     fn name(&self) -> String {
-        self.source().name()
+        let source = self.source();
+        self.link.as_ref().and_then(|link| link.source_name(&source.id())).unwrap_or_else(|| source.name())
     }
     fn url(&self) -> String {
         self.source().url()
@@ -1280,17 +1367,14 @@ impl SourceKind for PluginKind {
     }
     fn started(&self, source: &Source, session_id: u64) {
         let (Some(client), Some(post)) = (self.source().control_client(), self.post.clone()) else { return };
-        let source_id = source.id_str().to_string();
-        client.watch(Box::new(move |state, whole| {
-            let source_id = source_id.clone();
-            post(if whole { Report::State { source_id, session_id, state } } else { Report::Polled { source_id, session_id, state } });
-        }));
+        let answers = Answers { post, source_id: source.id_str().to_string(), run: Run::Stream(session_id) };
+        client.watch(Box::new(move |state, whole| answers.send(if whole { Answer::State(state) } else { Answer::Polled(state) })));
     }
     fn refresh_state(&self, source: &Source, session_id: u64) {
-        self.tell_state(source, |source_id, state| Report::State { source_id, session_id, state });
+        self.tell_state(source, session_id, Answer::State);
     }
     fn fetch_state(&self, source: &Source, session_id: u64) {
-        self.tell_state(source, |source_id, state| Report::Polled { source_id, session_id, state });
+        self.tell_state(source, session_id, Answer::Polled);
     }
     fn opener(&self) -> Option<Opener> {
         // The source as it is at each open: one offered again under the same id takes over a stream that reconnects
@@ -1400,10 +1484,11 @@ mod tests {
         let got = Arc::new(Mutex::new(Vec::new()));
         let seen = got.clone();
         let kind = PluginKind::new(Arc::new(Mutex::new(shared)), None).reporting(Arc::new(move |report| {
-            seen.lock().unwrap().push(match report {
-                Report::State { source_id, session_id, state } => (true, source_id, session_id, state),
-                Report::Polled { source_id, session_id, state } => (false, source_id, session_id, state),
-                _ => panic!("another report"),
+            let Run::Stream(session_id) = report.run else { panic!("another run") };
+            seen.lock().unwrap().push(match report.answer {
+                Answer::State(state) => (true, report.source_id, session_id, state),
+                Answer::Polled(state) => (false, report.source_id, session_id, state),
+                _ => panic!("another answer"),
             });
         }));
         let source = Source::new(Some("asked:1".into()), Box::new(kind));
@@ -1437,6 +1522,28 @@ mod tests {
         assert_eq!(*got.lock().unwrap(), [json!({"auto": true})]);
         assert_eq!(controls.asked.load(Ordering::SeqCst), 2);
         assert_eq!(*paused.lock().unwrap(), [Duration::from_millis(1500), Duration::from_secs(2)]);
+    }
+
+    #[test]
+    fn a_first_picture_asks_for_the_state_at_once_and_again_at_the_usual_moment() {
+        let first_state = |answers: Vec<Option<Value>>| {
+            let controls = Answers { left: Mutex::new(answers), ..Default::default() };
+            let (got, paused, picture) = (Mutex::new(Vec::new()), Mutex::new(Vec::new()), FirstPicture::default());
+            picture.came();
+            fetch_first_state(&controls, &picture, |wait| paused.lock().unwrap().push(wait), |state| got.lock().unwrap().push(state));
+            (got.into_inner().unwrap(), paused.into_inner().unwrap())
+        };
+        let ready = |n: u32| json!({"n": n, "cameras": [{"id": "0", "current": true}]});
+        // Answers go from the last one to the first
+        let (got, paused) = first_state(vec![Some(ready(2)), Some(ready(1))]);
+        assert_eq!(got, [ready(1), ready(2)]);
+        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= STATE_WAIT, "the usual moment stays where it was: {paused:?}");
+        // A phone that has no answer that early, or no camera in use yet, is asked like before, and one that never answers still gives the empty state
+        let early = json!({"cameras": [{"id": "0", "current": false}]});
+        for answer in [None, Some(json!({})), Some(early)] {
+            assert_eq!(first_state(vec![Some(ready(1)), answer]).0, [ready(1)]);
+        }
+        assert_eq!(first_state(Vec::new()).0, [json!({})]);
     }
 
     #[test]
@@ -1474,13 +1581,6 @@ mod tests {
         assert_eq!(heat_text(&json!({"heat_width": 1280, "heat_height": 720, "heat_fps": true})).unwrap(),
                    "Streaming at 1280 × 720 until the phone cools down.");
         assert!(heat_text(&json!({"heat_width": 0, "heat_height": 720})).is_none());
-    }
-
-    #[test]
-    fn a_camera_in_use_is_said_in_the_current_language() {
-        assert_eq!(camera_error_text(&json!({"camera_error_code": "camera_in_use", "camera_error": "busy"})),
-                   "The camera didn't turn back on. Another app may be using it.");
-        assert_eq!(camera_error_text(&json!({"camera_error": "Camera 2 failed"})), "Camera 2 failed");
     }
 
     struct Offered(&'static str);
@@ -1590,6 +1690,7 @@ mod tests {
         controls: Arc<FakeControl>,
         /// This computer has no network.
         offline: AtomicBool,
+        dropping: AtomicBool,
         released: Mutex<Vec<String>>,
         problems: Mutex<Vec<PhoneStatus>>,
         /// Stops and wakes as they reach the phone, in order.
@@ -1598,6 +1699,8 @@ mod tests {
         stop_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
         /// A wake waits until this is true.
         wake_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
+        /// Opening a route waits until this is true.
+        route_gate: Option<Arc<(Mutex<bool>, std::sync::Condvar)>>,
         adopted: Mutex<Vec<RouteSpec>>,
         accepted_recovery: Mutex<Vec<(Option<String>, Resolution)>>,
         version_checks: Mutex<Vec<(String, RoutePreference)>>,
@@ -1652,6 +1755,9 @@ mod tests {
         fn network_up(&self) -> bool {
             !self.offline.load(Ordering::SeqCst)
         }
+        fn cable_keeps_dropping(&self, _serial: &str) -> bool {
+            self.dropping.load(Ordering::SeqCst)
+        }
         fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
             self.version_checks.lock().unwrap().push((phone.id.clone(), preference));
             Resolution { phone_version: "5.1.4".into(), ..ready(wifi()) }
@@ -1670,6 +1776,11 @@ mod tests {
         }
         fn open_route(&self, _phone: &PairedPhone, route: &RouteSpec, path: &str, _controls: Option<Arc<dyn PhoneControl>>)
                       -> Result<Box<dyn PhoneSession>, String> {
+            if let Some(gate) = &self.route_gate {
+                self.reached.lock().unwrap().push("opening".into());
+                let open = gate.0.lock().unwrap();
+                let _open = gate.1.wait_timeout_while(open, Duration::from_secs(5), |open| !*open).unwrap();
+            }
             let controls = self.controls.clone();
             let url = match route {
                 RouteSpec::Usb { serial } => format!("https://127.0.0.1:41000{path}#{serial}"),
@@ -1730,6 +1841,10 @@ mod tests {
 
     type Posted = Arc<Mutex<Vec<Report>>>;
 
+    fn opened(session: impl PhoneSession + 'static) -> OpenSession {
+        OpenSession::new(Arc::new(session), &Stops::default())
+    }
+
     /// A phone streaming over Wi-Fi, and what it posts.
     fn wifi_phone() -> (PhoneKind, Arc<FakeLink>, Arc<FakeSession>, Posted) {
         let link = Arc::new(FakeLink::default());
@@ -1739,7 +1854,7 @@ mod tests {
         let phone = PhoneKind::new(Some("p1".into()), link.clone(), Rc::new(StreamPlan::default), request, post, Rc::new(|_, _| {}));
         let wifi = Arc::new(FakeSession { url: "https://192.168.1.20:8080/v1/video".into(), released: AtomicBool::new(false),
                                           controls: link.controls.clone() });
-        phone.woke(Arc::new(Shared(wifi.clone())));
+        phone.woke(opened(Shared(wifi.clone())));
         (phone, link, wifi, posted)
     }
 
@@ -1813,19 +1928,19 @@ mod tests {
         while posted.lock().unwrap().is_empty() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
-        let Some(Report::HandedOver { session_id: 1, url, opened, .. }) = posted.lock().unwrap().pop() else { panic!("no report") };
-        assert!(phone.handed_over(Some(1), 1, &url, &opened));
+        let Some(Report { run: Run::Stream(1), answer: Answer::HandedOver { url, opened }, .. }) = posted.lock().unwrap().pop() else { panic!("no report") };
+        assert!(phone.handed_over(&url, &opened));
         assert!(phone.moved_over(1, &url).is_some());
         assert_eq!(*link.committed.lock().unwrap(), ["p1"]);
         assert_eq!(phone.url(), "https://127.0.0.1:41000/v1/video#SER");
     }
 
     /// The next camera-off hand-over report the phone posts.
-    fn handed_over_report(posted: &Posted) -> (u64, String, HandoverSlot) {
+    fn handed_over_report(posted: &Posted) -> (Run, String, HandoverSlot) {
         let until = std::time::Instant::now() + Duration::from_secs(2);
         loop {
-            if let Some(Report::HandedOver { session_id, url, opened, .. }) = posted.lock().unwrap().pop() {
-                return (session_id, url, opened);
+            if let Some(Report { run, answer: Answer::HandedOver { url, opened }, .. }) = posted.lock().unwrap().pop() {
+                return (run, url, opened);
             }
             assert!(std::time::Instant::now() < until, "no report");
             std::thread::sleep(Duration::from_millis(10));
@@ -1833,9 +1948,9 @@ mod tests {
     }
 
     /// What the window does with a hand-over report while current is the stream's session.
-    fn deliver(phone: &PhoneKind, current: u64, (session_id, url, opened): &(u64, String, HandoverSlot)) {
-        if phone.handed_over(Some(current), *session_id, url, opened) {
-            phone.moved_over(current, url);
+    fn deliver(phone: &PhoneKind, current: u64, (run, url, opened): (Run, String, HandoverSlot)) {
+        if run == Run::Stream(current) && phone.handed_over(&url, &opened) {
+            phone.moved_over(current, &url);
         }
     }
 
@@ -1848,12 +1963,12 @@ mod tests {
         drop(phone.inner.borrow_mut().handover.take());
         assert!(phone.begin_hand_over(2, usb(), USB_URL.into(), true).is_none());
         let newer = handed_over_report(&posted);
-        deliver(&phone, 2, &stale);
+        deliver(&phone, 2, stale);
         assert!(phone.handing_over(), "the new hand-over goes on");
         assert!(link.dropped.lock().unwrap().is_empty(), "and its route isn't held back as failing");
         std::thread::sleep(Duration::from_millis(50));
         assert!(link.opened.lock().unwrap()[0].released.load(Ordering::SeqCst), "the old hand-over's session goes");
-        deliver(&phone, 2, &newer);
+        deliver(&phone, 2, newer);
         assert_eq!(*link.committed.lock().unwrap(), ["p1"]);
         assert_eq!(phone.url(), "https://127.0.0.1:41000/v1/video#SER");
     }
@@ -1867,8 +1982,8 @@ mod tests {
         drop(phone.inner.borrow_mut().handover.take());
         assert!(phone.begin_hand_over(1, usb(), USB_URL.into(), true).is_none());
         let newer = handed_over_report(&posted);
-        deliver(&phone, 1, &stale);
-        deliver(&phone, 1, &newer);
+        deliver(&phone, 1, stale);
+        deliver(&phone, 1, newer);
         std::thread::sleep(Duration::from_millis(50));
         let opened = link.opened.lock().unwrap();
         assert_eq!(*link.committed.lock().unwrap(), ["p1"], "moved once");
@@ -1891,7 +2006,6 @@ mod tests {
         calls: RefCell<Vec<String>>,
         issues: RefCell<Vec<(String, Shown)>>,
         streaming: Cell<bool>,
-        waking: Cell<bool>,
     }
 
     impl Stand {
@@ -1907,7 +2021,7 @@ mod tests {
     }
 
     impl SourceHost for Stand {
-        fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>) {
+        fn show_issue(&self, key: &str, title: &str, text: &str, actions: Vec<IssueAction>, _until: Until) {
             self.issues.borrow_mut().push((key.into(), (title.into(), text.into(), actions)));
         }
         fn clear_issue(&self, key: &str) {
@@ -1915,12 +2029,6 @@ mod tests {
         }
         fn is_streaming(&self) -> bool {
             self.streaming.get()
-        }
-        fn is_waking(&self) -> bool {
-            self.waking.get()
-        }
-        fn wake_progress(&self, _source: &SourceRef, msg: &str) {
-            self.note(format!("progress {msg}"));
         }
         fn stop_source(&self, source: &SourceRef) {
             self.note(format!("stop {}", source.id_str()));
@@ -1972,7 +2080,7 @@ mod tests {
         let phone = PhoneKind::new(Some("p1".into()), link.clone(), Rc::new(StreamPlan::default), request, post, Rc::new(|_, _| {}));
         let wifi_session = Arc::new(FakeSession { url: "https://192.168.1.20:8080/v1/video".into(), released: AtomicBool::new(false),
                                                   controls: link.controls.clone() });
-        phone.woke(Arc::new(Shared(wifi_session)));
+        phone.woke(opened(Shared(wifi_session)));
         let source = Source::new(Some("p1".into()), Box::new(phone));
         source.state.borrow_mut().session = Some(crate::session::StreamSession { id: 1, url: "http://phone/v1/video".into(), client: Rc::new(NoClient), worker: None });
         (source, link, posted, Stand::default())
@@ -1995,9 +2103,9 @@ mod tests {
         loop {
             let report = {
                 let mut reports = posted.lock().unwrap();
-                reports.iter().position(|r| matches!(r, Report::Moved { .. })).map(|i| reports.remove(i))
+                reports.iter().position(|r| matches!(r.answer, Answer::Moved { .. })).map(|i| reports.remove(i))
             };
-            if let Some(Report::Moved { route, session, .. }) = report {
+            if let Some(Report { answer: Answer::Moved { route, session, .. }, .. }) = report {
                 let tries = source.session().and_then(|s| s.worker).map_or(0, |w| w.failed_tries());
                 source.kind.as_phone().unwrap().moved(route, session, tries);
                 return;
@@ -2012,13 +2120,12 @@ mod tests {
         let (source, link, _, host) = streaming();
         source.kind.as_phone().unwrap().inner.borrow_mut().recovery_route = Some(wifi());
         let res = Resolution { phone_version: "5.1.4".into(), streaming: true, ..ready(wifi()) };
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         assert!(link.accepted_recovery.lock().unwrap().is_empty());
         lost(&source);
-        recovery_probed(&host, &source, 2, 0, &res);
-        recovery_probed(&host, &source, 1, 1, &res);
+        recovery_probed(&host, &source, 1, &res);
         assert!(link.accepted_recovery.lock().unwrap().is_empty());
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         assert_eq!(*link.accepted_recovery.lock().unwrap(), vec![(Some("p1".into()), res)]);
         assert!(link.adopted.lock().unwrap().is_empty());
     }
@@ -2031,7 +2138,7 @@ mod tests {
         let paired = link.phones().remove(0);
         lost(&source);
         source.kind.end_recovery(&source);
-        recovery_probed(&host, &source, 1, 0, &Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
+        recovery_probed(&host, &source, 0, &Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
         assert!(link.accepted_recovery.lock().unwrap().is_empty());
         phone.refresh_version(1);
         let until = Instant::now() + Duration::from_secs(5);
@@ -2040,18 +2147,13 @@ mod tests {
             assert!(Instant::now() < until, "no version refresh");
             std::thread::sleep(Duration::from_millis(5));
         };
-        let Report::VersionChecked { source_id, session_id, phone: checked, version } = report else { panic!("wrong report") };
-        assert_eq!((source_id.as_str(), session_id, &checked), ("p1", 1, &paired));
+        let Answer::VersionChecked { phone: checked, version } = report.answer else { panic!("wrong answer") };
+        assert_eq!((report.source_id.as_str(), report.run, &checked), ("p1", Run::Stream(1), &paired));
         assert_eq!(*link.version_checks.lock().unwrap(), vec![("p1".into(), RoutePreference::Usb)]);
-        version_checked(&source, 2, &checked, &version);
-        version_checked(&source, 1, &PairedPhone { id: "other".into(), ..checked.clone() }, &version);
+        version_checked(&source, &PairedPhone { id: "other".into(), ..checked.clone() }, &version);
         assert!(link.accepted_versions.lock().unwrap().is_empty());
-        version_checked(&source, 1, &checked, &version);
+        version_checked(&source, &checked, &version);
         assert_eq!(*link.accepted_versions.lock().unwrap(), vec![("p1".into(), "5.1.4".into())]);
-        link.accepted_versions.lock().unwrap().clear();
-        source.state.borrow_mut().session = None;
-        version_checked(&source, 1, &checked, &version);
-        assert!(link.accepted_versions.lock().unwrap().is_empty());
         assert!(link.adopted.lock().unwrap().is_empty());
     }
 
@@ -2059,7 +2161,7 @@ mod tests {
     fn a_phone_that_wont_take_the_stream_back_stops_it_and_says_why() {
         let (source, link, _, host) = streaming();
         lost(&source);
-        recovery_probed(&host, &source, 1, 0, &Resolution::new(PhoneStatus::NotPaired));
+        recovery_probed(&host, &source, 0, &Resolution::new(PhoneStatus::NotPaired));
         assert!(host.called("stop p1"));
         assert_eq!(*link.problems.lock().unwrap(), [PhoneStatus::NotPaired]);
     }
@@ -2068,7 +2170,7 @@ mod tests {
     fn a_phone_stopped_meanwhile_gets_a_banner_whose_start_starts_it_again() {
         let (source, _, _, host) = streaming();
         lost(&source);
-        recovery_probed(&host, &source, 1, 0, &ready(wifi()));
+        recovery_probed(&host, &source, 0, &ready(wifi()));
         let (title, _, actions) = host.issue("stopped:p1").unwrap();
         assert_eq!(title, "The phone stopped streaming");
         assert_eq!(actions[0].does, IssueDoes::StartAgain { source_id: Some("p1".into()), before: None });
@@ -2079,48 +2181,27 @@ mod tests {
         let (source, _, _, host) = streaming();
         host.streaming.set(true);
         lost(&source);
-        recovery_probed(&host, &source, 1, 0, &Resolution { streaming_for: "Desk".into(), ..ready(wifi()) });
+        recovery_probed(&host, &source, 0, &Resolution { streaming_for: "Desk".into(), ..ready(wifi()) });
         assert_eq!(host.issue("stopped:p1").unwrap().0, "Pixel is streaming to Desk");
-    }
-
-    #[test]
-    fn wake_progress_only_counts_while_the_host_is_waking() {
-        let (source, _, _, host) = streaming();
-        let id = source.kind.as_phone().unwrap().wake_id();
-        wake_progress(&host, &source, id, "Waking…");
-        assert!(host.calls.borrow().is_empty());
-        host.waking.set(true);
-        wake_progress(&host, &source, id + 1, "An old wake");
-        wake_progress(&host, &source, id, "Waking…");
-        assert_eq!(*host.calls.borrow(), ["progress Waking…"]);
     }
 
     #[test]
     fn a_quiet_phone_with_its_camera_off_is_looked_for() {
         let (source, _, _, host) = streaming();
-        on_alive(&host, &source, 1, false);
+        on_alive(&host, &source, false);
         assert!(host.calls.borrow().is_empty(), "one miss isn't gone yet");
-        on_alive(&host, &source, 1, false);
+        on_alive(&host, &source, false);
         assert_eq!(*host.calls.borrow(), ["lost p1"]);
     }
 
     #[test]
     fn a_camera_that_stays_off_says_so() {
         let (source, _, _, host) = streaming();
-        on_camera_check(&host, &source, 1, Some(&json!({"camera_off": true, "camera_error": "In use"})));
+        on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error_code": "camera_in_use"})));
         assert!(source.camera_off() && host.called("stayed_off 1"));
         let (title, text, actions) = host.issue("camera").unwrap();
-        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "In use"));
+        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "The camera didn't turn back on. Another app may be using it."));
         assert_eq!(actions[0].does, IssueDoes::CameraOnAgain { source_id: Some("p1".into()) });
-    }
-
-    #[test]
-    fn a_phone_that_cant_turn_its_camera_off_gets_it_back_on() {
-        let (source, _, _, host) = streaming();
-        source.state.borrow_mut().camera_off = true;
-        on_phone_state(&host, &source, &json!({"camera_toggle": false}));
-        assert!(host.called("camera_on true"));
-        assert_eq!(host.issue("camera").unwrap().0, "This phone can't turn its camera off yet");
     }
 
     #[test]
@@ -2132,7 +2213,7 @@ mod tests {
 
     fn wake_done(posted: &Posted) {
         let until = Instant::now() + Duration::from_secs(5);
-        while !posted.lock().unwrap().iter().any(|r| matches!(r, Report::WakeDone { .. })) {
+        while !posted.lock().unwrap().iter().any(|r| matches!(r.answer, Answer::WakeDone(_))) {
             assert!(Instant::now() < until, "the wake never came back");
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -2151,6 +2232,47 @@ mod tests {
         gate.1.notify_all();
         wake_done(&posted);
         assert_eq!(*link.reached.lock().unwrap(), ["stop", "wake after_stop=true"]);
+    }
+
+    /// Ends a hand-over from the window's thread while its route is still opening (a slow cable): the window isn't held up, and the route that opened late is let go of.
+    fn ends_while_the_route_opens(end: impl FnOnce(&Source)) {
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let (source, link, _posted, _) = streaming_on(Arc::new(FakeLink { route_gate: Some(gate.clone()), ..FakeLink::default() }));
+        let phone = source.kind.as_phone().unwrap();
+        let opener = phone.begin_hand_over(1, RouteSpec::Usb { serial: "abc".into() }, "https://usb/v1/video".into(), false).unwrap();
+        let opening = std::thread::spawn(move || opener(&telescope_core::media::OpenStop::default()).is_ok());
+        let until = Instant::now() + Duration::from_secs(5);
+        while link.reached.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "the route was never opened");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            *gate.0.lock().unwrap() = true;
+            gate.1.notify_all();
+        });
+        let asked = Instant::now();
+        end(&source);
+        let took = asked.elapsed();
+        release.join().unwrap();
+        assert!(!opening.join().unwrap(), "the video was opened on a route nobody wants any more");
+        assert!(took < Duration::from_millis(500), "the window stood still for {took:?}");
+        let late = link.opened.lock().unwrap().last().unwrap().clone();
+        let until = Instant::now() + Duration::from_secs(5);
+        while !late.released.load(Ordering::SeqCst) {
+            assert!(Instant::now() < until, "the route that opened late is still held");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_stop_doesnt_wait_for_the_route_a_hand_over_is_opening() {
+        ends_while_the_route_opens(|source| source.kind.stopped(source, true, true));
+    }
+
+    #[test]
+    fn calling_a_hand_over_off_doesnt_wait_for_the_route_it_is_opening() {
+        ends_while_the_route_opens(|source| source.kind.as_phone().unwrap().hand_over_failed("https://usb/v1/video", false));
     }
 
     #[test]
@@ -2190,7 +2312,7 @@ mod tests {
         let (source, link, _, _) = streaming();
         let phone = source.kind.as_phone().unwrap();
         source.kind.wake(&source);
-        phone.stop_late(Arc::new(FakeSession { url: String::new(), released: AtomicBool::new(false), controls: link.controls.clone() }));
+        phone.stop_late(opened(FakeSession { url: String::new(), released: AtomicBool::new(false), controls: link.controls.clone() }));
         phone.drain_stops(Instant::now() + Duration::from_secs(5));
         assert!(link.reached.lock().unwrap().iter().any(|c| c == "stop"));
 
@@ -2199,7 +2321,7 @@ mod tests {
         source.kind.stopped(&source, false, true);
         phone.drain_stops(Instant::now() + Duration::from_secs(5));
         link.reached.lock().unwrap().clear();
-        phone.stop_late(Arc::new(FakeSession { url: String::new(), released: AtomicBool::new(false), controls: link.controls.clone() }));
+        phone.stop_late(opened(FakeSession { url: String::new(), released: AtomicBool::new(false), controls: link.controls.clone() }));
         phone.drain_stops(Instant::now() + Duration::from_secs(5));
         assert!(link.reached.lock().unwrap().is_empty());
     }
@@ -2235,17 +2357,17 @@ mod tests {
         let worker = with_tries(&source);
         lost(&source);
         let res = Resolution { streaming: true, ..ready(usb()) };
-        recovery_probed(&host, &source, 1, 0, &res);
-        recovery_probed(&host, &source, 1, 0, &res); // the move is still under way: left alone
+        recovery_probed(&host, &source, 0, &res);
+        recovery_probed(&host, &source, 0, &res); // the move is still under way: left alone
         take_moved(&source, &posted);
         assert_eq!(link.adopted.lock().unwrap().len(), 1);
-        recovery_probed(&host, &source, 1, 0, &res); // still connecting on it: left alone
+        recovery_probed(&host, &source, 0, &res); // still connecting on it: left alone
         assert_eq!(link.adopted.lock().unwrap().len(), 1);
         worker.0.set(1); // the cable went, and came back
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         take_moved(&source, &posted);
         assert_eq!(link.adopted.lock().unwrap().len(), 2);
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         assert_eq!(link.adopted.lock().unwrap().len(), 2);
     }
 
@@ -2255,10 +2377,10 @@ mod tests {
         let worker = with_tries(&source);
         lost(&source);
         let res = Resolution { streaming: true, ..ready(wifi()) };
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         take_moved(&source, &posted);
         worker.0.set(1);
-        recovery_probed(&host, &source, 1, 0, &res);
+        recovery_probed(&host, &source, 0, &res);
         assert_eq!(*link.adopted.lock().unwrap(), [wifi()]);
     }
 
@@ -2266,11 +2388,11 @@ mod tests {
     fn with_the_camera_off_a_missed_check_counts_as_the_forward_failing() {
         let (source, _, posted, host) = streaming();
         lost(&source);
-        recovery_probed(&host, &source, 1, 0, &Resolution { streaming: true, ..ready(usb()) });
+        recovery_probed(&host, &source, 0, &Resolution { streaming: true, ..ready(usb()) });
         take_moved(&source, &posted);
         let phone = source.kind.as_phone().unwrap();
         assert!(!phone.forward_failed(None));
-        on_alive(&host, &source, 1, false);
+        on_alive(&host, &source, false);
         assert!(phone.forward_failed(None));
     }
 
@@ -2299,6 +2421,11 @@ mod tests {
         assert_eq!(offline.kind.lost_hint(), "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
+        link.dropping.store(true, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
+        offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(wifi());
+        link.offline.store(false, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "the cable is no matter to a stream over Wi-Fi");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
         assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }

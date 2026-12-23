@@ -44,7 +44,7 @@
             android:layout_weight="1"
             android:layout_marginStart="12dp"
             android:text="@string/camera_probe_title"
-            android:maxLines="1"
+            android:maxLines="2"
             android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Telescope.AppTitle" />
 

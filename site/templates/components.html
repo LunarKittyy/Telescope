@@ -72,6 +72,12 @@
 <figure><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy">{% if caption %}<figcaption>{{ caption }}</figcaption>{% endif %}</figure>
 {%- endcomponent picture %}
 
+{# A how-to clip from media/howto, upright on a narrow window. It's only a poster until site.js loads the video #}
+{% component howto(name, alt, @config) %}
+{%- set wide = "media/howto/" ~ name %}{% set tall = wide ~ "-vertical" -%}
+<figure class="howto" data-wide="{{ get_url(path=wide ~ ".mp4", cachebust=true) | replace(from=config.base_url, to="") }}" data-wide-av1="{{ get_url(path=wide ~ ".av1.mp4", cachebust=true) | replace(from=config.base_url, to="") }}" data-tall="{{ get_url(path=tall ~ ".mp4", cachebust=true) | replace(from=config.base_url, to="") }}" data-tall-av1="{{ get_url(path=tall ~ ".av1.mp4", cachebust=true) | replace(from=config.base_url, to="") }}"><picture><source media="(max-width: 600px)" srcset="/{{ tall }}-poster.webp" width="720" height="1280"><img src="/{{ wide }}-poster.webp" width="1440" height="810" alt="{{ alt }}" loading="lazy"></picture></figure>
+{%- endcomponent howto %}
+
 {% component download(os, @config) %}
 {%- if os == "linux" %}{% set file = "Telescope-x86_64.AppImage" %}{% set label = "Download for Linux" -%}
 {%- elif os == "windows" %}{% set file = "TelescopeSetup.exe" %}{% set label = "Download for Windows" -%}

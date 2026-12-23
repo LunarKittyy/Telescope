@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -79,6 +79,8 @@ export component StartButton inherits Rectangle {
     in property <string> shortcut;
     in property <string> tip;
     in property <string> tip-detail;
+    // It's the next thing to press, for someone who has never started a stream
+    in property <bool> glow;
     callback clicked;
     height: Theme.u(18);
     // Start and Stop are the same size: the width never drops below what "Start streaming" and "Stop streaming" take
@@ -99,6 +101,7 @@ export component StartButton inherits Rectangle {
     accessible-role: none;
     long := Text { visible: false; text: root.text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
     short := Text { visible: false; text: root.short-text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
+    if root.glow && root.enabled && !root.streaming: Glow { width: root.width; height: root.height; }
     btn := Button {
         width: parent.width;
         height: parent.height;
@@ -126,6 +129,10 @@ export component Footer inherits Rectangle {
     in property <string> status-kind: "status_dim";
     // The status is a word of its own (anything but the streaming sentence, which the camera pin says)
     in property <bool> status-shown: true;
+    // A word in passing (why a key did nothing), which takes the status's place while there is one
+    in property <string> said;
+    property <string> last-said;
+    changed said => { if (said != "") { last-said = said; } }
     in property <[BarPin]> pins;
     // How many pins each side folded, and where its chip goes
     in property <int> left-folded;
@@ -142,7 +149,8 @@ export component Footer inherits Rectangle {
     callback unpin(string);
     height: Theme.u(20);
     background: Theme.chrome;
-    status-fade := Fade { shown: status-shown && status != ""; }
+    status-fade := Fade { shown: status-shown && status != "" && said == ""; }
+    said-fade := Fade { shown: said != ""; }
     shown-status := Text {
         x: status-x;
         width: max(0px, status-room);
@@ -157,6 +165,21 @@ export component Footer inherits Rectangle {
         visible: status-fade.value > 0.001;
         accessible-role: text;
         Tip { says: shown-status.text; enabled: shown-status.preferred-width > shown-status.width; inert: true; }
+    }
+    shown-said := Text {
+        x: status-x;
+        width: max(0px, status-room);
+        height: parent.height;
+        text: last-said;
+        overflow: elide;
+        font-family: Theme.font;
+        font-size: Theme.body;
+        color: Theme.warn;
+        vertical-alignment: center;
+        opacity: said-fade.value;
+        visible: said-fade.value > 0.001;
+        accessible-role: text;
+        Tip { says: shown-said.text; enabled: said != "" && shown-said.preferred-width > shown-said.width; inert: true; }
     }
     for pin[i] in pins: PinReadout {
         pin: pin;
@@ -204,10 +227,9 @@ export component Footer inherits Rectangle {
         root.leaving = false;
         list.show();
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: root.leaving;
-        triggered => {
+    Gone {
+        leaving: root.leaving;
+        done => {
             root.leaving = false;
             menu.close();
             list.close();
@@ -463,8 +485,9 @@ export component BannerArea inherits VerticalLayout {
     callback closed(string);
     // The window's left margin, so the strips start where the cards do
     in property <length> margin-left: Theme.u(8);
+    in property <length> margin-right: Theme.u(8);
     padding-left: margin-left;
-    padding-right: Theme.u(8);
+    padding-right: margin-right;
     spacing: 0px;
     for b[i] in banners: Banner {
         data: b;

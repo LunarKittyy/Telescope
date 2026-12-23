@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest commit's alerts matter: an older push's analysis stops. On master it finishes and the newest merge goes next
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: ${{ matrix.language }}
@@ -30,6 +35,10 @@ jobs:
           - { language: javascript-typescript, build-mode: none }
           - { language: python, build-mode: none }
           - { language: rust, build-mode: none }
+    # Drafts wait in one line per language (see rust.yml), master with the other checks after a merge (see rust-macos.yml)
+    concurrency:
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
+      queue: max
     steps:
       - uses: actions/checkout@v7
       - if: matrix.build-mode == 'manual'
@@ -44,6 +53,22 @@ jobs:
             platform-tools
             platforms;android-34
             build-tools;34.0.0
+      # Before it reads any Rust, CodeQL builds the macros and build scripts of every dependency, which took over 3 minutes from nothing
+      - if: matrix.language == 'rust'
+        id: rustc
+        run: |
+          echo "version=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR=$RUNNER_TEMP/codeql-cargo" >> "$GITHUB_ENV"
+      - if: matrix.language == 'rust'
+        id: macros
+        uses: actions/cache/restore@v6
+        with:
+          path: &macros |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ${{ runner.temp }}/codeql-cargo
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: codeql-cargo-${{ steps.rustc.outputs.version }}-
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
@@ -58,3 +83,9 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
+      # Pull requests read it and never write one
+      - if: matrix.language == 'rust' && github.event_name == 'push' && steps.macros.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: *macros
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}

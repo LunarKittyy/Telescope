@@ -7,7 +7,7 @@
 struct Fit {
     // The box: x, y, width, height in the output plane
     box: vec4<u32>,
-    // The bar's level, then the taps' rows for x and y
+    // The bar's level, the taps' rows for x and y, then the samples a side each pixel averages (image::fit_samples)
     rows: vec4<u32>,
 }
 @group(0) @binding(2) var<uniform> fit: Fit;
@@ -27,16 +27,29 @@ fn across(t: vec4<u32>, y: u32) -> i32 {
     return (byte(t.x, y) * i32(t.z) + byte(t.y, y) * i32(t.w)) >> 4u;
 }
 
+// sum / n rounded as image::resize_area does: a half goes up for 2 x 2 samples and to the even level for more
+fn average(sum: i32, n: i32) -> i32 {
+    let whole = sum / n;
+    let rest = 2 * (sum % n);
+    let up = rest > n || (rest == n && (n == 4 || (whole & 1) == 1));
+    return whole + select(0, 1, up);
+}
+
 @fragment
 fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let at = vec2<u32>(pos.xy);
     if at.x < fit.box.x || at.y < fit.box.y || at.x >= fit.box.x + fit.box.z || at.y >= fit.box.y + fit.box.w {
         return vec4<f32>(f32(fit.rows.x) / 255.0, 0.0, 0.0, 1.0);
     }
-    let tx = textureLoad(taps, vec2<u32>(at.x - fit.box.x, fit.rows.y), 0);
-    let ty = textureLoad(taps, vec2<u32>(at.y - fit.box.y, fit.rows.z), 0);
-    let top = across(tx, ty.x);
-    let bottom = across(tx, ty.y);
-    let level = (((top * i32(ty.z)) >> 16u) + ((bottom * i32(ty.w)) >> 16u) + 2) >> 2u;
-    return vec4<f32>(f32(level) / 255.0, 0.0, 0.0, 1.0);
+    let k = fit.rows.w;
+    let first = (at - fit.box.xy) * k;
+    var sum = 0;
+    for (var j = 0u; j < k; j++) {
+        let ty = textureLoad(taps, vec2<u32>(first.y + j, fit.rows.z), 0);
+        for (var i = 0u; i < k; i++) {
+            let tx = textureLoad(taps, vec2<u32>(first.x + i, fit.rows.y), 0);
+            sum += (((across(tx, ty.x) * i32(ty.z)) >> 16u) + ((across(tx, ty.y) * i32(ty.w)) >> 16u) + 2) >> 2u;
+        }
+    }
+    return vec4<f32>(f32(average(sum, i32(k * k))) / 255.0, 0.0, 0.0, 1.0);
 }

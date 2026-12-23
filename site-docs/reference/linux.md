@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Use your phone as a webcam on Linux](@/guides/phone-webcam-linux.md)."
 next = ["troubleshooting/virtual-camera-wont-load.md", "reference/connection.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/outputs/src/linux_setup.rs", "rust/crates/link/src/adb.rs", "rust/crates/link/src/aoa"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## The AppImage {#appimage}

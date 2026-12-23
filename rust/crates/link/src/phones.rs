@@ -488,22 +488,15 @@ fn version_mismatch(hello: &Hello, route: RouteSpec) -> Option<Resolution> {
     Some(Resolution { route: Some(route), phone_version: hello.app_version.clone(), ..Resolution::new(status) })
 }
 
-/// Whether client, at the old session port, is a phone app from before the port move that still has the session API there.
-/// An updated phone keeps answering hello on its old port but turns every ping away with 426, so only a real ping answer
-/// (even a 401) tells the two apart. Its app version, empty when it is too old to say.
+/// The app version of this phone when client, at the port the session had before 5.2, reaches an app that's still there.
 fn old_port_phone(client: &dyn SessionApi, phone: &PairedPhone, timeout: Duration) -> Option<String> {
     let hello = client.hello(timeout);
-    let version = match hello.status {
-        HelloStatus::Ok if hello.phone_id == phone.id => hello.app_version,
-        HelloStatus::Missing | HelloStatus::UsbOnly => String::new(),
-        _ => return None,
-    };
-    (client.ping().status != PingStatus::Unreachable).then_some(version)
+    (hello.ok() && hello.phone_id == phone.id && hello.protocol < SESSION_PROTOCOL).then_some(hello.app_version)
 }
 
 fn ready(route: RouteSpec, hello: &Hello, ping: &crate::session_client::Ping) -> Resolution {
     Resolution { route: Some(route), streaming: ping.streaming, busy: ping.busy, streaming_for: ping.streaming_for.clone().unwrap_or_default(),
-                 phone_version: hello.app_version.clone(), udp_dynamic: ping.udp_dynamic, udp_auto: ping.udp_auto, presence: ping.presence && !ping.local_only, ..Resolution::new(PhoneStatus::Ready) }
+                 phone_version: hello.app_version.clone(), presence: !ping.local_only, ..Resolution::new(PhoneStatus::Ready) }
 }
 
 pub type ClientFactory = Arc<dyn Fn(&str, PhoneAuth) -> Box<dyn SessionApi> + Send + Sync>;
@@ -518,6 +511,9 @@ pub struct RouteResolver {
     pub discover: Discover,
     pub client: ClientFactory,
     pub wifi_timeout: Duration,
+    /// Addresses the phone was heard from lately. It's there, so one that's slow to answer gets heard_timeout.
+    pub heard: Vec<String>,
+    pub heard_timeout: Duration,
 }
 
 impl RouteResolver {
@@ -559,28 +555,24 @@ impl RouteResolver {
         }
         let note = states.iter().any(|(_, s)| s == "unauthorized").then_some(UsbNote::Unauthorized);
         let mut saw_other = false;
-        let mut old_app_serial: Option<String> = None;
         let by_adb = states.iter().filter(|(serial, state)| state == "device" && !cabled.contains(serial)).map(|(serial, _)| serial);
         for serial in cabled.iter().chain(by_adb) {
             let Some((local, lingered)) = self.tunnels.acquire_noting(serial, PING_PORT) else { continue };
-            let before = (saw_other, old_app_serial.clone());
-            let mut found = self.probe_usb(phone, serial, local, &mut saw_other, &mut old_app_serial);
+            let before = saw_other;
+            let mut found = self.probe_usb(phone, serial, local, &mut saw_other);
             if found.is_none() && lingered && !forward_is_up(local) {
                 // A forward kept from the last check is gone (adb restarted): one try on a fresh one before saying no.
                 // One that adb still serves just means the phone's app isn't answering, and a fresh one would say the same
                 // while starting two adb processes every check
                 self.tunnels.release_broken(serial, PING_PORT);
-                (saw_other, old_app_serial) = before;
+                saw_other = before;
                 let Some(fresh) = self.tunnels.acquire(serial, PING_PORT) else { continue };
-                found = self.probe_usb(phone, serial, fresh, &mut saw_other, &mut old_app_serial);
+                found = self.probe_usb(phone, serial, fresh, &mut saw_other);
             }
             self.tunnels.release(serial, PING_PORT);
             if found.is_some() {
                 return (found, None);
             }
-        }
-        if let Some(serial) = old_app_serial {
-            return (Some(Resolution { route: Some(RouteSpec::Usb { serial }), ..Resolution::new(PhoneStatus::PhoneOutdated) }), None);
         }
         if note.is_some() {
             return (None, note);
@@ -588,15 +580,13 @@ impl RouteResolver {
         (None, Some(if saw_other { UsbNote::OtherPhone } else { UsbNote::AppClosed }))
     }
 
-    fn probe_usb(&self, phone: &PairedPhone, serial: &str, local: u16, saw_other: &mut bool, old_app: &mut Option<String>)
-                 -> Option<Resolution> {
+    fn probe_usb(&self, phone: &PairedPhone, serial: &str, local: u16, saw_other: &mut bool) -> Option<Resolution> {
         let route = RouteSpec::Usb { serial: serial.to_string() };
         let client = (self.client)(&format!("https://127.0.0.1:{local}"), auth_of(phone));
         let hello = client.hello(crate::session_client::REQUEST_TIMEOUT);
-        if hello.status == HelloStatus::Missing || (hello.status == HelloStatus::None && self.old_port_phone_on_usb(phone, serial)) {
-            // Too old to say who it is, or still on the session port from before the port move
-            old_app.get_or_insert_with(|| serial.to_string());
-            return None;
+        if hello.status == HelloStatus::None {
+            return self.old_port_phone_on_usb(phone, serial)
+                .map(|version| Resolution { route: Some(route), phone_version: version, ..Resolution::new(PhoneStatus::PhoneOutdated) });
         }
         if matches!(hello.status, HelloStatus::OtherCert | HelloStatus::NotTelescope) {
             *saw_other = true;
@@ -616,20 +606,18 @@ impl RouteResolver {
             PingStatus::NotPaired => Some(Resolution::new(PhoneStatus::NotPaired)),
             PingStatus::Paired => {
                 // Kept for when debugging is off. A phone adb reaches isn't switched to the accessory link: that cuts adb off
-                if hello.accessory {
-                    self.tunnels.learn(&phone.id, serial);
-                }
+                self.tunnels.learn(&phone.id, serial);
                 Some(ready(route, &hello, &ping))
             }
             PingStatus::Unreachable => None,
         }
     }
 
-    /// Whether the phone on this cable still has its session API on the old port, so it needs the update, not the cable pulled out.
-    fn old_port_phone_on_usb(&self, phone: &PairedPhone, serial: &str) -> bool {
-        let Some(local) = self.tunnels.acquire(serial, OLD_PING_PORT) else { return false };
+    /// old_port_phone on this cable: it needs the update, not the cable pulled out.
+    fn old_port_phone_on_usb(&self, phone: &PairedPhone, serial: &str) -> Option<String> {
+        let local = self.tunnels.acquire(serial, OLD_PING_PORT)?;
         let client = (self.client)(&format!("https://127.0.0.1:{local}"), auth_of(phone));
-        let found = old_port_phone(&*client, phone, crate::session_client::REQUEST_TIMEOUT).is_some();
+        let found = old_port_phone(&*client, phone, crate::session_client::REQUEST_TIMEOUT);
         self.tunnels.release(serial, OLD_PING_PORT);
         found
     }
@@ -654,14 +642,10 @@ impl RouteResolver {
         let route = RouteSpec::Network { address: ip.to_string() };
         let started = std::time::Instant::now();
         let hello = client.hello(timeout);
-        match hello.status {
-            HelloStatus::Missing => return Some(Resolution { route: Some(route), ..Resolution::new(PhoneStatus::PhoneOutdated) }),
-            HelloStatus::UsbOnly => {
-                // Only ping answers off USB in Local only; the pinned certificate already says it's this phone
-                let ping = client.ping();
-                return (ping.paired() && ping.local_only).then(|| Resolution::new(PhoneStatus::LocalOnly));
-            }
-            _ => {}
+        if hello.status == HelloStatus::UsbOnly {
+            // Only ping answers off USB in Local only; the pinned certificate already says it's this phone
+            let ping = client.ping();
+            return (ping.paired() && ping.local_only).then(|| Resolution::new(PhoneStatus::LocalOnly));
         }
         if hello.status == HelloStatus::NotTelescope {
             return Some(Resolution { other_app: true, ..Resolution::new(PhoneStatus::Unreachable) });
@@ -692,44 +676,35 @@ impl RouteResolver {
         }
     }
 
-    /// Probes every address at once (four at a time) and answers as soon as the result can't change: the first Ready,
-    /// in candidate order, once every address before it has answered too. An address that never answers (another
-    /// network's, a dead VPN) after it no longer holds the check up for its whole timeout.
+    /// Probes every address at once (a few discovered and remembered ones) and answers as soon as the result can't change:
+    /// the first Ready, in candidate order, once every address before it has answered too. Past twice the timeout any Ready
+    /// will do, so a stuck address before it doesn't hold the check up.
     fn try_wifi(&self, phone: &PairedPhone) -> Resolution {
-        let candidates = Arc::new(self.wifi_candidates(phone));
-        if candidates.is_empty() {
-            return Resolution::new(PhoneStatus::Unreachable);
-        }
-        let (client_of, timeout, phone) = (self.client.clone(), self.wifi_timeout, Arc::new(phone.clone()));
+        let candidates = self.wifi_candidates(phone);
+        let by = std::time::Instant::now() + self.wifi_timeout * 2;
+        let mut results: Vec<Option<Option<Resolution>>> = vec![None; candidates.len()];
         let (tx, rx) = std::sync::mpsc::channel::<(usize, Option<Resolution>)>();
-        let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        for _ in 0..candidates.len().min(4) {
-            let (tx, next, done, candidates, client_of, phone) = (tx.clone(), next.clone(), done.clone(), candidates.clone(), client_of.clone(), phone.clone());
-            std::thread::spawn(move || loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                let Some(ip) = candidates.get(i) else { break };
-                if done.load(std::sync::atomic::Ordering::SeqCst) {
-                    break;
-                }
-                if tx.send((i, RouteResolver::probe_wifi(&client_of, timeout, &phone, ip))).is_err() {
-                    break;
-                }
-            });
+        for (i, ip) in candidates.into_iter().enumerate() {
+            let timeout = if self.heard.contains(&ip) { self.heard_timeout } else { self.wifi_timeout };
+            let (tx, client_of, phone) = (tx.clone(), self.client.clone(), phone.clone());
+            std::thread::spawn(move || tx.send((i, RouteResolver::probe_wifi(&client_of, timeout, &phone, &ip))));
         }
         drop(tx);
-        let mut results: Vec<Option<Option<Resolution>>> = vec![None; candidates.len()];
-        let answer = loop {
+        loop {
             if let Some(ready) = first_decided_ready(&results) {
-                break ready;
+                return ready;
             }
-            match rx.recv() {
-                Ok((i, found)) => results[i] = Some(found),
-                Err(_) => break pick_wifi_answer(results),
+            let have_one = results.iter().flatten().flatten().any(|r| r.status == PhoneStatus::Ready);
+            let next = if have_one {
+                rx.recv_timeout(by.saturating_duration_since(std::time::Instant::now())).ok()
+            } else {
+                rx.recv().ok()
+            };
+            match next {
+                Some((i, found)) => results[i] = Some(found),
+                None => return pick_wifi_answer(results),
             }
-        };
-        done.store(true, std::sync::atomic::Ordering::SeqCst);
-        answer
+        }
     }
 }
 
@@ -785,8 +760,6 @@ pub(crate) mod tests {
     pub enum Answer {
         /// (phone id, ping status, local only, protocol)
         Phone(&'static str, PingStatus, bool, i64),
-        /// Answers on the session port, but from before /v1/hello.
-        OldApp,
         /// Answers over TLS with another certificate.
         OtherCert,
         /// Answers without TLS, so not a Telescope app.
@@ -806,6 +779,8 @@ pub(crate) mod tests {
         pub auths: Arc<Mutex<Vec<PhoneAuth>>>,
         /// How long a base URL takes to answer hello.
         pub delays: HashMap<String, Duration>,
+        /// Answers this late, which is too late for a shorter timeout.
+        pub slow: HashMap<String, Duration>,
     }
 
     struct Client {
@@ -814,14 +789,17 @@ pub(crate) mod tests {
     }
 
     impl SessionApi for Client {
-        fn hello(&self, _timeout: Duration) -> Hello {
+        fn hello(&self, timeout: Duration) -> Hello {
+            if let Some(slow) = self.net.slow.get(&self.base) {
+                std::thread::sleep(timeout.min(*slow));
+                if *slow > timeout {
+                    return Hello::status(HelloStatus::None);
+                }
+            }
             if let Some(delay) = self.net.delays.get(&self.base) {
                 std::thread::sleep(*delay);
             }
             let a = self.net.answers.get(&self.base);
-            if matches!(a, Some(Answer::OldApp)) {
-                return Hello::status(HelloStatus::Missing);
-            }
             if matches!(a, Some(Answer::OtherCert)) {
                 return Hello::status(HelloStatus::OtherCert);
             }
@@ -833,7 +811,7 @@ pub(crate) mod tests {
             }
             match a {
                 Some(Answer::Phone(id, _, _, protocol)) => Hello { status: HelloStatus::Ok, phone_id: id.to_string(),
-                    phone_name: "Phone".into(), protocol: *protocol, app_version: "1.0".into(), build: 7, accessory: false },
+                    phone_name: "Phone".into(), protocol: *protocol, app_version: "1.0".into(), build: 7 },
                 _ => Hello::status(HelloStatus::None),
             }
         }
@@ -881,6 +859,8 @@ pub(crate) mod tests {
             discover: Box::new(move |_| discovered.clone()),
             client: net.factory(),
             wifi_timeout: Duration::from_millis(100),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_millis(100),
         }, ports)
     }
 
@@ -896,7 +876,7 @@ pub(crate) mod tests {
     fn local_only_usb_contact_does_not_enable_network_presence() {
         let hello = Hello::status(HelloStatus::Ok);
         let route = RouteSpec::Usb { serial: "SER".into() };
-        let mut ping = Ping { presence: true, ..Ping::status(PingStatus::Paired) };
+        let mut ping = Ping::status(PingStatus::Paired);
         assert!(ready(route.clone(), &hello, &ping).presence);
         ping.local_only = true;
         let res = ready(route, &hello, &ping);
@@ -1030,44 +1010,45 @@ pub(crate) mod tests {
 
     const WIFI_OLD: &str = "https://192.168.1.40:8766";
     const USB0_OLD: &str = "https://127.0.0.1:41000";
+    const OLD_APP: Answer = Answer::Phone("ph-1", PingStatus::Paired, false, SESSION_PROTOCOL - 1);
 
     #[test]
     fn a_phone_not_yet_updated_past_the_port_move_is_named_outdated_on_wifi() {
-        let net = FakeNet::new(&[(WIFI_OLD, answers("ph-1", PingStatus::Paired, false))]);
+        let net = FakeNet::new(&[(WIFI_OLD, OLD_APP)]);
         let res = resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
         assert_eq!((res.status, res.route, res.phone_version.as_str()), (PhoneStatus::PhoneOutdated, wifi("192.168.1.40"), "1.0"));
     }
 
     #[test]
     fn a_phone_not_yet_updated_is_named_outdated_over_usb_and_keeps_its_serial() {
-        let net = FakeNet::new(&[(USB0_OLD, answers("ph-1", PingStatus::Paired, false))]);
+        let net = FakeNet::new(&[(USB0_OLD, OLD_APP)]);
         let res = resolver(&net, &[("SER", "device")], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
         assert_eq!((res.status, res.route), (PhoneStatus::PhoneOutdated, Some(RouteSpec::Usb { serial: "SER".into() })));
     }
 
     #[test]
     fn an_updated_phones_old_port_does_not_make_it_outdated() {
-        // Its old port answers hello and turns every ping away (426), which the client reports as unreachable
-        let net = FakeNet::new(&[(WIFI_OLD, answers("ph-1", PingStatus::Unreachable, false)), (USB0_OLD, answers("ph-1", PingStatus::Unreachable, false))]);
+        // Its old port still answers hello, for older computers, with today's protocol
+        let net = FakeNet::new(&[(WIFI_OLD, answers("ph-1", PingStatus::Paired, false)), (USB0_OLD, answers("ph-1", PingStatus::Paired, false))]);
         let res = resolver(&net, &[("SER", "device")], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
         assert_eq!((res.status, res.usb_note), (PhoneStatus::Unreachable, Some(UsbNote::AppClosed)));
     }
 
     #[test]
     fn the_old_port_of_another_phone_is_not_ours_to_call_outdated() {
-        let net = FakeNet::new(&[(WIFI_OLD, answers("someone-else", PingStatus::Paired, false))]);
+        let net = FakeNet::new(&[(WIFI_OLD, Answer::Phone("someone-else", PingStatus::Paired, false, SESSION_PROTOCOL - 1))]);
         assert_eq!(resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Unreachable);
     }
 
     #[test]
     fn the_new_port_answering_wins_over_the_old_one() {
-        let net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false)), (WIFI_OLD, answers("ph-1", PingStatus::Paired, false))]);
+        let net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false)), (WIFI_OLD, OLD_APP)]);
         assert_eq!(resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Ready);
     }
 
     #[test]
     fn a_silent_address_is_not_asked_a_second_time_on_the_old_port() {
-        let mut net = FakeNet::new(&[(WIFI_OLD, answers("ph-1", PingStatus::Paired, false))]);
+        let mut net = FakeNet::new(&[(WIFI_OLD, OLD_APP)]);
         net.delays = [(WIFI.to_string(), Duration::from_millis(80))].into();
         let res = resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
         assert_eq!(res.status, PhoneStatus::Unreachable);
@@ -1081,17 +1062,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn an_app_from_before_hello_counts_as_outdated_and_keeps_its_usb_serial() {
-        let net = FakeNet::new(&[(USB0, Answer::OldApp)]);
-        let res = resolver(&net, &[("SER", "device")], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
-        assert_eq!((res.status, res.route), (PhoneStatus::PhoneOutdated, Some(RouteSpec::Usb { serial: "SER".into() })));
-        let net = FakeNet::new(&[(WIFI, Answer::OldApp)]);
-        assert_eq!(resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::PhoneOutdated);
-    }
-
-    #[test]
     fn a_working_address_beats_an_outdated_answer_elsewhere() {
-        let net = FakeNet::new(&[(WIFI, Answer::OldApp), ("https://192.168.1.77:7480", answers("ph-1", PingStatus::Paired, false))]);
+        let net = FakeNet::new(&[(WIFI, OLD_APP), ("https://192.168.1.77:7480", answers("ph-1", PingStatus::Paired, false))]);
         let res = resolver(&net, &[], true, &["192.168.1.77"]).0.resolve(&phone(), RoutePreference::Auto);
         assert_eq!((res.status, res.phone_version.as_str()), (PhoneStatus::Ready, "1.0"));
     }
@@ -1099,8 +1071,10 @@ pub(crate) mod tests {
     fn resolve_with_delays(net: &FakeNet, discovered: &[&str]) -> (PhoneStatus, String, Duration) {
         let mut net = net.clone();
         net.delays = [(WIFI.to_string(), Duration::from_millis(600)), ("https://192.168.1.99:7480".to_string(), Duration::from_millis(600))].into();
+        let mut resolver = resolver(&net, &[], true, discovered).0;
+        resolver.wifi_timeout = Duration::from_millis(500);
         let started = std::time::Instant::now();
-        let res = resolver(&net, &[], true, discovered).0.resolve(&phone(), RoutePreference::Auto);
+        let res = resolver.resolve(&phone(), RoutePreference::Auto);
         let address = match res.route { Some(RouteSpec::Network { address }) => address, _ => String::new() };
         (res.status, address, started.elapsed())
     }
@@ -1115,12 +1089,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_phone_that_was_just_heard_may_answer_slowly() {
+        let mut net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false))]);
+        net.slow = [(WIFI.to_string(), Duration::from_millis(400))].into();
+        let mut resolver = resolver(&net, &[], true, &[]).0;
+        assert_eq!(resolver.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Unreachable);
+        (resolver.heard, resolver.heard_timeout) = (vec!["192.168.1.40".into()], Duration::from_secs(5));
+        assert_eq!(resolver.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Ready);
+    }
+
+    #[test]
     fn the_first_candidate_still_wins_when_a_later_one_answers_first() {
         let net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false)), ("https://192.168.1.77:7480", answers("ph-1", PingStatus::Paired, false))]);
         // 192.168.1.40 is slow but ranks after the discovered .77? No: discovered comes first, so make the first one the slow one
         let (status, address, took) = resolve_with_delays(&net, &["192.168.1.40", "192.168.1.77"]);
         assert_eq!((status, address.as_str()), (PhoneStatus::Ready, "192.168.1.40"));
         assert!(took >= Duration::from_millis(600), "returned before the better candidate answered: {took:?}");
+    }
+
+    #[test]
+    fn a_phone_at_a_later_address_is_found_while_every_earlier_one_hangs() {
+        let mut net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false))]);
+        let hanging: Vec<String> = (70..74).map(|n| format!("192.168.1.{n}")).collect();
+        net.delays = hanging.iter().map(|ip| (format!("https://{ip}:7480"), Duration::from_secs(20))).collect();
+        let hanging: Vec<&str> = hanging.iter().map(String::as_str).collect();
+        let started = std::time::Instant::now();
+        let res = resolver(&net, &[], true, &hanging).0.resolve(&phone(), RoutePreference::Auto);
+        assert_eq!((res.status, res.route), (PhoneStatus::Ready, wifi("192.168.1.40")));
+        assert!(started.elapsed() < Duration::from_secs(5), "waited {:?}", started.elapsed());
     }
 
     #[test]
@@ -1218,6 +1214,8 @@ pub(crate) mod tests {
             discover: Box::new(|_| Vec::new()),
             client: net.factory(),
             wifi_timeout: Duration::from_millis(100),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_millis(100),
         }, forwards)
     }
 
@@ -1347,6 +1345,8 @@ pub(crate) mod tests {
             tunnels: Arc::new(UsbTunnels::new(|_, _| None, |_, _| {})), discover: Box::new(|_| vec!["127.0.0.1".into()]),
             client: Arc::new(move |base, auth| Box::new(SessionClient::new(&base.replace(":7480", &format!(":{port}")), auth))),
             wifi_timeout: Duration::from_secs(1),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_secs(1),
         };
         let phone = PairedPhone { ips: vec![], cert_sha256: pin_of("phone"), ..phone() };
         assert_eq!(resolver.resolve(&phone, RoutePreference::Auto).status, PhoneStatus::Unreachable);

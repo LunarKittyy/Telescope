@@ -7,7 +7,7 @@ mod state;
 use crate::added::Added;
 use crate::mic::{self, Kind, Mics};
 use crate::cable::{self, unused, Cabled, Cables};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

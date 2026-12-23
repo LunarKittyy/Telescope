@@ -33,11 +33,6 @@ pub fn low_light(on: bool) -> Value {
     json!({"action": "low_light", "value": if on { "1" } else { "0" }})
 }
 
-/// Manual white balance as the four Bayer gains.
-pub fn wb_gains(r: f64, ge: f64, go: f64, b: f64) -> Value {
-    json!({"action": "wb_gains", "r": r, "ge": ge, "go": go, "b": b})
-}
-
 /// The teleprompter's text on the phone ("" clears it).
 pub fn notes(text: &str) -> Value {
     json!({"action": "notes", "text": text})
@@ -87,7 +82,6 @@ mod tests {
             (keyframe(), r#"{"action": "keyframe"}"#),
             (focus_point(0.123456, 0.5), r#"{"action": "focus_point", "x": 0.1235, "y": 0.5}"#),
             (meter_point(0.123456, 0.5), r#"{"action": "meter_point", "x": 0.1235, "y": 0.5}"#),
-            (wb_gains(2.1, 1.0, 1.0, 1.85), r#"{"action": "wb_gains", "r": 2.1, "ge": 1.0, "go": 1.0, "b": 1.85}"#),
             (notes("Hej då ☃"), r#"{"action": "notes", "text": "Hej då ☃"}"#),
             (notes_style(28, 0, false), r#"{"action": "notes_style", "size": 28, "speed": 0, "playing": 0}"#),
             (notes_scroll(-3), r#"{"action": "notes_scroll", "by": -3}"#),

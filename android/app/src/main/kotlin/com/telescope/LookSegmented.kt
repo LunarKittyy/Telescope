@@ -7,7 +7,6 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
@@ -16,9 +15,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 // The desktop's Segmented (ui-kit widgets/choices.slint): a raised square per choice, the picked one outlined in the card's colour by one shape that stretches onto it
-class LookSegmented @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
+class LookSegmented @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FitRow(context, attrs) {
 
     private val d = resources.displayMetrics.density
+    override val gap get() = (7 * resources.displayMetrics.density).toInt()
     private val radius = 8 * d
     private val stroke = 2 * d
     private val surface = RectF()
@@ -43,7 +43,6 @@ class LookSegmented @JvmOverloads constructor(context: Context, attrs: Attribute
     }
 
     init {
-        orientation = HORIZONTAL
         setWillNotDraw(false)
         isFocusable = false
     }
@@ -77,9 +76,7 @@ class LookSegmented @JvmOverloads constructor(context: Context, attrs: Attribute
                     }
                 })
             }
-            addView(tile, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (i > 0) marginStart = (7 * d).toInt()
-            })
+            addView(tile, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         selected = -1
         placed = false

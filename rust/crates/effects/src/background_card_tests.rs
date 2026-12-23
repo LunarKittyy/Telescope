@@ -86,7 +86,8 @@ fn room_rgb(w: usize, h: usize, mask: &[u8]) -> Vec<u8> {
 
 fn plugin(strength: i64, edges: i64) -> BackgroundPlugin {
     let mut p = BackgroundPlugin::new();
-    p.set_config(&json!({"mode": "blur", "blur": strength, "edges": edges})).unwrap();
+    // The mask these tests make: with the normal cutout the card looks for people itself (background_person_tests)
+    p.set_config(&json!({"mode": "blur", "blur": strength, "edges": edges, "high_quality": true})).unwrap();
     p
 }
 
@@ -300,7 +301,7 @@ fn backdrop_picture() -> Arc<Rgb> {
 
 fn picture_plugin(edges: i64) -> BackgroundPlugin {
     let mut p = BackgroundPlugin::new();
-    p.set_config(&json!({"mode": "picture", "edges": edges})).unwrap();
+    p.set_config(&json!({"mode": "picture", "edges": edges, "high_quality": true})).unwrap();
     p.picture = Some(backdrop_picture());
     p
 }

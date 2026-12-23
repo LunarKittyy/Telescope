@@ -11,6 +11,9 @@ use std::sync::Arc;
 
 pub use ffi::{PW_DIRECTION_INPUT, PW_DIRECTION_OUTPUT, PW_STREAM_FLAG_ALLOC_BUFFERS, PW_STREAM_FLAG_AUTOCONNECT, PW_STREAM_FLAG_DRIVER, SPA_ID_INVALID};
 
+/// The stream's cycles run on PipeWire's data thread instead of the loop thread.
+const PW_STREAM_FLAG_RT_PROCESS: u32 = 16;
+
 /// What a handler can do to its stream from inside a callback.
 pub struct StreamRef {
     lib: &'static ffi::Lib,
@@ -54,8 +57,13 @@ pub trait StreamHandler: Send + 'static {
     fn process(&mut self, _stream: &StreamRef) {}
 }
 
+/// Runs a cycle on PipeWire's real-time thread, while the handler's callbacks may run on the loop's.
+pub type RealTime = Box<dyn Fn(&StreamRef) + Send + Sync>;
+
 struct Inner {
     stream: StreamRef,
+    /// What runs the cycles in place of the handler's `process`.
+    real_time: Option<RealTime>,
     handler: UnsafeCell<Box<dyn StreamHandler>>,
     /// Set while a callback holds the handler.
     busy: Cell<bool>,
@@ -140,6 +148,11 @@ unsafe extern "C" fn on_remove_buffer(data: *mut c_void, buffer: *mut PwBuffer) 
 }
 
 unsafe extern "C" fn on_process(data: *mut c_void) {
+    // SAFETY: as on_state_changed; the two fields read here never change, so another thread may read them too
+    let (stream, real_time) = unsafe { (&(*data.cast::<Inner>()).stream, &(*data.cast::<Inner>()).real_time) };
+    if let Some(run) = real_time {
+        return guarded(|| run(stream));
+    }
     // SAFETY: as on_state_changed
     unsafe { with_handler(data, "process", |handler, stream| handler.process(stream)) };
 }
@@ -174,6 +187,16 @@ unsafe impl Sync for Stream {}
 impl Stream {
     /// Makes a stream as `config` says, offering `params`, and runs `handler` for it.
     pub fn connect(connection: &Arc<Connection>, config: &StreamConfig, params: &[Pod], handler: Box<dyn StreamHandler>) -> Result<Stream, String> {
+        Stream::connect_with(connection, config, params, handler, None)
+    }
+
+    /// The same with its cycles run by `real_time`, on PipeWire's own real-time thread: a cycle earlier, and on time on a busy computer.
+    pub fn connect_real_time(connection: &Arc<Connection>, config: &StreamConfig, params: &[Pod], handler: Box<dyn StreamHandler>, real_time: RealTime) -> Result<Stream, String> {
+        let config = StreamConfig { flags: config.flags | PW_STREAM_FLAG_RT_PROCESS, ..*config };
+        Stream::connect_with(connection, &config, params, handler, Some(real_time))
+    }
+
+    fn connect_with(connection: &Arc<Connection>, config: &StreamConfig, params: &[Pod], handler: Box<dyn StreamHandler>, real_time: Option<RealTime>) -> Result<Stream, String> {
         let lib = connection.lib();
         let StreamConfig { name, props, direction, target, flags } = *config;
         let name = CString::new(name).map_err(|_| "a stream name has a NUL in it".to_string())?;
@@ -185,7 +208,7 @@ impl Stream {
             if raw.is_null() {
                 return Err("PipeWire wouldn't make a stream".to_string());
             }
-            let inner = CHeld::new(Inner { stream: StreamRef { lib, raw }, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
+            let inner = CHeld::new(Inner { stream: StreamRef { lib, raw }, real_time, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
             let hook = CHeld::new(SpaHook::new());
             // SAFETY: the hook and the inner are on the heap and kept in the Stream until the stream is destroyed
             unsafe { (lib.stream_add_listener)(raw, hook.as_ptr(), &EVENTS, inner.as_ptr().cast::<c_void>()) };
@@ -220,7 +243,7 @@ impl Drop for Stream {
     fn drop(&mut self) {
         let lib = self.connection.lib();
         // pw_stream_trigger_process only queues its work to the loop thread, which would find the stream gone. The drain covers the data
-        // loop only while that is the main loop: a stream with PW_STREAM_FLAG_RT_PROCESS would need its data loop drained instead
+        // loop only while that is the main loop: one made with connect_real_time isn't ever triggered, and destroying it waits for its data loop
         self.connection.drain_queue();
         self.connection.locked(|| {
             // SAFETY: the stream is live and destroyed once, with the loop locked so no callback is running
@@ -254,7 +277,7 @@ mod tests {
         let (data, runs) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let handler = Box::new(Reentering { data: data.clone(), runs: runs.clone() });
         // The handler never calls into the stream, so none is made
-        let inner = CHeld::new(Inner { stream: StreamRef { lib, raw: std::ptr::null_mut() }, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
+        let inner = CHeld::new(Inner { stream: StreamRef { lib, raw: std::ptr::null_mut() }, real_time: None, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
         data.store(inner.as_ptr() as usize, Ordering::SeqCst);
         // SAFETY: inner is live for both calls, on this one thread
         unsafe { on_process(inner.as_ptr().cast()) };

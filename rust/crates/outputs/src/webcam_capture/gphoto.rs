@@ -108,10 +108,13 @@ impl JpegSplitter {
             match parse(&self.buf) {
                 Parse::Done(len) => frames.push(self.buf.drain(..len).collect()),
                 Parse::Need if self.buf.len() <= self.max => break,
-                // Garbage or too long to be a frame: look for the next start after this one
-                Parse::Need | Parse::Bad => {
-                    self.buf.drain(..1);
+                // Too long to be a frame: on to the last start, as trying each one in so much takes minutes
+                Parse::Need => {
+                    let last = self.buf.windows(3).rposition(|w| w == [0xFF, 0xD8, 0xFF]).unwrap_or(0);
+                    self.buf.drain(..last.max(1));
                 }
+                // Garbage: look for the next start after this one
+                Parse::Bad => drop(self.buf.drain(..1)),
             }
         }
         frames
@@ -488,6 +491,17 @@ mod tests {
         let mut s = JpegSplitter::new(1024);
         assert!(s.push(&a[..9]).is_empty());
         assert_eq!(s.push(&a[9..]), [a]);
+    }
+
+    #[test]
+    fn the_splitter_gets_past_megabytes_without_a_picture_and_shows_the_next_one() {
+        let mut s = JpegSplitter::new(MAX_FRAME);
+        let began = Instant::now();
+        let starts: Vec<u8> = [0xFF, 0xD8].repeat(MAX_FRAME / 2 + 1000);
+        assert!(starts.chunks(1 << 20).all(|piece| s.push(piece).is_empty()));
+        assert!(began.elapsed() < Duration::from_secs(10), "{:?}", began.elapsed());
+        let a = jpeg(1, 10);
+        assert_eq!(s.push(&[&[0, 0][..], &a].concat()), [a]);
     }
 
     #[test]

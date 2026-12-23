@@ -62,7 +62,7 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
-A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle.
+A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
 `tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
 
@@ -215,6 +215,8 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Add camera and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
 
+When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
+
 On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
 
 ### Icons
@@ -296,8 +298,9 @@ A window gets these hooks by exporting `Tips` from its document (the main window
 How a control has one:
 
 - A kit control takes `tip` (and `tip-detail`, `tip-keys`). It contains a `Tip`, written `usage := Tip { says: root.tip; hover: touch.has-hover; inert: !root.enabled; focused: ...; }`, calls `usage.press()` and `usage.wheel()` from its touch area and sets `inert` when its own touch area is off, to let a disabled control still give its reason.
-- A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. `enabled` turns it off (an elided text only gives its tip when it is cut).
-- A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if`, since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
+- A control that can cut its own words short (a label, a value, a readout) passes them as `cut` while they are cut and "" otherwise. The tip then opens with the whole text and `says` moves into the lines under it. Every text that ends in "…" can be read whole this way.
+- A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. An elided text only has its tip while it is cut.
+- A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if` (apart from the tip of an elided text), since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
 - Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups (`DialogFrame`, `Bubble`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
 
 `tests/tooltips.rs` has the timing, the placement and the parts; the specimen's second sheet (`tips-new.png`, `tips-classic.png`, `tips-oled.png`, `tips-light.png`) draws a name, a detail, keys, a long detail, a tint and a tooltip flipped above and held in from the edge.
@@ -344,6 +347,8 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Fade` | An opacity: bubbles, tooltips | 120 ms in, 100 ms out |
 | `Unfold` | A card or section opening and closing | 170 ms open, 130 ms shut |
 | `Press` | A button's face going back after a click | 220 ms, in at once |
+| `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
+| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second (fewer on a slow computer, in the same time), then a still ring; still from the start with motion reduced or off |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -361,8 +366,10 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
+- A step of an animation is cheap, for a slow computer's sake. What nobody can see follows nothing: a hidden `Tip` or `Peek` doesn't read its `absolute-position`, and neither should a `changed` handler. `rust/app/tests/smooth_motion.rs` counts what a step works out.
+- An animation starts with the first picture that shows it, not with the click, whose work would use up its first steps. Wait for its end with `Gone`, not with a `Timer`.
 - Springs are animated on a built-in element number (a border width), not on a property of the component and not on an x, since the interpreter the app runs the kit through only preserves the speed for built-in non-geometry properties.
 - `transform-scale` (the bubble's pop) is drawn by the femtovg renderer and ignored by the software one, which the tests and renders use.
 - Put a motion that is not a child of a layout inside a Rectangle, since an empty element in a layout takes a cell.

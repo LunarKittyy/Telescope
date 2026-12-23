@@ -260,7 +260,7 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
 
 /// A resize or a focus change may be a minimise or a restore, which the main window's timer would otherwise only notice on its slow
 /// tick. Asked after the event, when Slint has taken it in.
-fn visibility_changed() {
+pub(crate) fn visibility_changed() {
     let _ = slint::invoke_from_event_loop(|| crate::window::with_window(|w| w.visibility_changed()));
 }
 

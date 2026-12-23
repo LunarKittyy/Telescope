@@ -222,6 +222,32 @@ fn every_built_in_plugin_is_in_presets_or_has_a_reason_not_to_be() {
     }
 }
 
+/// With no phone and with one that isn't streaming, whatever an action refuses has a reason, and an action whose plugin is off can name it.
+#[test]
+fn every_refused_action_gives_a_reason() {
+    use telescope_core::event::Event;
+    let bus = telescope_core::EventBus::default();
+    for count in [0, 1] {
+        let (mut without, mut strays) = (Vec::new(), Vec::new());
+        for mut plugin in every_plugin(&bus.sender()) {
+            let mut host = telescope_core::testing::FakeHost::new();
+            plugin.setup(&mut host);
+            plugin.on_event(&mut host, &Event::PhonesChanged { count });
+            for action in plugin.actions() {
+                if telescope_core::actions::owner_of(&action.id) != plugin.info().name {
+                    strays.push((action.id.clone(), plugin.info().name));
+                }
+                let params = Value::Object(action.params.iter().filter_map(|p| Some((p["name"].as_str()?.to_string(), p["default"].clone()))).collect());
+                if plugin.run_action(&mut host, &action.id, &params).is_none() && plugin.why_not(&mut host, &action.id, &params).is_none() {
+                    without.push(action.id);
+                }
+            }
+        }
+        assert!(strays.is_empty(), "core::actions::owner_of doesn't know whose they are: {strays:?}");
+        assert!(without.is_empty(), "refused with {count} phones and no reason: {without:?}");
+    }
+}
+
 fn init() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if !DONE.replace(true) {
@@ -321,25 +347,20 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
     window::forget(); // the window is kept for callbacks from other threads until it's let go
 }
 
-#[test]
-fn the_app_starts_streams_and_quits_without_any_one_optional_plugin() {
+telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h);
+
+fn the_app_starts_streams_and_quits_without_any_one_optional_plugin(share: telescope_core::testing::Share) {
     let _ = log::set_logger(&ERRORS);
     log::set_max_level(log::LevelFilter::Error);
     let mut all: Vec<Option<String>> = vec![None];
     all.extend(every_name().into_iter().filter(|n| !REQUIRED.contains(&n.as_str())).map(Some));
-    let queue = Arc::new(Mutex::new(all));
-    let helpers: Vec<_> = (0..3).map(|_| {
-        let queue = queue.clone();
-        std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || loop {
-            let Some(left_out) = queue.lock().unwrap().pop() else { return };
+    std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
+        for left_out in share.of(all) {
             starts_streams_and_quits(left_out.as_deref());
-            // Compiling a window leaves most of a gigabyte freed but held by glibc, and the threads build one after another
+            // Compiling a window leaves most of a gigabyte freed but held by glibc
             telescope_system::memory::release_freed_memory();
-        }).unwrap()
-    }).collect();
-    for helper in helpers {
-        helper.join().unwrap();
-    }
+        }
+    }).unwrap().join().unwrap();
     // The host logs a plugin hook that panics instead of letting it through, so the log is where breakage shows
     assert_eq!(*ERRORS.0.lock().unwrap(), Vec::<String>::new());
 }

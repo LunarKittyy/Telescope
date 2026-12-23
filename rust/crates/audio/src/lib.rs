@@ -23,7 +23,7 @@ pub struct VirtualMic {
 
 impl Default for VirtualMic {
     fn default() -> Self {
-        VirtualMic { backend: backend::default_backend() }
+        VirtualMic { backend: backend::default_backend(None) }
     }
 }
 

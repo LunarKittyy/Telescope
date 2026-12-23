@@ -43,11 +43,11 @@ class LauncherTest(unittest.TestCase):
         (self.dir / ".previous").mkdir()
         (self.dir / ".previous" / "telescope-rs").write_text("old")
 
-    def run_start(self, body=FAILS):
+    def run_start(self, body=FAILS, words=()):
         for name in ("start.sh",):
             shutil.copy(HERE / name, self.dir / name)
         self.program(self.dir, body)
-        return subprocess.run([str(self.dir / "start.sh")], capture_output=True, text=True, timeout=30)
+        return subprocess.run([str(self.dir / "start.sh"), *words], capture_output=True, text=True, timeout=30)
 
     def test_start_sh_keeps_an_appimages_rollback_state(self):
         self.journal(appimage="Telescope-x86_64.AppImage")
@@ -93,7 +93,7 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(self.runs(), 2)
         self.assertFalse((self.dir / ".update-failed").exists())
 
-    def run_apprun(self, journal_owner, body=FAILS):
+    def run_apprun(self, journal_owner, body=FAILS, words=()):
         shutil.copy(HERE / "AppRun", self.dir / "AppRun")
         self.program(self.dir, body)
         image = self.dir / "Telescope-x86_64.AppImage"
@@ -102,7 +102,7 @@ class LauncherTest(unittest.TestCase):
         (self.dir / ".previous" / "Telescope-x86_64.AppImage").write_text("#!/bin/sh\nexit 0\n")
         (self.dir / ".previous" / "Telescope-x86_64.AppImage").chmod(0o755)
         env = dict(os.environ, APPDIR=str(self.dir), APPIMAGE=str(image))
-        return subprocess.run(["sh", str(self.dir / "AppRun")], capture_output=True, text=True, timeout=30, env=env)
+        return subprocess.run(["sh", str(self.dir / "AppRun"), *words], capture_output=True, text=True, timeout=30, env=env)
 
     def test_apprun_ignores_another_appimages_journal(self):
         self.journal(appimage="Other.AppImage")
@@ -122,6 +122,29 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(self.runs(), 2)
         self.assertEqual(result.returncode, 0)
         self.assertFalse((self.dir / ".update.json").exists())
+
+    def test_a_command_that_fails_leaves_a_waiting_update_alone(self):
+        # The new files are in place and the old copy still streams: these reach the new launcher and say nothing about the new version
+        for words in (["--action", "torch.toggle"], ["--minimized", "--action", "torch.toggle"], ["--list-actions"], ["mcp"]):
+            for run, owner in ((self.run_start, {"entries": ["telescope-rs"], "added": []}), (self.run_apprun, {"appimage": "Telescope-x86_64.AppImage"})):
+                with self.subTest(words=words, launcher=run.__name__):
+                    self.journal(started=False, **owner)
+                    result = run(words=words) if run == self.run_start else run(None, words=words)
+                    self.assertEqual(result.returncode, 3)
+                    self.assertTrue((self.dir / ".update.json").is_file() and (self.dir / ".previous").is_dir())
+                    self.assertFalse((self.dir / ".update-failed").exists())
+                    shutil.rmtree(self.dir / ".previous")
+
+    def test_a_window_start_with_options_that_fails_is_still_rolled_back(self):
+        for words in (["--minimized"], ["--after-update"]):
+            with self.subTest(words=words):
+                self.journal(entries=["telescope-rs"], added=[], started=False)
+                self.run_start(words=words)
+                self.assertEqual(json.loads((self.dir / ".update-failed").read_text()), {"build": 5})
+                self.journal(appimage="Telescope-x86_64.AppImage", started=False)
+                (self.dir / ".update-failed").unlink()
+                self.run_apprun(None, words=words)
+                self.assertEqual(json.loads((self.dir / ".update-failed").read_text()), {"build": 5})
 
 
 if __name__ == "__main__":

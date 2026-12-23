@@ -209,7 +209,7 @@ class UdpLatencyTest {
         val hello = client.hello()
         val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         val phonePort = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
-        val runner = Thread { client.run { null } }.apply { start() }
+        val runner = Thread { client.run() }.apply { start() }
         val back = UdpSeal(key, UdpWire.TO_PHONE)
         fun tell(plain: ByteArray) {
             val sealed = back.seal(plain)

@@ -30,6 +30,13 @@ install() {
     launch
 }
 
+# A start that ends straight away without an error handed over to a copy that was already open
+handed_over() {
+    wait "$1" || return 1
+    echo "Another copy of Telescope is already open, so the new one didn't start."
+    echo "Quit it from the tray icon, then open Telescope from your apps or run $app."
+}
+
 # Start the app, and if it dies straight away retry without FUSE, then show the error
 launch() {
     local log pid
@@ -38,6 +45,10 @@ launch() {
     pid=$!
     sleep 3
     if kill -0 "$pid" 2>/dev/null; then
+        rm -f "$log"
+        return
+    fi
+    if handed_over "$pid"; then
         rm -f "$log"
         return
     fi
@@ -50,6 +61,10 @@ launch() {
         rm -f "$log"
         echo "Telescope can't mount itself here, so it runs unpacked and starts a bit slower."
         echo "Install fuse3 (or fuse) to fix that."
+        return
+    fi
+    if handed_over "$pid"; then
+        rm -f "$log"
         return
     fi
 

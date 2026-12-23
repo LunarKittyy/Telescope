@@ -61,11 +61,12 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
     override fun onDraw(canvas: Canvas) {
         val r = reading ?: return
         val d = ink.d
-        rect.set(0f, 0f, width.toFloat(), height.toFloat())
-        bg.color = ink.overlay
-        canvas.drawRoundRect(rect, height / 2f, height / 2f, bg)
-        val now = current(r)
         val cy = height / 2f
+        val half = HEIGHT / 2f * d
+        rect.set(0f, cy - half, width.toFloat(), cy + half)
+        bg.color = ink.overlay
+        canvas.drawRoundRect(rect, half, half, bg)
+        val now = current(r)
         r.stops.forEachIndexed { i, s ->
             val x = stopX(i)
             if (i == now) {
@@ -129,6 +130,8 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
         const val STOP = 44f
         const val PAD = 4f
         const val HEIGHT = 40f
+        // What a tap can hit, a little taller than what's drawn
+        const val TOUCH_HEIGHT = 48f
     }
 }
 
@@ -386,8 +389,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
     var holdToFlip = true
     var textAngle = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
-    var canAct: () -> Boolean = { true }
-    var onBlocked: () -> Unit = {}
     var onFlip: () -> Unit = {}
 
     private val hold = FlipHold(SystemClock::uptimeMillis)
@@ -400,7 +401,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
     private val ringRect = RectF()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val frames = Frames(this) { dt -> frame(dt) }
-    private var blocked = false
     private var fromTouch = false
 
     init {
@@ -410,7 +410,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
 
     // Stops any in-flight hold and clears the ring without flipping.
     fun cancelHold() {
-        blocked = false
         hold.reset()
         swell.snap(0f)
         ringFade.snap(0f)
@@ -489,11 +488,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
-                if (!canAct()) {
-                    blocked = true
-                    return true
-                }
-                blocked = false
                 ringFade.snap(0f)
                 hold.down(holdToFlip)
                 if (hold.holding) {
@@ -504,7 +498,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
-                if (blocked) return true
                 if (outside(event.x, event.y)) {
                     hold.cancel()
                     swell.target = 0f
@@ -513,16 +506,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
             }
             MotionEvent.ACTION_UP -> {
                 val out = outside(event.x, event.y)
-                if (blocked) {
-                    blocked = false
-                    if (!out) {
-                        fromTouch = true
-                        performClick()
-                        fromTouch = false
-                        onBlocked()
-                    }
-                    return true
-                }
                 if (out) {
                     hold.cancel()
                 } else {
@@ -536,7 +519,6 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
-                blocked = false
                 hold.cancel()
                 swell.target = 0f
                 frames.start()
@@ -548,9 +530,7 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
 
     override fun performClick(): Boolean {
         val handled = super.performClick()
-        if (!fromTouch) {
-            if (canAct()) completeFlip(fromHold = false) else onBlocked()
-        }
+        if (!fromTouch) completeFlip(fromHold = false)
         return handled
     }
 

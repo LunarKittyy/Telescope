@@ -18,6 +18,8 @@ struct TestHost {
     saves: u32,
     /// Ids with settings saved.
     settings: Vec<String>,
+    /// Ids the settings name elsewhere, like in a layout.
+    named: Vec<String>,
     forgotten: Vec<String>,
     /// stop_stream calls, waiting tiles included.
     stopped: Vec<String>,
@@ -58,11 +60,14 @@ impl BrowserHost for TestHost {
     fn has_device_settings(&self, source_id: &str) -> bool {
         self.settings.iter().any(|s| s == source_id)
     }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        self.settings.iter().chain(&self.named).filter(|s| s.starts_with(prefix)).cloned().collect()
+    }
     fn forget_device_settings(&mut self, source_id: &str) {
         self.forgotten.push(source_id.into());
         self.settings.retain(|s| s != source_id);
     }
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.issues.insert(key.into(), issue);
     }
     fn clear_issue(&mut self, key: &str) {
@@ -229,8 +234,13 @@ impl Rig {
 
     /// With this computer's addresses as given.
     fn on(addresses: &'static [&'static str], stats: impl Fn() -> ServerStats + Send + 'static, build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
+        Rig::of(move || addresses.iter().map(|a| a.to_string()).collect(), stats, build)
+    }
+
+    fn of(addresses: impl Fn() -> Vec<String> + Send + 'static, stats: impl Fn() -> ServerStats + Send + 'static,
+          build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
         let (maker, servers) = fake_servers(stats);
-        let mut plugin = build(BrowserCameraPlugin::new(maker, move || addresses.iter().map(|a| a.to_string()).collect()));
+        let mut plugin = build(BrowserCameraPlugin::new(maker, addresses));
         let mut host = TestHost::default();
         let poster: Arc<dyn Poster> = Arc::new(TestPoster(host.posted.clone()));
         plugin.setup_on(&mut host, Some(poster));
@@ -607,6 +617,26 @@ fn an_earlier_versions_remembered_browsers_become_cameras() {
 }
 
 #[test]
+fn a_browser_an_earlier_version_had_in_a_layout_is_still_there_to_connect() {
+    let now = unix_now();
+    // One the earlier version still remembered, one it had forgotten because nothing was changed for it, and what isn't an id
+    let named = ["browser:tablet-aaaaaaaa", "browser:laptop-bbbbbbbb", "browser:/audio"].map(String::from).to_vec();
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"size": "720p", "known": {"tablet-aaaaaaaa": {"name": "Safari on iPad", "seen": now}}})).unwrap();
+    r.host.named = named.clone();
+    r.plugin.ready(&mut r.host);
+    assert_eq!(r.source("browser:tablet-aaaaaaaa").name(), "Safari on iPad");
+    assert_eq!(r.source("browser:laptop-bbbbbbbb").name(), "Browser camera 2");
+    assert_eq!(r.plugin.cameras.len(), 3);
+    // Only a version from before the list is caught up on: a camera removed later stays removed, even with a layout naming it
+    let mut next = Rig::new();
+    next.plugin.set_config(&json!({"cameras": []})).unwrap();
+    next.host.named = named;
+    next.plugin.ready(&mut next.host);
+    assert_eq!(next.plugin.cameras.len(), 1);
+}
+
+#[test]
 fn no_room_means_no_feed() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
@@ -789,6 +819,23 @@ fn a_taken_port_is_said_and_taken_back_later() {
     assert_eq!(r.server().reclaimed.load(Ordering::SeqCst), 1);
     assert_eq!(*r.server().addresses.lock().unwrap(), ["192.168.1.20", "100.64.0.3"], "the certificate follows them");
     assert_eq!(r.host.timers.iter().filter(|t| *t == TIMER_WATCH).count(), 2, "and looks again after that");
+}
+
+#[test]
+fn a_picked_address_is_back_after_its_network_was_away() {
+    let addresses = Arc::new(Mutex::new(vec!["192.168.1.20".to_string(), "10.0.0.5".to_string()]));
+    let now = addresses.clone();
+    let mut r = Rig::of(move || now.lock().unwrap().clone(), plain_stats, |plugin| plugin);
+    r.select(SOURCE_ID);
+    r.plugin.ui(&mut r.host, "address-picked", &[json!(1)]);
+    let watch = Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() };
+    let wifi = addresses.lock().unwrap().remove(1);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://192.168.1.20:"), "the other one meanwhile");
+    assert_eq!(r.plugin.get_config()["address"], "10.0.0.5");
+    addresses.lock().unwrap().push(wifi);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://10.0.0.5:"));
 }
 
 #[test]

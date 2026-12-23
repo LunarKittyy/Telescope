@@ -5,6 +5,7 @@ pub const TYPE_INT: u32 = 4;
 pub const TYPE_LONG: u32 = 5;
 pub const TYPE_RECTANGLE: u32 = 10;
 pub const TYPE_FRACTION: u32 = 11;
+pub const TYPE_ARRAY: u32 = 13;
 pub const TYPE_OBJECT: u32 = 15;
 pub const TYPE_CHOICE: u32 = 19;
 
@@ -22,6 +23,11 @@ pub const FORMAT_VIDEO_MODIFIER: u32 = 0x20002;
 pub const FORMAT_VIDEO_SIZE: u32 = 0x20003;
 pub const FORMAT_VIDEO_FRAMERATE: u32 = 0x20004;
 
+pub const FORMAT_AUDIO_FORMAT: u32 = 0x10001;
+pub const FORMAT_AUDIO_RATE: u32 = 0x10003;
+pub const FORMAT_AUDIO_CHANNELS: u32 = 0x10004;
+pub const FORMAT_AUDIO_POSITION: u32 = 0x10005;
+
 pub const BUFFERS_BUFFERS: u32 = 1;
 pub const BUFFERS_BLOCKS: u32 = 2;
 pub const BUFFERS_SIZE: u32 = 3;
@@ -29,8 +35,12 @@ pub const BUFFERS_STRIDE: u32 = 4;
 pub const BUFFERS_ALIGN: u32 = 5;
 pub const BUFFERS_DATA_TYPE: u32 = 6;
 
+pub const MEDIA_TYPE_AUDIO: u32 = 1;
 pub const MEDIA_TYPE_VIDEO: u32 = 2;
 pub const MEDIA_SUBTYPE_RAW: u32 = 1;
+
+pub const AUDIO_S16_LE: u32 = 0x103;
+pub const CHANNEL_MONO: u32 = 2;
 
 pub const PROP_MANDATORY: u32 = 1 << 3;
 pub const PROP_DONT_FIXATE: u32 = 1 << 4;
@@ -93,6 +103,8 @@ pub enum Choice {
 pub enum Value {
     One(Scalar),
     Choice(Choice, Vec<Scalar>),
+    /// Several of a kind (a stream's channels). Only written: one that's read comes back as nothing.
+    List(Vec<Scalar>),
 }
 
 impl Value {
@@ -100,7 +112,7 @@ impl Value {
     pub fn default_value(&self) -> Option<Scalar> {
         match self {
             Value::One(v) => Some(*v),
-            Value::Choice(_, values) => values.first().copied(),
+            Value::Choice(_, values) | Value::List(values) => values.first().copied(),
         }
     }
 
@@ -123,6 +135,14 @@ impl Value {
                 for v in values {
                     out.extend(v.bytes());
                 }
+                pad(out);
+            }
+            Value::List(values) => {
+                let first = values.first().copied().unwrap_or(Scalar::Int(0));
+                let child = first.bytes().len() as u32;
+                header(out, 8 + child * values.len() as u32, TYPE_ARRAY);
+                header(out, child, first.kind());
+                values.iter().for_each(|v| out.extend(v.bytes()));
                 pad(out);
             }
         }
@@ -264,6 +284,14 @@ mod tests {
         let again = unsafe { ObjectPod::from_ptr(pod.as_ptr()) }.unwrap();
         assert_eq!(again.props.len(), 4);
         assert_eq!(again.prop(FORMAT_VIDEO_SIZE).unwrap().value.default_value(), Some(Scalar::Rect(640, 480)));
+    }
+
+    #[test]
+    fn a_list_is_laid_out_as_spa_reads_it() {
+        let mut out = Vec::new();
+        Value::List(vec![Scalar::Id(CHANNEL_MONO), Scalar::Id(9)]).write(&mut out);
+        let words: Vec<u32> = out.chunks(4).map(|w| u32::from_ne_bytes(w.try_into().unwrap())).collect();
+        assert_eq!(words, [16, TYPE_ARRAY, 4, TYPE_ID, CHANNEL_MONO, 9]);
     }
 
     #[test]

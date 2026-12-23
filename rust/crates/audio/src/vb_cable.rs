@@ -5,6 +5,8 @@
 use ring::digest::{Context, SHA256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, SystemTime};
 use telescope_core::i18n::tr;
 
@@ -48,7 +50,10 @@ pub enum FetchError {
     Other(String),
 }
 
-pub type Fetch<'a> = &'a dyn Fn(&str, Duration) -> Result<Box<dyn Read>, FetchError>;
+pub type Fetch = Arc<dyn Fn(&str, Duration) -> Result<Box<dyn Read>, FetchError> + Send + Sync>;
+
+/// How often a download looks whether it should stop.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// The real web, through the system's certificate store (telescope.web.urlopen).
 pub fn web(url: &str, timeout: Duration) -> Result<Box<dyn Read>, FetchError> {
@@ -130,34 +135,68 @@ fn new_folder(temp: &Path) -> std::io::Result<PathBuf> {
     Err(std::io::Error::other("no free folder"))
 }
 
-/// Fetches VB-Audio's pack and unpacks it; the setup's path, or why not. folder None makes a fresh one in temp.
-pub fn download_vb_cable(folder: Option<&Path>, temp: &Path, fetch: Fetch, pins: &Pins) -> Result<PathBuf, String> {
-    let folder = match folder {
-        Some(f) => f.to_path_buf(),
-        None => {
-            clear_old_tries(temp);
-            new_folder(temp).map_err(|e| {
-                log::warn!("VB-Cable download: {e}");
-                tr("Couldn't download VB-Cable. Try again, or get it from their site.")
-            })?
-        }
-    };
-    let pack = folder.join(PACK);
-    let fetched = (|| -> Result<(), FetchError> {
-        let mut body = fetch(VB_CABLE_PACK_URL, Duration::from_secs(30))?;
-        let mut out = std::fs::File::create(&pack).map_err(|e| FetchError::Other(e.to_string()))?;
-        let mut got = 0u64;
+/// What url holds, in pieces read on a thread of its own: a read can hang for as long as its timeout, and a stop doesn't wait for it.
+fn pieces(url: &'static str, fetch: Fetch) -> mpsc::Receiver<Result<Vec<u8>, FetchError>> {
+    let (send, pieces) = mpsc::sync_channel(4);
+    std::thread::spawn(move || {
+        let mut body = match fetch(url, Duration::from_secs(30)) {
+            Ok(body) => body,
+            Err(e) => return drop(send.send(Err(e))),
+        };
         let mut buf = vec![0u8; 1 << 16];
         loop {
-            let n = body.read(&mut buf).map_err(|e| FetchError::Other(e.to_string()))?;
-            if n == 0 {
+            let piece = body.read(&mut buf).map(|n| buf[..n].to_vec()).map_err(|e| FetchError::Other(e.to_string()));
+            // An empty one is the end
+            let last = !matches!(&piece, Ok(p) if !p.is_empty());
+            if send.send(piece).is_err() || last {
+                return;
+            }
+        }
+    });
+    pieces
+}
+
+/// Fetches VB-Audio's pack and unpacks it; the setup's path, or why not. folder None makes a fresh one in temp, which is gone again without a setup to
+/// open. Setting stop ends it at once.
+pub fn download_vb_cable(folder: Option<&Path>, temp: &Path, fetch: Fetch, pins: &Pins, stop: &AtomicBool) -> Result<PathBuf, String> {
+    if let Some(folder) = folder {
+        return download_into(folder, fetch, pins, stop);
+    }
+    clear_old_tries(temp);
+    let folder = new_folder(temp).map_err(|e| {
+        log::warn!("VB-Cable download: {e}");
+        tr("Couldn't download VB-Cable. Try again, or get it from their site.")
+    })?;
+    let setup = download_into(&folder, fetch, pins, stop);
+    if setup.is_err() || stop.load(Ordering::SeqCst) {
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+    setup
+}
+
+fn download_into(folder: &Path, fetch: Fetch, pins: &Pins, stop: &AtomicBool) -> Result<PathBuf, String> {
+    let pack = folder.join(PACK);
+    let fetched = (|| -> Result<(), FetchError> {
+        let pieces = pieces(VB_CABLE_PACK_URL, fetch);
+        let mut out = std::fs::File::create(&pack).map_err(|e| FetchError::Other(e.to_string()))?;
+        let mut got = 0u64;
+        loop {
+            if stop.load(Ordering::SeqCst) {
+                return Err(FetchError::Other("Telescope is closing".into()));
+            }
+            let piece = match pieces.recv_timeout(LOOK) {
+                Ok(piece) => piece?,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(e) => return Err(FetchError::Other(e.to_string())),
+            };
+            if piece.is_empty() {
                 return Ok(());
             }
-            got += n as u64;
+            got += piece.len() as u64;
             if got > pins.max_pack {
                 return Err(FetchError::Other("it's much bigger than VB-Audio's pack".into()));
             }
-            std::io::Write::write_all(&mut out, &buf[..n]).map_err(|e| FetchError::Other(e.to_string()))?;
+            std::io::Write::write_all(&mut out, &piece).map_err(|e| FetchError::Other(e.to_string()))?;
         }
     })();
     if let Err(e) = fetched {
@@ -291,11 +330,18 @@ pub(crate) mod tests {
         Pins { pack_sha256: hex(pack), setup_sha256: hex(SETUP), max_pack: MAX_PACK }
     }
 
-    fn serving(data: Vec<u8>, seen: &RefCell<Vec<String>>) -> impl Fn(&str, Duration) -> Result<Box<dyn Read>, FetchError> + '_ {
-        move |url, _| {
-            seen.borrow_mut().push(url.to_string());
+    type Seen = Arc<std::sync::Mutex<Vec<String>>>;
+
+    fn serving(data: Vec<u8>, seen: &Seen) -> Fetch {
+        let seen = seen.clone();
+        Arc::new(move |url, _| {
+            seen.lock().unwrap().push(url.to_string());
             Ok(Box::new(std::io::Cursor::new(data.clone())))
-        }
+        })
+    }
+
+    fn download(folder: Option<&Path>, temp: &Path, fetch: Fetch, pins: &Pins) -> Result<PathBuf, String> {
+        download_vb_cable(folder, temp, fetch, pins, &AtomicBool::new(false))
     }
 
     pub fn scratch(name: &str) -> PathBuf {
@@ -306,17 +352,17 @@ pub(crate) mod tests {
     }
 
     fn unpacked(dir: &Path) -> PathBuf {
-        let seen = RefCell::new(Vec::new());
-        let setup = download_vb_cable(Some(dir), dir, &serving(good(), &seen), &pinned(&good()));
+        let seen = Seen::default();
+        let setup = download(Some(dir), dir, serving(good(), &seen), &pinned(&good()));
         setup.unwrap()
     }
 
     #[test]
     fn the_pack_comes_from_vb_audio_and_unpacks_next_to_its_setup() {
         let dir = scratch("pack");
-        let seen = RefCell::new(Vec::new());
-        let setup = download_vb_cable(Some(&dir), &dir, &serving(good(), &seen), &pinned(&good())).unwrap();
-        assert_eq!(*seen.borrow(), vec!["https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip".to_string()]);
+        let seen = Seen::default();
+        let setup = download(Some(&dir), &dir, serving(good(), &seen), &pinned(&good())).unwrap();
+        assert_eq!(*seen.lock().unwrap(), vec!["https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip".to_string()]);
         assert!(setup == dir.join("VBCABLE_Setup_x64.exe") && std::fs::read(&setup).unwrap() == SETUP);
         assert!(dir.join("vbMmeCable64_win10.inf").exists()); // the setup needs the driver files beside it
     }
@@ -324,10 +370,10 @@ pub(crate) mod tests {
     #[test]
     fn a_changed_pack_isnt_unpacked() {
         let dir = scratch("changed");
-        let seen = RefCell::new(Vec::new());
+        let seen = Seen::default();
         let mut changed = good();
         changed.push(b'x');
-        let err = download_vb_cable(Some(&dir), &dir, &serving(changed, &seen), &pinned(&good())).unwrap_err();
+        let err = download(Some(&dir), &dir, serving(changed, &seen), &pinned(&good())).unwrap_err();
         assert!(err.contains("changed"));
         assert!(!dir.join("VBCABLE_Setup_x64.exe").exists());
     }
@@ -338,26 +384,26 @@ pub(crate) mod tests {
         let evil = pack(&[(VB_CABLE_SETUP, SETUP), ("../escape.exe", b"x"), ("sub/dir.dll", b"x")]);
         let folder = dir.join("pack");
         std::fs::create_dir(&folder).unwrap();
-        let seen = RefCell::new(Vec::new());
-        download_vb_cable(Some(&folder), &dir, &serving(evil.clone(), &seen), &pinned(&evil)).unwrap();
+        let seen = Seen::default();
+        download(Some(&folder), &dir, serving(evil.clone(), &seen), &pinned(&evil)).unwrap();
         assert!(!dir.join("escape.exe").exists() && !folder.join("sub").exists());
     }
 
-    fn failing(e: fn() -> FetchError) -> impl Fn(&str, Duration) -> Result<Box<dyn Read>, FetchError> {
-        move |_, _| Err(e())
+    fn failing(e: fn() -> FetchError) -> Fetch {
+        Arc::new(move |_, _| Err(e()))
     }
 
     #[test]
     fn a_failed_download_says_so_plainly() {
         let dir = scratch("offline");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Offline("no route to host".into())), &Pins::default()).unwrap_err();
+        let err = download(Some(&dir), &dir, failing(|| FetchError::Offline("no route to host".into())), &Pins::default()).unwrap_err();
         assert_eq!(err, "Couldn't reach vb-audio.com. Check the internet connection and try again.");
     }
 
     #[test]
     fn an_unchecked_certificate_says_so() {
         let dir = scratch("cert");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Certificate("unable to get local issuer certificate".into())), &Pins::default()).unwrap_err();
+        let err = download(Some(&dir), &dir, failing(|| FetchError::Certificate("unable to get local issuer certificate".into())), &Pins::default()).unwrap_err();
         assert!(err.starts_with("Telescope couldn't verify vb-audio.com's certificate"));
         let bad = rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
         assert!(matches!(fetch_error(ureq::Error::Rustls(bad)), FetchError::Certificate(_)));
@@ -366,7 +412,7 @@ pub(crate) mod tests {
     #[test]
     fn a_refused_download_doesnt_blame_the_internet() {
         let dir = scratch("refused");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Http(404)), &Pins::default()).unwrap_err();
+        let err = download(Some(&dir), &dir, failing(|| FetchError::Http(404)), &Pins::default()).unwrap_err();
         assert!(err.contains("Couldn't download VB-Cable"));
         assert!(matches!(fetch_error(ureq::Error::StatusCode(404)), FetchError::Http(404)));
     }
@@ -374,9 +420,9 @@ pub(crate) mod tests {
     #[test]
     fn a_download_far_bigger_than_the_pack_stops() {
         let dir = scratch("big");
-        let seen = RefCell::new(Vec::new());
+        let seen = Seen::default();
         let pins = Pins { max_pack: good().len() as u64 - 1, ..pinned(&good()) };
-        let err = download_vb_cable(Some(&dir), &dir, &serving(good(), &seen), &pins).unwrap_err();
+        let err = download(Some(&dir), &dir, serving(good(), &seen), &pins).unwrap_err();
         assert!(err.contains("Couldn't download VB-Cable"));
     }
 
@@ -438,8 +484,8 @@ pub(crate) mod tests {
         std::fs::create_dir(&recent).unwrap();
         let keep = temp.join("something-else");
         std::fs::create_dir(&keep).unwrap();
-        let seen = RefCell::new(Vec::new());
-        let setup = download_vb_cable(None, &temp, &serving(good(), &seen), &pinned(&good())).unwrap();
+        let seen = Seen::default();
+        let setup = download(None, &temp, serving(good(), &seen), &pinned(&good())).unwrap();
         assert_eq!(setup.parent().unwrap().parent().unwrap(), temp);
         assert!(!old.exists() && keep.exists() && recent.exists());
     }
@@ -448,8 +494,8 @@ pub(crate) mod tests {
     fn a_hidden_file_in_the_pack_isn_t_unpacked_and_one_planted_later_blocks_the_setup() {
         let dir = scratch("hidden");
         let p = pack(&[(VB_CABLE_SETUP, SETUP), ("readme.txt", b"hi"), (".hidden", b"x")]);
-        let seen = RefCell::new(Vec::new());
-        let setup = download_vb_cable(Some(&dir), &dir, &serving(p.clone(), &seen), &pinned(&p)).unwrap();
+        let seen = Seen::default();
+        let setup = download(Some(&dir), &dir, serving(p.clone(), &seen), &pinned(&p)).unwrap();
         assert!(!dir.join(".hidden").exists());
         let calls = RefCell::new(0);
         let start = |_: &Path, _: &str, _: &Path| {

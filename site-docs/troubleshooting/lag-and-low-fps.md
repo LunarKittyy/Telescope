@@ -10,7 +10,7 @@ hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Slow Wi-Fi is behind most of it. Try these from the top."
 covers = ["rust/crates/link/src", "rust/crates/media/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
@@ -39,7 +39,7 @@ checked = "6beabcc61"
 
 ## Light freezes for a moment now and then on Wi-Fi {#udp}
 
-Leave the bitrate on **Auto** or **Dynamic**, or use USB. If it still freezes, switch **UDP on Wi-Fi** the other way in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's on by default when the app on your phone is new enough. It skips lost packets instead of waiting for them, and on a few networks it stutters more.
+Leave the bitrate on **Auto** or **Dynamic**, or use USB. If it still freezes, switch **UDP on Wi-Fi** the other way in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's on by default with the bitrate on Auto or Dynamic. It skips lost packets instead of waiting for them, and on a few networks it stutters more.
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
@@ -64,6 +64,10 @@ Background and Auto framing cost the most. Switch off the one you don't need, or
 {% </pictures> %}
 
 **Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why.
+
+{% <upcoming version="5.5.0"> %}
+**Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
+{% </upcoming> %}
 
 ## A webcam is choppy {#webcam}
 

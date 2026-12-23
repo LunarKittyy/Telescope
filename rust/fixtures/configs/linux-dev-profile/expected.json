@@ -206,7 +206,12 @@
       "mobcam": {},
       "browser_camera": {
         "address": "192.168.1.10",
-        "cameras": [],
+        "cameras": [
+          {
+            "id": "browser:000000000000000000000004",
+            "number": 2
+          }
+        ],
         "fps": 30,
         "size": "720p"
       },

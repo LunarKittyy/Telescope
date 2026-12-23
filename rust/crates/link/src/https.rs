@@ -10,13 +10,17 @@ use serde_json::Value;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 /// Largest JSON reply taken from anything answering on a phone's ports; whoever answers may not be the phone.
 pub const MAX_REPLY_BYTES: usize = 256 * 1024;
 /// How often a blocked read looks whether it was aborted (Windows doesn't wake a read on shutdown).
 const ABORT_CHECK: Duration = Duration::from_millis(100);
+/// The least a whole handshake gets: the phone's own limit for one (HttpWire.REQUEST_DEADLINE_MS).
+const MIN_HANDSHAKE: Duration = Duration::from_secs(5);
+/// The least a whole reply gets to come in, since a slow Wi-Fi can bring it in pieces.
+const MIN_REPLY: Duration = Duration::from_secs(10);
 /// Longest status or header line taken from whoever answers.
 const MAX_HEAD_LINE: usize = 16 * 1024;
 /// Most bytes of status and headers together, over any number of interim 100 answers.
@@ -183,11 +187,26 @@ impl Url {
     }
 }
 
+/// When everything on a socket has to be over, however it arrives; None for a stream, which only has the limit on each read.
+type Deadline = Arc<Mutex<Option<Instant>>>;
+
+fn set_deadline(deadline: &Deadline, at: Option<Instant>) {
+    *deadline.lock().unwrap_or_else(|e| e.into_inner()) = at;
+}
+
+fn check_deadline(deadline: &Deadline) -> io::Result<()> {
+    if deadline.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|at| Instant::now() >= at) {
+        return Err(io::Error::new(io::ErrorKind::TimedOut, "took too long"));
+    }
+    Ok(())
+}
+
 /// A TCP socket whose blocked reads can be ended from another thread, on every platform.
 struct Socket {
     stream: TcpStream,
     aborted: Arc<AtomicBool>,
     timeout: Duration,
+    deadline: Deadline,
     loopback: bool,
 }
 
@@ -208,6 +227,7 @@ impl Read for Socket {
             if self.aborted.load(Ordering::SeqCst) {
                 return Err(io::Error::new(io::ErrorKind::ConnectionAborted, "aborted"));
             }
+            check_deadline(&self.deadline)?;
             match self.stream.read(buf) {
                 Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => {
                     if started.elapsed() >= self.timeout {
@@ -228,6 +248,7 @@ impl Read for Socket {
 
 impl Write for Socket {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        check_deadline(&self.deadline)?;
         self.stream.write(buf)
     }
 
@@ -245,6 +266,11 @@ pub struct Aborter {
 }
 
 impl Aborter {
+    /// Whether its connection is still there to abort.
+    pub fn open(&self) -> bool {
+        self.socket.as_ref().is_some_and(|s| s.strong_count() > 0)
+    }
+
     pub fn abort(&self) {
         self.aborted.store(true, Ordering::SeqCst);
         if let Some(s) = self.socket.as_ref().and_then(Weak::upgrade) {
@@ -281,6 +307,8 @@ pub struct Response {
     reader: BufReader<Box<dyn Stream>>,
     body: Body,
     aborter: Aborter,
+    timeout: Duration,
+    deadline: Deadline,
     /// The SHA-256 of the certificate a TLS answer came with.
     pub peer_sha256: Option<String>,
     _socket: Arc<TcpStream>,
@@ -326,9 +354,10 @@ impl Response {
         Ok(())
     }
 
-    /// The body, or Bad when it's over limit.
+    /// The body, or Bad when it's over limit. All of it has to be in within a time limit, not only each piece.
     pub fn read_capped(&mut self, limit: usize) -> Result<Vec<u8>, Error> {
         let mut raw = Vec::new();
+        set_deadline(&self.deadline, Some(Instant::now() + (self.timeout * 2).max(MIN_REPLY)));
         self.take((limit + 1) as u64).read_to_end(&mut raw)?;
         if raw.len() > limit {
             return Err(Error::Bad(format!("reply over {limit} bytes")));
@@ -441,7 +470,7 @@ fn desktop_metadata() -> String {
     if version.is_empty() { return String::new() }
     // Requests already run off the UI thread; never scan adapters while holding a shared lock.
     let addresses = recent_addresses();
-    format!("X-Telescope-Version: {version}\r\nX-Telescope-Addresses: {addresses}\r\nX-Telescope-Presence: 1\r\n")
+    format!("X-Telescope-Version: {version}\r\nX-Telescope-Addresses: {addresses}\r\n")
 }
 
 /// A paired phone's bearer token plus its certificate pin; opens authenticated requests to it.
@@ -493,13 +522,14 @@ impl PhoneAuth {
         }
         let addr = (url.host.as_str(), url.port).to_socket_addrs()?.next()
             .ok_or_else(|| Error::Bad(format!("no address for {}", url.host)))?;
+        let deadline: Deadline = Arc::new(Mutex::new(Some(Instant::now() + req.timeout + req.timeout.max(MIN_HANDSHAKE))));
         let tcp = TcpStream::connect_timeout(&addr, req.timeout)?;
         tcp.set_read_timeout(Some(req.timeout.min(ABORT_CHECK)))?;
         tcp.set_write_timeout(Some(req.timeout))?;
         tcp.set_nodelay(true)?;
         let shared = Arc::new(tcp.try_clone()?);
         let aborted = Arc::new(AtomicBool::new(false));
-        let mut socket = Socket { stream: tcp, aborted: aborted.clone(), timeout: req.timeout, loopback: addr.ip().is_loopback() };
+        let mut socket = Socket { stream: tcp, aborted: aborted.clone(), timeout: req.timeout, deadline: deadline.clone(), loopback: addr.ip().is_loopback() };
         let aborter = Aborter { aborted, socket: Some(Arc::downgrade(&shared)) };
         if let Some(on_open) = req.on_open {
             on_open(aborter.clone());
@@ -519,8 +549,8 @@ impl PhoneAuth {
         } else {
             Box::new(socket)
         };
-        let mut head = format!("{} {} HTTP/1.1\r\nHost: {}:{}\r\nAccept-Encoding: identity\r\nConnection: close\r\n",
-                               req.method, url.target, url.host, url.port);
+        let mut head = format!("{} {} HTTP/1.1\r\nHost: {}:{}\r\nAccept-Encoding: identity\r\nConnection: close\r\nX-Telescope-Protocol: {}\r\n",
+                               req.method, url.target, url.host, url.port, crate::session_client::SESSION_PROTOCOL);
         if req.token {
             head += &format!("Authorization: Bearer {}\r\n", self.token);
             if url.tls && !self.token.is_empty() { head += &desktop_metadata(); }
@@ -529,6 +559,8 @@ impl PhoneAuth {
             head += &format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len());
         }
         head += "\r\n";
+        // Twice the head's own limit, which is only looked at between reads
+        set_deadline(&deadline, Some(Instant::now() + req.timeout * 2));
         let sent_ns = telescope_core::time::monotonic_ns();
         stream.write_all(head.as_bytes())?;
         if let Some(body) = req.body {
@@ -537,16 +569,16 @@ impl PhoneAuth {
         stream.flush()?;
 
         let mut reader = BufReader::with_capacity(64 * 1024, stream);
-        let deadline = Instant::now() + req.timeout;
+        let head_by = Instant::now() + req.timeout;
         let mut head_bytes = 0;
         let (status, headers) = loop {
-            let line = read_head_line(&mut reader, deadline, &mut head_bytes)?;
+            let line = read_head_line(&mut reader, head_by, &mut head_bytes)?;
             let line = String::from_utf8_lossy(&line);
             let status: u16 = line.split_whitespace().nth(1).filter(|_| line.starts_with("HTTP/")).and_then(|s| s.parse().ok())
                 .ok_or_else(|| Error::Bad(format!("not HTTP: {:?}", line.chars().take(40).collect::<String>())))?;
             let mut headers = Vec::new();
             loop {
-                let h = read_head_line(&mut reader, deadline, &mut head_bytes)?;
+                let h = read_head_line(&mut reader, head_by, &mut head_bytes)?;
                 let h = String::from_utf8_lossy(&h);
                 if h.is_empty() || h.trim().is_empty() {
                     break;
@@ -567,8 +599,9 @@ impl PhoneAuth {
         } else {
             Body::UntilClose
         };
+        set_deadline(&deadline, None);
         let exchange_ns = (sent_ns, telescope_core::time::monotonic_ns());
-        Ok(Response { status, headers, exchange_ns, reader, body, aborter, peer_sha256, _socket: shared })
+        Ok(Response { status, headers, exchange_ns, reader, body, aborter, timeout: req.timeout, deadline, peer_sha256, _socket: shared })
     }
 
     /// A GET or POST whose answer is a capped JSON body.
@@ -949,18 +982,74 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 
+    /// Bytes that arrive one at a time, forever.
+    fn dribble(conn: &mut std::net::TcpStream, byte: u8) {
+        while conn.write_all(&[byte]).is_ok() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     #[test]
-    fn a_head_dribbled_forever_runs_out_of_time() {
+    fn connecting_to_a_phone_and_reading_its_answer_always_end_in_time() {
+        let short = Duration::from_millis(300);
+        let timed_out = |e: &Error| matches!(e, Error::Io(e) if e.kind() == io::ErrorKind::TimedOut);
+        let phone = PhoneAuth::new("t", &pin_of("phone"));
+        // The start of a TLS record of 16 KB, whose rest takes its time
         let port = odd_peer(|conn| {
-            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX: ");
-            while conn.write_all(b"a").is_ok() {
-                std::thread::sleep(Duration::from_millis(20));
-            }
+            let _ = conn.write_all(&[22, 3, 3, 0x40, 0]);
+            dribble(conn, 2);
         });
         let started = Instant::now();
-        let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_millis(500))).err().unwrap();
-        assert!(matches!(&err, Error::Io(e) if e.kind() == io::ErrorKind::TimedOut), "{err}");
+        let err = phone.open(Request::get(&format!("https://127.0.0.1:{port}/"), short)).err().unwrap();
+        assert!(timed_out(&err), "{err}");
+        assert!(started.elapsed() < short + MIN_HANDSHAKE + Duration::from_secs(3));
+
+        let port = odd_peer(|conn| {
+            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX: ");
+            dribble(conn, b'a');
+        });
+        let started = Instant::now();
+        let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), short)).err().unwrap();
+        assert!(timed_out(&err), "{err}");
         assert!(started.elapsed() < Duration::from_secs(3));
+
+        let port = odd_peer(|conn| {
+            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+            dribble(conn, b'a');
+        });
+        let mut resp = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), short)).unwrap();
+        let started = Instant::now();
+        let err = resp.read_capped(1 << 20).err().unwrap();
+        assert!(timed_out(&err), "{err}");
+        assert!(started.elapsed() < MIN_REPLY + Duration::from_secs(3));
+    }
+
+    #[test]
+    fn a_slow_phone_still_gets_through() {
+        use std::net::TcpListener;
+        // Between this computer and the phone: everything the phone says comes in small pieces, over longer than one read may take
+        let server = serve(Some("phone"), ok_or_redirect());
+        let relay = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = relay.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (here, _) = relay.accept().unwrap();
+            let there = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+            let (mut from_here, mut to_there) = (here.try_clone().unwrap(), there.try_clone().unwrap());
+            std::thread::spawn(move || io::copy(&mut from_here, &mut to_there));
+            let (mut from_there, mut to_here) = (there, here);
+            let mut piece = [0u8; 256];
+            while let Ok(n @ 1..) = from_there.read(&mut piece) {
+                std::thread::sleep(Duration::from_millis(120));
+                if to_here.write_all(&piece[..n]).is_err() {
+                    break;
+                }
+            }
+        });
+        let limit = Duration::from_millis(400);
+        let started = Instant::now();
+        let mut resp = PhoneAuth::new("secret", &pin_of("phone")).open(Request::get(&format!("https://127.0.0.1:{port}/v1/ping"), limit)).unwrap();
+        assert_eq!(resp.read_capped(100).unwrap(), br#"{"ok": true}"#);
+        assert!(started.elapsed() > limit, "the phone wasn't slow: {:?}", started.elapsed());
     }
 
     #[test]
