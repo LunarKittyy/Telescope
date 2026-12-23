@@ -6,13 +6,17 @@ import fcntl
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-COMPUTER, PHONE_FIRST, PHONE_LAST = "10.99.0.1", "10.99.0.50", "10.99.0.60"
-LINK = "phone0"
+sys.path.insert(0, str(HERE.parent / "smoothness"))
+from profiles import PROFILES  # noqa: E402
+
+COMPUTER, ROUTER = "10.99.0.1", "10.99.0.2"
+LINK, AIR = "phone0", "wifi0"  # the emulator's network device and the computer's, with wifi.py in between
 SCREEN = (1500, 1000)
 INSIDE = "TELESCOPE_LAB_INSIDE"
 
@@ -51,7 +55,7 @@ def enter(command: list, camera: str | None) -> int:
     empty = [f for f in (f"/run/user/{os.getuid()}", "/dev/snd", "/dev/bus/usb", "/sys/bus/usb/devices", "/tmp/.X11-unix") if Path(f).is_dir()]
     script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), *(f"mount --bind /dev/null {p}" for p in hide), "hostname lab-computer", "ip link set lo up", 'exec "$@"'])
     # A clean environment, or what this terminal was started from reaches the apps
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "USER", "TERM", "TMPDIR", "PYTHONPATH", "ANDROID_HOME", "ANDROID_SDK_ROOT")}
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "USER", "TERM", "TMPDIR", "PYTHONPATH", "ANDROID_HOME", "ANDROID_SDK_ROOT", "TELESCOPE_RIG_FOLDER")}
     # The room ends when this pipe does, so also when this process is killed
     alive, held = os.pipe()
     env[INSIDE] = str(alive)
@@ -153,17 +157,52 @@ class Lab:
 
     # The phone's Wi-Fi ends in a network device here, so both apps see each other as on a home network
     def _network(self) -> None:
-        for words in (("ip", "tuntap", "add", "dev", LINK, "mode", "tap"), ("ip", "addr", "add", f"{COMPUTER}/24", "dev", LINK), ("ip", "link", "set", LINK, "up")):
-            done = run(*words)
-            if done.returncode:
-                raise Trouble(f"{' '.join(words)}: {done.stderr.strip()}")
-        self.start("dnsmasq", "dnsmasq", "--no-daemon", "--conf-file=/dev/null", f"--interface={LINK}", "--bind-interfaces", "--leasefile-ro", "--log-dhcp",
-                   f"--dhcp-range={PHONE_FIRST},{PHONE_LAST},1h", f"--dhcp-option=3,{COMPUTER}", f"--dhcp-option=6,{COMPUTER}", "--no-resolv", "--no-hosts",
-                   f"--address=/#/{COMPUTER}", f"--user={os.environ.get('USER', 'nobody')}", "--pid-file=")
+        self._ip("tuntap", "add", "dev", LINK, "mode", "tap")
+        # Only wifi.py may answer on the phone's side of the air
+        Path(f"/proc/sys/net/ipv6/conf/{LINK}/disable_ipv6").write_text("1")
+        Path(f"/proc/sys/net/ipv4/conf/{LINK}/arp_ignore").write_text("8")
+        self._ip("link", "set", LINK, "up")
+        self.start("wifi", sys.executable, HERE / "wifi.py", AIR, LINK, stdin=subprocess.PIPE)
+        wait("The Wi-Fi's start", lambda: self.running["wifi"].poll() is not None or "ready" in (self.logs / "wifi.log").read_text(), 10)
+        if self.running["wifi"].poll() is not None:
+            raise Trouble(f"The Wi-Fi didn't start, see {self.logs / 'wifi.log'}")
+        # The router stays when the computer sleeps, or Android would leave the network
+        self._ip("addr", "add", f"{ROUTER}/24", "dev", AIR)
+        self.computer(True)
+        self.addresses = 40
+        self.next_addresses()
+
+    def _ip(self, *words) -> None:
+        done = run("ip", *words)
+        if done.returncode:
+            raise Trouble(f"ip {' '.join(words)}: {done.stderr.strip()}")
+
+    def next_addresses(self) -> None:
+        """Starts the router's part that gives out addresses, with ten it hasn't used before."""
+        self.stop("dnsmasq")
+        self.addresses = self.addresses + 10 if self.addresses < 240 else 50
+        first = COMPUTER.rsplit(".", 1)[0] + f".{self.addresses}"
+        self.start("dnsmasq", "dnsmasq", "--no-daemon", "--conf-file=/dev/null", f"--interface={AIR}", "--bind-interfaces", "--leasefile-ro", "--log-dhcp", "--dhcp-authoritative",
+                   f"--dhcp-range={first},{first[:-1]}9,1h", f"--dhcp-option=3,{ROUTER}", f"--dhcp-option=6,{ROUTER}", "--no-resolv", "--no-hosts",
+                   f"--address=/#/{ROUTER}", f"--user={os.environ.get('USER', 'nobody')}", "--pid-file=")
 
     def link(self, up: bool) -> None:
         """Pulls the network's plug or puts it back: packets stop, and neither side is told."""
         run("ip", "link", "set", LINK, "up" if up else "down", check=True)
+
+    def computer(self, there: bool) -> None:
+        """Takes the computer off the network or puts it back, with the Wi-Fi and its router still there."""
+        self._ip("addr", "add" if there else "del", f"{COMPUTER}/24", "dev", AIR)
+
+    def wifi(self, profile: str) -> None:
+        """Makes the Wi-Fi as bad as a profile of ../smoothness/profiles.py, or "good"."""
+        if profile != "good" and profile not in PROFILES:
+            raise Trouble(f"there's no network profile called {profile}, see automation/smoothness/profiles.py")
+        air = self.running["wifi"]
+        if air.poll() is not None:
+            raise Trouble(f"The Wi-Fi stopped, see {self.logs / 'wifi.log'}")
+        air.stdin.write(f"{profile}\n".encode())
+        air.stdin.flush()
 
     def _bus(self) -> None:
         services = self.folder / "services"
@@ -236,11 +275,9 @@ class CameraFile:
 
     KEEP = 90
 
-    def __init__(self, folder: Path):
-        self.device, self.library = folder / "camera", folder / "camera_file.so"
-        done = run("cc", "-shared", "-fPIC", "-O1", HERE / "camera_file.c", "-o", self.library, "-ldl")
-        if done.returncode:
-            raise Trouble(f"camera_file.c didn't compile: {done.stderr}")
+    def __init__(self, folder: Path, library: Path | None = None):
+        """library: camera_file.c when it's compiled already."""
+        self.device, self.library = folder / "camera", library or self.compile(folder / "camera_file.so")
         os.mkfifo(self.device)
         self.env = {"LD_PRELOAD": str(self.library), "CAMERA_FILE": str(self.device)}
         self.frames, self.count, self.sizes, self.broken = [], 0, [], False
@@ -249,6 +286,13 @@ class CameraFile:
         self.pipe = os.open(self.device, os.O_RDWR)
         fcntl.fcntl(self.pipe, fcntl.F_SETPIPE_SZ, 1 << 20)
         threading.Thread(target=self._read, daemon=True).start()
+
+    @staticmethod
+    def compile(library: Path) -> Path:
+        done = run("cc", "-shared", "-fPIC", "-O1", HERE / "camera_file.c", "-o", library, "-ldl")
+        if done.returncode:
+            raise Trouble(f"camera_file.c didn't compile: {done.stderr}")
+        return library
 
     def _read(self) -> None:
         size, buffer = None, b""
