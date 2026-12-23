@@ -21,6 +21,7 @@ use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::py;
 use telescope_core::source::RouteSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
 
@@ -1378,24 +1379,16 @@ impl Plugin for MicrophonePlugin {
         };
         // the slider holds it inside the range, once that is known
         self.gain_db = gain.clamp(GAIN_MIN_DB, if self.max_gain_told { self.max_gain_db } else { GAIN_TOP_DB });
-        let truthy = |k: &str| match cfg.get(k) {
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-            Some(Value::String(s)) => !s.is_empty(),
-            Some(Value::Array(a)) => !a.is_empty(),
-            Some(Value::Object(o)) => !o.is_empty(),
-            _ => false,
-        };
-        self.auto_level = truthy("auto_level");
+        self.auto_level = py::truthy(cfg.get("auto_level"));
         // kept for when RNNoise can be loaded again
-        self.noise_reduction = truthy("noise_reduction");
+        self.noise_reduction = py::truthy(cfg.get("noise_reduction"));
         self.picked_input = cfg.get("phone_mic").and_then(Value::as_str).unwrap_or_default().to_string();
         if let Some(w) = &self.worker {
             w.set_gain(10f32.powf(self.gain_db as f32 / 20.0));
             w.set_auto_level(self.auto_level);
             w.set_noise_reduction(self.noise_reduction && self.nr_problem.is_empty());
         }
-        self.pending = Some(truthy("enabled"));
+        self.pending = Some(py::truthy(cfg.get("enabled")));
         Ok(())
     }
 

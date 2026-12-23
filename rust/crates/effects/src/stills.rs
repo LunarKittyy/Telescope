@@ -1,7 +1,7 @@
 //! What the photo plugins share about the phone's stills: what a lens can take, the options a set of picks asks for and the folder photos
 //! go to unless told otherwise. Plain helpers with no plugin in them, so Photos and Phototrap each use them without using each other.
 
-use crate::shared::py_float;
+use telescope_core::py;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -172,7 +172,7 @@ pub fn text<'a>(choices: &'a Choices, key: &str) -> &'a str {
 }
 
 pub fn number(choices: &Choices, key: &str, default: f64) -> f64 {
-    choices.get(key).and_then(py_float).filter(|v| v.is_finite()).unwrap_or(default)
+    choices.get(key).and_then(py::float).filter(|v| v.is_finite()).unwrap_or(default)
 }
 
 /// What the card offers for this lens, given what's picked, as keys. A maker's mode only saves single JPEGs or bursts of them and sets

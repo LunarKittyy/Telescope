@@ -25,7 +25,7 @@ pub struct SourceName {
     pub about: SourceAbout,
 }
 
-/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and
+/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundKindSources) and
 /// hears FoundSourceAdded when the person presses Add.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FoundSource {
@@ -42,7 +42,7 @@ pub struct FoundSource {
 }
 
 /// A kind of source a plugin offers in Add a source (SourceKindOffered), whose own step asks for an address unless it names a source. Every
-/// text is in the person's language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
+/// text is in the person's language already. The ids of its sources, and of what it finds on the network (FoundKindSources), start with "<id>:".
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceKindOffer {
     pub id: String,
@@ -287,13 +287,10 @@ events! {
     "idle_outputs" => IdleOutputs { slots: Vec<u32> },
     /// How many streams run at once now.
     "streams_changed" => StreamsChanged { count: u32 },
-    /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
-    /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
-    "found_sources" => FoundSources { sources: Vec<FoundSource> },
-    /// What one kind of source (SourceKindOffered) found now; replaces that kind's last list and leaves the others. Their ids start
-    /// with "<kind>:".
+    /// What one kind of source (SourceKindOffered) found on the network now that could be added; replaces that kind's last list and leaves
+    /// the others. Their ids start with "<kind>:". Sources shows them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
     "found_kind_sources" => FoundKindSources { kind: String, sources: Vec<FoundSource> },
-    /// Add was pressed on one of found_sources: whoever found it adds it.
+    /// Add was pressed on one of found_kind_sources: whoever found it adds it.
     "found_source_added" => FoundSourceAdded { source_id: String },
     /// A plugin offers a kind of source in Add a source; again whenever its sources change.
     "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },

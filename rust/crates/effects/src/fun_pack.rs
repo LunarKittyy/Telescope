@@ -10,7 +10,7 @@ use crate::cpu::Rgb;
 use crate::fun_effects::{self as fx, Clones, Effect, Inputs, Look, PlateMask};
 use crate::imgops::Gray;
 use crate::mosh::{Mosh, MosherFactory};
-use crate::shared::{mask_of, Paired};
+use crate::shared::{mask_of, with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
@@ -906,10 +906,7 @@ impl Plugin for FunPackPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = FunPackPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props(None)) {
-            p.extend(all);
-        }
+        let props = with_props(FunPackPlugin::fixed_props(), self.all_props(None));
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "FunPackCard".into(), props }, region: "right".into() })
     }
 
