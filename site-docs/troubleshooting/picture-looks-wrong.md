@@ -53,6 +53,7 @@ Set **White balance**{{ <button_icon name="thermometer" /> }} on the **Camera** 
 If only one app shows them wrong:
 
 - **OBS on Windows:** open the camera's properties in OBS and set **Color Space** to **Default**.
+- **OBS on Linux:** close other apps that read the camera. OBS and browsers read its colours in different ways, and with both open Telescope goes by the browser.
 - **Firefox on Windows:** its greens come out a little too bright. Chrome and Edge show them right.
 
 ## A webcam or capture card shows black {#capture}

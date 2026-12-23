@@ -82,6 +82,10 @@ pub struct VirtualCameras {
 #[cfg(target_os = "linux")]
 struct V4l2 {
     camera: v4l2::VirtualCamera,
+    /// Says when OBS alone reads the camera, which takes every camera's picture for BT.709.
+    obs: Option<v4l2::ObsWatch>,
+    /// The picture in BT.709, kept for its allocation.
+    bt709: Vec<u8>,
     /// The same pictures for the camera's PipeWire source.
     pipewire: Option<pipewire_camera::Feed>,
 }
@@ -103,6 +107,9 @@ impl VideoOutput for V4l2 {
         }
         let wrote = if v4l2::takes_bgr(frame.width, frame.height) {
             camera.send(&convert::i420_to_bgr(frame))
+        } else if self.obs.as_ref().is_some_and(v4l2::ObsWatch::alone) {
+            bt709::planes_into(frame, &mut self.bt709);
+            camera.send(&self.bt709)
         } else {
             camera.send(&frame.data)
         };
@@ -170,7 +177,8 @@ fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u3
     v4l2::VirtualCamera::open(&device, width, height, fps)
         .map(|camera| {
             let pipewire = publish.then(|| pipewire_camera::Feed::join(slot, slot_label(slot), &device));
-            Box::new(V4l2 { camera, pipewire }) as Box<dyn VideoOutput>
+            let obs = v4l2::ObsWatch::start(&device);
+            Box::new(V4l2 { camera, obs, bt709: Vec::new(), pipewire }) as Box<dyn VideoOutput>
         })
         .map_err(|e| if e.raw_os_error().is_some() { format!("{device}: {e}") } else { e.to_string() })
 }
@@ -666,7 +674,7 @@ mod tests {
     fn written(width: u32, height: u32, frame: &Frame) -> Vec<u8> {
         let path = telescope_core::testing::scratch_dir("vcam-wire").join("frame");
         let file = std::fs::File::create(&path).unwrap();
-        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), pipewire: None }.send(frame).unwrap();
+        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), obs: None, bt709: Vec::new(), pipewire: None }.send(frame).unwrap();
         std::fs::read(&path).unwrap()
     }
 
