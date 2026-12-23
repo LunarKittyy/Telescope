@@ -22,9 +22,8 @@ for mm, id in ((15, "2"), (23, "0"), (85, "4")):
 
 # Setting up and pairing
 SOURCES["setup"] = (("--setup-clip",), state("0"))
-QR = "QR code that downloads the phone app"
-whole("checklist", "setup", 1310, box=(0, 58, 874, 578), code=QR)
-app("code-download", "setup", at="OnboardingCard", margin=0, above=-113, h=585, code=QR)
+whole("checklist", "setup", 1310, box=(0, 58.67, 873.33, 578.67))
+app("code-download", "setup", at="OnboardingCard", margin=0, above=-113, h=585)
 app("code-pairing", "pair-ready", at="DialogFrame", margin=0, h=585)
 app("pair-firewall-windows", "pair-firewall", "Allow", margin=0, above=11, h=270)
 app("pair-firewall-linux", "pair-ufw", "Copy", margin=0, above=40, h=390)
@@ -127,6 +126,7 @@ whole("mic", "mic-louder", 920)
 # Made by hand, with the code whose look they show. pictures.py says which may be old, never touches them
 PHONE = "android/app/src/main/res/layout android/app/src/main/res/values/strings.xml"
 hand("a photo of the phone app", PHONE, *(f"steps/{n}.webp" for n in ("phone-battery-allow", "phone-copy-diagnostics", "phone-moon", "phone-pair-a-computer", "phone-pairing-failed", "phone-settings", "wait-for-computer")))
+hand("the phone in the how-to clip, made by phone.py", PHONE, "automation/site-media/phone")
 hand("Settings on Windows", "rust/crates/setup/ui/setup.slint", "steps/driver-install.webp", "steps/graphics-api.webp")
 hand("the checklist on Windows", "rust/crates/shell/ui/cards/onboarding.slint", "steps/checklist-windows.webp")
 hand("a banner during a stream", "rust/crates/shell/ui/frame.slint", "steps/banner-battery.webp", "steps/banner-camera-taken.webp")

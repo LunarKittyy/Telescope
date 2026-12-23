@@ -2007,7 +2007,7 @@ fn resized(scene: Scene, width: f32, height: Option<f32>) -> Scene {
 fn run_play(words: &[String]) -> Result<(), String> {
     let value = |flag: &str| words.iter().position(|w| w == flag).and_then(|i| words.get(i + 1));
     // the how-to clips show a code people can scan
-    telescope_core::version::link_as_released();
+    telescope_core::version::link_newest();
     let id = value("--play").ok_or("--play needs a scene")?;
     let scale = value("--scale").map_or(Ok(2.0), |s| s.parse::<f32>().map_err(|_| format!("not a scale: {s}")))?;
     let mut scene = starts().into_iter().chain(all()).find(|s| &s.id == id).ok_or_else(|| format!("no such scene: {id}"))?;
@@ -2067,6 +2067,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
     let file_after = |flag: &str| words.iter().position(|w| w == flag).map(|i| words.get(i + 1).ok_or(format!("{flag} needs a file"))).transpose();
     let (site_window, setup_clip) = (file_after("--site-window")?, file_after("--setup-clip")?);
     if let Some(file) = site_window.or(setup_clip) {
+        telescope_core::version::link_newest();
         let lines = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
         let scenes = if site_window.is_some() { site_window_scenes(&lines)? } else { setup_clip_scenes(&lines)? };
         let scale = words.iter().position(|w| w == "--scale").and_then(|i| words.get(i + 1)).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.0);

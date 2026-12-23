@@ -37,14 +37,14 @@ The site's other clips (setup, pro, lenses, framing, chroma, desk, fun, grading 
 
 - For everything but `pictures.py`, the desktop app built in `rust/` (`cargo build -p telescope-app`), or `TELESCOPE_RS=/path/to/telescope-rs`. Run the scenes headless, never as a window on your desktop.
 - Linux with `bwrap` (bubblewrap) for `pictures.py`.
-- Python 3 with `playwright`, `Pillow`, `numpy`, `opencv-python` and `qrcode`, and a Chromium for Playwright (`playwright install chromium`, or `CHROMIUM=/path/to/chromium`).
+- Python 3 with `playwright`, `Pillow`, `numpy` and `opencv-python`, and a Chromium for Playwright (`playwright install chromium`, or `CHROMIUM=/path/to/chromium`).
 - ffmpeg with libx264, libwebp and libaom-av1.
 
 Run everything from this folder. Frames and other generated files go in `work/` (or `SITE_MEDIA_WORK`), which git ignores. Finished clips go to `site/media` under the same names as before: `NAME.mp4`, `NAME.webp`, `NAME-poster.webp`, plus `NAME.avif` for the README.
 
 ## How-to clips
 
-`howto.py` plays a short script on the real desktop app and films it. The buttons, the dialogs and the way they move are the app's own. The code for the phone app is the one a released Telescope shows. The pointer finds every control by its name. After a layout change the same script makes a new clip.
+`howto.py` plays a short script on the real desktop app and films it. The buttons, the dialogs and the way they move are the app's own. The code for the phone app downloads the newest release. The pointer finds every control by its name. After a layout change the same script makes a new clip.
 
 ```
 python howto.py howtos/pair-a-phone.txt

@@ -13,7 +13,6 @@ from compare import difference, git
 MEDIA = ROOT / "site" / "media"
 MADE_FROM = HERE / "made-from.txt"
 RELEASES = "https://github.com/LunarKittyy/Telescope/releases"
-APK = f"{RELEASES}/latest/download/Telescope.apk"
 OUT = WORK / "pictures"
 PAD = 5  # between a button and its outline
 SCALE = 2
@@ -139,7 +138,7 @@ class Shot:
             raise Problem("what it outlines isn't on a card. Name one with at=")
         return min(around, key=lambda a: (a[2] - a[0]) * (a[3] - a[1]))
 
-    def crop(self, name, *outlined, at=None, margin=6, above=None, row=False, w=None, h=478, code=None):
+    def crop(self, name, *outlined, at=None, margin=6, above=None, row=False, w=None, h=478):
         """The card with `outlined` in it from its top, or from `above` pixels over that, with an outline around it (the whole row with `row`). `at` names the card, for a picture without an outline or a button outside every card."""
         base = self.rect(at) if at else None
         marks = [[base[i % 2] + v * SCALE for i, v in enumerate(o)] if isinstance(o, tuple) and len(o) == 4 else self.rect(o) for o in outlined]
@@ -152,18 +151,11 @@ class Shot:
         for ring in rings:
             if ring[0] < x or ring[1] < y or ring[2] > x + wide or ring[3] > y + wide * h / 800:
                 raise Problem("what it outlines is no longer inside the picture. Change its line in pictures_list.py")
-        return doc_pictures.panel(self.image, x, y, wide, *rings, h=h, code=code and self.code(code))
+        return doc_pictures.panel(self.image, x, y, wide, *rings, h=h)
 
-    def code(self, name):
-        """What doc_pictures.recode needs to put the newest release's link in a download code."""
-        x0, y0, x1, y1 = (round(v) for v in self.rect(name))
-        middle = self.image.crop((x0, y0, x1, y1)).convert("L").point(lambda v: 255 * (v < 40)).crop((4, 4, x1 - x0 - 4, y1 - y0 - 4)).getbbox()
-        return [x0 + 4 + middle[0], y0 + 4 + middle[1], x0 + 4 + middle[2], y0 + 4 + middle[3]], APK
-
-    def whole(self, name, size=None, box=None, code=None):
+    def whole(self, name, size=None, box=None):
         """The picture as it is, or a box of it in the app's pixels, this many pixels wide."""
-        im = doc_pictures.recode(self.image, *self.code(code)) if code else self.image
-        im = im.crop([round(v * SCALE) for v in box]) if box else im
+        im = self.image.crop([round(v * SCALE) for v in box]) if box else self.image
         return im.resize((size, round(size * im.height / im.width)), Image.LANCZOS) if size else im
 
 def read(path):
@@ -243,7 +235,7 @@ def by_hand(version):
         raise Problem(f"this checkout doesn't have {to}. Run `git fetch --tags`")
     old = {}
     for name, (covers, how) in HAND.items():
-        taken = git("log", "-1", "--format=%h", "--", f"site/media/{name}")
+        taken = git("log", "-1", "--format=%h", "--", name if name.startswith("automation/") else f"site/media/{name}")
         since = [c for c in git("log", "--no-merges", "--format=%s", f"{taken}..{to}", "--", *covers.split()).splitlines() if c]
         if since:
             old.setdefault(how, ([], {}))[0].append(Path(name).stem)
