@@ -133,12 +133,12 @@ pub fn reverse_name(server: SocketAddr, address: Ipv4Addr, wait: Duration) -> Op
     let [a, b, c, d] = address.octets();
     let asked = format!("{d}.{c}.{b}.{a}.in-addr.arpa");
     let socket = UdpSocket::bind(("0.0.0.0", 0)).ok()?;
-    socket.set_read_timeout(Some(wait)).ok()?;
+    socket.set_nonblocking(true).ok()?;
     socket.connect(server).ok()?;
     let id = u16::from_be_bytes(crate::util::random_bytes());
     socket.send(&mdns::query(id, &asked, mdns::PTR)).ok()?;
     let mut buf = [0u8; 1500];
-    let n = socket.recv(&mut buf).ok()?;
+    let (n, _) = crate::net::recv_within(&socket, &mut buf, wait).ok()?;
     let message = mdns::parse(&buf[..n])?;
     if message.id != id || !message.response {
         return None;

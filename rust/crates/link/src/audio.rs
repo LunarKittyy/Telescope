@@ -4,7 +4,8 @@
 
 use crate::feeds::StopHandle;
 use crate::https::{Aborter, PhoneAuth, Request, Response, Url};
-use crate::udp::{open_session, wait_readable, Session, HELLO, HELLO_S, NACK, SOUND_FAILED};
+use crate::net::wait_readable;
+use crate::udp::{open_session, Session, HELLO, HELLO_S, NACK, SOUND_FAILED};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::time::{Duration, Instant};
@@ -253,6 +254,7 @@ pub fn phone_mic_reason(code: Option<&str>, english: &str) -> String {
 mod tests {
     use super::*;
     use crate::https::testing::*;
+    use crate::net::recv_within;
     use crate::udp::{udp_failed, Seal, TO_DESKTOP, TO_PHONE};
     use base64::Engine;
     use std::io::Write;
@@ -375,9 +377,9 @@ mod tests {
                             sock.send_to(&out.seal(&piece), ("127.0.0.1", port)).unwrap();
                         }
                     }
-                    sock.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                    sock.set_nonblocking(true).unwrap();
                     let mut buf = [0u8; 2048];
-                    while let Ok((n, from)) = sock.recv_from(&mut buf) {
+                    while let Ok((n, from)) = recv_within(&sock, &mut buf, Duration::from_secs(3)) {
                         let Some(said) = back.open(&buf[..n]) else { continue };
                         if said[0] == NACK {
                             let _ = sock.send_to(&out.seal(&sent(&[4])[0]), from);
