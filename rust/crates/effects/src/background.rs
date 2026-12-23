@@ -8,11 +8,11 @@ use crate::shared::{no_pictures, thumb_of, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, Weak};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::config::clamped_int;
 use telescope_core::event::Event;
-use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep};
+use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares};
@@ -180,6 +180,8 @@ struct Step {
     quarter: Option<Quarter>,
     /// The pictures the card's shader was last given, for as long as the mask they come from is the same
     card: CardPictures,
+    /// The cut-out last made for the card's shader, to know it by when the frame ends up on the CPU after all.
+    card_alpha: Weak<Alpha>,
     /// The single mask snapshot shared by the card's textures and cutout for a frame.
     card_mask: Option<CardMask>,
     /// The picture covering a frame of this size, as the card takes it (the same data for as long as nothing changes, so it goes up once).
@@ -268,6 +270,15 @@ fn background_alpha(w: usize, h: usize, data: Vec<u8>) -> Arc<Alpha> {
 }
 
 impl CpuStep for Step {
+    /// With Background off it's only there for a cut-out, which can be asked of a stream the panels don't show: no new steps reach that one
+    fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+        self.settings.mode == 0 && (cut_out || !source_id.map_or_else(|| self.wanted.any(), |id| self.wanted.has(id)))
+    }
+
+    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
+        if self.settings.mode == 0 && !self.wanted.has(ctx.source_id()) { Touch::Nothing } else { Touch::Changes }
+    }
+
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
         let mut spares = std::mem::take(&mut self.spares);
         with_spares(&mut spares, || self.run(frame, ctx));
@@ -293,29 +304,12 @@ impl CpuStep for Step {
     /// The cut-out for a stream that wants it, made on the CPU the way `run` makes it, since the card's blur never gives the frame one.
     fn card_cut_out(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<Alpha>> {
         let snapshot = self.card_mask.take();
-        if self.settings.mode == 0 || !self.wants_cut_out(frame, ctx) {
+        if !self.wants_cut_out(frame, ctx) {
             return None;
         }
-        let (w, h) = (frame.width as usize, frame.height as usize);
-        let by_planes = frame.format == PixelFormat::I420 && w >= 2 && h >= 2 && (frame.surface().is_some() || frame.i420_planes().is_some());
-        let size = if by_planes { ((w / 4).max(1), (h / 4).max(1)) } else { (w, h) };
-        let mask = match snapshot.filter(|s| s.source == ctx.source_id() && s.number == frame.number && s.size == size) {
-            Some(snapshot) => snapshot.mask,
-            None => self.mask_at(frame, ctx, size),
-        };
-        // No mask yet is nobody to cut out, the same as `run` gives
-        let Some(mask) = mask else { return Some(background_alpha(w, h, vec![0; w * h])) };
-        if by_planes {
-            let mut q = self.derive(mask, (w, h), true);
-            let alpha = q.alpha((w, h));
-            self.quarter = Some(q);
-            Some(alpha)
-        } else {
-            let mut derived = self.derived_for(mask, (w, h));
-            let alpha = derived.alpha();
-            self.derived = Some(derived);
-            Some(alpha)
-        }
+        let alpha = self.card_cut_out_from(snapshot, frame, ctx);
+        self.card_alpha = Arc::downgrade(&alpha);
+        Some(alpha)
     }
 
     /// The cutout and the share of the room the blur may take from, made from the mask the way the CPU way makes them for this frame's format (a quarter-size mask for planes, the full-size one otherwise); with no mask or nobody in it they're left out, which the shader reads as no cutout and a plain blur.
@@ -359,6 +353,30 @@ impl CpuStep for Step {
 }
 
 impl Step {
+    /// The cut-out plane for the card's frame, from the mask its textures were made with where that's this frame's.
+    fn card_cut_out_from(&mut self, snapshot: Option<CardMask>, frame: &Frame, ctx: &dyn FrameContext) -> Arc<Alpha> {
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let by_planes = frame.format == PixelFormat::I420 && w >= 2 && h >= 2 && (frame.surface().is_some() || frame.i420_planes().is_some());
+        let size = if by_planes { ((w / 4).max(1), (h / 4).max(1)) } else { (w, h) };
+        let mask = match snapshot.filter(|s| s.source == ctx.source_id() && s.number == frame.number && s.size == size) {
+            Some(snapshot) => snapshot.mask,
+            None => self.mask_at(frame, ctx, size),
+        };
+        // No mask yet is nobody to cut out, the same as `run` gives
+        let Some(mask) = mask else { return background_alpha(w, h, vec![0; w * h]) };
+        if by_planes {
+            let mut q = self.derive(mask, (w, h), true);
+            let alpha = q.alpha((w, h));
+            self.quarter = Some(q);
+            alpha
+        } else {
+            let mut derived = self.derived_for(mask, (w, h));
+            let alpha = derived.alpha();
+            self.derived = Some(derived);
+            alpha
+        }
+    }
+
     /// The picture of Picture mode scaled to cover a frame of this size, as the Rgba picture the card takes; None in blur mode.
     fn card_room_picture(&mut self, size: (usize, usize)) -> Option<Frame> {
         let Backdrop::Picture(picture) = self.backdrop() else { return None };
@@ -425,7 +443,9 @@ fn card_picture_step() -> ShaderStep {
 
 impl Step {
     fn run(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        if self.settings.mode == 0 {
+        // Off, unless the stream's cut-out is wanted and Chroma key didn't make it: then it's Blur, also when the card failed after the cut-out was made for it
+        let from_the_card = frame.alpha().is_some_and(|a| std::ptr::eq(Arc::as_ptr(a), self.card_alpha.as_ptr()));
+        if self.settings.mode == 0 && !from_the_card && !self.wants_cut_out(frame, ctx) {
             return;
         }
         if self.run_planes(frame, ctx) {
@@ -710,9 +730,7 @@ impl BackgroundPlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.report_hiding(host);
         let mut props = self.all_props();
-        // A processor MediaPipe doesn't run on can still use the high quality cutout, which needs nothing from it
-        let only_cutout = !host.vision_pack().available && host.matting_pack().available;
-        let problem = if only_cutout { tr("Only High quality cutout works on this computer's processor.") } else { String::new() };
+        let (only_cutout, problem) = (vision_row::only_cutout(&*host), vision_row::background_problem(&*host));
         let row = vision_row::props(&*host, self.mode != 0 && !(only_cutout && self.high_quality), &problem);
         // The preview shows the blur only while it streams and the person can be told from the room; until then the bubble does
         let working = host.is_streaming() && row.get("vision-text").and_then(Value::as_str) == Some("");
@@ -976,19 +994,16 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        if self.mode == 0 {
-            return None;
-        }
-        let settings = Settings { mode: self.mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
-        let blur = MODES[self.mode].0 == "blur";
-        let step = Box::new(Step { settings, wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_mask: None, card_room: None });
+        // Blur that only a cut-out switched on isn't the chosen mode, and its step stops by itself
+        let mode = if self.auto_on { 0 } else { self.mode };
+        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
+        let step = Box::new(Step { settings, wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None });
         // Both go to the graphics card while it has room; a picture that can't be read leaves Picture mode on the CPU, where it blurs
-        Some(if blur {
-            FrameStep::Either(card_blur(self.blur), step)
-        } else if self.picture.is_some() {
-            FrameStep::Either(card_picture_step(), step)
-        } else {
-            FrameStep::Cpu(step)
+        Some(match (MODES[mode].0, &self.picture) {
+            ("picture", Some(_)) => FrameStep::Either(card_picture_step(), step),
+            ("picture", None) => FrameStep::Cpu(step),
+            // Off is the blur too, for as long as a cut-out is wanted
+            _ => FrameStep::Either(card_blur(self.blur), step),
         })
     }
 

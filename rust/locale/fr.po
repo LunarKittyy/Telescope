@@ -1559,6 +1559,9 @@ msgstr "Coupe"
 msgid "Cut out"
 msgstr "Détourer"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Détourez vos cheveux et vos contours plus nettement, pour environ 40 % d'un cœur de processeur."
 
@@ -2899,8 +2902,8 @@ msgstr "Elle reste dans vos sources et réapparaît dans la liste."
 msgid "It stays in your sources but leaves the picker."
 msgstr "Elle reste dans vos sources, mais sort de la liste."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Elle utilise le détourage de la personne de l'effet Arrière-plan ou Chroma key. Pour le flux que vous regardez, elle fait passer Arrière-plan en Flou tant que rien d'autre ne l'utilise. Un autre flux n'a un arrière-plan transparent que si Arrière-plan ou Chroma key est activé pour lui."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Ses paramètres sont conservés pour sa prochaine réactivation."
@@ -9731,6 +9734,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} existe déjà et n'est pas un périphérique v4l2loopback."
 
@@ -10887,6 +10894,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Elle prend le relais dès que deux de ses flux sont actifs."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Elle utilise le détourage de la personne de l'effet Arrière-plan ou Chroma key. Pour le flux que vous regardez, elle fait passer Arrière-plan en Flou tant que rien d'autre ne l'utilise. Un autre flux n'a un arrière-plan transparent que si Arrière-plan ou Chroma key est activé pour lui."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."
