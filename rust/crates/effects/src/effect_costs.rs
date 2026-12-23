@@ -191,7 +191,7 @@ fn effect_costs() {
     crate::filters::tests_ignore_the_clock::set(true);
     let env = |name: &str| std::env::var(name).unwrap_or_default();
     let clip = std::fs::read(env("COSTS_CLIP")).unwrap_or_default();
-    let mut pictures: Vec<Frame> = clip.chunks_exact(W * H * 3 / 2).map(|p| Frame::new(W as u32, H as u32, PixelFormat::I420, p.to_vec())).collect();
+    let mut pictures: Vec<Frame> = clip.as_chunks::<{ W * H * 3 / 2 }>().0.iter().map(|p| Frame::new(W as u32, H as u32, PixelFormat::I420, p.to_vec())).collect();
     if pictures.is_empty() {
         pictures = (0..8).map(picture).collect();
     }

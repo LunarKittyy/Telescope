@@ -137,7 +137,7 @@ fn shrink(px: &[u8], ch: usize, w: usize, h: usize, f: usize) -> (Vec<f32>, usiz
             let lines = &px[y * f * line..((y + 1) * f * line).min(px.len())];
             sums.fill(0);
             lines.chunks_exact(line).for_each(|line| add_row(line, &mut sums));
-            if f == 2 && ch == 1 && w % 2 == 0 {
+            if f == 2 && ch == 1 && w.is_multiple_of(2) {
                 pairs(&sums, (0.5 * line as f32) / lines.len() as f32, out);
                 continue;
             }
@@ -398,7 +398,7 @@ fn add_film_grain(p: &mut Planes, f: &Finish, number: u32) {
     in_rows(p.y, w, |first, rows| {
         let (mut cells, mut grain) = (vec![0f32; w.div_ceil(cell)], vec![0f32; w]);
         for (y, row) in (first..).zip(rows.chunks_exact_mut(w)) {
-            if y == first || y % cell == 0 {
+            if y == first || y.is_multiple_of(cell) {
                 grain_row((y / cell) as u32, number, &mut cells);
                 grain.chunks_mut(cell).zip(&cells).for_each(|(run, v)| run.fill(*v));
             }
