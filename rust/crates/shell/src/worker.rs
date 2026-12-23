@@ -519,6 +519,8 @@ struct Shared {
     fps_cell: Mutex<Option<Arc<AtomicU32>>>,
     camera_size: Mutex<Option<(u32, u32)>>,
     stopper: Mutex<Option<Box<dyn FeedStopper>>>,
+    /// The same for the new route a hand-over is trying.
+    trying: Mutex<Option<Box<dyn FeedStopper>>>,
     /// The feeds being opened right now, which a stop has to reach before they have a stopper.
     opening: Mutex<Vec<telescope_core::media::OpenStop>>,
     handover_busy: AtomicBool,
@@ -664,7 +666,7 @@ impl StreamWorker {
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
-            last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), opening: Mutex::new(Vec::new()),
+            last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
         });
@@ -775,8 +777,10 @@ impl StreamWorker {
         s.stop.store(true, Ordering::SeqCst);
         s.restart_vcam.set();
         s.nudge.set();
-        if let Some(stopper) = s.stopper.lock().unwrap().as_ref() {
-            stopper.stop();
+        for stopper in [&s.stopper, &s.trying] {
+            if let Some(stopper) = stopper.lock().unwrap().as_ref() {
+                stopper.stop();
+            }
         }
         for open in s.opening.lock().unwrap().iter() {
             open.stop();
@@ -1768,7 +1772,10 @@ impl Shared {
         };
         match opened {
             Ok((mut cap, extras)) => {
-                if self.healthy(&mut cap) {
+                *self.trying.lock().unwrap() = Some(cap.stopper());
+                let healthy = self.healthy(&mut cap);
+                *self.trying.lock().unwrap() = None;
+                if healthy {
                     *self.handover_ready.lock().unwrap() = Some((cap, url.clone(), taken.clone(), extras));
                     self.nudge.set();
                     let give_up = Instant::now() + HANDOVER_TAKE;
