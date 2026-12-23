@@ -10,7 +10,7 @@ hint = "The phone can't reach the computer"
 h1 = "Pairing fails"
 lede = "You scan the code and the phone shows “Couldn't reach your computer.”, or nothing happens."
 covers = ["rust/crates/link/src/firewall.rs", "rust/crates/link/src/pairing.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

@@ -13,6 +13,7 @@ use telescope_core::gpu_marker::{self, Card};
 use telescope_core::gpu_pick::{self, Api, Candidate, Kind};
 use telescope_core::frame::{Frame, PersonCut, PixelFormat, ShaderStep};
 use telescope_core::image::{spare_bytes, spare_room};
+use telescope_core::orientation::unturned;
 use telescope_core::shader;
 use telescope_core::time::{monotonic_ns, span};
 use wgpu::naga;
@@ -22,6 +23,9 @@ const BLOCK_CHROMA: u32 = 8;
 /// Set on the convert shader's mode so ToY/ToU/ToV read directly from NV12 planes instead of an RGBA texture.
 #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
 const FROM_NV12: u32 = 64;
+/// Where the convert shader's mode holds how the decoder's picture is turned (core's Orientation, three bits).
+#[cfg(all(target_os = "linux", ffmpeg))]
+const TURNED_SHIFT: u32 = 10;
 /// Set on the convert shader's mode to stretch where it reads by the factors in the first two terms (as f32 bits), for a chroma plane whose half sample over an odd edge isn't a picture.
 const SCALE_UV: u32 = 128;
 const CONVERT: &str = include_str!("shaders/convert.wgsl");
@@ -53,6 +57,9 @@ const READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 const SOFTWARE_READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 /// How long one wait on the card lasts before a stop is looked for.
 const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
+/// How many rounds a trial with the person in it takes and the pause between them, near a stream's pace so the card runs as fast as it would for one.
+const WHOLE_TRIAL: usize = 4;
+const WHOLE_TRIAL_APART: std::time::Duration = std::time::Duration::from_millis(16);
 
 #[path = "gpu_tint.rs"]
 mod tint;
@@ -732,7 +739,7 @@ impl Gpu {
 
     /// Whether the frame is a decoder's picture this card can take in where it is, with no copy through memory.
     pub(crate) fn importable(frame: &Frame) -> bool {
-        frame.surface().is_some_and(|source| decoder_surface(source.as_any()))
+        frame.surface().is_some_and(|source| decoder_surface(unturned(source).0.as_any()))
     }
 
     /// Whether the card finds people by itself. None while that is still being made ready: nobody has been found yet then.
@@ -946,8 +953,9 @@ impl Gpu {
         self.card_ok()?;
         #[cfg(all(target_os = "linux", ffmpeg))]
         if let Some(source) = frame.surface() {
+            let (source, way) = unturned(source);
             if let Some(surface) = source.as_any().downcast_ref::<crate::vaapi_import::Surface>() {
-                match self.lift_surface(frame, source.clone(), surface, block_chroma) {
+                match self.lift_surface(frame, source.clone(), surface, way, block_chroma) {
                     Ok(held) => return Ok(held),
                     Err(why) => surface.disable(&why),
                 }
@@ -993,7 +1001,7 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, block_chroma: bool) -> Result<Held, String> {
+    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, block_chroma: bool) -> Result<Held, String> {
         let planes = surface.import(&self.device, &self.import_capabilities)?;
         let (w, h) = (frame.width, frame.height);
         let (a, kept_planes) = self.scoped(|| -> Result<_, String> {
@@ -1008,7 +1016,7 @@ impl Gpu {
                     self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
                     self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
                 ];
-                let flags = FROM_NV12 | surface.colour();
+                let flags = FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT;
                 for (plane, mode) in i420.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
                     self.convert_pass_encoded(&mut enc, &views, mode, plane, 1, (w, h), false, flags);
                 }
@@ -1391,6 +1399,23 @@ impl Gpu {
     /// How long the card would make a frame wait right now, in ns: the frame up and a pass over it and back, as big as a real one, and
     /// nothing kept, giving up with an error as soon as cancel says so. core::balance's way of looking at the card while frames stay off it.
     pub fn trial(&self, frame: &Frame, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
+        self.trial_round(frame, None, cancel)
+    }
+
+    /// As trial, with finding the person in it. A few in a row: the first wakes a card that was idle and tells little, and of the rest the slowest but one counts.
+    pub fn trial_with_person(&self, frame: &Frame, cut: &PersonCut, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
+        let mut waits = [0; WHOLE_TRIAL];
+        for (n, wait) in waits.iter_mut().enumerate() {
+            if n > 0 {
+                std::thread::sleep(WHOLE_TRIAL_APART);
+            }
+            *wait = self.trial_round(frame, Some(cut), cancel)?;
+        }
+        waits.sort_unstable();
+        Ok(waits[WHOLE_TRIAL - 2])
+    }
+
+    fn trial_round(&self, frame: &Frame, cut: Option<&PersonCut>, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
         self.card_ok()?;
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
             return Err(format!("{:?} frames can't go on the card", frame.format));
@@ -1400,6 +1425,14 @@ impl Gpu {
         let planes = self.upload(frame, &mut used);
         let target = self.texture(frame.width, frame.height, WORK);
         self.convert_pass(&mut enc, &planes.views, planes.mode, &target, 1, (planes.width, planes.height));
+        if let Some(cut) = cut {
+            let Some(person::Kit::Ready(kit)) = self.person_kit.get() else { return Err("the card doesn't find people".into()) };
+            // What is in the picture makes no difference to the time, so empty planes do for any format
+            let (w, h) = (frame.width, frame.height);
+            let empty = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm));
+            kit.find(self, &mut enc, &mut kit.state(self), &empty, (w, h), 0, (cut, 0));
+            used.extend(empty);
+        }
         let (_, waited) = self.download_unkept(enc, &[&target], &[4], cancel)?;
         drop(target);
         drop(used);
@@ -3000,7 +3033,10 @@ mod tests {
             let mut encoder = device.create_command_encoder(&wgpu::hal::CommandEncoderDescriptor { label: None, queue: &*queue }).unwrap();
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
-            assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+            assert!(encoder.idle_command_buffers() <= 16, "{} kept after one heavy frame", encoder.idle_command_buffers());
+            let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+            encoder.reset_all(buffers.into_iter());
+            assert_eq!(encoder.idle_command_buffers(), 80, "kept while frames stay heavy");
             for _ in 0..130 {
                 let buffers: Vec<_> = (0..3).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
                 encoder.reset_all(buffers.into_iter());
@@ -3013,6 +3049,11 @@ mod tests {
     fn a_trial_says_how_long_the_card_took() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         assert!(gpu.trial(&yuv_frame(64, 36, |_, _| 100, 128, 128), &|| false).unwrap() > 0);
+        while gpu.finds_people().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let whole = gpu.trial_with_person(&yuv_frame(64, 36, |_, _| 100, 128, 128), &PersonCut::default(), &|| false);
+        assert_eq!(whole.is_ok_and(|ns| ns > 0), gpu.finds_people() == Some(true));
     }
 
     #[test]

@@ -497,6 +497,9 @@ pub struct OutputChange {
     pub width: Option<Option<u32>>,
     pub height: Option<Option<u32>>,
     pub fps: Option<Option<u32>>,
+    /// The virtual camera stays open at the rate it has: a new one reopens it, which can end a recording or a call in the program reading it.
+    #[serde(default)]
+    pub keep_camera: bool,
 }
 
 /// A stream running behind the panels.
@@ -591,6 +594,10 @@ pub trait HostShell {
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None
     /// when it can't right now.
     fn run_action(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
+        None
+    }
+    /// Why another plugin's action can't run right now (Plugin::why_not).
+    fn why_not(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
         None
     }
     /// The key held for another plugin's action came back up (Plugin::release_action).

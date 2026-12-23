@@ -537,6 +537,12 @@ impl Plugin for CinemaPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let look = &self.look;
         let guides = format!("{} guides", look.guides);

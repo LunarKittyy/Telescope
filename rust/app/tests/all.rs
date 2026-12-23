@@ -54,6 +54,7 @@ mod mjpeg_reader;
 mod mosh;
 mod on_air_server;
 mod option_swaps;
+mod outside_changes;
 mod pan_lens_shots;
 mod peek_cards;
 mod phone_auto_rotate;

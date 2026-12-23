@@ -62,7 +62,7 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
-A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle.
+A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
 `tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
 
@@ -346,6 +346,7 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Unfold` | A card or section opening and closing | 170 ms open, 130 ms shut |
 | `Press` | A button's face going back after a click | 220 ms, in at once |
 | `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
+| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second, then a still ring; still from the start with motion reduced or off |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -363,7 +364,7 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
 - A step of an animation is cheap, for a slow computer's sake. What nobody can see follows nothing: a hidden `Tip` or `Peek` doesn't read its `absolute-position`, and neither should a `changed` handler. `rust/app/tests/smooth_motion.rs` counts what a step works out.
 - An animation starts with the first picture that shows it, not with the click, whose work would use up its first steps. Wait for its end with `Gone`, not with a `Timer`.

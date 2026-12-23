@@ -92,6 +92,8 @@ pub struct Preview {
     /// The Skeleton button, and the people it draws.
     skeleton: bool,
     smooth: bool,
+    /// When the shown stream was last too much for the computer, and one frame in how many the card is painted for it meanwhile.
+    slow_at: Option<(u64, u32)>,
     people: Vec<Person>,
     /// A click focuses there, and a drag pans (FrameLabel).
     pickable: bool,
@@ -99,7 +101,20 @@ pub struct Preview {
     press: Option<Press>,
 }
 
+/// How long the card is painted less often after the stream was last too much, so it can't switch back and forth.
+const SPARSE_FOR_NS: u64 = 30_000_000_000;
+
 impl Preview {
+    /// Whether the shown stream, at `fps`, is too much for the computer with nothing lighter left to do: what the preview costs then goes to the camera.
+    fn note_slow(&mut self, host: &mut dyn Host, slow: bool, fps: u32, now: u64) {
+        let before = self.slow_at.map(|s| s.1);
+        self.slow_at = if slow { Some((now, crate::preview::sparse(fps))) } else { self.slow_at.filter(|(at, _)| now.saturating_sub(*at) < SPARSE_FOR_NS) };
+        let every = self.slow_at.map(|s| s.1);
+        if every != before {
+            host.set_ui_props("card", &json!({"sparse": every.unwrap_or(0)}));
+        }
+    }
+
     /// _idle_text: what the stage says with no frame to show.
     pub fn idle_text(&self, host: &dyn Host) -> String {
         if !host.is_streaming() {
@@ -423,6 +438,12 @@ impl Plugin for Preview {
                 self.window_hidden = !*shown;
                 return self.sync_skeleton_demand(host);
             }
+            Event::StatsUpdated { snapshot } => {
+                let shown = host.focused_source_id().unwrap_or_default();
+                let source = snapshot.sources.iter().find(|s| s.source_id == shown);
+                let slow = source.is_some_and(|s| s.out_of_room(&snapshot.app.effort));
+                return self.note_slow(host, slow, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
+            }
             Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
             Event::FocusPointAvailable { available } => {
                 self.pickable = *available;
@@ -478,6 +499,9 @@ impl Plugin for Preview {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.press = None;
         self.people.clear();
+        if self.slow_at.take().is_some() {
+            host.set_ui_props("card", &json!({"sparse": 0}));
+        }
         self.render(host, true);
         self.show_cursor(host);
         self.show_skeleton(host);
@@ -540,6 +564,12 @@ impl Plugin for Preview {
         // Whether vision can back it comes in settle, which has the host
         self.skeleton = cfg.get("skeleton") == Some(&Value::Bool(true));
         self.smooth = cfg.get("smooth") == Some(&Value::Bool(true));
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.settle(host);
         Ok(())
     }
 }
@@ -854,6 +884,25 @@ mod tests {
         next.set_config(&json!({})).unwrap();
         next.on_profile_applied(&mut host);
         assert_eq!(card(&host)["smooth-on"], false);
+    }
+
+    #[test]
+    fn the_card_is_painted_less_while_the_computer_is_behind_and_for_a_while_after() {
+        let (mut p, mut host) = ready();
+        let sparse = |host: &FakeHost| card(host)["sparse"].as_u64().unwrap_or(0);
+        p.note_slow(&mut host, false, 30, 0);
+        assert_eq!(sparse(&host), 0);
+        p.note_slow(&mut host, true, 60, 1);
+        assert_eq!(sparse(&host), 6);
+        p.note_slow(&mut host, true, 30, 2);
+        assert_eq!(sparse(&host), 3, "ten a second at any rate");
+        p.note_slow(&mut host, false, 30, SPARSE_FOR_NS + 1);
+        assert_eq!(sparse(&host), 3);
+        p.note_slow(&mut host, false, 30, SPARSE_FOR_NS + 2);
+        assert_eq!(sparse(&host), 0);
+        p.note_slow(&mut host, true, 30, SPARSE_FOR_NS + 3);
+        p.on_stream_stop(&mut host);
+        assert_eq!(sparse(&host), 0);
     }
 
     #[test]

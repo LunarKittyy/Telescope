@@ -13,13 +13,13 @@ describes = "5.4"
 meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
 next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
 covers = ["rust/crates/system/src", "rust/crates/shell/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Starting and hiding {#system}
 
 Automatic streaming
-: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
+: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. A stream it started stops once no app has used the camera for **Wait before stopping** (15 seconds by default). One you started yourself goes on, unless you change that under **Stop**. With the phone's mic on, it only turns the camera off.
 
   After you press **Stop**{{ <button_icon name="stop" /> }} it waits until the phone or app goes away and returns.
 
@@ -27,7 +27,7 @@ Open Telescope when I sign in
 : Under **General**{{ <button_icon name="sliders" /> }}. Starts quietly in the tray.
 
 Closing the window
-: While streaming, Telescope hides to the tray. In the tray it checks the phone less often to save its battery.
+: While streaming, or with an automatic start picked, Telescope hides to the tray. Otherwise it quits. In the tray with nothing streaming it leaves the phone alone, unless **Start** is on **When the device is ready**.
 
 Wait screen
 : What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
@@ -45,9 +45,9 @@ Preview
 
 ## Resetting {#reset}
 
-Every card has a Reset button{{ <button_icon name="reset" /> }} in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
+Most cards and Settings sections have a Reset button{{ <button_icon name="reset" /> }} in their header. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
 
-**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
+**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything and restarts Telescope. That includes the plugin switches and your keyboard shortcuts. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
 
 ## Cards and look {#look}
 

@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Your phone as a microphone](@/guides/phone-microphone.md) has them."
 next = ["guides/phone-microphone.md", "reference/monitoring.md", "troubleshooting/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStream.kt", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Microphone {#microphone}

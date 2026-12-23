@@ -2,16 +2,12 @@ package com.telescope
 
 // The first-run setup card's rules, kept free of Android types so they're JVM-tested.
 object SetupSteps {
-    enum class Action { NONE, ASK, SETTINGS }
+    // Quicker than this, nobody read a question and answered it
+    private const val UNSEEN_MS = 700L
 
-    // What a step's button does. Android shows its own prompt before the first ask and again while
-    // shouldShowRequestPermissionRationale is true; after a second "Don't allow" only the app's
-    // settings page can grant it.
-    fun action(granted: Boolean, askedBefore: Boolean, showRationale: Boolean): Action = when {
-        granted -> Action.NONE
-        !askedBefore || showRationale -> Action.ASK
-        else -> Action.SETTINGS
-    }
+    // After a second "Don't allow" Android answers no at once without showing its question, and only the app's settings page can grant it
+    fun needsSettings(granted: Boolean, showRationale: Boolean, answeredInMs: Long): Boolean =
+        !granted && !showRationale && answeredInMs < UNSEEN_MS
 
     // The step whose button is the filled one: the first not done yet, or -1 when all are.
     fun current(done: List<Boolean>): Int = done.indexOfFirst { !it }

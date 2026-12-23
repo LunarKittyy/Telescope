@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Use your phone as a webcam on Windows](@/guides/phone-webcam-windows.md)."
 next = ["troubleshooting/not-in-camera-list.md", "troubleshooting/install-blocked.md", "reference/connection.md"]
 covers = ["rust/crates/outputs/src/wininstall.rs", "rust/windows"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## The driver {#driver}

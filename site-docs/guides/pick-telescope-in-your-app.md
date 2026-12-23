@@ -11,7 +11,7 @@ h1 = "Pick Telescope in your app"
 lede = "Start the stream in Telescope first. Then choose Telescope as the camera (and as the microphone for the phone's mic)."
 next = ["guides/look-better-on-calls.md", "guides/phone-microphone.md", "guides/obs.md", "troubleshooting/not-in-camera-list.md"]
 covers = ["rust/crates/outputs/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

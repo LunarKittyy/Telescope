@@ -11,7 +11,7 @@ h1 = "Presets and shortcuts"
 lede = "Save how the picture looks, switch with one key and mute without finding the window."
 next = ["reference/desktop-app.md", "guides/desk-and-whiteboard.md", "guides/several-cameras.md", "troubleshooting/shortcuts-and-plugins.md"]
 covers = ["rust/crates/shell/src/plugins/presets.rs", "rust/crates/system/src/shortcuts.rs"]
-checked = "8ca8eafdf"
+checked = "48c6c1683"
 +++
 
 ## Save a preset {#save .step}

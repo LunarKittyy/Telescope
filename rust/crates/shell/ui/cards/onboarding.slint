@@ -1,4 +1,4 @@
-// The setup checklist on the video stage: virtual camera, phone app, add a phone, start, pick Telescope in an app.
+// The setup checklist on the video stage: virtual camera, phone app, connect the phone, start streaming, pick Telescope in an app.
 
 import { Theme, Icons, Card, Button, LinkText, Tip, TipBody, CommandWell, QrCode } from "@ui-kit/ui-kit.slint";
 
@@ -30,6 +30,7 @@ component StepRow inherits HorizontalLayout {
     in property <bool> qr-shown;
     in property <[int]> qr-cells;
     in property <int> qr-size;
+    in property <string> qr-label: @tr("QR code that downloads the phone app");
     // How wide the steps' buttons are (0 when no step shows one): every step's text leaves room for the same column
     in property <length> button-column;
     // What this step's own button needs
@@ -124,7 +125,7 @@ component StepRow inherits HorizontalLayout {
                 copy(text) => { root.copy(text); }
             }
         }
-        if step.kind == "status_warn" && step.link != "" && step.url != "": HorizontalLayout {
+        if step.kind == "status_warn" && !qr-shown && step.link != "" && step.url != "": HorizontalLayout {
             padding-top: Theme.u(2);
             alignment: start;
             LinkText { text: step.link; url: step.url; font-size: Theme.body; wraps: true; opened(u) => { root.opened(u); } }
@@ -133,18 +134,25 @@ component StepRow inherits HorizontalLayout {
         if qr-shown: HorizontalLayout {
             padding-top: Theme.u(4);
             alignment: start;
+            spacing: root.spacing;
             QrCode {
                 cells: qr-cells;
                 size: qr-size;
                 cell: Theme.u(1.5);
-                label: @tr("QR code that downloads the phone app");
+                label: root.qr-label;
                 flush: true;
             }
-        }
-        if qr-shown && step.link != "" && step.url == "": HorizontalLayout {
-            padding-top: Theme.u(4);
-            alignment: start;
-            LinkText { text: step.link; font-size: Theme.body; wraps: true; opened => { root.link-clicked(); } }
+            // Beside the code, so the card's last step stays in view
+            if step.link != "": VerticalLayout {
+                alignment: start;
+                LinkText {
+                    text: step.link;
+                    url: step.url;
+                    font-size: Theme.body;
+                    wraps: true;
+                    opened(u) => { if (step.url == "") { root.link-clicked(); } else { root.opened(u); } }
+                }
+            }
         }
     }
 }
@@ -157,6 +165,11 @@ export component OnboardingCard inherits Card {
     in property <bool> qr-shown;
     in property <[int]> qr-cells;
     in property <int> qr-size;
+    // The code the phone app scans, 0 for none
+    in property <[int]> connect-cells;
+    in property <int> connect-size;
+    // Start streaming is the next thing to press: the window's button glows (doc.rs)
+    in property <bool> start-next;
     callback step-clicked(int);
     callback close;
     callback copy(string);
@@ -199,11 +212,14 @@ export component OnboardingCard inherits Card {
         s2 := StepRow {
             number: 3;
             step: steps[2];
-            qr-shown: false;
-            qr-cells: root.qr-cells;
-            qr-size: root.qr-size;
+            qr-shown: root.connect-size > 0;
+            qr-cells: root.connect-cells;
+            qr-size: root.connect-size;
+            qr-label: @tr("QR code that connects the phone app to this computer");
             button-column: root.button-column;
             clicked => { root.step-clicked(2); }
+            copy(text) => { root.copy(text); }
+            opened(u) => { root.open-url(u); }
         }
         s3 := StepRow {
             number: 4;

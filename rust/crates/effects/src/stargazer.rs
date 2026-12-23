@@ -885,6 +885,8 @@ pub struct StargazerPlugin {
     stack_input: Input,
     /// The stream cleaner video was asked of, while a run of video frames collects.
     clean_for: Option<String>,
+    /// Stream output was asked to leave the size of the video alone.
+    one_size: bool,
     frames: u32,
     keep: u32,
     trail_s: u32,
@@ -967,6 +969,7 @@ impl StargazerPlugin {
             input: Input::Video,
             stack_input: Input::Video,
             clean_for: None,
+            one_size: false,
             frames: DEFAULT_FRAMES,
             keep: DEFAULT_KEEP,
             trail_s: DEFAULT_TRAIL_S,
@@ -1581,8 +1584,14 @@ impl StargazerPlugin {
     }
 
     /// Asks the phone for cleaner video (a higher bitrate, as far as the link takes it) while a run collects video frames, and gives it back
-    /// after. Only a phone that says it takes it is asked; the bitrate changes on the running stream, so there's no reconnect.
+    /// after. Only a phone that says it takes it is asked; the bitrate changes on the running stream, so there's no reconnect. The size has to
+    /// stay the same for the whole run, also while the stream is down.
     fn sync_clean_video(&mut self, host: &mut dyn Host) {
+        let one_size = self.phase == Phase::Collecting && self.stack_input == Input::Video;
+        if one_size != self.one_size {
+            self.one_size = one_size;
+            host.emit(Event::OneSizeWanted { on: one_size });
+        }
         let wanted = (self.phase == Phase::Collecting && self.stack_input == Input::Video && !self.down && !self.source.is_empty()).then(|| self.source.clone());
         if wanted == self.clean_for {
             return;
