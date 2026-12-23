@@ -7,7 +7,6 @@
     <string name="black_screen_description">Oscura lo schermo senza interrompere lo streaming</string>
     <string name="black_screen_hint">Tocca due volte per riattivare</string>
     <string name="port_busy_title">Un\'altra app sta usando la porta di Telescope</string>
-    <string name="port_busy_text">Il computer non riesce a raggiungere questo telefono perché un\'altra app sta usando la porta di cui ha bisogno Telescope. Probabilmente è un\'altra versione di Telescope, come Telescope (dev). Chiudila, poi riapri questa app.</string>
     <string name="old_computer_title">L\'app del computer non è aggiornata</string>
     <string name="old_computer_text">Aggiorna Telescope su %1$s per continuare a usare questo telefono</string>
     <string name="old_computer_text_unnamed">Aggiorna Telescope sul computer per continuare a usare questo telefono</string>

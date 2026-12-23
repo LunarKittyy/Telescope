@@ -4,17 +4,16 @@
 //! (glow, vignette, grain) in the colour stage after the grade's own step, so the grade doesn't change them. Every step is a shader with a
 //! CPU twin (filters_cpu.rs) for when core::balance keeps the steps off the card, and a filter at its neutral value has no step at all.
 
-use crate::cpu::Rgb;
 use crate::filters_cpu as cpu;
 use crate::imgops::Gray;
-use crate::shared::mask_of;
+use crate::shared::mask_small;
 use serde_json::{json, Value};
 use telescope_core::controls::{slider, switch, Controls};
 use telescope_core::event::Event;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, ShaderStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::n_;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
@@ -152,49 +151,73 @@ impl Settings {
         let mut early = |step: FrameStep| out.push((FrameStage::Effects, step));
         if let Some(p) = self.denoise_time() {
             let (run_memories, forget_memories, (tolerance, keep)) = (memories.clone(), memories.clone(), (p.tolerance, p.keep));
-            let step = Pixels::new(move |rgb, meta, _| {
+            let step = Pixels::new(move |planes, meta, _| {
                 // The registry is locked only to find the stream's own memory, so streams don't wait for each other's frames
                 let memory = run_memories.lock().unwrap_or_else(|e| e.into_inner()).entry(meta.source.to_string()).or_default().clone();
                 let mut memory = memory.lock().unwrap_or_else(|e| e.into_inner());
-                cpu::denoise_time(rgb, &mut memory, &p, meta.source, meta.time_ns)
+                cpu::denoise_time(planes, &mut memory, &p, meta.source, meta.time_ns)
             }).forgetting(move |source| {
                 let memory = forget_memories.lock().unwrap_or_else(|e| e.into_inner()).get(source).cloned();
                 if let Some(memory) = memory {
                     memory.lock().unwrap_or_else(|e| e.into_inner()).reset();
                 }
             });
-            early(FrameStep::Either(shader(DENOISE_TIME, json!({"tolerance": tolerance, "keep": keep})), Box::new(step)));
+            early(FrameStep::Either(shader(DENOISE_TIME, json!({"tolerance": tolerance, "keep": keep, "pass_sizes": [2]})), Box::new(step)));
         }
         if let Some(p) = self.denoise_space() {
-            early(FrameStep::Either(shader(DENOISE_SPACE, json!({"range": p.range})), Box::new(Pixels::new(move |rgb, _, _| cpu::denoise_space(rgb, &p)))));
+            early(FrameStep::Either(shader(DENOISE_SPACE, json!({"range": p.range})), Box::new(Pixels::new(move |planes, _, _| cpu::denoise_space(planes, &p)))));
         }
         if let Some(p) = self.dehaze() {
-            early(FrameStep::Either(shader(DEHAZE, json!({"strength": p.strength})), Box::new(Pixels::new(move |rgb, _, _| cpu::dehaze(rgb, &p)))));
+            early(FrameStep::Either(shader(DEHAZE, json!({"strength": p.strength, "pass_sizes": [2, 2]})), Box::new(Pixels::new(move |planes, _, _| cpu::dehaze(planes, &p)))));
         }
         if let Some(p) = self.clarity() {
-            let (on_planes, p2) = (cpu::Clarity { amount: p.amount }, cpu::Clarity { amount: p.amount });
-            early(FrameStep::Either(shader(CLARITY, json!({"amount": p.amount})), Box::new(Pixels::new(move |rgb, _, _| cpu::clarity(rgb, &p2)).on_luma(move |y, w, h| cpu::clarity_changes(y, w, h, &on_planes)))));
+            let amount = p.amount;
+            let uniforms = move |w: u32, h: u32| {
+                let gap = cpu::clarity_step(h as usize) as u32;
+                json!({"amount": amount, "gap": gap, "pass_sizes": [smaller(w, h, gap), smaller(w, h, gap)]})
+            };
+            early(FrameStep::Either(shader(CLARITY, uniforms(1, 1)), Box::new(Pixels::new(move |planes, _, _| cpu::clarity(planes, &p)).sized(uniforms))));
         }
         if let Some(p) = self.sharpen() {
-            let (on_planes, p2) = (cpu::Sharpen { amount: p.amount, sigma: p.sigma, gate: p.gate }, cpu::Sharpen { amount: p.amount, sigma: p.sigma, gate: p.gate });
-            early(FrameStep::Either(shader(SHARPEN, json!({"amount": p.amount, "sigma": p.sigma, "gate": p.gate})), Box::new(Pixels::new(move |rgb, _, _| cpu::sharpen(rgb, &p2)).on_luma(move |y, w, h| cpu::sharpen_changes(y, w, h, &on_planes)))));
+            let (amount, sigma, gate) = (p.amount, p.sigma, p.gate);
+            let uniforms = move |w: u32, h: u32| {
+                let (shrink, taps) = cpu::sharpen_taps(sigma, h as usize);
+                let small = if shrink > 0 { json!(smaller(w, h, shrink)) } else { json!(0) };
+                json!({"amount": amount, "gate": gate, "shrink": shrink, "taps": taps, "pass_sizes": [small, small]})
+            };
+            early(FrameStep::Either(shader(SHARPEN, uniforms(1, 1)), Box::new(Pixels::new(move |planes, _, _| cpu::sharpen(planes, &p)).sized(uniforms))));
         }
         if let Some(p) = self.skin().filter(|_| skin_possible) {
-            early(FrameStep::Either(shader(SKIN, json!({"strength": p.strength})), Box::new(Pixels::masked(move |rgb, _, mask| {
+            let strength = p.strength;
+            let uniforms = move |w: u32, h: u32| {
+                let gap = cpu::skin_step(h as usize) as u32;
+                json!({"strength": strength, "gap": gap, "pass_sizes": [smaller(w, h, gap), smaller(w, h, gap)]})
+            };
+            early(FrameStep::Either(shader(SKIN, uniforms(1, 1)), Box::new(Pixels::masked(move |planes, _, mask| {
                 if let Some(mask) = mask {
-                    cpu::skin(rgb, mask, &p)
+                    cpu::skin(planes, mask, &p)
                 }
-            }))));
+            }).sized(uniforms))));
         }
         if let Some(p) = self.finish() {
-            let uniforms = json!({
-                "vignette": p.vignette, "inner": p.vignette_inner, "round": p.vignette_round,
-                "glow": p.glow, "glow_radius": p.glow_radius, "grain": p.grain, "grain_size": p.grain_size,
-            });
-            out.push((FrameStage::Colour, FrameStep::Either(shader(FINISH, uniforms), Box::new(Pixels::new(move |rgb, meta, _| cpu::finish(rgb, &p, meta.number))))));
+            let look = json!({"vignette": p.vignette, "inner": p.vignette_inner, "round": p.vignette_round, "glow": p.glow, "grain": p.grain, "grain_size": p.grain_size});
+            let (glows, radius) = (p.glow > 0.0, p.glow_radius);
+            let uniforms = move |w: u32, h: u32| {
+                let gap = cpu::glow_step(radius, h as usize) as u32;
+                let (quarter, small) = if glows { (json!(smaller(w, h, 4)), json!(smaller(w, h, gap))) } else { (json!(0), json!(0)) };
+                let mut all = look.clone();
+                (all["gap"], all["pass_sizes"]) = (json!(gap), json!([quarter, small, small, small]));
+                all
+            };
+            out.push((FrameStage::Colour, FrameStep::Either(shader(FINISH, uniforms(1, 1)), Box::new(Pixels::new(move |planes, meta, _| cpu::finish(planes, &p, meta.number)).sized(uniforms)))));
         }
         out
     }
+}
+
+/// The size of a picture of w x h made `by` times smaller, its last blocks cut off by the edge.
+fn smaller(w: u32, h: u32, by: u32) -> [u32; 2] {
+    [w.div_ceil(by), h.div_ceil(by)]
 }
 
 fn shader(wgsl: &str, uniforms: Value) -> ShaderStep {
@@ -212,7 +235,7 @@ pub struct Meta<'a> {
     pub source: &'a str,
 }
 
-type Run = Box<dyn FnMut(&mut Rgb, &mut Meta, Option<&Gray>) + Send>;
+type Run = Box<dyn FnMut(&mut cpu::Planes, &mut Meta, Option<&Gray>) + Send>;
 
 /// What a CPU twin may take for one frame before it steps aside: a step that holds up the stream is worse than a picture without the filter.
 pub const CPU_BUDGET_MS: u64 = 20;
@@ -247,7 +270,7 @@ pub const CPU_REST_MOST: u32 = 960;
 /// How many frames a mask-needing step waits before it looks for a mask again once there was none.
 const NO_MASK_REST: u32 = 30;
 
-/// A filter's CPU twin as a frame step: the frame as plain RGB, the filter, and back into the frame's own format. It times itself, and a
+/// A filter's CPU twin as a frame step, on the frame's planes. It times itself, and a
 /// frame that took longer than CPU_BUDGET_MS makes it skip the next CPU_REST_FRAMES (the picture comes out as the camera made it), and
 /// twice as many each time it's still too slow when it tries again, so a heavy filter on a big picture settles into rare tries instead
 /// of pulsing. That is what happens when a game keeps the card busy and the processor is the only place left.
@@ -257,23 +280,22 @@ struct Pixels {
     resting: AtomicU32,
     /// How many tries in a row were too slow.
     slow: u32,
-    /// For a filter that only changes brightness: on a video frame it works on the Y plane as it is, which saves turning the whole picture
-    /// into RGB and back (most of what a CPU step costs).
-    on_luma: Option<LumaRun>,
     /// For a filter that keeps pictures of its own: told when the picture's geometry changed, to drop them.
     forget: Option<Box<dyn Fn(&str) + Send>>,
+    /// The shader's uniforms for a picture of a size, where they depend on it.
+    sized: Option<SizedUniforms>,
 }
 
-type LumaRun = Box<dyn Fn(&[f32], usize, usize) -> Vec<f32> + Send>;
+type SizedUniforms = Box<dyn Fn(u32, u32) -> Value + Send>;
 
 impl Pixels {
-    fn new(run: impl FnMut(&mut Rgb, &mut Meta, Option<&Gray>) + Send + 'static) -> Pixels {
-        Pixels { run: Box::new(run), wants_mask: false, resting: AtomicU32::new(0), slow: 0, on_luma: None, forget: None }
+    fn new(run: impl FnMut(&mut cpu::Planes, &mut Meta, Option<&Gray>) + Send + 'static) -> Pixels {
+        Pixels { run: Box::new(run), wants_mask: false, resting: AtomicU32::new(0), slow: 0, forget: None, sized: None }
     }
 
     /// One that needs the person mask and leaves the frame alone while there is none.
-    fn masked(run: impl FnMut(&mut Rgb, &mut Meta, Option<&Gray>) + Send + 'static) -> Pixels {
-        Pixels { run: Box::new(run), wants_mask: true, resting: AtomicU32::new(0), slow: 0, on_luma: None, forget: None }
+    fn masked(run: impl FnMut(&mut cpu::Planes, &mut Meta, Option<&Gray>) + Send + 'static) -> Pixels {
+        Pixels { run: Box::new(run), wants_mask: true, resting: AtomicU32::new(0), slow: 0, forget: None, sized: None }
     }
 
     fn forgetting(mut self, forget: impl Fn(&str) + Send + 'static) -> Pixels {
@@ -281,8 +303,8 @@ impl Pixels {
         self
     }
 
-    fn on_luma(mut self, run: impl Fn(&[f32], usize, usize) -> Vec<f32> + Send + 'static) -> Pixels {
-        self.on_luma = Some(Box::new(run));
+    fn sized(mut self, uniforms: impl Fn(u32, u32) -> Value + Send + 'static) -> Pixels {
+        self.sized = Some(Box::new(uniforms));
         self
     }
 }
@@ -295,6 +317,10 @@ impl CpuStep for Pixels {
     /// Not one that keeps pictures of its own (denoise over time), or that asks for the person mask
     fn pixels_only(&self) -> bool {
         self.forget.is_none() && !self.wants_mask
+    }
+
+    fn card_uniforms(&mut self, width: u32, height: u32) -> Option<Value> {
+        self.sized.as_ref().map(|uniforms| uniforms(width, height))
     }
 
     fn forget_history(&mut self, source: &str) {
@@ -316,7 +342,7 @@ impl CpuStep for Pixels {
         // A try after a rest is only kept when it was quick, so a filter that stays too slow doesn't show up on one frame in every few hundred
         let before = (self.slow > 0).then(|| frame.data.clone());
         let mask = if self.wants_mask {
-            match mask_of(ctx, frame) {
+            match mask_small(ctx, frame, (frame.width as usize).div_ceil(2), (frame.height as usize).div_ceil(2)) {
                 Some(mask) => Some(mask),
                 None => {
                     // nothing to do without one, and a step that says it changes the frame brings it down from the card to find out
@@ -327,18 +353,9 @@ impl CpuStep for Pixels {
         } else {
             None
         };
-        if let (Some(run), PixelFormat::I420 | PixelFormat::Nv12) = (&self.on_luma, frame.format) {
-            let (w, h) = (frame.width as usize, frame.height as usize);
-            let changes = run(&cpu::plane_luma(&frame.data[..w * h], w, h), w, h);
-            cpu::add_plane_luma(&mut frame.data_mut()[..w * h], w, &changes);
-            self.timed(began, frame, before);
-            return;
-        }
-        let Some(mut rgb) = Rgb::from_frame(frame) else { return };
         let source = ctx.source_id().to_string();
         let mut meta = Meta { number: frame.number as u32, time_ns: frame.time_ns, source: &source };
-        (self.run)(&mut rgb, &mut meta, mask.as_ref());
-        rgb.write_to(frame);
+        cpu::on_planes(frame, |planes| (self.run)(planes, &mut meta, mask.as_ref()));
         self.timed(began, frame, before);
     }
 }

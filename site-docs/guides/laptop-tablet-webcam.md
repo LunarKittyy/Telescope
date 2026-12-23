@@ -11,7 +11,7 @@ h1 = "Another laptop or tablet as a webcam"
 lede = "Anything with a camera and an up-to-date browser can stream to Telescope. There's nothing to install on it."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

@@ -791,6 +791,9 @@ msgstr "कैमरा"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windows में कैमरा ऐक्सेस बंद है (Settings > Privacy & security > Camera). इसे चालू करें, फिर कोशिश करें"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "कैमरा फ़्रेम रेट"
 
@@ -2481,6 +2484,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "हार्डवेयर एक्सेलेरेशन"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "हार्डवेयर एक्सेलेरेशन वहीं सेट होता है."
 
@@ -3043,8 +3049,8 @@ msgstr "कम रेंज बारीक़ स्टेप्स देत�
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "फ़्रेम देर से आ रहे हों और वर्चुअल कैमरा चुना गया पूरा साइज़ न ले सके, तो Telescope फ़ोन से छोटी तस्वीर माँगे."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "किसी AI ऐप को Telescope की सेटिंग्स पढ़ने और बदलने दें."
@@ -3135,6 +3141,9 @@ msgstr "हल्के इफ़ेक्ट"
 
 msgid "Lighter effects when saving power"
 msgstr "पावर बचाते समय हल्के इफ़ेक्ट"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "कैमरा जैसा"
@@ -3291,6 +3300,10 @@ msgstr "इससे घटाएं"
 
 msgid "Lower frame rate"
 msgstr "फ़्रेम रेट कम करें"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "कम नंबर से लेंस ज़्यादा खुलता है और ज़्यादा रोशनी अंदर आती है."
@@ -4043,9 +4056,6 @@ msgstr "एक बार डाउनलोड करना ज़रूरी �
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "एक बार डाउनलोड करना ज़रूरी है (लगभग {mb} MB). तब तक सामान्य कटआउट का इस्तेमाल किया जाता है."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "सिर्फ़ एक फ़ोन ही अपना कैमरा बंद कर सकता है और अपना माइक स्ट्रीम करना जारी रख सकता है."
 
@@ -4170,6 +4180,9 @@ msgstr "प्रीव्यू को अलग विंडो में ख�
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "टैबलेट, फ़ोन या किसी अन्य कंप्यूटर पर ब्राउज़र में साइन खोलें"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "विकल्प"
@@ -5410,6 +5423,9 @@ msgstr "सेंडर नहीं चल रहा है"
 msgid "Sending…"
 msgstr "भेजा जा रहा है…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "फ़्रेम देर से आ रहे हों तब भी, Telescope बंद होने तक आपने जो साइज़ चुना है वही भेजता है."
 
@@ -5897,6 +5913,10 @@ msgstr "धीमी शटर स्पीड से तस्वीर चम�
 msgid "Small"
 msgstr "छोटा"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "छोटा स्ट्रीम साइज़"
 
@@ -6285,8 +6305,8 @@ msgstr "मेहनत बचाने के लिए चेहरे को 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "डाइनैमिक का बिटरेट या फ़्रेम रेट कम करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "फ़्रेम देर से आने पर Telescope का फ़ोन से छोटी तस्वीर माँगना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "फ़्रेम देर से आने पर Telescope का इफ़ेक्ट हल्का करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
@@ -6681,6 +6701,9 @@ msgstr "तस्वीरें कब ली गई थीं, इसके �
 msgid "Telescope can't open that file."
 msgstr "Telescope वह फ़ाइल नहीं खोल सकता."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope इस सेंडर की तस्वीर नहीं पढ़ सकता. कोई दूसरा सेंडर आज़माएं, या सेंडर की आउटपुट सेटिंग्स जांचें."
 
@@ -6901,6 +6924,12 @@ msgstr "Telescope का USB नियम इस कंप्यूटर पर
 msgid "Telescope's mic is live"
 msgstr "Telescope का माइक चालू है"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope के अपने इफ़ेक्ट कंप्यूटर का ज़्यादातर हिस्सा इस्तेमाल कर रहे हैं."
 
@@ -6931,6 +6960,10 @@ msgstr "स्ट्रीम रुकने पर मुझे बताए�
 msgid "Temperature"
 msgstr "कलर टेम्परेचर"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "तापमान {temp}°C है."
@@ -6960,6 +6993,9 @@ msgstr "वह स्रोत अब उपलब्ध नहीं है."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "उस जगह पर न के बराबर रंग है. खुद स्क्रीन पर क्लिक करें."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "अभी कनेक्टेड AI ऐप्स"
@@ -7243,6 +7279,9 @@ msgstr "स्ट्रीम के बॉक्स की ऊँचाई, प
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "इस कंप्यूटर पर हाई क्वालिटी कटआउट लोड नहीं हुआ. इसके बजाय सामान्य कटआउट का इस्तेमाल किया जा रहा है."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "इंस्टॉलर रुक गया (कोड {code}). Telescope की यह कॉपी नहीं बदली गई."
@@ -7407,6 +7446,9 @@ msgstr "फ़ोन सबसे छोटी तस्वीर भेजत�
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "फ़ोन ने ऐसा डेटा भेजा जिसे यह वर्शन नहीं पढ़ सकता. दोनों ऐप्स को एक ही वर्शन पर अपडेट करें."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "फ़ोन ने स्ट्रीमिंग रोक दी"
 
@@ -7447,6 +7489,9 @@ msgstr ""
 "\n"
 "फ़ोन पर कोई अनुमति प्रॉम्प्ट या गड़बड़ी देखें."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "फ़ोन का माइक्रोफ़ोन उपयोग में है"
 
@@ -7485,6 +7530,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "तस्वीर बदल गई. खाली कमरे की तस्वीर फिर से लें."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
@@ -7717,6 +7768,10 @@ msgstr "इस कंप्यूटर के लिए अभी कोई व
 msgid "There's no vision pack for this computer."
 msgstr "इस कंप्यूटर के लिए कोई विज़न पैक नहीं है."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "थर्ड्स"
@@ -7781,8 +7836,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "यह कंप्यूटर पहले से Telescope को adb के बिना USB केबल इस्तेमाल करने देता है, कुछ सेटअप करने की ज़रूरत नहीं."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "यह कंप्यूटर अभी {phone} तक नहीं पहुँच पा रहा. लॉक खोलें, USB की सूचना पर टैप करें, फ़ाइल ट्रांसफ़र चुनें और दोबारा कोशिश करें."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8400,6 +8462,9 @@ msgstr "मेरा चुना हुआ साइज़ इस्तेम�
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9563,8 +9628,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "स्टेबल नाइटली बीटा रिलीज़ ट्रैक बिल्ड टेस्टिंग stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "स्ट्रीम साइज़ रेज़ोल्यूशन 4k 1080p 720p छोटा कम डिकोड धीमा देर से फ़्रेम stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -9769,6 +9834,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} चेकसम सत्यापन में विफल रहा - रजिस्टर नहीं किया जा रहा है"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} में फ़ोल्डर का नाम \"name\" के रूप में देना होगा."
 
@@ -9779,6 +9848,10 @@ msgstr "{file} को अंत में प्लगइन की टेबल
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} पहले से मौजूद है. क्या आप इसे बदलना चाहते हैं?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -10142,6 +10215,10 @@ msgstr "{problem}. मौजूदा वेट स्क्रीन का इ
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10982,6 +11059,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "फ़्रेम देर से आ रहे हों और वर्चुअल कैमरा चुना गया पूरा साइज़ न ले सके, तो Telescope फ़ोन से छोटी तस्वीर माँगे."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "अगला कीफ़्रेम आने दें ताकि तस्वीर वापस आ जाए"
 
@@ -11288,6 +11368,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "जब VB-Cable का सेटअप पूरा हो जाए, तो कंप्यूटर रीस्टार्ट करें, फिर इसे बंद करके दोबारा चालू करें."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "इस कंप्यूटर के प्रोसेसर पर सिर्फ़ हाई क्वालिटी कटआउट काम करता है."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "सिर्फ़ फ़ोन की स्ट्रीम में ही इसके लिए ज़रूरी वीडियो होता है."
@@ -11783,6 +11866,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "इसे ठंडा होने देने के लिए स्ट्रीमिंग रोक दी गई."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "फ़्रेम देर से आने पर Telescope का फ़ोन से छोटी तस्वीर माँगना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "आपके मार्क किए गए कागज़ को सीधा करें"
@@ -12705,6 +12791,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "लिंक के लिए घटाकर {n} किया गया"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "स्ट्रीम साइज़ रेज़ोल्यूशन 4k 1080p 720p छोटा कम डिकोड धीमा देर से फ़्रेम stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin इसे लोड करता है, इसलिए यह हमेशा चालू रहता है"

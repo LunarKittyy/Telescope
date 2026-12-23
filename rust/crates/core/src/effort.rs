@@ -89,6 +89,13 @@ pub struct EffortSnapshot {
     pub heads: bool,
 }
 
+impl EffortSnapshot {
+    /// Whether the effects can't get any lighter by themselves: they are as light as they go, or stepping down is off or held.
+    pub fn at_the_limit(&self) -> bool {
+        !self.auto || self.held || self.level >= MOST
+    }
+}
+
 /// What one window of frames showed.
 #[derive(Clone, Copy, Debug, Default)]
 struct Window {

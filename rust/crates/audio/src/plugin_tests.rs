@@ -616,6 +616,17 @@ fn typing_a_gain_moves_the_slider() {
 }
 
 #[test]
+fn a_loud_gain_survives_a_start_of_telescope() {
+    let mut r = Rig::new(backend());
+    // At a start the card's settings come first and Setup's Max mic gain after them
+    r.set_config(json!({"enabled": true, "gain_db": 24}));
+    r.event(Event::MaxGainChanged { max_gain: 48 });
+    assert_eq!(r.p.get_config()["gain_db"], 24);
+    r.event(Event::MaxGainChanged { max_gain: 12 });
+    assert_eq!(r.p.get_config()["gain_db"], 12);
+}
+
+#[test]
 fn max_gain_from_advanced_sets_the_range_and_pulls_a_higher_gain_down() {
     let mut r = Rig::new(backend());
     r.h.card.clear();
@@ -808,6 +819,41 @@ fn the_mute_key_toggles_holds_and_says_what_it_did() {
 }
 
 #[test]
+fn letting_go_of_a_held_key_puts_the_mic_back_after_the_panels_moved() {
+    let mut r = two_cams(backend());
+    let mut host = telescope_core::testing::FakeHost::new();
+    let hold = json!({"mode": "hold"});
+    let look = |r: &mut Rig, at: &str| {
+        r.h.shown = Some(at.into());
+        r.event(Event::StreamsChanged { count: 2 });
+    };
+    look(&mut r, "front");
+    r.ui("mute-toggled", vec![json!(true)]);
+    r.p.run_action(&mut host, "microphone.mute", &hold);
+    assert!(!r.p.muted, "held: talking");
+    look(&mut r, "back");
+    r.p.release_action(&mut host, "microphone.mute", &hold);
+    assert!(r.p.muted, "the key is up");
+    // The same for a mic held off: it comes back on for the camera it was on for
+    look(&mut r, "front");
+    r.p.run_action(&mut host, "microphone.on", &hold);
+    assert!(!r.p.enabled);
+    look(&mut r, "back");
+    r.p.release_action(&mut host, "microphone.on", &hold);
+    assert!(r.p.enabled && r.h.main.as_ref().is_some_and(|m| m.0 == "front"));
+}
+
+#[test]
+fn the_mute_key_and_the_tray_work_while_the_panels_show_the_other_camera() {
+    let mut r = two_cams(backend());
+    let mut host = telescope_core::testing::FakeHost::new();
+    assert_eq!(r.running_urls().len(), 1, "the first camera's mic is live");
+    assert!(r.p.tray_actions()[0].visible);
+    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})).as_deref(), Some("Mute: muted"));
+    assert!(r.p.muted);
+}
+
+#[test]
 fn the_gain_key_steps_sets_and_resets_within_the_range() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();
@@ -860,6 +906,44 @@ fn the_card_offers_the_install_and_asks_first() {
     r.ui("fix-clicked", vec![]);
     r.ui("confirm-answered", vec![json!(true)]);
     assert_eq!(calls.lock().unwrap().join(" / "), "download / run setup.exe / download / run setup.exe");
+}
+
+#[test]
+fn quitting_while_vb_cable_downloads_doesnt_open_its_setup() {
+    let calls: Shared<Vec<String>> = Default::default();
+    let backend = windows_mic(Ok("setup.exe".into()), "", &calls);
+    backend.closing();
+    assert_eq!(backend.install(), "");
+    assert_eq!(*calls.lock().unwrap(), ["download"]);
+}
+
+#[test]
+fn quitting_stops_a_vb_cable_download_at_once_and_leaves_nothing_of_it() {
+    /// Part of a pack, then a connection that hangs.
+    struct Hangs(bool);
+    impl std::io::Read for Hangs {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+            }
+            buf[..3].copy_from_slice(b"PK\x03");
+            Ok(3)
+        }
+    }
+    let temp = crate::vb_cable::tests::scratch("quit");
+    let backend = Arc::new(WindowsMic::fetching(temp.clone(), Arc::new(|_, _| Ok(Box::new(Hangs(false))))));
+    let mut p = MicrophonePlugin::new(backend.clone(), None);
+    p.jobs.as_ref().unwrap().run(Box::new(move || drop(backend.install())));
+    let started = std::time::Instant::now();
+    let half = || std::fs::read_dir(&temp).unwrap().flatten().next().and_then(|d| std::fs::metadata(d.path().join("VBCABLE_Driver_Pack.zip")).ok()).is_some_and(|f| f.len() > 0);
+    while !half() {
+        assert!(started.elapsed().as_secs() < 10, "the download never began");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let quit = std::time::Instant::now();
+    p.shutdown(&mut telescope_core::testing::FakeHost::new());
+    assert!(quit.elapsed().as_secs() < 3, "{:?}", quit.elapsed());
+    assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
 }
 
 #[test]
@@ -1070,6 +1154,25 @@ impl telescope_core::audio::SourceAudio for Stream {
     fn key(&self, _source_id: &str) -> String {
         "network://wifi/audio".into()
     }
+}
+
+#[test]
+fn looking_at_a_webcam_and_back_leaves_no_note_that_there_is_no_mic() {
+    let mut r = Rig::new(backend());
+    r.h.streams = 2;
+    r.set_config(json!({"enabled": true}));
+    r.h.main = Some(("phone".into(), "Phone".into()));
+    r.start("phone");
+    r.status_from_worker("ok", "");
+    let before = r.h.status();
+    let mut look = |shown: &str, picked: &str| {
+        r.h.shown = Some(shown.into());
+        r.event(Event::StreamsChanged { count: 2 });
+        r.event(Event::SourceSelected { source_id: picked.into() });
+        (r.h.status(), r.h.on("here"))
+    };
+    assert!(!look("webcam:b", "webcam:b").1);
+    assert_eq!(look("phone", ""), (before, true));
 }
 
 #[test]

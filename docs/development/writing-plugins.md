@@ -198,6 +198,8 @@ export component BlackAndWhiteCard inherits Card {
 
 Inherit `Card` and give it a `title` and an `icon` from the kit's `Icons`, the way the example does. Telescope sets the card's colour from your plugin's group and makes it foldable. A control's `label` is only what screen readers announce. Name a row with a `RailRow` (its `icon` and `label`, the label showing as the icon's tooltip) or use a `SwitchTile`. Each `callback` your component declares reaches `on_ui()` with the callback's name and its arguments, written with `_` instead of `-` (`strength-moved` arrives as `strength_moved`). To change what the card shows later, set its properties with `host.set_ui_props("card", { on = true })`. A card like this saves its own settings with `get_config()` and `set_config()`.
 
+A `.slint` file can only use files in your plugin's folder and the kit. `Platform.open-url` and a text field's `paste()` aren't available to it either and a card that uses them doesn't load. To open a web page, show a banner with a link button (`host.show_issue`). People can still paste into your text fields with their keyboard.
+
 `header_widget()` and each entry of `settings_sections()` work the same way. A settings section also takes an `id` (used as `event.ui` and in `set_ui_props`), a `tab` (`general`, `streaming`, `video`, `audio`, `devices`, `shortcuts`, `about` or a new one with a `tab_title`), `order` and `keywords` for the Settings search.
 
 ## Changing the picture
@@ -342,6 +344,8 @@ fn a_drop_shows_one_notification() {
 - **A failing `frame_step()` in a plugin that hides things shows a dark picture.** For `background`, `privacy` and `cover` plugins an error or a timeout in `frame_step()` isn't taken as "no shader" (that would show the clear picture). Return `nil` when nothing needs hiding.
 - **Don't flood the bus.** A plugin can have 4096 of its own events, or 8 MB of their data, waiting to be delivered. `host.emit` raises an error past that.
 - **Name files differently on Windows and macOS.** Two files in a `.zip` whose names differ only in capital letters or accents can't be installed, since Windows and macOS treat them as one file.
+- **Keep paths short.** A `.zip` with a path over 1000 characters or 32 folders deep can't be installed.
+- **Only put ordinary files in the folder.** A plugin with a link or a pipe in it doesn't load. `plugin.json` has to be under 256 KB.
 - **Don't count on the order of a table's keys.** Lua doesn't preserve it and neither does `json.encode`.
 - **Don't write files into your plugin's folder.** Telescope doesn't let your code do that anyway. A file you or another person changes there by hand counts as a new version, which remains off until it's switched on again.
 - **Ship source code.** A plugin with compiled files in it (Lua bytecode, `.so`, `.dll` and the like) isn't loaded.

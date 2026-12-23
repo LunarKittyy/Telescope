@@ -790,6 +790,9 @@ msgstr "카메라"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Windows에서 카메라 접근이 꺼져 있어요(설정 > 개인 정보 및 보안 > 카메라). 켠 다음 다시 시도해 보세요"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "카메라 프레임 레이트"
 
@@ -2478,6 +2481,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "하드웨어 가속"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "하드웨어 가속은 그곳에서 설정해요."
 
@@ -3037,8 +3043,8 @@ msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위�
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "AI 앱이 Telescope의 설정을 읽고 변경할 수 있게 허용해요."
@@ -3129,6 +3135,9 @@ msgstr "가벼운 효과"
 
 msgid "Lighter effects when saving power"
 msgstr "전원 절약 중에는 가벼운 효과"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "카메라와 같게"
@@ -3285,6 +3294,10 @@ msgstr "다음만큼 내리기"
 
 msgid "Lower frame rate"
 msgstr "낮은 프레임 레이트"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "숫자가 낮을수록 렌즈가 더 넓게 열려 빛이 더 많이 들어와요."
@@ -4034,9 +4047,6 @@ msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "최초 1회 다운로드가 필요해요(약 {mb} MB). 완료될 때까지는 일반 인물 분리를 사용해요."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수 있어요."
 
@@ -4161,6 +4171,9 @@ msgstr "별도의 창에서 미리보기를 열어요."
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표시 열기"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "옵션"
@@ -5398,6 +5411,9 @@ msgstr "센더 실행 중 아님"
 msgid "Sending…"
 msgstr "전송 중…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "프레임이 늦어도 Telescope를 닫을 때까지 선택한 크기로 보내요."
 
@@ -5885,6 +5901,10 @@ msgstr "셔터 속도가 느릴수록 화면이 밝아지지만 움직임이 흐
 msgid "Small"
 msgstr "작게"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "스트림 크기 줄이기"
 
@@ -6270,8 +6290,8 @@ msgstr "부담을 줄이려고 자동 프레이밍이 얼굴을 따라가지 않
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "설정의 비디오에서 다시 켤 때까지 동적이 비트레이트나 프레임 레이트를 낮추지 않게 해요."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 휴대폰에 더 작은 영상을 요청하지 않게 해요."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 효과를 가볍게 하지 않게 해요."
@@ -6665,6 +6685,9 @@ msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어�
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope에서 이 센더의 화면을 읽을 수 없어요. 다른 센더를 시도하거나 센더의 출력 설정을 확인해 보세요."
 
@@ -6884,6 +6907,12 @@ msgstr "이 컴퓨터에 Telescope의 USB 규칙이 없어요."
 msgid "Telescope's mic is live"
 msgstr "Telescope 마이크 켜짐"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope 자체 효과가 컴퓨터 자원의 대부분을 쓰고 있어요."
 
@@ -6914,6 +6943,10 @@ msgstr "스트림이 중지되면 알림"
 msgid "Temperature"
 msgstr "색온도"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "온도가 {temp}°C예요."
@@ -6943,6 +6976,9 @@ msgstr "해당 소스를 더 이상 사용할 수 없어요."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "색상이 거의 없는 지점이에요. 스크린 부분을 클릭해 보세요."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "현재 연결된 AI 앱"
@@ -7226,6 +7262,9 @@ msgstr "스트림 상자의 높이(픽셀)예요."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "이 컴퓨터에서 고화질 인물 분리를 불러오지 못했어요. 대신 일반 분리를 사용해요."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "설치 프로그램이 중지되었어요(코드: {code}). 현재 실행 중인 Telescope 프로그램은 변경되지 않았어요."
@@ -7390,6 +7429,9 @@ msgstr "휴대폰은 가상 카메라를 채울 수 있는 가장 작은 화면�
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어요. 두 앱을 모두 동일한 버전으로 업데이트하세요."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "휴대폰이 스트리밍을 중지함"
 
@@ -7430,6 +7472,9 @@ msgstr ""
 "\n"
 "휴대폰에 권한 요청이나 오류가 표시되어 있는지 확인하세요."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
 
@@ -7467,6 +7512,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
@@ -7699,6 +7750,10 @@ msgstr "이 컴퓨터용 비전 다운로드가 아직 제공되지 않아요."
 msgid "There's no vision pack for this computer."
 msgstr "이 컴퓨터용 Vision 팩이 없어요."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "3분할"
@@ -7763,8 +7818,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "이 컴퓨터는 이미 adb 없이 Telescope가 USB 케이블을 쓸 수 있어서 따로 설정할 것이 없어요."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "이 컴퓨터가 아직 {phone}에 연결하지 못했어요. 잠금을 해제하고 USB 알림을 누른 다음 파일 전송을 선택하고 다시 시도해 주세요."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8382,6 +8444,9 @@ msgstr "내가 고른 크기 사용"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9544,8 +9609,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "안정 nightly 베타 릴리스 트랙 빌드 테스트 stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "스트림 크기 해상도 4k 1080p 720p 작게 낮추기 디코딩 느림 프레임 늦음 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -9750,6 +9815,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} 체크섬 확인 실패 - 등록하지 않음"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}에서 폴더 이름을 \"name\"(으)로 지정해야 해요."
 
@@ -9760,6 +9829,10 @@ msgstr "{file}은(는) 끝에서 플러그인 테이블을 반환해야 해요."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} 파일이 이미 있어요. 덮어쓸까요?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -10115,6 +10188,10 @@ msgstr "{problem}. 현재 대기 화면이 계속 사용돼요."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds}초"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10955,6 +11032,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink 카메라가 장치 선택 목록에서 제거됐어요."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "다음 키프레임을 통과시켜 원래 화면으로 되돌리기"
 
@@ -11261,6 +11341,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable 설치 완료 메시지가 나타나면 컴퓨터를 다시 시작한 다음 이 기능을 껐다가 켜세요."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "이 기능에 필요한 비디오는 휴대폰 스트림에만 있어요."
@@ -11756,6 +11839,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "기기를 식힐 수 있도록 스트리밍을 중지했어요."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "설정의 비디오에서 다시 켤 때까지, 프레임이 늦어도 Telescope가 휴대폰에 더 작은 영상을 요청하지 않게 해요."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "지정한 종이 반듯하게 펴기"
@@ -12677,6 +12763,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "연결 상태에 맞춰 {n}로 낮춤"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "스트림 크기 해상도 4k 1080p 720p 작게 낮추기 디코딩 느림 프레임 늦음 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin이 이 플러그인을 로드하므로 항상 켜져 있어요"

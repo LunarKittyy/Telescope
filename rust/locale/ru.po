@@ -792,6 +792,9 @@ msgstr "Камера"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Доступ к камере отключен в Windows («Параметры» > «Конфиденциальность и безопасность» > «Камера»). Включи его, затем попробуй снова"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Частота кадров камеры"
 
@@ -2484,6 +2487,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "Аппаратное ускорение"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "Аппаратное ускорение настраивается там."
 
@@ -3049,8 +3055,8 @@ msgstr "Меньший диапазон дает более точный шаг.
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "Пусть «Динамический» снижает битрейт и частоту кадров, когда соединение медленное. Это действует, только если битрейт задан как «Динамический»."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "Разрешить Telescope просить у телефона картинку меньшего размера, пока кадры отстают, если виртуальная камера не может использовать выбранный размер полностью."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Разрешить ИИ-приложению читать и менять настройки Telescope."
@@ -3141,6 +3147,9 @@ msgstr "Легкие эффекты"
 
 msgid "Lighter effects when saving power"
 msgstr "Легкие эффекты при экономии энергии"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "Как у камеры"
@@ -3297,6 +3306,10 @@ msgstr "Опустить на"
 
 msgid "Lower frame rate"
 msgstr "Снизить частоту кадров"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Чем меньше число, тем шире открывается объектив и тем больше попадает света."
@@ -4052,9 +4065,6 @@ msgstr "Требуется однократная загрузка (около {
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Требуется однократная загрузка (около {mb} МБ). До ее завершения используется обычное вырезание."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "На процессоре этого компьютера работает только «Высокое качество вырезания»."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Только телефон может выключить камеру и продолжать транслировать звук с микрофона."
 
@@ -4179,6 +4189,9 @@ msgstr "Открыть предпросмотр в отдельном окне."
 
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Открыть табличку в браузере на планшете, телефоне или другом компьютере"
+
+msgid "Opening the image…"
+msgstr ""
 
 msgid "Option"
 msgstr "Вариант"
@@ -5422,6 +5435,9 @@ msgstr "Отправитель не запущен"
 msgid "Sending…"
 msgstr "Отправка…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Отправляет выбранный размер, пока ты не закроешь Telescope, даже когда кадры отстают."
 
@@ -5909,6 +5925,10 @@ msgstr "Длинная выдержка делает картинку ярче, 
 msgid "Small"
 msgstr "Маленький"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Меньший размер трансляции"
 
@@ -6300,8 +6320,8 @@ msgstr "Автокадрирование перестает следовать �
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "«Динамический» перестает снижать битрейт и частоту кадров, пока ты не включишь это снова в разделе «Видео» в настройках."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "Telescope перестает просить у телефона картинку меньшего размера, когда кадры отстают, пока ты не включишь это снова в разделе «Видео» в настройках."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Telescope перестает облегчать эффекты, когда кадры отстают, пока ты не включишь это снова в разделе «Видео» в настройках."
@@ -6697,6 +6717,9 @@ msgstr "Telescope не может сопоставить картинки по �
 msgid "Telescope can't open that file."
 msgstr "Telescope не может открыть этот файл."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope не удается прочитать картинку этого отправителя. Попробуй другого отправителя или проверь его настройки вывода."
 
@@ -6918,6 +6941,12 @@ msgstr "Правила USB для Telescope на этом компьютере �
 msgid "Telescope's mic is live"
 msgstr "Микрофон Telescope включен"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Собственные эффекты Telescope загружают компьютер больше всего."
 
@@ -6948,6 +6977,10 @@ msgstr "Уведомлять об остановке трансляции"
 msgid "Temperature"
 msgstr "Температура"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Температура: {temp} °C."
@@ -6977,6 +7010,9 @@ msgstr "Этот источник больше недоступен."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "В этой точке почти нет цвета. Нажми на сам фон."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Приложения с ИИ, подключенные прямо сейчас"
@@ -7260,6 +7296,9 @@ msgstr "Высота рамки трансляции в пикселях."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Высококачественное вырезание не удалось загрузить на этом компьютере. Вместо него используется обычное."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Программа установки завершила работу (код {code}). Эта копия Telescope не была изменена."
@@ -7424,6 +7463,9 @@ msgstr "Телефон отправляет наименьшую картинк�
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Телефон отправил данные, которые эта версия не может прочитать. Обнови оба приложения до одинаковой версии."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Телефон остановил трансляцию"
 
@@ -7464,6 +7506,9 @@ msgstr ""
 "\n"
 "Проверь, нет ли на телефоне запроса разрешений или ошибки."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Микрофон телефона уже используется"
 
@@ -7503,6 +7548,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Картинка изменилась. Сделай снимок пустой комнаты снова."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
@@ -7735,6 +7786,10 @@ msgstr "Пакета компьютерного зрения для этого �
 msgid "There's no vision pack for this computer."
 msgstr "Для этого компьютера нет пакета Vision."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "Трети"
@@ -7799,8 +7854,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "На этом компьютере Telescope уже может работать с USB-кабелем без adb, ничего настраивать не нужно."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Этот компьютер пока не может связаться с {phone}. Разблокируй его, нажми уведомление USB, выбери «Передача файлов» и попробуй ещё раз."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8418,6 +8480,9 @@ msgstr "Использовать выбранный размер"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9582,8 +9647,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "стабильный стабильная nightly бета релиз канал ветка сборки тестирование stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "размер трансляции разрешение 4k 1080p 720p меньше ниже декодирование медленно кадры опаздывают stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -9788,6 +9853,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} не прошел проверку контрольной суммы - регистрация отменена"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} должен указывать имя папки в поле «name»."
 
@@ -9798,6 +9867,10 @@ msgstr "Файл {file} должен возвращать таблицу пла�
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "Файл {file} уже существует. Заменить его?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -10169,6 +10242,10 @@ msgstr "{problem}. По-прежнему используется текущий
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} с"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -11009,6 +11086,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera убрана из списка устройств."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "Разрешить Telescope просить у телефона картинку меньшего размера, пока кадры отстают, если виртуальная камера не может использовать выбранный размер полностью."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Пропустить следующий ключевой кадр, чтобы картинка восстановилась"
 
@@ -11315,6 +11395,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Когда установка VB-Cable завершится, перезагрузи компьютер, затем выключи и снова включи эту опцию."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "На процессоре этого компьютера работает только «Высокое качество вырезания»."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Только в трансляции с телефона есть видео нужного формата."
@@ -11810,6 +11893,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Трансляция остановлена, чтобы телефон остыл."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope перестает просить у телефона картинку меньшего размера, когда кадры отстают, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Выравнивать отмеченный лист"
@@ -12733,6 +12819,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "снижено до {n} из-за соединения"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "размер трансляции разрешение 4k 1080p 720p меньше ниже декодирование медленно кадры опаздывают stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin загружает этот плагин, поэтому он всегда включен"

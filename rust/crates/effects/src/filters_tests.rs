@@ -1,8 +1,10 @@
 use super::*;
+use crate::cpu::Rgb;
 use telescope_core::ui::UiEvent;
 use std::sync::Arc;
 use telescope_core::frame::PixelFormat;
-use telescope_core::media::{Media, StagedStep};
+use telescope_core::balance::{Balance, Place};
+use telescope_core::media::{FramePipeline, Media, StagedStep};
 use telescope_core::testing::FakeHost;
 use telescope_core::vision::{VisionPack, MISSING};
 
@@ -29,6 +31,14 @@ fn rgba(w: u32, h: u32, mut f: impl FnMut(u32, u32) -> [u8; 3]) -> Frame {
         }
     }
     Frame::new(w, h, PixelFormat::Rgba, data)
+}
+
+/// A filter on a picture that isn't a frame.
+fn on_rgb(img: &mut Rgb, work: impl FnOnce(&mut cpu::Planes)) {
+    let mut frame = Frame::new(img.w as u32, img.h as u32, PixelFormat::Rgba, vec![255; img.w * img.h * 4]);
+    img.write_to(&mut frame);
+    cpu::on_planes(&mut frame, work);
+    *img = Rgb::from_frame(&frame).unwrap();
 }
 
 fn value(f: &Frame, x: u32, y: u32) -> [u8; 3] {
@@ -71,13 +81,13 @@ fn with(settings: &[(usize, i64)]) -> Settings {
     s
 }
 
-/// The shader and the CPU twin of the only step the settings make.
-fn only_step(s: &Settings) -> (FrameStage, ShaderStep, Box<dyn CpuStep>) {
+/// The only step the settings make, whole for the card and its CPU twin on its own.
+fn only_step(s: &Settings) -> (FrameStage, FrameStep, Box<dyn CpuStep>) {
     let mut steps = s.steps();
     assert_eq!(steps.len(), 1, "one step");
     let (stage, step) = steps.remove(0);
     match step {
-        FrameStep::Either(shader, cpu) => (stage, shader, cpu),
+        FrameStep::Either(_, cpu) => (stage, s.steps().remove(0).1, cpu),
         other => panic!("a step that can go either way, got {other:?}"),
     }
 }
@@ -99,13 +109,16 @@ fn gpu_here() -> bool {
     here
 }
 
-/// The app's own frame pipeline with one shader step in it, which keeps what it needs between frames.
-struct OnCard(Box<dyn telescope_core::media::FramePipeline>);
+/// The app's own frame pipeline with one step in it that stays on the card, which keeps what it needs between frames.
+struct OnCard(telescope_media::pipeline::Pipeline);
 
 impl OnCard {
-    fn new(stage: FrameStage, shader: ShaderStep) -> OnCard {
-        let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
-        pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage, step: FrameStep::Shader(shader) }]);
+    fn new(stage: FrameStage, step: FrameStep) -> OnCard {
+        let FrameStep::Either(shader, _) = &step else { panic!("a step that can go either way") };
+        // One that doesn't build would quietly run on the CPU
+        telescope_media::gpu::ShaderSlot::new(shader.clone()).prepare(&telescope_media::gpu::Gpu::shared().unwrap()).expect("the shader builds");
+        let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage, step }]);
         OnCard(pipeline)
     }
 
@@ -119,6 +132,13 @@ fn apart(a: &Frame, b: &Frame) -> (f32, i32) {
     assert_eq!((a.width, a.height), (b.width, b.height));
     let diffs: Vec<i32> = a.data.iter().zip(b.data.iter()).enumerate().filter(|(i, _)| i % 4 != 3).map(|(_, (x, y))| (*x as i32 - *y as i32).abs()).collect();
     (diffs.iter().sum::<i32>() as f32 / diffs.len() as f32, *diffs.iter().max().unwrap())
+}
+
+/// The same picture as a camera sends it, with its colours at half the size.
+fn as_sent(f: &Frame) -> Frame {
+    let mut out = Frame::new(f.width, f.height, PixelFormat::I420, vec![0; PixelFormat::I420.size(f.width, f.height)]);
+    Rgb::from_frame(f).unwrap().write_to(&mut out);
+    out
 }
 
 /// A picture with a smooth gradient, hard edges, a skin-coloured disc and a little noise, for comparing the card with the CPU.
@@ -135,7 +155,9 @@ fn scene(w: u32, h: u32) -> Frame {
         }
         let (dx, dy) = (fx - 0.62, fy - 0.35);
         if dx * dx * 4.0 + dy * dy * 9.0 < 0.06 {
-            c = [224.0, 172.0, 140.0];
+            // soft spots for skin smoothing to take away
+            let spots = 10.0 * ((x as f32 * 190.0 / h as f32).sin() * (fy * 190.0).sin());
+            c = [224.0, 172.0, 140.0].map(|c| c + spots);
         }
         let v = 3.0 * n.next();
         [(c[0] + v).clamp(0.0, 255.0) as u8, (c[1] + v).clamp(0.0, 255.0) as u8, (c[2] + v).clamp(0.0, 255.0) as u8]
@@ -175,11 +197,11 @@ fn neutral_settings_give_a_bit_identical_picture_on_both_ways() {
     // the filters' own functions at their neutral values leave every byte as it was
     let mut img = Rgb::from_frame(&frame).unwrap();
     let before = img.clone();
-    cpu::sharpen(&mut img, &cpu::Sharpen { amount: 0.0, sigma: 1.0, gate: 0.0 });
-    cpu::clarity(&mut img, &cpu::Clarity { amount: 0.0 });
-    cpu::dehaze(&mut img, &cpu::Dehaze { strength: 0.0 });
-    cpu::denoise_space(&mut img, &cpu::DenoiseSpace { range: 0.0 });
-    cpu::finish(&mut img, &cpu::Finish { vignette: 0.0, vignette_inner: 0.5, vignette_round: 0.5, glow: 0.0, glow_radius: 50.0, grain: 0.0, grain_size: 1.0 }, 3);
+    on_rgb(&mut img, |p| cpu::sharpen(p, &cpu::Sharpen { amount: 0.0, sigma: 1.0, gate: 0.0 }));
+    on_rgb(&mut img, |p| cpu::clarity(p, &cpu::Clarity { amount: 0.0 }));
+    on_rgb(&mut img, |p| cpu::dehaze(p, &cpu::Dehaze { strength: 0.0 }));
+    on_rgb(&mut img, |p| cpu::denoise_space(p, &cpu::DenoiseSpace { range: 0.0 }));
+    on_rgb(&mut img, |p| cpu::finish(p, &cpu::Finish { vignette: 0.0, vignette_inner: 0.5, vignette_round: 0.5, glow: 0.0, glow_radius: 50.0, grain: 0.0, grain_size: 1.0 }, 3));
     assert_eq!(img, before);
     // the plugin with every slider at neutral hands the pipeline nothing, so the frame goes through as it is
     let mut p = FiltersPlugin::new();
@@ -238,11 +260,11 @@ fn checks_a_sharpened_edge(before: &Frame, after: &Frame) {
 #[test]
 fn sharpen_makes_an_edge_steeper_without_overshooting_past_the_limit() {
     let before = soft_edge(80.0, 170.0, 1.5);
-    let (stage, shader, mut cpu_step) = only_step(&with(&[(SHARPEN_AT, 100), (RADIUS, 30), (THRESHOLD, 0)]));
+    let (stage, card_step, mut cpu_step) = only_step(&with(&[(SHARPEN_AT, 100), (RADIUS, 30), (THRESHOLD, 0)]));
     assert_eq!(stage, FrameStage::Effects);
     checks_a_sharpened_edge(&before, &on_cpu(&mut cpu_step, &before, &Ctx(None)));
     if gpu_here() {
-        checks_a_sharpened_edge(&before, &OnCard::new(stage, shader).run(&before, &Ctx(None)));
+        checks_a_sharpened_edge(&before, &OnCard::new(stage, card_step).run(&before, &Ctx(None)));
     }
 }
 
@@ -250,10 +272,10 @@ fn sharpen_makes_an_edge_steeper_without_overshooting_past_the_limit() {
 fn the_threshold_leaves_a_flat_noisy_area_alone_and_still_sharpens_an_edge() {
     // noise of a level or so on a flat grey: its detail is under the threshold, so every byte stays
     let flat = noisy(128, 360, 128, 1.0, 11);
-    let (_, shader, mut cpu_step) = only_step(&with(&[(SHARPEN_AT, 100), (RADIUS, 30), (THRESHOLD, 20)]));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(SHARPEN_AT, 100), (RADIUS, 30), (THRESHOLD, 20)]));
     assert_eq!(on_cpu(&mut cpu_step, &flat, &Ctx(None)).data, flat.data);
     if gpu_here() {
-        let (mean, most) = apart(&OnCard::new(FrameStage::Effects, shader.clone()).run(&flat, &Ctx(None)), &flat);
+        let (mean, most) = apart(&OnCard::new(FrameStage::Effects, card_step).run(&flat, &Ctx(None)), &flat);
         assert!(mean < 0.1 && most <= 1, "{mean} {most}");
     }
     // with no threshold the same noise is sharpened (that's what the threshold is for)
@@ -285,8 +307,8 @@ fn timed(mut f: Frame, n: u64) -> Frame {
 
 #[test]
 fn denoising_over_time_lowers_the_noise_of_a_still_picture() {
-    let (_, shader, mut cpu_step) = only_step(&with(&[(OVER_TIME, 70)]));
-    let mut card = gpu_here().then(|| OnCard::new(FrameStage::Effects, shader));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(OVER_TIME, 70)]));
+    let mut card = gpu_here().then(|| OnCard::new(FrameStage::Effects, card_step));
     let (mut last_cpu, mut last_gpu, mut raw) = (None, None, None);
     for n in 0..16 {
         // a still picture with a different noise on every frame
@@ -336,8 +358,8 @@ fn checks_no_ghost(out: &Frame, now_at: u32, was_at: u32) {
 
 #[test]
 fn denoising_over_time_leaves_no_ghost_behind_a_moving_square() {
-    let (_, shader, mut cpu_step) = only_step(&with(&[(OVER_TIME, 90)]));
-    let mut card = gpu_here().then(|| OnCard::new(FrameStage::Effects, shader));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(OVER_TIME, 90)]));
+    let mut card = gpu_here().then(|| OnCard::new(FrameStage::Effects, card_step));
     let (mut cpu_out, mut gpu_out) = (None, None);
     // the square steps 8 pixels a frame, after a few frames of the average settling on the empty picture
     for n in 0..20u64 {
@@ -361,7 +383,7 @@ fn denoising_over_time_starts_again_when_the_source_the_size_or_the_time_changes
     let mut memory = cpu::Memory::default();
     let step = |memory: &mut cpu::Memory, level: u8, size: (usize, usize), source: &str, time: u64| {
         let mut img = Rgb::filled(size.0, size.1, [level; 3]);
-        cpu::denoise_time(&mut img, memory, &p, source, time);
+        on_rgb(&mut img, |planes| cpu::denoise_time(planes, memory, &p, source, time));
         img.at(0, 0)[0]
     };
     // the same source holds on to what it saw: a small change is mostly kept out
@@ -384,16 +406,18 @@ fn alike(name: &str, s: &Settings, mean_most: f32, most_most: i32) {
 }
 
 fn alike_at((w, h): (u32, u32), name: &str, s: &Settings, mean_most: f32, most_most: i32) {
-    let frame = scene(w, h);
+    let frame = as_sent(&scene(w, h));
     let mask = scene_mask(w, h);
     let ctx = Ctx(Some(mask));
-    let (stage, shader, mut cpu_step) = only_step(s);
+    let (stage, card_step, mut cpu_step) = only_step(s);
     let by_cpu = on_cpu(&mut cpu_step, &timed(frame.clone(), 5), &ctx);
-    let by_card = OnCard::new(stage, shader).run(&timed(frame.clone(), 5), &ctx);
+    let by_card = OnCard::new(stage, card_step).run(&timed(frame.clone(), 5), &ctx);
     let (mean, most) = apart(&by_cpu, &by_card);
-    let (changed, _) = apart(&by_cpu, &frame);
-    eprintln!("{name}: card and CPU differ by {mean:.2} on average and {most} at most; the filter itself changes it by {changed:.2}");
-    assert!(changed > mean * 2.0 || mean < 0.05, "{name} hardly changes the picture ({changed}) against how far apart they are ({mean})");
+    // only where the filter does something: the card's rounding is all over the picture
+    let from_cpu = |other: &Frame| by_cpu.data.iter().zip(frame.data.iter()).zip(other.data.iter()).filter(|((new, old), _)| new != old).map(|((new, _), other)| new.abs_diff(*other) as u64).sum::<u64>();
+    let (changed, off) = (from_cpu(&frame), from_cpu(&by_card));
+    eprintln!("{name}: card and CPU differ by {mean:.2} on average and {most} at most; where the filter does something it does {:.1} times as much", changed as f32 / off as f32);
+    assert!(changed > off * 2, "{name} hardly changes the picture ({changed}) against how far apart they are ({off})");
     assert!(mean <= mean_most && most <= most_most, "{name}: {mean} {most}");
 }
 
@@ -402,15 +426,15 @@ fn the_card_and_the_cpu_agree_on_each_filter() {
     if !gpu_here() {
         return;
     }
-    alike("sharpen", &with(&[(SHARPEN_AT, 70), (RADIUS, 30), (THRESHOLD, 0)]), 1.5, 40);
-    alike("clarity", &with(&[(CLARITY_AT, 80)]), 1.0, 60);
-    alike("dehaze", &with(&[(DEHAZE_AT, 80)]), 0.6, 4);
-    alike("denoise", &with(&[(DENOISE, 60)]), 0.6, 4);
-    alike("skin", &with(&[(SKIN_AT, 100)]), 0.6, 6);
-    alike("vignette", &with(&[(VIGNETTE, 70), (VIGNETTE_SIZE, 30), (VIGNETTE_ROUND, 40)]), 0.4, 3);
-    alike("lighter corners", &with(&[(VIGNETTE, -70)]), 0.4, 3);
-    alike("grain", &with(&[(GRAIN, 80), (GRAIN_SIZE, 50)]), 0.4, 3);
-    alike("glow", &with(&[(GLOW, 80), (GLOW_SIZE, 30)]), 3.0, 40);
+    alike("sharpen", &with(&[(SHARPEN_AT, 70), (RADIUS, 30), (THRESHOLD, 0)]), 0.6, 12);
+    alike("clarity", &with(&[(CLARITY_AT, 80)]), 0.6, 40);
+    alike("dehaze", &with(&[(DEHAZE_AT, 80)]), 0.6, 15);
+    alike("denoise", &with(&[(DENOISE, 60)]), 0.4, 10);
+    alike("skin", &with(&[(SKIN_AT, 100)]), 0.3, 40);
+    alike("vignette", &with(&[(VIGNETTE, 70), (VIGNETTE_SIZE, 30), (VIGNETTE_ROUND, 40)]), 0.4, 12);
+    alike("lighter corners", &with(&[(VIGNETTE, -70)]), 0.4, 8);
+    alike("grain", &with(&[(GRAIN, 80), (GRAIN_SIZE, 50)]), 0.4, 10);
+    alike("glow", &with(&[(GLOW, 80), (GLOW_SIZE, 30)]), 0.4, 8);
     // at 1080 rows the CPU works the blur out on a shrunk copy
     alike_at((384, 1080), "skin at 1080 rows", &with(&[(SKIN_AT, 100)]), 0.3, 40);
 }
@@ -510,10 +534,10 @@ fn skin_smoothing_says_why_it_cant_work_without_the_vision_pack() {
 #[test]
 fn skin_smoothing_leaves_the_picture_alone_without_a_person_mask() {
     let frame = scene(96, 54);
-    let (_, shader, mut cpu_step) = only_step(&with(&[(SKIN_AT, 100)]));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(SKIN_AT, 100)]));
     assert_eq!(on_cpu(&mut cpu_step, &frame, &Ctx(None)).data, frame.data);
     if gpu_here() {
-        assert_eq!(OnCard::new(FrameStage::Effects, shader).run(&frame, &Ctx(None)).data, frame.data);
+        assert_eq!(OnCard::new(FrameStage::Effects, card_step).run(&frame, &Ctx(None)).data, frame.data);
     }
 }
 
@@ -683,7 +707,7 @@ fn denoising_over_time_does_not_hold_on_to_a_point_that_vanished_or_a_thin_line_
     let mut memory = cpu::Memory::default();
     let mut run = |img: Rgb, n: u64| {
         let mut img = img;
-        cpu::denoise_time(&mut img, &mut memory, &p, "cam", n * 33_000_000);
+        on_rgb(&mut img, |planes| cpu::denoise_time(planes, &mut memory, &p, "cam", n * 33_000_000));
         img
     };
     let mut base = Rgb::filled(32, 32, [90; 3]);
@@ -705,16 +729,16 @@ fn denoising_over_time_does_not_hold_on_to_a_point_that_vanished_or_a_thin_line_
     let mut memory2 = cpu::Memory::default();
     for n in 0..5 {
         let mut img = line(10);
-        cpu::denoise_time(&mut img, &mut memory2, &p, "cam", n * 33_000_000);
+        on_rgb(&mut img, |planes| cpu::denoise_time(planes, &mut memory2, &p, "cam", n * 33_000_000));
     }
     let mut img = line(11);
-    cpu::denoise_time(&mut img, &mut memory2, &p, "cam", 5 * 33_000_000);
+    on_rgb(&mut img, |planes| cpu::denoise_time(planes, &mut memory2, &p, "cam", 5 * 33_000_000));
     assert!(img.at(10, 8)[0] <= 92, "a ghost of the line: {}", img.at(10, 8)[0]);
     assert!(img.at(11, 8)[0] >= 205, "the line itself: {}", img.at(11, 8)[0]);
     // the same on the card
     if gpu_here() {
-        let (_, shader, _) = only_step(&with(&[(OVER_TIME, 100)]));
-        let mut card = OnCard::new(FrameStage::Effects, shader);
+        let (_, card_step, _) = only_step(&with(&[(OVER_TIME, 100)]));
+        let mut card = OnCard::new(FrameStage::Effects, card_step);
         let frame = |img: &Rgb, n: u64| {
             let mut f = Frame::new(32, 32, PixelFormat::Rgba, vec![255; 32 * 32 * 4]);
             img.write_to(&mut f);
@@ -731,13 +755,13 @@ fn denoising_over_time_does_not_hold_on_to_a_point_that_vanished_or_a_thin_line_
 #[test]
 fn clarity_leaves_a_one_pixel_line_alone() {
     let frame = rgba(192, 540, |x, _| if x == 101 { [210, 210, 210] } else { [40, 40, 40] });
-    let (_, shader, mut cpu_step) = only_step(&with(&[(CLARITY_AT, 100)]));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(CLARITY_AT, 100)]));
     let out = on_cpu(&mut cpu_step, &frame, &Ctx(None));
     for x in 90..112 {
         assert!(grey(&out, x, 200) <= 215.0, "{x}: {}", grey(&out, x, 200));
     }
     if gpu_here() {
-        let out = OnCard::new(FrameStage::Effects, shader).run(&frame, &Ctx(None));
+        let out = OnCard::new(FrameStage::Effects, card_step).run(&frame, &Ctx(None));
         for x in 90..112 {
             assert!(grey(&out, x, 200) <= 215.0, "card {x}: {}", grey(&out, x, 200));
         }
@@ -748,7 +772,7 @@ fn clarity_leaves_a_one_pixel_line_alone() {
 fn glow_is_a_soft_bloom_and_not_a_copy_of_the_highlight_at_every_tap() {
     // a small bright spot, with the glow spread as far as it goes
     let frame = rgba(640, 360, |x, y| if (314..326).contains(&x) && (174..186).contains(&y) { [255, 255, 255] } else { [10, 10, 10] });
-    let (_, shader, mut cpu_step) = only_step(&with(&[(GLOW, 100), (GLOW_SIZE, 100)]));
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(GLOW, 100), (GLOW_SIZE, 100)]));
     let check = |name: &str, out: &Frame| {
         // all the way round a ring 16 px out the bloom is there, and about as strong everywhere (copies at each tap would leave gaps)
         let lit: Vec<f32> = (0..64).map(|k| {
@@ -762,7 +786,7 @@ fn glow_is_a_soft_bloom_and_not_a_copy_of_the_highlight_at_every_tap() {
     };
     check("CPU", &on_cpu(&mut cpu_step, &frame, &Ctx(None)));
     if gpu_here() {
-        check("card", &OnCard::new(FrameStage::Colour, shader).run(&frame, &Ctx(None)));
+        check("card", &OnCard::new(FrameStage::Colour, card_step).run(&frame, &Ctx(None)));
     }
 }
 
@@ -776,18 +800,20 @@ fn dehaze_takes_synthetic_haze_out_in_linear_light() {
         let cell = (x / 3 + y / 3) % 2 == 0;
         if cell { [20, 25, 30] } else { [130, 120, 100] }
     });
-    let hazy = rgba(96, 96, |x, y| {
+    let hazy = as_sent(&rgba(96, 96, |x, y| {
         let c = value(&clear, x, y);
         [encode(linear(c[0]) * t + a * (1.0 - t)), encode(linear(c[1]) * t + a * (1.0 - t)), encode(linear(c[2]) * t + a * (1.0 - t))]
-    });
-    let (_, shader, mut cpu_step) = only_step(&with(&[(DEHAZE_AT, 100)]));
+    }));
+    let clear = as_sent(&clear);
+    let (_, card_step, mut cpu_step) = only_step(&with(&[(DEHAZE_AT, 100)]));
     let error = |f: &Frame| apart(f, &clear).0;
     let out = on_cpu(&mut cpu_step, &hazy, &Ctx(None));
     assert!(error(&out) < error(&hazy) * 0.75, "{} against {}", error(&out), error(&hazy));
     if gpu_here() {
-        let by_card = OnCard::new(FrameStage::Effects, shader).run(&hazy, &Ctx(None));
+        let by_card = OnCard::new(FrameStage::Effects, card_step).run(&hazy, &Ctx(None));
         assert!(error(&by_card) < error(&hazy) * 0.75, "{} against {}", error(&by_card), error(&hazy));
-        assert!(apart(&by_card, &out).0 < 0.6);
+        let (mean, most) = apart(&by_card, &out);
+        assert!(mean < 0.8, "card and CPU: {mean} on average, {most} at most");
     }
 }
 
@@ -854,9 +880,9 @@ fn a_slow_cpu_step_in_the_real_pipeline_is_tried_once_and_then_skipped() {
 #[test]
 fn the_picture_checks_do_not_depend_on_how_fast_the_machine_is() {
     // a run that is over the budget every time, as on a machine so busy that every frame is slow
-    let mut slow: Box<dyn CpuStep> = Box::new(Pixels::new(|rgb, _, _| {
+    let mut slow: Box<dyn CpuStep> = Box::new(Pixels::new(|planes, _, _| {
         std::thread::sleep(std::time::Duration::from_millis(CPU_BUDGET_MS + 15));
-        rgb.data[0] = 255;
+        planes.y[0] = 255;
     }));
     let frame = noisy(16, 16, 100, 1.0, 1);
     for _ in 0..3 {
@@ -897,115 +923,8 @@ fn sharpen_and_clarity_work_on_the_y_plane_of_a_video_frame_and_leave_its_colour
             let (w, h) = (video.width as usize, video.height as usize);
             assert_ne!(by_planes.data[..w * h], video.data[..w * h], "{name} {format:?} changed the picture");
             assert_eq!(by_planes.data[w * h..], video.data[w * h..], "{name} {format:?}: the colour planes are as they were ({} bytes)", planes(&video));
-            // and it is what the RGB way makes of the same picture, give or take a level or two
-            let mut rgb = Rgb::from_frame(&video).unwrap();
-            match name {
-                "sharpen" => cpu::sharpen(&mut rgb, &s.sharpen().unwrap()),
-                _ => cpu::clarity(&mut rgb, &s.clarity().unwrap()),
-            }
-            let mut by_rgb = video.clone();
-            rgb.write_to(&mut by_rgb);
-            let worst = (0..w * h).map(|i| (by_planes.data[i] as i32 - by_rgb.data[i] as i32).abs()).max().unwrap();
-            let mean = (0..w * h).map(|i| (by_planes.data[i] as i32 - by_rgb.data[i] as i32).abs() as f32).sum::<f32>() / (w * h) as f32;
-            assert!(mean < 0.5 && worst <= 12, "{name} {format:?}: {mean} {worst}");
         }
     }
-}
-
-// ── What it costs ─────────────────────────────────────────────────
-
-/// Prints what each filter costs for one 1080p frame on the CPU and on the card. `cargo test --release -p telescope-effects filters_cost -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn filters_cost_per_frame_at_1080p() {
-    use std::time::Instant;
-    let (w, h) = (1920, 1080);
-    // as the decoder hands it over
-    let frame = {
-        let mut i420 = Frame::new(w, h, PixelFormat::I420, vec![0; PixelFormat::I420.size(w, h)]);
-        Rgb::from_frame(&scene(w, h)).unwrap().write_to(&mut i420);
-        timed(i420, 3)
-    };
-    let ctx = Ctx(Some(scene_mask(w, h)));
-    let cases: [(&str, Settings); 9] = [
-        ("denoise", with(&[(DENOISE, 60)])),
-        ("over time", with(&[(OVER_TIME, 60)])),
-        ("dehaze", with(&[(DEHAZE_AT, 60)])),
-        ("clarity", with(&[(CLARITY_AT, 60)])),
-        ("sharpen", with(&[(SHARPEN_AT, 60)])),
-        ("skin", with(&[(SKIN_AT, 60)])),
-        ("vignette", with(&[(VIGNETTE, 60)])),
-        ("glow", with(&[(GLOW, 60)])),
-        ("grain", with(&[(GRAIN, 60)])),
-    ];
-    let gpu = gpu_here();
-    // what a CPU step costs before it does anything: the frame as RGB and back, and the copy a changed frame gets
-    let mut nothing: Box<dyn CpuStep> = Box::new(Pixels::new(|_, _, _| {}));
-    on_cpu(&mut nothing, &frame, &ctx);
-    // wall time (the fastest of 7, which a busy machine disturbs least) and the processor time of all threads, which it disturbs less
-    let busy = || -> f64 {
-        let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
-        let after: Vec<&str> = stat.rsplit(')').next().unwrap_or("").split_whitespace().collect();
-        (after.get(11).and_then(|t| t.parse::<f64>().ok()).unwrap_or(0.0) + after.get(12).and_then(|t| t.parse::<f64>().ok()).unwrap_or(0.0)) * 10.0
-    };
-    let fastest = |mut f: Box<dyn FnMut(u64) + '_>| {
-        let (cpu_before, began) = (busy(), Instant::now());
-        let wall = (0..7).map(|n| { let t = Instant::now(); f(4 + n); t.elapsed().as_secs_f64() * 1000.0 }).fold(f64::MAX, f64::min);
-        let _ = began;
-        (wall, (busy() - cpu_before) / 7.0)
-    };
-    let (wall, cpu_ms) = fastest(Box::new(|n| { on_cpu(&mut nothing, &timed(frame.clone(), n), &ctx); }));
-    eprintln!("COST nothing at all: CPU wall {wall:.1} ms, processor time {cpu_ms:.1} ms");
-    for (name, s) in cases {
-        let (stage, shader, mut cpu_step) = only_step(&s);
-        on_cpu(&mut cpu_step, &frame, &ctx);
-        let (by_cpu, cpu_ms) = fastest(Box::new(|n| { on_cpu(&mut cpu_step, &timed(frame.clone(), n), &ctx); }));
-        let mut by_card = f64::NAN;
-        if gpu {
-            let mut card = OnCard::new(stage, shader);
-            for n in 0..3 {
-                card.run(&timed(frame.clone(), n), &ctx);
-            }
-            let began = Instant::now();
-            for n in 0..20 {
-                card.run(&timed(frame.clone(), 10 + n), &ctx);
-            }
-            by_card = began.elapsed().as_secs_f64() * 50.0;
-        }
-        eprintln!("COST {name}: CPU wall {by_cpu:.1} ms, processor time {cpu_ms:.1} ms; card {by_card:.1} ms (with the upload and read back of a lone step)");
-    }
-    // the whole thing at once
-    let all = with(&[(DENOISE, 50), (OVER_TIME, 50), (DEHAZE_AT, 50), (CLARITY_AT, 50), (SHARPEN_AT, 50), (SKIN_AT, 50), (VIGNETTE, 50), (GLOW, 50), (GRAIN, 50)]);
-    let mut steps = all.steps();
-    let shaders: Vec<(FrameStage, ShaderStep)> = steps.iter().map(|(stage, s)| match s {
-        FrameStep::Either(shader, _) => (*stage, shader.clone()),
-        _ => unreachable!(),
-    }).collect();
-    if gpu {
-        let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
-        pipeline.set_steps(shaders.into_iter().map(|(stage, s)| StagedStep { owner: NAME.into(), stage, step: FrameStep::Shader(s) }).collect());
-        for n in 0..3 {
-            pipeline.process(timed(frame.clone(), n), &ctx);
-        }
-        let began = Instant::now();
-        for n in 0..20 {
-            pipeline.process(timed(frame.clone(), 10 + n), &ctx);
-        }
-        eprintln!("COST all nine on the card, one upload and one read back: {:.1} ms", began.elapsed().as_secs_f64() * 50.0);
-    }
-    let mut cpus: Vec<Box<dyn CpuStep>> = steps.drain(..).map(|(_, s)| match s {
-        FrameStep::Either(_, c) => c,
-        _ => unreachable!(),
-    }).collect();
-    let run_all = |cpus: &mut Vec<Box<dyn CpuStep>>, n: u64| {
-        let mut f = timed(frame.clone(), n);
-        for c in cpus.iter_mut() {
-            c.process(&mut f, &ctx);
-        }
-    };
-    run_all(&mut cpus, 0);
-    let (wall, cpu_ms) = fastest(Box::new(|n| run_all(&mut cpus, n)));
-    eprintln!("COST all nine on the CPU: wall {wall:.1} ms, processor time {cpu_ms:.1} ms");
 }
 
 // ── The second review's cases ─────────────────────────────────────
@@ -1071,7 +990,7 @@ fn a_cpu_step_that_stays_too_slow_does_not_flash_on_a_frame_now_and_then() {
     let slow = || std::thread::sleep(std::time::Duration::from_millis(CPU_BUDGET_MS + 15));
     let mut step = Pixels::new(move |rgb, _, _| {
         slow();
-        rgb.data.iter_mut().for_each(|b| *b = !*b);
+        rgb.y.iter_mut().for_each(|b| *b = 235 - (*b).clamp(16, 235) + 16);
     });
     let ctx = Ctx(None);
     let original = noisy(16, 16, 100, 1.0, 1);
@@ -1125,12 +1044,12 @@ fn denoising_over_time_gives_the_same_pictures_with_scratch_kept_from_earlier_fr
     let mut kept = cpu::Memory::default();
     for (end, &size) in sizes.iter().enumerate() {
         let mut got = picture(end, size);
-        cpu::denoise_time(&mut got, &mut kept, &p, "cam", end as u64 * 33_000_000);
+        on_rgb(&mut got, |planes| cpu::denoise_time(planes, &mut kept, &p, "cam", end as u64 * 33_000_000));
         let mut fresh = cpu::Memory::default();
         let mut want = picture(0, sizes[0]);
         for (n, &size) in sizes.iter().enumerate().take(end + 1) {
             want = picture(n, size);
-            cpu::denoise_time(&mut want, &mut fresh, &p, "cam", n as u64 * 33_000_000);
+            on_rgb(&mut want, |planes| cpu::denoise_time(planes, &mut fresh, &p, "cam", n as u64 * 33_000_000));
         }
         assert!(got.data == want.data, "frame {end}");
     }

@@ -79,7 +79,7 @@ impl Rig {
 
 fn shader(plugin: &mut ChromaKeyPlugin) -> ShaderStep {
     match plugin.frame_step() {
-        Some(FrameStep::Shader(s)) => s,
+        Some(FrameStep::Either(s, _)) => s,
         other => panic!("a shader step, got {other:?}"),
     }
 }
@@ -318,7 +318,7 @@ fn keying_waits_while_its_own_pick_runs() {
     let mut r = Rig::new(true);
     r.plugin.set_config(&json!({"on": true})).unwrap();
     let frame = scene();
-    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Shader(_))));
+    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
     r.event(Event::PreviewPickChanged { owner: NAME.into() });
     let Some(FrameStep::Cpu(mut tap)) = r.plugin.frame_step() else { panic!("a step that only looks") };
     let mut seen = frame.clone();
@@ -332,7 +332,7 @@ fn keying_waits_while_its_own_pick_runs() {
     }
     // somebody else's pick isn't ours to wait for
     r.event(Event::PreviewPickChanged { owner: "desk_mode".into() });
-    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Shader(_))));
+    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
 }
 
 #[test]
@@ -532,7 +532,7 @@ fn the_pipette_picks_the_backdrop_from_the_preview_without_pausing_the_key() {
     // the key keeps working while it runs: only the screen's own pick steps it aside
     r.event(Event::PreviewPickChanged { owner: "chroma_key.backdrop".into() });
     r.ui("switch-toggled-by-hand", vec![json!(true)]);
-    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Shader(_))));
+    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
     // the colour is the one on the picture the preview showed
     let pick = Pick { kind: PickKind::Point, shown: vec![[0.5, 0.5]], full: vec![[0.5, 0.5]], in_picture: vec![[0.5, 0.5]], picture: Some(flat(32, 18, [20, 90, 200])) };
     r.event(Event::PreviewPicked { owner: "chroma_key.backdrop".into(), pick: Some(pick) });

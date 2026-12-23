@@ -9,10 +9,9 @@
 
 use telescope_core::i18n::Fields;
 use crate::composite::{clean_layout, clean_layouts, clean_name, layout_dict, same_arrangement, Layout, Tile, MAX_LAYOUTS, STALE_S};
-use crate::compositor::{Compositor, Frames};
+use crate::compositor::{make_background, Compositor, Frames};
 use crate::shared::{no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
-use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -322,12 +321,14 @@ pub struct CompositePlugin {
     /// The streams whose Cut out was last announced on (Event::CutOutWantedBy), so only a change is announced again.
     cut_outs_told: BTreeSet<String>,
     /// Why a cut-out tile shows nothing, and whether a download would help; None while no such tile is on.
-    cut_out_note: Option<(String, bool)>,
+    cut_out_note: Option<String>,
     /// How the picture goes from one layout to the next when one is switched to.
     transition: Spec,
     /// The Auto director's switch, and what it has seen while it's on.
     director_on: bool,
     director: director::Director,
+    /// The picture as it was when the director left its home layout, with edits that aren't in the saved one.
+    left: Option<Layout>,
 }
 
 impl Default for CompositePlugin {
@@ -353,7 +354,7 @@ impl CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
-            director: director::Director::new(),
+            director: director::Director::new(), left: None,
         };
         plugin.prepare();
         plugin
@@ -388,7 +389,13 @@ impl CompositePlugin {
         let size = self.size();
         let on = self.on;
         let shown = self.shown_layout();
+        // A new background picture is read before the lock, which every frame going out waits for
+        let wanted = if on { self.shared.hub().compositor.background_wanted(&shown, size) } else { None };
+        let made = wanted.map(|kept| make_background(&self.reader, kept, &shown, size));
         let mut hub = self.shared.hub();
+        if let Some(made) = made {
+            hub.compositor.take_background(made);
+        }
         // Off, nothing draws: the background (a canvas-sized picture) is only worked out while it's on
         if on {
             match transition {
@@ -484,6 +491,7 @@ impl CompositePlugin {
     pub fn pick(&mut self, host: &mut dyn Host, name: &str) -> bool {
         let Some(layout) = self.layouts.iter().find(|l| l.name == name).cloned() else { return false };
         self.switch_layout(host, layout);
+        self.left = None;
         // a layout picked by hand is home for the director
         self.director.picked(monotonic_ns() as f64 / 1e9, name);
         true
@@ -510,6 +518,12 @@ impl CompositePlugin {
         layout.tiles.iter().filter(|t| fresh.contains(&t.source_id)).count() >= 2
     }
 
+    /// The layout to come home to, as it was left.
+    fn home_layout(&self) -> Option<&Layout> {
+        let home = self.director.home();
+        self.left.iter().chain(&self.layouts).find(|l| l.name == home)
+    }
+
     /// Asks for people on every stream and the half second clock while it's working, gives them back when it isn't.
     fn sync_director(&mut self, host: &mut dyn Host) {
         let working = self.directing();
@@ -526,8 +540,9 @@ impl CompositePlugin {
         } else {
             host.cancel_schedule(Self::DIRECTOR_TIMER);
             // a cut that is on is put back to the layout picked by hand, and the next time it starts from what is shown then
-            let home = self.director.is_away().then(|| self.layouts.iter().find(|l| l.name == self.director.home()).cloned()).flatten();
+            let home = self.home_layout().filter(|_| self.director.is_away()).cloned();
             self.director.reset();
+            self.left = None;
             if let Some(layout) = home {
                 self.switch_layout(host, layout);
             }
@@ -542,10 +557,13 @@ impl CompositePlugin {
         }
         let fresh = self.fresh_streams();
         self.director.retain(&fresh);
-        if let Some(name) = self.director.decide(now, &self.layouts, &|l| Self::drawable(l, &fresh)) {
-            if let Some(layout) = self.layouts.iter().find(|l| l.name == name).cloned() {
-                self.switch_layout(host, layout);
-            }
+        let was_away = self.director.is_away();
+        let Some(name) = self.director.decide(now, &self.layouts, &|l| Self::drawable(l, &fresh)) else { return };
+        let layout = if self.director.is_away() { self.layouts.iter().find(|l| l.name == name) } else { self.home_layout() }.cloned();
+        // Held until it's home again, or picks another one
+        self.left = if !self.director.is_away() { None } else if was_away { self.left.take() } else { Some(self.layout.clone()) };
+        if let Some(layout) = layout {
+            self.switch_layout(host, layout);
         }
     }
 
@@ -587,6 +605,7 @@ impl CompositePlugin {
         let layout = Layout { name: name.clone(), ..self.layout.clone() };
         if let Some(at) = self.layouts.iter().position(|l| l.name == name) {
             self.layouts[at] = layout.clone();
+            self.left.take_if(|l| l.name == name);
         } else if self.layouts.len() < MAX_LAYOUTS {
             self.layouts.push(layout.clone());
         } else {
@@ -603,7 +622,7 @@ impl CompositePlugin {
             return;
         }
         self.layouts.retain(|l| l.name != new);
-        for l in &mut self.layouts {
+        for l in self.layouts.iter_mut().chain(&mut self.left) {
             if l.name == old {
                 l.name = new.clone();
             }
@@ -624,6 +643,7 @@ impl CompositePlugin {
         // the home layout is gone: the next one picked, or the one shown when it's looked at again, is home
         if self.director.home() == name {
             self.director.reset();
+            self.left = None;
         }
         self.show(host);
         host.refresh_actions();
@@ -645,12 +665,10 @@ impl CompositePlugin {
     fn card_props(&self) -> Value {
         let names = self.names();
         let current = names.iter().position(|n| *n == self.saved_match()).map_or(-1, |i| i as i64);
-        let (problem, download) = self.cut_out_note.clone().unwrap_or_default();
         let mut props = Self::fixed_props();
         if let Value::Object(o) = &mut props {
             o.extend([
-                ("vision-text".to_string(), json!(problem)),
-                ("vision-download".to_string(), json!(download)),
+                ("cut-out-text".to_string(), json!(self.cut_out_note.as_deref().unwrap_or_default())),
                 ("on".to_string(), json!(self.on)),
                 ("layout-items".to_string(), json!(names)),
                 ("layout-current".to_string(), json!(current)),
@@ -725,14 +743,12 @@ impl CompositePlugin {
     const CUT_OUT_NOTE_TIMER: &'static str = "cut-out-note";
     const CUT_OUT_NOTE_MS: u64 = 1000;
 
-    /// Why this tile's cut-out has nobody in it, and whether a download would help. "" when it has, or nobody is there.
-    fn cut_out_problem(&self, host: &dyn Host, tile: &Tile, frames: &Frames) -> (String, bool) {
-        let Some((frame, _)) = frames.get(&tile.source_id) else { return Default::default() };
-        match frame.alpha() {
-            Some(alpha) if alpha.found_nobody() => vision_row::status(host, &vision_row::background_problem(host)),
-            Some(_) => Default::default(),
-            None if host.has_plugin("background") => (tr("{camera} has an effect on that doesn't work with Cut out.").field("camera", &tile.name), false),
-            None => (tr("Cut out needs the Background or Chroma key plugin."), false),
+    /// Why this tile has no cut-out, "" when it has.
+    fn cut_out_problem(&self, host: &dyn Host, tile: &Tile, frames: &Frames) -> String {
+        match frames.get(&tile.source_id) {
+            Some((frame, _)) if frame.alpha().is_none() && host.has_plugin("background") => tr("{camera} has an effect on that doesn't work with Cut out.").field("camera", &tile.name),
+            Some((frame, _)) if frame.alpha().is_none() => tr("Cut out needs the Background or Chroma key plugin."),
+            _ => String::new(),
         }
     }
 
@@ -754,7 +770,7 @@ impl CompositePlugin {
         host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
         let cut_out = self.layout.tiles.iter().filter(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id)));
         let frames = self.shared.frames(&self.shared.hub(), None, monotonic_ns());
-        let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|(text, _)| !text.is_empty()).unwrap_or_default();
+        let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|text| !text.is_empty()).unwrap_or_default();
         if note != before {
             self.cut_out_note = Some(note);
             host.set_ui_props("card", &self.card_props());
@@ -848,6 +864,7 @@ impl CompositePlugin {
         self.director_on = cfg.get("director") == Some(&Value::Bool(true));
         // another picture is home from here on
         self.director.reset();
+        self.left = None;
         if !(keep_transition && cfg.get("transition").is_none()) {
             self.transition = Spec::clean(cfg.get("transition"));
         }
@@ -960,7 +977,6 @@ impl Plugin for CompositePlugin {
                 self.set_director(host, on);
             }
             "reset-clicked" => self.reset(host),
-            "download-clicked" => host.download_vision(),
             "switch-toggled-by-hand" => {
                 let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
                 self.set_on(host, on);
@@ -1062,7 +1078,7 @@ impl Plugin for CompositePlugin {
 
     fn get_config(&self) -> Value {
         // a layout the director cut to isn't what's saved: the one picked by hand is
-        let manual = if self.director.is_away() { self.layouts.iter().find(|l| l.name == self.director.home()).unwrap_or(&self.layout) } else { &self.layout };
+        let manual = self.home_layout().filter(|_| self.director.is_away()).unwrap_or(&self.layout);
         let mut cfg = json!({"on": self.on, "layout": layout_dict(manual), "layouts": self.layouts.iter().map(layout_dict).collect::<Vec<_>>(), "transition": self.transition.dict()});
         // only written while it's on, so settings that never used it read as they always did
         if self.director_on {

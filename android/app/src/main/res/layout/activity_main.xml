@@ -33,6 +33,7 @@
             android:importantForAccessibility="no" />
 
         <TextView
+            android:id="@+id/tvAppName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -114,9 +115,9 @@
             android:padding="12dp"
             android:paddingBottom="24dp">
 
-            <!-- Port busy: shown only while another app holds the session port (SessionEndpoint) -->
+            <!-- Shown while another app holds the session port or the storage is full (SessionEndpoint) -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardPortBusy"
+                android:id="@+id/cardProblem"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -132,17 +133,17 @@
                     android:paddingBottom="@dimen/ts_card_pad_bottom">
 
                     <com.telescope.CardHeader
+                        android:id="@+id/headerProblem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="10dp"
-                        app:headerIcon="@drawable/ic_wifi"
-                        app:headerHue="?attr/tsWarn"
-                        app:headerTitle="@string/port_busy_title" />
+                        app:headerIcon="@drawable/ic_alert"
+                        app:headerHue="?attr/tsWarn" />
 
                     <TextView
+                        android:id="@+id/tvProblem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/port_busy_text"
                         android:textAppearance="@style/TextAppearance.Telescope.Label" />
 
                 </LinearLayout>
@@ -337,11 +338,10 @@
                         app:iconSize="20dp"
                         app:iconGravity="textStart" />
 
-                    <LinearLayout
+                    <com.telescope.FitRow
                         android:id="@+id/rowPairedButtons"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
                         android:visibility="gone">
 
                         <com.telescope.LookButton
@@ -350,7 +350,6 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:minHeight="48dp"
-                            android:layout_marginEnd="4dp"
                             android:text="@string/manage" />
 
                         <com.telescope.LookButton
@@ -359,10 +358,9 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:minHeight="48dp"
-                            android:layout_marginStart="4dp"
                             android:text="@string/pair_a_computer" />
 
-                    </LinearLayout>
+                    </com.telescope.FitRow>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -480,6 +478,17 @@
                         android:layout_marginEnd="56dp"
                         android:text="@string/wait_for_computer_hint"
                         android:textAppearance="@style/TextAppearance.Telescope.Hint" />
+
+                    <TextView
+                        android:id="@+id/tvWaitNotifications"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginEnd="56dp"
+                        android:text="@string/wait_notifications_off"
+                        android:textAppearance="@style/TextAppearance.Telescope.Hint"
+                        android:textColor="?attr/tsWarn"
+                        android:visibility="gone" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

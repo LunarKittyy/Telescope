@@ -519,6 +519,39 @@ fn an_address_entered_while_on_air_gets_the_state_it_missed() {
 }
 
 #[test]
+fn the_old_light_goes_off_when_its_address_is_changed_or_removed_while_on_air() {
+    let on_air = || {
+        let mut rig = Rig::new(json!({"webhook_url": "http://old.local/hook", "webhook_on": "on", "webhook_off": "off"}));
+        rig.watched(true);
+        rig.later(2.0);
+        assert_eq!(rig.bodies().last().unwrap(), "on");
+        rig.sent.lock().unwrap().clear();
+        rig
+    };
+    let sent = |rig: &Rig| rig.bodies().into_iter().zip(rig.sent.lock().unwrap().iter().map(|r| r.url.clone())).collect::<Vec<_>>();
+    let to = |body: &str, url: &str| (body.to_string(), url.to_string());
+    let mut rig = on_air();
+    rig.ui("url-edited", vec![json!("http://hub.local/hook")]);
+    rig.fire_url();
+    assert_eq!(sent(&rig), [to("off", "http://old.local/hook"), to("on", "http://hub.local/hook")]);
+    let mut rig = on_air();
+    rig.ui("url-edited", vec![json!("")]);
+    rig.fire_url();
+    assert_eq!(sent(&rig), [to("off", "http://old.local/hook")]);
+    // Quitting before the box was quiet
+    let mut rig = on_air();
+    rig.ui("url-edited", vec![json!("")]);
+    rig.plugin.shutdown(&mut rig.host);
+    assert_eq!(sent(&rig), [to("off", "http://old.local/hook")]);
+    // Typed back to what it was: nothing to say but the state again
+    let mut rig = on_air();
+    rig.ui("url-edited", vec![json!("http://old.local/hoo")]);
+    rig.ui("url-edited", vec![json!("http://old.local/hook")]);
+    rig.fire_url();
+    assert_eq!(sent(&rig), [to("on", "http://old.local/hook")]);
+}
+
+#[test]
 fn an_address_that_stops_being_usable_before_its_try_is_not_tried() {
     let mut rig = Rig::new(json!({}));
     rig.ui("url-edited", vec![json!("http://hub.local/hook")]);

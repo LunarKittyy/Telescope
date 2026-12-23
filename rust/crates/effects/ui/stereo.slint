@@ -361,7 +361,8 @@ export component StereoCard inherits Card {
                 hue: root.hue;
                 VerticalLayout {
                     spacing: Theme.gap;
-                    Text {
+                    link := Text {
+                        if link.preferred-width > link.width + 0.5px: Tip { says: held-url; inert: true; }
                         text: held-url;
                         font-family: Theme.font;
                         font-size: Theme.body;

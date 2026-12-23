@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
 covers = ["rust/crates/link/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Pairing {#pairing}
@@ -65,11 +65,11 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 | Port | Who listens | For | When |
 |---|---|---|---|
 | 7479 TCP | Computer | Pairing with the QR code | While the pairing window is open |
-| 7480 TCP | Phone | Control connection | Always |
+| 7480 TCP | Phone | Control connection | While the app is on screen, streaming or waiting for the computer |
 | 8080 TCP | Phone | Video | While streaming |
 | 7481 TCP | Computer | Browser camera | While it's picked or streaming |
 | 7482 TCP | Computer | On Air sign page | While the sign is on |
-| 7483 UDP | Both | Finding each other again | Always |
+| 7483 UDP | Both | Finding each other again | On the computer while Telescope runs, on the phone like 7480 |
 | 7484 TCP | Computer | 3D headset viewer | While **Headset** and 3D are on |
 
 {% <pictures> %}

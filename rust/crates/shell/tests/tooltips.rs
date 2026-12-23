@@ -657,3 +657,53 @@ fn a_tip_of_a_control_in_a_dialog_draws_over_the_dialog() {
     // Over the dialog's face, below the button, where the pop-up's own layer draws it
     assert!(x0 < 140 && x1 > 140 && y0 > 120 && y1 < 330, "over the dialog, under its button: {x0},{y0} to {x1},{y1}");
 }
+
+#[test]
+fn a_control_that_cuts_its_words_short_says_them_whole() {
+    telescope_shell::offscreen::install();
+    let doc = r#"
+import { Button, ChoiceField, Segmented, TextField, Dial, Slider, ListRow, RailRow, WindowBox, Tips, TipLayer } from "@ui-kit/ui-kit.slint";
+export { WindowBox, Tips }
+export component W inherits Window {
+    width: 420px;
+    height: 330px;
+    Button { x: 10px; y: 10px; width: 90px; text: "Copy diagnostics"; tip: "Copy"; tip-detail: "For a report"; }
+    Button { x: 210px; y: 10px; width: 200px; text: "Fits"; }
+    ChoiceField { x: 10px; y: 60px; width: 90px; compact: true; items: ["Only when I press Start"]; }
+    Segmented { x: 210px; y: 60px; width: 120px; label: "Access"; items: ["Read only and more", "Read and change it"]; }
+    TextField { x: 10px; y: 110px; width: 90px; placeholder: "Search every setting"; }
+    Dial { x: 210px; y: 110px; width: 90px; label: "Shutter"; stops: ["1/16000 seconds"]; }
+    Slider { x: 10px; y: 170px; width: 200px; readout-width: 30px; readout: "Middle of it"; }
+    ListRow { x: 10px; y: 220px; width: 100px; title: "Switch while held"; sub: "Everywhere"; }
+    RailRow { x: 210px; y: 220px; width: 100px; named: true; label: "Tell me when it stops a stream by itself"; tip: "Show a notification"; Rectangle { width: 40px; } }
+    TipLayer { }
+}"#;
+    let w = telescope_shell::compile::compile("cut.slint", doc, vec![], "W").expect("the document compiles").create().unwrap();
+    w.set_global_property("WindowBox", "width", Value::Number(420.0)).unwrap();
+    w.set_global_property("WindowBox", "height", Value::Number(330.0)).unwrap();
+    w.show().unwrap();
+    draw(&w);
+    let detail = |w: &ComponentInstance| match w.get_global_property("Tips", "detail") {
+        Ok(Value::String(s)) => s.to_string(),
+        other => panic!("Tips.detail: {other:?}"),
+    };
+    for (x, y, words, more) in [
+        (50.0, 25.0, "Copy diagnostics", "Copy\nFor a report"),
+        (50.0, 75.0, "Only when I press Start", ""),
+        (300.0, 75.0, "Read and change it", ""),
+        (50.0, 125.0, "Search every setting", ""),
+        (255.0, 125.0, "1/16000 seconds", ""),
+        (195.0, 185.0, "Middle of it", ""),
+        (40.0, 230.0, "Switch while held", "Everywhere"),
+        (250.0, 235.0, "Tell me when it stops a stream by itself", "Show a notification"),
+    ] {
+        move_to(&w, at(x, y));
+        wait(&w, 700);
+        assert_eq!((popups(&w), says(&w), detail(&w)), (1, words.to_string(), more.to_string()));
+        move_to(&w, at(400.0, 320.0));
+        wait(&w, 1500);
+    }
+    move_to(&w, at(300.0, 25.0));
+    wait(&w, 700);
+    assert_eq!(popups(&w), 0, "a label that fits has no tip of its own");
+}

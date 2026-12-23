@@ -91,6 +91,23 @@ pub struct MaskSpace {
     pub crop_unsure: bool,
 }
 
+/// How a person is cut out along the picture's own edges (person_cut on the processor, CpuStep::card_person on the card).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PersonCut {
+    /// How much of the edge is the plain soft mask instead of the picture's own edge, 0 to 1.
+    pub soft: f32,
+    /// How far the border is pulled in, in pixels of a picture 256 wide.
+    pub pull_in: f32,
+    /// How sure it has to be of a pixel before any of it shows, and from where on all of it does.
+    pub ramp: (f32, f32),
+}
+
+impl Default for PersonCut {
+    fn default() -> PersonCut {
+        PersonCut { soft: 0.0, pull_in: 0.0, ramp: (0.15, 0.85) }
+    }
+}
+
 /// One 8-bit plane of how much of each pixel is the picture (255) and how much is whatever goes behind it (0), at the frame's full size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Alpha {
@@ -116,10 +133,6 @@ impl Alpha {
         self
     }
 
-    /// Whether Background made this with nobody in it, which is also what it gives while it can't look for anyone.
-    pub fn found_nobody(&self) -> bool {
-        self.keep_opaque
-    }
 }
 
 /// x / 255 rounded, for x up to 255 * 255.
@@ -296,14 +309,19 @@ impl Frame {
         self.copied.0
     }
 
+    /// Everything the other frame says about its picture besides the pixels and what they were made from.
+    pub fn take_stamps(&mut self, from: &Frame) {
+        (self.number, self.time_ns, self.capture_ns, self.phone_share) = (from.number, from.time_ns, from.capture_ns, from.phone_share);
+        self.phone_lens = from.phone_lens.clone();
+        self.geometry = from.geometry.clone();
+        self.mask_space = from.mask_space;
+    }
+
     /// The packed RAM picture, made once by media when first needed, with this frame's stamps.
     pub fn materialise(&self) -> Frame {
         let Some(surface) = self.surface() else { return self.clone() };
         let mut frame = surface.ram().clone();
-        (frame.number, frame.time_ns, frame.capture_ns, frame.phone_share) = (self.number, self.time_ns, self.capture_ns, self.phone_share);
-        frame.phone_lens = self.phone_lens.clone();
-        frame.geometry = self.geometry.clone();
-        frame.mask_space = self.mask_space;
+        frame.take_stamps(self);
         frame.alpha = self.alpha.clone();
         frame
     }
@@ -594,6 +612,10 @@ pub trait FrameContext {
         }
         if high_quality { self.person_mask_hq_at(frame, w, h) } else { self.person_mask_at(frame, w, h) }
     }
+    /// The frame as a small copy, while its whole picture is still on the graphics card and the frame in hand is from before the card's work.
+    fn small_picture(&self) -> Option<&Frame> {
+        None
+    }
     /// For a final-stage step: the frame as the preview shows it, with a colour_split drawn in.
     fn colour_preview(&self, frame: &Frame) -> Frame;
     /// How hard the heavy effects should work: 0 is full, and 1 to 3 ask an effect that analyses the picture (a person model, a detector) to do it less often or smaller and to reuse its last result in between, a little more at each level. The app raises it while frames run late and lowers it when there is room. 0 where the host doesn't say.
@@ -613,49 +635,9 @@ pub enum Touch {
     Changes,
 }
 
-/// An exact copy of a picture in another place: whole quarter turns, or a mirror. No pixel is changed or blended.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Moves {
-    #[default]
-    Stays,
-    /// A quarter clockwise.
-    Quarter,
-    /// A quarter anticlockwise.
-    QuarterBack,
-    /// Left to right.
-    Mirror,
-    /// Top to bottom.
-    UpsideDown,
-    Half,
-}
-
-impl Moves {
-    /// Whether width and height swap.
-    pub fn turns(self) -> bool {
-        matches!(self, Moves::Quarter | Moves::QuarterBack)
-    }
-
-    /// The size a picture of `size` has afterwards.
-    pub fn size(self, size: (u32, u32)) -> (u32, u32) {
-        if self.turns() { (size.1, size.0) } else { size }
-    }
-
-    /// This and then `next`, when that's still a single one of these.
-    pub fn then(self, next: Moves) -> Option<Moves> {
-        match (self, next) {
-            (Moves::Stays, other) | (other, Moves::Stays) => Some(other),
-            _ => None,
-        }
-    }
-}
-
 /// A frame step in Rust, run on the stream's thread.
 pub trait CpuStep: Send {
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext);
-    /// Where process puts the picture when that is all it does (with card_frame's notes on the frame), so the card can do it on the way. None for any other step.
-    fn moves(&self) -> Option<Moves> {
-        None
-    }
     /// Whether this step is there to hide something (Privacy blur, Background, the wait screen). When it fails, the pipeline sends a dark frame
     /// in place of the one it was given, and keeps doing so if the step ends up skipped, rather than letting the clear picture through.
     fn hides(&self) -> bool {
@@ -670,6 +652,11 @@ pub trait CpuStep: Send {
     /// between frames, so a frame that gets covered anyway can go without it. Only a built-in colour or filter step says so.
     fn pixels_only(&self) -> bool {
         false
+    }
+    /// For a step that only puts whole pixels in other places: how. A decoder's picture on the graphics card then stays there and is read that way,
+    /// with card_frame for what else the step changes.
+    fn turns(&self) -> Option<crate::orientation::Orientation> {
+        None
     }
     /// Asked right before process. Only a step that's certain may answer less than Changes.
     fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
@@ -690,6 +677,10 @@ pub trait CpuStep: Send {
     /// Asked at the start of each frame, and again right before the step with whether the frame already carries a cut-out (Frame::alpha).
     fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
         false
+    }
+    /// For the CPU half of an Either whose shader lays the picture over a room by a cutout (shader::BLUR_CUTOUT): how to cut the person out where the card finds them by itself, and the other pictures the shader needs. None has card_textures asked instead.
+    fn card_person(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
+        None
     }
     /// For the CPU half of an Either: Rgba frames (red is the value) the shader samples by name, asked with the frame on the CPU; the card re-uploads one only when its data Arc changed, None means never any.
     fn card_textures(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Vec<(String, Frame)>> {

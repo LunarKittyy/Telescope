@@ -684,6 +684,13 @@ impl Plugin for StartupPlugin {
         self.pending = true;
         Ok(())
     }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        self.refresh(host);
+        Ok(())
+    }
 }
 
 #[cfg(test)]

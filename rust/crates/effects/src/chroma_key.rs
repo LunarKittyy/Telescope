@@ -830,12 +830,14 @@ impl Plugin for ChromaKeyPlugin {
             _ => (NO_PICTURE.clone(), [1.0, 1.0], 0.0),
         };
         let [b, g, r] = self.colour;
-        Some(FrameStep::Shader(ShaderStep {
+        let behind = (use_picture == 1.0).then(|| picture.clone());
+        let on_planes = chroma_matte::OnPlanes::new(self.tables(key), [r, g, b], behind);
+        Some(FrameStep::Either(ShaderStep {
             keeps_geometry: false,
             wgsl: WGSL.into(),
-            uniforms: json!({"backdrop": [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, use_picture], "picture": size}),
+            uniforms: json!({"backdrop": [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, use_picture], "picture": size, "pass_sizes": [2]}),
             textures: vec![("keys".into(), keys), ("picture".into(), picture)],
-        }))
+        }, Box::new(on_planes)))
     }
 
     // Always there while keying: it does nothing until a cut-out is wanted, and a request for an unfocused stream finds it already built
@@ -891,6 +893,12 @@ impl Plugin for ChromaKeyPlugin {
         // once, with the whole of it: the next hook with a host shows it
         self.pending = true;
         self.retell_hiding = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

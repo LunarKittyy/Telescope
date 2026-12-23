@@ -168,10 +168,10 @@ pub trait Plugin: Send {
             c.show(host);
         }
     }
-    /// Every plugin is set up and the saved settings are in: emit again any state other plugins follow.
     /// A device's settings just went in through set_config, which has no host: the moment to tell the host what they change
     /// (the view), before the stream they belong to hears it's on the panels.
     fn on_profile_applied(&mut self, _host: &mut dyn Host) {}
+    /// Every plugin is set up and the saved settings are in: emit again any state other plugins follow.
     fn on_plugins_ready(&mut self, _host: &mut dyn Host) {}
     /// App is quitting: stop background services the plugin started.
     fn shutdown(&mut self, _host: &mut dyn Host) {}
@@ -298,7 +298,8 @@ pub trait Plugin: Send {
     fn preset_config_with(&self, _picks: &[(String, String)]) -> Value {
         self.preset_config()
     }
-    /// Load settings from a preset; plugins that drive the phone also send them while streaming.
+    /// Load settings from a preset or a tool outside the window; plugins that drive the phone also send them while streaming. A plugin that shows or
+    /// does something else with its settings has to do so here: no other hook is sure to follow. Its frame step is asked for again anyway.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.set_config(cfg)?;
         if let Some(c) = self.card_controls_mut() {

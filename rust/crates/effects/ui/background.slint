@@ -7,7 +7,7 @@ export component BackgroundCard inherits Card {
     in property <int> mode: 0;
     in property <float> blur: 6;
     in property <string> blur-text: "6";
-    // "picture" while the preview can't show the blur itself (nothing streaming or no vision yet), and the sample blurred at this strength
+    // "picture" while the preview can't show the blur itself (nothing streaming), and the sample blurred at this strength
     in property <string> blur-peek;
     in property <image> blur-picture;
     in property <float> edges: 3;
@@ -22,8 +22,6 @@ export component BackgroundCard inherits Card {
     in property <bool> has-picture;
     in property <string> picture-problem;
     in property <string> picture-choose-tip;
-    in property <string> vision-text;
-    in property <bool> vision-download;
     in property <bool> high-quality;
     in property <string> quality-tip;
     in property <string> cutout-text;
@@ -34,7 +32,6 @@ export component BackgroundCard inherits Card {
     callback edges-moved(float);
     callback cut-in-moved(float);
     callback picture-clicked;
-    callback download-clicked;
     callback high-quality-toggled(bool);
     callback cutout-download-clicked;
     in property <bool> reset-shown;
@@ -170,11 +167,6 @@ export component BackgroundCard inherits Card {
             text: cutout-text;
             download: cutout-download;
             download-clicked => { root.cutout-download-clicked(); }
-        }
-        VisionStatus {
-            text: vision-text;
-            download: vision-download;
-            download-clicked => { root.download-clicked(); }
         }
     }
     // Nothing to touch until a phone is paired

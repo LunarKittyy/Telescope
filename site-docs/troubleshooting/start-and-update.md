@@ -10,7 +10,7 @@ hint = "Nothing opens, or the update fails"
 h1 = "Telescope won't start or update"
 lede = "Find the message you see."
 covers = ["rust/crates/system/src", "rust/crates/core/src/config.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

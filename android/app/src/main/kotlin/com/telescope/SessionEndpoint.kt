@@ -157,7 +157,10 @@ object SessionEndpoint {
         if (watchdog == null) {
             watchdog = java.util.Timer("session-rebind", true).apply {
                 schedule(object : java.util.TimerTask() {
-                    override fun run() = rebind(app)
+                    override fun run() {
+                        storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
+                        rebind(app)
+                    }
                 }, REBIND_MS, REBIND_MS)
             }
         }
@@ -218,7 +221,7 @@ object SessionEndpoint {
         }
         if (server?.listening == true) announcer = LanAnnouncer(app).also { it.start(SessionServer.DEFAULT_PORT) }
         if (server?.listening == true) bindOldPorts(app)
-        portBusyListener?.invoke(portBusy)
+        portBusy = server?.portBusy == true
     }
 
     // The old ports, only to tell an older Telescope on a computer to update. Busy ones (an older phone app) are retried.
@@ -243,8 +246,12 @@ object SessionEndpoint {
     }
 
     // Another app holds the session port: the main screen says so instead of the phone just not answering.
-    @Volatile var portBusyListener: ((Boolean) -> Unit)? = null
-    val portBusy: Boolean @Synchronized get() = server?.portBusy == true
+    @Volatile var portBusy = false
+        private set
+
+    // The key or the pairings couldn't be saved: they work until the app closes, and are saved as soon as there's room
+    @Volatile var storageFull = false
+        private set
 
     // Local only was toggled: announce or go quiet to match.
     @Synchronized
@@ -268,6 +275,7 @@ object SessionEndpoint {
         watchdog = null
         server?.stop()
         server = null
+        portBusy = false
         oldServers.values.forEach { it.stop() }
         oldServers.clear()
         announcer?.stop()

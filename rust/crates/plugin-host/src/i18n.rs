@@ -33,7 +33,7 @@ impl Catalog {
             if !path.is_file() {
                 continue;
             }
-            return match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| Catalog::parse(&b)) {
+            return match crate::package::read_plain(&path, crate::package::MAX_BYTES).map_err(|e| e.to_string()).and_then(|b| Catalog::parse(&b)) {
                 Ok(c) if !c.entries.is_empty() => Some(c),
                 Ok(_) => None,
                 Err(e) => {

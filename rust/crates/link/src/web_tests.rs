@@ -561,6 +561,32 @@ fn no_address_has_more_than_six_connections_busy() {
 }
 
 #[test]
+fn devices_that_gave_the_code_keep_places_of_their_own() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let tcp = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let open = Arc::new(Open::default());
+    let enter = |last: u8| open.enter(IpAddr::from([192, 0, 2, last]), &tcp);
+    let phone = enter(1).unwrap();
+    phone.known.store(true, Ordering::SeqCst);
+    drop(phone);
+    // Ten devices nobody knows, all busy: an eleventh gets no place, the phone still gets as many as one address may have
+    let mut others: Vec<Place> = (10..10 + MAX_NEW as u8).map(|n| enter(n).unwrap()).collect();
+    assert!(enter(99).is_none());
+    let phones: Vec<Place> = (0..MAX_PER_ADDRESS).map(|_| enter(1).unwrap()).collect();
+    assert!(enter(1).is_none());
+    // One of the ten gives the code: it leaves a place for a new device, once there is one at all
+    others[0].known.store(true, Ordering::SeqCst);
+    assert!(enter(99).is_none(), "all sixteen are taken");
+    drop(phones);
+    assert!(enter(99).is_some());
+    // A quiet one makes room for a new device
+    others.push(enter(98).unwrap());
+    others[1].idle.store(true, Ordering::SeqCst);
+    assert!(enter(97).is_some());
+    assert!(!others[1].idle.load(Ordering::SeqCst), "the quiet one was closed");
+}
+
+#[test]
 fn a_seventh_connection_closes_the_oldest_idle_one_instead_of_being_refused() {
     let run = start(0);
     let mut kept: Vec<Client> = (0..MAX_PER_ADDRESS).map(|_| Client::connect(&run)).collect();

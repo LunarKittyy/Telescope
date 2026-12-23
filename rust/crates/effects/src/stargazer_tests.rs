@@ -1768,7 +1768,7 @@ fn clean_calls(host: &FakeHost) -> Vec<String> {
 }
 
 #[test]
-fn a_video_run_asks_for_cleaner_video_and_gives_it_back() {
+fn a_video_run_asks_for_cleaner_video_of_one_size_and_gives_it_back() {
     let mut rig = Rig::new("clean", config("live"));
     rig.host.phone_state = Some(json!({"clean_video_toggle": true}));
     rig.click("run-clicked", Value::Null);
@@ -1776,6 +1776,8 @@ fn a_video_run_asks_for_cleaner_video_and_gives_it_back() {
     rig.click("run-clicked", Value::Null);
     assert_eq!(clean_calls(&rig.host).len(), 2);
     assert!(clean_calls(&rig.host)[1].ends_with(r#"{"action":"clean_video","value":0}"#));
+    let held: Vec<_> = rig.host.events.iter().filter(|e| matches!(e, Event::OneSizeWanted { .. })).cloned().collect();
+    assert_eq!(held, [Event::OneSizeWanted { on: true }, Event::OneSizeWanted { on: false }], "the size stays the same for the run");
 }
 
 #[test]
@@ -1861,5 +1863,25 @@ fn stacks_saved_at_the_same_moment_never_replace_each_other() {
         let distinct: std::collections::HashSet<_> = paths.iter().collect();
         assert_eq!(distinct.len(), threads, "two saves got the same file");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count() - before, threads, "a save replaced another");
+    }
+}
+
+#[test]
+fn a_live_stack_outlives_a_look_at_another_phone_whatever_its_mode() {
+    for other in ["lucky", "live"] {
+        let mut rig = Rig::new(&format!("look-{other}"), config("live"));
+        rig.click("run-clicked", Value::Null);
+        rig.feed(field(2.0));
+        rig.feed(field(2.0));
+        rig.click("run-clicked", Value::Null);
+        let own = rig.plugin.get_config();
+        // The window's order: focus lost, the next phone's settings, focus gained
+        for (id, cfg) in [("other", config(other)), ("phone", own)] {
+            rig.plugin.on_focus_lost(&mut rig.host);
+            rig.host.focused = Some(id.into());
+            rig.plugin.set_config(&cfg).unwrap();
+            rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: id.into(), url: "u".into(), session: 0 });
+        }
+        assert!(rig.plugin.can_save(), "{other}: the stack is gone");
     }
 }

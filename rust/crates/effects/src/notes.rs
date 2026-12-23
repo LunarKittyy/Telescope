@@ -187,6 +187,8 @@ pub struct NotesPlugin {
     ctrl: Option<String>,
     /// For each stream that has notes up: (the text sent, when it was sent).
     sent: HashMap<String, (String, f64)>,
+    /// The stream this end stopped only to start it again.
+    coming_back: Option<String>,
     takes_notes: Option<bool>,
     shown: bool,
     /// Closed on the phone (Back or its close button) since they were sent.
@@ -220,6 +222,7 @@ impl NotesPlugin {
         NotesPlugin {
             ctrl: None,
             sent: HashMap::new(),
+            coming_back: None,
             takes_notes: None,
             shown: false,
             closed: false,
@@ -532,6 +535,9 @@ impl NotesPlugin {
         if host.is_streaming() {
             running.push(host.focused_source_id().unwrap_or_default());
         }
+        if host.is_starting() {
+            running.extend(self.coming_back.clone());
+        }
         self.sent.retain(|c, _| running.contains(c));
     }
 
@@ -734,12 +740,16 @@ impl Plugin for NotesPlugin {
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
-        // The phone takes the notes down when its stream ends
-        let had = self.ctrl.as_ref().is_some_and(|c| self.sent.remove(c).is_some());
-        if had {
-            self.playing = false;
+        // The phone takes the notes down when its stream ends, which it doesn't when only this end starts again
+        if host.is_restarting() {
+            self.coming_back = self.ctrl.clone();
+        } else {
+            let had = self.ctrl.as_ref().is_some_and(|c| self.sent.remove(c).is_some());
+            if had {
+                self.playing = false;
+            }
+            self.shown = false;
         }
-        self.shown = false;
         self.leave_stream(host);
     }
 
@@ -753,6 +763,8 @@ impl Plugin for NotesPlugin {
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
+        // A key held for Scroll script is about this phone, so it's let go here
+        self.release_action(host, "notes.play", &json!({"mode": "hold"}));
         self.leave_stream(host);
     }
 
@@ -791,6 +803,12 @@ impl Plugin for NotesPlugin {
         self.speed = clamped_int(&get("speed"), SPEED_DEFAULT, 1, SPEED_MAX);
         self.scroll_auto = cfg.get("scroll").and_then(Value::as_str) != Some("hand");
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

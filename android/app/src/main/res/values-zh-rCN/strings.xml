@@ -7,7 +7,6 @@
     <string name="black_screen_description">让屏幕变黑，同时继续串流</string>
     <string name="black_screen_hint">双击唤醒</string>
     <string name="port_busy_title">端口被其他应用占用</string>
-    <string name="port_busy_text">电脑无法连接这部手机，因为另一个应用占用了 Telescope 需要的端口。这很可能是另一个 Telescope 版本，例如 Telescope (dev)。请关闭它，然后重新打开手机应用。</string>
     <string name="old_computer_title">桌面端版本过旧</string>
     <string name="old_computer_text">请在 %1$s 上更新 Telescope，以便继续使用这部手机</string>
     <string name="old_computer_text_unnamed">请在电脑上更新 Telescope，以便继续使用这部手机</string>

@@ -126,6 +126,11 @@ impl HostSettings for Ctx<'_> {
             let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
             // A preset moves settings whether or not the plugin saves for it
             self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
             if let Some(Err(why)) = rejected {
                 log::warn!("{name} couldn't take its part of a preset: {}", why.0);
             }
@@ -377,12 +382,18 @@ impl HostShell for Ctx<'_> {
             return None;
         }
         let i = self.state.index(plugin)?;
-        self.state.call(i, |p, host| p.run_action(host, id, params)).flatten()
+        let said = self.state.call(i, |p, host| p.run_action(host, id, params)).flatten();
+        let info = &self.state.slots[i].info;
+        if said.is_some() && params["mode"] == "hold" && info.device_local && info.follows_focus {
+            self.state.held_switches.push((plugin.into(), id.into(), params.clone()));
+        }
+        said
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         if plugin == self.me {
             return;
         }
+        self.state.held_switches.retain(|(p, a, _)| (p.as_str(), a.as_str()) != (plugin, id));
         if let Some(i) = self.state.index(plugin) {
             self.state.call(i, |p, host| p.release_action(host, id, params));
         }

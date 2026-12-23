@@ -205,6 +205,12 @@ pub fn cover(image: &Rgb, w: usize, h: usize) -> Rgb {
     let scale = (w as f64 / image.w as f64).max(h as f64 / image.h as f64);
     let sw = w.max((image.w as f64 * scale).round_ties_even() as usize);
     let sh = h.max((image.h as f64 * scale).round_ties_even() as usize);
+    // A strip most of which falls outside is cut before it's scaled, as whole it can come to gigabytes
+    let (kw, kh) = (((w as f64 / scale).ceil() as usize).clamp(1, image.w), ((h as f64 / scale).ceil() as usize).clamp(1, image.h));
+    if sw.saturating_mul(sh) > 4 * w * h && (kw, kh) != (image.w, image.h) {
+        let kept = Region { data: &image.data, stride: image.w, ch: 3, x0: (image.w - kw) / 2, y0: (image.h - kh) / 2, w: kw, h: kh };
+        return cover(&Rgb { w: kw, h: kh, data: kept.copy() }, w, h);
+    }
     let scaled = if scale < 1.0 {
         resize_area(&image.data, image.w, image.h, 3, sw, sh)
     } else {
@@ -937,6 +943,34 @@ pub struct RenderTimes {
 
 type BackgroundKey = (String, String, usize, usize);
 
+fn background_key(layout: &Layout, (width, height): (u32, u32)) -> BackgroundKey {
+    (layout.picture.clone(), layout.background.clone(), width.max(1) as usize, height.max(1) as usize)
+}
+
+/// A background ready to draw, with its picture as read: None when it has none or it can't be opened.
+pub(crate) struct Background {
+    key: BackgroundKey,
+    picture: Option<Arc<Rgb>>,
+    drawn: Arc<Rgb>,
+}
+
+/// Works a layout's background out, reading its picture unless it's `kept`. Slow for a big file or a network drive.
+pub(crate) fn make_background(reader: &PictureReader, kept: Option<Arc<Rgb>>, layout: &Layout, size: (u32, u32)) -> Background {
+    let key = background_key(layout, size);
+    let picture = kept.or_else(|| {
+        let read = (!layout.picture.is_empty()).then(|| (reader)(&layout.picture).ok()).flatten().filter(|f| f.width > 0 && f.height > 0)?;
+        to_rgb(&read).map(|data| Arc::new(Rgb { w: read.width as usize, h: read.height as usize, data }))
+    });
+    let drawn = Arc::new(match &picture {
+        Some(p) => cover(p, key.2, key.3),
+        None => {
+            let [b, g, r] = bgr(&layout.background);
+            Rgb::filled(key.2, key.3, [r, g, b])
+        }
+    });
+    Background { key, picture, drawn }
+}
+
 /// composite.Compositor: prepare() on the host thread (it may read the background picture), render() on a stream's thread.
 pub struct Compositor {
     plan: Option<Arc<Plan>>,
@@ -947,6 +981,10 @@ pub struct Compositor {
     pictures: Option<(String, Arc<Rgb>)>,
     /// (picture, colour, size): the background drawn, so moving a tile reuses it.
     backgrounds: Option<(BackgroundKey, Arc<Rgb>)>,
+    /// One worked out before it was needed.
+    ahead: Option<Background>,
+    /// The layout has a background picture that can't be opened.
+    picture_missing: bool,
     /// The background in the planes last drawn in.
     planes: Vec<(usize, Kind, Arc<Vec<u8>>)>,
     /// The sizes a background picture was scaled to, for the tests.
@@ -1036,7 +1074,7 @@ fn nv12_as_i420(frame: &Frame) -> Option<Frame> {
 
 impl Compositor {
     pub fn new(reader: PictureReader) -> Compositor {
-        Compositor { plan: None, scaled: HashMap::new(), reader, pictures: None, backgrounds: None, planes: Vec::new(), covered: Vec::new(), transition: None, spare: Vec::new(), plane_spares: Vec::new(), cols: Vec::new(), times: RenderTimes::default() }
+        Compositor { plan: None, scaled: HashMap::new(), reader, pictures: None, backgrounds: None, ahead: None, picture_missing: false, planes: Vec::new(), covered: Vec::new(), transition: None, spare: Vec::new(), plane_spares: Vec::new(), cols: Vec::new(), times: RenderTimes::default() }
     }
 
     pub fn prepare(&mut self, layout: &Layout, size: (u32, u32)) {
@@ -1116,48 +1154,52 @@ impl Compositor {
 
     fn plan_of(&mut self, layout: &Layout, size: (u32, u32)) -> Arc<Plan> {
         let (width, height) = (size.0.max(1) as usize, size.1.max(1) as usize);
-        let background = self.background(layout, width, height);
+        let background = self.background(layout, size);
         let boxes = layout.tiles.iter().map(|tile| place(tile, width, height)).collect();
         Arc::new(Plan { layout: layout.clone(), size: (width, height), background, boxes })
     }
 
+    /// The background picture as read, if it's the one kept.
+    fn kept_picture(&self, layout: &Layout) -> Option<Arc<Rgb>> {
+        self.pictures.as_ref().filter(|(path, _)| *path == layout.picture).map(|(_, rgb)| rgb.clone())
+    }
+
+    /// What make_background needs for a layout whose picture isn't drawn at this size yet: the picture, if it was read before.
+    pub(crate) fn background_wanted(&self, layout: &Layout, size: (u32, u32)) -> Option<Option<Arc<Rgb>>> {
+        let drawn = self.backgrounds.as_ref().is_some_and(|(k, _)| *k == background_key(layout, size));
+        (!layout.picture.is_empty() && !drawn).then(|| self.kept_picture(layout))
+    }
+
+    /// Takes a background made while frames went on being drawn, for the next prepare.
+    pub(crate) fn take_background(&mut self, made: Background) {
+        self.ahead = Some(made);
+    }
+
+    /// Whether the layout has a background picture that couldn't be opened.
+    pub fn picture_missing(&self) -> bool {
+        self.picture_missing
+    }
+
     /// The picture behind the tiles, worked out once per picture, colour and size.
-    fn background(&mut self, layout: &Layout, width: usize, height: usize) -> Arc<Rgb> {
-        let key = (layout.picture.clone(), layout.background.clone(), width, height);
-        if let Some((k, bg)) = &self.backgrounds {
-            if *k == key {
-                return bg.clone();
-            }
+    fn background(&mut self, layout: &Layout, size: (u32, u32)) -> Arc<Rgb> {
+        let key = background_key(layout, size);
+        self.picture_missing = false;
+        if let Some((_, bg)) = self.backgrounds.as_ref().filter(|(k, _)| *k == key) {
+            return bg.clone();
         }
-        let mut picture = None;
-        if !layout.picture.is_empty() {
-            picture = self.pictures.as_ref().filter(|(p, _)| *p == layout.picture).map(|(_, rgb)| rgb.clone());
-            if picture.is_none() {
-                // one that's missing now may be there next time
-                let read = (self.reader)(&layout.picture).ok().filter(|f| f.width > 0 && f.height > 0)
-                    .and_then(|f| to_rgb(&f).map(|data| Rgb { w: f.width as usize, h: f.height as usize, data }));
-                if let Some(rgb) = read {
-                    let rgb = Arc::new(rgb);
-                    self.pictures = Some((layout.picture.clone(), rgb.clone()));
-                    picture = Some(rgb);
-                }
-            }
+        let ahead = self.ahead.take().filter(|a| a.key == key);
+        let made = ahead.unwrap_or_else(|| make_background(&self.reader, self.kept_picture(layout), layout, size));
+        if let Some(picture) = made.picture {
+            self.covered.push((key.2, key.3));
+            self.pictures = Some((layout.picture.clone(), picture));
+        } else if !layout.picture.is_empty() {
+            // one that's missing now may be there next time
+            self.picture_missing = true;
+            return made.drawn;
         }
-        let background = Arc::new(match &picture {
-            Some(p) => {
-                self.covered.push((width, height));
-                cover(p, width, height)
-            }
-            None => {
-                let [b, g, r] = bgr(&layout.background);
-                Rgb::filled(width, height, [r, g, b])
-            }
-        });
         // one at a time: a new size or colour replaces it
-        if picture.is_some() || layout.picture.is_empty() {
-            self.backgrounds = Some((key, background.clone()));
-        }
-        background
+        self.backgrounds = Some((key, made.drawn.clone()));
+        made.drawn
     }
 
     pub fn layout(&self) -> Option<&Layout> {

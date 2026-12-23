@@ -78,14 +78,14 @@ export global Theme {
     // Ink
     out property <color> ink: lift(pick(#eeeeee, #e7eaef, #eeeeee, #161616), 0.9);
     out property <color> ink2: lift(pick(#d9d9d9, #a1abb8, #d9d9d9, #333333), 0.85);
-    out property <color> faint: lift(pick(#c8c8c8, #7a8491, #c8c8c8, #404040), 0.8);
+    out property <color> faint: lift(pick(#c8c8c8, #7f8996, #c8c8c8, #404040), 0.8);
     out property <color> dis: lift(pick(#6f6f6f, #525b67, #6f6f6f, #9a9a9a), 0.3);
     out property <color> hot: lift(pick(#ffffff, #74777a, #ffffff, #000000), 1);
     out property <color> dim: lift(pick(#b8b8b8, #8792a0, #b8b8b8, #4d4d4d), 0.8);
 
     // Accent: links and the focus ring. Fill: the one filled button (Start streaming) and a lit switch's glyph
     out property <color> accent: lift(pick(#aa9cf5, #aa9cf5, #aa9cf5, #6353c5), 0.2);
-    out property <color> accent-soft: pick(#cdc4fa, #cdc4fa, #cdc4fa, #8578d8);
+    out property <color> accent-soft: pick(#cdc4fa, #cdc4fa, #cdc4fa, #695ac9);
     out property <color> fill: pick(#7566d6, #6a58cf, #7566d6, #5e48c8);
     out property <color> fill-hover: pick(#8677e4, #7867dc, #8677e4, #6c58d4);
     out property <color> fill-press: pick(#6558c2, #5b4bb8, #6558c2, #4e3ab0);
@@ -122,6 +122,8 @@ export global Theme {
     out property <color> update-fill: pick(#2e6b45, ok, #2e6b45, #2e6b45);
     out property <color> update-hover: pick(#357a4f, ok.brighter(0.1), #357a4f, #357a4f);
     out property <color> update-press: pick(#275a3a, ok.darker(0.2), #275a3a, #275a3a);
+    // The text on it: dark on Classic's bright green
+    out property <color> update-ink: pick(#ffffff, #101010, #ffffff, #ffffff);
     out property <color> warn: pick(#ef8a4e, #f0b65c, #ef8a4e, #aa4d00);
     out property <color> err: pick(#ec6b69, #ef6f6b, #ec6b69, #b63a3d);
 

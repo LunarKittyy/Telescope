@@ -112,6 +112,23 @@ impl Rig {
 
     fn event(&mut self, e: Event) {
         self.plugin.on_event(&mut self.host, &e);
+        self.settle();
+    }
+
+    /// Waits for the pictures being read for the card and hands the plugin what their threads post.
+    fn settle(&mut self) {
+        loop {
+            // The thread keeps its share of the list until it has posted
+            let reading = Arc::strong_count(&self.plugin.read) > 1;
+            let posted = self.host.take_posted();
+            if !reading && posted.is_empty() {
+                return;
+            }
+            for (token, data) in posted {
+                self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token, data });
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     fn idle(&mut self, slots: &[u32]) {
@@ -140,6 +157,7 @@ impl Rig {
 
     fn ui(&mut self, callback: &str, args: Vec<Value>) {
         self.plugin.on_ui(&mut self.host, &UiEvent { ui: "wait-screen".into(), callback: callback.into(), args });
+        self.settle();
     }
 
     /// The newest value the card was given for a property.
@@ -165,6 +183,15 @@ impl Rig {
 
     fn watched(&self, slot: u32) -> Vec<bool> {
         self.outputs.log.lock().unwrap().watched.iter().filter(|w| w.0 == slot).map(|w| w.1).collect()
+    }
+}
+
+impl Rig {
+    /// Picks an image in the dialog.
+    fn pick(&mut self, path: &Path) {
+        self.ui("choose-clicked", vec![]);
+        let request = self.plugin.picking.expect("a dialog open");
+        self.event(Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": path.to_str(), "filter": ""}) });
     }
 }
 
@@ -388,7 +415,21 @@ fn the_card_says_when_a_pick_failed_or_wont_load() {
     assert!(note.as_str().unwrap().contains(gone) && note.as_str().unwrap().contains("is still used"), "{note}");
     assert_eq!(r.plugin.image_path(), None);
 
-    // One that's kept but won't load shows the default screen and says so
+    // One that can't be read is refused before anything is replaced
+    let good = tmp.join("good.png");
+    png(&good, [10, 200, 30], (16, 9));
+    r.pick(&good);
+    let kept = r.plugin.image_path().expect("a good one is used").to_string();
+    for (name, bytes, why) in [("bad.gif", &b"not an image"[..], "can't read that file"), ("huge.gif", &b"GIF89a\xff\xff\xff\xff\x80\0\0\0\0\0\xff\xff\xff\x2c\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3b"[..], "too big")] {
+        std::fs::write(tmp.join(name), bytes).unwrap();
+        r.pick(&tmp.join(name));
+        let detail = r.card("picture-detail");
+        assert!(detail.as_str().unwrap().contains(why) && detail.as_str().unwrap().contains("is still used"), "{detail}");
+        assert_eq!(r.plugin.image_path(), Some(kept.as_str()));
+        assert!(Path::new(&kept).exists(), "the old picture stays");
+    }
+
+    // One that's kept but won't load any more shows the default screen and says so
     let bad = tmp.join("bad.png");
     std::fs::write(&bad, b"not an image").unwrap();
     r.plugin.set_image(&mut r.host, bad.to_str()).unwrap();
@@ -519,6 +560,20 @@ fn an_animation_plays_in_the_card_and_stops_when_it_is_shown_again() {
     r.plugin.set_config(&json!({"image": null})).unwrap();
     r.ui("shown", vec![]);
     assert!(!r.host.is_scheduled(TICK));
+}
+
+#[test]
+fn a_slow_pick_gives_way_to_what_is_chosen_after_it() {
+    let mut r = Rig::new();
+    let tmp = scratch_dir("wait-screen-source");
+    png(&tmp.join("logo.png"), [10, 200, 30], (16, 9));
+    r.plugin.pick(&mut r.host, tmp.join("logo.png").to_str());
+    assert_eq!(r.plugin.image_path(), None, "not before it's read");
+    assert_eq!(r.card("picture-note"), "Opening the image…");
+    r.plugin.pick(&mut r.host, None);
+    r.settle();
+    assert_eq!(r.plugin.image_path(), None);
+    assert!(r.card("picture-note").as_str().unwrap().starts_with("Shown at"));
 }
 
 #[test]

@@ -41,7 +41,10 @@ Source: <https://github.com/Genymobile/scrcpy>
 **Android SDK Platform Tools** - not included. On Windows, Telescope downloads `adb.exe` from Google when you ask for it, for USB mode.
 Copyright (c) Google LLC. Android Software Development Kit License Agreement: <https://developer.android.com/studio/terms>
 
-**MediaPipe** and its selfie segmenter, pose landmarker and face detector models - not included. Telescope downloads them from its own GitHub releases when you switch on Auto framing or Background. Copyright (c) Google LLC. Apache License 2.0. The download includes MediaPipe's own licence and third-party notices and a notices file (`NOTICES.txt`).
+**MediaPipe's selfie segmenter** (`rust/crates/core/assets/person_net.f16`) - inside the program, the weights only. Background finds you with it. Copyright (c) Google LLC. Apache License 2.0.
+Source: <https://github.com/google-ai-edge/mediapipe>
+
+**MediaPipe** and its selfie segmenter, pose landmarker and face detector models - not included. Telescope downloads them from its own GitHub releases when you switch on a plugin that needs them, like Auto framing. Copyright (c) Google LLC. Apache License 2.0. The download includes MediaPipe's own licence and third-party notices and a notices file (`NOTICES.txt`).
 Source: <https://github.com/google-ai-edge/mediapipe>
 
 **Robust Video Matting** and **ONNX Runtime** - not included. Telescope downloads them from its own GitHub releases when you switch on High quality in Background. The model is by Peter Lin under the GNU GPL v3 and ONNX Runtime is by Microsoft under the MIT license. The download includes both licence texts, ONNX Runtime's own third-party notices and a notices file (`NOTICES.txt`).

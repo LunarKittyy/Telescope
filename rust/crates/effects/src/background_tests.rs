@@ -92,10 +92,13 @@ impl Rig {
             .find_map(|v| v.get(key).cloned()).unwrap_or(Value::Null)
     }
 
-    /// process_frame: the frame after the step as it is now.
+    /// process_frame: the frame after the step as it is now, with the rig's mask, which the High quality cutout takes from the service.
     fn process(&mut self, rgb: &Rgb) -> Rgb {
         let mut frame = frame_of(rgb);
-        if let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = self.plugin.frame_step() {
+        let asked = std::mem::replace(&mut self.plugin.high_quality, true);
+        let step = self.plugin.frame_step();
+        self.plugin.high_quality = asked;
+        if let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = step {
             step.process(&mut frame, &self.ctx);
         }
         Rgb::from_frame(&frame).unwrap()
@@ -191,50 +194,12 @@ fn blur_blurs_only_behind_the_person() {
 }
 
 #[test]
-fn without_a_mask_yet_the_whole_frame_is_blurred() {
-    let mut rig = Rig::new(None, vision::LOADING);
-    rig.set_mode("blur");
-    let frame = stripes(64, 40);
-    assert_eq!(rig.process(&frame), blurred(&frame, 6, None));
-    assert_ne!(rig.process(&frame), frame);
-    assert_eq!(rig.shown("vision-text"), json!("Getting ready…"));
-}
-
-#[test]
-fn without_a_mask_yet_a_picture_covers_the_whole_frame() {
+fn a_picture_covers_a_frame_with_nobody_in_it() {
     let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([0, 0, 255])), None, vision::LOADING);
     rig.plugin.load_picture("/pics/beach.png");
     rig.set_mode("picture");
     let out = rig.process(&Rgb::filled(64, 36, [200, 200, 200]));
     assert!(out.data.as_chunks::<3>().0.iter().all(|p| *p == [0, 0, 255]));
-}
-
-#[test]
-fn a_frame_in_yuv_without_a_mask_is_hidden_too() {
-    let mut rig = Rig::new(None, vision::LOADING);
-    rig.set_mode("blur");
-    let source = i420_of(&stripes(64, 40));
-    let mut frame = source.clone();
-    let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = rig.plugin.frame_step() else { panic!("a CPU step") };
-    step.process(&mut frame, &rig.ctx);
-    assert_ne!(frame.data, source.data);
-}
-
-#[test]
-fn a_mask_that_goes_away_leaves_the_room_hidden() {
-    let mut rig = Rig::new(Some(half_mask(320, 180)), vision::READY);
-    rig.set_mode("blur");
-    let frame = stripes(320, 180);
-    rig.process(&frame);
-    rig.ctx.0 = None;
-    assert_eq!(rig.process(&frame), blurred(&frame, 6, None), "a new step knows too, and the person goes with it");
-    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([0, 0, 255])), Some(half_mask(64, 36)), vision::READY);
-    rig.plugin.load_picture("/pics/beach.png");
-    rig.set_mode("picture");
-    let frame = Rgb::filled(64, 36, [200, 200, 200]);
-    rig.process(&frame);
-    rig.ctx.0 = None;
-    assert!(rig.process(&frame).data.as_chunks::<3>().0.iter().all(|p| *p == [0, 0, 255]));
 }
 
 #[test]
@@ -277,22 +242,6 @@ fn settings_round_trip_and_damaged_ones_fall_back() {
     assert_eq!((rig.shown("mode"), rig.shown("blur")), (json!(1), json!(9)));
     rig.plugin.set_config(&json!({"mode": "sparkles", "blur": "lots", "edges": 99, "picture": 3})).unwrap();
     assert_eq!(rig.plugin.get_config(), json!({"mode": "off", "blur": 6, "edges": 10, "picture": ""}));
-}
-
-#[test]
-fn without_the_download_the_card_offers_it() {
-    let mut rig = Rig::new(None, vision::MISSING);
-    rig.host.pack = VisionPack { available: true, size_mb: 47, ..VisionPack::default() };
-    rig.set_mode("blur");
-    assert!(rig.shown("vision-text").as_str().unwrap().starts_with("One-time download required (about "));
-    assert_eq!(rig.shown("vision-download"), json!(true));
-    rig.ui("download-clicked", vec![]);
-    assert!(rig.host.calls.iter().any(|c| c == "download_vision"));
-    rig.host.pack.downloading = true;
-    rig.host.pack.size = 100;
-    rig.host.pack.done = 50;
-    rig.event(Event::VisionDownloadProgress { done: 50, size: 100 });
-    assert_eq!(rig.shown("vision-text"), json!("Downloading… 50%"));
 }
 
 #[test]
@@ -465,18 +414,12 @@ fn the_blur_bubble_shows_until_the_preview_can_show_the_blur_itself() {
     assert_eq!(r.shown("blur-peek"), json!("picture"));
     r.host.streaming = true;
     r.event(Event::StreamStarted { url: String::new() });
-    assert_eq!(r.shown("blur-peek"), json!(""), "streaming with vision ready: the preview blurs");
+    assert_eq!(r.shown("blur-peek"), json!(""), "streaming: the preview blurs");
     r.host.streaming = false;
     r.event(Event::StreamStopped);
     assert_eq!(r.shown("blur-peek"), json!("picture"));
-    // streaming but the person can't be told from the room yet
     r.host.streaming = true;
-    r.host.vision = Some(vision::LOADING.into());
-    r.event(Event::VisionStateChanged { state: vision::LOADING.into() });
-    assert_eq!(r.shown("blur-peek"), json!("picture"));
-    r.host.vision = Some(vision::READY.into());
-    r.event(Event::VisionStateChanged { state: vision::READY.into() });
-    assert_eq!(r.shown("blur-peek"), json!(""));
+    r.event(Event::StreamStarted { url: String::new() });
     // the effect itself is off
     r.set_mode("off");
     assert_eq!(r.shown("blur-peek"), json!("picture"));
@@ -550,7 +493,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: false }, wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
@@ -1093,13 +1036,11 @@ fn the_frame_step_asks_for_the_high_quality_mask_only_with_it_switched_on() {
         }
         Rgb::from_frame(&f).unwrap()
     };
-    let normal = run(&mut rig);
-    assert_eq!(ctx.2.get(), (1, 0));
-    // the person stays on the left with the normal mask
-    assert_eq!(column(&normal, 0, 20), column(&frame, 0, 20));
+    run(&mut rig);
+    assert_eq!(ctx.2.get(), (0, 0), "the normal cutout asks the service for nothing");
     rig.ui("high-quality-toggled", vec![json!(true)]);
     let better = run(&mut rig);
-    assert_eq!(ctx.2.get(), (1, 1), "the normal one isn't asked for as well");
+    assert_eq!(ctx.2.get(), (0, 1), "the normal one isn't asked for as well");
     assert_eq!(column(&better, 44, 64), column(&frame, 44, 64));
     assert_ne!(column(&better, 0, 20), column(&frame, 0, 20), "and the left is blurred now");
 }
@@ -1108,17 +1049,11 @@ fn the_frame_step_asks_for_the_high_quality_mask_only_with_it_switched_on() {
 fn a_frame_in_yuv_gets_the_high_quality_mask_too() {
     let (scene, mask) = peek::sample_scene(480, 270);
     let frame = i420_of(&scene);
-    let ctx = TwoMasks(Gray::filled(mask.w, mask.h, 255), mask, Default::default());
-    let mut normal = step_in("blur", 6, 3);
-    let mut better = step_in("blur", 6, 3);
-    better.settings.high_quality = true;
-    let (mut a, mut b) = (frame.clone(), frame.clone());
-    normal.process(&mut a, &ctx);
-    assert_eq!(ctx.2.get(), (1, 0));
-    better.process(&mut b, &ctx);
-    assert_eq!(ctx.2.get(), (1, 1), "only the high quality one is asked, at the quarter size");
-    assert_ne!(a.data, b.data, "the person is cut out differently");
-    assert_eq!(a.data, frame.data, "everyone in the normal mask: the frame is left as it was");
+    let ctx = TwoMasks(Gray::filled(mask.w, mask.h, 255), Gray::filled(mask.w, mask.h, 255), Default::default());
+    let mut out = frame.clone();
+    step_in("blur", 6, 3).process(&mut out, &ctx);
+    assert_eq!(ctx.2.get(), (0, 1), "only the high quality one is asked, at the quarter size");
+    assert_eq!(out.data, frame.data, "everyone in the mask: the frame is left as it was");
 }
 
 #[test]
@@ -1134,34 +1069,19 @@ fn a_service_with_no_high_quality_model_gives_the_normal_mask() {
 }
 
 #[test]
-fn with_the_high_quality_cutout_on_and_no_mask_at_all_the_room_stays_hidden() {
-    // Neither model has a mask (still loading, downloading, failed): that is the same as having lost track, so nothing clear gets out
-    let mut rig = Rig::new(None, vision::LOADING);
-    rig.set_mode("blur");
-    rig.ui("high-quality-toggled", vec![json!(true)]);
-    let frame = stripes(64, 40);
-    assert_eq!(rig.process(&frame), blurred(&frame, 6, None));
-    let source = i420_of(&frame);
-    let mut yuv = source.clone();
-    let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = rig.plugin.frame_step() else { panic!("a CPU step") };
-    step.process(&mut yuv, &rig.ctx);
-    assert_ne!(yuv.data, source.data);
-    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([0, 0, 255])), None, vision::LOADING);
-    rig.plugin.load_picture("/pics/beach.png");
-    rig.set_mode("picture");
-    rig.ui("high-quality-toggled", vec![json!(true)]);
-    assert!(rig.process(&Rgb::filled(64, 36, [200, 200, 200])).data.as_chunks::<3>().0.iter().all(|p| *p == [0, 0, 255]));
-}
-
-#[test]
-fn where_only_the_high_quality_cutout_runs_the_card_points_to_it_until_its_on() {
-    let mut rig = Rig::new(None, vision::MISSING);
-    rig.host.matting_pack = VisionPack { ready: true, available: true, size_mb: 26, ..VisionPack::default() };
-    rig.set_mode("blur");
-    assert_eq!(rig.shown("vision-text"), json!("Only High quality cutout works on this computer's processor."));
-    assert_eq!(rig.shown("vision-download"), json!(false));
-    rig.ui("high-quality-toggled", vec![json!(true)]);
-    assert_eq!(rig.shown("vision-text"), json!(""));
+fn the_high_quality_cutout_is_the_normal_one_while_the_service_has_nothing_to_give() {
+    let (scene, _) = peek::sample_scene(640, 360);
+    let nothing = Ctx(None, Default::default());
+    let run = |high: bool| {
+        let mut step = step_in("blur", 6, 3);
+        step.settings.high_quality = high;
+        let mut out = i420_of(&scene);
+        step.process(&mut out, &nothing);
+        out
+    };
+    let out = run(true);
+    assert_ne!(out.data, i420_of(&scene).data, "the room is blurred");
+    assert_eq!(out.data, run(false).data);
 }
 
 #[test]
@@ -1242,23 +1162,21 @@ fn cut_in_is_saved_only_when_set_and_clamped_and_reaches_the_stream() {
 }
 
 #[test]
-fn cut_in_pulls_the_cutout_in_with_either_mask() {
+fn cut_in_pulls_the_high_quality_cutout_in() {
     let (w, h) = (96, 54);
     let source = stripes(w, h);
     let ctx = TwoMasks(half_mask(w, h), half_mask(w, h), Default::default());
-    for high in [false, true] {
-        let mut plain = step_in("blur", 4, 0);
-        let mut cut = step_in("blur", 4, 0);
-        (plain.settings.high_quality, cut.settings.high_quality, cut.settings.cut_in) = (high, high, 3);
-        let (mut a, mut b) = (frame_of(&source), frame_of(&source));
-        plain.process(&mut a, &ctx);
-        cut.process(&mut b, &ctx);
-        let (a, b) = (Rgb::from_frame(&a).unwrap(), Rgb::from_frame(&b).unwrap());
-        // the person is the left half: the columns just inside its edge are the room's now
-        assert_eq!(column(&a, 44, 46), column(&source, 44, 46));
-        assert_ne!(column(&b, 44, 46), column(&source, 44, 46), "high quality {high}");
-        assert_eq!(column(&b, 0, 20), column(&source, 0, 20), "the middle of the person stays");
-    }
+    let mut plain = step_in("blur", 4, 0);
+    let mut cut = step_in("blur", 4, 0);
+    cut.settings.cut_in = 3;
+    let (mut a, mut b) = (frame_of(&source), frame_of(&source));
+    plain.process(&mut a, &ctx);
+    cut.process(&mut b, &ctx);
+    let (a, b) = (Rgb::from_frame(&a).unwrap(), Rgb::from_frame(&b).unwrap());
+    // the person is the left half: the columns just inside its edge are the room's now
+    assert_eq!(column(&a, 44, 46), column(&source, 44, 46));
+    assert_ne!(column(&b, 44, 46), column(&source, 44, 46));
+    assert_eq!(column(&b, 0, 20), column(&source, 0, 20), "the middle of the person stays");
 }
 
 #[test]
@@ -1395,31 +1313,21 @@ fn a_stream_that_wants_its_cut_out_gets_the_soft_mask_as_alpha_on_rgb_frames() {
     let (w, h) = (96, 54);
     let source = stripes(w, h);
     let ctx = TwoMasks(half_mask(w, h), half_mask(w, h), Default::default());
-    for high in [false, true] {
-        let mut step = cutting(true, "blur");
-        step.settings.high_quality = high;
-        let (mut with, mut without) = (frame_of(&source), frame_of(&source));
-        step.process(&mut with, &ctx);
-        let mut plain = cutting(false, "blur");
-        plain.settings.high_quality = high;
-        plain.process(&mut without, &ctx);
-        assert!(with.data == without.data && without.alpha().is_none(), "high quality {high}");
-        let want = half_mask(w, h).soften_cut(3, 0);
-        assert_eq!(with.alpha().expect("a cut-out").data, want.data, "high quality {high}");
-    }
+    let (mut with, mut without) = (frame_of(&source), frame_of(&source));
+    cutting(true, "blur").process(&mut with, &ctx);
+    cutting(false, "blur").process(&mut without, &ctx);
+    assert!(with.data == without.data && without.alpha().is_none());
+    let want = half_mask(w, h).soften_cut(3, 0);
+    assert_eq!(with.alpha().expect("a cut-out").data, want.data);
 }
 
 #[test]
-fn nobody_in_the_mask_or_no_mask_yet_is_a_cut_out_with_nothing_in_it() {
+fn nobody_in_the_mask_is_a_cut_out_with_nothing_in_it() {
     let (scene, _) = peek::sample_scene(160, 90);
     let frame = i420_of(&scene);
     let mut empty = frame.clone();
     cutting(true, "blur").process(&mut empty, &Served::new(Gray::filled(40, 22, 0)));
     assert!(empty.alpha().expect("a cut-out").data.iter().all(|&a| a == 0));
-    // with no mask yet there's nobody to cut out either, so a Cut out tile shows nothing rather than the blurred room
-    let mut unknown = frame.clone();
-    cutting(true, "blur").process(&mut unknown, &Ctx(None, Default::default()));
-    assert!(unknown.alpha().expect("a cut-out").data.iter().all(|&a| a == 0));
 }
 
 #[test]
@@ -1519,7 +1427,7 @@ fn the_card_ways_cut_out_is_the_one_the_cpu_way_makes() {
 }
 
 #[test]
-fn the_card_way_gives_no_cut_out_to_a_stream_not_asking_or_one_that_has_it_and_a_blank_one_with_no_mask() {
+fn the_card_way_gives_no_cut_out_to_a_stream_not_asking_or_one_that_has_it() {
     let (scene, mask) = peek::sample_scene(160, 90);
     let served = Served::new(mask.shrink(40, 22));
     let frame = i420_of(&scene);
@@ -1527,8 +1435,6 @@ fn the_card_way_gives_no_cut_out_to_a_stream_not_asking_or_one_that_has_it_and_a
     let mut has = frame.clone();
     assert!(has.set_alpha(Arc::new(Alpha::new(160, 90, vec![9; 160 * 90], true))));
     assert!(cutting(true, "blur").card_cut_out(&has, &served).is_none(), "the first one attached wins");
-    let blank = cutting(true, "blur").card_cut_out(&frame, &Ctx(None, Default::default())).expect("nobody to cut out");
-    assert!(blank.data.iter().all(|&a| a == 0));
 }
 
 #[test]

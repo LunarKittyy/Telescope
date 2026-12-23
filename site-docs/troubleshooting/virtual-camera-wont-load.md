@@ -10,7 +10,7 @@ hint = "A missing package, Secure Boot or another app"
 h1 = "The virtual camera won't load"
 lede = "Telescope shows “Couldn't set up the virtual camera” on Linux. The text under it names the reason."
 covers = ["rust/crates/outputs/src/linux_setup.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

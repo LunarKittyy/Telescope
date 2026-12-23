@@ -8,6 +8,8 @@ use hashbrown::hash_map::Entry;
 const ALLOCATION_GRANULARITY: u32 = 1;
 // Telescope patch: above the 66 an animating frame takes, well below the hundreds of the first frame after a window comes back
 const KEPT_COMMAND_BUFFERS: usize = 80;
+// Telescope patch: what one heavy frame on its own leaves behind, or every encoder ends up with 80 after enough windows have opened
+const KEPT_AFTER_ONE_HEAVY_FRAME: usize = 16;
 // Telescope patch: how many resets make a round of looking for buffers nobody needs, about ten seconds of a window at 30 fps
 const ROUNDS: u32 = 64;
 const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
@@ -200,7 +202,14 @@ impl crate::CommandEncoder for super::CommandEncoder {
         // and what no round of the last ROUNDS needed, so nothing is freed only to be allocated again
         self.spare = self.spare.min(spare);
         self.rounds += 1;
-        let mut keep = KEPT_COMMAND_BUFFERS;
+        let heavy = self.free.len() > KEPT_COMMAND_BUFFERS;
+        let mut keep = if heavy && !self.heavy {
+            self.framebuffers.shrink_to(KEPT_AFTER_ONE_HEAVY_FRAME);
+            KEPT_AFTER_ONE_HEAVY_FRAME
+        } else {
+            KEPT_COMMAND_BUFFERS
+        };
+        self.heavy = heavy;
         if self.rounds == ROUNDS {
             keep = keep.min(self.free.len() - self.spare);
             (self.rounds, self.spare) = (0, usize::MAX);
