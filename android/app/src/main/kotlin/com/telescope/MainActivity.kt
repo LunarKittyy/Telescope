@@ -690,11 +690,10 @@ class MainActivity : LookActivity() {
         updateStatusText()
     }
 
-    private fun askedBefore(permission: String): Boolean =
-        getSharedPreferences(CameraStreamService.PREFS_SETUP, MODE_PRIVATE).getBoolean(permission, false)
+    private var askedAtMs = 0L
 
     private fun ask(permission: String) {
-        getSharedPreferences(CameraStreamService.PREFS_SETUP, MODE_PRIVATE).edit().putBoolean(permission, true).apply()
+        askedAtMs = IntervalClock.nowMs()
         ActivityCompat.requestPermissions(this, arrayOf(permission), RC_PERMS)
     }
 
@@ -740,22 +739,14 @@ class MainActivity : LookActivity() {
         }
 
         val perm = step.permission
-        val action = if (perm == null) SetupSteps.Action.ASK else SetupSteps.action(
-            granted = false,
-            askedBefore = askedBefore(perm),
-            showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, perm),
-        )
         val btn = LookButton(this)
         btn.apply {
             setRole(if (primary) LookButton.Role.PRIMARY else LookButton.Role.PLAIN, attrColor(R.attr.tsAccent))
-            setText(if (action == SetupSteps.Action.SETTINGS) R.string.open_settings else R.string.allow)
+            setText(R.string.allow)
             setOnClickListener {
-                when {
-                    perm == null -> openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                        .apply { data = Uri.parse("package:$packageName") })
-                    action == SetupSteps.Action.SETTINGS -> openAppSettings()
-                    else -> ask(perm)
-                }
+                if (perm != null) ask(perm)
+                else openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .apply { data = Uri.parse("package:$packageName") })
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -778,6 +769,13 @@ class MainActivity : LookActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != RC_PERMS) return
+        val asked = permissions.firstOrNull()
+        if (asked != null && SetupSteps.needsSettings(
+                granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
+                showRationale = ActivityCompat.shouldShowRequestPermissionRationale(this, asked),
+                answeredInMs = IntervalClock.nowMs() - askedAtMs,
+            )
+        ) openAppSettings()
         checkPermissions()
         // Android's question leaves the app on screen, so onStart doesn't run: waiting picks up the camera or mic now
         syncWaitForComputer()
