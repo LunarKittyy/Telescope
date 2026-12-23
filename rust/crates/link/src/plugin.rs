@@ -2394,9 +2394,7 @@ impl ConnectionPlugin {
         } else {
             self.refresh_picker(host); // the shown card streams: the new phone waits in the list
         }
-        if let Some(issue) = self.no_phone_issue.take() {
-            host.clear_issue(Some("start"), Some(&issue)); // a Start pressed before there was a phone left it up
-        }
+        self.has_source(host);
         if paired.reconnect {
             host.reconnect_source(&pid); // its running stream still holds the old token
         }
@@ -2561,8 +2559,18 @@ impl ConnectionPlugin {
         }
     }
 
+    /// Takes down the banner of a Start pressed before there was a source.
+    fn has_source(&mut self, host: &mut dyn Host) {
+        if let Some(issue) = self.no_phone_issue.take() {
+            host.clear_issue(Some("start"), Some(&issue));
+        }
+    }
+
     fn mark_selected(&mut self, host: &mut dyn Host, pid: Option<&str>) {
         self.conn().mark_selected(pid);
+        if pid.is_some() {
+            self.has_source(host);
+        }
         self.update_note = None;
         self.refresh_picker(host);
     }
@@ -4612,6 +4620,16 @@ mod tests {
         e.ask_start(); // a later problem with the phone stays up when another phone pairs
         e.add("id-b", "Galaxy");
         assert_eq!(e.issue("start").unwrap().title, "Can't connect to the phone");
+    }
+
+    #[test]
+    fn adding_a_camera_that_is_no_phone_takes_down_the_no_source_banner() {
+        let mut e = env();
+        e.ask_start();
+        assert_eq!(e.issue("start").unwrap().title, "No source yet");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+        e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+        assert!(e.issue("start").is_none());
     }
 
     #[test]
