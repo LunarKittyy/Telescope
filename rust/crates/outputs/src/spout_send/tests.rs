@@ -159,7 +159,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
     let worker = Worker::spawn("Telescope test".into(), Arc::new(Mock(log.clone())), tell, Duration::from_secs(60), Duration::from_secs(60), true).unwrap();
     // Packing NV12 would report a format error, so Idle proves packing was skipped.
     let unsupported = Frame::new(2, 2, PixelFormat::Nv12, vec![0; 6]);
-    assert!(worker.put(unsupported.clone(), true));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert!(log.sent.lock().unwrap().is_empty());
     assert_eq!(log.opened.lock().unwrap().len(), 1);
@@ -167,22 +167,22 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
 
     log.no_reader.store(false, Ordering::SeqCst);
     let frame = Frame::new(2, 2, PixelFormat::Rgba, [10, 20, 30, 0].repeat(4));
-    assert!(worker.put(frame.clone(), true));
+    assert!(worker.put(frame.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
     assert_eq!(log.sent.lock().unwrap()[0], [30, 20, 10, 255].repeat(4));
 
     log.no_reader.store(true, Ordering::SeqCst);
-    assert!(worker.put(unsupported.clone(), true));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert_eq!(log.sent.lock().unwrap().len(), 1);
     assert_eq!(log.closed.load(Ordering::SeqCst), 0);
 
     log.no_reader.store(false, Ordering::SeqCst);
-    assert!(worker.put(frame, true));
+    assert!(worker.put(frame, true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
     assert_eq!(log.sent.lock().unwrap().len(), 2);
     assert_eq!(log.opened.lock().unwrap().len(), 1);
-    assert!(worker.put(unsupported, true));
+    assert!(worker.put(unsupported, true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Failed(Problem::Format));
 }
 

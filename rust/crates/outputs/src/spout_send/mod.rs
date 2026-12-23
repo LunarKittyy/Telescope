@@ -139,7 +139,7 @@ impl Shared {
     }
 
     /// Hands a stream's newest picture to its sender thread, starting one if the last ended.
-    fn offer(&self, source: &str, picture: &PipelineFrame) {
+    fn offer(&self, source: &str, picture: &PipelineFrame, may_go: worker::MayGo) {
         let Some(backend) = self.backend.clone() else { return };
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = entries.get_mut(source) else { return };
@@ -159,7 +159,7 @@ impl Shared {
             entry.worker = Worker::spawn(entry.name.clone(), backend, tell, self.idle, self.retry, keep);
         }
         if let Some(worker) = &entry.worker {
-            worker.put(picture.clone(), entry.transparent);
+            worker.put(picture.clone(), entry.transparent, may_go);
         }
     }
 
@@ -227,7 +227,8 @@ impl CpuStep for Tap {
     }
 
     fn finished(&mut self, picture: &PipelineFrame, ctx: &dyn FrameContext) {
-        self.0.offer(ctx.source_id(), picture);
+        let leave = ctx.leave();
+        self.0.offer(ctx.source_id(), picture, Box::new(move || leave.as_ref().is_none_or(telescope_core::media::Leave::ok)));
     }
 }
 
