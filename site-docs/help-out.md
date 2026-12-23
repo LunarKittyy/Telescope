@@ -9,7 +9,7 @@ nav = "Help out"
 h1 = "Help out"
 lede = "You don't need to write code to help."
 covers = ["CONTRIBUTING.md"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Tell me how your phone does {#phones}

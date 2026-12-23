@@ -11,7 +11,7 @@ h1 = "Things to try"
 lede = "Ideas that don't come to mind first, from a phone on the other side of the world to a camera pointed at the night sky. Each one is a few steps."
 next = ["guides/presets-and-shortcuts.md", "guides/several-cameras.md", "reference/plugins.md"]
 covers = ["rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap*", "rust/crates/effects/src/photos*", "rust/crates/effects/src/desk*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/stereo_plugin*", "rust/crates/system/src/mcp*.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}

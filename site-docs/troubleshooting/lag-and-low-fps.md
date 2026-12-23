@@ -10,7 +10,7 @@ hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Slow Wi-Fi is behind most of it. Try these from the top."
 covers = ["rust/crates/link/src", "rust/crates/media/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
