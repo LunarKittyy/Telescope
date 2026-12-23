@@ -1018,6 +1018,10 @@ msgstr "Scegli APK"
 msgid "Choose a picture"
 msgstr "Scegli un'immagine"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Scegli una schermata di attesa"
 
@@ -2139,6 +2143,9 @@ msgstr "Filtri"
 
 msgid "Find"
 msgstr "Cerca"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Ricerca della versione corrente di adb in corso…"
@@ -3519,6 +3526,10 @@ msgstr "Misura l'esposizione del telefono sul tuo volto."
 msgid "Method"
 msgstr "Metodo"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Microfono"
 
@@ -4747,6 +4758,9 @@ msgstr "Avvicina a te il bordo del ritaglio."
 
 msgid "Push"
 msgstr "Spingi"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Metti un colore o un'immagine al posto del telo."
@@ -6573,9 +6587,6 @@ msgstr "Passa a Leggero"
 
 msgid "Switch to USB"
 msgstr "Passa a USB"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Cambia mentre tieni premuto (premi per parlare con l'audio disattivato)"
 
 msgid "Switch while held, back on release"
 msgstr "Cambia mentre è premuto, ripristina al rilascio"
@@ -12057,6 +12068,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Passa alla fotocamera anteriore per avere lo schermo del telefono rivolto verso di te."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Cambia mentre tieni premuto (premi per parlare con l'audio disattivato)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Attivarlo chiede la tua password."

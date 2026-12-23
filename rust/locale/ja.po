@@ -1017,6 +1017,10 @@ msgstr "APKを選択"
 msgid "Choose a picture"
 msgstr "画像を選択"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "待機画面を選択"
 
@@ -2136,6 +2140,9 @@ msgstr "フィルター"
 
 msgid "Find"
 msgstr "検索"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "最新のadbを検索中…"
@@ -3512,6 +3519,10 @@ msgstr "スマートフォンの露出を顔に合わせて測光します。"
 msgid "Method"
 msgstr "メソッド"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "マイク"
 
@@ -4738,6 +4749,9 @@ msgstr "切り抜きの境界線を内側に寄せます。"
 
 msgid "Push"
 msgstr "プッシュ"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "背景幕があった場所に色や画像を表示します。"
@@ -6558,9 +6572,6 @@ msgstr "「軽量」に切り替え"
 
 msgid "Switch to USB"
 msgstr "USBに切り替え"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
 
 msgid "Switch while held, back on release"
 msgstr "押している間切り替え、離すと戻す"
@@ -12030,6 +12041,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "スマートフォンの画面を自分に向けるには、前面カメラに切り替えてください。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "オンにするとパスワードを求められます。"

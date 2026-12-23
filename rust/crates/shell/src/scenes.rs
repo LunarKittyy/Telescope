@@ -26,12 +26,11 @@ pub enum Page {
     Settings(String),
     /// The settings window on a tab with this typed into its search box.
     SettingsSearch { tab: String, query: String },
-    /// The type name of the component that frames the popup, and of the one that opens it at its own top left (positions
-    /// inside a popup start from the popup).
+    /// The type name of the component that frames the popup, and of the one that opens it.
     Dialog { frame: String, owner: String },
     /// A popup the settings window opens on one of its tabs, by running a plugin's settings callback (plugin, section,
     /// callback), cut out like Dialog. `then`: more of the section's callbacks to run after it, with their arguments.
-    SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String, owner: String },
+    SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String },
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
@@ -261,7 +260,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             picture
         }
         Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
-            if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, owner, scale) }
+            if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, scale) }
         }),
         Page::ControlMenu { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
@@ -304,7 +303,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, (at.x - from.0) * scale, (at.y - from.1) * scale, size.0 * scale, size.1 * scale))
         }
-        Page::SettingsDialog { tab, call, then, frame, owner } => {
+        Page::SettingsDialog { tab, call, then, frame } => {
             // Opened as the window opens it, so what plugins say to their sections reaches it
             crate::settings::open(&w, tab);
             let settings = crate::settings::current().ok_or("no settings window")?;
@@ -317,7 +316,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             // The popup opens from a changed handler, which runs as the window draws
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
-                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
+                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, scale) });
             elsewhere = Some(crate::controls::of(settings.ui.window()));
             crate::settings::forget();
             picture
@@ -426,14 +425,11 @@ fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::o
     crop(picture, x * scale, y * scale, size.width * scale, size.height * scale)
 }
 
-/// The part of picture the last open element of type frame covers, in a popup opened by an element of type owner.
-fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<Cut> {
+/// The part of picture the last open element of type frame covers, in a popup that covers the window.
+fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
-    let at = ElementHandle::find_by_element_type_name(ui, owner).next()?.absolute_position();
-    let (mut pos, size) = (found.absolute_position(), found.size());
-    pos.x += at.x;
-    pos.y += at.y;
+    let (pos, size) = (found.absolute_position(), found.size());
     crop(picture, pos.x * scale, pos.y * scale, size.width * scale, size.height * scale)
 }
 

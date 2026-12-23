@@ -1017,6 +1017,10 @@ msgstr "Välj APK"
 msgid "Choose a picture"
 msgstr "Välj en bild"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Välj en väntebild"
 
@@ -2138,6 +2142,9 @@ msgstr "Filter"
 
 msgid "Find"
 msgstr "Sök"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Letar efter senaste adb…"
@@ -3518,6 +3525,10 @@ msgstr "Mät telefonens exponering mot ditt ansikte."
 msgid "Method"
 msgstr "Metod"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4746,6 +4757,9 @@ msgstr "Dra utklippningens kant inåt mot dig."
 
 msgid "Push"
 msgstr "Tryck"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Lägg en färg eller en bild där skärmen var."
@@ -6572,9 +6586,6 @@ msgstr "Byt till Lätt"
 
 msgid "Switch to USB"
 msgstr "Byt till USB"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
 
 msgid "Switch while held, back on release"
 msgstr "Växla medan tangenten hålls ner, tillbaka när du släpper"
@@ -12053,6 +12064,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Växla till den främre kameran för att ha telefonens skärm vänd mot dig."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Du behöver ange ditt lösenord för att slå på den."

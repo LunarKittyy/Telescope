@@ -1018,6 +1018,10 @@ msgstr "APK wählen"
 msgid "Choose a picture"
 msgstr "Bild auswählen"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Wartebild auswählen"
 
@@ -2139,6 +2143,9 @@ msgstr "Filter"
 
 msgid "Find"
 msgstr "Suchen"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Aktuelle adb-Version wird gesucht…"
@@ -3519,6 +3526,10 @@ msgstr "Die Belichtung des Smartphones auf deinem Gesicht messen."
 msgid "Method"
 msgstr "Methode"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4747,6 +4758,9 @@ msgstr "Den Rand der Freistellung näher an dich heranziehen."
 
 msgid "Push"
 msgstr "Verdrängen"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Eine Farbe oder ein Bild an die Stelle des Hintergrunds setzen."
@@ -6573,9 +6587,6 @@ msgstr "Zu Leicht wechseln"
 
 msgid "Switch to USB"
 msgstr "Zu USB wechseln"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Beim Halten umschalten (Push-to-Talk im stummgeschalteten Zustand)"
 
 msgid "Switch while held, back on release"
 msgstr "Umschalten beim Halten, zurück beim Loslassen"
@@ -12057,6 +12068,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Wechsle zur Frontkamera, damit der Bildschirm des Smartphones zu dir zeigt."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Beim Halten umschalten (Push-to-Talk im stummgeschalteten Zustand)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Zum Einschalten wird dein Passwort benötigt."

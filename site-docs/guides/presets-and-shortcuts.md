@@ -36,7 +36,7 @@ Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts
 
 ## Push to talk {#push-to-talk .step}
 
-Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set it to work only while the key is held. With the mic muted, holding the key unmutes it.
+Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to **Push to talk or push to mute**. With the mic muted, holding the key unmutes it.
 
 ## Set other controls {#more .step}
 

@@ -1252,7 +1252,7 @@ fn found_phone(name: &'static str, small: bool) -> Setup {
     let mut setup = add_phone(true, true);
     setup.services = Some(services(SceneLink { found: Some(name), ..phone_link(true, true, false) }));
     setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "add-source".into()),
-                                        then: vec![("add-found".into(), vec![json!("phone-found:found")])], frame: String::new(), owner: String::new() };
+                                        then: vec![("add-found".into(), vec![json!("phone-found:found")])], frame: String::new() };
     (setup.width, setup.height) = if small { (720.0, 480.0) } else { SETTINGS_SIZE };
     // The Sources tab looks for phones now and then
     setup.then = Some(Box::new(move |w| {
@@ -1785,21 +1785,18 @@ pub fn all() -> Vec<Scene> {
             call: ("shortcuts".into(), "shortcuts".into(), "add".into()),
             then: Vec::new(),
             frame: "DialogFrame".into(),
-            owner: "ShortcutsSettings".into(),
         },
         ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
     }));
     // translation_scenes_audio's modifier editor scene: Mute picked and Ctrl pressed alone
     scenes.push(Scene::new("dialog-shortcut-modifier", || {
-        let search = |words: &str| ("search".to_string(), vec![json!(words)]);
         let ctrl = vec![json!("\u{11}"), json!(true), json!(false), json!(false), json!(false)];
         Setup {
             page: Page::SettingsDialog {
                 tab: "shortcuts".into(),
                 call: ("shortcuts".into(), "shortcuts".into(), "add".into()),
-                then: vec![search("Mute"), search(""), ("key-pressed".into(), ctrl)],
+                then: vec![("search".into(), vec![json!("Mute")]), ("control-picked".into(), vec![json!(1)]), ("key-pressed".into(), ctrl)],
                 frame: "DialogFrame".into(),
-                owner: "ShortcutsSettings".into(),
             },
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }
@@ -2319,7 +2316,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
         let (config, sources) = sources_setup(3, 2);
         Setup {
             page: Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "add-source".into()), then: vec![],
-                                         frame: String::new(), owner: String::new() },
+                                         frame: String::new() },
             then: Some(Box::new(move |w| w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() }))),
             ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
         }
@@ -2473,7 +2470,7 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
             let mut setup = network_setup(Page::Settings("sources".into()), 940.0, 830.0, |_| {});
             setup.config["plugin_configs"]["network_stream"]["streams"][0]["address"] = json!("rtsp://admin:hunter2@192.0.2.20:8554/stream");
             setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "edit-address".into()),
-                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: "DialogFrame".into(), owner: "Rectangle".into() };
+                                                then: vec![("edit-address".into(), vec![json!(stream)])], frame: "DialogFrame".into() };
             setup
         }));
     }

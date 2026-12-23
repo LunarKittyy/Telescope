@@ -1017,6 +1017,10 @@ msgstr "Chọn APK"
 msgid "Choose a picture"
 msgstr "Chọn một ảnh"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Chọn màn hình chờ"
 
@@ -2136,6 +2140,9 @@ msgstr "Bộ lọc"
 
 msgid "Find"
 msgstr "Tìm"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Đang tìm adb hiện tại…"
@@ -3512,6 +3519,10 @@ msgstr "Đo độ phơi sáng của điện thoại theo khuôn mặt bạn."
 msgid "Method"
 msgstr "Phương thức"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Micrô"
 
@@ -4738,6 +4749,9 @@ msgstr "Kéo viền tách nền vào gần bạn hơn."
 
 msgid "Push"
 msgstr "Đẩy"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Đặt một màu hoặc ảnh vào chỗ của phông nền."
@@ -6558,9 +6572,6 @@ msgstr "Chuyển sang Nhẹ"
 
 msgid "Switch to USB"
 msgstr "Chuyển sang USB"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Chuyển trạng thái khi nhấn giữ (nhấn để nói khi đang tắt tiếng)"
 
 msgid "Switch while held, back on release"
 msgstr "Chuyển đổi khi giữ, quay lại khi thả"
@@ -12030,6 +12041,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Chuyển sang camera trước để màn hình điện thoại hướng về phía bạn."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Chuyển trạng thái khi nhấn giữ (nhấn để nói khi đang tắt tiếng)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Bật camera ảo sẽ yêu cầu mật khẩu của bạn."
