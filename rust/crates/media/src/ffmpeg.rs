@@ -1369,7 +1369,11 @@ mod colour_tests {
     }
 
     fn h264(yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
-        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, 64, 48, matrix, range)?;
+        h264_at((64, 48), yuv, matrix, range)
+    }
+
+    fn h264_at((w, h): (u32, u32), yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
+        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, w, h, matrix, range)?;
         let mut codec = Codec::h264(None).unwrap();
         let mut out = None;
         for p in &packets {
@@ -1402,6 +1406,14 @@ mod colour_tests {
         // Y 81, U 90, V 240 is BGR [0, 23, 255] in BT.709, where BT.601 would give [0, 0, 253]
         let Some(f) = h264((81, 90, 240), "bt709", "tv") else { return };
         near(level(&f), (93, 84, 231));
+    }
+
+    #[test]
+    fn a_stream_that_names_no_matrix_is_bt709_from_hd_up() {
+        let Some(hd) = h264_at((1280, 720), (81, 90, 240), "unspecified", "tv") else { return };
+        near(level(&hd), (93, 84, 231));
+        near(level(&h264((81, 90, 240), "unspecified", "tv").unwrap()), (81, 90, 240));
+        near(level(&h264_at((1280, 720), (81, 90, 240), "smpte170m", "tv").unwrap()), (81, 90, 240));
     }
 
     #[test]

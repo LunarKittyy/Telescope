@@ -1829,4 +1829,16 @@ mod tests {
         });
         assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
     }
+
+    #[test]
+    fn a_frame_fitted_past_half_its_size_averages_every_pixel() {
+        // One bright column in three: a third of the light, wherever the columns fall
+        let (w, h) = (1920u32, 1080u32);
+        for at in 0..3 {
+            let mut data: Vec<u8> = (0..w * h).map(|i| if i % w % 3 == at { 220 } else { 40 }).collect();
+            data.resize(PixelFormat::I420.size(w, h), 128);
+            let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
+            assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
+    }
 }
