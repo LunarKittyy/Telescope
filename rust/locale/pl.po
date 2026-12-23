@@ -870,6 +870,10 @@ msgstr "Nie można połączyć się z {phone} przez USB"
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "Nie można połączyć się z {phone} przez Wi-Fi"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "Anuluj"
 
