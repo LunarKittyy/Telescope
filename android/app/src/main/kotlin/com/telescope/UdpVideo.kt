@@ -160,11 +160,14 @@ class UdpLink {
         if (prev != null) {
             val more = (r.highest - prev.highest) and U32
             if (more > U32 / 2) return  // an older report that arrived late
-            expected += more
-            got += (r.received - prev.received) and U32
+            // Nothing got through for a while: what was sent meanwhile went missing in the outage, which says nothing about how the link is now
+            if (nowMs - lastReportMs < GAP_MS) {
+                expected += more
+                got += (r.received - prev.received) and U32
+                gaveUp += (r.gaveUp - prev.gaveUp) and 0xFFFF
+            }
             bytes += (r.bytes - prev.bytes) and U32
             clockMs += (r.clockMs - prev.clockMs) and U32
-            gaveUp += (r.gaveUp - prev.gaveUp) and 0xFFFF
             peakBytes += (r.bytes - prev.bytes) and U32
             peakClockMs += (r.clockMs - prev.clockMs) and U32
         }

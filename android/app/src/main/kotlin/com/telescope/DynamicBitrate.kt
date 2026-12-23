@@ -40,6 +40,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val GAP_MS = 2_000L        // samples further apart than this (no viewer meanwhile) start over
         const val RECENT_MS = 500L       // the link's speed right now is measured over this long
         const val STALL_MS = 1_500L      // a stall this long counts as the worst link there is
+        const val BACK_MS = 400L         // clear for this long after a stall's cut: the link is what it was, and so is the bitrate
         const val STALL_GRACE_MS = 1_000L  // after a stall the backlog drains first: no cuts meanwhile
         const val PROBE_MS = 10_000L     // after a cut, stays under where it filled up this long before looking higher,
         const val PROBE_MAX_MS = 20_000L // and longer each time looking higher only found the same wall
@@ -81,6 +82,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
     private var lastStepMs = Long.MIN_VALUE / 2
     private var clearSinceMs = -1L
     private var stallSinceMs = -1L
+    private var beforeStall = 0.0  // the target a stall's cut took it down from, 0 = none
     private var climbs = 0  // steps up in a row since the last cut
     /** When the link last stalled (nothing going out), for [DynamicFrameRate]. */
     @Volatile var lastStallMs = Long.MIN_VALUE / 2
@@ -130,6 +132,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             if (s.nowMs - stallSinceMs < STALL_MS || s.nowMs - lastCutMs < CUT_GAP_MS) return null
             lastCutMs = s.nowMs
             lastStallCutMs = s.nowMs
+            beforeStall = maxOf(beforeStall, target)
             // The worst link there is, but only down to what a usable link carries: a slower one shows as a queue
             return set(minOf(target, H264Stream.MIN_BPS.toDouble()), force = true)
         }
@@ -160,6 +163,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             // Where the wall is: what got through on a slower link, or after a dip, about where the output ran into it.
             capacity = if (slower) sent else maxOf(sent, target * usage * 0.9)
             capacityAtMs = s.nowMs
+            beforeStall = 0.0
             full = true
             lastCutMs = s.nowMs
             climbs = 0
@@ -169,6 +173,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         }
         if (s.queueMs > CLEAR_MS) { clearSinceMs = -1; return null }
         if (clearSinceMs < 0) clearSinceMs = s.nowMs
+        // Nothing got through and now everything does: that was an outage, so no climbing back a step a second
+        if (beforeStall > 0 && s.nowMs - clearSinceMs >= BACK_MS) return beforeStall.let { beforeStall = 0.0; set(maxOf(it, target), force = true) }
         val calm = s.nowMs - clearSinceMs >= STEP_MS && s.nowMs - lastCutMs >= HOLD_MS && s.nowMs - lastStepMs >= STEP_MS
         // A still scene uses a fraction of the budget, and climbing on that would find the wall only once it moves.
         if (!calm || usage < 0.5) return null

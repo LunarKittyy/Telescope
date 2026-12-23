@@ -47,6 +47,15 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `what went missing in an outage isn't loss on the link that's back`() {
+        val link = UdpLink()
+        link.report(report(0, 0), 0)
+        link.take(0, 0)
+        link.report(report(10, 500, gaveUp = 3), UdpLink.GAP_MS)
+        assertEquals(0.0, link.take(600, 0)!!.loss, 1e-9)
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)

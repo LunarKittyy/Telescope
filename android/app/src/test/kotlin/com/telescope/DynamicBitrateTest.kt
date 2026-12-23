@@ -102,6 +102,15 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `once the link is clear again after a long stall the bitrate goes straight back`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        repeat(8) { d.feed(500, 0.0, 7.5) }
+        repeat(3) { d.feed(0, 1.0, 1.0) }  // three quarters of a second
+        assertTrue(d.bitrate >= auto * 0.98) { "${d.bitrate}" }
+    }
+
+    @Test
     fun `a viewer coming back after a while isn't a stall`() {
         val d = DynamicBitrate(auto, top)
         repeat(4) { d.feed(0, 7.5, 7.5) }
