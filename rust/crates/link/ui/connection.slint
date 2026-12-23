@@ -489,10 +489,16 @@ component PhoneStep inherits VerticalLayout {
                 padding-bottom: Theme.u(5);
                 Note { text: view.usb-after; }
             }
-            if several: FlexboxLayout {
-                spacing: Theme.gap;
+            if several && view.usb-pick-action == "": HorizontalLayout {
+                alignment: start;
                 Button { text: view.usb-action; clicked => { root.usb-action-clicked(); } }
-                if view.usb-pick-action != "": Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
+            }
+            if view.usb-pick-action != "": FlexboxLayout {
+                spacing: Theme.gap;
+                // Said outright: two lines of buttons are measured as one otherwise, and the link under them is drawn over the second
+                height: first.preferred-width + self.spacing + other.preferred-width > self.width ? 2 * Theme.row + self.spacing : Theme.row;
+                first := Button { text: view.usb-action; clicked => { root.usb-action-clicked(); } }
+                other := Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
             }
             if view.picks.length > 0: UsbPicks {
                 picks: view.picks;
