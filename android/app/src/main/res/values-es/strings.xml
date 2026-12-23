@@ -7,7 +7,6 @@
     <string name="black_screen_description">Oscurecer la pantalla sin detener la transmisión</string>
     <string name="black_screen_hint">Toca dos veces para activar</string>
     <string name="port_busy_title">Otra app usa el puerto de Telescope</string>
-    <string name="port_busy_text">Tu computadora no puede conectarse con este teléfono porque otra app está usando el puerto que necesita Telescope. Probablemente sea otra versión de Telescope, como Telescope (dev). Ciérrala y luego vuelve a abrir esta app.</string>
     <string name="old_computer_title">La app de la computadora está desactualizada</string>
     <string name="old_computer_text">Actualiza Telescope en %1$s para seguir usando este teléfono con él</string>
     <string name="old_computer_text_unnamed">Actualiza Telescope en tu computadora para seguir usando este teléfono con él</string>

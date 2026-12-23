@@ -7,7 +7,6 @@
     <string name="black_screen_description">Éteindre l\'écran sans arrêter la diffusion</string>
     <string name="black_screen_hint">Touchez deux fois pour réactiver</string>
     <string name="port_busy_title">Une autre application utilise le port de Telescope</string>
-    <string name="port_busy_text">Votre ordinateur ne peut pas joindre ce téléphone, car une autre application utilise le port dont Telescope a besoin. Il s\'agit probablement d\'une autre version de Telescope, comme Telescope (dev). Fermez-la, puis rouvrez cette application.</string>
     <string name="old_computer_title">L\'application de l\'ordinateur est obsolète</string>
     <string name="old_computer_text">Mettez à jour Telescope sur %1$s pour continuer à utiliser ce téléphone</string>
     <string name="old_computer_text_unnamed">Mettez à jour Telescope sur votre ordinateur pour continuer à utiliser ce téléphone</string>
