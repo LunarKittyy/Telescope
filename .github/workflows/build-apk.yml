@@ -81,9 +81,10 @@ jobs:
         working-directory: android
         run: chmod +x gradlew
 
+      # With the configuration cache Gradle runs lint beside the tests, not after them
       - name: Lint and unit test
         working-directory: android
-        run: ./gradlew lintDebug testDebugUnitTest
+        run: ./gradlew lintDebug testDebugUnitTest --configuration-cache
 
       # Release runs only: every published APK carries the same signature, so each one installs as
       # an update over the last. A missing secret fails the release instead of shipping a debug key.
