@@ -472,6 +472,9 @@ msgstr[0] "已布防，正在监视 {n} 个区域"
 msgid "Arrived too late"
 msgstr "到达太晚"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "方向键可微调所选画面位置，按住 Shift 加方向键可大幅移动。"
 
@@ -1147,9 +1150,6 @@ msgstr "配对码"
 msgid "Codes match"
 msgstr "配对码一致"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "已折叠。按空格键或回车键展开。"
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "正在收集第 {done} 帧，共 {total} 帧"
@@ -1673,6 +1673,9 @@ msgstr "删除此布局。"
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "从插件文件夹中删除此插件的文件夹。"
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "降噪"
 
@@ -1958,6 +1961,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "输入手机上显示的地址和六位数字的配对码。"
 
@@ -2021,9 +2027,6 @@ msgstr "全局：{keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "在 {paths} 中发现现有的 v4l2loopback 配置 - 先将其移除"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "已展开。按空格键或回车键折叠。"
 
 msgid "Experimental"
 msgstr "实验性"
@@ -3030,6 +3033,12 @@ msgstr "保持当前布局"
 
 msgid "Left"
 msgstr "左"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "左栏"
@@ -4621,6 +4630,9 @@ msgstr "插件…"
 
 msgid "Point focus"
 msgstr "定点对焦"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7100,6 +7112,9 @@ msgstr "此应用"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "应用发送的画面是 {width}×{height}，超过了 Telescope 能接收的尺寸。请在应用设置中降低分辨率。"
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
@@ -10551,6 +10566,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "点击可添加控制点并拖动。双击控制点可将其移除，双击曲线可重置。"
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "已折叠。按空格键或回车键展开。"
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "根据亮度为画面着色"
 
@@ -10696,6 +10714,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "在全局模式下，{keys} 会导致无法在其他应用中正常键入。建议加上 Ctrl、Alt 或 {meta}。"
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "已展开。按空格键或回车键折叠。"
 
 #~ msgid "Export grade…"
 #~ msgstr "导出调色…"

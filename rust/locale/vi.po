@@ -472,6 +472,9 @@ msgstr[0] "Đã kích hoạt và đang theo dõi {n} vùng"
 msgid "Arrived too late"
 msgstr "Đến quá trễ"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Phím mũi tên di chuyển ảnh đã chọn một chút, giữ Shift kèm phím mũi tên để di chuyển xa hơn."
 
@@ -1147,9 +1150,6 @@ msgstr "Mã"
 msgid "Codes match"
 msgstr "Mã khớp nhau"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Đã thu gọn. Nhấn phím Cách hoặc Enter để mở rộng."
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "Đang thu khung hình {done} trên {total}"
@@ -1673,6 +1673,9 @@ msgstr "Xóa bố cục này."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Xóa thư mục của tiện ích bổ sung này khỏi thư mục tiện ích bổ sung."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Khử nhiễu"
 
@@ -1958,6 +1961,9 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Nhập địa chỉ và mã 6 chữ số mà điện thoại hiển thị."
 
@@ -2021,9 +2027,6 @@ msgstr "Mọi nơi: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Tìm thấy cấu hình v4l2loopback hiện có trong {paths} - hãy gỡ bỏ trước"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Đã mở rộng. Nhấn phím Cách hoặc Enter để thu gọn."
 
 msgid "Experimental"
 msgstr "Thử nghiệm"
@@ -3030,6 +3033,12 @@ msgstr "Giữ bố cục hiện tại"
 
 msgid "Left"
 msgstr "Trái"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "Thanh ray trái"
@@ -4621,6 +4630,9 @@ msgstr "Tiện ích bổ sung…"
 
 msgid "Point focus"
 msgstr "Lấy nét điểm"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7100,6 +7112,9 @@ msgstr "Ứng dụng"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Ứng dụng đang gửi hình {width} × {height}, lớn hơn mức Telescope nhận được. Hãy giảm độ phân giải trong cài đặt của ứng dụng."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Mức pin được tính là yếu, kể cả khi đang sạc mà pin vẫn tiếp tục giảm."
@@ -10551,6 +10566,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Bấm để thêm điểm và kéo để điều chỉnh. Nhấp đúp vào một điểm để xóa, hoặc nhấp đúp vào đường cong để đặt lại."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Đã thu gọn. Nhấn phím Cách hoặc Enter để mở rộng."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Tô màu hình ảnh theo độ sáng"
 
@@ -10696,6 +10714,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Ở Mọi nơi, {keys} sẽ khiến bạn không thể gõ phím này trong ứng dụng khác. Kết hợp thêm Ctrl, Alt hoặc {meta} sẽ an toàn hơn."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Đã mở rộng. Nhấn phím Cách hoặc Enter để thu gọn."
 
 #~ msgid "Export grade…"
 #~ msgstr "Xuất chỉnh màu…"

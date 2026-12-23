@@ -472,6 +472,9 @@ msgstr[0] "{n}個のゾーンを監視中"
 msgid "Arrived too late"
 msgstr "到着遅延"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "矢印キーで選択した画像を少し移動し、Shift+矢印キーで大きく移動します。"
 
@@ -1147,9 +1150,6 @@ msgstr "コード"
 msgid "Codes match"
 msgstr "コードが一致"
 
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "折りたたまれています。SpaceキーまたはEnterキーを押すと展開します。"
-
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
 msgstr "フレーム{done} / {total}を収集中"
@@ -1673,6 +1673,9 @@ msgstr "このレイアウトを消去します。"
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "プラグイン フォルダーからこのプラグインのフォルダーを消去します。"
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "ノイズ低減"
 
@@ -1958,6 +1961,9 @@ msgstr "1024から65535までのポート番号を入力してください。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "スマートフォンに表示されているペアリング アドレスと6桁のコードを入力してください。"
 
@@ -2021,9 +2027,6 @@ msgstr "すべての場所: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths}に既存のv4l2loopback設定が見つかりました - 先に削除してください"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "展開されています。SpaceキーまたはEnterキーを押すと折りたたみます。"
 
 msgid "Experimental"
 msgstr "実験的機能"
@@ -3030,6 +3033,12 @@ msgstr "レイアウトを維持"
 
 msgid "Left"
 msgstr "左"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "左レール"
@@ -4621,6 +4630,9 @@ msgstr "プラグイン…"
 
 msgid "Point focus"
 msgstr "ポイント フォーカス"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -7100,6 +7112,9 @@ msgstr "アプリ"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "アプリが送信している画像は{width}×{height}で、Telescopeが受け付けられるサイズより大きくなっています。アプリの設定で解像度を下げてください。"
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
@@ -10551,6 +10566,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "クリックで制御点を追加してドラッグします。ダブルクリックで制御点を削除、カーブをダブルクリックでリセットします。"
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "折りたたまれています。SpaceキーまたはEnterキーを押すと展開します。"
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "明るさに応じて映像を着色"
 
@@ -10696,6 +10714,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "「すべての場所」に設定すると、他のアプリで{keys}を入力できなくなります。Ctrl、Alt、または{meta}を追加することをおすすめします。"
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "展開されています。SpaceキーまたはEnterキーを押すと折りたたみます。"
 
 #~ msgid "Export grade…"
 #~ msgstr "グレーディングをエクスポート…"
