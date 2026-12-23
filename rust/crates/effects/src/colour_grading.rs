@@ -1107,6 +1107,7 @@ impl Plugin for ColourGradingPlugin {
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        self.show_all(host); // publish forgets that the loaded settings weren't shown yet
         self.publish(host);
     }
 
