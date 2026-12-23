@@ -847,11 +847,23 @@ impl Codec {
         }
     }
 
+    /// A stream that doesn't say its matrix is read as BT.709 from HD up, as every player reads it, and as BT.601 below.
+    unsafe fn guess_matrix(&mut self) {
+        // SAFETY: self.frame is this decoder's own frame, holding the picture it just made; the matrix is read and written as a plain integer
+        unsafe {
+            let matrix = ptr::addr_of_mut!((*self.frame).colorspace).cast::<i32>();
+            if !self.jpeg && matrix.read() == ff::AVColorSpace::AVCOL_SPC_UNSPECIFIED as i32 && ((*self.frame).width >= 1280 || (*self.frame).height > 576) {
+                matrix.write(ff::AVColorSpace::AVCOL_SPC_BT709 as i32);
+            }
+        }
+    }
+
     /// The decoded picture as one packed I420 frame (NV12 from the card is split into U and V), and the pts its packet had.
     ///
     /// # Safety
     /// self.frame holds a decoded picture.
     unsafe fn take_picture(&mut self) -> Result<(Frame, Option<i64>), Fault> {
+        self.guess_matrix();
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
         let pts = Some((*self.frame).pts).filter(|&p| p != ff::AV_NOPTS_VALUE);
         #[cfg(surfaces)]
