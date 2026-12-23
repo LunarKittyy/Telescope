@@ -4140,9 +4140,6 @@ msgstr "Öppna inställningarna för I sändning."
 msgid "Open the Telescope page in the browser again."
 msgstr "Öppna Telescope-sidan i webbläsaren igen."
 
-msgid "Open the app on the phone first."
-msgstr "Öppna appen på telefonen först."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8931,9 +8928,6 @@ msgstr "Ja, {level}"
 msgid "You"
 msgstr "Du"
 
-msgid "You can start streaming now."
-msgstr "Du kan börja strömma nu."
-
 msgid "You have the latest version."
 msgstr "Du har den senaste versionen."
 
@@ -11319,6 +11313,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Öppna Telescope-sidan i den igen."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Öppna appen på telefonen först."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Öppna hela loggen. Den sparas i tempmappen, som systemet rensar."
 
@@ -12572,6 +12569,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Gult: begränsaren håller nere topparna. Rött: ljudet klippte."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Du kan börja strömma nu."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

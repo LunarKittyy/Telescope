@@ -4132,9 +4132,6 @@ msgstr "打开“直播中”设置。"
 msgid "Open the Telescope page in the browser again."
 msgstr "在浏览器中重新打开 Telescope 页面。"
 
-msgid "Open the app on the phone first."
-msgstr "请先在手机上打开应用。"
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8914,9 +8911,6 @@ msgstr "是，{level}"
 msgid "You"
 msgstr "你"
 
-msgid "You can start streaming now."
-msgstr "现在可以开始串流了。"
-
 msgid "You have the latest version."
 msgstr "已是最新版本。"
 
@@ -11296,6 +11290,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "请在其中重新打开 Telescope 页面。"
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "请先在手机上打开应用。"
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "打开完整日志。日志保存在临时文件夹中，系统会自动清理。"
 
@@ -12552,6 +12549,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "黄色：限制器正在压低峰值。红色：已削波。"
+
+#~ msgid "You can start streaming now."
+#~ msgstr "现在可以开始串流了。"
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

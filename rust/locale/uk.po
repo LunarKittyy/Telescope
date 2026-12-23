@@ -4150,9 +4150,6 @@ msgstr "Відкрити налаштування «В ефірі»."
 msgid "Open the Telescope page in the browser again."
 msgstr "Відкрийте сторінку Telescope у браузері знову."
 
-msgid "Open the app on the phone first."
-msgstr "Спершу відкрийте додаток на телефоні."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8950,9 +8947,6 @@ msgstr "Так, {level}"
 msgid "You"
 msgstr "Ви"
 
-msgid "You can start streaming now."
-msgstr "Тепер ви можете почати трансляцію."
-
 msgid "You have the latest version."
 msgstr "У вас найновіша версія."
 
@@ -11350,6 +11344,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Знову відкрийте в ньому сторінку Telescope."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Спершу відкрийте додаток на телефоні."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Відкрити повний журнал. Він зберігається в тимчасовій папці, яку система очищає."
 
@@ -12608,6 +12605,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Жовтий: лімітер стримує піки. Червоний: перевантаження."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Тепер ви можете почати трансляцію."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

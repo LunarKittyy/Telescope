@@ -64,12 +64,9 @@ export struct AddView {
     back-shown: bool,
     title: string,
     kinds: [AddKind],
-    subtitle: string,
     qr-cells: [int],
     qr-size: int,
-    wifi-shown: bool,
     wifi-text: string,
-    usb-shown: bool,
     usb-text: string,
     usb-kind: string,
     usb-link-text: string,
@@ -456,14 +453,14 @@ component PhoneStep inherits VerticalLayout {
             }
         }
         // No code to show (this computer isn't on a network): the reason
-        if view.qr-size == 0 && view.wifi-shown && view.wifi-text != "": HelpRow {
+        if view.qr-size == 0 && view.wifi-text != "": HelpRow {
             icon: Icons.wifi;
             label: "Wi-Fi";
             hue: root.hue;
             enabled: false;
             text: view.wifi-text;
         }
-        if view.usb-shown: HelpRow {
+        HelpRow {
             property <bool> several: view.usb-pick-action != "" || view.usb-after != "";
             icon: Icons.usb;
             label: "USB";
@@ -860,12 +857,9 @@ export component ConnectionCard inherits Card {
     in property <string> add-title;
     in property <string> add-kind;
     in property <[AddKind]> add-kinds;
-    in property <string> add-subtitle;
     in property <[int]> qr-cells;
     in property <int> qr-size;
-    in property <bool> wifi-shown: true;
     in property <string> wifi-text;
-    in property <bool> usb-shown: true;
     in property <string> usb-text;
     in property <string> usb-kind: "status_dim";
     // The licence question's link, the rest of its sentence and the line under it
@@ -1098,9 +1092,9 @@ export component ConnectionCard inherits Card {
                     room: add-frame.room;
                     hue: root.hue;
                     view: {
-                        kind: root.add-kind, back-shown: root.back-shown, title: root.add-title, kinds: root.add-kinds, subtitle: root.add-subtitle,
-                        qr-cells: root.qr-cells, qr-size: root.qr-size, wifi-shown: root.wifi-shown, wifi-text: root.wifi-text,
-                        usb-shown: root.usb-shown, usb-text: root.usb-text, usb-kind: root.usb-kind, usb-link-text: root.usb-link-text,
+                        kind: root.add-kind, back-shown: root.back-shown, title: root.add-title, kinds: root.add-kinds,
+                        qr-cells: root.qr-cells, qr-size: root.qr-size, wifi-text: root.wifi-text,
+                        usb-text: root.usb-text, usb-kind: root.usb-kind, usb-link-text: root.usb-link-text,
                         usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
