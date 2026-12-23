@@ -9778,6 +9778,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} dosyasının sağlama toplamı doğrulaması başarısız oldu - kaydedilmiyor"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}, klasörün adını \"name\" olarak belirtmelidir."
 
@@ -9788,6 +9792,10 @@ msgstr "{file} sonunda eklentinin tablosunu döndürmelidir."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} zaten var. Değiştirmek istiyor musun?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

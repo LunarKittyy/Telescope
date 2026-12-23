@@ -9737,6 +9737,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr ""
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr ""
 
@@ -9746,6 +9750,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
+msgstr ""
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
 msgstr ""
 
 #, python-brace-format

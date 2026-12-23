@@ -9759,6 +9759,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file}のチェックサム検証に失敗しました - 登録しません"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}ではフォルダー名を「name」として指定する必要があります。"
 
@@ -9769,6 +9773,10 @@ msgstr "{file}の末尾でプラグインのテーブルを返す必要があり
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file}は既に存在します。上書きしますか？"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

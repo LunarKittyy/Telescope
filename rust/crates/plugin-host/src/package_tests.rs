@@ -437,6 +437,44 @@ fn a_zip_with_names_windows_would_merge_is_refused() {
 }
 
 #[test]
+fn a_plugin_json_that_is_very_big_isnt_read() {
+    let p = plugins();
+    let target = plugin(&p.folder, "big", SIMPLE, json!({}));
+    // Still valid JSON, so only its size is wrong
+    let padded = fs::read_to_string(target.join(MANIFEST)).unwrap() + &" ".repeat(300 * 1024);
+    fs::write(target.join(MANIFEST), padded).unwrap();
+    let found = p.find("big").unwrap();
+    assert!(found.problem.contains("256 KB"), "{}", found.problem);
+}
+
+#[cfg(unix)]
+#[test]
+fn only_ordinary_files_are_read_from_a_plugin_folder() {
+    let p = plugins();
+    let pipe = |path: &Path| {
+        let c = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+        // SAFETY: c is a valid path ending in a 0
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    };
+    let manifest = plugin(&p.folder, "one", SIMPLE, json!({})).join(MANIFEST);
+    fs::remove_file(&manifest).unwrap();
+    pipe(&manifest);
+    pipe(&plugin(&p.folder, "two", SIMPLE, json!({})).join("notes.txt"));
+    let manifest = plugin(&p.folder, "three", SIMPLE, json!({})).join(MANIFEST);
+    let elsewhere = scratch_dir("elsewhere").join(MANIFEST);
+    fs::rename(&manifest, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &manifest).unwrap();
+    // On a thread, since reading a pipe nobody writes to never ends
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(p.find_installed()));
+    let found = rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the plugins folder is never read to its end");
+    let problem = |name: &str| found.iter().find(|i| i.name == name).unwrap().problem.clone();
+    assert!(problem("one").contains("ordinary file"), "{}", problem("one"));
+    assert_eq!(problem("two"), "notes.txt isn't an ordinary file.");
+    assert!(problem("three").contains("ordinary file"), "{}", problem("three"));
+}
+
+#[test]
 fn a_zip_with_a_very_long_path_is_refused() {
     let p = plugins();
     let root = scratch_dir("long-path");

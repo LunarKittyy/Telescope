@@ -9778,6 +9778,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} n'a pas passé la vérification de la somme de contrôle - enregistrement annulé"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} doit indiquer le nom du dossier comme \"name\"."
 
@@ -9788,6 +9792,10 @@ msgstr "{file} doit renvoyer la table du plugin à la fin."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} existe déjà. Voulez-vous le remplacer ?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

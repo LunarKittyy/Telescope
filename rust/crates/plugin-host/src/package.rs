@@ -18,6 +18,8 @@ use std::path::{Component, Path, PathBuf};
 pub const MAX_FILES: usize = 500;
 /// A plugin folder, or what a .zip unpacks to.
 pub const MAX_BYTES: u64 = 20 * 1024 * 1024;
+/// The biggest plugin.json, which is read before anything else about a plugin is known.
+pub(crate) const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
 /// The longest path a .zip may hold, in characters and in folders.
 const MAX_PATH_CHARS: usize = 1000;
 const MAX_PATH_FOLDERS: usize = 32;
@@ -193,7 +195,8 @@ impl PluginFolder {
         if !manifest::valid_name(&name) {
             return problem(plugin, tr(BAD_NAME, &[]));
         }
-        let raw = match fs::read(path.join(MANIFEST)) {
+        let raw = match read_plain(&path.join(MANIFEST), MAX_MANIFEST_BYTES) {
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => return problem(plugin, tr("{file} has to be an ordinary file under {size} KB.", &[("file", &MANIFEST), ("size", &(MAX_MANIFEST_BYTES / 1024))])),
             Err(_) => return problem(plugin, tr("The plugin has no {file}.", &[("file", &MANIFEST)])),
             Ok(raw) => raw,
         };
@@ -432,7 +435,7 @@ const MAX_DIRECTORY_BYTES: u32 = 4 * 1024 * 1024;
 
 /// Reads the end-of-central-directory records at the end of a .zip and refuses one that claims too many entries or too big a directory,
 /// before ZipArchive::new builds the whole index. Every record in the last 64 KiB counts, since a reader may fall back to an earlier one.
-fn check_central_directory<R: Read + io::Seek>(file: &mut R) -> Result<(), InstallError> {
+pub(crate) fn check_central_directory<R: Read + io::Seek>(file: &mut R) -> Result<(), InstallError> {
     const SIGNATURE: [u8; 4] = [b'P', b'K', 5, 6];
     const RECORD: usize = 22;
     let length = file.seek(io::SeekFrom::End(0))?;
@@ -524,6 +527,32 @@ fn refuse(text: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, tr(text, &[]))
 }
 
+fn not_plain(path: &Path) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, tr("{file} isn't an ordinary file.", &[("file", &file_name(path))]))
+}
+
+/// The bytes of an ordinary file of at most `max` bytes. Anything else (a link, a pipe, a bigger file) is an InvalidData error and is never opened.
+pub(crate) fn read_plain(path: &Path, max: u64) -> io::Result<Vec<u8>> {
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.is_file() {
+        return Err(if meta.is_symlink() { refuse(LINK) } else { not_plain(path) });
+    }
+    let mut data = Vec::new();
+    // One byte more than allowed, so a file that grew since is noticed too
+    if meta.len() <= max {
+        fs::File::open(path)?.take(max + 1).read_to_end(&mut data)?;
+    }
+    if meta.len() > max || data.len() as u64 > max {
+        return Err(refuse(TOO_BIG));
+    }
+    Ok(data)
+}
+
+/// read_plain for a text file of a plugin.
+pub(crate) fn read_plain_text(path: &Path) -> io::Result<String> {
+    String::from_utf8(read_plain(path, MAX_BYTES)?).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "it isn't UTF-8 text"))
+}
+
 fn walk(root: &Path, here: &Path, skip_hidden: bool, found: &mut Vec<PathBuf>, total: &mut u64) -> io::Result<()> {
     if unsafe_permissions(here) {
         return Err(refuse(SHARED));
@@ -539,6 +568,9 @@ fn walk(root: &Path, here: &Path, skip_hidden: bool, found: &mut Vec<PathBuf>, t
         let kind = e.file_type()?;
         if kind.is_symlink() {
             return Err(refuse(LINK));
+        }
+        if !kind.is_dir() && !kind.is_file() {
+            return Err(not_plain(&e.path()));
         }
         if kind.is_dir() { dirs.push(e.path()) } else { names.push(e.path()) }
     }
@@ -573,7 +605,7 @@ pub fn digest(folder: &Path, skip_hidden: bool) -> io::Result<String> {
         let posix: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
         all.update(posix.join("/").as_bytes());
         all.update(b"\0");
-        all.update(ring::digest::digest(&SHA256, &fs::read(folder.join(&rel))?).as_ref());
+        all.update(ring::digest::digest(&SHA256, &read_plain(&folder.join(&rel), MAX_BYTES)?).as_ref());
     }
     Ok(hex(all.finish().as_ref()))
 }

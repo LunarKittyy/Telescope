@@ -9759,6 +9759,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} 校验和验证失败 - 未注册"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file} 必须将文件夹名称指定为 \"name\"。"
 
@@ -9769,6 +9773,10 @@ msgstr "{file} 结尾必须返回插件的表。"
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} 已存在。要替换吗？"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

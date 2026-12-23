@@ -9759,6 +9759,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} 체크섬 확인 실패 - 등록하지 않음"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}에서 폴더 이름을 \"name\"(으)로 지정해야 해요."
 
@@ -9769,6 +9773,10 @@ msgstr "{file}은(는) 끝에서 플러그인 테이블을 반환해야 해요."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} 파일이 이미 있어요. 덮어쓸까요?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
