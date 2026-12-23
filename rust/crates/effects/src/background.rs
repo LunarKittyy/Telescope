@@ -17,7 +17,6 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
-use telescope_core::person_net;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
@@ -603,7 +602,8 @@ impl Step {
             Backdrop::Blur => {
                 let (sw, sh) = ((w / BLUR_SMALL).max(1), (h / BLUR_SMALL).max(1));
                 finder.small_rgb(frame, sw, sh).map(|small| {
-                    let person = Gray { w: person_net::WIDTH, h: person_net::HEIGHT, data: finder.person() }.shrink(sw, sh);
+                    let (person, (pw, ph)) = finder.person();
+                    let person = Gray { w: pw, h: ph, data: person }.shrink(sw, sh);
                     let blurred = blurred_small(&Rgb { w: sw, h: sh, data: small }, self.settings.blur, Some(&person));
                     let planes = rgb_planes(&blurred.data);
                     finder.lay_behind(frame, &[(0, (w, h)), (1, half), (2, half)].map(|(i, size)| Behind::Small(Enlarged::new(&planes[i], (sw, sh), size))));

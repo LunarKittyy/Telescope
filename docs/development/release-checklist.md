@@ -177,9 +177,10 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Microphone
 
-<!-- due: android/app/src/main/kotlin/com/telescope/AudioStream.kt android/app/src/main/kotlin/com/telescope/AudioStreamer.kt android/app/src/main/kotlin/com/telescope/MicProblem.kt rust/crates/audio/**  ; packages: pyrnnoise -->
+<!-- due: android/app/src/main/kotlin/com/telescope/AudioStream.kt android/app/src/main/kotlin/com/telescope/AudioStreamer.kt android/app/src/main/kotlin/com/telescope/UdpAudio.kt rust/crates/link/src/audio.rs rust/crates/outputs/src/pipewire/microphone.rs android/app/src/main/kotlin/com/telescope/MicProblem.kt rust/crates/audio/**  ; packages: pyrnnoise -->
 
 - [ ] On Linux (PipeWire), switching it on while streaming makes "Telescope Microphone" appear, a call records the phone and switching off or quitting removes it. Lip-sync looks right by eye. A 30-minute run doesn't drift and unplugging and replugging recovers.
+- [ ] On Wi-Fi with the camera on, counting aloud while walking out of range and back loses few numbers and the sound is live again within a few seconds. Plugging in USB while talking repeats and skips no word.
 - [ ] On Windows without VB-Cable the card offers Install VB-Cable. A prompt naming VB-Audio comes first, then it opens VB-Audio's setup through UAC and after a restart and an off/on apps record from CABLE Output.
 - [ ] The meter moves with your voice even when no app is recording and its dot goes yellow on a loud clap (red with the limiter off under Audio). Mute (card and tray) gives silence without the mic disappearing from the call app. Gain changes and typed values are audible without crackle and Max gain changes the slider's range. On Windows too.
 - [ ] The first permission request makes the phone's Get set up card show Microphone and allowing it there starts the audio within a few seconds without restarting the stream. Recording continues with the phone's screen off.

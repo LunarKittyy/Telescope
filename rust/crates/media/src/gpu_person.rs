@@ -1,12 +1,16 @@
 //! The person cut out of a picture on the card (shaders/person.wgsl): core::person_net's layers and the fit to the picture's own edges, recorded with the frame's other work, so nothing comes down and the mask is this frame's own.
 
 use super::{chroma, Gpu};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use telescope_core::frame::PersonCut;
-use telescope_core::person_net::{padding, Act, Kind, Net, Runner, HEIGHT, WIDTH};
+use telescope_core::person_cut::WayUp;
+use telescope_core::person_net::{grid, padding, Act, Kind, Net, Runner, HEIGHT, WIDTH};
 
 const SHADER: &str = include_str!("shaders/person.wgsl");
 const PIXELS: usize = WIDTH * HEIGHT;
+/// Where person.wgsl leaves how certain the model was, after the two pictures it keeps.
+const WORD_AT: u64 = (2 * PIXELS * 16) as u64;
 /// Pictures' worth of room the shader works in after the layers' own.
 const WORK: usize = 7;
 const NONE: u32 = u32::MAX;
@@ -26,9 +30,10 @@ pub(super) enum Kit {
 
 /// What every stream on the card shares.
 pub(super) struct PersonKit {
-    /// The layers in order: pipeline, where its settings start, and how many groups to run.
-    layers: Vec<(wgpu::ComputePipeline, u32, [u32; 3])>,
+    /// The layers in order for a wide and for a tall picture: pipeline, where its settings start, and how many groups to run.
+    layers: [Vec<(wgpu::ComputePipeline, u32, [u32; 3])>; 2],
     before: wgpu::ComputePipeline,
+    certain: wgpu::ComputePipeline,
     after: Vec<wgpu::ComputePipeline>,
     net_group: wgpu::BindGroup,
     picture_layout: wgpu::BindGroupLayout,
@@ -47,6 +52,39 @@ pub(super) struct PersonState {
     last: Option<(u64, (u32, u32))>,
     /// Whether the model left the last picture out.
     skipped: bool,
+    way_up: WayUp,
+    word: Word,
+    runs: u32,
+}
+
+/// The way down for how certain the model was, a few pictures later and never waited for.
+struct Word {
+    buffer: wgpu::Buffer,
+    /// The run whose word is on its way: its number, the way up it took and its picture's time.
+    of: Option<(u32, u8, u64)>,
+    asked: bool,
+    here: Arc<AtomicBool>,
+}
+
+impl Word {
+    /// Asks for the word of a run once its commands are on their way, and gives it once it's here: how certain the run was, or None for one that never ran.
+    fn take(&mut self) -> Option<(u8, u64, Option<f32>)> {
+        let (run, way, time_ns) = self.of?;
+        if !self.asked {
+            self.asked = true;
+            self.here.store(false, Ordering::SeqCst);
+            let here = self.here.clone();
+            self.buffer.slice(..).map_async(wgpu::MapMode::Read, move |_| here.store(true, Ordering::SeqCst));
+            return None;
+        }
+        if !self.here.load(Ordering::SeqCst) {
+            return None;
+        }
+        (self.of, self.asked) = (None, false);
+        let said = self.buffer.slice(..).get_mapped_range().ok().map(|b| [0, 4].map(|at| f32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])));
+        self.buffer.unmap();
+        Some((way, time_ns, said.filter(|[_, of]| *of == run as f32).map(|[certain, _]| certain)))
+    }
 }
 
 fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -115,7 +153,7 @@ impl PersonKit {
         let (first, point, deep, squeeze, merge, last) = (make("first"), make("point"), make("deep"), make("squeeze"), make("merge"), make("last"));
         let apart = device.limits().min_uniform_buffer_offset_alignment.max(64);
         let mut settings = Vec::new();
-        let layers = net.layers.iter().map(|l| {
+        let mut shaped = |tall: bool| net.layers.iter().map(|l| if tall { l.tall() } else { *l }).map(|l| {
             let at = settings.len() as u32;
             let (ins, outs) = ((l.ins / 4) as u32, (l.outs / 4) as u32);
             let (pipeline, gain, more, act, size, stride, mid) = match l.kind {
@@ -132,6 +170,7 @@ impl PersonKit {
             let groups = if matches!(l.kind, Kind::Squeeze { .. }) { [1, 1, 1] } else { [((l.w / stride) as u32).div_ceil(8), ((l.h / stride) as u32).div_ceil(8), if l.kind == Kind::Last { 1 } else { outs }] };
             (pipeline.clone(), at, groups)
         }).collect();
+        let layers = [shaped(false), shaped(true)];
         let filled = |label, usage, data: &[u8]| {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: data.len() as u64, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: true });
             buffer.slice(..).get_mapped_range_mut().expect("it was made mapped").copy_from_slice(data);
@@ -156,13 +195,14 @@ impl PersonKit {
             ],
         });
         let after = ["firm_across", "firm_down", "pull_in", "means_across", "lines", "lines_across", "lines_down"].map(make).into();
-        Ok(PersonKit { layers, before: make("shrink"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
+        Ok(PersonKit { layers, before: make("shrink"), certain: make("certain"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
-    pub(super) fn state(&self, gpu: &Gpu) -> PersonState {
+    pub(super) fn state(&self, gpu: &Gpu, size: (u32, u32)) -> PersonState {
+        let (across, down) = grid(size.0 as usize, size.1 as usize);
         let target = |label| gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
-            size: wgpu::Extent3d { width: WIDTH as u32, height: HEIGHT as u32, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width: across as u32, height: down as u32, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -172,13 +212,16 @@ impl PersonKit {
         }).create_view(&Default::default());
         let buffer = |label, size, usage| gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
         PersonState {
-            kept: buffer("person kept", (2 * PIXELS * 16) as u64, wgpu::BufferUsages::STORAGE),
-            settings: buffer("person frame", 48, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST),
+            kept: buffer("person kept", WORD_AT + 16, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC),
+            settings: buffer("person frame", 64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST),
             fit: target("person fit"),
             room: target("person room"),
             turn: 0,
             last: None,
             skipped: false,
+            way_up: WayUp::default(),
+            word: Word { buffer: buffer("person certainty", 8, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST), of: None, asked: false, here: Arc::default() },
+            runs: 0,
         }
     }
 
@@ -188,14 +231,27 @@ impl PersonKit {
         // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
         let dear = age.is_some_and(|age| effort > 0 || self.took.as_nanos() as u64 * 4 > age);
         state.skipped = dear && !state.skipped;
-        let follows = u32::from(age.is_some()) + u32::from(state.skipped);
+        let size = grid(w as usize, h as usize);
+        if state.last.is_some_and(|(_, last)| last != (w, h)) {
+            // A picture of another shape needs textures of it, and people may be another way up
+            *state = self.state(gpu, (w, h));
+        }
+        if let Some((way, at, Some(certain))) = state.word.take() {
+            state.way_up.heard(way, certain, at);
+        }
+        // Only a run whose word can come down takes another way up, and with no picture before it there's no mask to go by meanwhile
+        let heard = state.word.of.is_none() && !state.skipped;
+        let way = if heard && age.is_some() { state.way_up.next(time_ns) } else { state.way_up.way() };
+        let follows = u32::from(age.is_some()) + u32::from(state.skipped || way != state.way_up.way());
+        state.runs = (state.runs + 1) % (1 << 20);
         state.last = Some((time_ns, (w, h)));
         state.turn ^= 1;
         // A tap reads two pixels a side, so half as many as there are pixels to cover
-        let taps = |from: u32| from.div_ceil(2 * WIDTH as u32).clamp(1, 8);
+        let taps = |from: u32| from.div_ceil(2 * size.0 as u32).clamp(1, 8);
         let half = |of: u32| of as f32 / (2 * chroma(of)) as f32;
         let mut settings = bytes(&[state.turn, follows, taps(w), taps(chroma(w)), Net::shared().answer as u32, Net::shared().room as u32]);
         settings.extend([cut.soft, cut.pull_in, half(w), half(h), cut.ramp.0, cut.ramp.1].iter().flat_map(|v| v.to_le_bytes()));
+        settings.extend(bytes(&[size.0 as u32, size.1 as u32, u32::from(way), state.runs]));
         gpu.queue.write_buffer(&state.settings, 0, &settings);
         let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -212,20 +268,30 @@ impl PersonKit {
                 wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&state.room) },
             ],
         });
-        let whole = [WIDTH as u32 / 8, HEIGHT as u32 / 8];
+        let whole = [size.0 as u32 / 8, size.1 as u32 / 8];
+        let tall = (size.1 > size.0) != (way % 2 == 1);
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("person"), timestamp_writes: None });
         pass.set_bind_group(0, &self.net_group, &[0]);
         pass.set_bind_group(1, &group, &[]);
         pass.set_pipeline(&self.before);
         pass.dispatch_workgroups(whole[0], whole[1], 1);
-        for (pipeline, at, [x, y, z]) in self.layers.iter().filter(|_| !state.skipped) {
+        for (pipeline, at, [x, y, z]) in self.layers[usize::from(tall)].iter().filter(|_| !state.skipped) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.net_group, &[*at]);
             pass.dispatch_workgroups(*x, *y, *z);
         }
-        for pipeline in self.after.iter().skip(usize::from(state.skipped)) {
+        if heard {
+            pass.set_pipeline(&self.certain);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        for pipeline in self.after.iter().skip(usize::from(follows == 2)) {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(whole[0], whole[1], 1);
+        }
+        drop(pass);
+        if heard {
+            enc.copy_buffer_to_buffer(&state.kept, WORD_AT, &state.word.buffer, 0, 8);
+            state.word.of = Some((state.runs, way, time_ns));
         }
     }
 
@@ -238,7 +304,7 @@ impl PersonKit {
             gpu.write_plane(&texture, data, w);
             texture
         });
-        let mut state = self.state(gpu);
+        let mut state = self.state(gpu, (w, h));
         let size = (PIXELS * 4) as u64;
         let read = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("person check"), size, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let mut best = std::time::Duration::MAX;
@@ -256,7 +322,7 @@ impl PersonKit {
         gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
         let given: Vec<f32> = read.slice(..).get_mapped_range().map_err(|e| e.to_string())?.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         let mut runner = Runner::default();
-        runner.run(&check_colours(&luma, &blue, &red));
+        runner.run(&check_colours(&luma, &blue, &red), (WIDTH, HEIGHT));
         let wanted = runner.answer();
         let sure = |v: f32| 1.0 / (1.0 + (-v).exp());
         let off = given.iter().zip(wanted).map(|(a, b)| (sure(*a) - sure(*b)).abs()).sum::<f32>() / PIXELS as f32;
@@ -355,7 +421,7 @@ mod tests {
         let planes = [(64, 36), (32, 18), (32, 18)].map(|(w, h)| gpu.texture(w, h, wgpu::TextureFormat::R8Unorm));
         for (took, apart, effort, wanted) in [(5, 33, 0, [false; 4]), (5, 16, 0, [false, true, false, true]), (1, 33, 1, [false, true, false, true]), (9, 300, 1, [false; 4])] {
             kit.took = std::time::Duration::from_millis(took);
-            let mut state = kit.state(&gpu);
+            let mut state = kit.state(&gpu, (64, 36));
             let skipped = [1, 2, 3, 4].map(|n| {
                 let mut enc = gpu.device.create_command_encoder(&Default::default());
                 kit.find(&gpu, &mut enc, &mut state, &planes, (64, 36), n * apart * 1_000_000, (&PersonCut::default(), effort));

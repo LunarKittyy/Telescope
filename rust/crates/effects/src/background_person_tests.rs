@@ -48,7 +48,8 @@ fn pipeline(config: Value) -> Pipeline {
 }
 
 fn pipeline_on(place: Place, config: Value) -> Pipeline {
-    let mut plugin = BackgroundPlugin::new();
+    // A picture's name is the grey it's full of
+    let mut plugin = BackgroundPlugin::with_reader(Arc::new(|grey: &str| Ok(Frame::new(64, 36, PixelFormat::Rgba, vec![grey.parse().unwrap(); 64 * 36 * 4]))));
     plugin.set_config(&config).unwrap();
     let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);
@@ -127,6 +128,60 @@ fn the_person_is_there_in_the_very_first_frame_and_the_room_is_not() {
     assert!(mean(true) < 1.0 && mean(false) > 3.0, "the person moved {:.2} levels, the room {:.2}", mean(true), mean(false));
 }
 
+/// The portrait as a camera turned by `way` quarter turns sees it, and who is where in it.
+fn turned(way: usize, number: u64) -> (Frame, Vec<u8>) {
+    const SCENE: (usize, usize) = (1280, 720);
+    let (w, h) = if way % 2 == 1 { (SCENE.1, SCENE.0) } else { SCENE };
+    let (scene, mask) = crate::peek::sample_scene(SCENE.0, SCENE.1);
+    let from = |i: usize| {
+        let (x, y) = match (way, i % w, i / w) {
+            (1, x, y) => (y, w - 1 - x),
+            (2, x, y) => (w - 1 - x, h - 1 - y),
+            (3, x, y) => (h - 1 - y, x),
+            (_, x, y) => (x, y),
+        };
+        y * SCENE.0 + x
+    };
+    let rgb: Vec<u8> = (0..w * h).flat_map(|i| scene.data[from(i) * 3..][..3].to_vec()).collect();
+    let mut data = vec![0; PixelFormat::I420.size(w as u32, h as u32)];
+    rgb_to_420(&rgb, w, h, &mut data, false);
+    let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+    (frame.number, frame.time_ns) = (number, number * 33_333_333);
+    (frame, (0..w * h).map(|i| mask.data[from(i)]).collect())
+}
+
+/// How many levels the person and the room are from the camera's picture, on average.
+fn moved(out: &Frame, frame: &Frame, mask: &[u8]) -> (f64, f64) {
+    let mean = |of: u8| {
+        let off: Vec<u64> = mask.iter().enumerate().filter(|(_, m)| **m == of).map(|(i, _)| u64::from(out.data[i].abs_diff(frame.data[i]))).collect();
+        off.iter().sum::<u64>() as f64 / off.len().max(1) as f64
+    };
+    (mean(255), mean(0))
+}
+
+#[test]
+fn someone_filmed_by_a_turned_phone_is_cut_out_too() {
+    let card = card_finds_people();
+    for way in 0..4 {
+        let config = json!({"mode": "blur", "blur": 10});
+        let (mut there, mut here) = (card.then(|| pipeline(config.clone())), cpu_step(config));
+        for number in 0..45 {
+            let (frame, mask) = turned(way, number);
+            let mut out = frame.clone();
+            here.process(&mut out, &Alone);
+            let on_card = there.as_mut().map(|there| there.process(frame.clone(), &Alone));
+            if number < 44 {
+                continue;
+            }
+            for (what, out) in [("processor", Some(out)), ("card", on_card)] {
+                let Some(out) = out else { continue };
+                let (person, room) = moved(&out, &frame, &mask);
+                assert!(person < 1.0 && room > 3.0, "{way} quarter turns, {what}: the person moved {person:.2} levels, the room {room:.2}");
+            }
+        }
+    }
+}
+
 #[test]
 fn moving_the_sliders_never_flashes() {
     let card = card_finds_people();
@@ -191,12 +246,12 @@ fn cpu_seconds() -> f64 {
 }
 
 #[test]
-#[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of 1920 x 1080 I420 frames, TELESCOPE_PERSON_OUT takes what comes out"]
+#[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of I420 frames, 1920x1080 or what TELESCOPE_PERSON_SIZE says, TELESCOPE_PERSON_OUT takes what comes out"]
 fn a_clip_through_the_blur() {
     let clip = std::fs::read(std::env::var("TELESCOPE_PERSON_CLIP").unwrap()).unwrap();
     let config = std::env::var("TELESCOPE_PERSON_CONFIG").map_or(json!({"mode": "blur"}), |c| serde_json::from_str(&c).unwrap());
     let place = if card_finds_people() { Place::Card } else { Place::Cpu };
-    let (w, h) = (1920, 1080);
+    let (w, h) = std::env::var("TELESCOPE_PERSON_SIZE").map_or((1920, 1080), |s| s.split_once('x').map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap())).unwrap());
     let frames: Vec<Frame> = clip.chunks_exact(PixelFormat::I420.size(w, h)).map(|data| Frame::new(w, h, PixelFormat::I420, data.to_vec())).collect();
     for (what, config) in [("nothing", json!({"mode": "off"})), ("the blur", config)] {
         let mut pipeline = pipeline_on(place, config);

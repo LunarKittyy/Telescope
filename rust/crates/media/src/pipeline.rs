@@ -490,7 +490,8 @@ impl Pipeline {
                 self.drop_card_work(&mut chain);
                 break;
             }
-            if self.steps[i].idle || self.steps[i].idle_on(Some(ctx.source_id()), frame.alpha().is_some()) {
+            // One that hides may have woken up since this frame began, so only what it says now counts
+            if self.steps[i].idle && !self.steps[i].hides() || self.steps[i].idle_on(Some(ctx.source_id()), frame.alpha().is_some()) {
                 continue;
             }
             if self.steps[i].skipped() {
@@ -2798,6 +2799,44 @@ pub(crate) mod tests {
         awake.store(false, Ordering::SeqCst);
         assert_eq!(p.process(picture(), &NoContext).data[0], 7);
         assert!(p.no_steps_run());
+    }
+
+    /// Asleep, but there to hide something.
+    struct AsleepGuard(Asleep);
+
+    impl CpuStep for AsleepGuard {
+        fn hides(&self) -> bool {
+            true
+        }
+        fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+            self.0.idle(source_id, cut_out)
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut().fill(9);
+        }
+    }
+
+    /// Wakes another step while a frame is on its way to it.
+    struct Wakes(Arc<AtomicBool>);
+
+    impl CpuStep for Wakes {
+        fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn an_idle_step_that_hides_and_wakes_halfway_through_a_frame_hides_that_frame() {
+        let awake = Arc::new(AtomicBool::new(false));
+        let guard = || step("blur", FrameStage::Privacy, AsleepGuard(Asleep(awake.clone())));
+        let picture = || Frame::new(2, 2, PixelFormat::I420, vec![7; 6]);
+        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        p.set_steps(vec![guard()]);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        assert!(p.no_steps_run() && p.hiding(&NoContext).is_empty(), "a decoder's picture can stay on the card");
+        p.set_steps(vec![step("reader", FrameStage::Reading, Wakes(awake.clone())), guard()]);
+        assert!(p.process(picture(), &NoContext).data.iter().all(|v| *v == 9));
+        assert!(!p.hiding(&NoContext).is_empty());
     }
 
     /// The CPU half of an Either that only works on the streams in its list, and not on a frame that has a cut-out.
