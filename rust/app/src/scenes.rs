@@ -1405,7 +1405,7 @@ pub fn all() -> Vec<Scene> {
         }),
         // The phone sends less than was picked, said once in a banner and kept in the Adjusting list
         Scene::new("lighter-stream", || Setup {
-            then: Some(Box::new(|w| lighter_stream(w))),
+            then: Some(Box::new(lighter_stream)),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
         Scene::new("lighter-stream-list", || Setup {
