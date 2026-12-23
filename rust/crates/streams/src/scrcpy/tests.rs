@@ -318,6 +318,13 @@ fn forwarded(folder: &std::path::Path) -> u16 {
     port
 }
 
+/// What listens on that port.
+#[cfg(unix)]
+fn listening(folder: &std::path::Path) -> TcpListener {
+    let port = forwarded(folder);
+    adb::KEPT.lock().unwrap().remove(&port).expect("the port the app picked")
+}
+
 /// The whole open against the script.
 #[cfg(unix)]
 #[test]
@@ -336,7 +343,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
     plugin.set_config(&json!({"device": "10.0.0.2:5555", "phones": {"10.0.0.2:5555": {"camera": "front"}}})).unwrap();
     let asked = folder.clone();
-    let server = std::thread::spawn(move || phone(&TcpListener::bind(("127.0.0.1", forwarded(&asked))).unwrap()));
+    let server = std::thread::spawn(move || phone(&listening(&asked)));
     let source = ScrcpySource(plugin.shared.clone());
     let (codec, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{e}"));
     let socket = server.join().unwrap();
@@ -361,7 +368,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
         std::fs::remove_file(folder.join("forwarded")).unwrap();
         std::fs::remove_file(folder.join("calls")).unwrap();
         let asked = folder.clone();
-        let server = std::thread::spawn(move || phone_with_control(&TcpListener::bind(("127.0.0.1", forwarded(&asked))).unwrap()));
+        let server = std::thread::spawn(move || phone_with_control(&listening(&asked)));
         let feed = source.open_feed().unwrap_or_else(|e| panic!("{e}")).1;
         let sockets = server.join().unwrap();
         drop(feed);
@@ -522,7 +529,7 @@ fn the_phones_stereo_sound_comes_out_mono() {
 fn mic_phone(folder: &std::path::Path, codec: &'static [u8; 4]) -> std::thread::JoinHandle<TcpStream> {
     let folder = folder.to_path_buf();
     std::thread::spawn(move || {
-        let listener = TcpListener::bind(("127.0.0.1", forwarded(&folder))).unwrap();
+        let listener = listening(&folder);
         let (mut socket, _) = listener.accept().unwrap();
         let frames: &[(i16, i16)] = if codec == b"\0raw" { &[(1000, 2000)] } else { &[] };
         socket.write_all(&[[0].as_slice(), &sound(codec, frames)].concat()).unwrap();

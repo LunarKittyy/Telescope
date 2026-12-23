@@ -651,6 +651,10 @@ fn cpu_seconds(file: &std::fs::File) -> f64 {
 #[cfg(target_os = "linux")]
 #[test]
 fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
+    // The limit is the whole process's, and so is the processor time
+    if telescope_core::testing::on_its_own(module_path!(), "running_out_of_file_handles_doesnt_spin_the_accept_loop") {
+        return;
+    }
     let run = start(0);
     let port = run.server.port();
     let stat = std::fs::File::open("/proc/self/stat").unwrap(); // opened now: none will be left to open it with
@@ -668,7 +672,7 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
     assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut was) }, 0);
     let was = Limit(was);
     let limit = libc::rlimit { rlim_cur: open + 8, rlim_max: was.0.rlim_max };
-    // SAFETY: a plain call with a valid struct; nextest runs each test in a process of its own
+    // SAFETY: a plain call with a valid struct; this test has a process of its own
     assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
     let mut held = Vec::new();
     for _ in 0..40 {

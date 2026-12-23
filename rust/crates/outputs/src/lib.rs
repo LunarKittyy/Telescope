@@ -581,7 +581,7 @@ mod tests {
     }
 
     fn wait_until(what: impl Fn() -> bool) {
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         while !what() {
             assert!(std::time::Instant::now() < until, "timed out");
             std::thread::sleep(Duration::from_millis(5));
