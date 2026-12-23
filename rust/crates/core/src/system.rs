@@ -27,6 +27,10 @@ pub trait Tray: Send {
     fn set_wake(&mut self, _wake: std::sync::Arc<dyn Fn() + Send + Sync>) -> bool {
         false
     }
+    /// Whether the desktop shows the icon right now. A Linux panel can come after Telescope and restart under it.
+    fn shown(&self) -> bool {
+        true
+    }
 }
 
 pub trait Notifier: Send + Sync {

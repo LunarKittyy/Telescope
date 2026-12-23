@@ -205,9 +205,17 @@ pub fn run_line(command: &[String]) -> String {
 /// Windows doesn't start a Run key command past this many characters (260 with its end mark).
 const RUN_LINE_MAX: usize = 259;
 
+/// Whether the desktop's own startup settings switched this entry off: they keep the file and say so in it.
+fn switched_off(entry: &str) -> bool {
+    entry.lines().filter_map(|line| line.split_once('=')).any(|(key, value)| {
+        let (key, value) = (key.trim(), value.trim());
+        (key == "Hidden" && value.eq_ignore_ascii_case("true")) || (key.starts_with("X-") && key.ends_with("-Autostart-enabled") && value.eq_ignore_ascii_case("false"))
+    })
+}
+
 pub fn is_enabled(place: &Place) -> bool {
     match place {
-        Place::Xdg(home) => desktop_file(home).exists(),
+        Place::Xdg(home) => std::fs::read_to_string(desktop_file(home)).is_ok_and(|entry| !switched_off(&entry)),
         Place::Registry(key) => matches!(key.get(), Ok(Some(_))),
     }
 }
@@ -231,11 +239,11 @@ pub fn enable(command: &[String], place: &Place) -> Result<(), String> {
     done.map_err(|e| tr("Couldn't set Telescope to open at sign-in: {error}").field("error", &e))
 }
 
-/// If opening at sign-in is on but points at another copy (the folder moved), points it at this one.
+/// If opening at sign-in is on but points at another copy (the folder moved), points it at this one. One the desktop's settings switched off stays off.
 pub fn refresh(command: &[String], place: &Place) -> bool {
     let current = match place {
         Place::Xdg(home) => match std::fs::read_to_string(desktop_file(home)) {
-            Ok(text) => text == desktop_entry(command, false),
+            Ok(text) => switched_off(&text) || text == desktop_entry(command, false),
             Err(_) => return false,
         },
         Place::Registry(key) => match key.get() {
@@ -348,6 +356,23 @@ mod tests {
         assert!(refresh(&argv(&["/new/start.sh", "--minimized"]), &place));
         assert!(std::fs::read_to_string(dir.join("autostart/telescope.desktop")).unwrap().contains("Exec=/new/start.sh --minimized\n"));
         assert!(!refresh(&argv(&["/new/start.sh", "--minimized"]), &place));
+    }
+
+    #[test]
+    fn an_entry_the_desktop_switched_off_counts_as_off_and_stays_so_until_the_switch_is_used() {
+        let command = argv(&["/new/start.sh", "--minimized"]);
+        for off in ["X-GNOME-Autostart-enabled=false", "X-MATE-Autostart-enabled = False", "Hidden=true"] {
+            let dir = tmp("switched-off");
+            let place = Place::Xdg(dir.clone());
+            enable(&argv(&["/old/start.sh", "--minimized"]), &place).unwrap();
+            let written = std::fs::read_to_string(desktop_file(&dir)).unwrap().replace("X-GNOME-Autostart-enabled=true", off);
+            std::fs::write(desktop_file(&dir), &written).unwrap();
+            assert!(!is_enabled(&place), "{off}");
+            assert!(!refresh(&command, &place), "{off}");
+            assert_eq!(std::fs::read_to_string(desktop_file(&dir)).unwrap(), written, "{off}");
+            enable(&command, &place).unwrap();
+            assert!(is_enabled(&place), "{off}");
+        }
     }
 
     #[test]

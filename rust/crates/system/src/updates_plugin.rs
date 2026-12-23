@@ -161,7 +161,7 @@ impl RealBackend {
     /// Downloads into a folder of its own and hands the file and the build it turned out to be to put_in.
     fn download_and(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool,
                     put_in: impl FnOnce(&Path, i64) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
-        let folder = download_folder().map_err(|_| tr("The update failed."))?;
+        let folder = download_folder().map_err(|e| updates::not_saved(&e).0)?;
         let done = self.with(|u| u.download_update(manifest, asset, &folder, &mut |d, t| progress(Some((d, t))), cancelled)).and_then(|(selected, file)| {
             progress(None);
             // A stream started meanwhile may run over USB; platform-tools can wait

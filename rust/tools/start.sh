@@ -69,7 +69,13 @@ if [ -n "$gone" ]; then
     exit 1
 fi
 
-if ! ours; then
+# Whether these words ask for a command (--action, mcp) and not the window: how one of those ends says nothing about the version
+only_a_command() {
+    case " $* " in *" --action "* | *" --list-actions "*) return 0 ;; esac
+    case ${1:--} in -*) return 1 ;; esac
+}
+
+if ! ours || only_a_command "$@"; then
     exec ./telescope-rs "$@"
 fi
 

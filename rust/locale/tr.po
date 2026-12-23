@@ -869,6 +869,10 @@ msgstr "{phone} cihazına USB üzerinden ulaşılamıyor"
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "{phone} cihazına Wi-Fi üzerinden ulaşılamıyor"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "İptal"
 
