@@ -16,12 +16,18 @@ case "$1" in
     if [ -f "$note" ]; then kept=$(cat "$note"); else kept=$(tree); fi
     # Everything is made new first: a file that differs must never look older than the build
     tree | cut -f2 | tr '\n' '\0' | xargs -0 touch
-    tree | LC_ALL=C comm -12 - <(echo "$kept") | cut -f2 | tr '\n' '\0' | xargs -0 touch -d 2020-01-01
     differs=rust/
     [ ! -f "$note" ] || differs=$(tree | LC_ALL=C comm -3 - <(echo "$kept") | sed 's/^\t//' | cut -f2 | sort -u)
+    # Other features or dependencies build next to the kept build, which then holds outputs older than its note. Going back to them
+    # would run old code, so with such a change nothing counts as unchanged
+    if [ -f "$note" ] && grep -qE '(^|/)Cargo\.(toml|lock)$|/\.cargo/|^\.github/workflows/rust\.yml$' <<< "$differs"; then
+      echo "Cargo's settings changed, so all of Telescope's crates are built again"
+    else
+      tree | LC_ALL=C comm -12 - <(echo "$kept") | cut -f2 | tr '\n' '\0' | xargs -0 touch -d 2020-01-01
+    fi
     echo "Different from the kept build:"
     echo "$differs"
     # Whether this build is worth keeping in its place
-    if grep -q '^rust/' <<< "$differs"; then echo "stale=true" >> "${GITHUB_OUTPUT:-/dev/null}"; fi
+    if grep -qE '^(rust/|\.github/workflows/rust\.yml$)' <<< "$differs"; then echo "stale=true" >> "${GITHUB_OUTPUT:-/dev/null}"; fi
     ;;
 esac
