@@ -1,4 +1,4 @@
-// The setup checklist on the video stage: virtual camera, phone app, connect the phone, its picture, pick Telescope in an app.
+// The setup checklist on the video stage: virtual camera, phone app, connect the phone, start streaming, pick Telescope in an app.
 
 import { Theme, Icons, Card, Button, LinkText, Tip, TipBody, CommandWell, QrCode } from "@ui-kit/ui-kit.slint";
 
@@ -168,6 +168,8 @@ export component OnboardingCard inherits Card {
     // The code the phone app scans, 0 for none
     in property <[int]> connect-cells;
     in property <int> connect-size;
+    // Start streaming is the next thing to press: the window's button glows (doc.rs)
+    in property <bool> start-next;
     callback step-clicked(int);
     callback close;
     callback copy(string);

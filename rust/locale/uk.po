@@ -1086,6 +1086,9 @@ msgstr "Очистити зони"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Натисніть «Скопіювати» на картці «QR-коди», щоб скопіювати код."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Натисніть «Почати трансляцію» у правому верхньому куті цього вікна."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Клацніть колір на попередньому перегляді. Esc скасовує."
 
@@ -1173,9 +1176,6 @@ msgstr "Кольоровий"
 
 msgid "Combine the running streams into one picture."
 msgstr "Об'єднати активні потоки в одну картинку."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Просторний"
@@ -5401,9 +5401,6 @@ msgstr "Переглядайте показники трансляції під 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Дивіться живе зображення посередині вікна та вмикайте й вимикайте камеру кнопкою під ним."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Вибрати APK"
 
@@ -7156,9 +7153,6 @@ msgstr "Камера надіслала лише частину фото. Час
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Камера занадто довго робила фото. Фото збережеться, і ви отримаєте сповіщення, якщо воно все ж надійде."
 
@@ -8083,6 +8077,9 @@ msgstr "Згори ліворуч"
 
 msgid "Top right"
 msgstr "Згори праворуч"
+
+msgid "Top right of this window"
+msgstr "Згори праворуч у цьому вікні"
 
 msgid "Torch"
 msgstr "Ліхтарик"
@@ -10529,9 +10526,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Натисніть «Копіювати» на картці «QR-коди», щоб помістити його в буфер обміну."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Натисніть «Почати трансляцію» у правому верхньому куті цього вікна."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Клацніть на відтінок, щоб додати точку, і потягніть її. Двічі клацніть точку, щоб видалити її, або криву, щоб скинути."
 
@@ -12408,9 +12402,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Щоб транслювати кілька камер одночасно, Telescope додає додаткові віртуальні камери ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Згори праворуч у цьому вікні"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Увімкнути всі знову"

@@ -17,7 +17,7 @@ use telescope_core::{BusSender, Host};
 const NAME: &str = "onboarding";
 const PICK_ISSUE: &str = telescope_core::ui::PICTURE_BANNERS[0];
 const CONNECT_TITLE: &str = n_("Connect your phone");
-const PICTURE_TITLE: &str = n_("See your picture");
+const START_TITLE: &str = n_("Start streaming");
 const PICK_TITLE: &str = n_("Pick Telescope in your app");
 const LINUX_INSTALL_HINT: &str = n_("Install the v4l2loopback package. Fedora and Nobara: v4l2loopback (from RPM Fusion). Debian, Ubuntu and Arch: v4l2loopback-dkms.");
 
@@ -96,8 +96,8 @@ pub struct Onboarding {
     vcam_failed: String,
     /// What Connection last said about connecting a phone: the code, a phone found nearby and what's in the way (its tell_guide).
     pairing: Value,
-    /// The first phone has just connected: the stream starts as soon as the virtual camera is ready.
-    starting: bool,
+    /// The first phone has just connected: Windows' driver installs once it's known to be missing.
+    camera_wanted: bool,
     /// The phone app is installing over USB, and what the last try came to: (text, kind), until something else changes.
     app_busy: bool,
     app_note: Option<(String, &'static str)>,
@@ -109,7 +109,7 @@ impl Onboarding {
             phones: 0, vcam_ready: false, vcam_checked: false, vcam: VcamState::default(), streaming: false, streamed: false, picked: false,
             source: String::new(),
             asked: false, check, bus, linux: cfg!(target_os = "linux"), no_vcam: false, installers: None, vcam_busy: false, vcam_progress: String::new(), vcam_failed: String::new(),
-            app_busy: false, app_note: None, pairing: Value::Null, starting: false,
+            app_busy: false, app_note: None, pairing: Value::Null, camera_wanted: false,
         }
     }
 
@@ -150,15 +150,17 @@ impl Onboarding {
         });
     }
 
-    /// The first phone connected: its picture shows without another click, after the driver install where that's missing.
-    fn start(&mut self, host: &mut dyn Host) {
-        self.starting = true;
-        if self.vcam_ready || self.no_vcam {
-            self.starting = false;
-            host.start_stream(true);
-        } else if !self.linux && !self.vcam_busy {
-            self.install_camera(host);
+    /// The first phone connected: a missing driver installs now, so Start streaming is all that's left. Linux sets its camera up with that click.
+    fn want_camera(&mut self, host: &mut dyn Host) {
+        if !std::mem::take(&mut self.camera_wanted) || self.vcam_ready || self.no_vcam || self.linux || self.vcam_busy {
+            return;
         }
+        self.install_camera(host);
+    }
+
+    /// Whether the Start streaming button glows: it's the next thing to press and no stream has ever come up.
+    fn start_next(&self) -> bool {
+        !self.streamed && !self.streaming && !self.vcam_busy && (self.phones > 0 || !self.source.is_empty())
     }
 
     /// Asks Connection for what one of the checklist's buttons does.
@@ -262,13 +264,11 @@ impl Onboarding {
         } else {
             self.connect_step(&step)
         };
+        // Points at the real button rather than duplicating it, so people learn where it lives
         let start = if self.streamed {
-            step(PICTURE_TITLE, tr("Done."), "status_dim", true, String::new(), false)
-        } else if paired {
-            step(PICTURE_TITLE, tr("Ready"), "status_dim", false, tr("Start streaming"), true)
+            step(START_TITLE, tr("Done."), "status_dim", true, String::new(), false)
         } else {
-            tipped(step(PICTURE_TITLE, tr("Comes up once your phone connects"), "status_dim", false, String::new(), false),
-                   tr("The camera starts as soon as the phone connects, with nothing to click here."))
+            tipped(step(START_TITLE, tr("Top right of this window"), "status_dim", false, String::new(), false), tr("Click Start streaming in the top right corner of this window."))
         };
         let pick = if self.no_vcam {
             tipped(step(PICK_TITLE, tr("Not on macOS yet"), "status_dim", true, String::new(), false),
@@ -342,7 +342,7 @@ impl Onboarding {
         let paired = self.phones > 0 || (!self.source.is_empty() && !self.asked);
         let (cells, size) = self.connect_code(paired);
         host.set_ui_props("card", &json!({"connect-cells": cells, "connect-size": size, "steps": self.steps(), "asked": self.asked, "closable": self.asked || self.only_picking_left(),
-                                          "qr-shown": !paired, "visible": self.needed()}));
+                                          "qr-shown": !paired, "visible": self.needed(), "start-next": self.start_next()}));
         host.emit(Event::SetupNeeded { showing: self.needed() });
     }
 }
@@ -383,7 +383,7 @@ impl Plugin for Onboarding {
                 source: SlintSource::Text(include_str!("../../ui/cards/onboarding.slint").into()),
                 component: "OnboardingCard".into(),
                 props: json!({"steps": self.steps(), "qr-cells": cells, "qr-size": size, "qr-shown": !paired, "closable": self.asked || self.only_picking_left(),
-                              "visible": self.needed()}),
+                              "visible": self.needed(), "start-next": self.start_next()}),
             },
             region: "center".into(),
         })
@@ -410,9 +410,7 @@ impl Plugin for Onboarding {
             }
             Event::Posted { owner, token, data } if owner == NAME && token == "pairing" => self.pairing = data.clone(),
             Event::Posted { owner, token, .. } if owner == NAME && token == "first_phone" => {
-                if !self.streamed && !host.is_streaming() {
-                    self.start(host);
-                }
+                self.camera_wanted = !self.streamed && !host.is_streaming();
             }
             Event::RequestDone { request, ok, message, .. } if *request == APP_INSTALLED => {
                 self.app_busy = false;
@@ -448,8 +446,8 @@ impl Plugin for Onboarding {
                 return;
             }
         }
-        if self.starting && self.vcam_ready && !self.streaming {
-            self.start(host);
+        if self.vcam_checked {
+            self.want_camera(host);
         }
         self.render(host);
     }
@@ -494,7 +492,6 @@ impl Plugin for Onboarding {
             ("step-clicked", Some(0)) => self.install_camera(host),
             ("step-clicked", Some(1)) => self.install_app(host),
             ("step-clicked", Some(2)) => self.connect(host),
-            ("step-clicked", Some(3)) => host.start_stream(true),
             _ => {}
         }
     }
@@ -644,28 +641,40 @@ mod tests {
     }
 
     #[test]
-    fn the_first_phone_starts_the_stream_and_a_saved_one_never_does() {
+    fn the_first_phone_leaves_the_start_to_the_person_and_the_button_glows_until_a_stream_came_up() {
         let mut env = Env::new();
         env.vcam(true, "");
-        env.event(Event::PhonesChanged { count: 1 });
-        assert_eq!(starts(&env), 0, "saved from before");
+        assert_eq!(env.card()["start-next"], false, "nothing to start yet");
         env.event(posted("first_phone", Value::Null));
-        assert_eq!(starts(&env), 1);
         env.event(Event::PhonesChanged { count: 1 });
-        assert_eq!(starts(&env), 1);
+        assert_eq!(starts(&env), 0);
+        assert_eq!((env.step(3)["title"].as_str(), env.step(3)["button"].as_str()), (Some("Start streaming"), Some("")), "the step points at the real button");
+        assert_eq!(env.card()["start-next"], true);
+        env.event(Event::StreamStarted { url: "url".into() });
+        assert_eq!(env.card()["start-next"], false);
+        env.event(Event::StreamStopped);
+        assert_eq!(env.card()["start-next"], true, "a start that came to nothing, as with the camera refused on the phone");
+        env.event(Event::StreamStarted { url: "url".into() });
+        env.event(Event::StreamConnected { source_id: String::new() });
+        env.event(Event::StreamStopped);
+        assert_eq!(env.card()["start-next"], false);
+        let mut later = Onboarding::new(None, None);
+        later.set_config(&env.o.get_config()).unwrap();
+        later.phones = 1;
+        assert!(!later.start_next(), "nor after a restart");
     }
 
     #[test]
-    fn on_windows_the_first_phone_brings_the_driver_and_the_stream_waits_for_it() {
+    fn on_windows_the_first_phone_brings_the_driver_once_and_starts_nothing() {
         let mut env = Env::windows();
-        env.vcam(false, "");
         env.event(posted("first_phone", Value::Null));
-        assert_eq!(starts(&env), 0);
+        assert!(env.o.camera_wanted, "not before it's known to be missing");
+        env.vcam(false, "");
+        assert!(!env.o.camera_wanted);
         env.vcam(false, "access denied");
-        assert_eq!(starts(&env), 0);
         assert_eq!(env.step(0)["button"], "Try again");
         env.vcam(true, "ok");
-        assert_eq!(starts(&env), 1);
+        assert_eq!(starts(&env), 0);
     }
 
     #[test]
@@ -703,7 +712,7 @@ mod tests {
         env.event(Event::PhonesChanged { count: 1 });
         assert!(env.shown(), "paired and ready, but nothing has streamed yet");
         assert_eq!(env.step(2)["done"], true);
-        assert_eq!(env.step(3)["button"], "Start streaming");
+        assert!(env.step(3)["tip"].as_str().unwrap().contains("top right"));
         env.event(Event::StreamStarted { url: "url".into() });
         env.event(Event::StreamConnected { source_id: String::new() });
         env.event(Event::CameraWatched { watched: true });

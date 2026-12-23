@@ -140,7 +140,8 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             .map(|h| format!("                {} := {}C {{ y: (parent.height - self.height) / 2; }}\n", h.piece.id, h.piece.id))
             .collect()
     };
-    out.push_str(&HEADER.field("margin_left", MARGIN).field("left", header(false)).field("right", header(true)));
+    let glow = cards.iter().find(|c| c.fold_key.starts_with("onboarding/")).map_or("false".into(), |c| format!("root.{}-start-next", c.piece.id));
+    out.push_str(&HEADER.field("margin_left", MARGIN).field("glow", glow).field("left", header(false)).field("right", header(true)));
 
     // The body: cards placed by their column in the current mode
     out.push_str(&BODY_TOP.field("margin_left", MARGIN).field("margin_right", MARGIN_RIGHT));
@@ -547,6 +548,7 @@ const HEADER: &str = r#"
                     streaming: root.streaming;
                     shortcut: "streaming.start_stop";
                     enabled: start-enabled;
+                    glow: {glow};
                     clicked => { root.start-clicked(); }
                 }
             }

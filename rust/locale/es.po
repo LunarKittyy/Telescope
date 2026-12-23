@@ -1085,6 +1085,9 @@ msgstr "Borrar zonas"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Haz clic en Copiar en la tarjeta Códigos QR para copiar el código."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Haz clic en Iniciar transmisión en la esquina superior derecha de esta ventana."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Haz clic en un color de la vista previa. Esc cancela."
 
@@ -1172,9 +1175,6 @@ msgstr "Colorido"
 
 msgid "Combine the running streams into one picture."
 msgstr "Combina las transmisiones activas en una sola imagen."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Cómodo"
@@ -5389,9 +5389,6 @@ msgstr "Consulta datos de la transmisión en tiempo real: fotogramas entrantes y
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Mira la imagen en vivo en el centro de la ventana y activa o desactiva la cámara con el botón debajo de ella."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Seleccionar APK"
 
@@ -7139,9 +7136,6 @@ msgstr "La cámara solo envió parte de la foto. La parte que llegó se guarda."
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La cámara tardó demasiado en tomar la foto. La foto se guarda y recibirás una notificación si aún llega."
 
@@ -8065,6 +8059,9 @@ msgstr "Arriba a la izquierda"
 
 msgid "Top right"
 msgstr "Arriba a la derecha"
+
+msgid "Top right of this window"
+msgstr "Arriba a la derecha de esta ventana"
 
 msgid "Torch"
 msgstr "Linterna"
@@ -10502,9 +10499,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Haz clic en Copiar en la tarjeta Códigos QR para ponerlo en el portapapeles."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Haz clic en Iniciar transmisión en la esquina superior derecha de esta ventana."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Haz clic en un tono para agregar un punto y arrástralo. Haz doble clic en un punto para quitarlo o en la curva para restablecer."
 
@@ -12380,9 +12374,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Para transmitir varias cámaras a la vez, Telescope agrega más cámaras virtuales ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Arriba a la derecha de esta ventana"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Volver a activar todos"

@@ -1084,6 +1084,9 @@ msgstr "Hapus zona"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Klik Salin pada kartu Kode QR untuk menyalin kode."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klik warna pada pratinjau. Esc untuk batal."
 
@@ -1171,9 +1174,6 @@ msgstr "Berwarna"
 
 msgid "Combine the running streams into one picture."
 msgstr "Gabungkan stream yang berjalan menjadi satu gambar."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Lega"
@@ -5377,9 +5377,6 @@ msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame y
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Lihat gambar langsung di tengah jendela dan aktifkan serta nonaktifkan kamera dengan tombol di bawahnya."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Pilih APK"
 
@@ -7122,9 +7119,6 @@ msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan.
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
 
@@ -8047,6 +8041,9 @@ msgstr "Kiri atas"
 
 msgid "Top right"
 msgstr "Kanan atas"
+
+msgid "Top right of this window"
+msgstr "Pojok kanan atas jendela ini"
 
 msgid "Torch"
 msgstr "Lampu senter"
@@ -10475,9 +10472,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Klik Salin di kartu Kode QR untuk menyalinnya ke papan klip."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klik rona untuk menambahkan titik dan seret. Klik dua kali titik untuk menghapusnya, atau klik kurva untuk mereset."
 
@@ -12352,9 +12346,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Untuk streaming beberapa kamera sekaligus, Telescope menambahkan kamera virtual tambahan ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Pojok kanan atas jendela ini"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Aktifkan kembali semua"

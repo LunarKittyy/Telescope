@@ -163,6 +163,8 @@
     <string name="stop_streaming">Stop streaming</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Not streaming</string>
+    <!-- Under Not streaming once a computer is paired. Start streaming is the button in the computer's app -->
+    <string name="status_start_on_computer">Press Start streaming on the computer</string>
     <string name="status_starting">Starting…</string>
     <string name="status_streaming">Streaming</string>
     <!-- Under Streaming: the picture's short side and the frame rate, like "At 1080p 30 fps" -->

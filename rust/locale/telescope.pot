@@ -1076,6 +1076,9 @@ msgstr ""
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr ""
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr ""
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr ""
 
@@ -1162,9 +1165,6 @@ msgid "Colourful"
 msgstr ""
 
 msgid "Combine the running streams into one picture."
-msgstr ""
-
-msgid "Comes up once your phone connects"
 msgstr ""
 
 msgid "Comfortable"
@@ -5380,9 +5380,6 @@ msgstr ""
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr ""
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr ""
 
@@ -7117,9 +7114,6 @@ msgstr ""
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr ""
 
@@ -8023,6 +8017,9 @@ msgid "Top left"
 msgstr ""
 
 msgid "Top right"
+msgstr ""
+
+msgid "Top right of this window"
 msgstr ""
 
 msgid "Torch"

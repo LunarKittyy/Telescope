@@ -545,7 +545,7 @@ class MainActivity : LookActivity() {
         dialog.showLook()
     }
 
-    // The computer starts the camera right after the first pairing, and a phone that paired without scanning hasn't allowed it yet
+    // Start streaming comes next, and a phone that paired without scanning hasn't allowed the camera yet
     private fun askForCamera() {
         if (!cameraGranted() && !isFinishing && !isDestroyed) ask(listOf(Manifest.permission.CAMERA), RC_PERMS)
     }
@@ -562,7 +562,7 @@ class MainActivity : LookActivity() {
         }
     } catch (_: Exception) { null }
 
-    private val pairingListener: () -> Unit = { runOnUiThread { renderPairing(); checkPermissions(); renderComputerVersion() } }
+    private val pairingListener: () -> Unit = { runOnUiThread { renderPairing(); checkPermissions(); renderComputerVersion(); updateStatusText() } }
 
     private fun renderComputerVersion() {
         val lines = PairedComputers.list(this).computers.mapNotNull { computer ->
@@ -873,7 +873,8 @@ class MainActivity : LookActivity() {
         } else {
             tvStatus.show(getString(if (busy) R.string.status_starting else R.string.status_not_streaming))
             tvStatus.setTextColor(attrColor(R.attr.tsInk2))
-            showStatusDetail(emptyList(), R.attr.tsInk2)
+            val next = if (!busy && PairedComputers.list(this).computers.isNotEmpty()) listOf(getString(R.string.status_start_on_computer)) else emptyList()
+            showStatusDetail(next, R.attr.tsInk2)
         }
         if (::cardUpdate.isInitialized && cardUpdate.visibility == View.VISIBLE) renderUpdate()
     }

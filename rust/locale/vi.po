@@ -1084,6 +1084,9 @@ msgstr "Xóa vùng"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Nhấp vào Sao chép trên thẻ Mã QR để sao chép mã."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Nhấn Bắt đầu truyền phát ở góc trên bên phải cửa sổ này."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Nhấp vào một màu trên khung xem trước. Nhấn Esc để hủy."
 
@@ -1171,9 +1174,6 @@ msgstr "Đa sắc"
 
 msgid "Combine the running streams into one picture."
 msgstr "Ghép các luồng phát đang chạy thành một ảnh."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Rộng rãi"
@@ -5377,9 +5377,6 @@ msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình v�
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Xem hình ảnh trực tiếp ở giữa cửa sổ và bật hoặc tắt camera bằng nút bên dưới."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Chọn APK"
 
@@ -7122,9 +7119,6 @@ msgstr "Camera chỉ gửi được một phần bức ảnh. Phần ảnh nhậ
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Camera mất quá nhiều thời gian để chụp ảnh. Ảnh sẽ được lưu và bạn sẽ nhận được thông báo nếu ảnh vẫn được gửi đến."
 
@@ -8047,6 +8041,9 @@ msgstr "Góc trên bên trái"
 
 msgid "Top right"
 msgstr "Góc trên bên phải"
+
+msgid "Top right of this window"
+msgstr "Góc trên bên phải cửa sổ này"
 
 msgid "Torch"
 msgstr "Đèn pin"
@@ -10475,9 +10472,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Nhấn Sao chép trên thẻ Mã QR để lưu vào khay nhớ tạm."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Nhấn Bắt đầu truyền phát ở góc trên bên phải cửa sổ này."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Bấm vào một sắc độ để thêm điểm và kéo để điều chỉnh. Nhấp đúp vào một điểm để xóa, hoặc nhấp đúp vào đường cong để đặt lại."
 
@@ -12352,9 +12346,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Để truyền phát đồng thời nhiều camera, Telescope sẽ thêm các camera ảo ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Góc trên bên phải cửa sổ này"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Bật lại tất cả"

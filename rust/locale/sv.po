@@ -1084,6 +1084,9 @@ msgstr "Rensa zoner"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Klicka på Kopiera på kortet QR-koder för att kopiera koden."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Klicka på Starta strömning uppe till höger i det här fönstret."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klicka på en färg i förhandsvisningen. Esc avbryter."
 
@@ -1171,9 +1174,6 @@ msgstr "Färgglatt"
 
 msgid "Combine the running streams into one picture."
 msgstr "Kombinera de aktiva strömmarna till en bild."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Luftig"
@@ -5388,9 +5388,6 @@ msgstr "Se siffror om strömmen medan den körs: bildrutor in och ut, tappade bi
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Se livebilden i mitten av fönstret och slå på och stäng av kameran med knappen under den."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Välj APK"
 
@@ -7138,9 +7135,6 @@ msgstr "Kameran skickade bara en del av fotot. Den del som kom fram sparas."
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Det tog för lång tid för kameran att ta fotot. Fotot sparas och du får en avisering om det ändå kommer fram."
 
@@ -8064,6 +8058,9 @@ msgstr "Uppe till vänster"
 
 msgid "Top right"
 msgstr "Uppe till höger"
+
+msgid "Top right of this window"
+msgstr "Uppe till höger i det här fönstret"
 
 msgid "Torch"
 msgstr "Ficklampa"
@@ -10501,9 +10498,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Klicka på Kopiera på kortet QR-koder för att lägga den i urklipp."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Klicka på Starta strömning uppe till höger i det här fönstret."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klicka på en nyans för att lägga till en punkt och dra den. Dubbelklicka på en punkt för att ta bort den, eller på kurvan för att återställa."
 
@@ -12372,9 +12366,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "För att strömma flera kameror samtidigt lägger Telescope till fler virtuella kameror ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Uppe till höger i det här fönstret"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Slå på alla igen"

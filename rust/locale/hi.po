@@ -1085,6 +1085,9 @@ msgstr "ज़ोन साफ़ करें"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "कोड कॉपी करने के लिए QR कोड कार्ड पर 'कॉपी करें' पर क्लिक करें."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "इस विंडो के ऊपरी दाएं कोने में 'स्ट्रीमिंग शुरू करें' पर क्लिक करें."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "प्रीव्यू पर किसी रंग पर क्लिक करें. रद्द करने के लिए Esc दबाएं."
 
@@ -1172,9 +1175,6 @@ msgstr "रंग-बिरंगा"
 
 msgid "Combine the running streams into one picture."
 msgstr "चल रही स्ट्रीम को मिलाकर एक तस्वीर बनाएं."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "आरामदायक"
@@ -5389,9 +5389,6 @@ msgstr "चलते समय स्ट्रीम के आंकड़े �
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "विंडो के बीच में लाइव तस्वीर देखें और इसके नीचे दिए गए बटन से कैमरा चालू और बंद करें."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "APK चुनें"
 
@@ -7139,9 +7136,6 @@ msgstr "कैमरे ने फ़ोटो का केवल कुछ ह
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "कैमरे ने फ़ोटो लेने में बहुत ज़्यादा समय लिया. फ़ोटो सेव कर ली गई है और यदि यह आती है तो आपको सूचना मिलेगी."
 
@@ -8065,6 +8059,9 @@ msgstr "ऊपर बाएं"
 
 msgid "Top right"
 msgstr "ऊपर दाएं"
+
+msgid "Top right of this window"
+msgstr "इस विंडो के ऊपर दाएं"
 
 msgid "Torch"
 msgstr "टॉर्च"
@@ -10502,9 +10499,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "इसे क्लिपबोर्ड पर डालने के लिए QR कोड कार्ड में कॉपी पर क्लिक करें."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "इस विंडो के ऊपरी दाएं कोने में 'स्ट्रीमिंग शुरू करें' पर क्लिक करें."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "पॉइंट जोड़ने के लिए किसी ह्यू पर क्लिक करें और उसे ड्रैग करें. किसी पॉइंट को हटाने के लिए उस पर डबल-क्लिक करें, या कर्व को रीसेट करने के लिए उस पर डबल-क्लिक करें."
 
@@ -12380,9 +12374,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "एक साथ कई कैमरे स्ट्रीम करने के लिए, Telescope और वर्चुअल कैमरे जोड़ता है ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "इस विंडो के ऊपर दाएं"
 
 #~ msgid "Turn all back on"
 #~ msgstr "सभी को फिर से चालू करें"

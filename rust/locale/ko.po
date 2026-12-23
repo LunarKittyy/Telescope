@@ -1084,6 +1084,9 @@ msgstr "영역 지우기"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "코드를 복사하려면 QR 코드 카드의 복사를 클릭하세요."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "이 창 오른쪽 위에 있는 스트리밍 시작을 누르세요."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "미리보기에서 색상을 클릭하세요. 취소하려면 Esc를 누르세요."
 
@@ -1171,9 +1174,6 @@ msgstr "다채롭게"
 
 msgid "Combine the running streams into one picture."
 msgstr "실행 중인 스트림들을 하나의 화면으로 합쳐요."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "여유 있게"
@@ -5377,9 +5377,6 @@ msgstr "스트림 실행 중 수치 확인: 입출력 프레임, 드롭된 프�
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "창 중앙에서 실시간 화면을 확인하고 그 아래에 있는 버튼으로 카메라를 켜고 끌 수 있어요."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "APK 선택"
 
@@ -7122,9 +7119,6 @@ msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진이 나중에라도 전송되면 저장되고 알림을 받게 돼요."
 
@@ -8047,6 +8041,9 @@ msgstr "왼쪽 위"
 
 msgid "Top right"
 msgstr "오른쪽 위"
+
+msgid "Top right of this window"
+msgstr "이 창의 오른쪽 위"
 
 msgid "Torch"
 msgstr "손전등"
@@ -10475,9 +10472,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "QR 코드 카드에서 복사를 누르면 클립보드에 복사돼요."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "이 창 오른쪽 위에 있는 스트리밍 시작을 누르세요."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "점을 추가하려면 색조를 클릭하고 드래그하세요. 점을 제거하려면 더블 클릭하고, 곡선을 초기화하려면 곡선을 더블 클릭하세요."
 
@@ -12352,9 +12346,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "여러 카메라를 동시에 스트리밍하기 위해 Telescope에서 가상 카메라({names})를 추가해요."
-
-#~ msgid "Top right of this window"
-#~ msgstr "이 창의 오른쪽 위"
 
 #~ msgid "Turn all back on"
 #~ msgstr "모두 다시 켜기"

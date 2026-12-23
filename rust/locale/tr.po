@@ -1085,6 +1085,9 @@ msgstr "Bölgeleri temizle"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Kodu kopyalamak için QR kodlar kartındaki Kopyala seçeneğine tıkla."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Bu pencerenin sağ üst köşesindeki Yayını başlat düğmesine tıkla."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Önizlemede bir renge tıkla. Esc iptal eder."
 
@@ -1172,9 +1175,6 @@ msgstr "Renkli"
 
 msgid "Combine the running streams into one picture."
 msgstr "Çalışan yayınları tek bir görüntüde birleştir."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Rahat"
@@ -5389,9 +5389,6 @@ msgstr "Yayın çalışırken sayılara göz at: gelen ve giden kareler, atlanan
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Canlı görüntüyü pencerenin ortasında gör ve altındaki düğmeyle kamerayı açıp kapat."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "APK Seç"
 
@@ -7139,9 +7136,6 @@ msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kay
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kameranın fotoğrafı çekmesi çok uzun sürdü. Fotoğraf kaydedildi ve yine de ulaşırsa bildirim alırsın."
 
@@ -8065,6 +8059,9 @@ msgstr "Sol üst"
 
 msgid "Top right"
 msgstr "Sağ üst"
+
+msgid "Top right of this window"
+msgstr "Bu pencerenin sağ üstü"
 
 msgid "Torch"
 msgstr "El feneri"
@@ -10502,9 +10499,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Panoya kopyalamak için QR kodlar kartındaki Kopyala'ya tıkla."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Bu pencerenin sağ üst köşesindeki Yayını başlat düğmesine tıkla."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Nokta eklemek için bir renk tonuna tıkla ve sürükle. Bir noktayı kaldırmak için üzerine, sıfırlamak için eğriye çift tıkla."
 
@@ -12380,9 +12374,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Aynı anda birden fazla kameradan yayın yapmak için Telescope daha fazla sanal kamera ({names}) ekler."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Bu pencerenin sağ üstü"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Tümünü tekrar aç"

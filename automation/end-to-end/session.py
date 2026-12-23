@@ -86,9 +86,6 @@ class Session:
         self.desktop.fresh(cable)
         if not cable:
             self.pair_by_code()
-        # The first phone starts streaming right away
-        self.on_desktop("Streaming over")
-        self.stop()
         self.on_desktop("Ready")
         self.on_phone("1 computer paired")
 

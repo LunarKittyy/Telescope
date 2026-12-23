@@ -1328,6 +1328,15 @@ fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
     }
 }
 
+/// A phone connected and nothing streamed yet: the step points at Start streaming, which glows.
+fn first_start(width: f32) -> Setup {
+    let changes = Changes { vcam_ready: true, ..Changes::default() };
+    Setup {
+        then: Some(Box::new(|w| wait(w, 2600))),
+        ..Setup::window(Some(services_with(phone_link(false, true, false), changes)), main_window_config(true), width, 900.0)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1355,6 +1364,10 @@ pub fn all() -> Vec<Scene> {
         // A first start with the code to scan: alone, with the phone found nearby and with a firewall in the way
         Scene::new("checklist-connect", || connecting(None, SceneFirewall::Nothing)),
         Scene::new("checklist-connect-light", || with_look(connecting(None, SceneFirewall::Nothing), "light")),
+        Scene::new("checklist-start", || first_start(WIDTH_THREE_COL)),
+        Scene::new("checklist-start-light", || with_look(first_start(WIDTH_THREE_COL), "light")),
+        Scene::new("checklist-start-oled", || with_look(first_start(WIDTH_THREE_COL), "oled")),
+        Scene::new("checklist-start-narrow", || first_start(620.0)),
         Scene::new("checklist-connect-nearby", || connecting(Some("Pixel 8"), SceneFirewall::Nothing)),
         Scene::new("checklist-connect-firewall", || connecting(None, SceneFirewall::Firewalld)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {

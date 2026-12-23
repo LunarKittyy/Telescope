@@ -1086,6 +1086,9 @@ msgstr "Wyczyść strefy"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Kliknij Kopiuj na karcie Kody QR, aby skopiować kod."
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "Kliknij „Rozpocznij strumieniowanie” w prawym górnym rogu tego okna."
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Kliknij kolor na podglądzie. Esc anuluje."
 
@@ -1173,9 +1176,6 @@ msgstr "Kolorowy"
 
 msgid "Combine the running streams into one picture."
 msgstr "Połącz aktywne strumienie w jeden obraz."
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "Komfortowy"
@@ -5401,9 +5401,6 @@ msgstr "Sprawdzaj statystyki działającego strumienia: klatki odebrane i wysła
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Oglądaj obraz na żywo na środku okna i włączaj lub wyłączaj kamerę przyciskiem pod nim."
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "Wybierz plik APK"
 
@@ -7156,9 +7153,6 @@ msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nad
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Aparat zbyt długo robił zdjęcie. Zdjęcie zostanie zapisane i otrzymasz powiadomienie, jeśli mimo to nadejdzie."
 
@@ -8083,6 +8077,9 @@ msgstr "Lewy górny róg"
 
 msgid "Top right"
 msgstr "Prawy górny róg"
+
+msgid "Top right of this window"
+msgstr "Prawy górny róg tego okna"
 
 msgid "Torch"
 msgstr "Latarka"
@@ -10529,9 +10526,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Kliknij Kopiuj na karcie Kody QR, aby umieścić go w schowku."
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "Kliknij „Rozpocznij strumieniowanie” w prawym górnym rogu tego okna."
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Kliknij odcień, aby dodać punkt, i przeciągnij go. Kliknij dwukrotnie punkt, aby go usunąć, lub krzywą, aby zresetować."
 
@@ -12408,9 +12402,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Aby strumieniować z kilku kamer jednocześnie, Telescope dodaje więcej wirtualnych kamer ({names})."
-
-#~ msgid "Top right of this window"
-#~ msgstr "Prawy górny róg tego okna"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Włącz wszystkie ponownie"

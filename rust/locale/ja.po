@@ -1084,6 +1084,9 @@ msgstr "ゾーンを消去"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "コードをコピーするには、「QRコード」カードの「コピー」をクリックしてください。"
 
+msgid "Click Start streaming in the top right corner of this window."
+msgstr "このウィンドウの右上隅にある「ストリーミング開始」をクリックしてください。"
+
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "プレビュー上の色をクリックしてください。Escでキャンセルします。"
 
@@ -1171,9 +1174,6 @@ msgstr "カラフル"
 
 msgid "Combine the running streams into one picture."
 msgstr "実行中のストリームを1つの画像に合成します。"
-
-msgid "Comes up once your phone connects"
-msgstr ""
 
 msgid "Comfortable"
 msgstr "ゆったり"
@@ -5377,9 +5377,6 @@ msgstr "実行中のストリームに関する数値を表示します: 入出�
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "ウィンドウ中央にライブ画像を表示し、その下のボタンでカメラをオン/オフにします。"
 
-msgid "See your picture"
-msgstr ""
-
 msgid "Select APK"
 msgstr "APKを選択"
 
@@ -7122,9 +7119,6 @@ msgstr "カメラから写真の一部のみが送信されました。届いた
 msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
-msgid "The camera starts as soon as the phone connects, with nothing to click here."
-msgstr ""
-
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "写真の撮影に時間がかかりすぎました。写真は保存され、後から届いた場合は通知が表示されます。"
 
@@ -8047,6 +8041,9 @@ msgstr "左上"
 
 msgid "Top right"
 msgstr "右上"
+
+msgid "Top right of this window"
+msgstr "このウィンドウの右上"
 
 msgid "Torch"
 msgstr "ライト"
@@ -10475,9 +10472,6 @@ msgstr "∞"
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "クリップボードにコピーするには、「QRコード」カードの「コピー」をクリックしてください。"
 
-#~ msgid "Click Start streaming in the top right corner of this window."
-#~ msgstr "このウィンドウの右上隅にある「ストリーミング開始」をクリックしてください。"
-
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "色相をクリックして制御点を追加しドラッグします。ダブルクリックで制御点を削除、カーブをダブルクリックでリセットします。"
 
@@ -12352,9 +12346,6 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "複数のカメラを同時にストリーミングするため、Telescopeは仮想カメラを追加します（{names}）。"
-
-#~ msgid "Top right of this window"
-#~ msgstr "このウィンドウの右上"
 
 #~ msgid "Turn all back on"
 #~ msgstr "すべて元に戻す"
