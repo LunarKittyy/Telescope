@@ -1863,3 +1863,23 @@ fn stacks_saved_at_the_same_moment_never_replace_each_other() {
         assert_eq!(std::fs::read_dir(&dir).unwrap().count() - before, threads, "a save replaced another");
     }
 }
+
+#[test]
+fn a_live_stack_outlives_a_look_at_another_phone_whatever_its_mode() {
+    for other in ["lucky", "live"] {
+        let mut rig = Rig::new(&format!("look-{other}"), config("live"));
+        rig.click("run-clicked", Value::Null);
+        rig.feed(field(2.0));
+        rig.feed(field(2.0));
+        rig.click("run-clicked", Value::Null);
+        let own = rig.plugin.get_config();
+        // The window's order: focus lost, the next phone's settings, focus gained
+        for (id, cfg) in [("other", config(other)), ("phone", own)] {
+            rig.plugin.on_focus_lost(&mut rig.host);
+            rig.host.focused = Some(id.into());
+            rig.plugin.set_config(&cfg).unwrap();
+            rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: id.into(), url: "u".into(), session: 0 });
+        }
+        assert!(rig.plugin.can_save(), "{other}: the stack is gone");
+    }
+}

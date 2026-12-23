@@ -4171,6 +4171,9 @@ msgstr "Önizlemeyi ayrı bir pencerede aç."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Tabelayı bir tablette, telefonda veya başka bir bilgisayarda tarayıcıda aç"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Seçenek"
 
@@ -6681,6 +6684,9 @@ msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (h
 msgid "Telescope can't open that file."
 msgstr "Telescope bu dosyayı açamıyor."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope bu göndericinin görüntüsünü okuyamıyor. Başka bir gönderici dene veya göndericinin çıkış ayarlarını kontrol et."
 
@@ -6931,6 +6937,10 @@ msgstr "Bir yayını durdurduğunda bana bildir"
 msgid "Temperature"
 msgstr "Renk sıcaklığı"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Sıcaklık {temp} °C."
@@ -6960,6 +6970,9 @@ msgstr "Bu kaynak artık mevcut değil."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "O noktada neredeyse hiç renk yok. Ekranın kendisine tıkla."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Şu anda bağlı olan yapay zeka uygulamaları"
@@ -7243,6 +7256,9 @@ msgstr "Yayın kutusunun piksel cinsinden yüksekliği."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Yüksek kaliteli kırpma bu bilgisayara yüklenemedi. Bunun yerine normal olan kullanılıyor."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Yükleyici durdu (kod {code}). Telescope'un bu kopyası değiştirilmedi."
@@ -7406,6 +7422,9 @@ msgstr "Telefon, sanal kamerayı yine de dolduran en küçük görüntüyü gön
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefon bu sürümün okuyamadığı veriler gönderdi. Her iki uygulamayı da aynı sürüme güncelle."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Telefon yayın yapmayı durdurdu"
@@ -7716,6 +7735,10 @@ msgstr "Bu bilgisayar için henüz bir vision indirmesi yok."
 
 msgid "There's no vision pack for this computer."
 msgstr "Bu bilgisayar için vision paketi yok."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9772,6 +9795,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} dosyasının sağlama toplamı doğrulaması başarısız oldu - kaydedilmiyor"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}, klasörün adını \"name\" olarak belirtmelidir."
 
@@ -9782,6 +9809,10 @@ msgstr "{file} sonunda eklentinin tablosunu döndürmelidir."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} zaten var. Değiştirmek istiyor musun?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

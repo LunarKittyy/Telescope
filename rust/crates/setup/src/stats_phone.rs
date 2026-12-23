@@ -5,7 +5,7 @@
 use crate::py;
 use crate::stats::Row;
 use serde_json::Value;
-use telescope_core::i18n::{number, tr, Fields};
+use telescope_core::i18n::{number, tr, tr_ctx, Fields};
 
 /// Seconds the phone's reading keeps being asked for while the card is up (its own lease is longer, so one missed ask costs nothing).
 pub const ASK_MS: u64 = 3_000;
@@ -139,7 +139,7 @@ pub fn rows(p: &PhoneReading, nerd: bool, delay: &[f32], period_ms: f32) -> Vec<
         out.push(Row::line(&tr("Phone's Wi-Fi"), tr("{band} GHz").field("band", band.clone())).pin(PIN_WIFI));
     }
     if let Some(t) = p.battery_temp_c {
-        out.push(Row::line(&tr("Temperature"), tr("{n} °C").field("n", number(t, 1, false))).pin(PIN_TEMPERATURE));
+        out.push(Row::line(&tr_ctx("phone", "Temperature"), tr("{n} °C").field("n", number(t, 1, false))).pin(PIN_TEMPERATURE));
     }
     match p.thermal {
         Some(status) => {

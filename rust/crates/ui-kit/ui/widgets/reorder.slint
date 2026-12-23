@@ -2,6 +2,7 @@
 
 import { Theme } from "../theme.slint";
 import { Icon, FocusRing } from "basics.slint";
+import { Tip } from "tip.slint";
 import { Settle, Tone } from "motion.slint";
 
 // Kind "list-row": a raised strip like a list row: the card's icon in its plugin's colour and its title, and a grip at the right. Held, it follows
@@ -61,7 +62,7 @@ export component DragRow inherits Rectangle {
         height: Theme.icon;
         accessible-role: none;
     }
-    Text {
+    title-text := Text {
         x: Theme.u(9) + Theme.icon + Theme.u(4);
         y: -1phx;
         width: parent.width - self.x - Theme.u(16);
@@ -91,6 +92,7 @@ export component DragRow inherits Rectangle {
             background: Theme.faint;
         }
     }
+    Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && !root.any-held; }
     touch := TouchArea {
         property <length> grab;
         property <bool> down;

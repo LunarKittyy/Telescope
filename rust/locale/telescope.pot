@@ -4162,6 +4162,9 @@ msgstr ""
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr ""
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr ""
 
@@ -6672,6 +6675,9 @@ msgstr ""
 msgid "Telescope can't open that file."
 msgstr ""
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr ""
 
@@ -6909,6 +6915,10 @@ msgstr ""
 msgid "Temperature"
 msgstr ""
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr ""
@@ -6937,6 +6947,9 @@ msgid "That source isn't available anymore."
 msgstr ""
 
 msgid "That spot has hardly any colour. Click the screen itself."
+msgstr ""
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
 
 msgid "The AI apps connected right now"
@@ -7217,6 +7230,9 @@ msgstr ""
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr ""
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr ""
@@ -7370,6 +7386,9 @@ msgid "The phone sends the smallest picture that still fills the virtual camera,
 msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
+msgstr ""
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -7674,6 +7693,10 @@ msgid "There's no vision download for this computer yet."
 msgstr ""
 
 msgid "There's no vision pack for this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9731,6 +9754,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr ""
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr ""
 
@@ -9740,6 +9767,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
+msgstr ""
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
 msgstr ""
 
 #, python-brace-format

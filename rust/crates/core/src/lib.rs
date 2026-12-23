@@ -9,6 +9,7 @@ pub mod bus;
 pub mod canvas;
 pub mod clock;
 pub mod balance;
+pub mod blocks;
 pub mod colour;
 pub mod colour_cpu;
 pub mod config;

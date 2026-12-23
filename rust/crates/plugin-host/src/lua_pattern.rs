@@ -1,4 +1,4 @@
-//! string.find, match, gmatch and gsub for plugins: a port of Lua 5.4's pattern matcher (lstrlib.c, MIT licensed, Lua.org and PUC-Rio) with a step budget.
+//! string.find, match, gmatch, gsub and rep for plugins: a port of Lua 5.4's pattern matcher (lstrlib.c, MIT licensed, Lua.org and PUC-Rio) with a step budget.
 //!
 //! Lua's own matcher backtracks without ever running a Lua instruction, so the deadline hook can't stop a pattern that takes hours. This one
 //! counts its steps and raises a Lua error when a call has used them up. Results for everything that finishes are the ones Lua 5.4 gives
@@ -458,7 +458,7 @@ unsafe extern "C-unwind" fn guard(state: *mut mlua::ffi::lua_State) -> std::os::
 }
 
 /// `inner` (a function that answers as `reply` does) as a function that raises its errors as Lua's string functions do.
-fn guarded(lua: &Lua, inner: Function) -> mlua::Result<Function> {
+pub(crate) fn guarded(lua: &Lua, inner: Function) -> mlua::Result<Function> {
     // SAFETY: the closure leaves one value on the stack, the C function with `inner` as its upvalue
     unsafe { lua.exec_raw::<Function>(inner, |state| mlua::ffi::lua_pushcclosure(state, guard, 1)) }
 }
@@ -625,6 +625,39 @@ fn gmatch(lua: &Lua, args: MultiValue) -> Run<MultiValue> {
     Ok(MultiValue::from_vec(vec![Value::Function(guarded(lua, step)?)]))
 }
 
+/// string.rep, which in Lua's own library counts all the way up even when there is nothing to repeat.
+fn rep(lua: &Lua, args: MultiValue) -> Run<MultiValue> {
+    let s = check_str(lua, &args, 0, "rep")?;
+    let n = match args.get(1) {
+        None | Some(Value::Nil) => return Err(arg_error(lua, "rep", 2, &format!("number expected, got {}", type_name(args.get(1))))),
+        Some(_) => opt_integer(lua, &args, 1, "rep", 0)?,
+    };
+    let sep = match args.get(2) {
+        None | Some(Value::Nil) => None,
+        Some(_) => Some(check_str(lua, &args, 2, "rep")?),
+    };
+    let (s, sep) = (s.as_bytes(), sep.as_ref().map(|sep| sep.as_bytes()));
+    let sep: &[u8] = sep.as_deref().unwrap_or_default();
+    let one = s.len() + sep.len();
+    let mut out = Vec::new();
+    if n > 0 && one > 0 {
+        let n = n as usize;
+        if one > i64::MAX as usize / n {
+            return Err(raise(lua, "resulting string too large"));
+        }
+        let total = n * one - sep.len();
+        if total > MEMORY_LIMIT || out.try_reserve_exact(total).is_err() {
+            return Err(Stop::Raise(NO_MEMORY.into()));
+        }
+        for _ in 1..n {
+            out.extend_from_slice(&s);
+            out.extend_from_slice(sep);
+        }
+        out.extend_from_slice(&s);
+    }
+    Ok(MultiValue::from_vec(vec![Value::String(lua.create_string(&out)?)]))
+}
+
 /// Adds bytes to a gsub's result, unless that would make all the gsub results alive at once more than Lua's memory limit allows, and without aborting if the allocator can't.
 fn append(out: &mut Out, bytes: &[u8]) -> Result<(), Fail> {
     if bytes.len() > MEMORY_LIMIT.saturating_sub(out.total.load(Relaxed)) {
@@ -775,6 +808,7 @@ pub fn install(lua: &Lua, string: &Table) -> mlua::Result<()> {
     let put = |name: &str, f: Function| -> mlua::Result<()> { string.set(name, guarded(lua, f)?) };
     put("find", lua.create_function(|lua, args: MultiValue| reply(lua, find_aux(lua, args, true)))?)?;
     put("match", lua.create_function(|lua, args: MultiValue| reply(lua, find_aux(lua, args, false)))?)?;
+    put("rep", lua.create_function(|lua, args: MultiValue| reply(lua, rep(lua, args)))?)?;
     put("gmatch", lua.create_function(|lua, args: MultiValue| reply(lua, gmatch(lua, args)))?)?;
     put("gsub", lua.create_function(move |lua, args: MultiValue| reply(lua, gsub(lua, args, &calls)))?)?;
     Ok(())

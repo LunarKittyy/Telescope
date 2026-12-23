@@ -1862,7 +1862,6 @@ impl Plugin for StargazerPlugin {
         self.best = 0.0;
         // Another phone's numbers don't belong on this one; its live stack can still be saved
         if self.phase == Phase::Idle && !self.source.is_empty() && stream.source_id != self.source {
-            self.unsaved |= self.mode == Mode::Live && self.count > 0;
             (self.collected, self.target, self.count, self.refused, self.banked) = (0, 0, 0, 0, 0.0);
         }
         self.show(host);
@@ -1870,6 +1869,8 @@ impl Plugin for StargazerPlugin {
 
     /// Also what moving off the stream onto another does: a run is of one stream and ends the way the stream ending ends it.
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
+        // Now, while the mode is still this phone's: the next one's settings come before its stream does
+        self.unsaved |= self.mode == Mode::Live && self.count > 0;
         self.focus = None;
         self.stop(host);
         self.show(host);

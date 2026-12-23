@@ -4180,6 +4180,9 @@ msgstr "Otwórz podgląd w osobnym oknie."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Otwórz wskaźnik w przeglądarce na tablecie, telefonie lub innym komputerze"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Opcja"
 
@@ -6697,6 +6700,9 @@ msgstr "Telescope nie może dopasować klatek według czasu ich zarejestrowania 
 msgid "Telescope can't open that file."
 msgstr "Telescope nie może otworzyć tego pliku."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope nie może odczytać obrazu z tego źródła. Wybierz inne źródło lub sprawdź jego ustawienia wyjściowe."
 
@@ -6948,6 +6954,10 @@ msgstr "Powiadom mnie, gdy zatrzyma strumień"
 msgid "Temperature"
 msgstr "Temperatura"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Temperatura wynosi {temp} °C."
@@ -6977,6 +6987,9 @@ msgstr "To źródło nie jest już dostępne."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "To miejsce prawie nie ma koloru. Kliknij samo tło."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "Aplikacje AI aktualnie połączone"
@@ -7260,6 +7273,9 @@ msgstr "Wysokość ramki strumienia w pikselach."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Wycinanie wysokiej jakości nie załadowało się na tym komputerze. Zamiast tego używane jest wycinanie standardowe."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "Instalator zatrzymał się (kod {code}). Ta kopia programu Telescope nie została zmieniona."
@@ -7423,6 +7439,9 @@ msgstr "Telefon wysyła najmniejszy obraz, który nadal wypełnia kamerę wirtua
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefon przesłał dane, których ta wersja nie może odczytać. Zaktualizuj obie aplikacje do tej samej wersji."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "Telefon zatrzymał strumieniowanie"
@@ -7734,6 +7753,10 @@ msgstr "Nie ma jeszcze pakietu vision dla tego komputera."
 
 msgid "There's no vision pack for this computer."
 msgstr "Brak pakietu rozpoznawania obrazu dla tego komputera."
+
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -9791,6 +9814,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "Weryfikacja sumy kontrolnej pliku {file} nie powiodła się - brak rejestracji"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "Plik {file} musi podawać nazwę folderu jako „name”."
 
@@ -9801,6 +9828,10 @@ msgstr "Plik {file} musi zwracać na końcu tabelę wtyczki."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "Plik {file} już istnieje. Czy chcesz go zastąpić?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

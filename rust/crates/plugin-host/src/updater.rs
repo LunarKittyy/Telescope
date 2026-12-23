@@ -28,10 +28,12 @@ fn now() -> f64 {
 /// The version the plugin.json in a downloaded .zip gives, "" when it can't be read.
 fn zip_version(path: &Path, name: &str) -> String {
     let read = || -> Option<String> {
-        let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+        let mut file = std::fs::File::open(path).ok()?;
+        crate::package::check_central_directory(&mut file).ok()?;
+        let mut zip = zip::ZipArchive::new(file).ok()?;
         let mut entry = zip.by_name(&format!("{name}/{}", crate::manifest::MANIFEST)).ok()?;
         let mut text = String::new();
-        std::io::Read::read_to_string(&mut entry, &mut text).ok()?;
+        std::io::Read::read_to_string(&mut std::io::Read::take(&mut entry, crate::package::MAX_MANIFEST_BYTES), &mut text).ok()?;
         let manifest: Value = serde_json::from_str(&text).ok()?;
         Some(manifest.get("version")?.as_str()?.to_string())
     };
