@@ -66,7 +66,7 @@ fn string_literal(s: &str) -> Option<(String, usize)> {
             '"' => return Some((text, i + 1)),
             '\\' => match chars.next()?.1 {
                 'n' => text.push('\n'),
-                '{' => return None,
+                '{' | 'u' => return None,
                 other => text.push(other),
             },
             c => text.push(c),
@@ -75,7 +75,7 @@ fn string_literal(s: &str) -> Option<(String, usize)> {
     None
 }
 
-/// Text as a Slint string literal.
+/// Text as a Slint string literal. A `{` stays as it is, since `\{` starts an expression.
 pub fn quote(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -83,7 +83,6 @@ pub fn quote(text: &str) -> String {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
-            '{' => out.push_str("\\{"),
             c => out.push(c),
         }
     }
@@ -487,6 +486,33 @@ export component CameraCard inherits Card {
         assert_eq!(out, source);
         let compiled = crate::compile::spin_on(slint_interpreter::Compiler::default().build_from_source(out, "/counted.slint".into()));
         assert!(compiled.component("Counted").is_some(), "{:?}", compiled.diagnostics().map(|d| d.to_string()).collect::<Vec<_>>());
+    }
+
+    /// What the real compiler makes of a property set to this .slint text.
+    fn says(value: &str) -> String {
+        let source = format!("export component Said inherits Window {{ out property <string> says: {value}; }}");
+        let built = crate::compile::spin_on(slint_interpreter::Compiler::default().build_from_source(source, "/said.slint".into()));
+        let said = built.component("Said").unwrap_or_else(|| panic!("{value}: {:?}", built.diagnostics().map(|d| d.to_string()).collect::<Vec<_>>()));
+        let Ok(Value::String(text)) = said.create().unwrap().get_property("says") else { panic!("{value}") };
+        text.to_string()
+    }
+
+    #[test]
+    fn a_quoted_text_is_only_ever_text() {
+        i_slint_backend_testing::init_no_event_loop();
+        let wrong: Vec<String> = ["{ 1 + 1 }", "{ nonsense", "}", "\\{ 1 + 1 }", "a \"b\" \\ c", "one\ntwo", "a\tb\rc", "caf\u{e9} {x}", "\u{202e}", "@tr(\"x\")", "C:\\Users\\new"]
+            .into_iter().filter_map(|text| {
+                let said = std::panic::catch_unwind(|| says(&quote(text))).unwrap_or_else(|_| "doesn't compile".into());
+                (said != text).then(|| format!("{text:?} came out as {said:?}"))
+            }).collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_translated_text_with_places_to_fill_in_compiles() {
+        i_slint_backend_testing::init_no_event_loop();
+        assert_eq!(says(&translate(r#"@tr("{} of {}", 1, 2)"#)), "1 of 2");
+        assert_eq!(says(&translate(r#"@tr("Caf\u{e9}")"#)), "Caf\u{e9}");
     }
 
     #[test]

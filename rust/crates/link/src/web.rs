@@ -504,6 +504,7 @@ struct Server {
     stats: Arc<ServerStats>,
     stopping: Arc<AtomicBool>,
     address: SocketAddr,
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Server {
@@ -523,7 +524,7 @@ impl Server {
         }
         let stopping = Arc::new(AtomicBool::new(false));
         let (seen, quit, open) = (stats.clone(), stopping.clone(), Arc::new(Open::default()));
-        std::thread::Builder::new().name("web-server".into()).spawn(move || {
+        let thread = std::thread::Builder::new().name("web-server".into()).spawn(move || {
             for conn in listener.incoming() {
                 if quit.load(Ordering::SeqCst) {
                     return;
@@ -553,7 +554,7 @@ impl Server {
                 }
             }
         })?;
-        Ok(Server { stats, stopping, address })
+        Ok(Server { stats, stopping, address, thread: Mutex::new(Some(thread)) })
     }
 }
 
@@ -570,7 +571,11 @@ impl WebServer for Server {
         if !self.stopping.swap(true, Ordering::SeqCst) {
             // The accept loop is waiting for a connection: this is the one that lets it see it's over
             let ip = if self.address.ip().is_unspecified() { IpAddr::from([127, 0, 0, 1]) } else { self.address.ip() };
-            let _ = TcpStream::connect_timeout(&SocketAddr::new(ip, self.address.port()), Duration::from_secs(1));
+            let woken = TcpStream::connect_timeout(&SocketAddr::new(ip, self.address.port()), Duration::from_secs(1)).is_ok();
+            // The port is free once that loop has ended: a server started right after this gets it back
+            if let Some(thread) = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take().filter(|_| woken) {
+                let _ = thread.join();
+            }
         }
     }
 }
