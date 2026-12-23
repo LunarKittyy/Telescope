@@ -4173,6 +4173,9 @@ msgstr "Öppna förhandsvisningen i ett separat fönster."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Öppna skylten i en webbläsare på en surfplatta, en telefon eller en annan dator"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Alternativ"
 
@@ -6683,6 +6686,9 @@ msgstr "Telescope kan inte matcha bilderna efter när de togs (båda telefonerna
 msgid "Telescope can't open that file."
 msgstr "Telescope kan inte öppna den filen."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kan inte läsa den här sändarens bild. Prova en annan sändare eller kontrollera sändarens utmatningsinställningar."
 
@@ -7247,6 +7253,9 @@ msgstr "Höjden på strömmens ruta i pixlar."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Den högkvalitativa friläggningen kunde inte läsas in på den här datorn. Den vanliga används i stället."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

@@ -4174,6 +4174,9 @@ msgstr "Ouvrir l'aperçu dans une fenêtre séparée."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Ouvrir l'indicateur dans un navigateur sur une tablette, un téléphone ou un autre ordinateur"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Option"
 
@@ -6684,6 +6687,9 @@ msgstr "Telescope ne peut pas synchroniser les images selon leur heure de captur
 msgid "Telescope can't open that file."
 msgstr "Telescope ne peut pas ouvrir ce fichier."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope ne peut pas lire l'image de cet émetteur. Essayez un autre émetteur ou vérifiez ses paramètres de sortie."
 
@@ -7248,6 +7254,9 @@ msgstr "Hauteur du cadre du flux, en pixels."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Le détourage haute qualité n'a pas pu se charger sur cet ordinateur. Le détourage standard est utilisé à la place."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

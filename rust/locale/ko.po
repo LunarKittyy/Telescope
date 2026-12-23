@@ -4165,6 +4165,9 @@ msgstr "별도의 창에서 미리보기를 열어요."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표시 열기"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "옵션"
 
@@ -6668,6 +6671,9 @@ msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어�
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope에서 이 센더의 화면을 읽을 수 없어요. 다른 센더를 시도하거나 센더의 출력 설정을 확인해 보세요."
 
@@ -7231,6 +7237,9 @@ msgstr "스트림 상자의 높이(픽셀)예요."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "이 컴퓨터에서 고화질 인물 분리를 불러오지 못했어요. 대신 일반 분리를 사용해요."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

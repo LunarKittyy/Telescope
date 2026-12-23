@@ -4165,6 +4165,9 @@ msgstr "プレビューを別ウィンドウで開きます。"
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "タブレット、スマートフォン、または別のコンピューターのブラウザーでサインを開きます"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "オプション"
 
@@ -6668,6 +6671,9 @@ msgstr "Telescopeは撮影時刻に基づいて映像を一致させることが
 msgid "Telescope can't open that file."
 msgstr "Telescopeはそのファイルを開けません。"
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescopeはこの送信元の画像を読み取れません。別の送信元を試すか、送信元の出力設定を確認してください。"
 
@@ -7231,6 +7237,9 @@ msgstr "ストリームの枠の高さ（ピクセル）。"
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "このコンピューターで高品質切り抜きを読み込めませんでした。代わりに標準の切り抜きが使用されます。"
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

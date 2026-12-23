@@ -4165,6 +4165,9 @@ msgstr ""
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr ""
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr ""
 
@@ -6675,6 +6678,9 @@ msgstr ""
 msgid "Telescope can't open that file."
 msgstr ""
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr ""
 
@@ -7221,6 +7227,9 @@ msgid "The height of the stream's box in pixels."
 msgstr ""
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
+msgstr ""
+
+msgid "The image is too big to open"
 msgstr ""
 
 #, python-brace-format

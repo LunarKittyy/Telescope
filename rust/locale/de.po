@@ -4174,6 +4174,9 @@ msgstr "Die Vorschau in einem eigenen Fenster öffnen."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Das Schild in einem Browser auf einem Tablet, Smartphone oder anderen Computer öffnen"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Option"
 
@@ -6684,6 +6687,9 @@ msgstr "Telescope kann die Bilder nicht anhand ihres Aufnahmezeitpunkts abgleich
 msgid "Telescope can't open that file."
 msgstr "Telescope kann diese Datei nicht öffnen."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kann das Bild dieses Senders nicht lesen. Versuche einen anderen Sender oder prüfe die Ausgabeeinstellungen des Senders."
 
@@ -7248,6 +7254,9 @@ msgstr "Höhe des Stream-Rahmens in Pixeln."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Die hochwertige Freistellung konnte auf diesem Computer nicht geladen werden. Stattdessen wird die normale verwendet."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

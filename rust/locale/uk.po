@@ -4183,6 +4183,9 @@ msgstr "Відкрити попередній перегляд в окремом
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Відкрийте табличку у браузері на планшеті, телефоні або іншому комп'ютері"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "Варіант"
 
@@ -6700,6 +6703,9 @@ msgstr "Telescope не може зіставити картинки за час�
 msgid "Telescope can't open that file."
 msgstr "Telescope не може відкрити цей файл."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope не може прочитати картинку цього відправника. Спробуйте іншого відправника або перевірте налаштування виводу відправника."
 
@@ -7265,6 +7271,9 @@ msgstr "Висота рамки трансляції в пікселях."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Високоякісне вирізання не вдалося завантажити на цьому комп'ютері. Натомість використовується звичайне."
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."

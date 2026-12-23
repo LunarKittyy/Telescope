@@ -4165,6 +4165,9 @@ msgstr "在独立窗口中打开预览。"
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "在平板电脑、手机或另一台电脑上的浏览器中打开提示牌"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "选项"
 
@@ -6668,6 +6671,9 @@ msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要�
 msgid "Telescope can't open that file."
 msgstr "Telescope 无法打开此文件。"
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope 无法读取此发送端的画面。请尝试其他发送端，或检查发送端的输出设置。"
 
@@ -7231,6 +7237,9 @@ msgstr "串流框的高度，单位为像素。"
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "高质量抠图无法在这台电脑上加载，已改用标准抠图。"
+
+msgid "The image is too big to open"
+msgstr ""
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
