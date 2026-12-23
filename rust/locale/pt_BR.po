@@ -6934,6 +6934,10 @@ msgstr "Avisar quando interromper uma transmissão"
 msgid "Temperature"
 msgstr "Temperatura"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "A temperatura está em {temp} °C."

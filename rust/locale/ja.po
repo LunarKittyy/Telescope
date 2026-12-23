@@ -6917,6 +6917,10 @@ msgstr "ストリーム停止時に通知する"
 msgid "Temperature"
 msgstr "色温度"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "温度は{temp}°Cです。"

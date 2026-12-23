@@ -6951,6 +6951,10 @@ msgstr "Повідомляти мене про зупинку трансляці
 msgid "Temperature"
 msgstr "Температура"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Температура: {temp} °C."

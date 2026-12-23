@@ -6917,6 +6917,10 @@ msgstr "Báo cho tôi khi dừng luồng phát"
 msgid "Temperature"
 msgstr "Nhiệt độ màu"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Nhiệt độ là {temp} °C."

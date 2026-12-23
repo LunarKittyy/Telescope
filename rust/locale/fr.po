@@ -6934,6 +6934,10 @@ msgstr "M'avertir lors de l'arrêt d'un flux"
 msgid "Temperature"
 msgstr "Température"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "La température est de {temp} °C."

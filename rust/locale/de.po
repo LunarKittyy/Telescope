@@ -6934,6 +6934,10 @@ msgstr "Benachrichtigen, wenn es einen Stream stoppt"
 msgid "Temperature"
 msgstr "Farbtemperatur"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Temperatur beträgt {temp} °C."

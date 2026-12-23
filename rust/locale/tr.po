@@ -6934,6 +6934,10 @@ msgstr "Bir yayını durdurduğunda bana bildir"
 msgid "Temperature"
 msgstr "Renk sıcaklığı"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Sıcaklık {temp} °C."

@@ -6917,6 +6917,10 @@ msgstr "停止串流时通知我"
 msgid "Temperature"
 msgstr "色温"
 
+msgctxt "phone"
+msgid "Temperature"
+msgstr ""
+
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "温度为 {temp}°C。"
