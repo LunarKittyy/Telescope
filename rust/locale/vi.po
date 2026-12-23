@@ -7286,6 +7286,9 @@ msgstr "Giá trị chính xác cần đặt"
 msgid "The file type photos are saved as."
 msgstr "Loại tệp dùng để lưu ảnh."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Thư mục phải có cùng tên với tiện ích bổ sung, chỉ sử dụng chữ thường, chữ số và _ (bắt đầu bằng một chữ cái)."
 

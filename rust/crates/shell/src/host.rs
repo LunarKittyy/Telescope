@@ -150,6 +150,9 @@ impl HostSettings for Ctx<'_> {
     fn has_device_settings(&self, name: &str) -> bool {
         profiles::has_device_settings(&self.state.file.load(), name)
     }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        profiles::source_ids(&self.state.file.load(), prefix)
+    }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
     }
