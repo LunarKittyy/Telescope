@@ -23,7 +23,7 @@ component StatLine inherits Rectangle {
     in property <StatRow> line;
     in property <color> hue: Theme.accent;
     callback pin-toggled(string, bool);
-    property <color> ink: line.kind == "" || line.kind == "status_dim" ? Theme.ink : Status.color(line.kind).brighter(0.12);
+    property <color> ink: line.kind == "" || line.kind == "status_dim" ? Theme.ink : Status.color(line.kind).brighter(Theme.light ? 0.06 : 0.12);
     min-height: Theme.u(14);
     accessible-role: text;
     accessible-label: line.note == "" ? line.label + " " + line.value : line.label + " " + line.value + " " + line.note;

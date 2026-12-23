@@ -33,7 +33,7 @@ export component UpdateButton inherits Rectangle {
         clicked => { root.clicked(); }
     }
     word := Text { visible: false; text: @tr("Update"); font-family: Theme.font; font-size: Theme.body; font-weight: 600; accessible-role: none; }
-    Icon { x: TopBar.icons ? (root.width - self.width) / 2 : 13px; y: (parent.height - self.height) / 2; source: Icons.v-update; tint: Theme.on-fill; width: 16px; height: 16px; accessible-role: none; }
+    Icon { x: TopBar.icons ? (root.width - self.width) / 2 : 13px; y: (parent.height - self.height) / 2; source: Icons.v-update; tint: Theme.update-ink; width: 16px; height: 16px; accessible-role: none; }
     Text {
         visible: !TopBar.icons;
         x: 13px + 16px + 8px;
@@ -43,7 +43,7 @@ export component UpdateButton inherits Rectangle {
         font-family: Theme.font;
         font-size: Theme.body;
         font-weight: 600;
-        color: Theme.on-fill;
+        color: Theme.update-ink;
         vertical-alignment: center;
     }
 }
