@@ -258,9 +258,19 @@ struct CachedPipeline {
     accessed: bool,
 }
 
+/// Telescope patch: a bind group kept for the next draw that needs the same two images, with the textures it was made for (see PATCH.txt)
+#[derive(Debug)]
+struct CachedBindGroup {
+    group: wgpu::BindGroup,
+    textures: [Option<wgpu::Texture>; 2],
+}
+
+type BindGroupCache = Rc<RefCell<HashMap<[Option<ImageId>; 2], CachedBindGroup>>>;
+
 /// WGPU renderer.
 #[derive(Debug)]
 pub struct WGPURenderer {
+    bind_groups: BindGroupCache,
     device: wgpu::Device,
     queue: wgpu::Queue,
 
@@ -470,6 +480,7 @@ impl WGPURenderer {
         });
 
         Self {
+            bind_groups: Default::default(),
             device,
             queue,
 
@@ -512,8 +523,13 @@ impl Renderer for WGPURenderer {
             return None;
         }
 
+        let commands = one_pass_per_target(commands);
+
         // The bind groups recorded below hold this buffer, so it cannot grow mid-frame.
         let needed_slots = commands.len() as u64 * UNIFORM_SLOTS_PER_COMMAND;
+        if self.uniform_buffer.size() < needed_slots * self.uniform_stride {
+            self.bind_groups.borrow_mut().clear();
+        }
         grow_buffer(
             &self.device,
             &mut self.uniform_buffer,
@@ -590,6 +606,7 @@ impl Renderer for WGPURenderer {
 
         let mut pipeline_and_bindgroup_mapper = CommandToPipelineAndBindGroupMapper::new(
             self.device.clone(),
+            self.bind_groups.clone(),
             self.empty_texture_view.clone(),
             self.sampler_cache.clone(),
             self.uniform_buffer.clone(),
@@ -844,7 +861,8 @@ impl Renderer for WGPURenderer {
         Ok(())
     }
 
-    fn delete_image(&mut self, image: Self::Image, _image_id: crate::ImageId) {
+    fn delete_image(&mut self, image: Self::Image, image_id: crate::ImageId) {
+        self.bind_groups.borrow_mut().retain(|images, _| !images.contains(&Some(image_id)));
         if let Texture::Internal(texture) = &image.texture {
             self.stencil_buffer_for_textures.remove(texture);
         }
@@ -854,6 +872,65 @@ impl Renderer for WGPURenderer {
     fn screenshot(&mut self) -> Result<imgref::ImgVec<rgb::RGBA8>, crate::ErrorKind> {
         return Err(crate::ErrorKind::UnsupportedOperation);
     }
+}
+
+/// Telescope patch: what is drawn to one target between two switches of it, and the images it reads.
+struct Segment {
+    target: RenderTarget,
+    commands: Vec<super::Command>,
+    reads: Vec<ImageId>,
+    /// Has a filter in it, which switches targets by itself
+    fixed: bool,
+}
+
+impl Segment {
+    fn reads(&self, target: RenderTarget) -> bool {
+        matches!(target, RenderTarget::Image(image) if self.reads.contains(&image))
+    }
+}
+
+/// Telescope patch: moves what is drawn to a target up to where that target is next drawn to, where nothing between reads either's image. Each switch of target
+/// is a render pass, and a window with cached layers goes back and forth once for every layer that is drawn again (see PATCH.txt).
+fn one_pass_per_target(commands: Vec<super::Command>) -> Vec<super::Command> {
+    if commands.iter().filter(|c| matches!(c.cmd_type, super::CommandType::SetRenderTarget(_))).count() < 2 {
+        return commands;
+    }
+    let new = |target| Segment { target, commands: Vec::new(), reads: Vec::new(), fixed: false };
+    let mut segments: Vec<Segment> = Vec::new();
+    let mut add = |mut next: Segment| {
+        if next.commands.is_empty() {
+            return;
+        }
+        if let Some(at) = segments.iter().rposition(|s| s.target == next.target) {
+            let (earlier, between) = (&segments[at], &segments[at + 1..]);
+            if !earlier.fixed && !next.fixed && !between.iter().any(|b| b.fixed || b.reads(earlier.target) || earlier.reads(b.target)) {
+                let mut earlier = segments.remove(at);
+                earlier.commands.append(&mut next.commands);
+                earlier.reads.extend(next.reads.iter().filter(|r| !earlier.reads.contains(r)).copied().collect::<Vec<_>>());
+                next = earlier;
+            }
+        }
+        segments.push(next);
+    };
+    let mut current = new(RenderTarget::Screen);
+    for command in commands {
+        if let super::CommandType::SetRenderTarget(target) = command.cmd_type {
+            add(std::mem::replace(&mut current, new(target)));
+            continue;
+        }
+        current.fixed |= matches!(command.cmd_type, super::CommandType::RenderFilteredImage { .. });
+        for image in [command.image, command.glyph_texture.image_id()].into_iter().flatten() {
+            if !current.reads.contains(&image) {
+                current.reads.push(image);
+            }
+        }
+        current.commands.push(command);
+    }
+    add(current);
+    segments
+        .into_iter()
+        .flat_map(|s| std::iter::once(super::Command::new(super::CommandType::SetRenderTarget(s.target))).chain(s.commands))
+        .collect()
 }
 
 fn gaussian_blur_filter(
@@ -1663,6 +1740,7 @@ struct RenderPassBuilder<'a> {
     vertex_buffer: wgpu::Buffer,
     rendering_to_texture: bool,
     viewport_bind_group_layout: wgpu::BindGroupLayout,
+    /// None after a switch of target until something is drawn to it (Telescope patch: a pass with nothing in it costs as much as one with something)
     rpass: Option<wgpu::RenderPass<'a>>,
     screen_stencil_buffer: wgpu::Texture,
     screen_view: [f32; 2],
@@ -1870,6 +1948,12 @@ impl<'a> RenderPassBuilder<'a> {
         self.current_stencil_reference = None;
         self.current_bound_offset = None;
         drop(self.rpass.take());
+        if !matches!(load, wgpu::LoadOp::Load) {
+            self.begin_render_pass(load);
+        }
+    }
+
+    fn begin_render_pass(&mut self, load: wgpu::LoadOp<wgpu::Color>) {
         let stencil_view = self
             .stencil_buffer
             .as_ref()
@@ -1913,6 +1997,7 @@ impl<'a> RenderPassBuilder<'a> {
 
 struct CommandToPipelineAndBindGroupMapper {
     device: wgpu::Device,
+    bind_groups: BindGroupCache,
     empty_texture_view: wgpu::TextureView,
     sampler_cache: SamplerCache,
     uniform_buffer: wgpu::Buffer,
@@ -1931,6 +2016,7 @@ struct CommandToPipelineAndBindGroupMapper {
 impl CommandToPipelineAndBindGroupMapper {
     fn new(
         device: wgpu::Device,
+        bind_groups: BindGroupCache,
         empty_texture_view: wgpu::TextureView,
         sampler_cache: SamplerCache,
         uniform_buffer: wgpu::Buffer,
@@ -1942,6 +2028,7 @@ impl CommandToPipelineAndBindGroupMapper {
     ) -> Self {
         Self {
             device: device.clone(),
+            bind_groups,
             empty_texture_view,
             sampler_cache,
             uniform_buffer,
@@ -1957,6 +2044,36 @@ impl CommandToPipelineAndBindGroupMapper {
         }
     }
 
+    fn bind_group(&self, state: &BindGroupState, images: &ImageStore<Image>) -> wgpu::BindGroup {
+        let make = || {
+            state.materialize(
+                &self.device,
+                images,
+                &self.bind_group_layout,
+                &self.empty_texture_view,
+                &self.sampler_cache,
+                &self.uniform_buffer,
+            )
+        };
+        let key = match &state.image {
+            Some(ImageOrTexture::Texture(_)) => return make(),
+            Some(ImageOrTexture::Image(image)) => [Some(*image), state.glyph_texture.image_id()],
+            None => [None, state.glyph_texture.image_id()],
+        };
+        // An image keeps its id when it gets a new texture
+        let textures = key.map(|image| match &images.get(image?)?.texture {
+            Texture::Internal(texture) => Some(texture.clone()),
+            Texture::External(_) => None,
+        });
+        let mut cache = self.bind_groups.borrow_mut();
+        if let Some(cached) = cache.get(&key).filter(|c| c.textures == textures) {
+            return cached.group.clone();
+        }
+        let group = make();
+        cache.insert(key, CachedBindGroup { group: group.clone(), textures });
+        group
+    }
+
     fn update_renderpass<'a>(
         &mut self,
         render_pass_builder: &'a mut RenderPassBuilder<'_>,
@@ -1969,6 +2086,9 @@ impl CommandToPipelineAndBindGroupMapper {
         image: Option<ImageOrTexture>,
         glyph_texture: GlyphTexture,
     ) {
+        if render_pass_builder.rpass.is_none() {
+            render_pass_builder.begin_render_pass(wgpu::LoadOp::Load);
+        }
         let render_pass = render_pass_builder.rpass.as_mut().unwrap();
 
         let stencil_reference = match &stencil_test {
@@ -1984,16 +2104,7 @@ impl CommandToPipelineAndBindGroupMapper {
 
         let bind_group_changed = self.current_bind_group_state != Some(bind_group_state.clone());
         if bind_group_changed {
-            self.current_bind_group = bind_group_state
-                .materialize(
-                    &self.device,
-                    images,
-                    &self.bind_group_layout,
-                    &self.empty_texture_view,
-                    &self.sampler_cache,
-                    &self.uniform_buffer,
-                )
-                .into();
+            self.current_bind_group = Some(self.bind_group(&bind_group_state, images));
             self.current_bind_group_state = Some(bind_group_state);
         }
 
