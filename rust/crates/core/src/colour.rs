@@ -177,10 +177,9 @@ fn level(i: i32) -> vec3<f32> {
     return decode(textureLoad(lut_hi, vec2<i32>(i, 0), 0).rgb, textureLoad(lut_lo, vec2<i32>(i, 0), 0).rgb);
 }
 
-fn effect(uv: vec2<f32>) -> vec4<f32> {
-    let c = clamp(sample(uv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let i = vec3<i32>(round(c * 255.0));
-    return vec4<f32>(level(i.r).r, level(i.g).g, level(i.b).b, 1.0);
+    return vec3<f32>(level(i.r).r, level(i.g).g, level(i.b).b);
 }
 ";
 
@@ -189,24 +188,19 @@ struct Params {
     size: f32,
 }
 
-fn at(r: i32, g: i32, b: i32) -> vec3<f32> {
-    let n = i32(params.size);
-    let p = vec2<i32>(b * n + r, g);
-    return decode(textureLoad(lut_hi, p, 0).rgb, textureLoad(lut_lo, p, 0).rgb);
+fn pass_0(at: vec2<i32>) -> telescope_soft {
+    return vec4<f32>(decode(textureLoad(lut_hi, at, 0).rgb, textureLoad(lut_lo, at, 0).rgb), 1.0);
 }
 
-fn effect(uv: vec2<f32>) -> vec4<f32> {
-    let c = clamp(sample(uv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+fn pixel(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let n = params.size;
     let pos = c * (n - 1.0);
-    let lo = min(floor(pos), vec3<f32>(n - 2.0));
-    let t = pos - lo;
-    let i = vec3<i32>(lo);
-    let r0 = mix(at(i.x, i.y, i.z), at(i.x + 1, i.y, i.z), t.x);
-    let r1 = mix(at(i.x, i.y + 1, i.z), at(i.x + 1, i.y + 1, i.z), t.x);
-    let r2 = mix(at(i.x, i.y, i.z + 1), at(i.x + 1, i.y, i.z + 1), t.x);
-    let r3 = mix(at(i.x, i.y + 1, i.z + 1), at(i.x + 1, i.y + 1, i.z + 1), t.x);
-    return vec4<f32>(mix(mix(r0, r1, t.y), mix(r2, r3, t.y), t.z), 1.0);
+    let slice = min(floor(pos.b), n - 2.0);
+    // Red and green blend within a slice of blue as the picture is read, the two slices here
+    let at = vec2<f32>(slice * n + pos.r + 0.5, pos.g + 0.5) / vec2<f32>(n * n, n);
+    let low = passed_smooth_0(at).rgb;
+    let high = passed_smooth_0(at + vec2<f32>(1.0 / n, 0.0)).rgb;
+    return mix(low, high, pos.b - slice);
 }
 ";
 
@@ -250,7 +244,7 @@ impl Baked {
                     }
                 }
                 let (hi, lo) = pictures(&tile, (n * n) as u32, n as u32);
-                ShaderStep { keeps_geometry: true, wgsl: format!("{COMMON}{CUBE_WGSL}"), uniforms: json!({"size": n}), textures: vec![("lut_hi".into(), hi), ("lut_lo".into(), lo)] }
+                ShaderStep { keeps_geometry: true, wgsl: format!("{COMMON}{CUBE_WGSL}"), uniforms: json!({"size": n, "pass_sizes": [[n * n, n]]}), textures: vec![("lut_hi".into(), hi), ("lut_lo".into(), lo)] }
             }
         }
     }
@@ -840,7 +834,7 @@ mod tests {
         assert_eq!((step.textures[0].1.width, step.textures[0].1.height), (256, 1));
         let step = bake(&[&stage(|v| v, false, 33)], None).unwrap().shader();
         assert_eq!((step.textures[0].1.width, step.textures[0].1.height), (33 * 33, 33));
-        assert_eq!(step.uniforms, json!({"size": 33}));
+        assert_eq!(step.uniforms, json!({"size": 33, "pass_sizes": [[33 * 33, 33]]}));
     }
 
     #[test]
