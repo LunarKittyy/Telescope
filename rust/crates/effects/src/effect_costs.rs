@@ -3,6 +3,9 @@
 //! Env: COSTS_ONLY (part of a name), COSTS_SIZE (1920x1080), COSTS_FRAMES (60), COSTS_WAY (card or cpu), COSTS_CLIP (raw I420 pictures of that size),
 //! COSTS_SAVE (a folder for each effect's last picture, to compare two builds with).
 
+use crate::cinema_paint::CinemaLayer;
+use crate::cinema_tools::Look;
+use crate::cpu::Rgb;
 use crate::{chroma_key::ChromaKeyPlugin, colour_grading::ColourGradingPlugin, desk::DeskPlugin, filters, fun_pack::FunPackPlugin, name_tag::NameTagPlugin, privacy_blur::PrivacyBlurPlugin};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -12,9 +15,10 @@ use telescope_core::event::Event;
 use telescope_core::frame::{Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep};
 use telescope_core::media::{FramePipeline, StagedStep};
 use telescope_core::plugin::Plugin;
+use telescope_core::preview::PreviewPass;
 use telescope_core::testing::FakeHost;
 use telescope_core::ui::UiEvent;
-use telescope_media::pipeline::Pipeline;
+use telescope_media::{costs, pipeline::Pipeline};
 
 const SOURCE: &str = "phone";
 /// Pictures the test goes round, so every one is new to the effects.
@@ -39,7 +43,9 @@ impl FrameContext for Ctx {
         if (w, h) == (mw as usize, mh as usize) {
             return Some(mask.clone());
         }
-        Some(Arc::new(telescope_core::image::resize_linear(mask, mw as usize, mh as usize, 1, w, h)))
+        let mut out = vec![0; w * h];
+        telescope_core::image::resize_linear_into(mask, mw as usize, mh as usize, 1, &mut out, w, (0, 0, w, h));
+        Some(Arc::new(out))
     }
     fn colour_preview(&self, frame: &Frame) -> Frame {
         frame.clone()
@@ -126,7 +132,14 @@ fn filter(values: &[(usize, i64)]) -> Vec<StagedStep> {
 
 fn grade(cfg: Value) -> Vec<StagedStep> {
     let mut plugin = ColourGradingPlugin::new();
-    let host = set_up(&mut plugin, &cfg);
+    let mut host = set_up(&mut plugin, &cfg);
+    // The table is baked on a thread
+    while host.colour_stages.last().is_none_or(|(_, s)| s.is_none()) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        for (token, data) in host.take_posted() {
+            plugin.on_event(&mut host, &Event::Posted { owner: "colour_grading".into(), token, data });
+        }
+    }
     let mut colour = ColourPipeline::inline();
     colour.set_stage("grade", host.colour_stages.last().and_then(|(_, s)| s.clone()), 0, None);
     colour.step(None).map(|step| StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step }).into_iter().collect()
@@ -211,10 +224,27 @@ fn cases(size: (u32, u32)) -> Vec<(&'static str, Make)> {
     out
 }
 
-/// Processor time of the whole program, in ns.
-fn processor_ns() -> u64 {
-    let text = std::fs::read_dir("/proc/self/task").map(|all| all.flatten().filter_map(|t| std::fs::read_to_string(t.path().join("schedstat")).ok()).filter_map(|s| s.split(' ').next()?.parse::<u64>().ok()).sum());
-    text.unwrap_or(0)
+/// What only looks at a picture or draws on the preview, not on every picture that goes out: its name, how wide a picture it gets and the work.
+type LookAt = (&'static str, u32, Box<dyn Fn(&mut Frame)>);
+
+fn looks() -> Vec<LookAt> {
+    let cinema = |look: Look| {
+        let layer = CinemaLayer::default();
+        layer.set_look(look);
+        layer
+    };
+    let tools = cinema(Look { peaking: true, zebras: true, false_colour: true, ..Look::default() });
+    let mut out: Vec<LookAt> = vec![("cinema tools without a card: focus, zebras, false colour", 960, Box::new(move |f| tools.tint(f)))];
+    for (name, scope) in [("cinema: histogram, 12 a second", "histogram"), ("cinema: waveform, 12 a second", "waveform"), ("cinema: parade, 12 a second", "parade"), ("cinema: vectorscope, 12 a second", "vectorscope")] {
+        let layer = cinema(Look { scope, ..Look::default() });
+        out.push((name, 960, Box::new(move |f| {
+            layer.analyse(f);
+        })));
+    }
+    out.push(("QR codes, one look", 1920, Box::new(|f| {
+        let _ = crate::qr_reader::look(f);
+    })));
+    out
 }
 
 fn middle(v: &mut [f64]) -> f64 {
@@ -238,7 +268,7 @@ fn run(steps: Vec<StagedStep>, place: Place, pictures: &[Frame], frames: usize) 
     pipeline.set_steps(steps);
     let masks: Vec<_> = (0..pictures.len()).map(mask).collect();
     let (mut card, mut wall, mut cpu) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut cost, mut last) = (telescope_media::costs::Cost::default(), pictures[0].clone());
+    let (mut cost, mut last) = (costs::Cost::default(), pictures[0].clone());
     let warm = 25.min(frames);
     for n in 0..warm + frames {
         // Copied before the clock starts, as the decoder hands over a picture of its own
@@ -246,10 +276,10 @@ fn run(steps: Vec<StagedStep>, place: Place, pictures: &[Frame], frames: usize) 
         let mut frame = Frame::new(source.width, source.height, source.format, source.data.to_vec());
         (frame.number, frame.time_ns) = (n as u64 + 1, 1_000_000_000 + n as u64 * 33_333_333);
         let ctx = Ctx(Some(masks[n % masks.len()].clone()), (256, 144));
-        let (before, began) = (processor_ns(), std::time::Instant::now());
+        let (before, began) = (costs::processor_ns(), std::time::Instant::now());
         last = pipeline.process(frame, &ctx);
-        let (took, used) = (began.elapsed(), processor_ns().saturating_sub(before));
-        cost = telescope_media::costs::take();
+        let (took, used) = (began.elapsed(), costs::processor_ns().saturating_sub(before));
+        cost = costs::take();
         if n >= warm {
             wall.push(took.as_secs_f64() * 1e3);
             cpu.push(used as f64 / 1e6);
@@ -259,9 +289,27 @@ fn run(steps: Vec<StagedStep>, place: Place, pictures: &[Frame], frames: usize) 
     Row { card_ms: (!card.is_empty()).then(|| middle(&mut card)), cpu_ms: middle(&mut cpu), wall_ms: middle(&mut wall), passes: cost.passes, mpix: cost.pixels as f64 / 1e6, ways: pipeline.last_transfers(), held: cost.held, last }
 }
 
+/// Says out loud what the app would log: a shader that doesn't build quietly runs on the processor.
+struct Loud;
+
+impl log::Log for Loud {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            println!("{}: {}", r.level(), r.args());
+        }
+    }
+    fn flush(&self) {}
+}
+
 #[test]
 #[ignore = "a measurement, needs the costs feature and is worth most with --release"]
 fn effect_costs() {
+    if log::set_logger(&Loud).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
     crate::filters::tests_ignore_the_clock::set(true);
     let size = env("COSTS_SIZE").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))).unwrap_or((1920u32, 1080u32));
     let frames = env("COSTS_FRAMES").and_then(|n| n.parse().ok()).unwrap_or(60);
@@ -281,5 +329,16 @@ fn effect_costs() {
                 std::fs::write(std::path::Path::new(&folder).join(format!("{}-{label}.i420", name.replace([' ', ':', ',', '(', ')', '\''], "_"))), &**r.last.data).expect("the picture saved");
             }
         }
+    }
+    for (name, width, look) in looks().iter().filter(|(n, ..)| n.contains(&only) && !"card".eq(&way)) {
+        let source = &pictures[1];
+        let small = Rgb::from_frame(source).expect("a picture").area(*width as usize, (width * source.height / source.width) as usize);
+        let mut used: Vec<f64> = (0..frames).map(|_| {
+            let mut frame = if *width == source.width { source.clone() } else { Frame::new(small.w as u32, small.h as u32, PixelFormat::Rgba, small.data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()) };
+            let before = costs::processor_ns();
+            look(&mut frame);
+            (costs::processor_ns() - before) as f64 / 1e6
+        }).collect();
+        println!("{name:<62}  cpu         - {:>9.3}", middle(&mut used));
     }
 }

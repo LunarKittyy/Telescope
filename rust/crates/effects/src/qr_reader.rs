@@ -437,7 +437,7 @@ impl CpuStep for Reader {
 }
 
 /// The picture shrunk to `WIDTH` if it's wider, as a grey one, and what's in it.
-fn look(frame: &Frame) -> Result<Option<(String, Corners)>, Unreadable> {
+pub(crate) fn look(frame: &Frame) -> Result<Option<(String, Corners)>, Unreadable> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let scale = (WIDTH / w as f64).min(1.0);
     let (dw, dh) = (((w as f64 * scale).round_ties_even() as usize).max(1), ((h as f64 * scale).round_ties_even() as usize).max(1));
