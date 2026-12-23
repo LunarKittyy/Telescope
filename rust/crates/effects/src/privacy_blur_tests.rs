@@ -336,6 +336,25 @@ fn a_stream_that_starts_with_the_switch_on_is_blurred_until_people_were_looked_f
 }
 
 #[test]
+fn the_picture_is_left_alone_only_while_there_is_nobody_to_hide() {
+    let mut rig = Rig::new();
+    let idle = |step: &dyn CpuStep| (step.idle(Some("phone"), false), step.idle(None, false));
+    assert_eq!(idle(&*rig.step()), (true, false), "the switch is off, and a stream nobody named may need it");
+    rig.switch_on();
+    rig.see(1, 1.0);
+    let step = rig.step();
+    assert_eq!(idle(&*step), (true, false));
+    assert!(!step.idle(Some("another phone"), false), "nobody has looked for people there yet");
+    // The step a stream already has wakes up with the count, before a new one is handed out
+    rig.see(2, EVERY);
+    assert!(!idle(&*step).0 && !idle(&*rig.step()).0);
+    rig.see(1, OFF_S + 1.0);
+    assert!(idle(&*rig.step()).0);
+    rig.blur_now();
+    assert!(!idle(&*step).0 && !idle(&*rig.step()).0);
+}
+
+#[test]
 fn a_stream_isnt_kept_blurred_when_people_cant_be_looked_for() {
     for state in [vision::MISSING, vision::FAILED] {
         let mut rig = Rig::new();

@@ -784,6 +784,46 @@ mod tests {
     }
 
     #[test]
+    fn a_step_with_nobody_to_hide_leaves_the_picture_on_the_card_and_hides_the_very_next_one() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{FramePipeline, StagedStep};
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        struct Hides(Arc<AtomicBool>);
+        impl CpuStep for Hides {
+            fn hides(&self) -> bool {
+                true
+            }
+            fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
+                !self.0.load(Ordering::SeqCst)
+            }
+            fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+                frame.data_mut().fill(9);
+            }
+        }
+        let somebody = Arc::new(AtomicBool::new(false));
+        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        pipeline.set_steps(vec![StagedStep { owner: "blur".into(), stage: FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Hides(somebody.clone()))) }]);
+        for hidden in [false, true, false] {
+            let Some(packets) = testenc::h264_hd_in(1, 640, 360, "bt709") else { return eprintln!("no H.264 encoder; skipped") };
+            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            let surface = frame.surface().unwrap().clone();
+            somebody.store(hidden, Ordering::SeqCst);
+            let out = pipeline.process_picture(frame, &NoContext);
+            let copied = surface.as_any().downcast_ref::<Surface>().unwrap().ram.get().is_some();
+            assert_eq!((out.picture().is_some(), copied), (!hidden, hidden), "on the card, copied off it");
+            assert_eq!(pipeline.surface_wish().unwrap().load(Ordering::Relaxed), !hidden);
+            assert_eq!(out.land().data.iter().all(|v| *v == 9), hidden);
+        }
+    }
+
+    #[test]
     fn a_stream_moving_between_the_card_and_the_cpu_sends_every_picture_as_the_cpu_makes_it() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
