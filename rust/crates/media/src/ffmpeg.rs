@@ -764,7 +764,8 @@ impl Codec {
     /// # Safety
     /// self.frame holds a decoded picture on the card.
     unsafe fn map_off_the_card(&mut self) -> i32 {
-        if self.forced_now() == Some(Forced::Copy) || self.hw != Some(Hw::Vaapi) {
+        // By the picture, not this decoder: the one that only downloads was opened without a card
+        if self.forced_now() == Some(Forced::Copy) || Hw::from_pixel_format((*self.frame).format) != Some(Hw::Vaapi) {
             return ff::AVERROR(libc::EIO);
         }
         ff::av_frame_unref(self.sw_frame);

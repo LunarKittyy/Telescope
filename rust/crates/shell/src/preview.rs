@@ -169,7 +169,7 @@ pub fn use_gpu_painter(factory: GpuPainterFactory) {
 fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
@@ -246,6 +246,24 @@ fn adapters_to_try(instance: &wgpu::Instance, preference: Option<wgpu::PowerPref
     ordered
 }
 
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
+    }
+}
+
 /// The card's limits, but with a small binding count: DX12 sizes its shader-visible descriptor heap from it.
 fn window_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
     let mut limits = adapter.limits();
@@ -274,7 +292,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
                 let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                     label: Some("telescope window"),
             required_features: surface_features(&adapter),
-                    required_limits: window_limits(&adapter),
+                    required_limits: layout_limits(window_limits(&adapter), &adapter),
                     memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
                     ..Default::default()
                 })).map_err(|e| e.to_string())?;
@@ -306,7 +324,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope window"),
                     required_features: surface_features(&adapter),
-            required_limits: window_limits(&adapter),
+            required_limits: layout_limits(window_limits(&adapter), &adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         })).map_err(|e| e.to_string())?;
