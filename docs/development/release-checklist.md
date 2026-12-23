@@ -45,7 +45,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 ### Windows packaging
 
-<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
+<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/bt709.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
 
 `windows_pass.py` checks the rest of Windows packaging. These need a real phone:
 
@@ -57,7 +57,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 ### Linux system setup
 
-<!-- due: tools/install.sh .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
+<!-- due: tools/install.sh .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/bt709.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
 
 - [ ] With the module not loaded, Start shows a prompt once with the startup box ticked and after a reboot Start shows no prompt. Unticked, the prompt returns after a reboot.
 - [ ] With the startup box ticked, the extra cameras Telescope #2 to #4 are still there after adding them and rebooting. Removing them and rebooting leaves only Telescope. A setup from before the rename shows Telescope after Unload and Load, and after a reboot too.
