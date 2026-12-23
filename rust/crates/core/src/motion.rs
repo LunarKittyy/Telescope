@@ -290,12 +290,28 @@ pub struct Motion {
     streams: Mutex<HashMap<String, Arc<Mutex<Stream>>>>,
     /// Until this time frames only take over the background
     quiet_until: Mutex<f64>,
+    /// How the frames of the streams the panels have left were turned then, which they still are
+    left: Mutex<HashMap<String, Upright>>,
     ms: Mutex<Vec<f64>>,
 }
 
 impl Motion {
     pub fn new(on_change: OnChange) -> Motion {
-        Motion { on_change, watches: Mutex::new(Arc::new(BTreeMap::new())), streams: Mutex::default(), quiet_until: Mutex::new(f64::NEG_INFINITY), ms: Mutex::default() }
+        Motion { on_change, watches: Mutex::new(Arc::new(BTreeMap::new())), streams: Mutex::default(), quiet_until: Mutex::new(f64::NEG_INFINITY), left: Mutex::default(), ms: Mutex::default() }
+    }
+
+    /// The panels left a stream whose frames were turned like this, or came back to it (None).
+    pub fn left(&self, key: &str, upright: Option<Upright>) {
+        let mut left = self.left.lock().unwrap();
+        match upright {
+            Some(upright) => left.insert(key.to_string(), upright),
+            None => left.remove(key),
+        };
+    }
+
+    /// How a stream's frames are turned: as they were when the panels left it, else as the shown view is.
+    pub fn upright_of(&self, key: &str, shown: Upright) -> Upright {
+        self.left.lock().unwrap().get(key).copied().unwrap_or(shown)
     }
 
     /// Looks for motion in zones for owner, or stops with no zones. Each call starts owner over (nothing moving).

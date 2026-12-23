@@ -7747,6 +7747,10 @@ msgstr "이 컴퓨터용 비전 다운로드가 아직 제공되지 않아요."
 msgid "There's no vision pack for this computer."
 msgstr "이 컴퓨터용 Vision 팩이 없어요."
 
+#, python-brace-format
+msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr "3분할"

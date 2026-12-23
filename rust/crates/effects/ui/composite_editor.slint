@@ -525,11 +525,13 @@ export component CompositeEditor inherits Window {
     in property <color> background-swatch;
     in property <string> picture-name;
     in property <bool> has-picture;
+    in property <string> picture-problem;
     in property <string> colour-target;
     in property <[int]> channels: [0, 0, 0];
     in property <bool> asking-name;
     in property <string> ask-title;
     in property <string> ask-start;
+    in property <string> ask-problem;
     in property <bool> confirming;
     in property <string> confirm-text;
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
@@ -954,6 +956,7 @@ export component CompositeEditor inherits Window {
                             Button { y: Theme.u(1); text: @tr("Picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
                             if has-picture: IconButton { raised: true; y: Theme.u(1.5); icon: Icons.x; label: @tr("No picture"); clicked => { root.no-picture(); } }
                         }
+                        if picture-problem != "": Status { text: picture-problem; kind: "err"; }
                     }
                 }
                 }
@@ -992,6 +995,7 @@ export component CompositeEditor inherits Window {
                     // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
                     init => { self.text = root.ask-start; self.focus(); }
                 }
+                if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
                 HorizontalLayout {
                     spacing: Theme.u(4);
                     alignment: end;

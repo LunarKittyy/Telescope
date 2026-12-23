@@ -602,3 +602,13 @@ fn a_query_value_is_read_the_way_parse_qs_does() {
     assert_eq!(query_value("%2D1"), "-1");
     assert_eq!(query_value("a+b%zz%4"), "a b%zz%4");
 }
+
+#[test]
+fn the_page_stops_saying_on_air_once_the_computer_is_gone() {
+    let folder = env!("CARGO_MANIFEST_DIR");
+    let ran = std::process::Command::new("node").arg(format!("{folder}/src/on_air_page_test.js")).arg(format!("{folder}/web/on-air.js")).output();
+    match ran {
+        Ok(out) => assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr)),
+        Err(_) => assert!(std::env::var_os("CI").is_none(), "the script check needs Node.js, and CI is set"),
+    }
+}
