@@ -7072,6 +7072,9 @@ msgstr "{phone} 上的 Telescope 应用比此应用旧。"
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} 上的 Telescope 应用比此应用旧。请在手机上更新它。"
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB 直连已经配置好了"
 
