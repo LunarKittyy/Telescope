@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
-use telescope_core::media::{DecodeOptions, Media, NetworkStream};
+use telescope_core::audio::SourceAudio;
+use telescope_core::media::{DecodeOptions, FrameReader, Media, NetworkStream};
 use telescope_core::testing::FakeHost;
 use telescope_core::Plugin;
 use telescope_media::FfmpegMedia;
@@ -93,11 +94,15 @@ fn port_pair() -> [UdpSocket; 2] {
     }
 }
 
+type Players = Arc<Mutex<Option<(TcpStream, Instant)>>>;
+
 /// How a camera treats a request to set up its sound.
 #[derive(Clone, Copy, PartialEq)]
 enum Camera {
     Willing,
     RefusesSound,
+    /// Its microphone takes a while: the sound starts this long after the picture.
+    SoundLater(Duration),
 }
 
 /// A camera: passes a sender's RTP and RTCP on inside RTSP's TCP connection to whoever connects, for as long as the test runs.
@@ -112,15 +117,19 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     output.extend(["-f", "rtp", &audio_to, "-sdp_file", sdp_file.to_str().unwrap()]);
     let sending = Sending::to(output.into_iter().map(String::from).collect());
 
-    let players: Arc<Mutex<Option<TcpStream>>> = Arc::default();
+    // Who plays it, and since when
+    let players: Players = Arc::default();
     for (channel, socket) in video_ports.into_iter().chain(audio_ports).enumerate() {
         let players = players.clone();
         thread::spawn(move || {
             let mut packet = [0; 2048];
             while let Ok(size) = socket.recv(&mut packet) {
                 let mut player = players.lock().unwrap();
+                if matches!((kind, &*player), (Camera::SoundLater(wait), Some((_, since))) if channel >= 2 && since.elapsed() < wait) {
+                    continue;
+                }
                 let framed = [&[b'$', channel as u8][..], &(size as u16).to_be_bytes(), &packet[..size]].concat();
-                if player.as_mut().is_some_and(|to| to.write_all(&framed).is_err()) {
+                if player.as_mut().is_some_and(|(to, _)| to.write_all(&framed).is_err()) {
                     *player = None;
                 }
             }
@@ -138,7 +147,7 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     (sending, at)
 }
 
-fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Mutex<Option<TcpStream>>, kind: Camera) {
+fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, kind: Camera) {
     let sdp = loop {
         let text = std::fs::read_to_string(sdp_file).unwrap_or_default();
         if text.contains("m=audio") && text.ends_with('\n') {
@@ -189,7 +198,7 @@ fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Mutex<Opti
                 return;
             }
             if request.starts_with("PLAY") {
-                *player = client.try_clone().ok();
+                *player = client.try_clone().ok().map(|to| (to, Instant::now()));
             }
         }
     }
@@ -227,8 +236,8 @@ fn seconds() -> u64 {
     std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(18)
 }
 
-/// What came of playing a stream for `seconds()`: how much later than its flash each beep was heard, in ms, or None without sound.
-fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
+/// The stream open and its sound's mic, about which nothing is known yet.
+fn opened(name: &str, stream: NetworkStream) -> (Box<dyn FrameReader>, Arc<dyn SourceAudio>) {
     let mut plugin = NetworkStreamPlugin::new(Arc::new(FfmpegMedia), Some(stream));
     let mics = plugin.mics();
     let mut host = FakeHost::new();
@@ -243,7 +252,27 @@ fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
         }
     };
     let decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
-    let mut reader = FfmpegMedia.frame_reader(feed, decoder).unwrap();
+    (FfmpegMedia.frame_reader(feed, decoder).unwrap(), mics)
+}
+
+/// Whether sound arrives within ten seconds of the picture.
+fn heard(name: &str, stream: NetworkStream) -> bool {
+    let (mut reader, mics) = opened(name, stream);
+    let began = Instant::now();
+    while !mics.has(SOURCE) && began.elapsed() < Duration::from_secs(10) {
+        reader.read().unwrap_or_else(|end| panic!("{name} ended: {end:?}"));
+    }
+    mics.has(SOURCE)
+}
+
+/// What the app noted while it ran, for a failure that can't be made to happen again.
+fn noted() -> String {
+    telescope_core::diagnostics::events().lines(50).join("\n")
+}
+
+/// What came of playing a stream for `seconds()`: how much later than its flash each beep was heard, in ms, or None without sound.
+fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
+    let (mut reader, mics) = opened(name, stream);
     let beeps: Arc<Mutex<Vec<Instant>>> = Arc::default();
     let mut worker: Option<AudioWorker> = None;
     let mut flashes = Vec::new();
@@ -285,7 +314,7 @@ fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
 
 /// Sound and picture belong together once the buffers have settled and an RTSP sender has said how its two clocks relate, every few seconds.
 fn together(name: &str, stream: NetworkStream) {
-    let offsets = play(name, stream).unwrap_or_else(|| panic!("{name} has sound"));
+    let offsets = play(name, stream).unwrap_or_else(|| panic!("{name} has no sound: {}", noted()));
     assert!(offsets.len() >= 6, "{name}: {offsets:?}");
     let far = offsets[offsets.len() - 3..].iter().filter(|offset| !(-45.0..=125.0).contains(*offset)).count();
     assert!(far <= 1, "{name}: sound too far from its picture: {offsets:?}");
@@ -319,6 +348,14 @@ fn an_rtsp_cameras_aac_is_heard_with_its_picture() {
     if ready("rtp") {
         let (_sending, port) = camera(&AAC, Camera::Willing);
         together("RTSP with AAC", rtsp(port));
+    }
+}
+
+#[test]
+fn sound_that_starts_after_the_picture_is_heard() {
+    if ready("rtp") {
+        let (_sending, port) = camera(&AAC, Camera::SoundLater(Duration::from_secs(3)));
+        assert!(heard("RTSP with late sound", rtsp(port)), "{}", noted());
     }
 }
 

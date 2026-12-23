@@ -652,6 +652,8 @@ fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control:
         let hidden = Hidden::all(ctx);
         let code = ff::avformat_find_stream_info(ctx, ptr::null_mut());
         hidden.put_back(ctx);
+        // A track whose first packet only comes now would get a parser, which writes the hidden codec over the one put back. The picture has its parser
+        (*ctx).flags |= ff::AVFMT_FLAG_NOPARSE as c_int;
         if code < 0 {
             return Err(failed("couldn't read the stream's description", code));
         }
