@@ -17,8 +17,10 @@
     <string name="black_screen_hint">Double tap to wake</string>
 
     <!-- Update card -->
+    <string name="storage_full_title">This phone\'s storage is full</string>
+    <string name="storage_full_text">Telescope still works, but it can\'t save its pairings. Free up some space. If the phone or the app restarts before that, you may have to pair your computer again.</string>
     <string name="port_busy_title">Another app is using Telescope\'s port</string>
-    <string name="port_busy_text">Your computer can\'t reach this phone because another app is using the port Telescope needs. It is probably another Telescope build, such as Telescope (dev). Close it, then reopen this app.</string>
+    <string name="port_busy_text">Your computer can\'t reach this phone because another app is using the port Telescope needs. It is probably another Telescope build, such as Telescope (dev), or Telescope running for another user of this phone. Close it, then reopen this app.</string>
     <string name="old_computer_title">Computer app is out of date</string>
     <string name="old_computer_text">Update Telescope on %1$s to keep using this phone with it</string>
     <string name="old_computer_text_unnamed">Update Telescope on your computer to keep using this phone with it</string>
@@ -150,6 +152,7 @@
     <string name="local_only">Local only - USB</string>
     <string name="local_only_hint">Only a USB connection can reach the camera.</string>
     <string name="wait_for_computer">Wait for my computer</string>
+    <string name="wait_notifications_off">With notifications off, a computer can only start the camera while this app is open. Allow them in Android\'s settings.</string>
     <string name="wait_for_computer_hint">Let a paired computer start the camera while the screen is off.</string>
 
     <!-- Status card. Keep the ● (streaming) or ○ (not streaming) at the start. -->
@@ -164,6 +167,8 @@
     <string name="status_mic_only">Streaming the mic, camera off</string>
     <string name="status_too_hot">The phone is too hot. The stream is paused until it has cooled down.</string>
     <string name="status_camera_taken">Another app is using the camera. Streaming goes on when it\'s free.</string>
+    <string name="status_camera_access_off">Camera access is switched off on this phone. Switch it on and the picture returns.</string>
+    <string name="status_camera_failed">The phone\'s camera stopped working. Telescope keeps trying to open it again.</string>
     <string name="streaming_started_remotely">Streaming started from your computer</string>
 
     <!-- Settings screen, opened from the gear in the main screen's top bar -->
@@ -269,6 +274,7 @@
     <string name="notif_mic_streaming">Microphone is streaming, camera off</string>
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
+    <string name="notif_wait_again">Tap to keep waiting for your computer</string>
     <string name="notif_usb_link">Linked to your computer over USB</string>
     <string name="notif_usb_files">Use USB for files</string>
     <string name="notif_stop_waiting">Stop waiting</string>

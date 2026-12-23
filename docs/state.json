@@ -189,7 +189,7 @@
     "camera_off": true,
     "camera_error": "The camera didn't turn back on. Another app may be using it.",
     "camera_error_code": "camera_in_use",
-    "camera_taken": true,
+    "camera_gone": "access_off",
     "camera_toggle": true,
     "takes_notes": true,
     "notes": true,

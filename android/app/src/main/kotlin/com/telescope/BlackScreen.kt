@@ -30,6 +30,7 @@ class BlackScreen(private val activity: AppCompatActivity, private val status: (
         override fun handleOnBackPressed() = leave()
     }
     private var swallowing = false
+    val black get() = state.black
     private val hidden = mutableMapOf<View, Int>()  // the main screen's views TalkBack skips while black
 
     init {
@@ -87,8 +88,13 @@ class BlackScreen(private val activity: AppCompatActivity, private val status: (
         return swallowing
     }
 
+    // After Android built the screen again the status only follows once the service answers
+    fun showStatus() {
+        if (state.black && hintStatus.text.toString() != status().toString()) hintStatus.text = status()
+    }
+
     private fun showHint() {
-        hintStatus.text = status()
+        showStatus()
         hint.animate().cancel()
         hint.alpha = 1f
         setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)  // dims again once the hint has faded, so it stays readable

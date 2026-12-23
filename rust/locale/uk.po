@@ -792,6 +792,9 @@ msgstr "Камера"
 msgid "Camera access is off in Windows (Settings > Privacy & security > Camera). Turn it on, then try again"
 msgstr "Доступ до камери вимкнено у Windows (Параметри > Конфіденційність і безпека > Камера). Увімкніть його, а потім спробуйте знову"
 
+msgid "Camera access is switched off on the phone"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Частота кадрів камери"
 
@@ -6941,6 +6944,12 @@ msgstr "Правила USB для Telescope на цьому комп'ютері 
 msgid "Telescope's mic is live"
 msgstr "Мікрофон Telescope активний"
 
+msgid ""
+"Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n"
+"\n"
+"Allow them in the phone's settings, or open Telescope on the phone and try again."
+msgstr ""
+
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Власні ефекти Telescope найбільше навантажують комп'ютер."
 
@@ -7500,6 +7509,9 @@ msgstr ""
 "\n"
 "Перевірте, чи немає на телефоні запиту дозволу або помилки."
 
+msgid "The phone's camera stopped working"
+msgstr ""
+
 msgid "The phone's microphone is in use"
 msgstr "Мікрофон телефону використовується"
 
@@ -7539,6 +7551,12 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Картинка змінилася. Зробіть знімок порожньої кімнати знову."
 
 msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
+
+msgid "The picture returns once Camera access is turned on in the phone's quick settings."
+msgstr ""
+
+msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
 msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
