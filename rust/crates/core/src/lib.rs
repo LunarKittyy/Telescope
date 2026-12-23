@@ -59,6 +59,7 @@ pub mod shell_start;
 pub mod shot;
 pub mod shader;
 pub mod snapshot;
+pub mod socket;
 pub mod source;
 pub mod stack;
 pub mod stats;

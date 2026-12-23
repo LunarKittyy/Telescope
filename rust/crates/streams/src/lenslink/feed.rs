@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use telescope_core::h264;
 use telescope_core::i18n::tr;
 use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::Value;
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);

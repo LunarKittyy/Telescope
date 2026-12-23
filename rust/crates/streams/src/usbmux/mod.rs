@@ -4,7 +4,7 @@
 //! A packet is a 16 byte little-endian header (length with the header, version 1, message 8, tag) and an XML property list. A
 //! Connect that succeeds turns that same connection into a plain byte pipe to the port on the phone.
 
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
