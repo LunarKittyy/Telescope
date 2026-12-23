@@ -490,6 +490,11 @@ impl StreamFlow {
         self.befores.remove(source_id);
     }
 
+    /// The start a banner asked for isn't coming, so neither is its action.
+    pub fn forget_before(&mut self, source_id: &str) {
+        self.befores.remove(source_id);
+    }
+
     /// _on_slots_ready: the extra cameras are there, so what waited for them starts, one at a time.
     pub fn slots_ready(&mut self, host: &mut dyn FlowHost, waiting: Vec<String>) {
         self.announce_idle_outputs(host, None);

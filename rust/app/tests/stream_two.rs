@@ -619,6 +619,22 @@ fn an_extra_camera_that_isnt_set_up_asks_first() {
 }
 
 #[test]
+fn a_banners_action_goes_with_the_no_to_extra_cameras() {
+    let r = one_camera("extra-banner-no");
+    answer(&r, false);
+    r.pump();
+    press_start_again(&r, "oneplus");
+    r.pump();
+    answer(&r, false);
+    r.pump();
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    r.forget_heard();
+    r.add("oneplus");
+    r.pump();
+    assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "a plain Add camera: {:?}", r.heard());
+}
+
+#[test]
 fn two_phones_waiting_for_the_extra_cameras_both_start() {
     let r = one_camera("extra-both");
     r.cameras.held.store(true, Ordering::SeqCst);
