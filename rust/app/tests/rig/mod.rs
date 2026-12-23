@@ -201,6 +201,11 @@ pub struct FakeLink {
     pub usb_forwards: Mutex<std::collections::VecDeque<String>>,
     /// Recovery's next moves wait here to hear whether their route opens.
     pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
+    /// The real Connection's pick, in a test that has one.
+    pub picks: Mutex<Option<Box<dyn Fn() -> Option<String> + Send>>>,
+    /// Names given in the Sources tab, and the sources its eye hides.
+    pub given_names: Mutex<BTreeMap<String, String>>,
+    pub hidden: Mutex<Vec<String>>,
 }
 
 impl FakeLink {
@@ -276,7 +281,16 @@ impl Link for FakeLink {
         self.phones.lock().unwrap().clone()
     }
     fn picked_source(&self) -> Option<String> {
-        self.picked.lock().unwrap().clone()
+        match &*self.picks.lock().unwrap() {
+            Some(picked) => picked(),
+            None => self.picked.lock().unwrap().clone(),
+        }
+    }
+    fn source_name(&self, source_id: &str) -> Option<String> {
+        self.given_names.lock().unwrap().get(source_id).cloned()
+    }
+    fn source_hidden(&self, source_id: &str) -> bool {
+        self.hidden.lock().unwrap().iter().any(|h| h == source_id)
     }
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         note(&self.log, format!("start_route {}", source_id.unwrap_or("")));

@@ -272,7 +272,7 @@ impl Window {
             return s.clone();
         }
         let kind: Box<dyn crate::session::SourceKind> = match self.streams.plugin_sources.borrow().get(&k) {
-            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook())).reporting(self.report_post())),
+            Some(src) => Box::new(PluginKind::new(src.clone(), Some(self.timer_hook())).reporting(self.report_post()).named_by(self.services.as_ref().map(|s| s.link.clone()))),
             None => self.phone_kind(id),
         };
         let source = Source::new(id.map(String::from), kind);
@@ -368,13 +368,15 @@ impl Window {
 
     /// _add_candidates: (id, name) of what Add camera offers, every phone and source that isn't streaming.
     pub fn add_candidates(&self) -> Vec<(String, String)> {
-        let phones = self.services.as_ref().map(|s| s.link.phones()).unwrap_or_default();
+        let link = self.services.as_ref().map(|s| s.link.clone());
+        let phones = link.as_ref().map(|l| l.phones()).unwrap_or_default();
         let phones = phones.into_iter().map(|p| (p.id, p.name));
-        let sources: Vec<(String, String)> = self.streams.plugin_sources.borrow().iter().map(|(id, s)| (id.clone(), s.lock().unwrap().name())).collect();
+        let sources: Vec<(String, String)> = self.streams.plugin_sources.borrow().iter()
+            .map(|(id, s)| (id.clone(), link.as_ref().and_then(|l| l.source_name(id)).unwrap_or_else(|| s.lock().unwrap().name()))).collect();
         let flow = self.streams.flow.borrow();
         let s = &flow.sessions;
         let pending = s.pending.as_ref().map(|p| p.id_str().to_string());
-        phones.chain(sources).filter(|(id, _)| !s.is_streaming_from(Some(id)) && Some(id) != pending.as_ref()).collect()
+        phones.chain(sources).filter(|(id, _)| !s.is_streaming_from(Some(id)) && Some(id) != pending.as_ref() && !link.as_ref().is_some_and(|l| l.source_hidden(id))).collect()
     }
 
     /// _show_add_button.
@@ -562,6 +564,13 @@ impl Window {
             log::info!("{line}");
         }
         *last = line;
+    }
+
+    /// A source may have a new name: the tiles and the plugins that name streams show it.
+    pub(crate) fn sources_renamed(self: &Rc<Self>) {
+        if !self.streams.flow.borrow().sessions.streams.is_empty() {
+            self.sync_streams();
+        }
     }
 
     fn sync_streams(self: &Rc<Self>) {

@@ -1992,6 +1992,7 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
+            Effect::SourcesRenamed => self.sources_renamed(),
             Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
             Effect::SettleStream => self.settle_stream(),
             Effect::Schedule { plugin, token, ms } => {

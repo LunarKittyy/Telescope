@@ -145,6 +145,7 @@ pub enum Effect {
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
+    SourcesRenamed,
     ToggleWindow,
     /// Host::update_stream_output: a new size or rate for a stream's camera (the focused one's without an id).
     UpdateOutput { change: telescope_core::host::OutputChange, source_id: Option<String> },
@@ -1944,6 +1945,9 @@ impl State {
                 }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
+                }
+                if matches!(event, Event::PhonesChanged { .. }) && !self.effects.contains(&Effect::SourcesRenamed) {
+                    self.effects.push(Effect::SourcesRenamed);
                 }
                 if let Event::ResolutionChangeRequested { width, height } = event {
                     self.effects.push(Effect::ResolutionPending { width, height });

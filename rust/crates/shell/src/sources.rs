@@ -1265,6 +1265,8 @@ pub struct PluginKind {
     pub on_timer: Option<TimerHook>,
     /// Where the states of a source with camera controls go.
     pub post: Option<Post>,
+    /// Knows the name it was given in the Sources tab.
+    pub link: Option<Arc<dyn telescope_core::link::Link>>,
     pub park_timer: slint::Timer,
     pub gone_timer: slint::Timer,
     pub unreachable_shown: Cell<bool>,
@@ -1272,11 +1274,15 @@ pub struct PluginKind {
 
 impl PluginKind {
     pub fn new(source: SharedSource, on_timer: Option<TimerHook>) -> PluginKind {
-        PluginKind { source, on_timer, post: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+        PluginKind { source, on_timer, post: None, link: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
     }
 
     pub fn reporting(self, post: Post) -> PluginKind {
         PluginKind { post: Some(post), ..self }
+    }
+
+    pub fn named_by(self, link: Option<Arc<dyn telescope_core::link::Link>>) -> PluginKind {
+        PluginKind { link, ..self }
     }
 
     fn source(&self) -> Arc<dyn StreamSource> {
@@ -1294,7 +1300,8 @@ impl PluginKind {
 
 impl SourceKind for PluginKind {
     fn name(&self) -> String {
-        self.source().name()
+        let source = self.source();
+        self.link.as_ref().and_then(|link| link.source_name(&source.id())).unwrap_or_else(|| source.name())
     }
     fn url(&self) -> String {
         self.source().url()

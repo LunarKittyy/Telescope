@@ -167,6 +167,28 @@ fn the_telescope_cameras_stream_hides_after_the_ones_its_combined_picture_is_mad
     assert!(0 < hid(2) && hid(2) < shown && shown < hid(0), "third {}, shown {shown}, pixel {}", hid(2), hid(0));
 }
 
+#[test]
+fn a_name_given_in_settings_shows_on_the_tile_while_it_streams_and_in_add_camera() {
+    let r = Rig::new("two-renamed");
+    r.offer(rig::FakeSource::new("webcam:desk"));
+    r.offer(rig::FakeSource::new("webcam:unused"));
+    r.start();
+    let choices = |r: &Rig| r.rows("add-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>();
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Browser camera", "Browser camera"]);
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Desk cam".into());
+    r.link.hidden.lock().unwrap().push("webcam:unused".into());
+    r.w.process();
+    assert_eq!(choices(&r), ["OnePlus", "Desk cam"], "the hidden one stays out");
+    r.add("webcam:desk");
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Desk cam");
+    r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Top view".into());
+    r.emit(telescope_core::event::Event::PhonesChanged { count: 2 }); // what Connection says when its list changes
+    r.pump();
+    assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Top view");
+}
+
 fn press_tile_stop(r: &Rig, id: &str) {
     r.w.ui.invoke("tile-stop", &[SValue::String(id.into())]).unwrap();
     r.pump();

@@ -415,6 +415,14 @@ pub trait Link: Send + Sync {
     fn picked_source(&self) -> Option<String> {
         None
     }
+    /// The name someone gave a source that isn't a phone, in the Sources tab.
+    fn source_name(&self, _source_id: &str) -> Option<String> {
+        None
+    }
+    /// Whether the eye in the Sources tab keeps this source out of the lists.
+    fn source_hidden(&self, _source_id: &str) -> bool {
+        false
+    }
 }
 
 /// What the Stream output card picked, as far as the video path goes.
