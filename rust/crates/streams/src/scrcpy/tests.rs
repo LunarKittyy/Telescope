@@ -467,6 +467,21 @@ fn turning_the_plugin_off_ends_a_camera_listing() {
     assert!(!plugin.shared.state().cameras.contains_key("cable1"), "a cancelled listing isn't a phone with no cameras");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_phone_is_picked_by_the_list_the_card_shows() {
+    let (adb, folder) = fake_adb!("scrcpy-picked", "'devices -l') echo;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder);
+    let device = |serial: &str| Device { serial: serial.into(), state: "device".into(), ..Device::default() };
+    plugin.shared.state().set_devices(vec![device("one"), device("two")]);
+    let shown = plugin.card().unwrap().ui.props["device-items"].as_array().unwrap().len();
+    // A look at the phones finds the first one gone, and the card hasn't heard yet
+    plugin.shared.state().set_devices(vec![device("two"), device("three")]);
+    let pick = UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] };
+    plugin.on_ui(&mut telescope_core::testing::FakeHost::new(), &pick);
+    assert_eq!((shown, plugin.shared.state().device.clone()), (2, Some("two".into())));
+}
+
 /// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.
 fn sound(codec: &[u8; 4], frames: &[(i16, i16)]) -> Vec<u8> {
     let mut out = b"Test Phone".to_vec();
