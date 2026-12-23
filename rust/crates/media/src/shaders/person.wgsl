@@ -313,6 +313,11 @@ fn firm_across(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn firm_down(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if frame.follows == 2u {
+        // The model didn't look at this picture: the last one's mask, fitted to this one's edges
+        kept[frame.turn * N + here(o)].w = kept[(1u - frame.turn) * N + here(o)].w;
+        return;
+    }
     var near = 0.0;
     var some = 0.0;
     for (var d = -8; d <= 8; d++) {

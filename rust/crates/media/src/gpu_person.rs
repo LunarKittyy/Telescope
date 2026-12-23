@@ -33,6 +33,8 @@ pub(super) struct PersonKit {
     net_group: wgpu::BindGroup,
     picture_layout: wgpu::BindGroupLayout,
     data: wgpu::Buffer,
+    /// What one picture took when the kit was checked.
+    took: std::time::Duration,
 }
 
 /// One stream's: the last frame's mask, and what the composite and the blur read.
@@ -43,6 +45,8 @@ pub(super) struct PersonState {
     pub(super) room: wgpu::TextureView,
     turn: u32,
     last: Option<(u64, (u32, u32))>,
+    /// Whether the model left the last picture out.
+    skipped: bool,
 }
 
 fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -152,7 +156,7 @@ impl PersonKit {
             ],
         });
         let after = ["firm_across", "firm_down", "pull_in", "means_across", "lines", "lines_across", "lines_down"].map(make).into();
-        Ok(PersonKit { layers, before: make("shrink"), after, net_group, picture_layout, data })
+        Ok(PersonKit { layers, before: make("shrink"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
     pub(super) fn state(&self, gpu: &Gpu) -> PersonState {
@@ -174,18 +178,23 @@ impl PersonKit {
             room: target("person room"),
             turn: 0,
             last: None,
+            skipped: false,
         }
     }
 
-    /// Records the finding for an I420 picture's planes; the state's textures hold the answer once this has run.
-    pub(super) fn find(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &mut PersonState, planes: &[wgpu::Texture; 3], (w, h): (u32, u32), time_ns: u64, cut: &PersonCut) {
-        let follows = state.last.is_some_and(|(at, size)| size == (w, h) && time_ns.checked_sub(at).is_some_and(|age| age < FOLLOWS_NS));
+    /// Records the finding for an I420 picture's planes; the state's textures hold the answer once this has run. `effort` is FrameContext's.
+    pub(super) fn find(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &mut PersonState, planes: &[wgpu::Texture; 3], (w, h): (u32, u32), time_ns: u64, (cut, effort): (&PersonCut, u8)) {
+        let age = state.last.filter(|(_, size)| *size == (w, h)).and_then(|(at, _)| time_ns.checked_sub(at)).filter(|age| *age < FOLLOWS_NS);
+        // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
+        let dear = age.is_some_and(|age| effort > 0 || self.took.as_nanos() as u64 * 4 > age);
+        state.skipped = dear && !state.skipped;
+        let follows = u32::from(age.is_some()) + u32::from(state.skipped);
         state.last = Some((time_ns, (w, h)));
         state.turn ^= 1;
         // A tap reads two pixels a side, so half as many as there are pixels to cover
         let taps = |from: u32| from.div_ceil(2 * WIDTH as u32).clamp(1, 8);
         let half = |of: u32| of as f32 / (2 * chroma(of)) as f32;
-        let mut settings = bytes(&[state.turn, u32::from(follows), taps(w), taps(chroma(w)), Net::shared().answer as u32, Net::shared().room as u32]);
+        let mut settings = bytes(&[state.turn, follows, taps(w), taps(chroma(w)), Net::shared().answer as u32, Net::shared().room as u32]);
         settings.extend([cut.soft, cut.pull_in, half(w), half(h), cut.ramp.0, cut.ramp.1].iter().flat_map(|v| v.to_le_bytes()));
         gpu.queue.write_buffer(&state.settings, 0, &settings);
         let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
@@ -209,12 +218,12 @@ impl PersonKit {
         pass.set_bind_group(1, &group, &[]);
         pass.set_pipeline(&self.before);
         pass.dispatch_workgroups(whole[0], whole[1], 1);
-        for (pipeline, at, [x, y, z]) in &self.layers {
+        for (pipeline, at, [x, y, z]) in self.layers.iter().filter(|_| !state.skipped) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &self.net_group, &[*at]);
             pass.dispatch_workgroups(*x, *y, *z);
         }
-        for pipeline in &self.after {
+        for pipeline in self.after.iter().skip(usize::from(state.skipped)) {
             pass.set_pipeline(pipeline);
             pass.dispatch_workgroups(whole[0], whole[1], 1);
         }
@@ -235,7 +244,7 @@ impl PersonKit {
         let mut best = std::time::Duration::MAX;
         for _ in 0..4 {
             let mut enc = gpu.device.create_command_encoder(&Default::default());
-            self.find(gpu, &mut enc, &mut state, &planes, (w, h), 0, &PersonCut::default());
+            self.find(gpu, &mut enc, &mut state, &planes, (w, h), 0, (&PersonCut::default(), 0));
             enc.copy_buffer_to_buffer(&self.data, (Net::shared().answer * 16) as u64, &read, 0, size);
             let began = std::time::Instant::now();
             let index = gpu.queue.submit([enc.finish()]);
@@ -310,11 +319,12 @@ fn make(gpu: &Gpu) -> Kit {
 
 /// The kit and how long it takes for one picture, once it has shown that it gets it right.
 fn checked(gpu: &Gpu) -> Result<(PersonKit, std::time::Duration), String> {
-    let kit = gpu.scoped(|| PersonKit::build(gpu))??;
+    let mut kit = gpu.scoped(|| PersonKit::build(gpu))??;
     let took = gpu.scoped(|| kit.check(gpu))??;
     if took > SLOWEST {
         return Err(format!("the card needs {:.1} ms a picture", took.as_secs_f64() * 1e3));
     }
+    kit.took = took;
     Ok((kit, took))
 }
 
@@ -333,5 +343,25 @@ mod tests {
         let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
         let took = gpu.scoped(|| kit.check(&gpu)).unwrap().unwrap();
         eprintln!("{}: {:.2} ms a picture", gpu.adapter_name, took.as_secs_f64() * 1e3);
+    }
+
+    #[test]
+    fn a_slow_card_or_a_late_app_lets_the_model_leave_every_second_picture_out() {
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software() && able(&gpu.device.limits(), Net::shared())) else {
+            eprintln!("no graphics card here that finds people: skipped");
+            return;
+        };
+        let mut kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
+        let planes = [(64, 36), (32, 18), (32, 18)].map(|(w, h)| gpu.texture(w, h, wgpu::TextureFormat::R8Unorm));
+        for (took, apart, effort, wanted) in [(5, 33, 0, [false; 4]), (5, 16, 0, [false, true, false, true]), (1, 33, 1, [false, true, false, true]), (9, 300, 1, [false; 4])] {
+            kit.took = std::time::Duration::from_millis(took);
+            let mut state = kit.state(&gpu);
+            let skipped = [1, 2, 3, 4].map(|n| {
+                let mut enc = gpu.device.create_command_encoder(&Default::default());
+                kit.find(&gpu, &mut enc, &mut state, &planes, (64, 36), n * apart * 1_000_000, (&PersonCut::default(), effort));
+                state.skipped
+            });
+            assert_eq!(skipped, wanted, "{took} ms a picture, {apart} ms apart, effort {effort}");
+        }
     }
 }

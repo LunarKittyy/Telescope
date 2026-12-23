@@ -1519,7 +1519,7 @@ pub struct ShaderSlot {
     /// What the step drew for the stream's last frame, for a shader that asks for it (previous).
     history: Mutex<Option<Past>>,
     /// How the card cuts the person out for the frame being drawn, and what that keeps between frames.
-    cut: Option<PersonCut>,
+    cut: Option<(PersonCut, u8)>,
     person: Mutex<Option<person::PersonState>>,
     #[cfg(test)]
     draws: AtomicU64,
@@ -2064,8 +2064,8 @@ impl ShaderSlot {
         passed
     }
 
-    /// Whether the card finds the person for the frame about to be drawn, and how it cuts them out.
-    pub fn set_person(&mut self, cut: Option<PersonCut>) {
+    /// Whether the card finds the person for the frame about to be drawn, how it cuts them out, and FrameContext's effort.
+    pub fn set_person(&mut self, cut: Option<(PersonCut, u8)>) {
         self.cut = cut;
         if cut.is_none() {
             // The next one doesn't follow on from a mask of some time ago
@@ -2075,10 +2075,10 @@ impl ShaderSlot {
 
     /// Records the finding of the person where set_person asked for it, and gives the cutout and what is room.
     fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
-        let (cut, Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
+        let ((cut, effort), Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
         let mut state = self.person.lock().unwrap();
         let state = state.get_or_insert_with(|| kit.state(gpu));
-        kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, cut);
+        kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, (cut, *effort));
         Some((state.fit.clone(), state.room.clone()))
     }
 

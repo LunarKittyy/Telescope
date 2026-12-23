@@ -1034,7 +1034,7 @@ impl Pipeline {
             entry.fails = STEP_FAILS_BEFORE_SKIP;
             return self.withhold_if_hiding(i, frame, chain, ctx);
         }
-        slot.set_person(cut);
+        slot.set_person(cut.map(|cut| (cut, ctx.effort())));
         if let Some(textures) = textures {
             if let Err(why) = slot.set_textures(&gpu, &textures) {
                 // The shader never draws with a picture of the last frame's in place of this one's

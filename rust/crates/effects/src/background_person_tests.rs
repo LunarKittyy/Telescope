@@ -25,6 +25,24 @@ impl FrameContext for Alone {
     }
 }
 
+/// The same for a stream whose frames run late.
+struct Late;
+
+impl FrameContext for Late {
+    fn source_id(&self) -> &str {
+        Alone.source_id()
+    }
+    fn person_mask(&self, frame: &Frame) -> Option<Arc<Vec<u8>>> {
+        Alone.person_mask(frame)
+    }
+    fn colour_preview(&self, frame: &Frame) -> Frame {
+        frame.clone()
+    }
+    fn effort(&self) -> u8 {
+        1
+    }
+}
+
 fn pipeline(config: Value) -> Pipeline {
     pipeline_on(Place::Card, config)
 }
@@ -81,13 +99,14 @@ fn the_card_and_the_processor_cut_the_same_person_out() {
     if !card_finds_people() {
         return;
     }
-    for config in [json!({"mode": "blur"}), json!({"mode": "blur", "blur": 10, "edges": 0}), json!({"mode": "blur", "edges": 9, "cut_in": 4})] {
+    // Late, both let the model look at every second picture and still follow the edges of every one
+    for (config, ctx) in [(json!({"mode": "blur"}), &Alone as &dyn FrameContext), (json!({"mode": "blur", "blur": 10, "edges": 0}), &Alone), (json!({"mode": "blur", "edges": 9, "cut_in": 4}), &Alone), (json!({"mode": "blur"}), &Late)] {
         let (mut card, mut cpu) = (pipeline(config.clone()), cpu_step(config.clone()));
         for number in 0..4 {
             let frame = portrait(1280, 720, number as f32 * 0.02, number);
             let mut here = frame.clone();
-            cpu.process(&mut here, &Alone);
-            let there = card.process(frame.clone(), &Alone);
+            cpu.process(&mut here, ctx);
+            let there = card.process(frame.clone(), ctx);
             assert_eq!(card.last_transfers().1, 1, "only the finished picture comes down");
             let (off, changed) = (apart(&there, &here), apart(&here, &frame));
             assert!(off < 0.6 && changed > 2.0, "{config} frame {number}: {off:.2} levels apart, {changed:.2} from the camera's");
