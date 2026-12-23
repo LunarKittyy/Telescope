@@ -1,6 +1,7 @@
 //! The jitter buffer: holds the phone's audio for the output, in its place by position, so what's lost on the way is a hole of a known
-//! length. It plays a hair faster or slower to follow the phone's clock, cuts or repeats a whole period of the voice when it's further off,
-//! covers what's missing with the voice's own last period, and learns how unevenly audio arrives.
+//! length. On a steady link every sample goes through as it came. What has to be made up for (the phone's clock, a stall) is taken out of or added
+//! to the pauses between words, and words themselves are only touched when nobody pauses. It covers what's missing with the voice's own last
+//! period and learns how unevenly audio arrives.
 
 use std::collections::VecDeque;
 
@@ -18,17 +19,20 @@ pub const LATE_FORGET_S: f64 = 10.0;
 /// Long stalls that come again within this are waited for as far as MAX_TARGET_MS goes.
 pub const STALL_AGAIN_S: f64 = 6.0;
 pub const LEAD_WINDOW_S: i64 = 10;
-/// Playing 0.2% faster or slower can't be heard.
+/// Quiet for this long is a pause between words, and this much of it stays before they go on.
+pub const PAUSE_MS: usize = 60;
+pub const PAUSE_KEPT_MS: usize = 40;
+/// This far off target, a pause gets shorter or longer.
+pub const OFF_MS: f64 = 8.0;
+/// Without a pause for this long (music, a hum), what's further off than ALOUD_MS is made up for in the sound itself...
+pub const NO_PAUSE_S: f64 = 5.0;
+pub const ALOUD_MS: f64 = 8.0;
+/// ...by playing up to 0.2% faster or slower, full at 10 ms off, which can't be heard...
 pub const MAX_SKEW: f64 = 0.002;
-/// Full skew 10 ms off target.
 pub const SKEW_PER_SAMPLE: f64 = MAX_SKEW / (10.0 * RATE as f64 / 1000.0);
-/// This far off target, a period is cut or repeated...
-pub const JUMP_MS: f64 = 12.0;
-/// ...as often as makes this much of a change in speed there...
-pub const JUMP_SPEED: f64 = 0.06;
-/// ...up to this at JUMP_FULL_MS over it: a stall's words are caught up with instead of thrown away.
-pub const JUMP_FULL_SPEED: f64 = 0.3;
-pub const JUMP_FULL_MS: f64 = 150.0;
+/// ...and from this on also by cutting or repeating whole periods, as often as makes 5% of a change in speed.
+pub const JUMP_MS: f64 = 30.0;
+pub const JUMP_SPEED: f64 = 0.05;
 /// Two stretches this alike join without a trace.
 const ALIKE: f32 = 0.6;
 /// Always quiet enough to skip...
@@ -210,6 +214,11 @@ pub struct JitterBuffer {
     pub covered: u64,
     /// The quietest it's been lately (RMS per chunk).
     floor: f64,
+    /// The loudest lately (RMS per chunk).
+    loud: f64,
+    /// Samples it has been quiet for, and has been without a pause for.
+    hushed: usize,
+    talked: usize,
     /// The last pop was a whole chunk of recorded audio.
     pub has_audio: bool,
 }
@@ -250,6 +259,9 @@ impl JitterBuffer {
             ran_dry: 0,
             covered: 0,
             floor: FULL_SCALE as f64,
+            loud: 0.0,
+            hushed: 0,
+            talked: 0,
             has_audio: false,
         }
     }
@@ -436,7 +448,12 @@ impl JitterBuffer {
         self.has_audio = covered == 0;
         self.covered += covered as u64;
         if covered == 0 {
-            self.floor = rms(&out).min(self.floor * floor_rise());
+            let level = rms(&out);
+            self.floor = level.min(self.floor * floor_rise());
+            self.loud = level.max(self.loud / floor_rise());
+            self.hushed = if level < self.hush_limit() { self.hushed + m } else { 0 };
+        } else {
+            self.hushed = 0;
         }
         self.forget();
         out.iter().map(|&v| v.round_ties_even().clamp(-32768.0, FULL_SCALE) as i16).collect()
@@ -481,15 +498,56 @@ impl JitterBuffer {
         if self.waiting {
             return 1.0;
         }
-        let target = self.target as f64;
         self.avg += (self.waited(now) - self.avg) * (m as f64 / (AVERAGE_S * RATE as f64)).min(1.0);
         self.rest -= m as i64;
-        let over = self.avg - target;
-        let over_ms = over * 1000.0 / RATE as f64;
-        if over_ms.abs() > JUMP_MS && self.rest <= 0 && self.cover.is_none() {
+        let over = self.avg - self.target as f64;
+        let off = over.abs() * 1000.0 / RATE as f64;
+        let calm = self.cover.is_none();
+        if self.hushed >= PAUSE_MS * RATE / 1000 {
+            self.talked = 0;
+            if calm && off > OFF_MS {
+                self.change_pause(over);
+            } else if calm && self.pos.fract() != 0.0 {
+                self.pos = self.pos.round(); // back on the samples themselves
+            }
+            return 1.0;
+        }
+        self.talked += m;
+        if (self.talked as f64) < NO_PAUSE_S * RATE as f64 || off < ALOUD_MS {
+            return 1.0;
+        }
+        if off > JUMP_MS && self.rest <= 0 && calm {
             self.jump(over);
         }
         1.0 + (over * SKEW_PER_SAMPLE).clamp(-MAX_SKEW, MAX_SKEW)
+    }
+
+    /// Takes `over` samples out of the pause being heard, or puts them in, as far as the pause goes.
+    fn change_pause(&mut self, over: f64) {
+        let at = self.pos.round() as usize;
+        let step = if over > 0.0 {
+            let limit = self.hush_limit();
+            let hole = self.holes.iter().map(|h| (h.0 - self.first - EDGE as i64).max(0) as usize).find(|&h| h > at).unwrap_or(usize::MAX);
+            let end = self.buf.len().min(hole);
+            let quiet = self.buf[at.min(end)..end].chunks_exact(FADE).take_while(|c| rms(c) < limit).count() * FADE;
+            // Words that go on are only kept away from when they can be seen: a shallow buffer doesn't reach that far
+            let kept = if end - at.min(end) - quiet >= FADE { PAUSE_KEPT_MS * RATE / 1000 } else { FADE + 2 * EDGE };
+            (over as i64).min(quiet as i64 - kept as i64)
+        } else {
+            -(-over as i64).min(self.hushed.min(at.saturating_sub(EDGE)).min(BEHIND - 2 * EDGE) as i64 - FADE as i64)
+        };
+        if step.abs() < (RATE / 1000) as i64 || (step > 0) != (over > 0.0) || at + FADE + 2 * EDGE > self.buf.len() {
+            return;
+        }
+        self.go(at as f64 + step as f64);
+    }
+
+    /// Goes on reading from `to`: the old place fades out for as long as the new one fades in.
+    fn go(&mut self, to: f64) {
+        let old = self.read(self.pos, 1.0, FADE);
+        self.cover = Some(Cover { period: old, said: 0, faded: 0 });
+        self.avg -= to - self.pos;
+        self.pos = to;
     }
 
     /// Cuts (over > 0) or repeats a period, or as much of a pause as there is, and fades across.
@@ -502,36 +560,20 @@ impl JitterBuffer {
         if ahead < LAGS.1 || self.holes.iter().any(|h| h.0 - self.first < (at + BEHIND + FADE) as i64) {
             return;
         }
-        let pause = (over.abs() as usize).min(ahead);
-        let quiet = self.quiet(at, if over > 0.0 { pause + FADE } else { COMPARED });
-        let lag = if quiet && over > 0.0 {
-            pause
-        } else {
-            let (lag, alike) = best_lag(&self.buf, at, over < 0.0);
-            if alike < ALIKE && !quiet && over.abs() < JUMP_FULL_MS * RATE as f64 / 1000.0 {
-                return;
-            }
-            lag
-        };
-        let step = if over > 0.0 { lag as f64 } else { -(lag as f64) };
-        // The old place goes on fading out for as long as the new one fades in
-        let old = self.read(self.pos, 1.0, FADE);
-        self.cover = Some(Cover { period: old, said: 0, faded: 0 });
-        self.pos += step;
-        self.avg -= step;
-        let far = ((over.abs() * 1000.0 / RATE as f64 - JUMP_MS) / (JUMP_FULL_MS - JUMP_MS)).clamp(0.0, 1.0);
-        let speed = if over > 0.0 { JUMP_SPEED + (JUMP_FULL_SPEED - JUMP_SPEED) * far } else { JUMP_SPEED };
-        self.rest = if quiet { 0 } else { (lag as f64 / speed) as i64 };
-    }
-
-    /// Whether the n samples from start (what a skip would leave out, and a bit after) are a quiet moment.
-    fn quiet(&self, start: usize, n: usize) -> bool {
-        let len = self.buf.len();
-        let (a, b) = (start.min(len), (start + n).min(len));
-        b > a && rms(&self.buf[a..b]) < self.quiet_limit()
+        let (lag, alike) = best_lag(&self.buf, at, over < 0.0);
+        if alike < ALIKE {
+            return;
+        }
+        self.go(self.pos + if over > 0.0 { lag as f64 } else { -(lag as f64) });
+        self.rest = (lag as f64 / JUMP_SPEED) as i64;
     }
 
     /// The RMS a quiet moment stays under: near the room's own noise, and never as loud as speech.
+    /// Under this it's a pause and not a soft "s" or "f": near the room's own noise, or 30 dB under the voice.
+    fn hush_limit(&self) -> f64 {
+        self.quiet_limit().min(self.loud / 30.0).max(self.floor * 1.6)
+    }
+
     pub fn quiet_limit(&self) -> f64 {
         dbfs(QUIET_MAX_DBFS).min(dbfs(QUIET_DBFS).max(self.floor * 2.0))
     }
@@ -581,6 +623,13 @@ pub(crate) mod tests {
         5000.0 * (140.0 * t).sin() + 2500.0 * (280.0 * t).sin() + 1200.0 * (700.0 * t).sin()
     }
 
+    /// Words of 700 ms with 200 ms between them, in a room that isn't quite silent.
+    fn talk(i: i64) -> f64 {
+        let at = i.rem_euclid(43_200);
+        let edge = (at.min(33_600 - at) as f64 / 480.0).clamp(0.0, 1.0);
+        voice(i) * edge + ((i * 7919) % 41 - 20) as f64
+    }
+
     fn rig(sound: fn(i64) -> f64) -> Rig {
         let now = Arc::new(Mutex::new(100.0));
         let clock = now.clone();
@@ -620,10 +669,54 @@ pub(crate) mod tests {
     fn a_steady_link_plays_every_sample_soon_and_as_it_was() {
         let mut r = rig(voice);
         r.run(500, |n| vec![n]);
-        assert!(r.fills.iter().all(|&f| f <= 20) && r.fills[400..].iter().all(|&f| f <= 15), "{:?}", r.fills.last());
+        assert!(r.fills.iter().all(|&f| f <= 20), "{:?}", r.fills.last());
         let silent = r.out.chunks(CHUNK).take_while(|c| c.iter().all(|&v| v == 0.0)).count();
         assert_eq!((r.jb.ran_dry, r.jb.covered as usize / CHUNK, silent), (0, silent, 2)); // only the start was covered
         assert!(biggest_step(&r.out) < 400.0); // no clicks, at the start either
+        let behind = (0..4800).find(|b| (0..480).all(|i| r.out[96_000 + i] == voice((96_000 + i) as i64 - b).trunc() as f32)).expect("the sound itself");
+        assert!((48_000..r.out.len() as i64).all(|i| r.out[i as usize] == voice(i - behind).trunc() as f32), "something touched it");
+    }
+
+    /// How much of every word that began in `from` and later came out exactly as it was said.
+    fn whole_words(r: &Rig, from: i64) -> Vec<bool> {
+        let words = from / 43_200 + 1..r.sent * CHUNK as i64 / 43_200 - 1;
+        words.map(|w| {
+            let said: Vec<f32> = (w * 43_200 + 600..w * 43_200 + 33_000).map(|i| talk(i).trunc() as f32).collect();
+            (-3_000..60_000).any(|late| r.out.get((w * 43_200 + 600 + late) as usize..).is_some_and(|o| o.len() >= said.len() && o[..100] == said[..100] && o[..said.len()] == said))
+        }).collect()
+    }
+
+    #[test]
+    fn a_stall_is_caught_up_with_in_the_pauses_and_leaves_every_word_as_it_was() {
+        let mut r = rig(talk);
+        r.run(300, |n| vec![n]);
+        r.run(50, |_| vec![]);
+        r.run(1, |n| (n - 50..=n).collect());
+        assert!(r.fills.last().unwrap() > &450, "what came late is thrown away");
+        let after = r.sent * CHUNK as i64;
+        r.run(700, |n| vec![n]);
+        assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
+        let whole = whole_words(&r, after - 24_000);
+        assert!(whole.len() > 5 && whole.iter().all(|&w| w), "{whole:?}");
+        assert!(biggest_step(r.last(7000)) < 700.0);
+    }
+
+    #[test]
+    fn a_phone_whose_clock_is_off_is_followed_in_the_pauses() {
+        let mut r = rig(talk);
+        for tick in 0..30_000i64 {
+            *r.now.lock().unwrap() += 0.01;
+            while r.sent as f64 <= tick as f64 * (1.0 + 100.0 / 1e6) {
+                r.piece(r.sent);
+                r.sent += 1;
+            }
+            r.pop();
+        }
+        assert_eq!(r.jb.ran_dry, 0);
+        assert!(r.fills[500..].iter().all(|&f| f < 35));
+        let whole = whole_words(&r, 48_000);
+        let hurt: Vec<usize> = (0..whole.len()).filter(|&w| !whole[w]).collect();
+        assert!(hurt.is_empty(), "{hurt:?} of {}", whole.len());
     }
 
     #[test]
@@ -648,7 +741,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_long_gap_fades_out_and_the_words_behind_it_are_caught_up_with() {
+    fn a_long_gap_fades_out_and_music_behind_it_is_caught_up_with_slowly() {
         let mut r = rig(voice);
         r.run(300, |n| vec![n]);
         r.run(50, |_| vec![]);
@@ -656,9 +749,9 @@ pub(crate) mod tests {
         assert_eq!(r.jb.ran_dry, 1);
         r.run(1, |n| (n - 50..=n).collect()); // the stall is over: it all comes at once
         assert!(r.fills.last().unwrap() > &450, "what came late is thrown away");
-        r.run(300, |n| vec![n]);
-        assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
-        assert!(biggest_step(r.last(3000)) < 700.0, "{}", biggest_step(r.last(3000)));
+        r.run(2000, |n| vec![n]); // a sound that never pauses: only a little faster
+        assert!(r.fills.last().unwrap() < &50, "still {} ms behind", r.fills.last().unwrap());
+        assert!(biggest_step(r.last(20_000)) < 700.0, "{}", biggest_step(r.last(20_000)));
         assert!(r.jb.target_ms() < 40, "one long stall made the delay {} ms", r.jb.target_ms());
     }
 
@@ -671,11 +764,11 @@ pub(crate) mod tests {
         r.run(1000, |n| if n % 100 < 8 { vec![] } else if n % 100 == 8 { (n - 8..=n).collect() } else { vec![n] });
         assert_eq!(r.jb.ran_dry, dry);
         r.run(4000, |n| vec![n]);
-        assert!(r.jb.target_ms() < 20 && r.fills.last().unwrap() < &25);
+        assert!(r.jb.target_ms() < 20 && r.fills.last().unwrap() < &30);
     }
 
     #[test]
-    fn a_phone_whose_clock_runs_fast_or_slow_is_followed_without_a_jump() {
+    fn a_tone_from_a_phone_whose_clock_runs_fast_or_slow_is_followed_without_a_jump() {
         for ppm in [200.0, -200.0] {
             let mut r = rig(|i| 8000.0 * (i as f64 * 997.0 / RATE as f64 * std::f64::consts::TAU).sin());
             for tick in 0..60_000i64 {
@@ -687,7 +780,7 @@ pub(crate) mod tests {
                 r.pop();
             }
             assert_eq!(r.jb.ran_dry, 0);
-            assert!(r.fills[500..].iter().all(|&f| f < 30));
+            assert!(r.fills[500..].iter().all(|&f| f < 40));
             assert!(biggest_step(r.last(590_000)) < 1100.0); // the tone's own steepest is 1040
         }
     }
