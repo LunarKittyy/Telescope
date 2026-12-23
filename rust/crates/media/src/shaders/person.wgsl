@@ -193,10 +193,8 @@ fn last(@builtin(global_invocation_id) id: vec3<u32>) {
     data[job.to_at + px] = sum;
 }
 
-// The picture's side. kept holds two pictures of 256 x 144, this frame's and the last one's in turn: Y, U and V in xyz and the mask in w.
+// The picture's side. kept holds two small pictures (256 x 144, or 144 x 256 of a tall one), this frame's and the last one's in turn: Y, U and V in xyz and the mask in w. How certain the model was comes after them.
 
-const W: i32 = 256;
-const H: i32 = 144;
 const N: u32 = 36864u;
 // How far a pixel's fit to the picture reaches
 const REACH: i32 = 4;
@@ -219,6 +217,11 @@ struct Frame {
     // the ramp between room and person
     low: f32,
     high: f32,
+    // the small picture's size
+    size: vec2<i32>,
+    // quarter turns anticlockwise that stand the person up for the model (person_cut's WayUp), and which run this is
+    way: u32,
+    run: u32,
 }
 
 @group(1) @binding(0) var luma: texture_2d<f32>;
@@ -231,12 +234,12 @@ struct Frame {
 @group(1) @binding(7) var room: texture_storage_2d<rgba16float, write>;
 
 fn here(p: vec2<i32>) -> u32 {
-    let c = clamp(p, vec2<i32>(0), vec2<i32>(W - 1, H - 1));
-    return u32(c.y * W + c.x);
+    let c = clamp(p, vec2<i32>(0), frame.size - 1);
+    return u32(c.y * frame.size.x + c.x);
 }
 
 fn averaged(t: texture_2d<f32>, at: vec2<f32>, taps: u32, scale: vec2<f32>) -> f32 {
-    let size = vec2<f32>(f32(W), f32(H));
+    let size = vec2<f32>(frame.size);
     var sum = 0.0;
     for (var y = 0u; y < taps; y++) {
         for (var x = 0u; x < taps; x++) {
@@ -248,6 +251,9 @@ fn averaged(t: texture_2d<f32>, at: vec2<f32>, taps: u32, scale: vec2<f32>) -> f
 
 @compute @workgroup_size(8, 8)
 fn shrink(@builtin(global_invocation_id) id: vec3<u32>) {
+    if !inside(vec2<i32>(id.xy)) {
+        return;
+    }
     let at = vec2<f32>(id.xy);
     let y = averaged(luma, at, frame.taps, vec2<f32>(1.0));
     let u = averaged(blue, at, frame.chroma_taps, frame.chroma_scale);
@@ -263,10 +269,36 @@ fn colour(p: vec4<f32>) -> vec3<f32> {
     return clamp(vec3<f32>(c + 1.596027 * v, c - 0.391762 * u - 0.812968 * v, c + 2.017232 * u) / 255.0, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// The size of the picture the model gets
+fn stood() -> vec2<i32> {
+    return select(frame.size, frame.size.yx, frame.way % 2u == 1u);
+}
+
+// Where the small picture has the pixel at p of the model's
+fn seen_at(p: vec2<i32>) -> vec2<i32> {
+    switch frame.way {
+        case 1u: { return vec2<i32>(frame.size.x - 1 - p.y, p.x); }
+        case 2u: { return frame.size - 1 - p; }
+        case 3u: { return vec2<i32>(p.y, frame.size.y - 1 - p.x); }
+        default: { return p; }
+    }
+}
+
+// And the other way round
+fn stood_at(p: vec2<i32>) -> vec2<i32> {
+    switch frame.way {
+        case 1u: { return vec2<i32>(p.y, frame.size.x - 1 - p.x); }
+        case 2u: { return frame.size - 1 - p; }
+        case 3u: { return vec2<i32>(frame.size.y - 1 - p.y, p.x); }
+        default: { return p; }
+    }
+}
+
 @compute @workgroup_size(8, 8)
 fn first(@builtin(global_invocation_id) id: vec3<u32>) {
-    let w = u32(W / 2);
-    let h = u32(H / 2);
+    let whole = stood();
+    let w = u32(whole.x / 2);
+    let h = u32(whole.y / 2);
     if id.x >= w || id.y >= h {
         return;
     }
@@ -274,28 +306,52 @@ fn first(@builtin(global_invocation_id) id: vec3<u32>) {
     var sum = weights[job.weights + job.outs * 27u + id.z];
     for (var k = 0u; k < 9u; k++) {
         let p = vec2<i32>(id.xy) * 2 + vec2<i32>(i32(k % 3u), i32(k / 3u));
-        if p.x < W && p.y < H {
-            let c = colour(kept[frame.turn * N + here(p)]);
+        if p.x < whole.x && p.y < whole.y {
+            let c = colour(kept[frame.turn * N + here(seen_at(p))]);
             sum += weights[own + k * 3u] * c.r + weights[own + k * 3u + 1u] * c.g + weights[own + k * 3u + 2u] * c.b;
         }
     }
     data[job.to_at + id.z * w * h + id.y * w + id.x] = acted(sum);
 }
 
-fn answered(p: vec2<i32>) -> f32 {
-    let at = u32(p.y / 2 * (W / 2) + p.x / 2);
-    let v = data[frame.answer + at][u32(p.y % 2 * 2 + p.x % 2)];
-    return round(255.0 / (1.0 + exp(-clamp(v, -40.0, 40.0))));
+fn sure(v: vec4<f32>) -> vec4<f32> {
+    return round(255.0 / (1.0 + exp(-clamp(v, vec4<f32>(-40.0), vec4<f32>(40.0)))));
+}
+
+fn answered(at: vec2<i32>) -> f32 {
+    let p = stood_at(at);
+    return sure(data[frame.answer + u32(p.y / 2 * (stood().x / 2) + p.x / 2)])[u32(p.y % 2 * 2 + p.x % 2)];
+}
+
+// person_cut's certainty: how much of what might be a person plainly is one
+@compute @workgroup_size(64)
+fn certain(@builtin(local_invocation_index) j: u32) {
+    var sum = vec2<f32>(0.0);
+    for (var i = j; i < N / 4u; i += 64u) {
+        let v = sure(data[frame.answer + i]);
+        sum += vec2<f32>(dot(v, vec4<f32>(v >= vec4<f32>(230.0))), dot(v, vec4<f32>(1.0)));
+    }
+    part[j] = vec4<f32>(sum, 0.0, 0.0);
+    workgroupBarrier();
+    if j == 0u {
+        for (var i = 1u; i < 64u; i++) {
+            sum += part[i].xy;
+        }
+        kept[2u * N] = vec4<f32>(sum.x / (sum.y + 80.0 * 255.0), f32(frame.run), 0.0, 0.0);
+    }
 }
 
 fn inside(p: vec2<i32>) -> bool {
-    return p.x >= 0 && p.y >= 0 && p.x < W && p.y < H;
+    return p.x >= 0 && p.y >= 0 && p.x < frame.size.x && p.y < frame.size.y;
 }
 
 // ops::firm_mask, across: how many plainly-person pixels are near and how many somewhat sure ones are closer still
 @compute @workgroup_size(8, 8)
 fn firm_across(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     var near = 0.0;
     var some = 0.0;
     for (var d = -8; d <= 8; d++) {
@@ -313,6 +369,9 @@ fn firm_across(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn firm_down(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     if frame.follows == 2u {
         // The model didn't look at this picture: the last one's mask, fitted to this one's edges
         kept[frame.turn * N + here(o)].w = kept[(1u - frame.turn) * N + here(o)].w;
@@ -348,10 +407,14 @@ fn firm_down(@builtin(global_invocation_id) id: vec3<u32>) {
     kept[frame.turn * N + here(o)].w = mask;
 }
 
+// The mask at a pixel, what is only half sure made one or the other: half sure is what lets a room shine through
+fn decided(p: vec2<i32>) -> f32 {
+    return smoothstep(0.3, 0.7, kept[frame.turn * N + here(p)].w);
+}
+
 // The mask, its border pulled in by frame.cut pixels
 fn masked(p: vec2<i32>) -> f32 {
-    let at = frame.turn * N;
-    var least = kept[at + here(p)].w;
+    var least = decided(p);
     if frame.cut <= 0.0 {
         return least;
     }
@@ -359,7 +422,7 @@ fn masked(p: vec2<i32>) -> f32 {
     for (var y = -reach; y <= reach; y++) {
         for (var x = -reach; x <= reach; x++) {
             let past = clamp(f32(max(abs(x), abs(y))) - frame.cut, 0.0, 1.0);
-            least = min(least, mix(kept[at + here(p + vec2<i32>(x, y))].w, 1.0, past));
+            least = min(least, mix(decided(p + vec2<i32>(x, y)), 1.0, past));
         }
     }
     return least;
@@ -368,6 +431,9 @@ fn masked(p: vec2<i32>) -> f32 {
 @compute @workgroup_size(8, 8)
 fn pull_in(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     data[frame.work + here(o)] = vec4<f32>(masked(o), 0.0, 0.0, 0.0);
 }
 
@@ -376,6 +442,9 @@ fn pull_in(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     var a = vec4<f32>(0.0);
     var b = vec4<f32>(0.0);
     var c = vec4<f32>(0.0);
@@ -400,6 +469,9 @@ fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     var a = vec4<f32>(0.0);
     var b = vec4<f32>(0.0);
     var c = vec4<f32>(0.0);
@@ -438,6 +510,9 @@ fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn lines_across(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     var line = vec4<f32>(0.0);
     var m = 0.0;
     for (var x = -REACH; x <= REACH; x++) {
@@ -454,6 +529,9 @@ fn lines_across(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(8, 8)
 fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
     var line = vec4<f32>(0.0);
     var m = 0.0;
     for (var y = -REACH; y <= REACH; y++) {
@@ -465,6 +543,17 @@ fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     m /= f32(2 * REACH + 1);
     let steep = 1.0 / (frame.high - frame.low);
     line = vec4<f32>(line.xyz * steep * vec3<f32>(1.0, 2.0, 2.0), (line.w - frame.low) * steep);
+    // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
+    var inner = 1.0;
+    var outer = 0.0;
+    for (var k = 0; k < 9; k++) {
+        let near = data[frame.work + here(o + vec2<i32>(k % 3 - 1, k / 3 - 1))].x;
+        inner = min(inner, near);
+        outer = max(outer, near);
+    }
+    if outer <= 0.05 || inner >= 0.95 {
+        line = vec4<f32>(0.0, 0.0, 0.0, round(inner));
+    }
     textureStore(fit, o, mix(line, vec4<f32>(0.0, 0.0, 0.0, m), frame.soft));
     let person = data[frame.work + here(o)].x;
     textureStore(room, o, vec4<f32>(1.0 - person, 0.0, 0.0, 1.0));

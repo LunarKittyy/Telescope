@@ -91,13 +91,25 @@ struct Step {
     spares: Vec<Vec<u8>>,
 }
 
+impl Step {
+    /// Whether this stream's picture is hidden now.
+    fn wanted(&self, source_id: &str) -> bool {
+        self.active || self.shown_blurs.load(Ordering::Relaxed) || self.looked.waits_for(source_id)
+    }
+}
+
 impl CpuStep for Step {
     fn hides(&self) -> bool {
         true
     }
 
+    /// With nobody to hide the picture can stay on the graphics card. The pipeline asks again right before the step's turn.
+    fn idle(&self, source_id: Option<&str>, _cut_out: bool) -> bool {
+        source_id.is_some_and(|id| !self.wanted(id))
+    }
+
     fn touch(&self, ctx: &dyn FrameContext) -> Touch {
-        if self.active || self.shown_blurs.load(Ordering::Relaxed) || self.looked.waits_for(ctx.source_id()) { Touch::Changes } else { Touch::Nothing }
+        if self.wanted(ctx.source_id()) { Touch::Changes } else { Touch::Nothing }
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {

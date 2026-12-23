@@ -1454,7 +1454,7 @@ impl Gpu {
             // What is in the picture makes no difference to the time, so empty planes do for any format
             let (w, h) = (frame.width, frame.height);
             let empty = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm));
-            kit.find(self, &mut enc, &mut kit.state(self), &empty, (w, h), 0, (cut, 0));
+            kit.find(self, &mut enc, &mut kit.state(self, (w, h)), &empty, (w, h), 0, (cut, 0));
             used.extend(empty);
         }
         let (_, waited) = self.download_unkept(enc, &[&target], &[4], cancel)?;
@@ -2173,7 +2173,7 @@ impl ShaderSlot {
     fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
         let ((cut, effort), Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
         let mut state = self.person.lock().unwrap();
-        let state = state.get_or_insert_with(|| kit.state(gpu));
+        let state = state.get_or_insert_with(|| kit.state(gpu, (held.width, held.height)));
         kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, (cut, *effort));
         Some((state.fit.clone(), state.room.clone()))
     }

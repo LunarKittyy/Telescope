@@ -91,8 +91,8 @@ fn until(cond: impl Fn() -> bool) -> bool {
 
 #[test]
 fn worker_plays_the_phone_audio_into_the_sink_with_the_token() {
-    let mut answer = b"HTTP/1.1 200 OK\r\nContent-Type: audio/L16\r\nConnection: close\r\n\r\n".to_vec();
-    answer.extend([0x10u8, 0].repeat(200 * 48));
+    let mut answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/x-telescope-audio\r\nConnection: close\r\n\r\n".to_vec();
+    (0u32..20).for_each(|n| answer.extend([&n.to_be_bytes()[..], &[0x10u8, 0].repeat(480)].concat()));
     let (url, seen) = phone(answer);
     let sink = Sink::default();
     let (mut w, statuses) = worker(&url, &sink);
