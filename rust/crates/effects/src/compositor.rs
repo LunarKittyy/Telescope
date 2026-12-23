@@ -205,6 +205,12 @@ pub fn cover(image: &Rgb, w: usize, h: usize) -> Rgb {
     let scale = (w as f64 / image.w as f64).max(h as f64 / image.h as f64);
     let sw = w.max((image.w as f64 * scale).round_ties_even() as usize);
     let sh = h.max((image.h as f64 * scale).round_ties_even() as usize);
+    // A strip most of which falls outside is cut before it's scaled, as whole it can come to gigabytes
+    let (kw, kh) = (((w as f64 / scale).ceil() as usize).clamp(1, image.w), ((h as f64 / scale).ceil() as usize).clamp(1, image.h));
+    if sw.saturating_mul(sh) > 4 * w * h && (kw, kh) != (image.w, image.h) {
+        let kept = Region { data: &image.data, stride: image.w, ch: 3, x0: (image.w - kw) / 2, y0: (image.h - kh) / 2, w: kw, h: kh };
+        return cover(&Rgb { w: kw, h: kh, data: kept.copy() }, w, h);
+    }
     let scaled = if scale < 1.0 {
         resize_area(&image.data, image.w, image.h, 3, sw, sh)
     } else {
