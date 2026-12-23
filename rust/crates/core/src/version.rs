@@ -1,12 +1,22 @@
 //! Which Telescope this is: the repo's VERSION file, as the app reads it, for what's sent out (a User-Agent).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 pub fn version() -> &'static str {
     include_str!("../../../../VERSION").trim()
 }
 
+static AS_RELEASED: AtomicBool = AtomicBool::new(false);
+
+/// Links the downloads of a released build from here on, for pictures of the app that people will see.
+pub fn link_as_released() {
+    AS_RELEASED.store(true, Ordering::Relaxed);
+}
+
 /// Download link for a file from the release this build belongs to (dev builds use nightly).
 pub fn release_asset_url(name: &str) -> String {
-    asset_url_for(version(), option_env!("TELESCOPE_CHANNEL"), name)
+    let channel = if AS_RELEASED.load(Ordering::Relaxed) { Some("stable") } else { option_env!("TELESCOPE_CHANNEL") };
+    asset_url_for(version(), channel, name)
 }
 
 /// A page of the website's help, by its path ("troubleshooting/pairing-fails/#firewall").

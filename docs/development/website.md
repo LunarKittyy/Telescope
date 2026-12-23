@@ -124,12 +124,15 @@ Something that isn't in a stable release yet.
 Click **Add a source**{{ <button_icon name="plus" /> }} or tap the moon button{{ <button_icon name="moon" app="phone" /> }}.
 
 {{ <download os="linux" /> }}
+
+{{ <howto name="pair-a-phone" alt="What happens in the clip" /> }}
 ```
 
 - `upcoming` shows up folded as "New in the next version". Once that version is released it turns into normal text
 - `shot` takes a file from `site/media` and is as wide as the text
 - `pictures` puts small `picture`s next to each other, two in a row. On a phone they're stacked. `caption` is optional. Under a term in a list of settings, start the line without an indent
 - `button_icon` draws a button's icon after its name, without a space between them. `name` is a file from `rust/crates/ui-kit/ui/icons`, or with `app="phone"` one from `android/app/src/main/res/drawable` without its `ic_`. Look up which icon the button has in the running app. Use it for the first mention in a step, at most two in a sentence and never in a heading. A button without a label is named in words, like "the moon button"
+- `howto` shows a clip from `site/media/howto`: `NAME.mp4`, `NAME.av1.mp4` and `NAME-poster.webp`. Narrow windows get the same three named `NAME-vertical`. It loads when it comes into view and stays a poster for people who ask for less motion. The text around it has to make sense without it
 - `download` takes `linux`, `windows` or `android`
 - Tabs with the same `group` switch together and the site remembers the choice. Use `os` for Linux and Windows and `distro` for distros
 - A fold inside a definition list has to be indented by two spaces, like the rest of the text there
