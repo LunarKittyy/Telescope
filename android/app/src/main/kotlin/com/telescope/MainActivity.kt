@@ -177,6 +177,7 @@ class MainActivity : LookActivity() {
 
         btnToggle.setOnClickListener { onToggleClicked() }
         btnPreview.setOnClickListener { startActivity(Intent(this, PreviewActivity::class.java)) }
+        fitHeader()
         findViewById<View>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnBlackScreen.setOnClickListener { blackScreen.enter() }
         // Icon only, so a long press says what it does
@@ -757,6 +758,18 @@ class MainActivity : LookActivity() {
         }
         row.addView(btn)
         return row
+    }
+
+    // Short of room the app's name gets smaller, then goes (the logo says it too), and last goes Preview's word. The buttons always stay whole
+    private fun fitHeader() {
+        val name = findViewById<TextView>(R.id.tvAppName)
+        val room = dp(resources.configuration.screenWidthDp - HEADER_REST_DP)
+        val word = btnPreview.paint.measureText(btnPreview.text.toString())
+        val shown = if (word > room) 0f else word
+        if (shown == 0f) btnPreview.apply { text = null; iconPadding = 0; iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START }
+        val fits = (room - shown) / name.paint.measureText(name.text.toString())
+        if (fits < 0.75f) name.visibility = View.INVISIBLE
+        else if (fits < 1f) name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, name.textSize * fits * 0.98f)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
