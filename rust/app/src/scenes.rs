@@ -1030,7 +1030,8 @@ fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
-    let mut config = main_window_config(false);
+    // The very first phone closes the dialog, so one that pairs here is the second
+    let mut config = main_window_config(pairs);
     config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
     let link = phone_link(adb, network, pairs);
