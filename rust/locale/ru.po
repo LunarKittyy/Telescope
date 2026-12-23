@@ -870,6 +870,10 @@ msgstr "{phone} недоступен по USB"
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "{phone} недоступен по Wi-Fi"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "Отмена"
 

@@ -869,6 +869,10 @@ msgstr "USB पर {phone} से संपर्क नहीं हो पा 
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "Wi-Fi पर {phone} से संपर्क नहीं हो पा रहा है"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "रद्द करें"
 

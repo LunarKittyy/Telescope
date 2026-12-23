@@ -77,15 +77,7 @@ class OrientationWatcher(
                 val v = event.values
                 if (v.size < 3) return
                 val reading = if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-                    val prev = smoothedAccel
-                    val s = if (prev == null) floatArrayOf(v[0], v[1], v[2])
-                    else floatArrayOf(
-                        prev[0] + ACCEL_ALPHA * (v[0] - prev[0]),
-                        prev[1] + ACCEL_ALPHA * (v[1] - prev[1]),
-                        prev[2] + ACCEL_ALPHA * (v[2] - prev[2]),
-                    )
-                    smoothedAccel = s
-                    s
+                    smooth(smoothedAccel, v).also { smoothedAccel = it }
                 } else {
                     v
                 }
@@ -102,9 +94,9 @@ class OrientationWatcher(
 
     fun start() {
         val mgr = manager ?: return
-        val sensor = mgr.getDefaultSensor(Sensor.TYPE_GRAVITY)
-            ?: mgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            ?: return
+        val gravity = mgr.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        val accelerometer = mgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val sensor = (if (accelerometer != null && gravity != null && isSoftware(gravity.vendor)) accelerometer else gravity ?: accelerometer) ?: return
         synchronized(lock) {
             if (activeSensor != null) return
             val ht = HandlerThread("orientation").also { it.start() }
@@ -131,6 +123,12 @@ class OrientationWatcher(
     companion object {
         private const val SAMPLE_PERIOD_US = 200_000  // 5 Hz: cheap while streaming
         private const val MAX_LATENCY_US = 200_000
-        private const val ACCEL_ALPHA = 0.25f
+        private const val ACCEL_ALPHA = 0.5f  // a turn shows after 2 readings, and a shake stays inside the hysteresis
+
+        // Android's own stand-in for a missing gravity sensor runs the gyroscope and compass far faster than the 5 readings a second asked for
+        internal fun isSoftware(vendor: String?): Boolean = vendor == "AOSP"
+
+        internal fun smooth(before: FloatArray?, now: FloatArray): FloatArray =
+            FloatArray(3) { if (before == null) now[it] else before[it] + ACCEL_ALPHA * (now[it] - before[it]) }
     }
 }

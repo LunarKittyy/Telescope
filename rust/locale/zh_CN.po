@@ -868,6 +868,10 @@ msgstr "无法通过 USB 连接 {phone}"
 msgid "Can't reach {phone} over Wi-Fi"
 msgstr "无法通过 Wi-Fi 连接 {phone}"
 
+#, python-brace-format
+msgid "Can't save to the temp folder: {error}"
+msgstr ""
+
 msgid "Cancel"
 msgstr "取消"
 
