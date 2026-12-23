@@ -1,18 +1,17 @@
 // The finish, drawn over the graded picture so the grade doesn't change it: glow, then the vignette, then film grain. Each is skipped
 // (and costs nothing) while its amount is 0.
 //
-// Glow is the bright part of the picture blurred wide (a grid of 9 x 9 taps `gap` whole pixels apart, each with two samples moved by a different
-// amount inside its square for every pixel, so the gaps between taps fill in as a soft noise instead of a copy of the highlight at every tap)
-// and screened back on. The
-// vignette darkens or lightens towards the corners. The grain is brightness only, bunched towards 0 like film, strongest in the
-// mid-tones, one cell of it `cell` whole pixels wide, and different every frame; filters_cpu.rs::finish has the same hash.
+// Glow is the bright part of the picture blurred wide and screened back on, worked out `gap` times smaller: passes 0 and 1
+// average the bright part of each gap x gap block, passes 2 and 3 blur that along each way. The vignette darkens or lightens
+// towards the corners. The grain is brightness only, bunched towards 0 like film, strongest in the mid-tones, one cell of it
+// `cell` whole pixels wide, and different every frame; filters_cpu.rs::finish has the same hash.
 
 struct Params {
     vignette: f32,
     inner: f32,
     round: f32,
     glow: f32,
-    glow_radius: f32,
+    gap: f32,
     grain: f32,
     grain_size: f32,
 }
@@ -29,38 +28,75 @@ fn pcg(v: u32) -> u32 {
     return (w >> 22u) ^ w;
 }
 
-// Where inside its square a tap goes, -0.5 to 0.5 each way, the same for a pixel on every frame
-fn jitter(at: vec2<u32>, n: u32) -> vec2<f32> {
-    let h = pcg(at.x + pcg(at.y + pcg(n + 7919u)));
-    return vec2<f32>(f32(h & 0xffffu), f32(h >> 16u)) / 65536.0 - 0.5;
+fn grain(y: f32, uv: vec2<f32>) -> f32 {
+    let cell = max(floor(params.grain_size * frame.size.y / 1080.0 + 0.5), 1.0);
+    let at = vec2<u32>(uv * frame.size / cell);
+    let h = pcg(at.x + pcg(at.y + pcg(frame.number)));
+    let a = f32(h) / 4294967296.0;
+    let b = f32(pcg(h ^ 0x9E3779B9u)) / 4294967296.0;
+    let tones = 0.25 + 0.75 * 4.0 * y * (1.0 - y);
+    return (a + b - 1.0) * params.grain * 0.12 * tones;
 }
 
-fn bright(uv: vec2<f32>) -> vec3<f32> {
-    let c = sample(uv).rgb;
-    return c * smoothstep(GLOW_FROM, 1.0, luma(c));
+// The bright part at a quarter of the size: every tap sits between four pixels, so it is their mean
+fn pass_0(at: vec2<i32>) -> telescope_soft {
+    var sum = vec3<f32>(0.0);
+    for (var j = 0; j < 2; j++) {
+        for (var i = 0; i < 2; i++) {
+            let c = sample((vec2<f32>(at) * 4.0 + vec2<f32>(vec2<i32>(i, j)) * 2.0 + 1.0) / frame.size).rgb;
+            sum += c * smoothstep(GLOW_FROM, 1.0, luma(c));
+        }
+    }
+    return vec4<f32>(sum * 0.25, 1.0);
+}
+
+// The mean of that over a gap x gap block of the picture
+fn pass_1(at: vec2<i32>) -> telescope_soft {
+    let start = vec2<f32>(at) * params.gap * 0.25;
+    let end = min(start + params.gap * 0.25, frame.size * 0.25);
+    let n = max(vec2<i32>(ceil((end - start) * 0.5)), vec2<i32>(1));
+    let step = (end - start) / vec2<f32>(n);
+    let size = vec2<f32>(passed_size_0());
+    var sum = vec3<f32>(0.0);
+    for (var j = 0; j < n.y; j++) {
+        for (var i = 0; i < n.x; i++) {
+            sum += passed_smooth_0((start + (vec2<f32>(vec2<i32>(i, j)) + 0.5) * step) / size).rgb;
+        }
+    }
+    return vec4<f32>(sum / f32(n.x * n.y), 1.0);
+}
+
+// A Gaussian of sigma 2 over 13 pixels, read in pairs: each tap sits between two pixels, closer to the one that counts more
+const SPREAD = array<vec2<f32>, 4>(vec2<f32>(0.0, 0.199676), vec2<f32>(1.407333, 0.297323), vec2<f32>(3.294215, 0.091848), vec2<f32>(5.201813, 0.010991));
+
+fn pass_2(at: vec2<i32>) -> telescope_soft {
+    let size = vec2<f32>(passed_size_1());
+    let here = (vec2<f32>(at) + 0.5) / size;
+    var sum = passed_smooth_1(here).rgb * SPREAD[0].y;
+    for (var i = 1; i < 4; i++) {
+        let by = vec2<f32>(SPREAD[i].x / size.x, 0.0);
+        sum += (passed_smooth_1(here + by).rgb + passed_smooth_1(here - by).rgb) * SPREAD[i].y;
+    }
+    return vec4<f32>(sum, 1.0);
+}
+
+fn pass_3(at: vec2<i32>) -> telescope_soft {
+    let size = vec2<f32>(passed_size_2());
+    let here = (vec2<f32>(at) + 0.5) / size;
+    var sum = passed_smooth_2(here).rgb * SPREAD[0].y;
+    for (var i = 1; i < 4; i++) {
+        let by = vec2<f32>(0.0, SPREAD[i].x / size.y);
+        sum += (passed_smooth_2(here + by).rgb + passed_smooth_2(here - by).rgb) * SPREAD[i].y;
+    }
+    return vec4<f32>(sum, 1.0);
 }
 
 fn effect(uv: vec2<f32>) -> vec4<f32> {
     var c = sample(uv).rgb;
-    let scale = frame.size.y / 1080.0;
-    let px = 1.0 / frame.size;
     if params.glow > 0.0 {
-        let gap = max(1.0, floor(params.glow_radius * scale / 4.0 + 0.5));
-        let here = vec2<u32>(uv * frame.size);
-        var sum = vec3<f32>(0.0);
-        var total = 0.0;
-        for (var j = -4; j <= 4; j++) {
-            for (var i = -4; i <= 4; i++) {
-                let w = exp(-f32(i * i + j * j) / 8.0);
-                let n = u32((j + 4) * 9 + i + 4);
-                // two samples in each tap's square, so a small highlight is hit by more of them
-                let a = vec2<f32>(f32(i), f32(j)) + vec2<f32>(-0.25) + jitter(here, n * 2u) * 0.5;
-                let b = vec2<f32>(f32(i), f32(j)) + vec2<f32>(0.25) + jitter(here, n * 2u + 1u) * 0.5;
-                sum += 0.5 * w * (bright(uv + a * gap * px) + bright(uv + b * gap * px));
-                total += w;
-            }
-        }
-        c = 1.0 - (1.0 - c) * (1.0 - min(sum / total * params.glow, vec3<f32>(1.0)));
+        // The last column and row of blocks may reach past the picture
+        let glow = passed_smooth_3(uv * frame.size / (params.gap * vec2<f32>(passed_size_3()))).rgb;
+        c = 1.0 - (1.0 - c) * (1.0 - min(glow * params.glow, vec3<f32>(1.0)));
     }
     if params.vignette != 0.0 {
         let aspect = frame.size.x / frame.size.y;
@@ -75,14 +111,7 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
         }
     }
     if params.grain > 0.0 {
-        let cell = max(floor(params.grain_size * scale + 0.5), 1.0);
-        let at = vec2<u32>(uv * frame.size / cell);
-        let h = pcg(at.x + pcg(at.y + pcg(frame.number)));
-        let a = f32(h) / 4294967296.0;
-        let b = f32(pcg(h ^ 0x9E3779B9u)) / 4294967296.0;
-        let y = clamp(luma(c), 0.0, 1.0);
-        let tones = 0.25 + 0.75 * 4.0 * y * (1.0 - y);
-        c = c + (a + b - 1.0) * params.grain * 0.12 * tones;
+        c = c + grain(clamp(luma(c), 0.0, 1.0), uv);
     }
-    return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    return vec4<f32>(c, 1.0);
 }
