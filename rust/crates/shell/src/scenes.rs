@@ -530,7 +530,7 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
 
 /// Puts a banner up, as a plugin's show_issue does.
 pub fn show_banner(w: &std::rc::Rc<window::Window>, key: &str, issue: telescope_core::ui::Issue) {
-    w.state.borrow_mut().banners.show(key, issue);
+    w.state.borrow_mut().banners.show(key, issue, telescope_core::ui::Until::Cleared);
     w.show_banners();
 }
 

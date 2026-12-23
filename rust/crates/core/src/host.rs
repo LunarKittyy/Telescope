@@ -3,7 +3,7 @@
 use crate::event::Event;
 use crate::frame::{Frame, StreamFrame};
 use crate::source::{RouteSpec, StreamSource};
-use crate::ui::{Issue, TrayAction};
+use crate::ui::{Issue, TrayAction, Until};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -574,7 +574,7 @@ pub trait HostSources {
 
 /// The window around the plugins: banners, notifications, the tray and quitting.
 pub trait HostShell {
-    fn show_issue(&mut self, key: &str, issue: Issue);
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until);
     /// One banner, or all of them; with issue, only while key still shows that one.
     fn clear_issue(&mut self, key: Option<&str>, issue: Option<&Issue>);
     fn send_notification(&mut self, title: &str, body: &str, urgent: bool);

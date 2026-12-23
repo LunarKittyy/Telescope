@@ -228,7 +228,7 @@ Each function gets the event as a table with its fields (`e.source_id` here). Th
 | `host.schedule_save()` | Save your settings soon |
 | `host.is_streaming()`, `host.focused_source_id()` | Whether a stream runs, and which one the window shows |
 | `host.phone_control({ action = "torch", value = 1 })` | Send a control to the phone ([the control API](protocol.md)) |
-| `host.show_issue(key, { title = "...", text = "..." })`, `host.clear_issue(key)` | A banner above the window's body |
+| `host.show_issue(key, { title = "...", text = "..." })`, `host.clear_issue(key)` | A banner above the window's body. It stays until you clear it, someone closes it or the shown camera connects |
 | `host.view()`, `host.set_view({ zoom = 2 })` | The window's zoom, pan, flip and rotation |
 | `host.take_view()`, `host.steer_view(zoom, pan_x, pan_y)`, `host.release_view()` | Moving the view yourself, like Auto framing does |
 | `host.want_people(true)` | Hear `people_seen` and `people_tracked` events (needs the vision download). Also keeps the picture's frames coming while no app reads the camera, which are otherwise paused after a few seconds |

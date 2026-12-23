@@ -14,7 +14,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStep, ShaderStep}
 use telescope_core::host::{ColourStage, Host, OutputChange, PickKind, PreviewLayer, PreviewMessage, ViewChange};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::RouteSpec;
-use telescope_core::ui::{added_issue_key, issue_owner, ActionSpec, CardSpec, Issue, IssueDoes, SettingsSection, SlintSource, TrayAction, UiEvent, UiSpec};
+use telescope_core::ui::{added_issue_key, issue_owner, ActionSpec, CardSpec, Issue, IssueDoes, SettingsSection, SlintSource, TrayAction, UiEvent, UiSpec, Until};
 use telescope_core::Event;
 
 /// A plugin running in a runtime. Hooks are Plugin's method names; args is a JSON array of the hook's arguments.
@@ -569,7 +569,7 @@ pub fn call_host(host: &mut dyn Host, info: &PluginInfo, method: &str, args: &Va
         "is_camera_off_auto" => return out(host.is_camera_off_auto()),
         "can_turn_camera_off" => return out(host.can_turn_camera_off()),
         "set_camera_on" => host.set_camera_on(arg(args, "on")?, arg::<Option<bool>>(args, "auto")?.unwrap_or(false)),
-        "show_issue" => host.show_issue(&arg::<String>(args, "key")?, arg::<Issue>(args, "issue")?),
+        "show_issue" => host.show_issue(&arg::<String>(args, "key")?, arg::<Issue>(args, "issue")?, Until::Connected),
         "clear_issue" => host.clear_issue(s("key").as_deref(), None),
         "send_notification" => host.send_notification(&arg::<String>(args, "title")?, &arg::<String>(args, "body")?,
                                                       arg::<Option<bool>>(args, "urgent")?.unwrap_or(true)),

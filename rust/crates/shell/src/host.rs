@@ -10,7 +10,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{Frame, StreamFrame};
 use telescope_core::host::*;
 use telescope_core::source::{RouteSpec, StreamSource};
-use telescope_core::ui::{ActionSpec, Issue, TrayAction};
+use telescope_core::ui::{ActionSpec, Issue, TrayAction, Until};
 
 pub struct Ctx<'a> {
     pub state: &'a mut State,
@@ -323,13 +323,13 @@ impl HostSources for Ctx<'_> {
 }
 
 impl HostShell for Ctx<'_> {
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until) {
         // An added plugin's banner always carries its name in the key, whatever key it asked for, so the window can say who it is from
         let key = match self.state.index(&self.me).filter(|&i| self.state.slots[i].info.added) {
             Some(_) if telescope_core::ui::issue_owner(key).is_none_or(|(owner, _)| owner != self.me) => telescope_core::ui::added_issue_key(&self.me, key),
             _ => key.to_string(),
         };
-        self.state.banners.show(&key, issue);
+        self.state.banners.show_from(&self.me, &key, issue, until);
     }
     fn clear_issue(&mut self, key: Option<&str>, issue: Option<&Issue>) {
         self.state.banners.clear(key, issue);

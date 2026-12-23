@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use telescope_core::host::{ColourStage, RequestId};
 use telescope_core::plugin::Plugin;
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_shell::worker::WorkerEvent;
 
@@ -59,7 +59,7 @@ fn moved_on(name: &str) -> Rig {
 /// A banner's Start for id, with a plugin to hear of it once the panels show it.
 fn press_start_again(r: &Rig, id: &str) {
     let actions = vec![IssueAction { label: "Start".into(), does: IssueDoes::StartAgain { source_id: Some(id.into()), before: Some("go".into()) } }];
-    r.w.state.borrow_mut().banners.show("again", Issue { actions, ..rig::issue("Stopped") });
+    r.w.state.borrow_mut().banners.show("again", Issue { actions, ..rig::issue("Stopped") }, Until::Connected);
     r.w.show_banners();
     r.w.ui.invoke("banner-action", &[SValue::String("again".into()), SValue::Number(0.0)]).unwrap();
 }
@@ -474,10 +474,23 @@ fn a_banners_start_alone_tells_its_plugin_once_the_source_is_picked() {
 #[test]
 fn another_cameras_start_working_keeps_a_stopped_ones_banner() {
     let r = two_streams("two-keeps-banner");
-    r.show_issue("stopped:pixel", "Pixel stopped streaming");
+    r.show_issue("stopped:pixel", "Pixel stopped streaming", Until::CameraConnects("pixel".into()));
     r.worker(1).says("ok", "Streaming");
     r.pump();
     assert!(r.banner("stopped:pixel").is_some());
+}
+
+#[test]
+fn a_camera_that_connects_leaves_the_other_ones_banners() {
+    let r = two_streams("two-other-banners");
+    r.show_issue("heat:pixel", "About Pixel", Until::CameraStops("pixel".into()));
+    r.show_issue("camera_taken:pixel", "About Pixel", Until::CameraConnectsOrStops("pixel".into()));
+    r.worker(1).says("ok", "Stream reconnected");
+    r.pump();
+    assert_eq!(r.banners_up().len(), 2, "{:?}", r.banners_up());
+    r.stop(Some("pixel"));
+    r.pump();
+    assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
 }
 
 #[test]

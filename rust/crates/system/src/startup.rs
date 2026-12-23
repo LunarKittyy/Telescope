@@ -21,7 +21,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::off_default;
 use telescope_core::system::Autostart;
-use telescope_core::ui::{Issue, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{Issue, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "startup";
 const UI: &str = include_str!("../ui/startup.slint");
@@ -214,7 +214,7 @@ impl StartupPlugin {
     pub fn set_open_at_sign_in(&mut self, host: &mut dyn Host, on: bool) {
         match self.autostart.set_enabled(on, true) {
             Ok(()) => host.clear_issue(Some(ISSUE), None),
-            Err(detail) => host.show_issue(ISSUE, Issue { title: detail, text: String::new(), actions: Vec::new(), kind: "err".into(), details: String::new(), tell_dismiss: false }),
+            Err(detail) => host.show_issue(ISSUE, Issue { title: detail, text: String::new(), actions: Vec::new(), kind: "err".into(), details: String::new(), tell_dismiss: false }, Until::Connected),
         }
     }
 
