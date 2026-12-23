@@ -228,6 +228,7 @@ export component Pad inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover, held);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover, held);
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: spoken;
     accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;

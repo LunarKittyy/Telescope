@@ -54,6 +54,7 @@ export component TextField inherits Rectangle {
     border-color: !enabled ? Theme.dis-outline : input.has-focus ? Theme.accent : Theme.ctl-outline(touch.has-hover, false);
     forward-focus: input;
     accessible-role: text-input;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: text;
     accessible-placeholder-text: placeholder;
@@ -247,6 +248,7 @@ export component PictureField inherits Rectangle {
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover, touch.pressed);
     animate background, border-width, border-color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
+    accessible-enabled: enabled;
     accessible-label: name;
     accessible-description: problem != "" ? problem : tip;
     accessible-action-default => { if (enabled) { clicked(); } }

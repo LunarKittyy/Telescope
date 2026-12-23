@@ -31,6 +31,13 @@ export component T inherits Window {{
     )
 }
 
+// What a screen reader hears of each control: whether it can be used
+fn usable(ui: &ComponentInstance) -> Vec<Option<bool>> {
+    use i_slint_backend_testing::{AccessibleRole::*, ElementQuery};
+    let all = ElementQuery::from_root(ui).match_predicate(|e| matches!(e.accessible_role(), Some(Button | Slider | Switch | Combobox | Tab | TextInput)) && e.size().width > 0.0);
+    all.find_all().iter().map(|e| e.accessible_enabled()).collect()
+}
+
 fn hits(ui: &ComponentInstance) -> f32 {
     num(ui, "hits")
 }
@@ -46,9 +53,12 @@ fn goes_quiet(widget: &str, keys: &[Key]) {
     key(&ui, " ");
     key(&ui, "\n");
     assert!(hits(&ui) > 0.0, "the keys do something while it is on: {widget}");
+    let on = usable(&ui);
+    assert!(!on.is_empty() && !on.contains(&Some(false)), "nothing says it is off while it is on: {on:?} {widget}");
     set(&ui, "hits", Value::Number(0.0));
     set(&ui, "on", Value::Bool(false));
     step(500);
+    assert!(usable(&ui).iter().all(|e| *e == Some(false)), "screen readers hear that it is off: {:?} {widget}", usable(&ui));
     for k in keys {
         key(&ui, *k);
     }

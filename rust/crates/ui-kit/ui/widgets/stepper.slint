@@ -28,6 +28,7 @@ component StepArrow inherits Rectangle {
     border-width: enabled && (touch.has-hover || touch.pressed) ? Theme.ctl-outline-w(touch.has-hover, touch.pressed) : 0px;
     border-color: Theme.ctl-outline(touch.has-hover, touch.pressed);
     accessible-role: button;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-description: description;
     accessible-action-default => { if (enabled) { down(); up(); } }

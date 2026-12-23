@@ -251,6 +251,7 @@ component CurveBox inherits Rectangle {
     property <bool> shift-now;
     forward-focus: focus;
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: Spoken.curve(points.length, picked, picked >= 0 && picked < points.length ? points[picked].x : 0, picked >= 0 && picked < points.length ? points[picked].y : 0);
     accessible-description: @tr("Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve.");

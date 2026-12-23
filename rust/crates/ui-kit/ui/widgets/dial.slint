@@ -191,6 +191,7 @@ export component Dial inherits Rectangle {
         : touch.has-hover ? Theme.hover : Theme.raise;
     animate background, border-width, border-color { duration: Motion.tone-for(held); easing: Motion.tone; }
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: read;
     accessible-value-minimum: 0;

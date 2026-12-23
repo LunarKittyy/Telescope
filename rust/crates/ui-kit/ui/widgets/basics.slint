@@ -210,6 +210,7 @@ export component Button inherits Rectangle {
     // A press comes in at once and a hover, a release or Start becoming Stop eases
     animate background, border-width, border-color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
+    accessible-enabled: enabled;
     accessible-label: text;
     accessible-description: (tip == text ? "" : tip) + (tip == text || tip == "" || tip-detail == "" ? "" : ". ") + tip-detail;
     accessible-action-default => { if (enabled) { clicked(); } }

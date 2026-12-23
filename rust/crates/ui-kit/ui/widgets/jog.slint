@@ -62,6 +62,7 @@ export component Jog inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover, dragging);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover, dragging);
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
     accessible-action-increment => { if (enabled) { tapped(1); } }

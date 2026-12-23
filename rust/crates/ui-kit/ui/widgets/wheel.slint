@@ -70,6 +70,7 @@ export component ColourWheel inherits Rectangle {
     property <length> puck-d: 2 * round(Theme.u(9) / 2phx) * 1phx;
     property <length> cross: 2phx;
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: spoken;
     accessible-description: tip + (tip-detail == "" ? "" : ". " + tip-detail) + (tip-hint == "" ? "" : ". " + tip-hint);

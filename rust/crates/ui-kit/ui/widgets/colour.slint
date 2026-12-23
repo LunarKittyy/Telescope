@@ -312,6 +312,7 @@ export component ColourField inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover || open, touch.pressed);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover || open, touch.pressed);
     accessible-role: button;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: hex;
     accessible-expandable: true;

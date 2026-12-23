@@ -146,6 +146,7 @@ export component Segmented inherits Rectangle {
             border-color: off ? Theme.dis-outline : Theme.ctl-outline(seg-touch.has-hover && !on, seg-touch.pressed && !on);
             animate background, border-width, border-color { duration: Motion.tone-for(seg-touch.pressed || quick); easing: Motion.tone; }
             accessible-role: tab;
+            accessible-enabled: !off;
             accessible-label: label + ": " + item;
             accessible-checkable: true;
             accessible-checked: on;
@@ -425,6 +426,7 @@ export component PictureSegmented inherits Rectangle {
         property <bool> over: seg-touch.has-hover;
         changed over => { if (over) { hover-i = i; } else if (hover-i == i) { hover-i = -1; } }
         accessible-role: tab;
+        accessible-enabled: !off;
         accessible-label: label + ": " + item;
         accessible-checkable: true;
         accessible-checked: on;
@@ -693,6 +695,7 @@ export component ChoiceField inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover || open, touch.pressed);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover || open, touch.pressed);
     accessible-role: combobox;
+    accessible-enabled: enabled;
     accessible-label: caption != "" ? caption : name;
     accessible-value: shown < 0 ? placeholder : items[shown];
     accessible-expandable: true;

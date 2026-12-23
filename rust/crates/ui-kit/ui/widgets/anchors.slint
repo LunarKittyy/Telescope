@@ -71,6 +71,7 @@ export component AnchorFrame inherits Rectangle {
     border-width: Theme.outline-w;
     border-color: enabled ? Theme.outline : Theme.dis-outline;
     accessible-role: tab-list;
+    accessible-enabled: enabled;
     accessible-label: label;
     TouchRing { setting: root.setting; width: parent.width; height: parent.height; radius: Theme.r-ctl; }
     // The picture the anchors are places on: its outline, so the dots are positions on something
@@ -98,6 +99,7 @@ export component AnchorFrame inherits Rectangle {
         width: hit;
         height: hit;
         accessible-role: tab;
+        accessible-enabled: root.enabled;
         accessible-label: label + ": " + item;
         accessible-checkable: true;
         accessible-checked: on;
