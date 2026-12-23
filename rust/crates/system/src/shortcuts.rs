@@ -21,7 +21,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::actions;
+use telescope_core::actions::{self, PhoneAction, PHONE_ACTIONS};
 use telescope_core::event::Event;
 use telescope_core::fuzzy::{self, Doc};
 use telescope_core::host::{Host, Poster};
@@ -230,6 +230,16 @@ impl ShortcutsPlugin {
         self.actions.iter().find(|(_, a)| a.id == id)
     }
 
+    /// An action that comes and goes with the phone, while the plugin that lists it is there.
+    fn phone_action(&self, id: &str) -> Option<&'static PhoneAction> {
+        PHONE_ACTIONS.iter().find(|a| a.id == id && self.actions.iter().any(|(plugin, _)| plugin.as_deref() == Some(a.plugin)))
+    }
+
+    /// Whether this version has the action, on the phone that's connected or on another.
+    fn has_action(&self, id: &str) -> bool {
+        self.action(id).is_some() || self.phone_action(id).is_some()
+    }
+
     pub fn bindings(&self) -> &[Binding] {
         &self.bindings
     }
@@ -271,8 +281,9 @@ impl ShortcutsPlugin {
         if let (true, Some(_)) = (self.started, self.backend.as_ref()) {
             let skip = clashes(&self.bindings);
             let hotkeys: Vec<Hotkey> = self.bindings.iter()
-                .filter(|b| b.global && !skip.contains(&b.id) && self.action(&b.action).is_some())
-                .map(|b| Hotkey { id: b.id.clone(), keys: b.keys.clone(), description: self.describe(b) })
+                .filter(|b| b.global && !skip.contains(&b.id) && self.has_action(&b.action))
+                // One the phone brings is named the same with and without it, so its coming changes nothing here
+                .map(|b| Hotkey { id: b.id.clone(), keys: b.keys.clone(), description: self.phone_action(&b.action).map_or_else(|| self.describe(b), |a| tr(a.label)) })
                 .collect();
             // Rebinding can ask the user to confirm them all again (Plasma)
             if self.last_global.as_ref() != Some(&hotkeys) {
@@ -288,7 +299,7 @@ impl ShortcutsPlugin {
     pub fn describe(&self, binding: &Binding) -> String {
         match self.action(&binding.action) {
             Some((_, action)) => summary(action, &clean_full_params(action, &binding.params)),
-            None => binding.action.clone(),
+            None => self.phone_action(&binding.action).map_or_else(|| binding.action.clone(), |a| tr(a.label)),
         }
     }
 
@@ -297,7 +308,7 @@ impl ShortcutsPlugin {
         if clashes(&self.bindings).contains(&binding.id) {
             return (tr("Key used by a shortcut above"), false);
         }
-        if self.action(&binding.action).is_none() {
+        if !self.has_action(&binding.action) {
             return (tr("Not in this version of Telescope"), false);
         }
         if !binding.global {
@@ -316,7 +327,7 @@ impl ShortcutsPlugin {
     /// global one too: a system that took the key never lets it reach us, and the portal may have bound another key.
     fn binding_for_keys(&self, keys: &str) -> Option<&Binding> {
         let b = self.bindings.iter().find(|b| b.keys == keys)?;
-        self.action(&b.action).is_some().then_some(b)
+        self.has_action(&b.action).then_some(b)
     }
 
     fn press(&mut self, host: &mut dyn Host, id: &str, source: Source, repeat: bool, scan: u32) -> Option<String> {
@@ -1517,6 +1528,31 @@ mod tests {
         let props = plugin.section_props();
         assert_eq!(props["save-enabled"], json!(true));
         assert!(props["problem"].as_str().unwrap().contains("text boxes of other apps"), "{}", props["problem"]);
+    }
+
+    #[test]
+    fn a_shortcut_for_what_the_phone_brings_works_once_the_phone_is_there() {
+        let set = json!({"op": "set", "option": "50hz"});
+        let (mut plugin, mut host, seen) = make(json!([
+            b("a", "Ctrl+Alt+F", "camera.anti_flicker", set.clone(), true),
+            b("b", "Ctrl+Alt+G", "camera.anti_flicker", set, false),
+            b("c", "Ctrl+Alt+H", "camera.from_the_future", json!({}), true),
+            b("d", "Ctrl+Alt+I", "stream.phone_quality", json!({}), true),
+        ]), false, true);
+        let handed = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().applied.clone();
+        let before = handed(&seen);
+        let named: Vec<_> = before[0].iter().map(|h| (h.id.as_str(), h.description.as_str())).collect();
+        assert_eq!(named, [("a", "Anti-flicker")], "at the start, not the one of a plugin that's off or one nobody has");
+        assert_eq!(plugin.where_works(&plugin.bindings()[1]), ("In Telescope".into(), true));
+        assert!(!plugin.on_key(&mut host, &key("g", true, true)), "without the phone the key does nothing");
+        host.actions.push(("camera_control".into(), actions::choice_action("camera.anti_flicker", "Anti-flicker", "Camera", "", &[("50hz", "50 Hz".into())])));
+        plugin.on_key(&mut host, &key("g", true, true));
+        plugin.on_event(&mut host, &Event::Posted { owner: "shortcuts".into(), token: HOTKEY.into(), data: json!({"kind": "pressed", "id": "a"}) });
+        assert_eq!(ran(&host).len(), 2, "{:?}", ran(&host));
+        // Settings changed with the phone there still hands the system nothing new
+        ui(&mut plugin, &mut host, "remove", json!([1]));
+        plugin.apply(&mut host);
+        assert_eq!(handed(&seen), before);
     }
 
     #[test]

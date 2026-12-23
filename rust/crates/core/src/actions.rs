@@ -221,6 +221,21 @@ pub fn choice_action(id: &str, label: &str, group: &str, keywords: &str, options
     }
 }
 
+/// An action its plugin only lists once a phone that has it is connected.
+pub struct PhoneAction {
+    pub plugin: &'static str,
+    pub id: &'static str,
+    /// Its label's English text.
+    pub label: &'static str,
+}
+
+/// Every such action, so a global shortcut for one can be given to the system before the phone is there.
+pub const PHONE_ACTIONS: &[PhoneAction] = &[
+    PhoneAction { plugin: "camera_control", id: "camera.anti_flicker", label: "Anti-flicker" },
+    PhoneAction { plugin: "microphone", id: "microphone.input", label: "Phone mic input" },
+    PhoneAction { plugin: "stream_output", id: "stream.phone_quality", label: "Quality" },
+];
+
 /// One choice as a key sees it.
 pub struct Choice<'a> {
     pub value: &'a str,

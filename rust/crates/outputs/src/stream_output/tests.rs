@@ -1326,6 +1326,7 @@ fn a_source_with_its_own_format_is_sent_nothing_nobody_picked() {
     p.on_phone_state(&mut host, &own_state(1920, 1080, 60));
     p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_INITIAL.into() });
     assert!(controls(&host).is_empty(), "{:?}", controls(&host));
+    assert!(telescope_core::testing::is_phone_action(NAME, &p.actions(), "stream.phone_quality"));
     let props = p.props();
     assert_eq!((&props["phone-only-hidden"], &props["own-format"], &props["phone-quality"]), (&json!(false), &json!(true), &json!(1)));
     assert_eq!((&props["fps-items"], &props["fps-current"]), (&json!(["30 fps", "60 fps"]), &json!(1)));
