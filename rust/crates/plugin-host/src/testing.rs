@@ -7,6 +7,7 @@ use crate::package::{Installed, PluginFolder};
 use crate::switches::Switches;
 use serde_json::{json, Value};
 use std::path::Path;
+use telescope_core::controls::Controls;
 use telescope_core::frame::{FrameStep, ShaderStep};
 use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
@@ -225,6 +226,9 @@ pub fn check(folder: &Path) -> Report {
         let spec = t.plugin.ui_spec(&v);
         report.step("the card's .slint file", spec.and_then(|s| check_ui(&s)));
     }
+    if let Some(v) = hook(&mut t, &mut report, "controls", vec![], false) {
+        report.step("the card's controls", Controls::from_json(&t.installed.name, &v).map(|_| ()));
+    }
     if let Some(v) = hook(&mut t, &mut report, "header_widget", vec![], false) {
         report.step("the header widget's .slint file", t.plugin.ui_spec(&v).and_then(|s| check_ui(&s)));
     }
@@ -292,7 +296,12 @@ fn check_shader(t: &mut PluginTest, report: &mut Report) {
     if !t.defines("frame_step") {
         return;
     }
-    match t.call_without_host("frame_step", vec![]) {
+    // With every switch on, or a plugin that starts off would never show its shader
+    let mut values = t.plugin.card_controls().map_or(Value::Null, Controls::values);
+    for v in values.as_object_mut().into_iter().flat_map(|m| m.values_mut()).filter(|v| v.is_boolean()) {
+        *v = json!(true);
+    }
+    match t.call_without_host("frame_step", vec![values]) {
         Err(e) => report.step("frame_step()", Err(e)),
         Ok(Value::Null) => {}
         Ok(v) => {
