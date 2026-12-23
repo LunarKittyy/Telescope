@@ -344,7 +344,7 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Fade` | An opacity: bubbles, tooltips | 120 ms in, 100 ms out |
 | `Unfold` | A card or section opening and closing | 170 ms open, 130 ms shut |
 | `Press` | A button's face going back after a click | 220 ms, in at once |
-| `StartGlow` (the shell's `frame.slint`) | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second, then a still ring; still from the start with motion reduced or off |
+| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second, then a still ring; still from the start with motion reduced or off |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -362,7 +362,7 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion but `StartGlow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
 - Springs are animated on a built-in element number (a border width), not on a property of the component and not on an x, since the interpreter the app runs the kit through only preserves the speed for built-in non-geometry properties.
 - `transform-scale` (the bubble's pop) is drawn by the femtovg renderer and ignored by the software one, which the tests and renders use.

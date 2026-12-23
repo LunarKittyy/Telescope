@@ -1332,7 +1332,11 @@ fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
 fn first_start(width: f32) -> Setup {
     let changes = Changes { vcam_ready: true, ..Changes::default() };
     Setup {
-        then: Some(Box::new(|w| wait(w, 2600))),
+        then: Some(Box::new(|w| {
+            // The glow as it stands once its breaths are over
+            telescope_shell::motion::set(&w.ui, telescope_shell::motion::Motion::Reduced);
+            wait(w, 400);
+        })),
         ..Setup::window(Some(services_with(phone_link(false, true, false), changes)), main_window_config(true), width, 900.0)
     }
 }

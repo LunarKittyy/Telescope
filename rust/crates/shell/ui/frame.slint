@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -67,25 +67,6 @@ export component HeaderIconButton inherits Rectangle {
     }
 }
 
-// The soft ring round Start streaming until the first stream: three slow breaths, then it stays still and costs nothing. Without movement
-// (Motion reduced or off) it is still from the start.
-component StartGlow inherits Rectangle {
-    property <float> breaths: 3;
-    // How many breaths have passed. It ends where a breath begins, so coming to rest doesn't show
-    property <float> passed;
-    property <float> level: Motion.moves && passed < breaths ? min(1, passed * 4) * (0.65 + 0.35 * Math.sin(passed * 360deg)) : 0.65;
-    Timer { interval: 33ms; running: Motion.moves && passed < breaths; triggered => { passed += 33 / 2600; } }
-    for ring in [{ by: 2px, ink: 0.95 }, { by: 4px, ink: 0.42 }, { by: 6px, ink: 0.16 }]: Rectangle {
-        x: -ring.by;
-        y: -ring.by;
-        width: root.width + 2 * ring.by;
-        height: root.height + 2 * ring.by;
-        border-radius: Theme.r-ctl + ring.by;
-        border-width: 2px;
-        border-color: Theme.accent.with-alpha(ring.ink * level);
-    }
-}
-
 // Start streaming: the one white button in the window (violet in Classic), black with a white outline while streaming (red in Classic).
 export component StartButton inherits Rectangle {
     in property <string> text;
@@ -120,7 +101,7 @@ export component StartButton inherits Rectangle {
     accessible-role: none;
     long := Text { visible: false; text: root.text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
     short := Text { visible: false; text: root.short-text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
-    if root.glow && root.enabled && !root.streaming: StartGlow { width: root.width; height: root.height; }
+    if root.glow && root.enabled && !root.streaming: Glow { width: root.width; height: root.height; }
     btn := Button {
         width: parent.width;
         height: parent.height;
