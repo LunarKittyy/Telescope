@@ -272,6 +272,7 @@
     <string name="notif_mic_streaming">Microphone is streaming, camera off</string>
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
+    <string name="notif_wait_again">Tap to keep waiting for your computer</string>
     <string name="notif_usb_link">Linked to your computer over USB</string>
     <string name="notif_usb_files">Use USB for files</string>
     <string name="notif_stop_waiting">Stop waiting</string>
