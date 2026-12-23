@@ -737,7 +737,13 @@ impl Window {
     /// restart_vcam_canvas: stop the stream, reload the driver on Linux, and start it again at the new canvas.
     pub fn restart_canvas(self: &Rc<Self>, plugin: &str, request: telescope_core::host::RequestId, shows_command: bool) {
         let posts = self.state.borrow().posts.clone();
-        if self.streams.flow.borrow().sessions.streams.len() > 1 {
+        let several = {
+            let flow = self.streams.flow.borrow();
+            let s = &flow.sessions;
+            // One starting or waiting next to a stream has the panels, so the restart below would be its and not the stream's
+            !s.streams.is_empty() && s.streams.len() + usize::from(s.waking) + usize::from(s.pending.is_some()) > 1
+        };
+        if several {
             // The reload needs every virtual camera free, and would drop the extra ones
             let event = Event::RequestDone { request, ok: false, message: tr("Stop all but one camera first, then apply again"), data: serde_json::json!({}) };
             return posts.push_event(plugin, event);

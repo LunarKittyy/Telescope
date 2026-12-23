@@ -393,6 +393,30 @@ fn re_pairing_a_phone_while_another_starts_restarts_it_after() {
 }
 
 #[test]
+fn a_canvas_change_waits_while_a_second_camera_starts_or_waits_to_join() {
+    let refused = |r: &Rig| r.heard().iter().any(|l| l.starts_with("panel done false Stop all but one camera first"));
+    let r = Rig::new("two-canvas-waking");
+    r.start();
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    r.link.hold_wakes(false);
+    r.until("both stream", |r| r.workers_made() == 2);
+    drop(r);
+
+    let r = Rig::new("two-canvas-waiting");
+    r.offer(rig::FakeSource { waits: true, ..rig::FakeSource::new("browser") });
+    r.start();
+    r.w.with_flow(|flow, host| flow.add_stream(host, "browser"));
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.pump();
+    assert!(refused(&r) && !r.worker(0).is_stopped(), "{:?}", r.heard());
+    assert_eq!(r.streaming(), ["pixel"]);
+}
+
+#[test]
 fn a_canvas_change_waits_for_one_camera() {
     let r = two_streams("two-canvas");
     r.w.restart_canvas("panel", RequestId(1), true);
