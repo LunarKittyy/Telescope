@@ -48,7 +48,7 @@ class MainActivity : LookActivity() {
     private lateinit var cardPermissions: CardView
     private lateinit var layoutPermissionsContainer: LinearLayout
     private lateinit var cardUpdate: View
-    private lateinit var cardPortBusy: View
+    private lateinit var cardProblem: View
     private lateinit var cardOldComputer: View
     private lateinit var tvOldComputer: TextView
     private lateinit var cardComputerVersion: View
@@ -77,6 +77,7 @@ class MainActivity : LookActivity() {
             updateStatusText()
             renderComputerVersion()
             renderOldComputer()
+            renderProblem()
             uiHandler.postDelayed(this, 1000)
         }
     }
@@ -183,7 +184,7 @@ class MainActivity : LookActivity() {
         // Icon only, so a long press says what it does
         androidx.appcompat.widget.TooltipCompat.setTooltipText(btnBlackScreen, getString(R.string.black_screen_description))
         cardUpdate    = findViewById(R.id.cardUpdate)
-        cardPortBusy  = findViewById(R.id.cardPortBusy)
+        cardProblem   = findViewById(R.id.cardProblem)
         cardOldComputer = findViewById(R.id.cardOldComputer)
         tvOldComputer = findViewById(R.id.tvOldComputer)
         cardComputerVersion = findViewById(R.id.cardComputerVersion)
@@ -199,6 +200,14 @@ class MainActivity : LookActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_BLACK, blackScreen.black)
+    }
+
+    // What keeps a computer from reaching the phone or finding it again
+    private fun renderProblem() {
+        val busy = SessionEndpoint.portBusy
+        cardProblem.visibility = if (busy || SessionEndpoint.storageFull) View.VISIBLE else View.GONE
+        findViewById<CardHeader>(R.id.headerProblem).title.show(getString(if (busy) R.string.port_busy_title else R.string.storage_full_title))
+        findViewById<TextView>(R.id.tvProblem).show(getString(if (busy) R.string.port_busy_text else R.string.storage_full_text))
     }
 
     // An older Telescope on a computer keeps trying the old ports: say so, with its name when this phone knows it
@@ -235,8 +244,6 @@ class MainActivity : LookActivity() {
         renderPairing()
         renderUpdate()
         // Reachable while screen is up; service holds reference after screen goes dark
-        SessionEndpoint.portBusyListener = { busy -> runOnUiThread { cardPortBusy.visibility = if (busy) View.VISIBLE else View.GONE } }
-        cardPortBusy.visibility = if (SessionEndpoint.portBusy) View.VISIBLE else View.GONE
         SessionEndpoint.screenStarted(this)
         syncWaitForComputer()
         AccessoryLink.resume(this)
@@ -300,7 +307,6 @@ class MainActivity : LookActivity() {
         unregisterReceiver(pairReceiver)
         NetworkPairing.requests.listener = null
         closePairDialog()
-        SessionEndpoint.portBusyListener = null
         SessionEndpoint.screenStopped()
         super.onStop()
     }

@@ -17,6 +17,8 @@
     <string name="black_screen_hint">Double tap to wake</string>
 
     <!-- Update card -->
+    <string name="storage_full_title">This phone\'s storage is full</string>
+    <string name="storage_full_text">Telescope still works, but it can\'t save its pairings. Free up some space. If the phone or the app restarts before that, you may have to pair your computer again.</string>
     <string name="port_busy_title">Another app is using Telescope\'s port</string>
     <string name="port_busy_text">Your computer can\'t reach this phone because another app is using the port Telescope needs. It is probably another Telescope build, such as Telescope (dev), or Telescope running for another user of this phone. Close it, then reopen this app.</string>
     <string name="old_computer_title">Computer app is out of date</string>
