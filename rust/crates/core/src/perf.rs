@@ -35,7 +35,7 @@ pub fn record(stage: &str, ns: u64) {
 }
 
 /// How many streams can follow their own slowest stage at once.
-const WATCHERS: usize = 8;
+const WATCHERS: usize = 9;
 #[allow(clippy::declare_interior_mutable_const)]
 const NO_PEAKS: [AtomicU32; STAGES.len()] = [const { AtomicU32::new(0) }; STAGES.len()];
 /// Each watcher's slowest time of every stage since it last asked.

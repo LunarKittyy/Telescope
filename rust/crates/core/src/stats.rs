@@ -935,7 +935,15 @@ impl Hub {
             let streaming = !hub.sources.lock().unwrap_or_else(|p| p.into_inner()).is_empty();
             hub.follow_power(streaming, crate::monitor::power_saver);
             if let Some(bus) = bus.filter(|_| hub.worth_sending()) {
-                bus.emit(Event::StatsUpdated { snapshot: hub.snapshot() });
+                let snapshot = hub.snapshot();
+                if let Some(path) = std::env::var_os("TELESCOPE_NINE_STATS") {
+                    use std::io::Write;
+                    let mut small = serde_json::to_value(&snapshot).unwrap_or_default();
+                    small["series"] = serde_json::Value::Null;
+                    small["at_ns"] = monotonic_ns().into();
+                    let _ = std::fs::OpenOptions::new().create(true).append(true).open(path).map(|mut f| writeln!(f, "{small}"));
+                }
+                bus.emit(Event::StatsUpdated { snapshot });
             }
         });
         if let Err(e) = spawned {

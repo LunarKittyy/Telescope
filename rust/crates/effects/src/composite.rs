@@ -5,7 +5,7 @@
 use serde_json::{json, Map, Value};
 
 /// As many as Telescope runs streams.
-pub const MAX_TILES: usize = 4;
+pub const MAX_TILES: usize = 9;
 pub const MAX_LAYOUTS: usize = 30;
 pub const MAX_NAME: usize = 40;
 pub const REFERENCE_HEIGHT: f64 = 1080.0;

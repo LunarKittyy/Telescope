@@ -15,7 +15,7 @@ use telescope_core::i18n::tr;
 use telescope_core::plugin::StreamInfo;
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
-pub const MAX_SLOTS: u32 = 4;
+pub const MAX_SLOTS: u32 = 9;
 /// Before any stream has said how big the camera is (most phones stream 1080p).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 
@@ -382,6 +382,11 @@ impl StreamFlow {
     /// What waited for the start under way to be through: phone states that need the panels, restarts, then starts
     /// that waited for the extra cameras.
     pub fn after_start(&mut self, host: &mut dyn FlowHost) {
+        // Throwaway: TELESCOPE_NINE_ADD names the phones that start next to the first
+        static ADDED: std::sync::Once = std::sync::Once::new();
+        if !self.sessions.is_starting() && !self.sessions.streams.is_empty() {
+            ADDED.call_once(|| self.sessions.start_later.extend(std::env::var("TELESCOPE_NINE_ADD").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(String::from)));
+        }
         loop {
             let s = &mut self.sessions;
             if s.is_starting() || (s.held_states.is_empty() && s.restart_later.is_empty() && s.start_later.is_empty()) {

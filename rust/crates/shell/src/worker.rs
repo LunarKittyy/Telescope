@@ -306,6 +306,14 @@ impl Settle {
 /// What a frame's transparency goes over before the virtual camera gets it: black, until a layout can say another colour.
 const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 
+/// Throwaway: one line per finished picture into TELESCOPE_NINE_LOG: slot, when it arrived, now.
+fn nine_log(slot: u32, arrived: u64) {
+    static FILE: std::sync::OnceLock<Option<std::fs::File>> = std::sync::OnceLock::new();
+    if let Some(mut file) = FILE.get_or_init(|| std::fs::OpenOptions::new().create(true).append(true).open(std::env::var_os("TELESCOPE_NINE_LOG")?).ok()).as_ref() {
+        let _ = std::io::Write::write_all(&mut file, format!("{slot} {arrived} {}\n", telescope_core::time::monotonic_ns()).as_bytes());
+    }
+}
+
 /// An I420 frame as NV12, for a camera that only takes that (the Windows camera's shared memory).
 fn to_nv12(frame: &Frame) -> Frame {
     let frame = &frame.materialise();
@@ -1130,6 +1138,7 @@ impl Shared {
             // stamped with the epoch it was made under, not the one it comes out in
             self.publish_hiding(out, entered, hiding, others.is_some());
             *published += 1;
+            nine_log(self.slot_number, arrived);
             // Made under the steps, so what the camera takes next is hidden
             self.hiding_owed.store(false, Ordering::SeqCst);
         }

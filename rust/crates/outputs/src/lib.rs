@@ -47,7 +47,7 @@ use telescope_core::frame::PixelFormat;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
-pub const MAX_SLOTS: u32 = 4;
+pub const MAX_SLOTS: u32 = 9;
 /// Seconds before trying a camera that wouldn't open again.
 pub const RETRY_OPEN: Duration = Duration::from_secs(3);
 /// Old-driver fallback: how often to look for readers in /proc.
@@ -310,6 +310,53 @@ impl VideoOutput for PreviewOnly {
     }
 }
 
+/// Throwaway: with TELESCOPE_NINE set (the slots an app reads, "0,1") no real camera is opened, a slot below four gets one copy a picture and one above goes nowhere.
+fn nine_read(slot: u32) -> Option<bool> {
+    static READ: OnceLock<Option<Vec<u32>>> = OnceLock::new();
+    READ.get_or_init(|| std::env::var("TELESCOPE_NINE").ok().map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())).as_ref().map(|r| r.contains(&slot))
+}
+
+struct NineOutput(u32, (u32, u32), Vec<u8>);
+
+impl VideoOutput for NineOutput {
+    fn send(&mut self, frame: &Frame) -> Result<(), String> {
+        if self.0 >= 4 {
+            return Ok(());
+        }
+        let mut take = |bytes: &[u8]| {
+            self.2.resize(bytes.len(), 0);
+            self.2.copy_from_slice(bytes);
+        };
+        match frame.surface() {
+            Some(there) if there.read(&mut take) => {}
+            Some(there) => take(&there.ram().data),
+            None => take(&frame.data),
+        }
+        Ok(())
+    }
+    fn size(&self) -> (u32, u32) {
+        self.1
+    }
+    fn device(&self) -> String {
+        format!("nine{}", self.0)
+    }
+}
+
+struct NineWatch(Box<dyn Fn(bool) + Send + Sync>, bool);
+
+impl telescope_core::output::Held for NineWatch {
+    fn start(&self) {
+        (self.0)(self.1);
+    }
+    fn stop(&self) {}
+    fn running(&self) -> bool {
+        true
+    }
+    fn certain(&self) -> bool {
+        true
+    }
+}
+
 impl Outputs for VirtualCameras {
     fn available(&self) -> bool {
         cfg!(any(target_os = "linux", windows))
@@ -333,6 +380,9 @@ impl Outputs for VirtualCameras {
     }
 
     fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        if nine_read(slot).is_some() {
+            return Ok(Box::new(NineOutput(slot, (width, height), Vec::new())));
+        }
         open_slot(self, slot, width, height, fps)
     }
 
@@ -345,7 +395,7 @@ impl Outputs for VirtualCameras {
     }
 
     fn slot_ready(&self, slot: u32) -> bool {
-        if slot == 0 {
+        if slot == 0 || nine_read(slot).is_some() {
             return true;
         }
         #[cfg(target_os = "linux")]
@@ -357,6 +407,9 @@ impl Outputs for VirtualCameras {
     }
 
     fn locked_size(&self, slot: u32) -> Option<(u32, u32)> {
+        if nine_read(slot).is_some() {
+            return None;
+        }
         #[cfg(target_os = "linux")]
         return v4l2::locked_size_in(v4l2::SYSFS, &self.node(slot)?);
         #[cfg(windows)]
@@ -369,10 +422,17 @@ impl Outputs for VirtualCameras {
     }
 
     fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
+        if let Some(read) = nine_read(0) {
+            self.watch_reliable.store(true, std::sync::atomic::Ordering::SeqCst);
+            return Some(Box::new(NineWatch(on_change, read)));
+        }
         self.watch_with(0, on_change, self.watch_reliable.clone())
     }
 
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
+        if let Some(read) = nine_read(slot) {
+            return Some(Box::new(NineWatch(on_change, read)));
+        }
         // What the main camera's watch can vouch for is what the stream's idle stop goes by: any other watch's is its own
         self.watch_with(slot, on_change, Arc::default())
     }

@@ -48,7 +48,7 @@ pub const FPS_CHOICES: [u32; 3] = [15, 24, 30];
 const DEFAULT_SIZE: &str = "720p";
 const DEFAULT_FPS: u32 = 30;
 /// How many cameras streams can go to at once (vcam.MAX_SLOTS).
-const MAX_SLOTS: i64 = 4;
+const MAX_SLOTS: i64 = 9;
 /// Waiting this long with nothing reaching the server is worth a hint: scanning and loading the page take seconds.
 pub const HINT_AFTER: Duration = Duration::from_secs(30);
 /// How much of what the page sends has to arrive for the link to be fine (sources.rs has the same for a phone).
