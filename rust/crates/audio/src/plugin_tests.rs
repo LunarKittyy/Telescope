@@ -803,6 +803,7 @@ fn the_mute_key_toggles_holds_and_says_what_it_did() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})), None); // off: nothing to mute
+    assert_eq!(r.p.why_not(&mut host, "microphone.mute", &json!({})).as_deref(), Some("Turn the microphone on to use this"));
     r.set_config(json!({"enabled": true}));
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})).as_deref(), Some("Mute: muted"));
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "off"})).as_deref(), Some("Mute: unmuted"));

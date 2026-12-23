@@ -1341,6 +1341,10 @@ impl Plugin for FramingPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why()
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // The card is dimmed until a phone is paired, and its shortcuts have nothing to do

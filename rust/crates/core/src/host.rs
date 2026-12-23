@@ -623,6 +623,13 @@ pub trait HostShell {
     fn why_not(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
         None
     }
+    /// What a built-in plugin that is off is called, so an action of its can say so. None for one that runs, or that isn't built in.
+    fn plugin_off(&self, _name: &str) -> Option<String> {
+        None
+    }
+    /// Says why something the person asked for with a key didn't happen: in the window's status line, or as a notification
+    /// while no window of Telescope's is in front. Never over another program's full screen.
+    fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
     fn release_action(&mut self, _plugin: &str, _id: &str, _params: &Value) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).

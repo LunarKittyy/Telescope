@@ -125,6 +125,8 @@ pub struct Window {
     /// The bar's pins that come back from hidden are put in place first and shown after this fires (bar.rs `View::returning`).
     bar_reveal: RefCell<Option<crate::bar::View>>,
     bar_timer: slint::Timer,
+    /// Takes the footer's passing word (Host::tell) away again.
+    said_timer: slint::Timer,
     /// The bar's pins, one row for each pin that has had one. It is changed in place, never replaced, so each pin's element in the bar
     /// lives on (and keeps its motion, or a drag that is under way) while a row's numbers change.
     bar_rows: Rc<VecModel<SValue>>,
@@ -391,6 +393,9 @@ pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     }
 }
 
+/// How long the footer says why a key did nothing.
+const SAID_FOR: Duration = Duration::from_secs(6);
+
 /// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
 const TIDY_EVERY: Duration = Duration::from_secs(10);
 
@@ -609,6 +614,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painted_gen: Cell::new(0),
         bar_reveal: RefCell::new(None),
         bar_timer: slint::Timer::default(),
+        said_timer: slint::Timer::default(),
         bar_rows: Rc::new(VecModel::default()),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
@@ -1939,6 +1945,23 @@ impl Window {
         }
     }
 
+    /// Host::tell: the footer says it for a few seconds, and a notification too when nobody may be looking at the footer.
+    fn tell(self: &Rc<Self>, text: &str) {
+        self.set("said", text);
+        let weak = Rc::downgrade(self);
+        self.said_timer.start(slint::TimerMode::SingleShot, SAID_FOR, move || {
+            if let Some(w) = weak.upgrade() {
+                w.set("said", "");
+            }
+        });
+        let in_front = self.state.borrow().window_active && window_seen(self.ui.window());
+        if !in_front && !crate::full_screen::may_be_in_front() {
+            if let Some(n) = self.services.as_ref().and_then(|s| s.notifier.clone()) {
+                n.notify("Telescope", text, false);
+            }
+        }
+    }
+
     fn apply(self: &Rc<Self>, effect: Effect) {
         match effect {
             Effect::Props { plugin, ui, props } => self.set_props(&plugin, &ui, &props),
@@ -1963,6 +1986,7 @@ impl Window {
                     n.notify(&title, &body, urgent);
                 }
             }
+            Effect::Tell(text) => self.tell(&text),
             Effect::Start { interactive } => {
                 if !self.is_streaming() && !self.streams.flow.borrow().sessions.preparing {
                     self.with_flow(|flow, host| flow.start(host, interactive, None));

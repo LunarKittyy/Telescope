@@ -167,7 +167,7 @@ fn a_refused_action_gives_the_cards_own_reason() {
     };
     assert_eq!(why(&mut r, "camera.lens", json!({})), Some(json!("Start streaming to load lenses")));
     assert_eq!(why(&mut r, "camera.low_light", json!({})), Some(r.cam.props()["low-light"]["tip"].clone()));
-    assert_eq!(why(&mut r, "camera.torch", json!({})), None, "its tooltip gives no reason without a phone");
+    assert_eq!(why(&mut r, "camera.torch", json!({})), Some(json!("Add a phone to stream from.")));
 
     let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFlash": false, "hasOis": false, "supportsManualFocus": false, "supportsAfLock": false});
     let mut r = Rig::new(one_lens(lens, json!({})));

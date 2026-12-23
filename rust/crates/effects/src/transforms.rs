@@ -1002,7 +1002,10 @@ impl Plugin for TransformsPlugin {
     }
 
     fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
-        self.taken_text().filter(|_| self.paired.on() && matches!(id, "transforms.zoom" | "transforms.pan_x" | "transforms.pan_y"))
+        if !self.paired.on() || !matches!(id, "transforms.zoom" | "transforms.pan_x" | "transforms.pan_y") {
+            return self.paired.why();
+        }
+        self.taken_text().or_else(|| (id != "transforms.zoom" && !self.pan_active()).then(|| tr("Zoom in to use this")))
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

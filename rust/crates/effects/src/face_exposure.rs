@@ -378,6 +378,10 @@ impl Plugin for FaceExposurePlugin {
         vec![actions::toggle_action("face_exposure.on", &tr(TITLE), &tr(TITLE), "", &[])]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why().or_else(|| self.paired.source().then(|| tr("Phone only")))
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // A dimmed or hidden card's switch can't be flipped, by a key either

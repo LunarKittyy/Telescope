@@ -222,6 +222,32 @@ fn every_built_in_plugin_is_in_presets_or_has_a_reason_not_to_be() {
     }
 }
 
+/// With no phone and with one that isn't streaming, whatever an action refuses has a reason, and an action whose plugin is off can name it.
+#[test]
+fn every_refused_action_gives_a_reason() {
+    use telescope_core::event::Event;
+    let bus = telescope_core::EventBus::default();
+    for count in [0, 1] {
+        let (mut without, mut strays) = (Vec::new(), Vec::new());
+        for mut plugin in every_plugin(&bus.sender()) {
+            let mut host = telescope_core::testing::FakeHost::new();
+            plugin.setup(&mut host);
+            plugin.on_event(&mut host, &Event::PhonesChanged { count });
+            for action in plugin.actions() {
+                if telescope_core::actions::owner_of(&action.id) != plugin.info().name {
+                    strays.push((action.id.clone(), plugin.info().name));
+                }
+                let params = Value::Object(action.params.iter().filter_map(|p| Some((p["name"].as_str()?.to_string(), p["default"].clone()))).collect());
+                if plugin.run_action(&mut host, &action.id, &params).is_none() && plugin.why_not(&mut host, &action.id, &params).is_none() {
+                    without.push(action.id);
+                }
+            }
+        }
+        assert!(strays.is_empty(), "core::actions::owner_of doesn't know whose they are: {strays:?}");
+        assert!(without.is_empty(), "refused with {count} phones and no reason: {without:?}");
+    }
+}
+
 fn init() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if !DONE.replace(true) {

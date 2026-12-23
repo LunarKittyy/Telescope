@@ -416,7 +416,10 @@ fn run_action(words: Option<Vec<String>>) -> i32 {
     use telescope_system::single_instance as si;
     let request = match words {
         Some(words) => match si::action_request(&words) {
-            Ok(r) => r,
+            Ok(mut r) => {
+                r[telescope_system::remote::IN_TERMINAL] = std::io::IsTerminal::is_terminal(&std::io::stderr()).into();
+                r
+            }
             Err(e) => {
                 eprintln!("telescope: {e}");
                 return 2;

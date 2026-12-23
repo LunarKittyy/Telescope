@@ -31,6 +31,7 @@ const SETTING_UP: &str = n_("Setting up…");
 const CONNECTING: &str = n_("Connecting…");
 const DOWNLOADING: &str = n_("Downloading VB-Cable from vb-audio.com…");
 const NO_MIC_NOTE: &str = n_("Telescope doesn't pass on this camera's microphone. To use it, choose it as the microphone in the app that uses the camera.");
+const MIC_FIRST: &str = n_("Turn the microphone on to use this");
 const NO_MIC_TIP: &str = n_("This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead.");
 pub const METER_MS: u64 = 33;
 pub const GAIN_MIN_DB: i32 = -24;
@@ -98,6 +99,11 @@ pub type RunJob = Box<dyn Fn(Job) + Send>;
 /// says USB or Wi-Fi), and how to open it.
 pub trait AudioRoutes: Send + Sync {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)>;
+}
+
+/// The card shows another camera than the one whose microphone is on.
+fn on_elsewhere(name: &str) -> String {
+    tr("On for {name}. Turning the microphone on here turns it off for {name}.").field("name", name)
 }
 
 /// Through the link: a session of its own on the route the stream holds, so the phone's /v1/audio comes over the same
@@ -462,7 +468,7 @@ impl MicrophonePlugin {
         let (mut text, mut kind, mut action) = (text.to_string(), kind.to_string(), action);
         if let Some((_, name)) = &self.elsewhere {
             // this card is about another stream's mic: it says where this one is
-            text = if self.enabled { tr("On for {name}. Turning the microphone on here turns it off for {name}.").field("name", name) } else { String::new() };
+            text = if self.enabled { on_elsewhere(name) } else { String::new() };
             kind = "dim".into();
             action = None;
         }
@@ -1315,6 +1321,16 @@ impl Plugin for MicrophonePlugin {
             });
         }
         actions
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        match (id, &self.elsewhere) {
+            ("microphone.mute", _) => (!self.enabled).then(|| tr(MIC_FIRST)),
+            _ if self.mic_of().is_none() => Some(tr(NO_MIC_TIP)),
+            ("microphone.on", other) => other.is_some().then(|| tr("Not streaming")),
+            (_, Some((_, name))) if self.enabled => Some(on_elsewhere(name)),
+            _ => (!self.here()).then(|| tr(MIC_FIRST)),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

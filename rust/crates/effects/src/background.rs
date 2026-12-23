@@ -1063,6 +1063,11 @@ impl Plugin for BackgroundPlugin {
         vec![actions::choice_action("background.mode", &tr("Background"), &group, "", &modes), actions::slider_action(&spec, self.blur as f64)]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        let blur = (id == "background.blur" && self.mode_name() != "blur").then(|| actions::pick_first(&[&tr("Blur")]));
+        self.paired.why().or(blur)
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // The card is dimmed until a phone is paired, and its shortcuts have nothing to do
