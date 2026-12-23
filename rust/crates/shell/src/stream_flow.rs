@@ -914,8 +914,14 @@ impl StreamFlow {
             return;
         }
 
-        self.sessions.focus = None;
+        let next = self.sessions.focus.take().filter(|f| !Rc::ptr_eq(f, &source));
         self.sessions.main = None;
+        if let Some(next) = next.filter(|_| !self.sessions.restarting && !self.sessions.stopping_all) {
+            // The panels are on a camera still starting: the mic has the stopped one's settings, and they'd be saved as its own
+            let stays = Self::stays(host);
+            host.save_profile(source.id.as_deref(), &stays);
+            host.apply_device_profile(next.id.as_deref(), &stays);
+        }
         // The last stream next to it stopped: it's picked
         if !self.sessions.restarting {
             if let Some(pending) = self.sessions.pending.take() {
@@ -1510,6 +1516,21 @@ mod tests {
         flow.start(&mut host, true, None);
         assert!(!flow.pick_source(&mut host, Some("b")));
         assert_eq!(ids(&flow.sessions.streams), ["a"]);
+    }
+
+    #[test]
+    fn the_mic_gets_the_settings_of_a_camera_still_starting_when_the_last_other_one_stops() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        flow.add_stream(&mut host, "phone");
+        host.saved.clear();
+        host.applied.clear();
+        flow.stop_stream(&mut host, Some("a"));
+        assert_eq!(host.saved, [("a".to_string(), vec!["mic".to_string()])]);
+        assert_eq!(host.applied, [("phone".to_string(), vec!["mic".to_string()])]);
+        let phone = host.sources["phone"].clone();
+        flow.wake_done(&mut host, &phone, true, "");
+        assert!(is(&flow.sessions.main, "phone") && ids(&flow.sessions.streams) == ["phone"]);
     }
 
     #[test]
