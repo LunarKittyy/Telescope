@@ -12,7 +12,7 @@ use telescope_core::controls::{switch, Controls};
 use telescope_core::effort::EffortSnapshot;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, number, tr, tr_ctx, Fields};
+use telescope_core::i18n::{n_, n_ctx, number, tr, tr_ctx, Fields};
 use telescope_core::media::{hardware_decode_choice, hardware_decode_default, DecodingStatus, Media};
 use telescope_core::monitor::{likely_cause, Cause, SystemReading};
 use telescope_core::plugin::{Plugin, PluginInfo};
@@ -146,17 +146,17 @@ pub struct Item {
 fn switches() -> Controls {
     Controls::new(NAME, n_("Automatic adjustments"), n_("Switch off any of the automatic changes Telescope makes for a smoother stream."), "sliders", vec![
         switch("effects", n_("Lighter effects"), true).icon("sparkle").tip(n_("Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."))
-            .keywords(tr_ctx("search", "effects step down quality lag late frames background auto framing")),
+            .keywords(n_ctx("search", "effects step down quality lag late frames background auto framing")),
         switch("heads", n_("Framing by face"), true).icon("framing").tip(n_("While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."))
-            .keywords(tr_ctx("search", "auto framing face head body tracking power saving lighter effects processor battery")),
+            .keywords(n_ctx("search", "auto framing face head body tracking power saving lighter effects processor battery")),
         switch("power", n_("Lighter effects when saving power"), true).icon("battery").tip(n_("Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."))
-            .keywords(tr_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
+            .keywords(n_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
         switch("balance", n_("Effects off a busy graphics card"), true).icon("chip").tip(n_("Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."))
-            .keywords(tr_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
+            .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
         switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."))
-            .keywords(tr_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
+            .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
         switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
-            .keywords(tr_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
+            .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
     ]).resets(n_("Switch every automatic adjustment back on."))
     .in_settings("video", 10, "streaming", tr_ctx("search", "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"))
 }
