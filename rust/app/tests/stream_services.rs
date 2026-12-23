@@ -89,6 +89,9 @@ struct Stills {
     /// What each stream asked its phone for from before, and the photos that weren't wanted after all.
     collects: Mutex<Vec<Collect>>,
     let_go: Mutex<Vec<String>>,
+    /// The number each photo was asked for with, and the pictures that stand in for one.
+    requests: Mutex<Vec<u64>>,
+    stand_ins: Mutex<Vec<(u64, std::path::PathBuf)>>,
 }
 
 type Collect = (Box<dyn Fn() -> bool + Send + Sync>, Box<dyn Fn(&str, Value) + Send>);
@@ -108,7 +111,9 @@ impl PhoneStills for Stills {
     }
     fn take(&self, source_id: Option<&str>, _stream_base: &str, _phone: &PairedPhone, options: &Value, folder: &str,
             on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>, alive: Box<dyn Fn() -> bool + Send>) -> bool {
-        self.taken.lock().unwrap().push((source_id.map(String::from), options.clone(), folder.into()));
+        let mut options = options.clone();
+        self.requests.lock().unwrap().push(options.as_object_mut().unwrap().remove("_request").and_then(|r| r.as_u64()).unwrap());
+        self.taken.lock().unwrap().push((source_id.map(String::from), options, folder.into()));
         *self.progress.lock().unwrap() = Some(on_progress);
         *self.done.lock().unwrap() = Some(on_done);
         *self.alive.lock().unwrap() = Some(alive);
@@ -122,6 +127,9 @@ impl PhoneStills for Stills {
     }
     fn collect(&self, _source_id: Option<&str>, _stream_base: &str, _phone: &PairedPhone, alive: Box<dyn Fn() -> bool + Send + Sync>, on_saved: Box<dyn Fn(&str, Value) + Send>) {
         self.collects.lock().unwrap().push((alive, on_saved));
+    }
+    fn stand_in(&self, request: u64, path: &std::path::Path) {
+        self.stand_ins.lock().unwrap().push((request, path.into()));
     }
     fn let_go(&self, _stream_base: &str, _phone: &PairedPhone, id: &str) {
         self.let_go.lock().unwrap().push(id.into());
@@ -251,6 +259,18 @@ fn photos_left_on_the_phone_are_asked_for_once_a_stream_and_go_to_the_plugin_tha
     r.stop(Some("pixel"));
     r.pump();
     assert!(stills.collects.lock().unwrap().iter().all(|(alive, _)| !alive()));
+}
+
+#[test]
+fn a_photos_service_hears_which_picture_stands_in_for_it() {
+    let (r, stills) = on_air_with_stills("photos-stand-in");
+    r.phone_says("pixel", state_with(json!({"stills_caps": {"formats": ["jpeg"]}})));
+    r.pump();
+    let folder = telescope_core::testing::scratch_dir("photos-stand-in-files");
+    assert!(asks(&r, |host| host.take_still(&json!({"format": "jpeg", "at_once": true}), folder.to_str().unwrap(), None)).is_some());
+    r.until("the picture of the press is there", |_| !stills.stand_ins.lock().unwrap().is_empty());
+    let (request, path) = stills.stand_ins.lock().unwrap()[0].clone();
+    assert!(path.exists() && *stills.requests.lock().unwrap() == [request], "{path:?}");
 }
 
 fn skippable() -> Value {

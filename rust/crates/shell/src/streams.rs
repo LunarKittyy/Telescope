@@ -969,13 +969,18 @@ impl Window {
             }
         }
         if let Some(map) = options.as_object_mut() {
-            if is_camera { map.insert("_request".into(), request.0.into()) } else { map.insert("_owner".into(), plugin.into()) };
+            map.insert("_request".into(), request.0.into());
+            if !is_camera { map.insert("_owner".into(), plugin.into()); }
         }
         let options = &options;
         let at_once = picture.map(|picture| {
             let (posts, owner) = (posts.clone(), plugin.to_string());
             let transform = options.get("_photo_transform").and_then(|t| serde_json::from_value(t.clone()).ok());
+            let stills = phone.as_ref().map(|(stills, ..)| stills.clone());
             crate::at_once::AtOnce::start(picture, folder.into(), transform, hidden.clone(), move |path| {
+                if let Some(stills) = stills {
+                    stills.stand_in(request.0, path);
+                }
                 posts.push_event(&owner, Event::RequestProgress { request, data: serde_json::json!({"state": "at_once", "file": path}) });
             })
         });

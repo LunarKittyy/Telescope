@@ -1,7 +1,7 @@
 //! Where each photo that isn't here yet belongs: written down before the phone is asked, so one left on a phone finds its folder after a restart too.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use telescope_core::photo::PhotoTransform;
@@ -18,8 +18,35 @@ pub struct Note {
     pub lens_ratio: f64,
     /// The phone's names of the files that are saved already.
     pub got: Vec<String>,
-    /// All of it is saved, only the phone hasn't heard yet.
+    /// Never to be fetched (again): all of it is here, or it was hidden or cancelled. Stays until the phone has confirmed that it's gone there.
     pub done: bool,
+    /// The number the window asked for it with. Another run counts from the start again.
+    #[serde(skip)]
+    pub request: u64,
+    /// The video's picture that stands in for it in the folder.
+    pub stand_in: Option<StandIn>,
+}
+
+/// A picture in the folder, as it was when it was saved.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StandIn {
+    pub path: PathBuf,
+    size: u64,
+    modified: u64,
+}
+
+impl StandIn {
+    fn of(path: &Path) -> Option<StandIn> {
+        let meta = std::fs::metadata(path).ok()?;
+        let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos() as u64;
+        Some(StandIn { path: path.into(), size: meta.len(), modified })
+    }
+
+    /// Nobody edited, replaced or moved it.
+    pub fn untouched(&self) -> bool {
+        StandIn::of(&self.path).as_ref() == Some(self)
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -33,6 +60,8 @@ struct Book {
 #[derive(Default)]
 pub struct Notes {
     held: Mutex<(Option<PathBuf>, Book)>,
+    /// Stand-ins by request, for one that is saved before its photo has a note.
+    stand_ins: Mutex<HashMap<u64, StandIn>>,
 }
 
 impl Notes {
@@ -40,6 +69,11 @@ impl Notes {
     pub fn keep_in(&self, file: PathBuf) {
         let book = std::fs::read(&file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         *self.held.lock().unwrap() = (Some(file), book);
+    }
+
+    #[cfg(test)]
+    pub fn file(&self) -> PathBuf {
+        self.held.lock().unwrap().0.clone().unwrap()
     }
 
     fn change(&self, change: impl FnOnce(&mut Book)) {
@@ -52,13 +86,51 @@ impl Notes {
         }
     }
 
-    pub fn put(&self, id: &str, note: Note) {
+    pub fn put(&self, id: &str, mut note: Note) {
         self.change(|book| {
+            note.stand_in = self.stand_ins.lock().unwrap().remove(&note.request).or(note.stand_in);
             book.folder = note.folder.clone();
             book.photos.insert(id.into(), note);
         });
     }
 
+    /// The photo is never to be fetched (again). Holds from this moment on, whatever else is still going on with it.
+    pub fn over(&self, id: &str, source: &str) {
+        if !self.held.lock().unwrap().1.photos.get(id).is_some_and(|note| note.done) {
+            self.change(|book| book.photos.entry(id.into()).or_insert_with(|| Note { source: source.into(), ..Note::default() }).done = true);
+        }
+    }
+
+    /// A file of the photo is on the disk.
+    pub fn got(&self, id: &str, name: String) {
+        self.change(|book| if let Some(note) = book.photos.get_mut(id) { note.got.push(name) });
+    }
+
+    /// The picture that stands in for the photo of this request until it comes.
+    pub fn stand_in(&self, request: u64, path: &Path) {
+        let Some(stand_in) = StandIn::of(path) else { return };
+        let mut early = Some(stand_in);
+        self.change(|book| {
+            if let Some(note) = book.photos.values_mut().find(|note| note.request == request && !note.done) {
+                note.stand_in = early.take();
+            }
+            if let Some(stand_in) = early {
+                let mut waiting = self.stand_ins.lock().unwrap();
+                // Its photo may be over already, and then nobody comes for it
+                if waiting.len() >= 16 {
+                    waiting.clear();
+                }
+                waiting.insert(request, stand_in);
+            }
+        });
+    }
+
+    /// Whether the photo is still to be fetched.
+    pub fn open(&self, id: &str) -> bool {
+        self.held.lock().unwrap().1.photos.get(id).is_some_and(|note| !note.done)
+    }
+
+    /// Forgets about the photo: the phone doesn't have it.
     pub fn drop(&self, id: &str) {
         self.change(|book| {
             book.photos.remove(id);

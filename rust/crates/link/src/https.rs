@@ -266,6 +266,11 @@ pub struct Aborter {
 }
 
 impl Aborter {
+    /// Whether its connection is still there to abort.
+    pub fn open(&self) -> bool {
+        self.socket.as_ref().is_some_and(|s| s.strong_count() > 0)
+    }
+
     pub fn abort(&self) {
         self.aborted.store(true, Ordering::SeqCst);
         if let Some(s) = self.socket.as_ref().and_then(Weak::upgrade) {

@@ -500,6 +500,11 @@ impl VideoWorker for FakeWorker {
     fn settle(&self) {
         self.settled.fetch_add(1, Ordering::SeqCst);
     }
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<telescope_core::Frame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = tx.send(telescope_core::Frame::new(16, 16, telescope_core::frame::PixelFormat::Rgba, vec![90; 16 * 16 * 4]));
+        rx
+    }
     fn hold_for_photo(&self, seconds: f32) {
         note(&self.log, format!("hold_for_photo {seconds}"));
     }

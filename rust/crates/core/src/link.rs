@@ -632,6 +632,8 @@ pub trait PhoneStills: Send + Sync {
                _on_saved: Box<dyn Fn(&str, Value) + Send>) {}
     /// A photo the phone still has isn't wanted.
     fn let_go(&self, _stream_base: &str, _phone: &PairedPhone, _id: &str) {}
+    /// The picture at `path` stands in for the photo asked for with this number as its `_request` option. The photo takes its place, however late it comes.
+    fn stand_in(&self, _request: u64, _path: &std::path::Path) {}
     /// At quit: every photo ends, and what the phones still have is fetched the next time they stream.
     fn shutdown(&self);
 }
