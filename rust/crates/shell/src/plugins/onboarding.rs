@@ -15,7 +15,7 @@ use telescope_core::version::{release_asset_url, site_page};
 use telescope_core::{BusSender, Host};
 
 const NAME: &str = "onboarding";
-const PICK_ISSUE: &str = "pick_camera";
+const PICK_ISSUE: &str = telescope_core::ui::PICTURE_BANNERS[0];
 const CONNECT_TITLE: &str = n_("Connect your phone");
 const PICTURE_TITLE: &str = n_("See your picture");
 const PICK_TITLE: &str = n_("Pick Telescope in your app");

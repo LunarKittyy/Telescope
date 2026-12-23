@@ -132,6 +132,9 @@ pub struct Window {
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
     banner_rows: Rc<VecModel<SValue>>,
+    /// The same for the banners that lie over the preview.
+    picture_banner_view: RefCell<crate::banners::View>,
+    picture_banner_rows: Rc<VecModel<SValue>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
 }
@@ -609,6 +612,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         bar_rows: Rc::new(VecModel::default()),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
+        picture_banner_view: RefCell::default(),
+        picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
@@ -823,6 +828,7 @@ impl Window {
     fn wire_bar(self: &Rc<Self>) {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
+        let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -2149,12 +2155,16 @@ impl Window {
     }
 
     pub fn show_banners(&self) {
-        let edits = self.banner_view.borrow_mut().sync(self.state.borrow().banners.all());
-        let view = self.banner_view.borrow();
-        for edit in edits {
-            match edit {
-                crate::banners::Edit::Insert(i) => self.banner_rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
-                crate::banners::Edit::Set(i) => self.banner_rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+        let preview = self.pieces.iter().any(|p| p.plugin == "preview" && p.ui == "card");
+        let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
+        for (view, rows, over) in [(&self.banner_view, &self.banner_rows, false), (&self.picture_banner_view, &self.picture_banner_rows, true)] {
+            let edits = view.borrow_mut().sync_where(self.state.borrow().banners.all(), |key| over_picture(key) == over);
+            let view = view.borrow();
+            for edit in edits {
+                match edit {
+                    crate::banners::Edit::Insert(i) => rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                    crate::banners::Edit::Set(i) => rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                }
             }
         }
     }
@@ -2170,9 +2180,11 @@ impl Window {
 
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
-        let at = self.banner_view.borrow_mut().remove_shut(key);
-        if let Some(i) = at {
-            self.banner_rows.remove(i);
+        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows)] {
+            let at = view.borrow_mut().remove_shut(key);
+            if let Some(i) = at {
+                rows.remove(i);
+            }
         }
     }
 

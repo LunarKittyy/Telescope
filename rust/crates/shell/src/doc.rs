@@ -151,6 +151,9 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     for i in order {
         out.push_str(&card_element(i, &cards[i], cards, &cols));
     }
+    if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
+        out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
+    }
     out.push_str(BODY_BOTTOM);
     out
 }
@@ -337,6 +340,8 @@ export component TelescopeWindow inherits Window {
     in property <bool> add-enabled: true;
     in property <[AddChoice]> add-choices;
     in property <[BannerData]> banners;
+    // The ones that lie over the preview (PICTURE_BANNERS)
+    in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
     in property <string> status;
     in property <string> status-kind: "status_dim";
@@ -593,6 +598,22 @@ const BODY_TOP: &str = r#"
                     root.scroll0 = clamp(root.s0 - e.delta-y, 0px, max(0px, root.col0-full - root.view-h));
                 }
                 accept
+            }
+"#;
+
+/// Over the top edge of the preview's card and after every card, so opening one moves nothing under the mouse.
+const PICTURE_BANNERS: &str = r#"            picture-banner-area := BannerArea {
+                margin-left: Theme.u(4);
+                margin-right: Theme.u(4);
+                x: {preview}.x;
+                y: {preview}.y;
+                width: {preview}.width;
+                height: self.preferred-height;
+                visible: {preview}.visible;
+                banners: root.picture-banners;
+                action(key, i) => { root.banner-action(key, i); }
+                dismissed(key) => { root.banner-dismissed(key); }
+                closed(key) => { root.banner-closed(key); }
             }
 "#;
 

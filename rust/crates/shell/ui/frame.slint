@@ -463,8 +463,9 @@ export component BannerArea inherits VerticalLayout {
     callback closed(string);
     // The window's left margin, so the strips start where the cards do
     in property <length> margin-left: Theme.u(8);
+    in property <length> margin-right: Theme.u(8);
     padding-left: margin-left;
-    padding-right: Theme.u(8);
+    padding-right: margin-right;
     spacing: 0px;
     for b[i] in banners: Banner {
         data: b;
