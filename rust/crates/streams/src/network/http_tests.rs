@@ -162,7 +162,7 @@ fn each_failure_says_what_to_change() {
 
 #[test]
 fn an_address_nothing_listens_on_says_the_camera_can_not_be_reached() {
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let source = http_source(format!("http://127.0.0.1:{port}/video"));
     assert!(source.open_feed().is_err());
     assert!(source.waiting_text().contains("Can't reach the camera"), "{}", source.waiting_text());

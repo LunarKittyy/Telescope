@@ -759,9 +759,8 @@ mod tests {
         }
     }
 
-    /// One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine. A fixed one may be in use.
     fn free_port() -> Address {
-        Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
+        Address::Port(telescope_core::testing::free_port())
     }
 
     #[test]

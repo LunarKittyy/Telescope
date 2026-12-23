@@ -893,7 +893,7 @@ mod tests {
 
     #[test]
     fn nobody_there_is_not_a_failed_handshake() {
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = telescope_core::testing::free_port();
         let auth = PhoneAuth::new("secret", &pin_of("phone"));
         let err = auth.open(Request::get(&format!("https://127.0.0.1:{port}/v1/hello", ), T)).err().unwrap();
         assert!(!handshake_failed(&err) && !pin_rejected(&err), "{err}");

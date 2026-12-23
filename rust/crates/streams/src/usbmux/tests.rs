@@ -54,7 +54,7 @@ fn says_why_there_is_no_connection() {
     assert!(matches!(connect_error(&gone.daemon), Error::NoDevice));
     let odd = fake::start(vec![Phone { connection: "USB", result: 9, ..usb_phone(1) }], |_| {});
     assert!(matches!(connect_error(&odd.daemon), Error::Protocol(reason) if reason == "Connect failed with result 9"));
-    let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let unused = ([127, 0, 0, 1], telescope_core::testing::free_port()).into();
     assert!(matches!(connect_error(&Daemon::Tcp(unused)), Error::Daemon(_)));
 }
 
@@ -264,7 +264,7 @@ fn a_service_that_answers_oddly_is_told_apart_from_one_that_is_missing() {
         (ended, told)
     };
     assert_eq!(watched(Some(packet(1, b"not a plist"))).0, Cable::Broken);
-    let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let unused = ([127, 0, 0, 1], telescope_core::testing::free_port()).into();
     assert_eq!(listen(&Daemon::Tcp(unused), &OpenStop::default(), &mut |_| {}), Cable::Missing);
 }
 

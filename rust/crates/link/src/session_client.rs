@@ -493,7 +493,7 @@ mod tests {
     #[test]
     fn an_address_nobody_answers_on_costs_one_timeout_not_two() {
         // The plain-HTTP look only follows a failed TLS handshake, never a dead address
-        let refused = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let refused = telescope_core::testing::free_port();
         // Takes the connection and never says anything, so the handshake times out
         let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         // Answers the handshake with something that isn't TLS
@@ -531,7 +531,7 @@ mod tests {
             return;
         }
         assert!(std::env::var("http_proxy").is_ok());
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = telescope_core::testing::free_port();
         let client = SessionClient::new(&format!("https://127.0.0.1:{port}"), PhoneAuth::new("tok", &"ab".repeat(32)));
         assert!(!client.answers_plain_http(Duration::from_secs(1)));
     }
