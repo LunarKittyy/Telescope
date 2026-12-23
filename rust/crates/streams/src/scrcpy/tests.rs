@@ -665,6 +665,23 @@ fn the_cards_orders_reach_the_running_camera_in_order() {
     assert_eq!(live.state(), (false, -5));
 }
 
+#[test]
+fn a_torch_and_zoom_pressed_while_the_camera_starts_reach_it() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let live = control::Live::default();
+    // What the server is started with, then a few seconds of pushing and opening the camera, then its control socket
+    assert_eq!(live.start_options(), Vec::<String>::new());
+    live.set_torch(true).unwrap();
+    live.set_zoom(2, (-5, 20)).unwrap();
+    live.attach(std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap());
+    let (mut phone, _) = listener.accept().unwrap();
+    phone.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    let mut got = [0; 4];
+    std::io::Read::read_exact(&mut phone, &mut got).unwrap();
+    let [zoom, torch] = [control::zoom_messages(0, 2), control::torch_message(true).to_vec()];
+    assert_eq!(got.to_vec(), [zoom, torch].concat(), "the card says {:?}", live.state());
+}
+
 #[cfg(unix)]
 #[test]
 fn the_camera_card_orders_go_through_the_source() {
