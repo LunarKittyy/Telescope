@@ -12,7 +12,7 @@ lede = "Take real photos on the phone or camera while it streams. They're saved 
 describes = "5.4"
 next = ["reference/camera.md", "reference/effects.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/photos*", "rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap.rs"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Photos {#photos}

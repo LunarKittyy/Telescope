@@ -1,10 +1,10 @@
 
-// Appended to convert.wgsl: the decoder's NV12 as tight I420 straight into memory, turned or mirrored on the way, with no division per pixel.
+// Appended to convert.wgsl: the decoder's NV12 as tight I420 straight into memory, turned or flipped on the way, with no division per pixel.
 // Works in blocks of 8 x 2, so the picture that comes out is a multiple of 8 wide and even in height.
 @group(0) @binding(5) var<storage, read_write> laid: array<u32>;
 
-// Where the picture goes: 0 as it is, 1 a quarter clockwise, 2 a quarter back, 3 mirrored, 4 upside down, 5 a half turn
-override view: u32 = 0u;
+// How the picture is read, as origin() takes it
+override way: u32 = 0u;
 // The decoder's encoding: 0 as the camera's, 16 BT.709, 32 full range, 48 both
 override colour: u32 = 0u;
 
@@ -18,22 +18,18 @@ fn whole(v: vec4<f32>) -> vec4<i32> {
     return vec4<i32>(round(v * 255.0));
 }
 
-// A gather goes round from the lower left: x lower left, y lower right, z upper right, w upper left
+// A gather's four (x lower left, y lower right, z upper right, w upper left) as the output's upper left, upper right, lower left and lower right
 fn placed(g: vec4<f32>) -> vec4<f32> {
-    switch view {
-        case 1u: { return g.xwyz; }
-        case 2u: { return g.zywx; }
-        case 3u: { return g.zwyx; }
-        case 4u: { return g.xywz; }
-        case 5u: { return g.yxzw; }
-        default: { return g.wzxy; }
-    }
+    var v = g.wzxy;
+    v = select(v, v.yxwz, (way & 2u) != 0u);
+    v = select(v, v.zwxy, (way & 4u) != 0u);
+    return select(v, v.xzyw, (way & 1u) != 0u);
 }
 
 // Four pixels and the chroma they share, in the camera's colours as from_nv12 makes them
 fn block(at: vec2<u32>) -> Block {
-    let size = conv.settings.zw;
-    let spot = origin(view, at, size / 2u - 1u);
+    let size = select(conv.settings.zw, conv.settings.wz, (way & 1u) != 0u);
+    let spot = origin(way, at, size / 2u - 1u);
     let g = textureGather(0, p0, smp, (vec2<f32>(spot * 2u) + 1.0) / vec2<f32>(size));
     let uv = textureLoad(p1, vec2<i32>(spot), 0).rg;
     if colour == 0u {
@@ -57,8 +53,7 @@ fn block(at: vec2<u32>) -> Block {
 
 @compute @workgroup_size(8, 4)
 fn pack_main(@builtin(global_invocation_id) id: vec3<u32>) {
-    let turned = view == 1u || view == 2u;
-    let size = select(conv.settings.zw, conv.settings.wz, turned);
+    let size = conv.settings.zw;
     let across = size.x / 8u;
     if id.x >= across || id.y >= size.y / 2u {
         return;

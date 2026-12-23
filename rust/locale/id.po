@@ -2481,6 +2481,9 @@ msgstr ""
 msgid "Hardware acceleration"
 msgstr "Akselerasi hardware"
 
+msgid "Hardware acceleration can help."
+msgstr ""
+
 msgid "Hardware acceleration is set there."
 msgstr "Akselerasi hardware diatur di sana."
 
@@ -3040,8 +3043,8 @@ msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang ya
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
 msgstr "Biarkan Dinamis menurunkan bitrate dan frame rate saat koneksi lambat. Ini hanya berlaku saat Bitrate diatur ke Dinamis."
 
-msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr "Biarkan Telescope meminta gambar yang lebih kecil dari ponsel saat frame terlambat, jika kamera virtual tidak bisa memakai seluruh ukuran yang dipilih."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Izinkan aplikasi AI membaca dan mengubah pengaturan Telescope."
@@ -3132,6 +3135,9 @@ msgstr "Efek lebih ringan"
 
 msgid "Lighter effects when saving power"
 msgstr "Efek lebih ringan saat menghemat daya"
+
+msgid "Lighter stream"
+msgstr ""
 
 msgid "Like the camera"
 msgstr "Seperti kamera"
@@ -3288,6 +3294,10 @@ msgstr "Turunkan sebesar"
 
 msgid "Lower frame rate"
 msgstr "Turunkan frame rate"
+
+#, python-brace-format
+msgid "Lower frame rate for now: {sent}"
+msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Angka yang lebih kecil membuka lensa lebih lebar dan memasukkan lebih banyak cahaya."
@@ -5398,6 +5408,9 @@ msgstr "Pengirim tidak berjalan"
 msgid "Sending…"
 msgstr "Mengirim…"
 
+msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Mengirim ukuran yang Anda pilih sampai Telescope ditutup, meskipun frame terlambat."
 
@@ -5885,6 +5898,10 @@ msgstr "Kecepatan shutter yang lebih lambat membuat gambar lebih terang tetapi m
 msgid "Small"
 msgstr "Kecil"
 
+#, python-brace-format
+msgid "Smaller picture for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Ukuran stream lebih kecil"
 
@@ -6270,8 +6287,8 @@ msgstr "Menghentikan Pembingkaian otomatis yang mengikuti wajah untuk menghemat 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Menghentikan Dinamis menurunkan bitrate atau frame rate, sampai Anda menyalakannya lagi di Video di Pengaturan."
 
-msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr "Menghentikan Telescope meminta gambar yang lebih kecil dari ponsel saat frame terlambat, sampai Anda menyalakannya lagi di Video di Pengaturan."
+msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Menghentikan Telescope meringankan efek saat frame terlambat, sampai Anda menyalakannya lagi di Video di Pengaturan."
@@ -7795,8 +7812,15 @@ msgid "This computer already lets Telescope use the USB cable without adb, with 
 msgstr "Komputer ini sudah memungkinkan Telescope memakai kabel USB tanpa adb, tidak ada yang perlu disiapkan."
 
 #, python-brace-format
+msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
+#, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Komputer ini belum bisa menjangkau {phone}. Buka kuncinya, ketuk notifikasi USB, pilih Transfer file, lalu coba lagi."
+
+msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
+msgstr ""
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8389,6 +8413,9 @@ msgstr "Pakai ukuran yang saya pilih"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
+msgstr ""
+
+msgid "Use what I picked"
 msgstr ""
 
 msgid "Use zoom"
@@ -9554,8 +9581,8 @@ msgid "stable nightly beta release track builds testing"
 msgstr "stabil kanal rilis pengujian stable nightly beta release track builds testing"
 
 msgctxt "search"
-msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr "ukuran streaming resolusi 4k 1080p 720p lebih kecil turunkan dekode lambat frame terlambat stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
+msgstr ""
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10133,6 +10160,10 @@ msgstr "{problem}. Layar tunggu saat ini tetap digunakan."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, too slow for more"
+msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -10973,6 +11004,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "Kamera LensLink dihapus dari pemilih perangkat."
 
+#~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
+#~ msgstr "Biarkan Telescope meminta gambar yang lebih kecil dari ponsel saat frame terlambat, jika kamera virtual tidak bisa memakai seluruh ukuran yang dipilih."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Lewatkan keyframe berikutnya agar gambar kembali normal"
 
@@ -11780,6 +11814,9 @@ msgstr "∞"
 
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Streaming dihentikan agar mendingin."
+
+#~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Menghentikan Telescope meminta gambar yang lebih kecil dari ponsel saat frame terlambat, sampai Anda menyalakannya lagi di Video di Pengaturan."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Luruskan kertas yang ditandai"
@@ -12732,6 +12769,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "stepped down to {n} for the link"
 #~ msgstr "diturunkan ke {n} demi koneksi"
+
+#~ msgctxt "search"
+#~ msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
+#~ msgstr "ukuran streaming resolusi 4k 1080p 720p lebih kecil turunkan dekode lambat frame terlambat stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 #~ msgid "telescope-rs dev --plugin loads this one, so it's always on"
 #~ msgstr "telescope-rs dev --plugin memuat plugin ini, jadi selalu aktif"

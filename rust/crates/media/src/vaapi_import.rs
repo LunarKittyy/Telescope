@@ -678,6 +678,50 @@ mod tests {
     }
 
     #[test]
+    fn a_turned_or_mirrored_picture_stays_on_the_card_and_is_the_cpus() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{pack_camera_fit, FramePipeline, StagedStep};
+        use telescope_core::orientation::Orientation;
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        struct Turned(Orientation);
+        impl CpuStep for Turned {
+            fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+                self.0.apply(frame);
+            }
+            fn turns(&self) -> Option<Orientation> {
+                Some(self.0)
+            }
+        }
+        for (w, h) in [(1920, 1080), (642, 362), (854, 480)] {
+            let Some(packets) = testenc::h264_hd_in(1, w, h, "bt709") else { return eprintln!("no H.264 encoder; skipped") };
+            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            for way in (0..8).map(|n| Orientation { transpose: n & 1 != 0, flip_x: n & 2 != 0, flip_y: n & 4 != 0 }) {
+                let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+                pipeline.set_steps(vec![StagedStep { owner: "view".into(), stage: FrameStage::View, step: FrameStep::Cpu(Box::new(Turned(way))) }]);
+                assert!(pipeline.surface_wish().unwrap().load(std::sync::atomic::Ordering::Relaxed), "{way:?}: the decoder brings its pictures down");
+                let mut cpu = frame.materialise();
+                way.apply(&mut cpu);
+                let out = pipeline.process_picture(frame.clone(), &NoContext);
+                assert!(out.picture().is_some(), "{w}x{h} {way:?}: the picture didn't stay on the card");
+                let landed = out.land();
+                assert_eq!((landed.width, landed.height), (cpu.width, cpu.height));
+                assert!(landed.data == cpu.data, "{w}x{h} {way:?}: the card made other bytes than the CPU");
+                pipeline.camera_fit().unwrap().store(pack_camera_fit((cpu.width, cpu.height)), std::sync::atomic::Ordering::Relaxed);
+                let there = pipeline.process_picture(frame.clone(), &NoContext).in_place().expect("a picture the camera can read in place");
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == cpu.data.as_slice()));
+                assert!(same, "{w}x{h} {way:?}: the card laid out other bytes than the CPU");
+            }
+        }
+    }
+
+    #[test]
     fn a_stream_moving_between_the_card_and_the_cpu_sends_every_picture_as_the_cpu_makes_it() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};

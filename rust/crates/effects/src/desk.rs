@@ -88,18 +88,14 @@ impl CpuStep for DeskStep {
         match self.sheet.cleanup.as_str() {
             "contrast" => {
                 let (sw, sh) = sheet::shade_size(rw, rh);
-                let k = sheet::shade_kernel();
-                let k = |i: usize| -> [u32; 4] { std::array::from_fn(|j| k.get(i * 4 + j).copied().unwrap_or(0)) };
                 params["small"] = json!([sw, sh]);
-                params["k0"] = json!(k(0));
-                params["k1"] = json!(k(1));
-                params["k2"] = json!(k(2));
-                params["k3"] = json!(k(3));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [sw, sh], [sw, sh], [sw, sh]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh], [sw, sh]]);
             }
             "bw" => {
+                let (sw, sh) = sheet::shade_size(rw, rh);
+                params["small"] = json!([sw, sh]);
                 params["block"] = json!(sheet::bw_block(rw, rh));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [rw, rh], [rw.div_ceil(8), rh], [rw, rh], [rw, rh.div_ceil(8)]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh]]);
             }
             _ => {}
         }

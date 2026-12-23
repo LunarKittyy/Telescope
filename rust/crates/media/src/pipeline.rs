@@ -11,9 +11,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 use telescope_core::balance::{Balance, Lane, Place};
 use telescope_core::image::SparePool;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Moves, PersonCut, PixelFormat, Touch};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PersonCut, PixelFormat, Touch};
 use crate::surface_fit::{self, SurfacePicture};
 use telescope_core::media::{unpack_camera_fit, FramePipeline, PipelineFrame, StagedStep};
+use telescope_core::orientation::Orientation;
 use telescope_core::stats::{SourceStats, Timer};
 use telescope_core::time::{monotonic_ns, span};
 
@@ -127,6 +128,19 @@ impl Entry {
     /// Whether frames go by without this step: it failed too often, or has nothing to do for now.
     fn left_out(&self) -> bool {
         self.idle || self.skipped()
+    }
+
+    /// How it turns the picture when that is all it does, for a decoder's picture that stays on the card (Linux, where the card's passes can read it turned).
+    fn turns(&self) -> Option<Orientation> {
+        match &self.kind {
+            Kind::Cpu(step) if cfg!(target_os = "linux") => step.turns(),
+            _ => None,
+        }
+    }
+
+    /// Left out of what decides where the picture is worked on: no part of this frame, or a turn that comes with whatever the next step or the card's own pass does.
+    fn passes_through(&self) -> bool {
+        self.left_out() || self.turns().is_some()
     }
 
     fn skipped(&self) -> bool {
@@ -397,7 +411,7 @@ impl Pipeline {
         // when the card's way would have spared it) and making a surface's picture ready in memory, when the first step would have taken
         // the picture on the card
         self.note_idle(ctx.source_id());
-        let card_takes_it = self.steps.iter().find(|e| !e.left_out()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
+        let card_takes_it = self.steps.iter().find(|e| !e.passes_through()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
         if (frame.width, frame.height) != self.size {
@@ -406,21 +420,6 @@ impl Pipeline {
         }
         // A plain stream's picture stays on the card for a smaller camera, which takes it scaled there (surface_fit)
         let keep_fit = matches!(finish, Finish::Card) && self.fit_wanted() && self.camera_size().is_some_and(|(w, h)| frame.surface().is_some_and(|s| s.can_fit(w, h)));
-        let (number, capture_ns) = (frame.number, frame.capture_ns);
-        let began = monotonic_ns();
-        if matches!(finish, Finish::Card) {
-            if let Some(picture) = self.pack_moved(&mut frame, ctx) {
-                (frame.number, frame.capture_ns) = (number, capture_ns);
-                self.size = (frame.width, frame.height);
-                self.was_off_card = false;
-                self.last_readback_ns = 0;
-                self.count(0, 0);
-                self.applied = self.hiding.clone();
-                self.note_surface_wish();
-                span("pipeline", began);
-                return PipelineFrame::new(frame, Some(picture));
-            }
-        }
         if frame.surface().is_some() && !self.starts_on_card() && !keep_fit {
             let began = monotonic_ns();
             frame = frame.materialise();
@@ -482,7 +481,12 @@ impl Pipeline {
             let step_began = timing.then(monotonic_ns);
             let down_before = chain.down_ns;
             let either = matches!(self.steps[i].kind, Kind::Either(..)) && !self.steps[i].no_shader && !self.card_lost;
-            if either && !(on_card && self.gpu().is_some()) {
+            // The decoder's picture stays where it is and is read turned from now on
+            let turned = self.steps[i].turns().filter(|_| chain.held.is_none() && Gpu::importable(&frame));
+            if let (Some(way), Kind::Cpu(step)) = (turned, &mut self.steps[i].kind) {
+                frame = way.of_surface(&frame);
+                step.card_frame(&mut frame);
+            } else if either && !(on_card && self.gpu().is_some()) {
                 self.ready_on_card(i);
                 let began = monotonic_ns();
                 self.run_cpu(i, &mut frame, &mut chain, ctx);
@@ -493,7 +497,12 @@ impl Pipeline {
                 chain.movable |= either;
                 self.run_shader(i, &mut frame, &mut chain, ctx, time);
             } else {
+                let began = monotonic_ns();
                 self.run_cpu(i, &mut frame, &mut chain, ctx);
+                // The card would have turned the picture on its way
+                if card_takes_it && self.card_decoder && self.steps[i].turns().is_some() {
+                    cpu_ns += monotonic_ns().saturating_sub(began).saturating_sub(chain.down_ns - down_before);
+                }
             }
             if let (Some(began), Some(timer)) = (step_began, &self.steps[i].timer) {
                 // Bringing the picture down from the card is the card's cost (the readback figure), not this step's
@@ -528,7 +537,7 @@ impl Pipeline {
         if chain.held.is_none() && !chain.withheld && !ctx.stopped() && Gpu::importable(&frame) && self.plain_on_card() {
             // Whole and at the camera's size, it goes there from where the card puts it
             if matches!(finish, Finish::Card) && self.camera_size() == Some((frame.width, frame.height)) {
-                picture = self.pack_plain(&frame, Moves::Stays, ctx);
+                picture = self.pack_plain(&frame, ctx);
             }
             if picture.is_none() {
                 self.lift_plain(&frame, &mut chain);
@@ -570,7 +579,7 @@ impl Pipeline {
             self.balance.note_wait(chain.waited_ns);
         }
         // A plain stream that would convert on the card but was moved off it tries the card again like a step with both ways
-        off_card |= !on_card && self.card_decoder && !self.card_lost && plain_allowed() && self.no_steps_run();
+        off_card |= !on_card && self.card_decoder && !self.card_lost && plain_allowed() && self.only_turned();
         if off_card {
             self.balance.note_cpu(cpu_ns);
             if !self.was_off_card && ON_THE_CARD.load(Ordering::SeqCst) <= 1 {
@@ -767,7 +776,7 @@ impl Pipeline {
             None => true,
         };
         let on_card = card && self.balance.place() == Place::Card && !self.card_lost;
-        match self.steps.iter().find(|e| !e.left_out()) {
+        match self.steps.iter().find(|e| !e.passes_through()) {
             None => self.plain_on_card(),
             Some(e) => match &e.kind {
                 Kind::Shader(_) => card,
@@ -775,35 +784,6 @@ impl Pipeline {
                 Kind::Cpu(_) => false,
             },
         }
-    }
-
-    /// Where the steps put the picture when that's all they do, so the card can do it while it lays the picture out for the camera.
-    fn only_moves(&self) -> Option<Moves> {
-        if !cfg!(all(target_os = "linux", ffmpeg)) || self.steps.is_empty() {
-            return None;
-        }
-        // A step skipped for failing may be one that hides, which only the usual way holds the picture back for
-        self.steps.iter().try_fold(Moves::Stays, |so_far, e| match &e.kind {
-            Kind::Cpu(step) if !step.hides() && !e.skipped() => so_far.then(step.moves()?),
-            _ => None,
-        })
-    }
-
-    /// The picture moved and laid out for the camera on the card in one go, when the camera is open at the size that comes to.
-    fn pack_moved(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
-        let moves = self.only_moves()?;
-        let size = moves.size((frame.width, frame.height));
-        if ctx.stopped() || !Gpu::importable(frame) || self.balance.place() != Place::Card || self.card_lost || self.camera_size() != Some(size) {
-            return None;
-        }
-        let picture = self.pack_plain(frame, moves, ctx)?;
-        (frame.width, frame.height) = size;
-        for entry in &mut self.steps {
-            if let Kind::Cpu(step) = &mut entry.kind {
-                step.card_frame(frame);
-            }
-        }
-        Some(picture)
     }
 
     /// Whether a stream with no step to run converts the decoder's picture on the card: not on one drawing in software, nor while the balance has moved work off it.
@@ -817,7 +797,12 @@ impl Pipeline {
             Some(None) => false,
             None => true,
         };
-        card && !self.card_lost && allowed && self.balance.place() == Place::Card && self.no_steps_run()
+        card && !self.card_lost && allowed && self.balance.place() == Place::Card && self.only_turned()
+    }
+
+    /// Whether the picture goes out as it came but for being turned, which the card's own pass does.
+    fn only_turned(&self) -> bool {
+        self.steps.iter().all(Entry::passes_through)
     }
 
     /// Whether every step is left out (none, or all skipped for failing or idle).
@@ -827,9 +812,9 @@ impl Pipeline {
 
     /// The decoder's picture laid out for the camera on the card (gpu_pack.rs), None when that isn't possible or failed.
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn pack_plain(&mut self, frame: &Frame, moves: Moves, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+    fn pack_plain(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
         let gpu = self.gpu().filter(|gpu| !gpu.is_lost() && !gpu.is_software())?;
-        match gpu.pack(frame, moves, &|| ctx.stopped()) {
+        match gpu.pack(frame, &|| ctx.stopped()) {
             Ok(packed) => {
                 self.balance.note_wait(packed.waited_ns);
                 Some(Arc::new(packed))
@@ -845,7 +830,7 @@ impl Pipeline {
     }
 
     #[cfg(not(all(target_os = "linux", ffmpeg)))]
-    fn pack_plain(&mut self, _frame: &Frame, _moves: Moves, _ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+    fn pack_plain(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
         None
     }
 
@@ -864,8 +849,7 @@ impl Pipeline {
     }
 
     fn note_surface_wish(&self) {
-        let moved = self.only_moves().is_some() && self.balance.place() == Place::Card && !self.card_lost;
-        self.surface_wish.store(self.starts_on_card() || moved || self.fit_wanted(), Ordering::Relaxed);
+        self.surface_wish.store(self.starts_on_card() || self.fit_wanted(), Ordering::Relaxed);
         self.plain_steps.store(self.plain_for_fit(), Ordering::Relaxed);
     }
 
@@ -1945,23 +1929,34 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[cfg(all(target_os = "linux", ffmpeg))]
-    fn only_a_lone_turn_or_flip_goes_along_with_the_layout_and_never_past_a_step_that_hides() {
+    #[cfg(target_os = "linux")]
+    fn a_turn_or_flip_goes_along_with_what_the_card_does_next_and_any_other_step_doesnt() {
         use telescope_core::host::View;
-        let turned = || telescope_core::view_step::steps(&View { rotation: Some(90), ..View::default() }).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect::<Vec<_>>();
+        let turned = || telescope_core::view_step::steps(&View { rotation: Some(90), flip_h: true, ..View::default() }).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect::<Vec<_>>();
         let mut p = Pipeline::new();
-        assert_eq!(p.only_moves(), None, "nothing to move");
         p.set_steps(turned());
-        assert_eq!(p.only_moves(), Some(telescope_core::frame::Moves::Quarter));
+        assert_eq!(p.steps.len(), 1);
+        assert!(p.only_turned());
         p.set_steps(turned().into_iter().chain([step("tag", FrameStage::Overlay, Idle)]).collect());
-        assert_eq!(p.only_moves(), None, "a step that isn't a move runs the usual way");
+        assert!(!p.only_turned(), "a step that isn't a turn runs the usual way");
         p.set_steps(turned().into_iter().chain([step("blur", FrameStage::Privacy, Hides)]).collect());
-        assert_eq!(p.only_moves(), None);
-        p.steps.last_mut().unwrap().fails = STEP_FAILS_BEFORE_SKIP;
-        assert_eq!(p.only_moves(), None, "a hiding step that failed has to hold the picture back");
-        p.set_steps(turned());
-        p.steps[0].fails = STEP_FAILS_BEFORE_SKIP;
-        assert_eq!(p.only_moves(), None, "a turn that was given up on isn't done here either");
+        assert!(!p.only_turned());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_turned_stream_moved_off_the_card_is_measured_so_it_can_go_back() {
+        use telescope_core::host::View;
+        let mut p = Pipeline::new();
+        p.balance = Arc::new(Balance::free()).lane();
+        p.card_decoder = true;
+        p.set_steps(telescope_core::view_step::steps(&View { rotation: Some(90), ..View::default() }).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect());
+        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+        assert_eq!((p.balance.place(), p.balance.cpu_cost()), (Place::Cpu, None));
+        for _ in 0..8 {
+            p.process(grey(8, 8, 100).with_copied_off_card(3_000_000), &NoContext);
+        }
+        assert!(p.balance.cpu_cost().is_some_and(|ns| ns >= 3_000_000), "what it costs off the card was heard: {:?}", p.balance.cpu_cost());
     }
 
     #[test]
