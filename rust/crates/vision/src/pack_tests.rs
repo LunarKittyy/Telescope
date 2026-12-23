@@ -486,27 +486,29 @@ fn the_pack_5_1_4_shipped_still_runs() {
 
 #[test]
 fn cancel_works_at_once_when_the_download_has_gone_quiet() {
+    /// Nothing ever comes, so a cancel that waited for it would never return.
+    fn never() -> ! {
+        loop {
+            std::thread::park();
+        }
+    }
     struct Quiet(bool);
     impl Read for Quiet {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             if std::mem::replace(&mut self.0, true) {
-                std::thread::sleep(Duration::from_secs(20));
+                never();
             }
             buf[0] = b'P';
             Ok(1)
         }
     }
     let quiet: fn(&str, Duration) -> io::Result<Box<dyn Read>> = |_, _| Ok(Box::new(Quiet(false)));
-    let unanswered: fn(&str, Duration) -> io::Result<Box<dyn Read>> = |_, _| {
-        std::thread::sleep(Duration::from_secs(20));
-        Err(io::Error::other("no answer"))
-    };
+    let unanswered: fn(&str, Duration) -> io::Result<Box<dyn Read>> = |_, _| never();
     for open in [quiet, unanswered] {
         let f = Fixture::new();
         let began = std::time::Instant::now();
         let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| began.elapsed() > Duration::from_millis(300), open, None).unwrap_err();
         assert_eq!(e.0, "Cancelled.");
-        assert!(began.elapsed() < Duration::from_millis(1300), "{:?}", began.elapsed());
         assert!(names(&f.folder).is_empty());
     }
 }
