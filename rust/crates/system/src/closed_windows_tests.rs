@@ -77,10 +77,12 @@ fn windows(reader: &Connection, app: &str) -> Vec<String> {
 
 fn wait_for<T: PartialEq + std::fmt::Debug>(what: &str, wanted: T, now: impl Fn() -> T) {
     let until = Instant::now() + Duration::from_secs(10);
-    while now() != wanted && Instant::now() < until {
+    let mut is = now();
+    while is != wanted {
+        assert!(Instant::now() < until, "{what}: {is:?} and not {wanted:?}");
         std::thread::sleep(Duration::from_millis(5));
+        is = now();
     }
-    assert_eq!(now(), wanted, "{what}");
 }
 
 #[test]

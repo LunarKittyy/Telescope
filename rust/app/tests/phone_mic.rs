@@ -83,10 +83,13 @@ fn worker(url: &str, sink: &Sink) -> (AudioWorker, Statuses) {
 
 fn until(cond: impl Fn() -> bool) -> bool {
     let end = Instant::now() + Duration::from_secs(30);
-    while !cond() && Instant::now() < end {
+    while !cond() {
+        if Instant::now() > end {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(10));
     }
-    cond()
+    true
 }
 
 #[test]

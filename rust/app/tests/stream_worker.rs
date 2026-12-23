@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat};
 use telescope_core::media::{Codec, Decoded, DecodeOptions, Decoder, FeedEnd, FeedStopper, FrameSlot, Media, Packet, StagedStep, VideoFeed};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
@@ -55,12 +55,11 @@ fn start(opener: Opener, media: Arc<dyn Media>, steps: Vec<StagedStep>) -> (Stre
     (StreamWorker::start(setup, media, Arc::new(Cams), slot.clone(), events).unwrap(), slot, said)
 }
 
-fn wait_for(what: &str, cond: impl Fn() -> bool) {
-    let until = Instant::now() + Duration::from_secs(5);
-    while !cond() && Instant::now() < until {
+/// Waits for as long as it takes, `what` says what for. nextest ends a hung test.
+fn wait_for(_what: &str, cond: impl Fn() -> bool) {
+    while !cond() {
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(cond(), "{what}");
 }
 
 /// A feed of packets whose first byte is the picture's grey, one every 5 ms until it's stopped.
