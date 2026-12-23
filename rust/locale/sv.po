@@ -3745,6 +3745,9 @@ msgstr "Inget grafikkort som Telescope kan använda"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Ingen tangent vald i skrivbordsmiljöns kortkommandoinställningar"
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Ingen manuell exponering på det här objektivet. Håll fryser den aktuella exponeringen."
 
@@ -4531,6 +4534,10 @@ msgstr "Välj din telefon."
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Välj {file} eller platform-tools-zipen"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "Vald"
@@ -5444,6 +5451,9 @@ msgstr "Skicka tystnad till appar utan att koppla bort mikrofonen."
 
 msgid "Send the request now to check that it works"
 msgstr "Skicka begäran nu för att kontrollera att det fungerar"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Skicka videon via Wi-Fi med UDP, vilket hoppar över förlorade paket istället för att vänta på dem"
@@ -7632,6 +7642,9 @@ msgstr "Tilläggets mapp ({folder}) raderas från mappen för tillägg. Om du vi
 msgid "The preset the shortcut applies"
 msgstr "Förinställningen som kortkommandot använder"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Processorn"
 
@@ -7788,6 +7801,12 @@ msgstr "Tema, färger, storlekar, rörelse och språk."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Det finns inga uppdateringar för Mac ännu. Hämta nya versioner från Telescopes webbplats."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Det finns inga att ta bort"
 
@@ -7812,6 +7831,9 @@ msgstr "Det finns ingen högkvalitativ friläggning för den här datorn än. De
 msgid "There's no nightly release yet."
 msgstr "Det finns ingen Nightly-utgåva än."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7823,6 +7845,9 @@ msgstr "Det finns ingen vision-nedladdning för den här datorn än."
 
 msgid "There's no vision pack for this computer."
 msgstr "Det finns inget Vision-paket för den här datorn."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7874,6 +7899,9 @@ msgstr "Den här kameran kan inte ställa in {what} för ett foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Den här kameran kan inte ta den typen av foto."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Den här kamerans mikrofon går inte genom Telescope. Välj den i stället som mikrofon i appen som använder kameran."
@@ -7980,6 +8008,10 @@ msgstr "Det här objektivet kan inte ställa in eller hålla fokus."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Det här objektivet kan inte ställa in eller hålla vitbalansen."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Det här objektivet har inget nattläge att erbjuda"
@@ -8223,6 +8255,9 @@ msgstr "Stäng av färgkorrigeringen för att se kamerans ursprungliga färger."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Vrid bilden för vänster öga så att den hamnar i linje med höger."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Slå på telefonens kamera igen."
@@ -9111,6 +9146,9 @@ msgstr "Zoom utöver telefonens eget intervall beskärs på den här datorn."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Zooma in på telefonen som ser den bredare vyn (den högra över 100 %, den vänstra under den) så att båda visar samma sak."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""

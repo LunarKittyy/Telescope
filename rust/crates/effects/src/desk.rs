@@ -38,6 +38,7 @@ const SHAPE_VALUES: [&str; 5] = ["Auto", "A4", "Letter", "Square", "Fill the pic
 
 const SWITCH_TIP: &str = n_("Straighten the marked sheet.");
 const MARK_TIP: &str = n_("Drag the four corners of the sheet into place on the preview.");
+const DRAG_CORNERS: &str = n_("Drag the corners onto the sheet's corners, then press Enter.");
 const RESET_TIP: &str = n_("Set the writing, shape and stretch back to default. The marked corners aren't reset.");
 /// What a Reset leaves alone: the switch and the marked paper.
 const RESET_KEPT: &[&str] = &["on", "corners"];
@@ -353,7 +354,7 @@ impl DeskPlugin {
 
     fn mark(&mut self, host: &mut dyn Host) {
         let start = self.corners.map(|c| c.map(|[x, y]| [x as f32, y as f32]));
-        if !host.pick_on_preview(NAME, PickKind::Quad, start, &tr("Drag the corners onto the sheet's corners, then press Enter.")) {
+        if !host.pick_on_preview(NAME, PickKind::Quad, start, &tr(DRAG_CORNERS)) {
             let mut props = self.state_props();
             props["status"] = json!(tr("Not streaming"));
             props["status-detail"] = json!(tr("Start streaming to mark the sheet on the preview."));
@@ -491,6 +492,11 @@ impl Plugin for DeskPlugin {
             actions::choice_action("desk.writing", &tr("Make the writing stand out"), &group, "", &as_pairs(&clean)),
             actions::choice_action("desk.shape", &tr("Sheet shape"), &group, "", &as_pairs(&shape)),
         ]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        let marking = (id == "desk.mark" && self.picking).then(|| tr(DRAG_CORNERS));
+        self.paired.why().or(marking)
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

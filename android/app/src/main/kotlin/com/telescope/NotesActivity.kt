@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
@@ -116,16 +117,17 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         root.addView(fadeBottom, FrameLayout.LayoutParams(0, 0))
         val close = ImageButton(this).apply {
             setImageResource(R.drawable.ic_close)
-            setBackgroundResource(R.drawable.bg_overlay_tile)
+            // Drawn 44 dp wide inside the 48 dp a tap can hit
+            background = InsetDrawable(getDrawable(R.drawable.bg_overlay_tile), dp(2))
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.notes_close)
             alpha = 0.6f
-            val pad = dp(12)
+            val pad = dp(14)
             setPadding(pad, pad, pad, pad)
             setOnClickListener { dismiss() }
         }
-        root.addView(close, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(dp(16), dp(16), dp(16), dp(16))
+        root.addView(close, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(14), dp(14), dp(14), dp(14))
         })
         setContentView(root)
 

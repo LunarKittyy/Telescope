@@ -12,7 +12,7 @@
 //! lower case), where the usual wording ("Zoom: increase by 5%") doesn't fit.
 
 use telescope_core::i18n::Fields;
-use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, run_own, shown, WINDOW_SHOWN};
+use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, refusal, run_own, shown, why_missing, IN_TERMINAL, WINDOW_SHOWN};
 use crate::hotkeys::{self, Hotkey, HotkeyBackend, Signals, HOTKEY};
 use crate::keys;
 use serde_json::{json, Map, Value};
@@ -74,6 +74,9 @@ impl RemoteActions {
 pub const MAX_BINDINGS: usize = 200;
 /// A global and an in-app press of one binding this close together are one key press.
 const DOUBLED: Duration = Duration::from_millis(150);
+/// A key that does nothing for the same reason within this long of its last press isn't told again (a held one can come as many presses).
+const SAME_REFUSAL: Duration = Duration::from_secs(5);
+const NOT_HERE: &str = n_("Not in this version of Telescope");
 
 /// A key bound to an action: keys in Qt's portable text, global when it should also work in other apps. The id stays
 /// the same across restarts, so the system remembers the key a user picked for it (Plasma keys them by it).
@@ -182,6 +185,10 @@ pub struct ShortcutsPlugin {
     last_global: Option<Vec<Hotkey>>,
     /// Binding id: (source, time) of its last press, to drop a doubled one.
     recent: HashMap<String, (Source, Instant)>,
+    /// What the last key that did nothing was told, and when it was last pressed.
+    refused: Option<(String, Instant)>,
+    /// Why the actions of some shortcuts aren't there, by action id.
+    missing: HashMap<String, String>,
     editor: Option<Editor>,
     /// Settings asked for the page, so its props are worth sending.
     section_made: bool,
@@ -203,7 +210,7 @@ impl ShortcutsPlugin {
         ShortcutsPlugin {
             remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(),
             backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
-            editor: None, section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
+            refused: None, missing: HashMap::new(), editor: None, section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
 
@@ -276,6 +283,8 @@ impl ShortcutsPlugin {
         for id in self.held.keys().cloned().collect::<Vec<_>>() {
             self.release(host, &id);
         }
+        self.missing = self.bindings.iter().filter(|b| self.started && !self.has_action(&b.action))
+            .filter_map(|b| Some((b.action.clone(), why_missing(host, &b.action)?))).collect();
         self.apply_backend();
         self.refresh(host);
     }
@@ -312,7 +321,7 @@ impl ShortcutsPlugin {
             return (tr("Key used by a shortcut above"), false);
         }
         if !self.has_action(&binding.action) {
-            return (tr("Not in this version of Telescope"), false);
+            return (self.missing.get(&binding.action).cloned().unwrap_or_else(|| tr(NOT_HERE)), false);
         }
         if !binding.global {
             return (tr("In Telescope"), true);
@@ -326,11 +335,19 @@ impl ShortcutsPlugin {
         }
     }
 
-    /// The binding keys pressed inside Telescope run: the first with those keys, if this version has its action. A
-    /// global one too: a system that took the key never lets it reach us, and the portal may have bound another key.
+    /// The binding keys pressed inside Telescope run: the first with those keys. A global one too: a system that took
+    /// the key never lets it reach us, and the portal may have bound another key.
     fn binding_for_keys(&self, keys: &str) -> Option<&Binding> {
-        let b = self.bindings.iter().find(|b| b.keys == keys)?;
-        self.has_action(&b.action).then_some(b)
+        self.bindings.iter().find(|b| b.keys == keys)
+    }
+
+    /// Says why a key or a Stream Deck button did nothing, once for as long as it goes on being pressed.
+    fn refuse(&mut self, host: &mut dyn Host, why: String) {
+        let now = Instant::now();
+        if !self.refused.as_ref().is_some_and(|(last, at)| *last == why && now.duration_since(*at) < SAME_REFUSAL) {
+            host.tell(&why);
+        }
+        self.refused = Some((why, now));
     }
 
     fn press(&mut self, host: &mut dyn Host, id: &str, source: Source, repeat: bool, scan: u32) -> Option<String> {
@@ -340,7 +357,13 @@ impl ShortcutsPlugin {
             return None;
         }
         self.sync_actions(host);
-        let (owner, action) = self.action(&binding.action)?.clone();
+        let Some((owner, action)) = self.action(&binding.action).cloned() else {
+            if !repeat {
+                let why = why_missing(host, &binding.action).unwrap_or_else(|| tr(NOT_HERE));
+                self.refuse(host, why);
+            }
+            return None;
+        };
         let params = clean_full_params(&action, &binding.params);
         if repeat && !repeats(&action, &params) {
             return None;
@@ -366,9 +389,12 @@ impl ShortcutsPlugin {
             if !repeat {
                 // Nothing happened, so there's nothing to undo on release
                 self.held.remove(id);
+                let why = refusal(host, owner.as_deref(), &action, &params);
+                self.refuse(host, why);
             }
             return None;
         };
+        self.refused = None;
         // Showing the window says it all, and Windows only activates it a moment later
         if source != Source::App && self.notify && !host.window_active() && said != tr(WINDOW_SHOWN) {
             host.send_notification("Telescope", &said, false);
@@ -438,8 +464,18 @@ impl ShortcutsPlugin {
     /// A `telescope --action` request, which also notifies from the background like a global key.
     fn run_remote(&mut self, host: &mut dyn Host, request: &Value) -> Value {
         let answer = answered(|| handle_remote(host, request));
-        if request["list"] != true && answer["ok"] == true && self.notify && !host.window_active() {
-            host.send_notification("Telescope", answer["text"].as_str().unwrap_or(""), false);
+        let text = answer["text"].as_str().unwrap_or("");
+        if request["list"] == true {
+            return answer;
+        }
+        if answer["ok"] == true {
+            self.refused = None;
+            if self.notify && !host.window_active() {
+                host.send_notification("Telescope", text, false);
+            }
+        } else if request[IN_TERMINAL] != true {
+            // From a Stream Deck or a desktop's own shortcut, nobody sees what the command prints
+            self.refuse(host, text.to_string());
         }
         answer
     }
@@ -1252,6 +1288,10 @@ impl Plugin for ShortcutsPlugin {
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         run_own(host, id, params)
+    }
+
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        crate::remote::why_own(host, id)
     }
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
@@ -2077,6 +2117,53 @@ mod tests {
         // Nor does a key do anything for a control this version no longer has
         host.actions.clear();
         assert!(!plugin.on_key(&mut host, &key("z", false, false)));
+    }
+
+    #[test]
+    fn a_refused_key_says_why_once_however_long_it_is_pressed() {
+        let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), true), b("t", "T", "camera.torch", json!({}), true)]), false, true);
+        host.action_answers.insert("transforms.zoom".into(), None);
+        host.action_reasons.insert("transforms.zoom".into(), "Auto framing is moving the zoom and pan".into());
+        plugin.on_key(&mut host, &key("z", false, false));
+        for _ in 0..3 {
+            plugin.on_key(&mut host, &KeyInput { repeat: true, ..key("z", false, false) });
+            // A desktop that sends a held key as many presses
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+        }
+        assert_eq!(host.told, ["Zoom: Auto framing is moving the zoom and pan"]);
+        assert!(host.notifications.is_empty(), "the window decides where it is said");
+        // Another key that works, and then the same refusal is news again
+        assert!(plugin.on_key(&mut host, &key("t", false, false)));
+        plugin.on_key(&mut host, &key("z", false, false));
+        assert_eq!(host.told.len(), 2);
+    }
+
+    #[test]
+    fn a_shortcut_of_a_plugin_thats_off_or_a_choice_thats_gone_says_so() {
+        let bindings = json!([b("a", "F5", "chroma_key.on", json!({}), false), b("b", "F6", "presets.apply", json!({"name": "Desk"}), false)]);
+        let (mut plugin, mut host, _) = make(bindings, false, true);
+        host.plugins_off.insert("chroma_key".into(), "Chroma key".into());
+        let preset = ActionSpec { id: "presets.apply".into(), label: "Apply preset".into(), group: "Presets".into(), repeats: false, on_release: false, current: None, keywords: String::new(),
+                                  params: vec![json!({"name": "name", "kind": "choice", "default": "", "dynamic": true, "choices": [["Night", "Night"]]})] };
+        host.actions.push(("presets".into(), preset));
+        host.action_answers.insert("presets.apply".into(), None);
+        plugin.apply(&mut host);
+        assert_eq!(plugin.where_works(&plugin.bindings()[0]), ("Chroma key is turned off".into(), false));
+        plugin.on_key(&mut host, &KeyInput { text: "\u{F708}".into(), ..Default::default() });
+        plugin.on_key(&mut host, &KeyInput { text: "\u{F709}".into(), ..Default::default() });
+        assert_eq!(host.told, ["Chroma key is turned off", "Apply preset: Desk (no longer available)"]);
+        assert_eq!(handle_remote(&mut host, &json!({"action": "chroma_key.on"})), json!({"ok": false, "text": "Chroma key is turned off"}));
+    }
+
+    #[test]
+    fn a_refused_request_is_told_unless_a_terminal_shows_it() {
+        let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.action_answers.insert("camera.torch".into(), None);
+        plugin.run_remote(&mut host, &json!({"action": "camera.torch", IN_TERMINAL: true}));
+        plugin.run_remote(&mut host, &json!({"list": true}));
+        assert!(host.told.is_empty());
+        plugin.run_remote(&mut host, &json!({"action": "camera.torch"}));
+        assert_eq!(host.told.len(), 1);
     }
 
     #[test]

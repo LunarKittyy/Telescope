@@ -391,6 +391,12 @@ impl HostShell for Ctx<'_> {
         let i = self.state.index(plugin)?;
         self.state.call(i, |p, host| p.why_not(host, id, params)).flatten()
     }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.state.builtins.iter().find(|b| b.name == name && !self.has_plugin(name)).map(|b| telescope_core::i18n::tr(&b.title))
+    }
+    fn tell(&mut self, text: &str) {
+        self.state.effects.push(Effect::Tell(text.into()));
+    }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         if plugin == self.me {
             return;

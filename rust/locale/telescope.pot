@@ -3737,6 +3737,9 @@ msgstr ""
 msgid "No key set in the desktop's shortcut settings"
 msgstr ""
 
+msgid "No longer lens to outline here"
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr ""
 
@@ -4522,6 +4525,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
+msgstr ""
+
+#, python-brace-format
+msgid "Pick {option} to use this"
 msgstr ""
 
 msgid "Picked"
@@ -5435,6 +5442,9 @@ msgid "Send silence to apps without disconnecting the microphone."
 msgstr ""
 
 msgid "Send the request now to check that it works"
+msgstr ""
+
+msgid "Send the script to the phone first"
 msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
@@ -7592,6 +7602,9 @@ msgstr ""
 msgid "The preset the shortcut applies"
 msgstr ""
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr ""
 
@@ -7748,6 +7761,12 @@ msgstr ""
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr ""
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr ""
 
@@ -7772,6 +7791,9 @@ msgstr ""
 msgid "There's no nightly release yet."
 msgstr ""
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7782,6 +7804,9 @@ msgid "There's no vision download for this computer yet."
 msgstr ""
 
 msgid "There's no vision pack for this computer."
+msgstr ""
+
+msgid "There's only one photo mode here"
 msgstr ""
 
 #, python-brace-format
@@ -7833,6 +7858,9 @@ msgid "This camera can't set {what} for one photo."
 msgstr ""
 
 msgid "This camera can't take that kind of photo."
+msgstr ""
+
+msgid "This camera doesn't have this control"
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
@@ -7939,6 +7967,10 @@ msgid "This lens can't set or hold focus."
 msgstr ""
 
 msgid "This lens can't set or hold white balance."
+msgstr ""
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
 msgstr ""
 
 msgid "This lens has no Night mode to offer"
@@ -8182,6 +8214,9 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr ""
 
 msgid "Turn the left eye's picture to line it up with the right."
+msgstr ""
+
+msgid "Turn the microphone on to use this"
 msgstr ""
 
 msgid "Turn the phone's camera back on."
@@ -9070,6 +9105,9 @@ msgid "Zoom beyond the phone's own range is cropped on this computer."
 msgstr ""
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
+msgstr ""
+
+msgid "Zoom in to use this"
 msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."

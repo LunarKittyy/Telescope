@@ -950,6 +950,31 @@ impl Plugin for FunPackPlugin {
         ]
     }
 
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if !self.paired.on() {
+            return self.paired.why();
+        }
+        let wants: &[&str] = match id {
+            "fun_pack.plate" => &fx::PLATE,
+            "fun_pack.clone" => &["clones"],
+            "fun_pack.clean" | "fun_pack.smear" => &["mosh"],
+            _ => return None,
+        };
+        if !wants.contains(&self.effect) {
+            let names: Vec<String> = EFFECTS.iter().filter(|(k, _)| wants.contains(k)).map(|(_, t)| tr(t)).collect();
+            return Some(actions::pick_first(&names.iter().map(String::as_str).collect::<Vec<_>>()));
+        }
+        // The button that counts down says so itself
+        let props = self.all_props(Some(host));
+        let said = |key: &str| props[key].as_str().filter(|t| !t.is_empty()).map(String::from);
+        match self.counting {
+            Some(Grab::Plate) => said("plate-text"),
+            Some(Grab::Clone) => said("clone-text"),
+            None if self.effect == "mosh" => said("problem"),
+            None => (id == "fun_pack.clone" && props["clone-enabled"] == false).then(|| tr("There's no room for another clone. Clear them to start again.")),
+        }
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // The card is dimmed until a phone is paired, and its shortcuts have nothing to do

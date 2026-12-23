@@ -658,6 +658,23 @@ impl Plugin for NotesPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if matches!(id, "notes.speed" | "notes.play") && !self.scroll_auto {
+            return Some(tr(BY_HAND_TIP));
+        }
+        if !self.source.is_empty() {
+            return Some(Say::NoPhone.detail());
+        }
+        if self.ctrl.is_none() {
+            return Some(tr("Not streaming"));
+        }
+        match id {
+            "notes.send" if self.too_long() => Some(Say::TooLong.detail()),
+            "notes.send" => (!self.send_enabled()).then(|| tr(PLACEHOLDER)),
+            _ => (!self.is_sent()).then(|| tr("Send the script to the phone first")),
+        }
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         let sent = self.is_sent();
