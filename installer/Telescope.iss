@@ -227,6 +227,32 @@ begin
       RegDeleteValue(HKCU, RunKey, RunValue);
 end;
 
+function FindWindowEx(Parent, After: HWND; ClassName: String; Title: LongInt): HWND;
+  external 'FindWindowExW@user32.dll stdcall uninstallonly';
+function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: DWORD): DWORD;
+  external 'GetWindowThreadProcessId@user32.dll stdcall uninstallonly';
+function SendMessageTimeout(Wnd: HWND; Msg, WParam, LParam, Flags, Timeout: LongInt; var Answer: LongInt): LongInt;
+  external 'SendMessageTimeoutW@user32.dll stdcall uninstallonly';
+
+// Tells a running Telescope what Windows tells it at a logout, so it quits properly: On Air says goodbye and the stream ends
+procedure AskToQuit(ProcessId: DWORD);
+var
+  Tray: HWND;
+  Owner: DWORD;
+  Answer: LongInt;
+begin
+  Tray := FindWindowEx(0, 0, 'TelescopeTray', 0);
+  while Tray <> 0 do
+  begin
+    if (GetWindowThreadProcessId(Tray, Owner) <> 0) and (Owner = ProcessId) then
+    begin
+      SendMessageTimeout(Tray, $0016, 1, 1, 2, 5000, Answer);  // WM_ENDSESSION; 2: not when it hangs
+      Exit;
+    end;
+    Tray := FindWindowEx(0, Tray, 'TelescopeTray', 0);
+  end;
+end;
+
 // The processes running from Exe (a full path), through WMI; Stop ends them. -1 when WMI can't be asked.
 function RunningFrom(Exe: String; Stop: Boolean): Integer;
 var
@@ -245,7 +271,12 @@ begin
       for I := 0 to Procs.Count - 1 do
       begin
         Proc := Procs.ItemIndex(I);
-        Proc.Terminate(0);
+        AskToQuit(Proc.ProcessId);
+        try
+          Proc.Terminate(0);
+        except
+          Log('Already closed: ' + GetExceptionMessage);
+        end;
       end;
   except
     Log('Couldn''t look for running processes: ' + GetExceptionMessage);
