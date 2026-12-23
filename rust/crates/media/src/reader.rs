@@ -9,11 +9,12 @@
 //! decoder is given next always decodes cleanly:
 //! - age: once the oldest packet has waited STALE_AFTER, everything before the newest keyframe in the queue is dropped (by whichever thread notices
 //!   first). With no keyframe in the queue the feed is asked for one (about once a second, then less often while it stays unanswered) and the queue
-//!   carries on as it was until it comes. Nothing is dropped before the first picture is out (the stream's setup may be what's waiting), nor from a
-//!   feed whose packets are slices of a byte stream (packetized).
+//!   carries on as it was until it comes. Nothing is dropped before the first picture is out (the stream's setup may be what's waiting). A feed
+//!   whose packets are slices of a byte stream (packetized) is cut into pictures first (cut.rs), and its parameter sets are never dropped.
 //! - size: a queue holding MAX_QUEUED_BYTES makes the feed-reader thread stop reading until it drains, as the connection pushing back, unless the
 //!   feed took a keyframe request, which gets room to wait for the keyframe.
 
+use crate::cut::{Cutter, Part};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -47,7 +48,7 @@ struct Queued {
     packet: Packet,
     /// When the feed-reader thread had it.
     at: Instant,
-    key: bool,
+    part: Part,
     /// When the feed would like it shown (monotonic nanoseconds).
     show_at_ns: Option<u64>,
 }
@@ -58,7 +59,7 @@ struct Queue {
     bytes: u64,
     /// How the feed ended, once the packets before it are gone.
     end: Option<FeedEnd>,
-    /// Packets and bytes dropped for age that the stream's thread hasn't counted yet.
+    /// Pictures and bytes dropped for age that the stream's thread hasn't counted yet.
     dropped: u32,
     dropped_bytes: u64,
     /// The queue is stale and has no keyframe to go to: the feed-reader thread asks for one.
@@ -79,16 +80,33 @@ impl Queue {
         if !self.shown || now.saturating_duration_since(oldest.at) < stale_after {
             return;
         }
-        let Some(key) = self.packets.iter().rposition(|q| q.key).filter(|&i| i > 0) else {
+        let Some(key) = self.packets.iter().rposition(|q| q.part == Part::Key).filter(|&i| i > 0) else {
             self.want_key = true;
             return;
         };
-        let bytes: usize = self.packets.drain(..key).map(|q| q.packet.data.len()).sum();
-        self.bytes -= bytes as u64;
-        self.dropped += key as u32;
-        self.dropped_bytes += bytes as u64;
-        // A packet counts as a frame, which a chunk of TCP's byte stream only roughly is
-        telescope_core::stats::note_drop(DropReason::Paced, key as u64);
+        let from_key = self.packets.split_off(key);
+        let (mut pictures, mut bytes) = (0, 0);
+        // The end of a picture the decoder has the start of stays, and so do parameter sets
+        let mut keep = true;
+        for mut q in std::mem::replace(&mut self.packets, VecDeque::with_capacity(from_key.len())) {
+            match q.part {
+                Part::Rest => {}
+                Part::Setup => keep = true,
+                Part::Picture | Part::Key => (keep, pictures) = (false, pictures + 1),
+            }
+            if keep {
+                // It goes with the keyframe now, so it isn't what the queue is late by
+                q.at = from_key[0].at;
+                self.packets.push_back(q);
+            } else {
+                bytes += q.packet.data.len() as u64;
+            }
+        }
+        self.packets.extend(from_key);
+        self.bytes -= bytes;
+        self.dropped += pictures;
+        self.dropped_bytes += bytes;
+        telescope_core::stats::note_drop(DropReason::Paced, pictures as u64);
     }
 }
 
@@ -135,6 +153,8 @@ pub struct Reader {
     pending_frames: u32,
     /// A picture has been returned (Queue::shown).
     shown: bool,
+    /// When the last one was.
+    shown_at: Option<Instant>,
 }
 
 /// Ends the feed's blocked read and the wait for a picture's time, for however many copies of it are asked for.
@@ -190,6 +210,7 @@ impl Reader {
             let _counting = counting.as_ref().map(telescope_core::stats::bind);
             let _priority = telescope_core::system::prioritise_thread("frame receive");
             let (mut last_ask, mut can_ask, mut ask_every) = (None::<Instant>, false, KEY_ASK_EVERY);
+            let mut cutter = Cutter::default();
             loop {
                 for _ in 0..d.swap(0, Ordering::Relaxed) {
                     feed.decoded();
@@ -217,21 +238,34 @@ impl Reader {
                 let read = feed.read();
                 match read {
                     Ok(packet) => {
-                        // Slices of a byte stream have no keyframes to land on: cut anywhere, they cut a picture in half
-                        let key = feed.packetized() && feed.is_keyframe(&packet.data);
                         let show_at_ns = feed.show_at_ns();
-                        if key {
+                        let time_ns = packet.time_ns;
+                        let pieces = if feed.packetized() {
+                            vec![(if feed.is_keyframe(&packet.data) { Part::Key } else { Part::Picture }, packet.data)]
+                        } else {
+                            cutter.cut(packet.data)
+                        };
+                        if pieces.iter().any(|(part, _)| *part == Part::Key) {
                             // The one it asked for (or the phone's own) is here: no more room to wait for it, and asks start over
                             (can_ask, ask_every) = (false, KEY_ASK_EVERY);
                         }
                         let mut q = sh.lock();
-                        q.push(Queued { packet, at: Instant::now(), key, show_at_ns });
+                        let at = Instant::now();
+                        for (part, data) in pieces {
+                            q.push(Queued { packet: Packet { data, time_ns }, at, part, show_at_ns });
+                        }
                         q.trim(Instant::now(), sh.stale_after);
                         drop(q);
                         sh.ready.notify_one();
                     }
                     Err(end) => {
-                        sh.lock().end = Some(end);
+                        let mut q = sh.lock();
+                        let data = cutter.rest();
+                        if !data.is_empty() {
+                            q.push(Queued { packet: Packet { data, time_ns: 0 }, at: Instant::now(), part: Part::Rest, show_at_ns: None });
+                        }
+                        q.end = Some(end);
+                        drop(q);
                         sh.ready.notify_all();
                         return;
                     }
@@ -241,11 +275,18 @@ impl Reader {
         if let Err(e) = spawned {
             log::error!("Couldn't start the thread that reads the stream: {e}");
         }
-        Reader { shared, decoded, decoded_flag, skipped, stop, gone, halt: Arc::default(), decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false }
+        Reader { shared, decoded, decoded_flag, skipped, stop, gone, halt: Arc::default(), decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false, shown_at: None }
     }
 
-    /// The next packet read, waiting for one; the end of the feed once the thread has gone.
-    fn next(&mut self) -> Result<Queued, FeedEnd> {
+    /// The time between two pictures at the stream's own rate, while the last one shown is newer than that and the camera has no use for another yet.
+    fn just_shown(&self) -> Option<Duration> {
+        let fps = telescope_core::stats::current().map_or(0, |s| s.target_fps());
+        let interval = Duration::from_secs(1).checked_div(fps)?;
+        self.shown_at.filter(|at| at.elapsed() < interval * 9 / 10).map(|_| interval)
+    }
+
+    /// The next packet read, waiting for one, and whether a whole newer picture already waits behind it; the end of the feed once the thread has gone.
+    fn next(&mut self) -> Result<(Queued, bool), FeedEnd> {
         let mut q = self.shared.lock();
         loop {
             q.trim(Instant::now(), self.shared.stale_after);
@@ -254,7 +295,9 @@ impl Reader {
             if let Some(next) = q.packets.pop_front() {
                 q.bytes -= next.packet.data.len() as u64;
                 self.shared.room.notify_one();
-                return Ok(next);
+                // The start of the one after it says a picture is whole
+                let newer = q.packets.iter().filter(|q| matches!(q.part, Part::Picture | Part::Key)).nth(1).is_some();
+                return Ok((next, newer));
             }
             if let Some(end) = &q.end {
                 return Err(end.clone());
@@ -276,13 +319,21 @@ impl Reader {
     /// none is waited for; the picture made is still counted and still tells the feed one was decoded.
     fn read_with(&mut self, unseen: bool) -> Result<(Option<Frame>, u64, u32), FeedEnd> {
         loop {
-            let Queued { packet, show_at_ns, .. } = self.next()?;
+            let (Queued { packet, at, show_at_ns, .. }, newer) = self.next()?;
             self.pending_bytes += packet.data.len() as u64;
             if self.pending_bytes > self.max_bytes {
                 return Err(FeedEnd::Error("data that never makes a frame".into()));
             }
             let began = telescope_core::time::monotonic_ns();
-            let decoded = if unseen { self.decoder.decode_unseen(&packet) } else { self.decoder.decode(&packet) };
+            // Catching up, pictures are shown at the stream's rate and the ones between are only decoded, which the later ones need
+            let overdue = self.just_shown().filter(|_| newer && show_at_ns.is_none());
+            // One that waited longer than that is late because of this computer, not because it came in a bunch
+            let why = if overdue.is_some_and(|interval| at.elapsed() > interval) { DropReason::Paced } else { DropReason::Late };
+            let decoded = match (unseen, overdue.is_some()) {
+                (true, _) => self.decoder.decode_unseen(&packet),
+                (false, true) => self.decoder.decode_overdue(&packet),
+                (false, false) => self.decoder.decode(&packet),
+            };
             telescope_core::stats::note_decoder_busy(telescope_core::time::monotonic_ns().saturating_sub(began));
             self.pending_frames += decoded.count;
             let finished = decoded.count.max(decoded.newest.is_some() as u32);
@@ -291,12 +342,16 @@ impl Reader {
             if decoded.newest.is_some() && finished > 1 {
                 telescope_core::stats::note_drop(DropReason::Paced, finished as u64 - 1);
             }
+            if overdue.is_some() && !unseen && decoded.newest.is_none() {
+                telescope_core::stats::note_drop(why, finished as u64);
+            }
             if let Some(skipped) = &self.skipped {
                 let skipped = skipped.swap(0, Ordering::Relaxed);
                 self.pending_frames += skipped;
                 telescope_core::stats::note_drop(DropReason::WaitingForKeyframe, skipped as u64);
             }
             if decoded.newest.is_some() || (unseen && finished > 0) {
+                self.shown_at = Some(Instant::now());
                 if !self.shown {
                     self.shown = true;
                     self.shared.lock().shown = true;
@@ -919,26 +974,87 @@ mod age_tests {
         assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
     }
 
-    #[test]
-    fn a_feed_of_byte_stream_slices_is_never_cut_up_to_a_keyframe() {
-        struct Slices(Scripted);
-        impl VideoFeed for Slices {
-            fn read(&mut self) -> Result<Packet, FeedEnd> {
-                self.0.read()
-            }
-            fn stopper(&self) -> Box<dyn FeedStopper> {
-                Box::new(NoStop)
-            }
-            fn packetized(&self) -> bool {
-                false
-            }
+    /// A feed whose chunks are cut anywhere, like a phone's over TCP.
+    struct Slices(Scripted);
+
+    impl VideoFeed for Slices {
+        fn read(&mut self) -> Result<Packet, FeedEnd> {
+            self.0.read()
         }
-        let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
-        let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
+        fn stopper(&self) -> Box<dyn FeedStopper> {
+            Box::new(NoStop)
+        }
+        fn packetized(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_stale_byte_stream_drops_whole_pictures_and_keeps_its_parameter_sets() {
+        let nal = |header: u8, id: u8| vec![0, 0, 0, 1, header, 0x80 | id, 0x55];
+        // Parameter sets that come once, in the middle of what gets dropped, and a chunk that ends inside the keyframe's start code
+        let mut stream: Vec<u8> = [nal(0x65, 0), nal(0x41, 1), nal(0x41, 2), nal(0x41, 3), nal(0x67, 4), nal(0x68, 5), nal(0x65, 6), nal(0x41, 7), nal(0x65, 8), nal(0x41, 9)].concat();
+        let mut chunks = Vec::new();
+        for len in [7, 14, 23, 13] {
+            chunks.push(Packet { data: stream.drain(..len).collect(), time_ns: 0 });
+        }
+        chunks.push(Packet { data: stream, time_ns: 0 });
+        let total: u64 = chunks.iter().map(|p| p.data.len() as u64).sum();
+        let (feed, _) = Scripted::new(chunks, vec![], Duration::ZERO);
         let (decoder, got) = logging(Duration::from_millis(400));
         let mut r = Reader::with_budget(Box::new(Slices(feed)), Box::new(decoder), Duration::from_millis(150));
-        while r.read().is_ok() {}
-        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
+        let mut bytes = 0;
+        while let Ok(f) = r.read() {
+            bytes += f.bytes;
+        }
+        assert_eq!(ids(&got).iter().map(|id| id & 0x7f).collect::<Vec<_>>(), [0, 1, 4, 5, 8, 9]);
+        assert_eq!(bytes, total);
+    }
+
+    /// A decoder that notes which pictures it was asked to hand over.
+    struct Handing(Arc<Mutex<Vec<(u8, bool)>>>);
+
+    impl Decoder for Handing {
+        fn decode(&mut self, packet: &Packet) -> Decoded {
+            self.0.lock().unwrap().push((packet.data[5], true));
+            std::thread::sleep(Duration::from_millis(2));
+            Decoded { newest: Some(Frame::new(2, 2, PixelFormat::I420, vec![0; 6])), count: 1 }
+        }
+        fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+            self.0.lock().unwrap().push((packet.data[5], false));
+            std::thread::sleep(Duration::from_millis(2));
+            Decoded { newest: None, count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_bunch_is_decoded_whole_but_shown_at_the_streams_rate_with_its_newest_picture() {
+        let hub = telescope_core::stats::Hub::new();
+        let stats = hub.register("phone", 0);
+        let _counting = telescope_core::stats::bind(&stats);
+        let run = |fps: u32| {
+            stats.set_target_fps(fps);
+            let (feed, _) = Scripted::new((0..20).map(|i| packet(i, i == 0)).collect(), vec![], Duration::ZERO);
+            let got = Arc::new(Mutex::new(Vec::new()));
+            let mut r = Reader::new(Box::new(feed), Box::new(Handing(got.clone())));
+            std::thread::sleep(Duration::from_millis(30));
+            let mut count = 0;
+            while let Ok(f) = r.read() {
+                count += f.count;
+            }
+            assert_eq!(count, 20);
+            let got = got.lock().unwrap().clone();
+            assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), (0..20).collect::<Vec<_>>(), "every picture is decoded");
+            assert!(got[0].1 && got[19].1, "the first and the newest are shown");
+            got.iter().filter(|g| g.1).count()
+        };
+        // About 40 ms of decoding: a few pictures at 30 fps, and all of them where the stream's rate isn't known
+        assert!((3..=8).contains(&run(30)));
+        assert_eq!(run(0), 20);
+        assert_eq!(stats.totals().decoded, 40);
     }
 
     #[test]

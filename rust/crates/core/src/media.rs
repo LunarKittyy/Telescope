@@ -117,7 +117,7 @@ pub trait VideoFeed: Send {
         crate::h264::has_idr_or_sps(data)
     }
     /// Whether each packet read is a whole picture (or a unit the decoder can start at), so a reader may drop whole packets to catch up.
-    /// A byte stream cut into chunks (TCP's H.264) isn't: dropping chunks cuts pictures in half.
+    /// A byte stream cut into chunks (TCP's H.264) isn't, so the reader cuts it into pictures itself.
     fn packetized(&self) -> bool {
         true
     }
@@ -186,6 +186,10 @@ pub trait Decoder: Send {
     /// but no picture comes out, and a decoder that can skips copying it off the card and converting it. Only count is set.
     fn decode_unseen(&mut self, packet: &Packet) -> Decoded {
         Decoded { newest: None, count: self.decode(packet).count }
+    }
+    /// decode, for a picture that newer ones already wait behind: a decoder that can leaves it where it is and gives only the count, others give it.
+    fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+        self.decode(packet)
     }
 }
 
