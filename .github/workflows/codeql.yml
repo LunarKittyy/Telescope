@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest commit's alerts matter: an older push's analysis stops. On master it finishes and the newest merge goes next
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: ${{ matrix.language }}
