@@ -647,6 +647,24 @@ mod gphoto_scanning {
         assert_eq!(looks(&counter), 5, "an unplugged device should get a look and one more, no more");
     }
 
+    #[test]
+    fn a_computer_with_nothing_on_usb_is_never_looked_through() {
+        let tmp = telescope_core::testing::scratch_dir("gphoto-usb-none");
+        let (root, counter) = (tmp.join("bus/usb/devices"), tmp.join("looks"));
+        std::fs::create_dir_all(tmp.join("bus")).unwrap();
+        let p = program("counted", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        scanner.usb = Some(folder_look(root.clone()));
+        scan_for_a_while(&mut scanner);
+        std::fs::create_dir_all(&root).unwrap();
+        scan_for_a_while(&mut scanner);
+        assert_eq!(looks(&counter), 0, "looked for cameras with no USB device there");
+        plug(&root, "1-2", "1", "2");
+        assert_eq!(scan_until(&mut scanner, |d| !d.is_empty()).len(), 2);
+        std::fs::remove_dir_all(root.join("1-2")).unwrap();
+        assert!(scan_until(&mut scanner, |d| d.is_empty()).is_empty(), "a camera that was unplugged is still listed");
+    }
+
     /// A look at the USB devices that says what the test tells it to.
     fn told_look(said: &Arc<std::sync::Mutex<Option<String>>>) -> UsbLook {
         let said = said.clone();
