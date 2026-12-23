@@ -753,7 +753,7 @@ mod tests {
     fn linux_tells_installed_from_loaded_from_blocked() {
         let mut env = Env::new();
         linux_vcam(&mut env, VcamState { ready: true, installed: true, ..Default::default() });
-        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["done"].as_bool()), (Some("Installed."), Some(true)));
+        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["done"].as_bool()), (Some("Installed. Asks for your password once."), Some(true)));
         assert!(env.step(0)["tip"].as_str().unwrap().contains("password"), "the first stream loads it");
         let command = "sudo mokutil --import /var/lib/dkms/mok.pub";
         linux_vcam(&mut env, VcamState { secure_boot: "not_enrolled".into(), command: command.into(), ..Default::default() });
@@ -827,7 +827,7 @@ mod tests {
         env.event(Event::SetupGuideRequested);
         assert!(env.shown());
         assert_eq!(env.needed().last(), Some(&true));
-        assert_eq!(env.step(2)["button"], "Add a source", "not Not needed: a phone is why they asked");
+        assert_eq!(env.step(2)["button"], "Use a cable", "not Not needed: a phone is why they asked");
         assert!(env.qr() && env.close_button());
         env.close();
         assert!(!env.shown());

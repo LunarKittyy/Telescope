@@ -2265,14 +2265,14 @@ mod tests {
     #[test]
     fn ensure_streaming_reports_a_refused_start() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("camera access"));
+        assert!(ensure(&s, false, &FakePace::new(1.0)).unwrap_err().contains("camera access"));
     }
 
     #[test]
     fn ensure_streaming_gives_the_person_time_to_allow_the_camera() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
         let said = RefCell::new(Vec::new());
-        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(0.0)).is_err());
+        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
         assert!(s.calls.borrow().iter().filter(|c| **c == "start").count() > 5);
         assert!(said.borrow().iter().any(|t| t == "Allow the camera on the phone"));
     }

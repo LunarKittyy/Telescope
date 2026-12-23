@@ -4618,7 +4618,7 @@ mod tests {
         let mut e = env();
         e.plugin.on_event(&mut e.host, &Event::SetupNeeded { showing: true });
         assert!(told_guide(&e, PAIRING_NEWS).last().unwrap()["size"].as_u64().unwrap() > 0);
-        assert_ne!(e.props("card")["add-open"], true, "no dialog in the way");
+        assert_ne!(e.props("card").get("add-open"), Some(&json!(true)), "no dialog in the way");
         let offer = e.link.offer.lock().unwrap().clone().unwrap();
         *offer.paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
         e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
@@ -4656,7 +4656,7 @@ mod tests {
         assert!(!e.start(true));
         e.settle();
         assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
-        assert_ne!(e.props("card")["vcam-open"], true);
+        assert_ne!(e.props("card").get("vcam-open"), Some(&json!(true)));
         assert!(e.called("start_again Some(\"id-a\")"));
     }
 
