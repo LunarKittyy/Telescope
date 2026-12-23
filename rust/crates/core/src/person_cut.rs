@@ -22,6 +22,8 @@ const LEVEL: f32 = 1e-4;
 /// Chroma counts this much more than luma in what makes an edge.
 const COLOUR: f32 = 2.0;
 
+/// The model's word up to the first is room and from the second on a person: half sure is what lets a room shine through.
+const DECIDED: (f32, f32) = (0.3, 0.7);
 /// An answer this certain is of a picture the right way up.
 const FINE: f32 = 0.9;
 /// How much more certain another way up has to be. Going back to upright takes none.
@@ -323,7 +325,7 @@ impl PersonFinder {
         if let Some(moved) = moved {
             self.carry_over(&moved);
         }
-        self.person = pulled_in(&self.now.1, self.grid.0, cut.pull_in);
+        self.person = pulled_in(&decided(&self.now.1), self.grid.0, cut.pull_in);
         self.fit(cut);
         self.sort_runs();
         true
@@ -405,9 +407,15 @@ impl PersonFinder {
         let [ly, lu, lv, lw] = lines.map(|l| mean(&l));
         let soft = (cut.soft > 0.0).then(|| mean(&mm));
         let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
+        // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
+        let (inner, outer) = range_near(m, w);
         self.lines.clear();
         self.lines.extend((0..PIXELS).map(|i| {
-            let line = [ly[i] * steep, lu[i] * COLOUR * steep, lv[i] * COLOUR * steep, (lw[i] - cut.ramp.0) * steep];
+            let line = if outer[i] <= 0.05 || inner[i] >= 0.95 {
+                [0.0, 0.0, 0.0, inner[i].round()]
+            } else {
+                [ly[i] * steep, lu[i] * COLOUR * steep, lv[i] * COLOUR * steep, (lw[i] - cut.ramp.0) * steep]
+            };
             match &soft {
                 None => line,
                 Some(soft) => {
@@ -583,6 +591,38 @@ fn firm(sure: &[u8], w: usize) -> Plane {
         40.. if near > 0.0 && some / 81.0 >= 0.85 => 1.0,
         _ => f32::from(v) / 255.0,
     }).collect()
+}
+
+avx2_too! {
+    /// The mask with what is only half sure made one or the other, softly.
+    fn decided(mask: &[f32]) -> Plane {
+        mask.iter().map(|m| ((m - DECIDED.0) / (DECIDED.1 - DECIDED.0)).clamp(0.0, 1.0)).map(|v| v * v * (3.0 - 2.0 * v)).collect()
+    }
+}
+
+avx2_too! {
+    /// The least and the most of each pixel and the eight around it.
+    fn range_near(mask: &[f32], w: usize) -> (Plane, Plane) {
+        let (mut least, mut most) = (vec![0.0f32; mask.len()], vec![0.0f32; mask.len()]);
+        let (mut low, mut high) = (vec![0.0f32; w + 2], vec![0.0f32; w + 2]);
+        let less = |a: f32, b: f32| if a < b { a } else { b };
+        let more = |a: f32, b: f32| if a > b { a } else { b };
+        let last = mask.len() / w - 1;
+        for (row, (least, most)) in least.chunks_exact_mut(w).zip(most.chunks_exact_mut(w)).enumerate() {
+            let [above, at, below] = [row.saturating_sub(1), row, (row + 1).min(last)].map(|r| &mask[r * w..][..w]);
+            for (((l, h), a), (b, c)) in low[1..=w].iter_mut().zip(&mut high[1..=w]).zip(above).zip(at.iter().zip(below)) {
+                (*l, *h) = (less(less(*a, *b), *c), more(more(*a, *b), *c));
+            }
+            (low[0], low[w + 1], high[0], high[w + 1]) = (low[1], low[w], high[1], high[w]);
+            for ((o, a), (b, c)) in least.iter_mut().zip(&low).zip(low[1..].iter().zip(&low[2..])) {
+                *o = less(less(*a, *b), *c);
+            }
+            for ((o, a), (b, c)) in most.iter_mut().zip(&high).zip(high[1..].iter().zip(&high[2..])) {
+                *o = more(more(*a, *b), *c);
+            }
+        }
+        (least, most)
+    }
 }
 
 /// The mask with its border `by` pixels further in.

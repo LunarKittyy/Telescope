@@ -37,11 +37,11 @@ fn rough_mask(frame: &Frame, off: usize) -> Vec<f32> {
 #[test]
 fn the_edge_is_the_pictures_own_and_not_the_masks() {
     let frame = figure(1280, 720, 0.0);
-    let finder = fitted(&frame, rough_mask(&frame, 2), &PersonCut::default());
+    let finder = fitted(&frame, rough_mask(&frame, 1), &PersonCut::default());
     let share = share(&finder, &frame);
-    // The mask is ten pixels to the right of the figure here
+    // The mask is five pixels to the right of the figure here
     let wrong = share.iter().zip(frame.data.iter()).filter(|(s, y)| (**s > 127) != (**y < 110)).count();
-    let on_edge = 2 * 720 * 10;
+    let on_edge = 2 * 720 * 5;
     assert!(wrong < on_edge / 8, "{wrong} pixels on the wrong side");
 }
 
@@ -212,6 +212,22 @@ fn certainty_is_the_share_that_is_plainly_a_person() {
     assert!(certainty(&mask(9000, 9000)) < 0.75);
     assert_eq!(certainty(&mask(0, 9000)), 0.0);
     assert!(certainty(&mask(20, 0)) < 0.3, "a handful of pixels is nobody");
+}
+
+#[test]
+fn nothing_away_from_the_masks_edge_is_shown_for_its_colour() {
+    // A wall with fine bright stripes right up to the figure
+    let mut frame = figure(1280, 720, 0.0);
+    for (i, v) in frame.data_mut()[..1280 * 720].iter_mut().enumerate() {
+        if *v > 100 && i % 1280 % 9 == 0 {
+            *v = 20;
+        }
+    }
+    let mask = rough_mask(&figure(1280, 720, 0.0), 0);
+    let share = share(&fitted(&frame, mask.clone(), &PersonCut::default()), &frame);
+    let near = [0; 3].iter().fold(mask, |near, _| range_near(&near, WIDTH).1);
+    let shown = (0..1280 * 720).filter(|i| near[i / 1280 / 5 * WIDTH + i % 1280 / 5] == 0.0 && share[*i] > 0).count();
+    assert_eq!(shown, 0);
 }
 
 #[test]

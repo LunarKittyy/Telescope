@@ -407,10 +407,14 @@ fn firm_down(@builtin(global_invocation_id) id: vec3<u32>) {
     kept[frame.turn * N + here(o)].w = mask;
 }
 
+// The mask at a pixel, what is only half sure made one or the other: half sure is what lets a room shine through
+fn decided(p: vec2<i32>) -> f32 {
+    return smoothstep(0.3, 0.7, kept[frame.turn * N + here(p)].w);
+}
+
 // The mask, its border pulled in by frame.cut pixels
 fn masked(p: vec2<i32>) -> f32 {
-    let at = frame.turn * N;
-    var least = kept[at + here(p)].w;
+    var least = decided(p);
     if frame.cut <= 0.0 {
         return least;
     }
@@ -418,7 +422,7 @@ fn masked(p: vec2<i32>) -> f32 {
     for (var y = -reach; y <= reach; y++) {
         for (var x = -reach; x <= reach; x++) {
             let past = clamp(f32(max(abs(x), abs(y))) - frame.cut, 0.0, 1.0);
-            least = min(least, mix(kept[at + here(p + vec2<i32>(x, y))].w, 1.0, past));
+            least = min(least, mix(decided(p + vec2<i32>(x, y)), 1.0, past));
         }
     }
     return least;
@@ -539,6 +543,17 @@ fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     m /= f32(2 * REACH + 1);
     let steep = 1.0 / (frame.high - frame.low);
     line = vec4<f32>(line.xyz * steep * vec3<f32>(1.0, 2.0, 2.0), (line.w - frame.low) * steep);
+    // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
+    var inner = 1.0;
+    var outer = 0.0;
+    for (var k = 0; k < 9; k++) {
+        let near = data[frame.work + here(o + vec2<i32>(k % 3 - 1, k / 3 - 1))].x;
+        inner = min(inner, near);
+        outer = max(outer, near);
+    }
+    if outer <= 0.05 || inner >= 0.95 {
+        line = vec4<f32>(0.0, 0.0, 0.0, round(inner));
+    }
     textureStore(fit, o, mix(line, vec4<f32>(0.0, 0.0, 0.0, m), frame.soft));
     let person = data[frame.work + here(o)].x;
     textureStore(room, o, vec4<f32>(1.0 - person, 0.0, 0.0, 1.0));
