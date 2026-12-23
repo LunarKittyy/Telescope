@@ -8,7 +8,7 @@
   python tools/i18n.py status [sv]      how much of each language is done, and any broken {fields}
   python tools/i18n.py todo sv          the Swedish texts still missing, ready to paste into a .po
 
-The texts are the ones in tr(), n_(), trn(), trn_open(), tr_ctx(), tr_with() and trn_with() calls in the Rust code and in Slint's @tr().
+The texts are the ones in tr(), n_(), trn(), trn_open(), tr_ctx(), n_ctx(), tr_with() and trn_with() calls in the Rust code and in Slint's @tr().
 Calls in tests, comments and the i18n code itself don't count. A `// Translators: ...` comment right above a call becomes the
 text's note. A text the code only passes along as a plain string (a table the card walks, a helper that calls tr() later) stays
 while the same string is still in the code and the template already had it: mark new ones with n_().
@@ -191,7 +191,7 @@ SKIP_DIRS = {"target", "tests", "fixtures", "example-plugins"}
 # The files that read or write the calls themselves, so their examples aren't texts
 READERS = {"slint_source.rs", "texts.rs", "text.rs", "i18n.rs"}
 # What a call's arguments mean: which one is the English, the plural, the context
-SHAPES = {"tr": (0, None, None), "n_": (0, None, None), "tr_ctx": (1, None, 0), "tr_with": (0, None, 1),
+SHAPES = {"tr": (0, None, None), "n_": (0, None, None), "n_ctx": (1, None, 0), "tr_ctx": (1, None, 0), "tr_with": (0, None, 1),
           "trn": (0, 1, None), "trn_open": (0, 1, None), "trn_with": (0, 1, 3)}
 
 

@@ -66,6 +66,11 @@ fn windows_saved_without_starting_a_plugin_are_the_ones_a_start_reads() {
         window::save_windows_of(|bus| telescope_shell::plugins::in_order(every_plugin(bus)), &cfg).unwrap();
         assert!(ConfigFile::at(folder.join(CONFIG_FILENAME)).save(&mut cfg));
         assert_eq!(start(&folder, Some(&windows)).1, 0, "{name}: a window wasn't the one that was saved");
+        // The files hold English: a translated text written into a window's source would make it another window
+        telescope_core::i18n::set_translator(|m| Some(format!("{m} in Swedish")));
+        let compiled = start(&folder, Some(&windows)).1;
+        telescope_core::i18n::set_translator(|_| None);
+        assert_eq!(compiled, 0, "{name}: a window wasn't the one that was saved once the texts were translated");
     }
 }
 

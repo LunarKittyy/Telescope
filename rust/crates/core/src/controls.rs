@@ -137,9 +137,9 @@ impl Control {
         self
     }
 
-    /// More words the settings search finds a switch by, already translated.
-    pub fn keywords(mut self, words: String) -> Control {
-        self.keywords = words;
+    /// More words the settings search finds a switch by, marked with `n_ctx("search", ...)`.
+    pub fn keywords(mut self, words: &str) -> Control {
+        self.keywords = words.into();
         self
     }
 
@@ -633,7 +633,7 @@ impl Controls {
             return format!("has-switch: true; switch-shortcut: \"{shortcut}\"; switch-setting: \"{setting}\"; switch-enabled: active; switch-checked: {name}; switch-label: {label}; switch-tip: {label}; switch-tip-detail: {tip}; switch-toggled(v) => {{ {} }}\n", heard("v ? 1 : 0"));
         }
         let rail = format!("icon: Icons.{}; label: {label}; hue: root.hue; enabled: {enabled};", c.icon);
-        let keywords = if c.keywords.is_empty() { String::new() } else { format!("keywords: {};", quote(&c.keywords)) };
+        let keywords = if c.keywords.is_empty() { String::new() } else { format!("keywords: @tr(\"search\" => {});", quote(&c.keywords)) };
         match &c.kind {
             Kind::Slider { lo, hi, .. } => format!(
                 "RailSlider {{ {rail} tip: {label}; tip-detail: {tip}; shortcut: \"{shortcut}\"; setting: \"{setting}\"; minimum: {lo}; maximum: {hi}; value: {name}; readout: {}; has-default: true; default-value: {}; moved(v) => {{ {} }} }}\n",
