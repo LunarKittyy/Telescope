@@ -2572,6 +2572,7 @@ impl ConnectionPlugin {
             self.has_source(host);
         }
         self.update_note = None;
+        host.schedule_save(); // the next start picks what is picked here
         self.refresh_picker(host);
     }
 
@@ -4296,6 +4297,17 @@ mod tests {
         let sources = vec![SourceName { id: "scrcpy".into(), name: "Android through scrcpy".into(), ..Default::default() }];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
         assert_eq!(e.shared.conn().selected_id.as_deref(), Some("scrcpy"));
+    }
+
+    #[test]
+    fn picking_a_source_that_is_no_phone_saves_it_for_the_next_start() {
+        let mut e = env();
+        e.add("id-a", "A");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }] });
+        let before = e.count("schedule_save");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "browser".into() });
+        assert_eq!(e.plugin.get_config()["selected_phone"], "browser");
+        assert!(e.count("schedule_save") > before);
     }
 
     #[test]
