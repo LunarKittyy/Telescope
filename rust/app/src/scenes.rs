@@ -895,7 +895,7 @@ fn drive(w: &std::rc::Rc<telescope_shell::window::Window>, session: u64, calls: 
     w.process();
 }
 
-/// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
+/// The window right after a shortcut that could do nothing, streaming or not.
 fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     let said = if live { tr("This lens has no flash to use as a torch") } else { tr("Not streaming") };
     Setup {
@@ -918,6 +918,7 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
     let mut config = main_window_config(true);
