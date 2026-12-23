@@ -7,7 +7,7 @@ use slint::{Model, ModelRc};
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
@@ -407,6 +407,15 @@ pub struct FakeWorker {
     pub after_the_others: bool,
     /// stop() waits here until it's false, as a stalled read does.
     pub hang_stop: AtomicBool,
+    /// When it last got steps and last hid behind the panels, counted over every worker (0: never).
+    pub steps_at: AtomicU64,
+    pub hid_at: AtomicU64,
+}
+
+/// The next number in the order things happen to workers.
+fn tick() -> u64 {
+    static TICKS: AtomicU64 = AtomicU64::new(0);
+    TICKS.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 impl FakeWorker {
@@ -460,7 +469,11 @@ impl VideoWorker for FakeWorker {
     fn slot(&self) -> Arc<dyn FrameSlot> {
         self.slot.clone()
     }
+    fn hide_behind(&self) {
+        self.hid_at.store(tick(), Ordering::SeqCst);
+    }
     fn set_steps(&self, steps: Vec<StagedStep>) {
+        self.steps_at.store(tick(), Ordering::SeqCst);
         self.steps.lock().unwrap().push(steps.iter().map(|s| s.owner.clone()).collect());
         *self.staged.lock().unwrap() = steps;
     }
@@ -723,7 +736,7 @@ pub fn worker_maker(made: Arc<Mutex<Vec<Arc<FakeWorker>>>>) -> WorkerMaker {
             parked_now: AtomicBool::new(false), tries: AtomicU32::new(0), arrival: Mutex::new(0.0), settled: AtomicU32::new(0),
             steps: Mutex::default(), first_steps: setup.steps.iter().map(|s| s.owner.clone()).collect(), staged: Mutex::new(setup.steps), size: Mutex::new(None),
             refuses_hand_over: AtomicBool::new(false), declines_hand_over: AtomicBool::new(false), opener: Mutex::new(setup.opener), handed: Mutex::new(None), packets: telescope_media::packets::Tap::new(), after_the_others,
-            hang_stop: AtomicBool::new(false),
+            hang_stop: AtomicBool::new(false), steps_at: AtomicU64::new(0), hid_at: AtomicU64::new(0),
         });
         made.lock().unwrap().push(worker.clone());
         worker

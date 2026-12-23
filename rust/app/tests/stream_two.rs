@@ -152,6 +152,21 @@ fn a_lut_baked_after_the_panels_moved_on_reaches_the_stream_left_behind() {
     assert!(!r.worker(1).did("colour 1"));
 }
 
+#[test]
+fn the_telescope_cameras_stream_hides_after_the_ones_its_combined_picture_is_made_of() {
+    let r = Rig::new("two-hide-order");
+    r.link.pair("third", "Third");
+    let r = two_of(r);
+    r.add("third");
+    r.until("three streams", |r| r.workers_made() == 3);
+    r.pump();
+    focus(&r, "oneplus"); // pixel, on the Telescope camera, and third are behind
+    r.w.hide_behind();
+    let hid = |i: usize| r.worker(i).hid_at.load(Ordering::SeqCst);
+    let shown = r.worker(1).steps_at.load(Ordering::SeqCst);
+    assert!(0 < hid(2) && hid(2) < shown && shown < hid(0), "third {}, shown {shown}, pixel {}", hid(2), hid(0));
+}
+
 fn press_tile_stop(r: &Rig, id: &str) {
     r.w.ui.invoke("tile-stop", &[SValue::String(id.into())]).unwrap();
     r.pump();

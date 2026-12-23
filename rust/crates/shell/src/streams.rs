@@ -661,7 +661,16 @@ impl Window {
     /// A plugin began hiding something: a stream behind the panels hides its last frame with the steps it has, the way the shown one does when its steps are handed over.
     pub fn hide_behind(self: &Rc<Self>) {
         let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
-        for w in behind {
+        // One picture goes out on the Telescope camera's stream, so that one hides after every stream it's made of
+        let combined = self.streams.flow.borrow().sessions.streams.iter().find(|s| s.slot() == 0).and_then(|s| self.worker_of(s));
+        let (last, first): (Vec<_>, Vec<_>) = behind.into_iter().partition(|w| combined.as_ref().is_some_and(|c| c.id == w.id));
+        for w in first {
+            w.inner.hide_behind();
+        }
+        if !last.is_empty() {
+            self.refresh_frame_steps();
+        }
+        for w in last {
             w.inner.hide_behind();
         }
     }
