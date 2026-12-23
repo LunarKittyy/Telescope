@@ -505,7 +505,6 @@ pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> 
 /// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right rail, 2 puts every card on the left rail.
 pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint::Model;
-    use slint::Model;
     use slint_interpreter::Value as V;
     w.open_card_order();
     let mut rows: Vec<(String, f64)> = Vec::new();
@@ -544,7 +543,6 @@ pub fn show_banner(w: &std::rc::Rc<window::Window>, key: &str, issue: telescope_
 
 /// Switches a plugin off in the Plugins tab, so the tab's restart bar comes up.
 pub fn switch_plugin_off(w: &std::rc::Rc<window::Window>, name: &str) {
-    use slint::Model;
     use slint_interpreter::Value as V;
     crate::settings::open(w, "plugins");
     if let Some(settings) = crate::settings::current() {
