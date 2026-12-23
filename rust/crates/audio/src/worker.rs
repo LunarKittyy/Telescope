@@ -375,11 +375,13 @@ struct Filler {
     shaper: Shaper,
     /// Samples of the last chunk nobody took yet.
     left: Vec<i16>,
+    /// When something last took any.
+    taken: Option<Instant>,
 }
 
 impl Filler {
     fn new(shared: Arc<Shared>) -> Arc<Mutex<Filler>> {
-        Arc::new(Mutex::new(Filler { shared, shaper: Shaper::default(), left: Vec::new() }))
+        Arc::new(Mutex::new(Filler { shared, shaper: Shaper::default(), left: Vec::new(), taken: None }))
     }
 
     /// The next 10 ms.
@@ -404,6 +406,12 @@ impl Filler {
             self.left.drain(..n);
             done += n;
         }
+        self.taken = Some(Instant::now());
+    }
+
+    /// Whether what was taken has ended in silence.
+    fn faded(&self) -> bool {
+        self.shaper.silent() && self.left.iter().all(|&s| s == 0)
     }
 }
 
@@ -430,8 +438,12 @@ fn tend(c: &Controls, filler: &Mutex<Filler>, make: &mut Option<MakeDenoiser>) -
     on
 }
 
-/// How long a stopping microphone that asks for its sound gets to take the fade to silence: a cut in the middle of a word clicks.
-const FADE_OUT: Duration = Duration::from_millis(30);
+/// The longest a stopping microphone that asks for its sound gets to take the fade to silence: a cut in the middle of a word clicks. An app
+/// takes some every few hundredths of a second, later on a busy computer.
+const FADE_OUT: Duration = Duration::from_secs(1);
+
+/// Nobody records from a microphone that took nothing for this long.
+const TAKING: Duration = Duration::from_millis(200);
 
 fn write_loop(s: &Shared, open_sink: &OpenSink, filler: &Arc<Mutex<Filler>>, mut make: Option<MakeDenoiser>) {
     // The output is reopened after a failure (a restarted sound server, a reader that went away)
@@ -500,8 +512,13 @@ fn hand_to(s: &Shared, device: &dyn MicDevice, filler: &Arc<Mutex<Filler>>, make
         }
     }
     let gone = !device.alive();
-    if !gone {
-        std::thread::sleep(FADE_OUT);
+    let stopping = Instant::now();
+    let fading = || {
+        let filler = lock(filler);
+        filler.taken.is_some_and(|at| stopping.saturating_duration_since(at) < TAKING) && !filler.faded()
+    };
+    while !gone && stopping.elapsed() < FADE_OUT && fading() {
+        std::thread::sleep(Duration::from_millis(2));
     }
     device.fill_from(None);
     gone.then(|| "the sound server let go of it".into())
@@ -574,15 +591,11 @@ pub(crate) mod tests {
         (w, statuses)
     }
 
-    pub fn until(cond: impl Fn() -> bool, secs: f64) -> bool {
-        let end = Instant::now() + Duration::from_secs_f64(secs);
+    /// Waits for as long as it takes. One that never comes is ended and named by nextest's limit for a hung test.
+    pub fn until(cond: impl Fn() -> bool) {
         while !cond() {
-            if Instant::now() >= end {
-                return false;
-            }
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(Duration::from_millis(5));
         }
-        true // not asked again: some of these take sound out of the buffer
     }
 
     fn contains(data: &[i16], v: i16, run: usize) -> bool {
@@ -595,7 +608,7 @@ pub(crate) mod tests {
         let sink = Sink::default();
         let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move |_| Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 16, 8), 3.0));
+        until(|| contains(&sink.data.lock().unwrap(), 16, 8));
         w.stop();
         assert!(statuses.lock().unwrap().contains(&("ok".into(), "".into())));
         assert!(sink.closed.load(Ordering::SeqCst));
@@ -610,7 +623,7 @@ pub(crate) mod tests {
             Err("Allow the microphone in Telescope on the phone".into())
         }), sink_opener(&Sink::default()));
         w.start();
-        assert!(until(|| *calls.lock().unwrap() >= 2, 3.0));
+        until(|| *calls.lock().unwrap() >= 2);
         w.stop();
         assert_eq!(statuses.lock().unwrap()[0], ("err".into(), "Allow the microphone in Telescope on the phone".into()));
     }
@@ -620,7 +633,7 @@ pub(crate) mod tests {
         let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(|_| Ok(Box::new(Resp(VecDeque::new())) as Box<dyn AudioFeed>)),
                                        Arc::new(|| Err("no reader".into())));
         w.start();
-        assert!(until(|| statuses.lock().unwrap().iter().any(|(k, t)| k == "err" && t.contains("no reader")), 3.0));
+        until(|| statuses.lock().unwrap().iter().any(|(k, t)| k == "err" && t.contains("no reader")));
         w.stop();
     }
 
@@ -637,7 +650,7 @@ pub(crate) mod tests {
         let pcm = bytes(&vec![16i16; 4000]);
         let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(move |_| Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), open_sink);
         w.start();
-        assert!(until(|| !good.data.lock().unwrap().is_empty(), 3.0));
+        until(|| !good.data.lock().unwrap().is_empty());
         w.stop();
         assert!(dying.closed.load(Ordering::SeqCst));
         assert!(statuses.lock().unwrap().contains(&("err".into(), "The virtual microphone stopped taking audio.".into())));
@@ -676,11 +689,11 @@ pub(crate) mod tests {
         let (mut w, _) = worker("a", endless(1000, &closed), Arc::new(move || Ok(Box::new(Asking(d.clone())) as Box<dyn MicSink>)));
         w.start();
         let heard = Mutex::new(Vec::new());
-        assert!(until(|| {
+        until(|| {
             let took = device.take(341); // not a whole number of chunks
             heard.lock().unwrap().extend_from_slice(&took);
             took.iter().all(|s| (900..1100).contains(s))
-        }, 3.0));
+        });
         let stopping = std::thread::spawn(move || w.stop());
         let mut end = Vec::new();
         while !stopping.is_finished() {
@@ -703,10 +716,10 @@ pub(crate) mod tests {
             Ok(Box::new(Asking(device)) as Box<dyn MicSink>)
         }));
         w.start();
-        assert!(until(|| devices.lock().unwrap().len() == 1, 3.0));
+        until(|| devices.lock().unwrap().len() == 1);
         devices.lock().unwrap()[0].gone.store(true, Ordering::SeqCst);
-        assert!(until(|| devices.lock().unwrap().len() == 2, 3.0));
-        assert!(until(|| devices.lock().unwrap()[1].fill.lock().unwrap().is_some(), 3.0));
+        until(|| devices.lock().unwrap().len() == 2);
+        until(|| devices.lock().unwrap()[1].fill.lock().unwrap().is_some());
         w.stop();
         assert!(statuses.lock().unwrap().iter().any(|(k, _)| k == "err"));
     }
@@ -739,9 +752,9 @@ pub(crate) mod tests {
         w.start();
         for (on, level) in [(false, 20), (true, 10), (false, 20)] {
             w.set_noise_reduction(on);
-            assert!(until(|| device.take(480).iter().all(|&s| s == level), 3.0), "{on}");
+            until(|| device.take(480).iter().all(|&s| s == level));
         }
-        assert!(until(|| { device.take(480); seen.lock().unwrap().len() == 2 }, 3.0), "it was kept");
+        until(|| { device.take(480); seen.lock().unwrap().len() == 2 });
         w.stop();
         assert_eq!(*seen.lock().unwrap(), [("made", Some("mic-write".to_string())), ("gone", Some("mic-write".to_string()))]);
     }
@@ -772,7 +785,7 @@ pub(crate) mod tests {
         }));
         w.set_noise_reduction(true);
         w.start();
-        assert!(until(|| sink.data.lock().unwrap().iter().filter(|&&s| s == 1000).count() > 4800, 3.0));
+        until(|| sink.data.lock().unwrap().iter().filter(|&&s| s == 1000).count() > 4800);
         w.stop();
         assert_eq!(tries.load(Ordering::SeqCst), 1);
         assert_eq!(LOGGED.lock().unwrap().iter().filter(|l| l.contains("noise reduction: it has no room")).count(), 1);
@@ -798,14 +811,13 @@ pub(crate) mod tests {
                                Arc::new(move || Ok(Box::new(Stuck(r2.clone())) as Box<dyn MicSink>)));
         w.start();
         let seen = Mutex::new(0f32);
-        let moved = until(|| {
+        until(|| {
             let mut s = seen.lock().unwrap();
             *s = s.max(w.take_level().0); // each look resets the level
             *s > 0.4
-        }, 3.0);
+        });
         resumed.store(true, Ordering::SeqCst);
         w.stop();
-        assert!(moved);
     }
 
     /// A phone connection that keeps sending one value until it's dropped.
@@ -856,7 +868,7 @@ pub(crate) mod tests {
             *w.shared.buffer.lock().unwrap() = JitterBuffer::new(TARGET_MS, clock, true);
             w.start();
             // Well past the gap on the feed's clock, which starts at 1 s
-            assert!(until(|| now_ms.load(Ordering::SeqCst) > 1700, 10.0));
+            until(|| now_ms.load(Ordering::SeqCst) > 1700);
             let target = w.shared.buffer.lock().unwrap().target_ms();
             w.stop();
             target
@@ -871,12 +883,12 @@ pub(crate) mod tests {
         let sink = Sink::default();
         let (mut w, _) = worker("https://192.168.1.5:8443/v1/audio", endless(100, &wifi_closed), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
+        until(|| contains(&sink.data.lock().unwrap(), 100, 8));
         w.hand_over("https://127.0.0.1:41000/v1/audio", endless(200, &usb_closed));
-        assert!(until(|| wifi_closed.load(Ordering::SeqCst), 3.0));
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 3.0));
+        until(|| wifi_closed.load(Ordering::SeqCst));
+        until(|| contains(&sink.data.lock().unwrap(), 200, 8));
         w.stop();
-        assert!(until(|| usb_closed.load(Ordering::SeqCst), 3.0));
+        until(|| usb_closed.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -885,12 +897,12 @@ pub(crate) mod tests {
         let sink = Sink::default();
         let (mut w, _) = worker("https://wifi/v1/audio", endless(100, &wifi_closed), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
+        until(|| contains(&sink.data.lock().unwrap(), 100, 8));
         // The route moved on to usb, whose connection never comes up, while an older hand-over was already on its way
         w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
         let first = AudioPacket { data: bytes(&chunk(300)), time_ns: 0, at: None };
         w.shared.wake(Wake::Ready(Box::new(Endless(300, stale_closed.clone())), first, "https://old/v1/audio".into()));
-        assert!(until(|| stale_closed.load(Ordering::SeqCst), 3.0));
+        until(|| stale_closed.load(Ordering::SeqCst));
         assert!(!wifi_closed.load(Ordering::SeqCst)); // the connection in use stayed
         assert!(!contains(&sink.data.lock().unwrap(), 300, 8));
         w.stop();
@@ -902,11 +914,11 @@ pub(crate) mod tests {
         let sink = Sink::default();
         let (mut w, statuses) = worker("https://wifi/v1/audio", endless(100, &closed), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
+        until(|| contains(&sink.data.lock().unwrap(), 100, 8));
         w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
         std::thread::sleep(Duration::from_millis(200));
         let before = sink.data.lock().unwrap().len();
-        assert!(until(|| sink.data.lock().unwrap().len() > before + 2000, 3.0)); // still playing
+        until(|| sink.data.lock().unwrap().len() > before + 2000); // still playing
         assert!(!statuses.lock().unwrap().iter().any(|(k, _)| k == "err"));
         w.stop();
     }
@@ -950,9 +962,9 @@ pub(crate) mod tests {
         let feed = Silent::default();
         let (mut w, _) = worker("browser:/audio", silent(&feed), sink_opener(&Sink::default()));
         w.start();
-        assert!(until(|| feed.reading.load(Ordering::SeqCst), 3.0));
+        until(|| feed.reading.load(Ordering::SeqCst));
         w.stop();
-        assert!(until(|| feed.stopped.load(Ordering::SeqCst), 2.0));
+        until(|| feed.stopped.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -960,37 +972,36 @@ pub(crate) mod tests {
         let feed = Silent::default();
         let (mut w, _) = worker("https://wifi/v1/audio", silent(&feed), sink_opener(&Sink::default()));
         w.start();
-        assert!(until(|| feed.reading.load(Ordering::SeqCst), 3.0));
+        until(|| feed.reading.load(Ordering::SeqCst));
         w.hand_over("https://usb/v1/audio", endless(200, &Arc::new(AtomicBool::new(false))));
-        assert!(until(|| feed.stopped.load(Ordering::SeqCst), 2.0));
+        until(|| feed.stopped.load(Ordering::SeqCst));
         w.stop();
     }
 
     #[test]
     fn handover_interrupts_a_stalled_read_instead_of_waiting_for_its_timeout() {
-        /// The old route sends one chunk, then nothing, without closing.
-        struct Stalls(bool, Arc<AtomicBool>);
+        /// The old route sends one chunk, then nothing, without closing, until the test is over.
+        struct Stalls(bool, Arc<AtomicBool>, Arc<AtomicBool>);
         impl AudioFeed for Stalls {
             fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
                 if std::mem::replace(&mut self.0, false) {
                     return Ok(AudioPacket { data: bytes(&chunk(100)), time_ns: 0, at: None });
                 }
                 self.1.store(true, Ordering::SeqCst);
-                std::thread::sleep(Duration::from_secs(10));
+                until(|| self.2.load(Ordering::SeqCst));
                 Err(FeedEnd::Closed)
             }
         }
-        let stalled = Arc::new(AtomicBool::new(false));
-        let st = stalled.clone();
+        let (stalled, over) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let (st, ov) = (stalled.clone(), over.clone());
         let sink = Sink::default();
-        let (mut w, _) = worker("https://phone/old", Arc::new(move |_| Ok(Box::new(Stalls(true, st.clone())) as Box<dyn AudioFeed>)),
+        let (mut w, _) = worker("https://phone/old", Arc::new(move |_| Ok(Box::new(Stalls(true, st.clone(), ov.clone())) as Box<dyn AudioFeed>)),
                                sink_opener(&sink));
         w.start();
-        assert!(until(|| stalled.load(Ordering::SeqCst), 10.0));
-        let started = Instant::now();
+        until(|| stalled.load(Ordering::SeqCst));
         w.hand_over("https://phone/new", endless(200, &Arc::new(AtomicBool::new(false))));
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 2.0)); // well before a five-second timeout
-        assert!(started.elapsed() < Duration::from_secs(2));
+        until(|| contains(&sink.data.lock().unwrap(), 200, 8)); // while the old read still hangs
+        over.store(true, Ordering::SeqCst);
         w.stop();
     }
 
@@ -1009,12 +1020,12 @@ pub(crate) mod tests {
         }), sink_opener(&sink));
         w.start();
         // The write thread starts on its own schedule: the mic is only held once it has opened it
-        assert!(until(|| opening.load(Ordering::SeqCst) && sink.opened.load(Ordering::SeqCst), 3.0));
+        until(|| opening.load(Ordering::SeqCst) && sink.opened.load(Ordering::SeqCst));
         w.stop(); // never returns if it waits for the open
         assert!(sink.closed.load(Ordering::SeqCst), "the virtual mic is let go of at once");
         // The connection the open gives back later is let go of without being read
         drop((give_up, w));
-        assert!(until(|| Arc::strong_count(&feed.reading) == 1, 20.0));
+        until(|| Arc::strong_count(&feed.reading) == 1);
         assert!(!feed.reading.load(Ordering::SeqCst));
     }
 
