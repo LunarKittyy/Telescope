@@ -219,9 +219,6 @@ msgstr "分身、透明マント、ライトペインティング、レトロ風
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "ソースを追加して1つ選び、Wi-FiまたはUSBでスマートフォンに接続します。"
 
-msgid "Add your phone"
-msgstr "スマートフォンを追加"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "{name}を追加"
@@ -300,6 +297,9 @@ msgstr "スマートフォンでUSBデバッグを許可してください。"
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "フレームが遅れている間、背景や自動フレーミングなどの重い効果を動かす頻度を下げることを許可します。余裕ができると、元の品質に戻ります。"
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "スマートフォンのTelescopeでマイクを許可してください"
@@ -1080,9 +1080,6 @@ msgstr "ゾーンを消去"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "コードをコピーするには、「QRコード」カードの「コピー」をクリックしてください。"
 
-msgid "Click Start streaming in the top right corner of this window."
-msgstr "このウィンドウの右上隅にある「ストリーミング開始」をクリックしてください。"
-
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "プレビュー上の色をクリックしてください。Escでキャンセルします。"
 
@@ -1171,6 +1168,9 @@ msgstr "カラフル"
 msgid "Combine the running streams into one picture."
 msgstr "実行中のストリームを1つの画像に合成します。"
 
+msgid "Comes up once your phone connects"
+msgstr ""
+
 msgid "Comfortable"
 msgstr "ゆったり"
 
@@ -1192,11 +1192,26 @@ msgstr "コンピューター"
 msgid "Confirmation required"
 msgstr "確認が必要です"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "接続方法"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "接続済み"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "接続中"
@@ -2755,9 +2770,6 @@ msgstr "Telescope内: {status}"
 msgid "In sync"
 msgstr "同期済み"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "スマートフォン版アプリで「コンピューターをペアリング」をタップしてください"
-
 msgid "In the picture"
 msgstr "映像内"
 
@@ -2808,6 +2820,9 @@ msgstr "ドライバーをインストール"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "オンにしたプラグインの新バージョンをインストールし、再度オンにします。"
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "USB経由でインストール"
 
@@ -2837,6 +2852,9 @@ msgstr "インストール済み"
 
 msgid "Installed."
 msgstr "インストール済み。"
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "インストール完了。次のステップに進むには、スマートフォンでTelescopeを開いてください。"
@@ -2888,6 +2906,9 @@ msgstr "ソースには残り、ソース選択リストに再び表示されま
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "ソースには残りますが、ソース選択リストからは消えます。"
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "背景またはクロマキーの人物切り抜きを使います。表示中のストリームでは、ほかに使う機能がなければ背景がぼかしに切り替わります。別のストリームは、背景またはクロマキーがオンのときだけ透明な背景になります。"
@@ -3789,11 +3810,17 @@ msgstr "デスクトップ環境のダイアログで確認されていません
 msgid "Not connected yet"
 msgstr "未接続"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "見つかりません。USB経由のペアリングとインストールにはadbが必要ですが、Wi-Fiには不要です。"
 
 msgid "Not going out"
 msgstr "出力なし"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "映像外"
@@ -3824,9 +3851,6 @@ msgstr "macOSではまだ対応していません"
 
 msgid "Not on the phone yet"
 msgstr "スマートフォンに未送信"
-
-msgid "Not paired"
-msgstr "未ペアリング"
 
 msgid "Not plugged in"
 msgstr "未接続"
@@ -3912,6 +3936,9 @@ msgstr "実行時に通知する"
 
 msgid "Now"
 msgstr "現在"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4066,8 +4093,8 @@ msgstr "iPhoneでLensLinkを開いてください。"
 msgid "Open Telescope on it."
 msgstr "そちらでTelescopeを開いてください。"
 
-msgid "Open Telescope on the phone first."
-msgstr "まずスマートフォンでTelescopeを開いてください。"
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "スマートフォンでTelescopeを一度開いてから、再試行してください"
@@ -4164,8 +4191,8 @@ msgstr "オプション"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "または、USB でスマートフォンを接続してください。USB デバッグが必要です。"
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "他のアプリはこのドライバーを介してTelescopeをウェブカメラとして認識します。インストールには管理者権限が必要です。"
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4227,9 +4254,6 @@ msgstr "ペアリングはできましたが、Telescopeに接続できません
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "ペアリングはできましたが、スマートフォンが見つかりませんでした。スマートフォンとこのコンピューターが同じWi-Fiに接続されているか、ワイヤレス デバッグがオンのままになっているかを確認して、もう一度試してください。"
-
-msgid "Paired."
-msgstr "ペアリング済み。"
 
 msgid "Pairing address"
 msgstr "ペアリング アドレス"
@@ -4703,6 +4727,9 @@ msgstr "QRコードを検出しました"
 
 msgid "QR code reader"
 msgstr "QRコード リーダー"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "スマートフォン版アプリをダウンロードするQRコード"
@@ -5273,6 +5300,9 @@ msgstr "コードをスキャンして別のデバイスでサインを開きま
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "スマートフォンでコードをスキャンするか、リンクをヘッドセットのブラウザーに入力してください。"
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "スキャンしてダウンロード"
 
@@ -5342,6 +5372,9 @@ msgstr "実行中のストリームに関する数値を表示します: 入出�
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "ウィンドウ中央にライブ画像を表示し、その下のボタンでカメラをオン/オフにします。"
+
+msgid "See your picture"
+msgstr ""
 
 msgid "Select APK"
 msgstr "APKを選択"
@@ -5748,6 +5781,9 @@ msgstr "手を表示"
 
 msgid "Show in the picker"
 msgstr "ソース選択リストに表示"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "このストリームの背景またはクロマキーを使い、人物だけを表示します"
@@ -7076,6 +7112,9 @@ msgstr "カメラの生成フレーム数が要求より少なくなっていま
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "カメラから写真の一部のみが送信されました。届いた部分のみ保存されます。"
 
+msgid "The camera starts as soon as the phone connects, with nothing to click here."
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "写真の撮影に時間がかかりすぎました。写真は保存され、後から届いた場合は通知が表示されます。"
 
@@ -7195,9 +7234,6 @@ msgstr "設定する正確な値"
 msgid "The file type photos are saved as."
 msgstr "写真を保存するファイル形式です。"
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "最初のストリーミングで自動的にオンになり、パスワードが必要です。"
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "フォルダー名はプラグインと同じ名前で、英小文字、数字、_ のみを使用し、英字で始まる必要があります。"
 
@@ -7266,6 +7302,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "スマートフォンにはすでに新しいバージョンのTelescopeアプリがあります。"
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "スマートフォン版アプリが古いため「ダイナミック」に対応しておらず、アプリが更新されるまで「自動」を使用します。"
@@ -7772,6 +7811,9 @@ msgstr "このコンピューターはネットワークに接続されていま
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "このコンピューターはネットワークに接続されていません。再接続するか、USBケーブルでスマートフォンを接続してください。"
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "このコンピューターは現在ネットワークに接続されていません。USB経由でペアリングしてください。"
 
@@ -7988,9 +8030,6 @@ msgstr "左上"
 
 msgid "Top right"
 msgstr "右上"
-
-msgid "Top right of this window"
-msgstr "このウィンドウの右上"
 
 msgid "Torch"
 msgstr "ライト"
@@ -8306,6 +8345,9 @@ msgstr "上下逆"
 
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USBまたはWi-Fiを使用するか、Telescopeに自動選択させます。"
+
+msgid "Use a cable"
+msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "固定ビットレートを使う"
@@ -8713,6 +8755,9 @@ msgstr "Windowsが管理者権限を求めます。"
 
 msgid "Windows asks for permission."
 msgstr "Windowsから許可を求められます。"
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windowsはこのキーをすべての場所で使用できません"
@@ -10015,6 +10060,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} はケーブルで接続されています"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} はケーブル経由でストリーミング中です。ストリーミングを停止して、もう一度お試しください。"
 
@@ -10191,6 +10240,9 @@ msgstr "∞"
 #~ msgstr "デバイスを追加"
 
 #~ msgid "Add phone"
+#~ msgstr "スマートフォンを追加"
+
+#~ msgid "Add your phone"
 #~ msgstr "スマートフォンを追加"
 
 #~ msgid "Add, rename or remove the phones you've paired."
@@ -10401,6 +10453,9 @@ msgstr "∞"
 
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "クリップボードにコピーするには、「QRコード」カードの「コピー」をクリックしてください。"
+
+#~ msgid "Click Start streaming in the top right corner of this window."
+#~ msgstr "このウィンドウの右上隅にある「ストリーミング開始」をクリックしてください。"
 
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "色相をクリックして制御点を追加しドラッグします。ダブルクリックで制御点を削除、カーブをダブルクリックでリセットします。"
@@ -10750,6 +10805,9 @@ msgstr "∞"
 
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "カードでエラーが発生した場合は、Telescopeを再起動するまでプロセッサーが引き継ぎます。"
+
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "スマートフォン版アプリで「コンピューターをペアリング」をタップしてください"
 
 #~ msgid "Installed, but it won't load"
 #~ msgstr "インストールされましたが、読み込めません"
@@ -11156,6 +11214,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "不要: スマートフォン以外のカメラが選択されています。"
 
+#~ msgid "Not paired"
+#~ msgstr "未ペアリング"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11253,6 +11314,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "パッケージ版アプリのみ自動アップデートが可能です。"
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "まずスマートフォンでTelescopeを開いてください。"
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "ノートを表示するには、スマートフォンでTelescopeを開いてください。"
 
@@ -11296,6 +11360,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "順序"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "他のアプリはこのドライバーを介してTelescopeをウェブカメラとして認識します。インストールには管理者権限が必要です。"
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "このコンピューターの他のユーザーが変更できる状態のため、ロードされません。"
 
@@ -11316,6 +11383,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでの接続をします。"
+
+#~ msgid "Paired."
+#~ msgstr "ペアリング済み。"
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "スマートフォンのペアリング、選択、Wi-FiまたはUSB経由での接続。"
@@ -12012,6 +12082,9 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "既存のビルドが動作しなくなりました。システムのFFmpegに対して再ビルドしてください。"
 
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "最初のストリーミングで自動的にオンになり、パスワードが必要です。"
+
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "一時フォルダー内の完全なログ（システムにより自動的に消去されます）。"
 
@@ -12252,6 +12325,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "複数のカメラを同時にストリーミングするため、Telescopeは仮想カメラを追加します（{names}）。"
+
+#~ msgid "Top right of this window"
+#~ msgstr "このウィンドウの右上"
 
 #~ msgid "Turn all back on"
 #~ msgstr "すべて元に戻す"

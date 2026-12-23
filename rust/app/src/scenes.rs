@@ -1266,6 +1266,18 @@ fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, stream
     }
 }
 
+/// The Get set up card with the code a phone scans to connect.
+fn connecting(found: Option<&'static str>, firewall: SceneFirewall) -> Setup {
+    let changes = Changes { vcam_ready: true, firewall, ..Changes::default() };
+    let mut config = main_window_config(false);
+    config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    Setup {
+        then: Some(Box::new(|w| wait(w, 2600))),
+        ..Setup::window(Some(services_with(SceneLink { found, ..phone_link(false, true, false) }, changes)), config, WIDTH_THREE_COL, 900.0)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1290,6 +1302,11 @@ pub fn all() -> Vec<Scene> {
             install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
         }), false), "light")),
         Scene::new("checklist-pick-app", || checklist(None, true)),
+        // A first start with the code to scan: alone, with the phone found nearby and with a firewall in the way
+        Scene::new("checklist-connect", || connecting(None, SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-light", || with_look(connecting(None, SceneFirewall::Nothing), "light")),
+        Scene::new("checklist-connect-nearby", || connecting(Some("Pixel 8"), SceneFirewall::Nothing)),
+        Scene::new("checklist-connect-firewall", || connecting(None, SceneFirewall::Firewalld)),
         Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false) }),

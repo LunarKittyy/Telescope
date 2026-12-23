@@ -213,9 +213,6 @@ msgstr ""
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr ""
 
-msgid "Add your phone"
-msgstr ""
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr ""
@@ -293,6 +290,9 @@ msgid "Allow USB debugging on the phone."
 msgstr ""
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+msgstr ""
+
+msgid "Allow the camera on the phone"
 msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
@@ -1072,9 +1072,6 @@ msgstr ""
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr ""
 
-msgid "Click Start streaming in the top right corner of this window."
-msgstr ""
-
 msgid "Click a colour on the preview. Esc cancels."
 msgstr ""
 
@@ -1163,6 +1160,9 @@ msgstr ""
 msgid "Combine the running streams into one picture."
 msgstr ""
 
+msgid "Comes up once your phone connects"
+msgstr ""
+
 msgid "Comfortable"
 msgstr ""
 
@@ -1184,10 +1184,25 @@ msgstr ""
 msgid "Confirmation required"
 msgstr ""
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr ""
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
+msgstr ""
+
+msgid "Connected."
 msgstr ""
 
 msgid "Connecting"
@@ -2749,9 +2764,6 @@ msgstr ""
 msgid "In sync"
 msgstr ""
 
-msgid "In the phone app, tap Pair a computer"
-msgstr ""
-
 msgid "In the picture"
 msgstr ""
 
@@ -2802,6 +2814,9 @@ msgstr ""
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr ""
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr ""
 
@@ -2830,6 +2845,9 @@ msgid "Installed"
 msgstr ""
 
 msgid "Installed."
+msgstr ""
+
+msgid "Installed. Asks for your password once."
 msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
@@ -2884,6 +2902,9 @@ msgid "It stays in your sources and shows in the picker again."
 msgstr ""
 
 msgid "It stays in your sources but leaves the picker."
+msgstr ""
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
@@ -3789,10 +3810,16 @@ msgstr ""
 msgid "Not connected yet"
 msgstr ""
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr ""
 
 msgid "Not going out"
+msgstr ""
+
+msgid "Not in the list? Quit that app fully and open it again."
 msgstr ""
 
 msgid "Not in the picture"
@@ -3823,9 +3850,6 @@ msgid "Not on macOS yet"
 msgstr ""
 
 msgid "Not on the phone yet"
-msgstr ""
-
-msgid "Not paired"
 msgstr ""
 
 msgid "Not plugged in"
@@ -3911,6 +3935,9 @@ msgid "Notify when one runs"
 msgstr ""
 
 msgid "Now"
+msgstr ""
+
+msgid "Now pick Telescope as the camera in your call"
 msgstr ""
 
 #, python-brace-format
@@ -4066,7 +4093,7 @@ msgstr ""
 msgid "Open Telescope on it."
 msgstr ""
 
-msgid "Open Telescope on the phone first."
+msgid "Open Telescope on the phone and scan this"
 msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
@@ -4164,7 +4191,7 @@ msgstr ""
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr ""
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
 msgid "Other links"
@@ -4226,9 +4253,6 @@ msgid "Paired, but Telescope couldn't connect. Check that Wireless debugging is 
 msgstr ""
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
-msgstr ""
-
-msgid "Paired."
 msgstr ""
 
 msgid "Pairing address"
@@ -4702,6 +4726,9 @@ msgid "QR code found"
 msgstr ""
 
 msgid "QR code reader"
+msgstr ""
+
+msgid "QR code that connects the phone app to this computer"
 msgstr ""
 
 msgid "QR code that downloads the phone app"
@@ -5276,6 +5303,9 @@ msgstr ""
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr ""
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr ""
 
@@ -5344,6 +5374,9 @@ msgid "See numbers about the stream as it runs: frames in and out, dropped frame
 msgstr ""
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
+msgstr ""
+
+msgid "See your picture"
 msgstr ""
 
 msgid "Select APK"
@@ -5750,6 +5783,9 @@ msgid "Show hands"
 msgstr ""
 
 msgid "Show in the picker"
+msgstr ""
+
+msgid "Show me how"
 msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
@@ -7071,6 +7107,9 @@ msgstr ""
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr ""
 
+msgid "The camera starts as soon as the phone connects, with nothing to click here."
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr ""
 
@@ -7186,9 +7225,6 @@ msgstr ""
 msgid "The file type photos are saved as."
 msgstr ""
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr ""
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr ""
 
@@ -7256,6 +7292,9 @@ msgid "The old link is gone, but the new links only work until Telescope closes 
 msgstr ""
 
 msgid "The phone already has a newer Telescope app."
+msgstr ""
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
 msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
@@ -7749,6 +7788,9 @@ msgstr ""
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr ""
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr ""
 
@@ -7964,9 +8006,6 @@ msgid "Top left"
 msgstr ""
 
 msgid "Top right"
-msgstr ""
-
-msgid "Top right of this window"
 msgstr ""
 
 msgid "Torch"
@@ -8282,6 +8321,9 @@ msgid "Upside down"
 msgstr ""
 
 msgid "Use USB or Wi-Fi, or let Telescope pick."
+msgstr ""
+
+msgid "Use a cable"
 msgstr ""
 
 msgid "Use a fixed bitrate"
@@ -8689,6 +8731,9 @@ msgid "Windows asks for admin access."
 msgstr ""
 
 msgid "Windows asks for permission."
+msgstr ""
+
+msgid "Windows asks once if it may be installed"
 msgstr ""
 
 msgid "Windows can't use this key everywhere"
@@ -9995,6 +10040,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{phone} is connected over the cable"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
 msgstr ""
 
 #, python-brace-format

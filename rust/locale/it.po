@@ -219,9 +219,6 @@ msgstr "Aggiungi effetti divertenti come cloni, mantello dell'invisibilità, lig
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Aggiungi sorgenti, scegline una e connetti un telefono via Wi-Fi o USB."
 
-msgid "Add your phone"
-msgstr "Aggiungi il tuo telefono"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "Aggiungi {name}"
@@ -300,6 +297,9 @@ msgstr "Consenti il debug USB sul telefono."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Permette che gli effetti pesanti, come Sfondo e Inquadratura automatica, lavorino meno spesso quando i fotogrammi arrivano in ritardo. La qualità piena torna quando c'è spazio."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Consenti il microfono in Telescope sul telefono"
@@ -1081,9 +1081,6 @@ msgstr "Svuota zone"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Fai clic su Copia nella scheda Codici QR per copiare il codice."
 
-msgid "Click Start streaming in the top right corner of this window."
-msgstr "Fai clic su Avvia streaming nell'angolo in alto a destra di questa finestra."
-
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Fai clic su un colore nell'anteprima. Esc annulla."
 
@@ -1172,6 +1169,9 @@ msgstr "Colorato"
 msgid "Combine the running streams into one picture."
 msgstr "Combina i flussi attivi in un'unica immagine."
 
+msgid "Comes up once your phone connects"
+msgstr ""
+
 msgid "Comfortable"
 msgstr "Ampia"
 
@@ -1193,11 +1193,26 @@ msgstr "Computer"
 msgid "Confirmation required"
 msgstr "Conferma richiesta"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Connetti tramite"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Connesso"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Connessione in corso"
@@ -2758,9 +2773,6 @@ msgstr "In Telescope: {status}"
 msgid "In sync"
 msgstr "Sincronizzato"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "Nell'app del telefono tocca Accoppia un computer"
-
 msgid "In the picture"
 msgstr "Nell'immagine"
 
@@ -2811,6 +2823,9 @@ msgstr "Installa driver"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Installa le nuove versioni dei plugin attivati e attivali di nuovo."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Installa via USB"
 
@@ -2840,6 +2855,9 @@ msgstr "Installato"
 
 msgid "Installed."
 msgstr "Installata."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Installata. Apri Telescope sul telefono per il passaggio successivo."
@@ -2894,6 +2912,9 @@ msgstr "Resta tra le tue sorgenti e torna a comparire nell'elenco."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Resta tra le tue sorgenti ma esce dall'elenco."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Usa il ritaglio della persona di Sfondo o di Chroma key. Per lo streaming che stai guardando, Sfondo passa a Sfocatura finché nient'altro lo usa. Un altro streaming ha uno sfondo trasparente solo se Sfondo o Chroma key è attivo per lui."
@@ -3798,11 +3819,17 @@ msgstr "Non confermato nella finestra di dialogo dell'ambiente desktop"
 msgid "Not connected yet"
 msgstr "Non ancora connesso"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Non trovato. L'accoppiamento e l'installazione via USB richiedono adb; il Wi-Fi non ne ha bisogno."
 
 msgid "Not going out"
 msgstr "Non in uscita"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Fuori dall'immagine"
@@ -3833,9 +3860,6 @@ msgstr "Non ancora su macOS"
 
 msgid "Not on the phone yet"
 msgstr "Non ancora sul telefono"
-
-msgid "Not paired"
-msgstr "Non accoppiato"
 
 msgid "Not plugged in"
 msgstr "Non collegata"
@@ -3921,6 +3945,9 @@ msgstr "Notifica all'esecuzione"
 
 msgid "Now"
 msgstr "Ora"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4075,8 +4102,8 @@ msgstr "Apri LensLink sull'iPhone."
 msgid "Open Telescope on it."
 msgstr "Apri Telescope sul telefono."
 
-msgid "Open Telescope on the phone first."
-msgstr "Apri prima Telescope sul telefono."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Apri Telescope sul telefono una volta, poi riprova"
@@ -4173,8 +4200,8 @@ msgstr "Opzione"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Oppure collega il telefono via USB. Serve il debug USB."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Le altre app vedono Telescope come webcam tramite questo driver. Per installarlo sono necessari i privilegi di amministratore."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4236,9 +4263,6 @@ msgstr "Accoppiamento riuscito, ma Telescope non riesce a connettersi. Controlla
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Accoppiamento riuscito, ma il telefono non compare. Controlla che il telefono e questo computer siano sulla stessa rete Wi-Fi e che il Debug wireless resti attivo, poi riprova."
-
-msgid "Paired."
-msgstr "Accoppiato."
 
 msgid "Pairing address"
 msgstr "Indirizzo di accoppiamento"
@@ -4712,6 +4736,9 @@ msgstr "Codice QR trovato"
 
 msgid "QR code reader"
 msgstr "Lettore codici QR"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "Codice QR per scaricare l'app del telefono"
@@ -5285,6 +5312,9 @@ msgstr "Scansiona il codice per aprire il segnale su un altro dispositivo"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Scansiona il codice con un telefono o digita il link nel browser del visore."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "Scansiona per scaricare"
 
@@ -5354,6 +5384,9 @@ msgstr "Visualizza i dati sullo streaming in tempo reale: fotogrammi in entrata 
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Visualizza l'immagine dal vivo al centro della finestra e attiva o disattiva la fotocamera con il pulsante sottostante."
+
+msgid "See your picture"
+msgstr ""
 
 msgid "Select APK"
 msgstr "Seleziona APK"
@@ -5760,6 +5793,9 @@ msgstr "Mostra mani"
 
 msgid "Show in the picker"
 msgstr "Mostra nell'elenco"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Mostra solo la persona, usando Sfondo o Chroma key di questo streaming"
@@ -7093,6 +7129,9 @@ msgstr "La fotocamera genera meno fotogrammi di quelli richiesti. Una scarsa ill
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La fotocamera ha inviato solo una parte della foto. La parte ricevuta è stata salvata."
 
+msgid "The camera starts as soon as the phone connects, with nothing to click here."
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La fotocamera ha impiegato troppo tempo per scattare la foto. La foto verrà salvata e riceverai una notifica se dovesse comunque arrivare."
 
@@ -7212,9 +7251,6 @@ msgstr "Il valore esatto da impostare"
 msgid "The file type photos are saved as."
 msgstr "Il tipo di file in cui vengono salvate le foto."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "Il primo streaming attiva la fotocamera virtuale e chiede la tua password."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "La cartella deve avere lo stesso nome del plugin, usando solo lettere minuscole, cifre e _ (iniziando con una lettera)."
 
@@ -7283,6 +7319,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Sul telefono è già presente un'app Telescope più recente."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "L'app del telefono è troppo vecchia per Dinamico e usa Automatico finché l'app non viene aggiornata."
@@ -7790,6 +7829,9 @@ msgstr "Questo computer non è connesso a una rete. Collegalo alla stessa rete d
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Questo computer non è connesso a una rete. Riconnettilo, oppure collega il telefono con un cavo USB."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Questo computer non è connesso a una rete in questo momento. Esegui l'accoppiamento tramite USB."
 
@@ -8006,9 +8048,6 @@ msgstr "In alto a sinistra"
 
 msgid "Top right"
 msgstr "In alto a destra"
-
-msgid "Top right of this window"
-msgstr "In alto a destra in questa finestra"
 
 msgid "Torch"
 msgstr "Torcia"
@@ -8324,6 +8363,9 @@ msgstr "Sottosopra"
 
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Usa USB o Wi-Fi, oppure lascia scegliere a Telescope."
+
+msgid "Use a cable"
+msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Usa un bitrate fisso"
@@ -8731,6 +8773,9 @@ msgstr "Windows chiede i permessi di amministratore."
 
 msgid "Windows asks for permission."
 msgstr "Windows richiederà l'autorizzazione."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows non può usare questo tasto ovunque"
@@ -10039,6 +10084,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} è collegato tramite il cavo"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} è in streaming via cavo. Interrompi lo streaming e riprova."
 
@@ -10219,6 +10268,9 @@ msgstr "∞"
 
 #~ msgid "Add phone"
 #~ msgstr "Aggiungi telefono"
+
+#~ msgid "Add your phone"
+#~ msgstr "Aggiungi il tuo telefono"
 
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Aggiungi, rinomina o rimuovi i telefoni associati."
@@ -10428,6 +10480,9 @@ msgstr "∞"
 
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Fai clic su Copia nella scheda Codici QR per inserirlo negli appunti."
+
+#~ msgid "Click Start streaming in the top right corner of this window."
+#~ msgstr "Fai clic su Avvia streaming nell'angolo in alto a destra di questa finestra."
 
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Fai clic su una tonalità per aggiungere un punto e trascinalo. Fai doppio clic su un punto per rimuoverlo, oppure sulla curva per ripristinarla."
@@ -10777,6 +10832,9 @@ msgstr "∞"
 
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Se la scheda riscontra un errore, il processore subentra finché non riavvii Telescope."
+
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "Nell'app del telefono tocca Accoppia un computer"
 
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Installato, ma non viene caricato"
@@ -11183,6 +11241,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Non necessario: hai scelto una fotocamera che non è un telefono."
 
+#~ msgid "Not paired"
+#~ msgstr "Non accoppiato"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11280,6 +11341,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Solo l'applicazione installata tramite pacchetto può aggiornarsi automaticamente."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Apri prima Telescope sul telefono."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Apri Telescope sul telefono per vedere le note."
 
@@ -11323,6 +11387,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Ordine"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Le altre app vedono Telescope come webcam tramite questo driver. Per installarlo sono necessari i privilegi di amministratore."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Altri utenti su questo computer potrebbero modificarlo, quindi non è stato caricato."
 
@@ -11343,6 +11410,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Associa telefoni, scegli un dispositivo e connettiti via Wi-Fi o USB."
+
+#~ msgid "Paired."
+#~ msgstr "Accoppiato."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Associazione dei telefoni, scelta di uno e connessione via Wi-Fi o USB."
@@ -12040,6 +12110,9 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "La compilazione esistente non funziona più. Ricompilala con la versione di FFmpeg del tuo sistema."
 
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "Il primo streaming attiva la fotocamera virtuale e chiede la tua password."
+
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Il log completo, nella cartella temporanea (il sistema lo elimina automaticamente)."
 
@@ -12280,6 +12353,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Per trasmettere da più fotocamere contemporaneamente, Telescope aggiunge altre fotocamere virtuali ({names})."
+
+#~ msgid "Top right of this window"
+#~ msgstr "In alto a destra in questa finestra"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Riattiva tutti"

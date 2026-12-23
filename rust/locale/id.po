@@ -219,9 +219,6 @@ msgstr "Tambahkan efek seru seperti klon, jubah tembus pandang, lukisan cahaya, 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Tambahkan sumber, pilih satu, lalu hubungkan ke ponsel lewat Wi-Fi atau USB."
 
-msgid "Add your phone"
-msgstr "Tambahkan ponsel"
-
 #, python-brace-format
 msgid "Add {name}"
 msgstr "Tambahkan {name}"
@@ -300,6 +297,9 @@ msgstr "Izinkan debugging USB di ponsel."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
 msgstr "Biarkan efek berat seperti Latar belakang dan Pembingkaian otomatis bekerja lebih jarang saat frame terlambat. Kualitas penuh kembali setelah ada ruang."
+
+msgid "Allow the camera on the phone"
+msgstr ""
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Izinkan mikrofon di Telescope pada ponsel"
@@ -1080,9 +1080,6 @@ msgstr "Hapus zona"
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Klik Salin pada kartu Kode QR untuk menyalin kode."
 
-msgid "Click Start streaming in the top right corner of this window."
-msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
-
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klik warna pada pratinjau. Esc untuk batal."
 
@@ -1171,6 +1168,9 @@ msgstr "Berwarna"
 msgid "Combine the running streams into one picture."
 msgstr "Gabungkan stream yang berjalan menjadi satu gambar."
 
+msgid "Comes up once your phone connects"
+msgstr ""
+
 msgid "Comfortable"
 msgstr "Lega"
 
@@ -1192,11 +1192,26 @@ msgstr "Komputer"
 msgid "Confirmation required"
 msgstr "Konfirmasi diperlukan"
 
+msgid "Connect"
+msgstr ""
+
+msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
+msgstr ""
+
+msgid "Connect shows the same six digits here and on the phone."
+msgstr ""
+
 msgid "Connect via"
 msgstr "Hubungkan via"
 
+msgid "Connect your phone"
+msgstr ""
+
 msgid "Connected"
 msgstr "Terhubung"
+
+msgid "Connected."
+msgstr ""
 
 msgid "Connecting"
 msgstr "Menghubungkan"
@@ -2755,9 +2770,6 @@ msgstr "Di Telescope: {status}"
 msgid "In sync"
 msgstr "Sinkron"
 
-msgid "In the phone app, tap Pair a computer"
-msgstr "Di aplikasi ponsel, ketuk Sambungkan komputer"
-
 msgid "In the picture"
 msgstr "Di gambar"
 
@@ -2808,6 +2820,9 @@ msgstr "Instal driver"
 msgid "Install new versions of the plugins you switched on and switch them on again."
 msgstr "Instal versi baru dari plugin yang Anda aktifkan dan aktifkan kembali plugin tersebut."
 
+msgid "Install now"
+msgstr ""
+
 msgid "Install over USB"
 msgstr "Instal via USB"
 
@@ -2837,6 +2852,9 @@ msgstr "Terinstal"
 
 msgid "Installed."
 msgstr "Terinstal."
+
+msgid "Installed. Asks for your password once."
+msgstr ""
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Terinstal. Buka Telescope di ponsel untuk langkah berikutnya."
@@ -2888,6 +2906,9 @@ msgstr "Tetap ada di sumber Anda dan muncul lagi di daftar sumber."
 
 msgid "It stays in your sources but leaves the picker."
 msgstr "Tetap ada di sumber Anda, tetapi tidak muncul di daftar sumber."
+
+msgid "It switches on with your first picture and at every startup after that, which needs your password once."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Menggunakan potongan orang dari Latar belakang atau Chroma key. Untuk stream yang sedang Anda lihat, Latar belakang diganti Buram selama tidak dipakai hal lain. Stream lain hanya punya latar belakang transparan saat Latar belakang atau Chroma key aktif untuknya."
@@ -3789,11 +3810,17 @@ msgstr "Belum dikonfirmasi di dialog lingkungan desktop"
 msgid "Not connected yet"
 msgstr "Belum terhubung"
 
+msgid "Not connecting?"
+msgstr ""
+
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Tidak ditemukan. Penyambungan dan penginstalan melalui USB memerlukan adb; Wi-Fi tidak."
 
 msgid "Not going out"
 msgstr "Tidak dikirim keluar"
+
+msgid "Not in the list? Quit that app fully and open it again."
+msgstr ""
 
 msgid "Not in the picture"
 msgstr "Tidak di gambar"
@@ -3824,9 +3851,6 @@ msgstr "Belum tersedia di macOS"
 
 msgid "Not on the phone yet"
 msgstr "Belum ada di ponsel"
-
-msgid "Not paired"
-msgstr "Belum tersambung"
 
 msgid "Not plugged in"
 msgstr "Tidak tersambung"
@@ -3912,6 +3936,9 @@ msgstr "Beri tahu saat pintasan dijalankan"
 
 msgid "Now"
 msgstr "Saat ini"
+
+msgid "Now pick Telescope as the camera in your call"
+msgstr ""
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4066,8 +4093,8 @@ msgstr "Buka LensLink di iPhone."
 msgid "Open Telescope on it."
 msgstr "Buka Telescope di dalamnya."
 
-msgid "Open Telescope on the phone first."
-msgstr "Buka Telescope di ponsel terlebih dahulu."
+msgid "Open Telescope on the phone and scan this"
+msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Buka Telescope di ponsel sekali, lalu coba lagi"
@@ -4164,8 +4191,8 @@ msgstr "Opsi"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Atau colokkan ponsel lewat USB. Ini butuh debugging USB."
 
-msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
-msgstr "Aplikasi lain melihat Telescope sebagai webcam melalui driver ini. Penginstalannya memerlukan akses admin."
+msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
+msgstr ""
 
 msgid "Other links"
 msgstr ""
@@ -4227,9 +4254,6 @@ msgstr "Tersambung, tetapi Telescope tidak bisa terhubung. Pastikan Proses debug
 
 msgid "Paired, but the phone didn't show up. Check that the phone and this computer are on the same Wi-Fi and that Wireless debugging stays on, then try again."
 msgstr "Tersambung, tetapi ponsel tidak muncul. Pastikan ponsel dan komputer ini terhubung ke Wi-Fi yang sama dan Proses debug nirkabel tetap aktif, lalu coba lagi."
-
-msgid "Paired."
-msgstr "Tersambung."
 
 msgid "Pairing address"
 msgstr "Alamat penyambungan"
@@ -4703,6 +4727,9 @@ msgstr "Kode QR ditemukan"
 
 msgid "QR code reader"
 msgstr "Pembaca kode QR"
+
+msgid "QR code that connects the phone app to this computer"
+msgstr ""
 
 msgid "QR code that downloads the phone app"
 msgstr "Kode QR untuk mengunduh aplikasi ponsel"
@@ -5273,6 +5300,9 @@ msgstr "Pindai kode untuk membuka tanda di perangkat lain"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Pindai kode dengan ponsel, atau ketik tautannya di browser headset."
 
+msgid "Scan this in the phone app"
+msgstr ""
+
 msgid "Scan to download"
 msgstr "Pindai untuk mengunduh"
 
@@ -5342,6 +5372,9 @@ msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame y
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Lihat gambar langsung di tengah jendela dan aktifkan serta nonaktifkan kamera dengan tombol di bawahnya."
+
+msgid "See your picture"
+msgstr ""
 
 msgid "Select APK"
 msgstr "Pilih APK"
@@ -5748,6 +5781,9 @@ msgstr "Tampilkan tangan"
 
 msgid "Show in the picker"
 msgstr "Tampilkan di daftar sumber"
+
+msgid "Show me how"
+msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Tampilkan hanya orang, dengan Latar belakang atau Chroma key stream ini"
@@ -7076,6 +7112,9 @@ msgstr "Kamera menghasilkan lebih sedikit frame dari yang diminta. Cahaya redup 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan."
 
+msgid "The camera starts as soon as the phone connects, with nothing to click here."
+msgstr ""
+
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Kamera membutuhkan waktu terlalu lama untuk mengambil foto. Foto disimpan dan Anda akan menerima notifikasi jika foto tetap tiba."
 
@@ -7195,9 +7234,6 @@ msgstr "Nilai pasti yang akan disetel"
 msgid "The file type photos are saved as."
 msgstr "Jenis file tempat foto disimpan."
 
-msgid "The first stream switches it on, which asks for your password."
-msgstr "Stream pertama mengaktifkannya dan akan meminta kata sandi Anda."
-
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Folder harus memiliki nama yang sama dengan plugin, hanya menggunakan huruf kecil, angka, dan _ (diawali dengan huruf)."
 
@@ -7266,6 +7302,9 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Ponsel sudah memiliki aplikasi Telescope yang lebih baru."
+
+msgid "The phone and this computer have to be on the same Wi-Fi."
+msgstr ""
 
 msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
 msgstr "Aplikasi ponsel terlalu usang untuk Dinamis dan menggunakan Otomatis sampai aplikasi diperbarui."
@@ -7772,6 +7811,9 @@ msgstr "Komputer ini tidak terhubung ke jaringan. Hubungkan ke jaringan yang sam
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
 msgstr "Komputer ini tidak terhubung ke jaringan. Hubungkan lagi, atau colokkan ponsel dengan kabel USB."
 
+msgid "This computer isn't on a network"
+msgstr ""
+
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Komputer ini tidak berada di jaringan saat ini. Sambungkan via USB."
 
@@ -7988,9 +8030,6 @@ msgstr "Kiri atas"
 
 msgid "Top right"
 msgstr "Kanan atas"
-
-msgid "Top right of this window"
-msgstr "Pojok kanan atas jendela ini"
 
 msgid "Torch"
 msgstr "Lampu senter"
@@ -8306,6 +8345,9 @@ msgstr "Terbalik"
 
 msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Gunakan USB atau Wi-Fi, atau biarkan Telescope memilih."
+
+msgid "Use a cable"
+msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Pakai bitrate tetap"
@@ -8713,6 +8755,9 @@ msgstr "Windows meminta akses admin."
 
 msgid "Windows asks for permission."
 msgstr "Windows meminta izin."
+
+msgid "Windows asks once if it may be installed"
+msgstr ""
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows tidak dapat menggunakan tombol ini di mana saja"
@@ -10015,6 +10060,10 @@ msgid "{phone} is connected over the cable"
 msgstr "{phone} terhubung lewat kabel"
 
 #, python-brace-format
+msgid "{phone} is nearby. Scan this with it or click Connect."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
 msgstr "{phone} sedang streaming lewat kabel. Hentikan stream lalu coba lagi."
 
@@ -10191,6 +10240,9 @@ msgstr "∞"
 #~ msgstr "Tambah perangkat"
 
 #~ msgid "Add phone"
+#~ msgstr "Tambahkan ponsel"
+
+#~ msgid "Add your phone"
 #~ msgstr "Tambahkan ponsel"
 
 #~ msgid "Add, rename or remove the phones you've paired."
@@ -10401,6 +10453,9 @@ msgstr "∞"
 
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Klik Salin di kartu Kode QR untuk menyalinnya ke papan klip."
+
+#~ msgid "Click Start streaming in the top right corner of this window."
+#~ msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
 
 #~ msgid "Click a hue to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klik rona untuk menambahkan titik dan seret. Klik dua kali titik untuk menghapusnya, atau klik kurva untuk mereset."
@@ -10750,6 +10805,9 @@ msgstr "∞"
 
 #~ msgid "If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Jika kartu grafis gagal, prosesor akan mengambil alih sampai Anda memulai ulang Telescope."
+
+#~ msgid "In the phone app, tap Pair a computer"
+#~ msgstr "Di aplikasi ponsel, ketuk Sambungkan komputer"
 
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Terinstal, tetapi gagal dimuat"
@@ -11156,6 +11214,9 @@ msgstr "∞"
 #~ msgid "Not needed: you picked a camera that isn't a phone."
 #~ msgstr "Tidak diperlukan: Anda memilih kamera yang bukan ponsel."
 
+#~ msgid "Not paired"
+#~ msgstr "Belum tersambung"
+
 #~ msgid ""
 #~ "Not streaming\n"
 #~ "\n"
@@ -11253,6 +11314,9 @@ msgstr "∞"
 #~ msgid "Only the packaged app can update itself."
 #~ msgstr "Hanya aplikasi paket yang dapat memperbarui dirinya sendiri."
 
+#~ msgid "Open Telescope on the phone first."
+#~ msgstr "Buka Telescope di ponsel terlebih dahulu."
+
 #~ msgid "Open Telescope on the phone to see the notes."
 #~ msgstr "Buka Telescope di ponsel untuk melihat catatan."
 
@@ -11296,6 +11360,9 @@ msgstr "∞"
 #~ msgid "Order"
 #~ msgstr "Urutan"
 
+#~ msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
+#~ msgstr "Aplikasi lain melihat Telescope sebagai webcam melalui driver ini. Penginstalannya memerlukan akses admin."
+
 #~ msgid "Other users on this computer could change it, so it isn't loaded."
 #~ msgstr "Pengguna lain di komputer ini dapat mengubahnya, sehingga tidak dimuat."
 
@@ -11316,6 +11383,9 @@ msgstr "∞"
 
 #~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
 #~ msgstr "Sandingkan ponsel, pilih perangkat, dan hubungkan via Wi-Fi atau USB."
+
+#~ msgid "Paired."
+#~ msgstr "Tersambung."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Menyandingkan ponsel, memilih ponsel, dan menghubungkannya melalui Wi-Fi atau USB."
@@ -12012,6 +12082,9 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Build yang ada tidak lagi berfungsi. Build ulang dengan FFmpeg sistem Anda."
 
+#~ msgid "The first stream switches it on, which asks for your password."
+#~ msgstr "Stream pertama mengaktifkannya dan akan meminta kata sandi Anda."
+
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Log lengkap, di folder temp (sistem akan membersihkannya)."
 
@@ -12252,6 +12325,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "To stream several cameras at once, Telescope adds more virtual cameras ({names})."
 #~ msgstr "Untuk streaming beberapa kamera sekaligus, Telescope menambahkan kamera virtual tambahan ({names})."
+
+#~ msgid "Top right of this window"
+#~ msgstr "Pojok kanan atas jendela ini"
 
 #~ msgid "Turn all back on"
 #~ msgstr "Aktifkan kembali semua"
