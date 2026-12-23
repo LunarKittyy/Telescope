@@ -454,6 +454,22 @@ impl Bar {
         before != (self.left.clone(), self.right.clone())
     }
 
+    /// An arrow key on a pin: it goes one place to the right or left, over to the other side past the end of its own. True when that changed the pins.
+    pub fn nudge(&mut self, id: &str, right: bool) -> bool {
+        let Some(side) = self.side_of(id) else { return false };
+        let (on_left, on_right) = self.base();
+        let list = if side == Side::Left { &on_left } else { &on_right };
+        let Some(at) = list.iter().position(|p| p == id) else { return false };
+        let (side, index) = match (side, right) {
+            (Side::Left, true) if at + 1 == on_left.len() => (Side::Right, 0),
+            (Side::Right, false) if at == 0 => (Side::Left, on_left.len()),
+            (_, true) => (side, (at + 1).min(list.len() - 1)),
+            (_, false) => (side, at.saturating_sub(1)),
+        };
+        self.drag = Some(Drag { id: id.to_string(), side, index });
+        self.drag_end(id)
+    }
+
     pub fn dragging(&self) -> Option<&str> {
         self.drag.as_ref().map(|d| d.id.as_str())
     }

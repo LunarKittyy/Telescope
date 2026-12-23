@@ -474,6 +474,9 @@ msgstr[2] "Включено, следит за {n} зонами"
 msgid "Arrived too late"
 msgstr "Пришел слишком поздно"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Клавиши со стрелками сдвигают выбранную картинку понемногу, а с клавишей Shift — быстрее."
 
@@ -1019,6 +1022,10 @@ msgstr "Выбрать APK"
 msgid "Choose a picture"
 msgstr "Выбрать картинку"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Выбрать экран ожидания"
 
@@ -1148,9 +1155,6 @@ msgstr "Код"
 
 msgid "Codes match"
 msgstr "Коды совпадают"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Свернуто. Нажми пробел или Enter, чтобы развернуть."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1679,6 +1683,9 @@ msgstr "Удалить эту раскладку."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Удалить папку этого плагина из папки плагинов."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Шумоподавление"
 
@@ -1964,6 +1971,9 @@ msgstr "Введи номер порта от 1024 до 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Сначала укажи адрес, начинающийся с http:// или https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Введи адрес и шестизначный код, который показывает телефон."
 
@@ -2027,9 +2037,6 @@ msgstr "Везде: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "В {paths} найдена существующая конфигурация v4l2loopback - сначала удали ее"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Развернуто. Нажми пробел или Enter, чтобы свернуть."
 
 msgid "Experimental"
 msgstr "Экспериментально"
@@ -2142,6 +2149,9 @@ msgstr "Фильтры"
 
 msgid "Find"
 msgstr "Найти"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Поиск актуальной версии adb…"
@@ -3043,6 +3053,12 @@ msgstr "Оставить текущий макет"
 msgid "Left"
 msgstr "Слева"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "Левая колонка"
 
@@ -3526,6 +3542,10 @@ msgstr "Замерять экспозицию телефона по твоему
 msgid "Method"
 msgstr "Метод"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Микрофон"
 
@@ -3754,6 +3774,9 @@ msgstr "Нет видеокарты, подходящей для Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Клавиша не назначена в настройках графического окружения"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "На этом объективе нет ручной экспозиции. «Фиксировано» замораживает текущую экспозицию."
@@ -4542,6 +4565,10 @@ msgstr "Выбери свой телефон."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Выбери {file} или zip-архив platform-tools"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "Выбранный"
 
@@ -4639,6 +4666,9 @@ msgstr "Плагины…"
 
 msgid "Point focus"
 msgstr "Фокус по точке"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4749,6 +4779,9 @@ msgstr "Сдвинуть границу вырезания ближе к себ�
 
 msgid "Push"
 msgstr "Вытеснение"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Подставить цвет или картинку на место экрана."
@@ -5457,6 +5490,9 @@ msgstr "Передавать в приложения тишину, не откл
 
 msgid "Send the request now to check that it works"
 msgstr "Отправить запрос сейчас, чтобы проверить его работу"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Передавать видео по Wi-Fi по протоколу UDP, который пропускает потерянные пакеты вместо ожидания"
@@ -6579,9 +6615,6 @@ msgstr "Переключить на Легкий"
 msgid "Switch to USB"
 msgstr "Переключить на USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Переключать при удержании (нажми и говори, когда звук выключен)"
-
 msgid "Switch while held, back on release"
 msgstr "Переключать при удержании, возвращать при отпускании"
 
@@ -7096,6 +7129,9 @@ msgstr "Приложение Telescope на {phone} старее этой вер
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Приложение Telescope на {phone} старее этой версии. Обнови его на телефоне."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB-связь уже настроена"
 
@@ -7134,6 +7170,9 @@ msgstr "Приложение"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Приложение отправляет картинку {width}×{height}, это больше, чем принимает Telescope. Понизь разрешение в настройках приложения."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Уровень заряда, который считается низким — в том числе при зарядке, если процент продолжает падать."
@@ -7651,6 +7690,9 @@ msgstr "Папка плагина ({folder}) удалена из папки пл
 msgid "The preset the shortcut applies"
 msgstr "Пресет, применяемый горячей клавишей"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Процессор"
 
@@ -7807,6 +7849,12 @@ msgstr "Тема, цвета, размеры, анимация и язык."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Обновлений для Mac пока нет. Скачай новые версии на сайте Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Нечего удалять"
 
@@ -7831,6 +7879,9 @@ msgstr "Для этого компьютера пока нет высокока�
 msgid "There's no nightly release yet."
 msgstr "Релиза Nightly пока нет."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7842,6 +7893,9 @@ msgstr "Пакета компьютерного зрения для этого �
 
 msgid "There's no vision pack for this computer."
 msgstr "Для этого компьютера нет пакета Vision."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7893,6 +7947,9 @@ msgstr "Эта камера не может задать {what} для одно�
 
 msgid "This camera can't take that kind of photo."
 msgstr "Эта камера не может делать такие фотографии."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Микрофон этой камеры не проходит через Telescope. Выбери его как микрофон в приложении, которое использует камеру."
@@ -7999,6 +8056,10 @@ msgstr "Этот объектив не может задать или зафик
 
 msgid "This lens can't set or hold white balance."
 msgstr "Этот объектив не может задать или зафиксировать баланс белого."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "У этого объектива нет ночного режима"
@@ -8242,6 +8303,9 @@ msgstr "Отключи цветокоррекцию, чтобы увидеть �
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Поверни картинку левого глаза, чтобы выровнять её с правой."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Включить камеру телефона обратно."
@@ -9131,6 +9195,9 @@ msgstr "Зум сверх возможностей телефона кадрир
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Увеличь масштаб на телефоне с более широким углом обзора (правый больше 100 %, левый меньше), чтобы они показывали одно и то же."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10608,6 +10675,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Нажми, чтобы добавить точку, и перетащи ее. Двойной щелчок по точке удаляет ее, по кривой - сбрасывает."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Свернуто. Нажми пробел или Enter, чтобы развернуть."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Окрашивать изображение в зависимости от яркости"
 
@@ -10753,6 +10823,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "В режиме «Везде» клавиша {keys} перестанет печатать символ в других приложениях. Безопаснее добавить Ctrl, Alt или {meta}."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Развернуто. Нажми пробел или Enter, чтобы свернуть."
 
 #~ msgid "Export grade…"
 #~ msgstr "Экспортировать коррекцию…"
@@ -12046,6 +12119,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Переключись на фронтальную камеру, чтобы экран телефона был направлен на тебя."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Переключать при удержании (нажми и говори, когда звук выключен)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "При включении потребуется ввести пароль."

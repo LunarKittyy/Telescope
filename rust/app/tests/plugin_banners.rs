@@ -70,17 +70,23 @@ fn monitoring_fetch_emits_only_valid_battery_state() {
     let control = r.link.control("pixel");
     *control.state.lock().unwrap() = Some(reads(80, false, 25.0));
     on_air(&r);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    r.until("the first reading", |r| battery(r) == "80%");
 
     let mut no_battery = reads(80, false, 25.0);
     no_battery.as_object_mut().unwrap().remove("battery");
-    *control.state.lock().unwrap() = Some(no_battery);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
-    *control.state.lock().unwrap() = None;
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    for (answer, next) in [(Some(no_battery), 79), (None, 78)] {
+        let shown = battery(&r);
+        *control.state.lock().unwrap() = answer;
+        polled(&r);
+        // The reading after it says that one was taken in: nothing else was shown in between
+        *control.state.lock().unwrap() = Some(reads(next, false, 25.0));
+        let next = format!("{next}%");
+        polled(&r);
+        r.until("the next reading", |r| {
+            assert!([&shown, &next].contains(&&battery(r)), "{}", battery(r));
+            battery(r) == next
+        });
+    }
 }
 
 #[test]

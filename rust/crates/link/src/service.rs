@@ -62,8 +62,12 @@ impl PresenceSearch {
         self.last_udp.filter(|at| now - at < 120.0).and(Some(self.version.as_str())).filter(|v| !v.is_empty())
     }
 
+    fn heard_lately(&self, now: f64) -> bool {
+        self.last_udp.is_some_and(|at| now - at < 120.0)
+    }
+
     fn udp_recent(&self, now: f64) -> bool {
-        self.capable && self.last_udp.is_some_and(|at| now - at < 120.0)
+        self.capable && self.heard_lately(now)
     }
 
     fn recovery_due(&mut self, now: f64) -> bool {
@@ -211,7 +215,21 @@ impl LinkService {
             discover: Box::new(move |id| lan.lookup(id)),
             client: RouteResolver::real_client(),
             wifi_timeout: Duration::from_millis(1500),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_secs(5),
         }
+    }
+
+    /// The phone with the addresses it announced lately, and a resolver that waits longer for those.
+    fn with_what_was_heard(&self, phone: &PairedPhone) -> (PairedPhone, RouteResolver) {
+        let (mut hinted, mut resolver) = (phone.clone(), self.resolver());
+        if let Some(search) = self.searches.lock().unwrap().get(&phone.id).filter(|s| s.token == phone.token) {
+            for ip in search.addresses.iter().rev() {
+                if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
+            }
+            if search.heard_lately(self.shared.now()) { resolver.heard = search.addresses.clone(); }
+        }
+        (hinted, resolver)
     }
 
     /// Opens a session on route with this video path; controls is a running stream's, carried over.
@@ -322,6 +340,11 @@ impl Link for LinkService {
     fn presence_hint(&self) { self.presence.hint(); }
 
     fn network_up(&self) -> bool { crate::net::network_present() }
+
+    #[cfg(target_os = "linux")]
+    fn cable_keeps_dropping(&self, serial: &str) -> bool {
+        self.cable.as_ref().is_some_and(|c| c.keeps_dropping(serial))
+    }
 
     #[cfg(target_os = "linux")]
     fn cable_access(&self) -> Option<CableAccess> {
@@ -459,15 +482,8 @@ impl Link for LinkService {
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
-        let mut hinted = phone.clone();
-        if let Some(search) = self.searches.lock().unwrap().get(&phone.id) {
-            if search.token == phone.token {
-                for ip in search.addresses.iter().rev() {
-                    if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
-                }
-            }
-        }
-        let res = self.with_announced_version(phone, mark_offline(self.resolver().resolve(&hinted, preference), || self.network_up()));
+        let (hinted, resolver) = self.with_what_was_heard(phone);
+        let res = self.with_announced_version(phone, mark_offline(resolver.resolve(&hinted, preference), || self.network_up()));
         self.presence.checked(phone, res.status == PhoneStatus::Unreachable);
         self.checked_capability(phone, &res);
         res
@@ -991,6 +1007,24 @@ mod tests {
     }
 
     #[test]
+    fn a_check_waits_longer_for_a_phone_that_was_just_heard() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let phone = PairedPhone { id: "p".into(), name: "Phone".into(), token: "token".into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("desktop", "5.2.0", std::slice::from_ref(&phone));
+        assert!(link.with_what_was_heard(&phone).1.heard.is_empty());
+        link.apply_presence_events(vec![crate::presence::PresenceEvent::Reachable {
+            phone_id: "p".into(), address: "192.168.1.2".into(), addresses: vec![], version: "5.2.1".into(),
+        }]);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips, resolver.heard), (vec!["192.168.1.2".to_string()], vec!["192.168.1.2".to_string()]));
+        assert!(resolver.heard_timeout > resolver.wifi_timeout);
+        // Quiet for a while: the address is still tried, for as long as any other
+        link.searches.lock().unwrap().get_mut("p").unwrap().last_udp = Some(link.shared.now() - 121.0);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips.len(), resolver.heard.len()), (1, 0));
+    }
+
+    #[test]
     fn a_delayed_check_cannot_change_a_repaired_phones_capability() {
         let link = LinkService::with_discovery(LanDiscovery::default());
         let mut phone = PairedPhone { id: "p".into(), name: "Phone".into(), token: "old".into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
@@ -1145,9 +1179,8 @@ mod tests {
         let sending = offer.clone();
         let thread = std::thread::spawn(move || sending.offer_to(&(sending.adb)(), "serial-1", "app"));
         assert!(seen.iter().any(|cmd| cmd.iter().any(|a| a == "shell")));
-        let started = std::time::Instant::now();
+        // adb answers once `free` goes, so a revoke that waited for it would never return
         PairingOffer::revoke(&*offer);
-        assert!(started.elapsed() < Duration::from_millis(300), "revoke waited {:?} for adb", started.elapsed());
         // The broadcast is still stuck, holding the offer, and neither of these waits for it
         assert!(!post_offer(&offer).starts_with("HTTP/1.1 200"));
         assert!(seen.recv_timeout(Duration::from_secs(2)).is_ok_and(|cmd| removes_reverse(&cmd)));
@@ -1235,20 +1268,21 @@ mod tests {
     fn a_forward_goes_without_waiting_for_adb() {
         let (tx, rx) = mpsc::channel::<Vec<String>>();
         let tx = Mutex::new(tx);
+        let (free, stalled) = mpsc::channel::<()>();
+        let stalled = Arc::new(Mutex::new(stalled));
         let tunnels = adb_tunnels(Arc::new(move || {
-            let tx = Mutex::new(tx.lock().unwrap().clone());
+            let (tx, stalled) = (Mutex::new(tx.lock().unwrap().clone()), stalled.clone());
             Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, _| {
                 if cmd.iter().any(|a| a == "--remove") {
-                    std::thread::sleep(Duration::from_millis(800)); // a stalled adb
+                    let _ = stalled.lock().unwrap().recv(); // until `free` goes
                 }
                 let _ = tx.lock().unwrap().send(cmd.to_vec());
                 (0, "41000\n".into(), String::new())
             }) }
         }), #[cfg(target_os = "linux")] Arc::new(crate::aoa::Accessories::system()));
         assert_eq!(tunnels.acquire("serial-1", STREAM_PORT), Some(41000));
-        let started = std::time::Instant::now();
-        tunnels.release("serial-1", STREAM_PORT);
-        assert!(started.elapsed() < Duration::from_millis(300), "release waited {:?} for adb", started.elapsed());
+        tunnels.release("serial-1", STREAM_PORT); // never returns if it waits for adb
+        drop(free);
         let removed = rx.iter().find(|cmd| cmd.iter().any(|a| a == "--remove"));
         assert!(removed.is_some_and(|cmd| cmd.contains(&"tcp:41000".to_string())));
     }

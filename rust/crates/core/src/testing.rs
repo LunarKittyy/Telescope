@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(unix)]
 use std::sync::Once;
 
@@ -46,6 +47,40 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     dir
 }
 
+/// Runs a test that changes or measures its whole process again in one of its own: true once that passed, false inside that rerun. `module` is the test's `module_path!()`.
+pub fn on_its_own(module: &str, test: &str) -> bool {
+    const ALONE: &str = "TELESCOPE_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return false;
+    }
+    let name = format!("{}::{test}", module.split_once("::").map_or("", |(_, inside)| inside));
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command.args(["--exact", &name, "--nocapture"]).env(ALONE, "1").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    // As long as nextest gives a hung test
+    let limits = crate::adb::Limits { time: Duration::from_secs(900), drain: Duration::from_secs(5), output: 1 << 20, stop: None };
+    let out = crate::adb::run(command, None, &limits).unwrap();
+    let said = String::from_utf8_lossy(&out.out);
+    assert!(out.status.is_some_and(|s| s.success()) && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.err));
+    true
+}
+
+/// A port free over TCP and UDP that stays this test's until its process ends. It is below the ones a system hands out by itself,
+/// and the port next to it is held, so no other test gets it between here and its use.
+pub fn free_port() -> u16 {
+    static HELD: Mutex<Vec<std::net::TcpListener>> = Mutex::new(Vec::new());
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        // Every process starts somewhere else, which only saves it some tries
+        let turn = u64::from(std::process::id()) * 7 + NEXT.fetch_add(1, Ordering::SeqCst);
+        let port = 20_000 + (turn % 5_000) as u16 * 2;
+        let Ok(held) = std::net::TcpListener::bind(("127.0.0.1", port + 1)) else { continue };
+        if std::net::TcpListener::bind(("0.0.0.0", port)).is_ok() && std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok() {
+            HELD.lock().unwrap().push(held);
+            return port;
+        }
+    }
+}
+
 /// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
 #[derive(Clone, Copy, Debug)]
 pub struct Share {
@@ -75,20 +110,6 @@ macro_rules! shares {
     };
 }
 
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
-}
-
 /// The frames FakeHost::stream_frames holds.
 struct HeldFrames(Vec<StreamFrame>);
 
@@ -101,12 +122,6 @@ impl FrameStore for HeldFrames {
     }
     fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
         false
-    }
-}
-
-impl SensorReader for NoFrames {
-    fn reading(&self, _source_id: Option<&str>) -> Option<Value> {
-        None
     }
 }
 
@@ -168,6 +183,10 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What plugin_off answers for a plugin's name.
+    pub plugins_off: HashMap<String, String>,
+    /// Every tell().
+    pub told: Vec<String>,
     /// What why_not answers for an action id.
     pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
@@ -576,6 +595,12 @@ impl HostShell for FakeHost {
     }
     fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
         self.action_reasons.get(id).cloned()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.plugins_off.get(name).cloned()
+    }
+    fn tell(&mut self, text: &str) {
+        self.told.push(text.into());
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));

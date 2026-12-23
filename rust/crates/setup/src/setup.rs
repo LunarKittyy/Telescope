@@ -8,7 +8,7 @@
 //! a post, so the settings window never waits on it.
 
 use telescope_core::i18n::Fields;
-use crate::py;
+use telescope_core::py;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;

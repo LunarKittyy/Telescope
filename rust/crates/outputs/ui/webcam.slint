@@ -134,6 +134,7 @@ export component WebcamCard inherits Card {
             Segmented {
                 hue: root.hue;
                 horizontal-stretch: 1;
+                label: row.label;
                 items: [@tr("Auto"), @tr("Manual")];
                 tips: [@tr("Auto"), @tr("Manual")];
                 tip-details: [@tr("Let the webcam pick or set it yourself."), @tr("Let the webcam pick or set it yourself.")];

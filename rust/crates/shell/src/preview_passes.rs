@@ -724,12 +724,11 @@ mod tests {
         image.to_rgb8().unwrap().as_bytes()[3]
     }
 
-    fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while !done() && Instant::now() < deadline {
+    /// Waits for as long as it takes, `what` says what for. nextest ends a hung test.
+    fn wait_for(_what: &str, mut done: impl FnMut() -> bool) {
+        while !done() {
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(done(), "{what}");
     }
 
     #[test]

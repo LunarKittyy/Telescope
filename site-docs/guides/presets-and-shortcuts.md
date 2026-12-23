@@ -1,6 +1,6 @@
 +++
 title = "Presets and shortcuts: Telescope"
-description = "Save looks as presets and switch, mute or push to talk with keyboard shortcuts."
+description = "Save looks as presets and switch, mute or push to talk with keyboard shortcuts or a Stream Deck."
 weight = 17
 
 [extra]
@@ -36,11 +36,23 @@ Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts
 
 ## Push to talk {#push-to-talk .step}
 
-Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set it to work only while the key is held. With the mic muted, holding the key unmutes it.
+Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to **Push to talk or push to mute**. With the mic muted, holding the key unmutes it.
 
 ## Set other controls {#more .step}
 
 Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. A key can raise exposure by 1 while another lowers it by 0.3, or toggle a switch.
+
+## Use a Stream Deck {#stream-deck .step}
+
+Everything you can put on a key works from a Stream Deck button too.
+
+On Windows
+: Drag a **Hotkey** action onto a button and give it the same keys as the shortcut in Telescope. The shortcut has to work while another app is in front, which is how new ones start out.
+
+On Linux
+: Right-click the shortcut in Telescope and pick **Copy command line**. Paste it into a button that runs a command, like **Run Command** in StreamController. This way works on any desktop.
+
+Push to talk needs a real key or a hotkey button. A command can't be held down.
 
 {% <trouble> %}
 Keys only work while Telescope is in front (Linux)

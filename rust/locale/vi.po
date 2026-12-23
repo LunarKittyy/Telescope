@@ -472,6 +472,9 @@ msgstr[0] "Đã kích hoạt và đang theo dõi {n} vùng"
 msgid "Arrived too late"
 msgstr "Đến quá trễ"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Phím mũi tên di chuyển ảnh đã chọn một chút, giữ Shift kèm phím mũi tên để di chuyển xa hơn."
 
@@ -1017,6 +1020,10 @@ msgstr "Chọn APK"
 msgid "Choose a picture"
 msgstr "Chọn một ảnh"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Chọn màn hình chờ"
 
@@ -1146,9 +1153,6 @@ msgstr "Mã"
 
 msgid "Codes match"
 msgstr "Mã khớp nhau"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Đã thu gọn. Nhấn phím Cách hoặc Enter để mở rộng."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1673,6 +1677,9 @@ msgstr "Xóa bố cục này."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Xóa thư mục của tiện ích bổ sung này khỏi thư mục tiện ích bổ sung."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Khử nhiễu"
 
@@ -1958,6 +1965,9 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Nhập địa chỉ và mã 6 chữ số mà điện thoại hiển thị."
 
@@ -2021,9 +2031,6 @@ msgstr "Mọi nơi: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Tìm thấy cấu hình v4l2loopback hiện có trong {paths} - hãy gỡ bỏ trước"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Đã mở rộng. Nhấn phím Cách hoặc Enter để thu gọn."
 
 msgid "Experimental"
 msgstr "Thử nghiệm"
@@ -2136,6 +2143,9 @@ msgstr "Bộ lọc"
 
 msgid "Find"
 msgstr "Tìm"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Đang tìm adb hiện tại…"
@@ -3031,6 +3041,12 @@ msgstr "Giữ bố cục hiện tại"
 msgid "Left"
 msgstr "Trái"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "Thanh ray trái"
 
@@ -3512,6 +3528,10 @@ msgstr "Đo độ phơi sáng của điện thoại theo khuôn mặt bạn."
 msgid "Method"
 msgstr "Phương thức"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Micrô"
 
@@ -3736,6 +3756,9 @@ msgstr "Không có card đồ họa nào mà Telescope có thể sử dụng"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Chưa đặt phím trong cài đặt phím tắt của hệ thống"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Ống kính này không đặt được độ phơi sáng thủ công. Giữ sẽ khóa độ phơi sáng hiện tại."
@@ -4524,6 +4547,10 @@ msgstr "Chọn điện thoại."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Chọn {file} hoặc tệp zip platform-tools"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "Đã chọn"
 
@@ -4621,6 +4648,9 @@ msgstr "Tiện ích bổ sung…"
 
 msgid "Point focus"
 msgstr "Lấy nét điểm"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4731,6 +4761,9 @@ msgstr "Kéo viền tách nền vào gần bạn hơn."
 
 msgid "Push"
 msgstr "Đẩy"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Đặt một màu hoặc ảnh vào chỗ của phông nền."
@@ -5433,6 +5466,9 @@ msgstr "Gửi âm thanh im lặng tới các ứng dụng mà không ngắt kế
 
 msgid "Send the request now to check that it works"
 msgstr "Gửi yêu cầu ngay để kiểm tra xem có hoạt động không"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Gửi video qua Wi-Fi bằng giao thức UDP, bỏ qua các gói tin bị mất thay vì chờ đợi chúng"
@@ -6549,9 +6585,6 @@ msgstr "Chuyển sang Nhẹ"
 msgid "Switch to USB"
 msgstr "Chuyển sang USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Chuyển trạng thái khi nhấn giữ (nhấn để nói khi đang tắt tiếng)"
-
 msgid "Switch while held, back on release"
 msgstr "Chuyển đổi khi giữ, quay lại khi thả"
 
@@ -7062,6 +7095,9 @@ msgstr "Ứng dụng Telescope trên {phone} cũ hơn bản này."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Ứng dụng Telescope trên {phone} cũ hơn bản này. Hãy cập nhật trên điện thoại."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "Liên kết USB đã được thiết lập"
 
@@ -7100,6 +7136,9 @@ msgstr "Ứng dụng"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Ứng dụng đang gửi hình {width} × {height}, lớn hơn mức Telescope nhận được. Hãy giảm độ phân giải trong cài đặt của ứng dụng."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Mức pin được tính là yếu, kể cả khi đang sạc mà pin vẫn tiếp tục giảm."
@@ -7615,6 +7654,9 @@ msgstr "Thư mục của tiện ích bổ sung ({folder}) đã bị xóa khỏi 
 msgid "The preset the shortcut applies"
 msgstr "Cài đặt sẵn mà phím tắt dùng"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Bộ xử lý"
 
@@ -7771,6 +7813,12 @@ msgstr "Chủ đề, màu sắc, kích thước, chuyển động và ngôn ng�
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Chưa có bản cập nhật cho Mac. Tải phiên bản mới từ trang web của Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Không có mục nào để gỡ bỏ"
 
@@ -7795,6 +7843,9 @@ msgstr "Chưa có bản tách nền chất lượng cao cho máy tính này. B�
 msgid "There's no nightly release yet."
 msgstr "Chưa có bản phát hành nightly nào."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7806,6 +7857,9 @@ msgstr "Chưa có bản tải về gói thị giác cho máy tính này."
 
 msgid "There's no vision pack for this computer."
 msgstr "Không có gói thị giác cho máy tính này."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7857,6 +7911,9 @@ msgstr "Camera này không đặt được {what} cho một ảnh."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Camera này không thể chụp loại ảnh đó."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Micrô của camera này không đi qua Telescope. Thay vào đó, hãy chọn micrô này trong ứng dụng đang dùng camera."
@@ -7963,6 +8020,10 @@ msgstr "Ống kính này không đặt hoặc giữ được tiêu điểm."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Ống kính này không đặt hoặc giữ được cân bằng trắng."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Ống kính này không có chế độ đêm"
@@ -8206,6 +8267,9 @@ msgstr "Tắt chỉnh màu để xem màu gốc của camera."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Xoay ảnh mắt trái để khớp với mắt phải."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Bật lại camera điện thoại."
@@ -9093,6 +9157,9 @@ msgstr "Mức thu phóng vượt quá phạm vi của điện thoại sẽ đư�
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Phóng to trên điện thoại có góc nhìn rộng hơn (bên phải trên 100 %, bên trái dưới mức đó) để cả hai hiển thị cùng một nội dung."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10554,6 +10621,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Bấm để thêm điểm và kéo để điều chỉnh. Nhấp đúp vào một điểm để xóa, hoặc nhấp đúp vào đường cong để đặt lại."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Đã thu gọn. Nhấn phím Cách hoặc Enter để mở rộng."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Tô màu hình ảnh theo độ sáng"
 
@@ -10699,6 +10769,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Ở Mọi nơi, {keys} sẽ khiến bạn không thể gõ phím này trong ứng dụng khác. Kết hợp thêm Ctrl, Alt hoặc {meta} sẽ an toàn hơn."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Đã mở rộng. Nhấn phím Cách hoặc Enter để thu gọn."
 
 #~ msgid "Export grade…"
 #~ msgstr "Xuất chỉnh màu…"
@@ -11992,6 +12065,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Chuyển sang camera trước để màn hình điện thoại hướng về phía bạn."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Chuyển trạng thái khi nhấn giữ (nhấn để nói khi đang tắt tiếng)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Bật camera ảo sẽ yêu cầu mật khẩu của bạn."

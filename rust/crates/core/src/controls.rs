@@ -366,6 +366,11 @@ impl Controls {
         self.paired.on()
     }
 
+    /// For `Plugin::why_not`: why a dimmed card's shortcuts do nothing.
+    pub fn why(&self) -> Option<String> {
+        self.paired.why()
+    }
+
     /// Sets a control from code, held to what it can be. The card hears it with the next `show`.
     pub fn set(&mut self, key: &str, value: Value) {
         let fitted = self.of(key).unwrap_or_else(|| panic!("{} has no control called {key}", self.plugin)).fit(Some(&value));
@@ -680,6 +685,11 @@ impl Paired {
 
     pub fn on(&self) -> bool {
         self.phones > 0 || !self.source.is_empty()
+    }
+
+    /// Why a card that needs a camera is dimmed, in Connection's words for it. None when it isn't.
+    pub fn why(&self) -> Option<String> {
+        (!self.on()).then(|| tr("Add a phone to stream from."))
     }
 
     /// A source that isn't a phone is picked (a card for phones only goes away then).

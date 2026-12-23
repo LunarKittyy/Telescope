@@ -473,6 +473,9 @@ msgstr[1] "सक्रिय है और {n} ज़ोन पर नज़र
 msgid "Arrived too late"
 msgstr "बहुत देर से पहुंचा"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "तीर के बटन चुनी गई तस्वीर को थोड़ा खिसकाते हैं, Shift के साथ तीर का बटन इसे ज़्यादा खिसकाता है."
 
@@ -1018,6 +1021,10 @@ msgstr "APK चुनें"
 msgid "Choose a picture"
 msgstr "तस्वीर चुनें"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "वेट स्क्रीन चुनें"
 
@@ -1147,9 +1154,6 @@ msgstr "कोड"
 
 msgid "Codes match"
 msgstr "कोड मेल खाते हैं"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "समेटा हुआ. बड़ा करने के लिए Space या Enter दबाएं."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1676,6 +1680,9 @@ msgstr "इस लेआउट को मिटाएं."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "प्लगइन्स फ़ोल्डर से इस प्लगइन का फ़ोल्डर मिटाएं."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "डिनॉइज़"
 
@@ -1961,6 +1968,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "फ़ोन पर दिख रहा पता और छह अंकों का कोड डालें."
 
@@ -2024,9 +2034,6 @@ msgstr "हर जगह: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths} में मौजूदा v4l2loopback कॉन्फ़िग मिला - पहले इसे हटाएं"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "फैला हुआ. समेटने के लिए Space या Enter दबाएं."
 
 msgid "Experimental"
 msgstr "प्रायोगिक"
@@ -2139,6 +2146,9 @@ msgstr "फ़िल्टर्स"
 
 msgid "Find"
 msgstr "खोजें"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "मौजूदा adb खोजा जा रहा है…"
@@ -3037,6 +3047,12 @@ msgstr "लेआउट वैसा ही रहने दें"
 msgid "Left"
 msgstr "बाएँ"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "बाईं रेल"
 
@@ -3519,6 +3535,10 @@ msgstr "अपने चेहरे पर फ़ोन का एक्सप�
 msgid "Method"
 msgstr "मेथड"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "माइक्रोफ़ोन"
 
@@ -3745,6 +3765,9 @@ msgstr "Telescope के इस्तेमाल लायक कोई ग्�
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "डेस्कटॉप की शॉर्टकट सेटिंग्स में कोई की सेट नहीं है"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "इस लेंस पर मैनुअल एक्सपोज़र नहीं है. होल्ड मौजूदा एक्सपोज़र को फ़्रीज़ कर देता है."
@@ -4533,6 +4556,10 @@ msgstr "फ़ोन चुनें."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file} या platform-tools ज़िप चुनें"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "चुना गया"
 
@@ -4630,6 +4657,9 @@ msgstr "प्लगइन्स…"
 
 msgid "Point focus"
 msgstr "पॉइंट फ़ोकस"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4740,6 +4770,9 @@ msgstr "कटआउट के बॉर्डर को अपनी ओर अ
 
 msgid "Push"
 msgstr "पुश"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "जहाँ स्क्रीन थी वहाँ कोई रंग या तस्वीर लगाएं."
@@ -5445,6 +5478,9 @@ msgstr "माइक्रोफ़ोन को डिस्कनेक्ट 
 
 msgid "Send the request now to check that it works"
 msgstr "यह काम कर रहा है या नहीं, यह जांचने के लिए अभी रिक्वेस्ट भेजें"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "UDP के साथ Wi-Fi पर वीडियो भेजें, जो खोए हुए पैकेटों का इंतज़ार करने के बजाय उन्हें छोड़ देता है"
@@ -6564,9 +6600,6 @@ msgstr "हल्का पर स्विच करें"
 msgid "Switch to USB"
 msgstr "USB पर स्विच करें"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
-
 msgid "Switch while held, back on release"
 msgstr "दबाए रखने पर स्विच करें, छोड़ने पर वापस"
 
@@ -7079,6 +7112,9 @@ msgstr "{phone} पर मौजूद Telescope ऐप इससे पुर�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} पर मौजूद Telescope ऐप इससे पुराना है. इसे फ़ोन पर अपडेट करें."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB लिंक पहले से सेटअप है"
 
@@ -7117,6 +7153,9 @@ msgstr "ऐप"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "ऐप {width}×{height} की तस्वीर भेज रही है, जो Telescope ले सकता है उससे बड़ी है. उसकी सेटिंग्स में रेज़ोल्यूशन कम करें."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "बैटरी का वह स्तर जिसे कम माना जाता है, चार्ज होते समय भी अगर बैटरी गिरती रहे."
@@ -7633,6 +7672,9 @@ msgstr "प्लगइन का फ़ोल्डर ({folder}) प्लग�
 msgid "The preset the shortcut applies"
 msgstr "शॉर्टकट जिस प्रीसेट का इस्तेमाल करता है"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "प्रोसेसर"
 
@@ -7789,6 +7831,12 @@ msgstr "थीम, रंग, आकार, मोशन और भाषा."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Mac के लिए अभी कोई अपडेट नहीं है. नए वर्ज़न Telescope की वेबसाइट से लें."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
 
@@ -7813,6 +7861,9 @@ msgstr "इस कंप्यूटर के लिए अभी कोई ह
 msgid "There's no nightly release yet."
 msgstr "अभी कोई Nightly रिलीज़ नहीं है."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7824,6 +7875,9 @@ msgstr "इस कंप्यूटर के लिए अभी कोई व
 
 msgid "There's no vision pack for this computer."
 msgstr "इस कंप्यूटर के लिए कोई विज़न पैक नहीं है."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7875,6 +7929,9 @@ msgstr "यह कैमरा एक फ़ोटो के लिए {what} �
 
 msgid "This camera can't take that kind of photo."
 msgstr "यह कैमरा उस तरह की फ़ोटो नहीं ले सकता."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "इस कैमरे का माइक्रोफ़ोन Telescope से होकर नहीं जाता है. इसके बजाय, कैमरा इस्तेमाल करने वाले ऐप में इसे माइक्रोफ़ोन के तौर पर चुनें."
@@ -7981,6 +8038,10 @@ msgstr "यह लेंस फ़ोकस सेट या होल्ड न
 
 msgid "This lens can't set or hold white balance."
 msgstr "यह लेंस व्हाइट बैलेंस सेट या होल्ड नहीं कर सकता."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "इस लेंस में नाइट मोड उपलब्ध नहीं है"
@@ -8224,6 +8285,9 @@ msgstr "कैमरे के असली रंग देखने के ल
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "बाईं आँख की तस्वीर को दाईं के साथ सीधा करने के लिए घुमाएँ."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "फ़ोन का कैमरा फिर से चालू करें."
@@ -9112,6 +9176,9 @@ msgstr "फ़ोन की अपनी रेंज से परे ज़ू
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "चौड़ा व्यू देखने वाले फ़ोन पर ज़ूम इन करें (दायां 100% से ऊपर, बायां इसके नीचे) ताकि दोनों एक ही चीज़ दिखाएं."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10581,6 +10648,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "पॉइंट जोड़ने के लिए क्लिक करें और उसे ड्रैग करें. किसी पॉइंट को हटाने के लिए उस पर डबल-क्लिक करें, या कर्व को रीसेट करने के लिए उस पर डबल-क्लिक करें."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "समेटा हुआ. बड़ा करने के लिए Space या Enter दबाएं."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "तस्वीर की ब्राइटनेस के हिसाब से अलग-अलग रंग दिखाएं"
 
@@ -10726,6 +10796,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "'हर जगह' होने पर, {keys} अन्य ऐप में टाइप होना बंद हो जाएगा. Ctrl, Alt या {meta} जोड़ना ज़्यादा सुरक्षित है."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "फैला हुआ. समेटने के लिए Space या Enter दबाएं."
 
 #~ msgid "Export grade…"
 #~ msgstr "ग्रेड एक्सपोर्ट करें…"
@@ -12019,6 +12092,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "फ़्रंट कैमरे पर स्विच करें ताकि फ़ोन की स्क्रीन आपके सामने हो."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "इसे चालू करने पर आपका पासवर्ड मांगा जाएगा."

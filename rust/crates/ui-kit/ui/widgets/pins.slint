@@ -5,6 +5,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
+import { Spoken } from "spoken.slint";
 import { Motion, Settle, Fade, Tone } from "motion.slint";
 
 // Kind "helper". Covers its parent and says whether the pointer is over it (a row that reveals something while hovered, like a quiet star). It takes no press.
@@ -30,6 +31,7 @@ export component PinStar inherits Rectangle {
     height: Theme.u(14);
     accessible-role: button;
     accessible-label: label;
+    accessible-checkable: true;
     accessible-checked: pinned;
     accessible-enabled: !locked;
     accessible-action-default => { if (!locked) { toggled(); } }
@@ -97,6 +99,8 @@ export component PinReadout inherits Rectangle {
     callback drag-started;
     callback drag-moved(length);
     callback drag-ended;
+    // An arrow key: one place to the right, or to the left
+    callback nudged(bool);
     // Right click: where, in the bar
     callback menu-asked(length);
     out property <bool> dragging;
@@ -128,10 +132,26 @@ export component PinReadout inherits Rectangle {
     height: Theme.u(12);
     opacity: fade.value;
     visible: fade.value > 0.001;
-    accessible-role: text;
+    accessible-role: button;
     accessible-label: pin.name;
-    accessible-value: pin.value;
-    tip := Tip { says: pin.name; detail: pin.tip; hover: touch.has-hover && !dragging && pin.state == 0; }
+    // A screen reader says each new value of what has the focus, and most pins change every second: focused, it keeps the one it had
+    property <string> reading: pin.sub == "" ? pin.value : pin.value + ", " + pin.sub;
+    property <string> kept;
+    accessible-value: focus.has-focus ? kept : reading;
+    accessible-description: Spoken.more(pin.name, "", pin.tip, @tr("Left and right arrows move it. Enter opens its menu."));
+    accessible-action-default => { root.menu-asked(root.x); }
+    forward-focus: focus;
+    focus := FocusScope {
+        enabled: pin.state == 0;
+        focus-gained => { kept = reading; }
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow || e.text == Key.RightArrow) { root.nudged(e.text == Key.RightArrow); return accept; }
+            if (e.text == " " || e.text == "\n" || e.text == Key.Menu) { root.menu-asked(root.x); return accept; }
+            reject
+        }
+    }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; x: -Theme.u(2); width: parent.width + Theme.u(4); height: parent.height + 2 * Theme.stroke; }
+    tip := Tip { says: pin.name; detail: pin.tip; hover: touch.has-hover && !dragging && pin.state == 0; focused: focus.has-focus && KeyFocus.keyboard; }
     sub-ruler := Text {
         visible: false;
         text: pin.sub;
@@ -155,8 +175,9 @@ export component PinReadout inherits Rectangle {
             min-width: 0px;
             accessible-role: none;
         }
-        if pin.sub != "" && sub-fits: Text {
+        if pin.sub != "" && sub-fits: sized := Text {
             text: pin.sub;
+            accessible-role: none;
             font-family: Theme.font;
             font-size: Theme.body;
             color: Theme.faint;

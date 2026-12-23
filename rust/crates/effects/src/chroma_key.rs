@@ -6,7 +6,7 @@
 
 use crate::chroma_matte;
 use crate::cpu::{rgb_at, Rgb};
-use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, rgb_to_hsv, Paired, PictureReader, Wanted};
+use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, rgb_to_hsv, with_props, Paired, PictureReader, Wanted};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -695,10 +695,7 @@ impl Plugin for ChromaKeyPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = ChromaKeyPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(ChromaKeyPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ChromaKeyCard".into(), props }, region: "right".into() })
     }
 
@@ -767,6 +764,10 @@ impl Plugin for ChromaKeyPlugin {
             actions::choice_action("chroma_key.screen", &tr("Chroma key screen"), &group, "", &screens),
             actions::slider_action(&spec, self.sliders[0] as f64),
         ]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why()
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

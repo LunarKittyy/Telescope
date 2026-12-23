@@ -1,0 +1,65 @@
+import { Theme } from "../theme.slint";
+import { KeyFocus } from "basics.slint";
+
+// Kind "pad". The mouse on a picture for someone without one: the arrow keys move a ring and Space is its button, down and then up. Under its children.
+export component KeyPointer inherits Rectangle {
+    out property <string> control-kind: "pad";
+    in property <length> pic-x;
+    in property <length> pic-y;
+    in property <length> pic-width;
+    in property <length> pic-height;
+    in property <string> label;
+    in property <bool> enabled: true;
+    out property <string> key-hint: @tr("Arrow keys move it. Space presses and lets go.");
+    // "down", "move" and "up" at a place in the picture, 0 to 1
+    callback pointer(string, float, float);
+    // Another key: true when it was used
+    callback key(string) -> bool;
+    property <float> u: 0.5;
+    property <float> v: 0.5;
+    property <bool> down;
+    function move-by(du: float, dv: float) {
+        u = clamp(u + du, 0, 1);
+        v = clamp(v + dv, 0, 1);
+        pointer("move", u, v);
+    }
+    function let-go() {
+        if (down) {
+            down = false;
+            pointer("up", u, v);
+        }
+    }
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: Math.round(u * 100) + "%, " + Math.round(v * 100) + "%";
+    accessible-description: key-hint;
+    accessible-enabled: enabled;
+    forward-focus: scope;
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-lost => { let-go(); }
+        key-pressed(e) => {
+            let by = e.modifiers.shift ? 0.1 : 0.01;
+            if (e.text == Key.LeftArrow) { move-by(-by, 0); return accept; }
+            if (e.text == Key.RightArrow) { move-by(by, 0); return accept; }
+            if (e.text == Key.UpArrow) { move-by(0, -by); return accept; }
+            if (e.text == Key.DownArrow) { move-by(0, by); return accept; }
+            if (e.text == " ") {
+                if (down) { let-go(); } else { down = true; pointer("down", u, v); }
+                return accept;
+            }
+            root.key(e.text) ? accept : reject
+        }
+        @children
+    }
+    if scope.has-focus && KeyFocus.keyboard: Rectangle {
+        x: pic-x + u * pic-width - self.width / 2;
+        y: pic-y + v * pic-height - self.height / 2;
+        width: Theme.u(8);
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: Theme.stroke;
+        border-color: white;
+        background: down ? #ffffff80 : #00000082;
+    }
+}

@@ -1,5 +1,6 @@
 // Icons, the focus ring and buttons, sized in the same design pixels.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Tip } from "tip.slint";
@@ -104,6 +105,7 @@ export component LinkText inherits Rectangle {
     Tip { cut: !root.wraps && label.preferred-width > root.width + 0.5px ? root.text : ""; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.opened(url); } }
     label := Text {
+        accessible-role: none;
         y: -lift;
         width: parent.width;
         height: parent.height;
@@ -210,9 +212,9 @@ export component Button inherits Rectangle {
     // A press comes in at once and a hover, a release or Start becoming Stop eases
     animate background, border-width, border-color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
-    accessible-enabled: enabled;
     accessible-label: text;
-    accessible-description: (tip == text ? "" : tip) + (tip == text || tip == "" || tip-detail == "" ? "" : ". ") + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(root.accessible-label, tip, tip-detail, tip-hint);
     accessible-action-default => { if (enabled) { clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
@@ -298,6 +300,7 @@ export component Button inherits Rectangle {
             min-width: root.shrinks ? 0px : min(label.preferred-width, Theme.u(60));
             preferred-width: label.preferred-width;
             label := Text {
+                accessible-role: none;
                 y: -lift;
                 width: parent.width;
                 height: parent.height;
@@ -346,7 +349,7 @@ export component IconButton inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-enabled: enabled;
-    accessible-description: (tip == label ? "" : tip) + (tip == label || tip == "" || tip-detail == "" ? "" : ". ") + tip-detail;
+    accessible-description: Spoken.more(label, tip, tip-detail, tip-hint);
     accessible-action-default => { if (enabled) { clicked(); } }
     forward-focus: focus;
     focus := FocusScope {

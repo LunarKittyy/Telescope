@@ -473,6 +473,9 @@ msgstr[1] "Armata, sorveglia {n} zone"
 msgid "Arrived too late"
 msgstr "Arrivati troppo tardi"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "I tasti freccia spostano di poco l'immagine selezionata, Maiusc con una freccia la sposta di più."
 
@@ -1018,6 +1021,10 @@ msgstr "Scegli APK"
 msgid "Choose a picture"
 msgstr "Scegli un'immagine"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Scegli una schermata di attesa"
 
@@ -1147,9 +1154,6 @@ msgstr "Codice"
 
 msgid "Codes match"
 msgstr "Codici uguali"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Compresso. Premi Spazio o Invio per espandere."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1676,6 +1680,9 @@ msgstr "Elimina questo layout."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Elimina la cartella di questo plugin dalla cartella dei plugin."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Riduzione rumore"
 
@@ -1961,6 +1968,9 @@ msgstr "Inserisci un numero di porta da 1024 a 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Inserisci prima un indirizzo che inizia con http:// o https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Inserisci l'indirizzo e il codice a sei cifre che mostra il telefono."
 
@@ -2024,9 +2034,6 @@ msgstr "Ovunque: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Configurazione di v4l2loopback esistente trovata in {paths} - rimuovila prima"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Espanso. Premi Spazio o Invio per comprimere."
 
 msgid "Experimental"
 msgstr "Sperimentale"
@@ -2139,6 +2146,9 @@ msgstr "Filtri"
 
 msgid "Find"
 msgstr "Cerca"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Ricerca della versione corrente di adb in corso…"
@@ -3037,6 +3047,12 @@ msgstr "Lascia il layout"
 msgid "Left"
 msgstr "Sinistra"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "Colonna sinistra"
 
@@ -3519,6 +3535,10 @@ msgstr "Misura l'esposizione del telefono sul tuo volto."
 msgid "Method"
 msgstr "Metodo"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Microfono"
 
@@ -3745,6 +3765,9 @@ msgstr "Nessuna scheda grafica utilizzabile da Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nessun tasto impostato nelle impostazioni delle scorciatoie dell'ambiente desktop"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Questo obiettivo non supporta l'esposizione manuale. Blocca congela l'esposizione attuale."
@@ -4533,6 +4556,10 @@ msgstr "Scegli il telefono."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Scegli {file} o il file zip di platform-tools"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "Scelto"
 
@@ -4630,6 +4657,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Messa a fuoco puntuale"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4740,6 +4770,9 @@ msgstr "Avvicina a te il bordo del ritaglio."
 
 msgid "Push"
 msgstr "Spingi"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Metti un colore o un'immagine al posto del telo."
@@ -5445,6 +5478,9 @@ msgstr "Invia silenzio alle app senza disconnettere il microfono."
 
 msgid "Send the request now to check that it works"
 msgstr "Invia la richiesta adesso per verificare che funzioni"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Invia il video tramite Wi-Fi con UDP, ignorando i pacchetti persi invece di attenderli"
@@ -6564,9 +6600,6 @@ msgstr "Passa a Leggero"
 msgid "Switch to USB"
 msgstr "Passa a USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Cambia mentre tieni premuto (premi per parlare con l'audio disattivato)"
-
 msgid "Switch while held, back on release"
 msgstr "Cambia mentre è premuto, ripristina al rilascio"
 
@@ -7079,6 +7112,9 @@ msgstr "L'app Telescope su {phone} è più vecchia di questa."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "L'app Telescope su {phone} è più vecchia di questa. Aggiornala sul telefono."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "Il collegamento USB è già configurato"
 
@@ -7117,6 +7153,9 @@ msgstr "L'app"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "L'app sta inviando un'immagine di {width} per {height}, più grande di quanto Telescope accetti. Abbassa la risoluzione nelle sue impostazioni."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Il livello di batteria considerato basso, anche in carica se continua a scendere."
@@ -7633,6 +7672,9 @@ msgstr "La cartella del plugin ({folder}) viene eliminata dalla cartella dei plu
 msgid "The preset the shortcut applies"
 msgstr "Il predefinito applicato dalla scorciatoia"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Il processore"
 
@@ -7789,6 +7831,12 @@ msgstr "Tema, colori, dimensioni, animazioni e lingua."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Non ci sono ancora aggiornamenti per Mac. Scarica le nuove versioni dal sito di Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Non c'è nulla da rimuovere"
 
@@ -7813,6 +7861,9 @@ msgstr "Non è ancora disponibile un ritaglio di alta qualità per questo comput
 msgid "There's no nightly release yet."
 msgstr "Non ci sono ancora versioni nightly."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7824,6 +7875,9 @@ msgstr "Non è ancora disponibile un download Vision per questo computer."
 
 msgid "There's no vision pack for this computer."
 msgstr "Non è disponibile alcun pacchetto vision per questo computer."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7875,6 +7929,9 @@ msgstr "Questa fotocamera non può impostare {what} per una foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Questa fotocamera non può scattare questo tipo di foto."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Il microfono di questa fotocamera non passa per Telescope. Sceglilo invece come microfono nell'app che usa la fotocamera."
@@ -7981,6 +8038,10 @@ msgstr "Questo obiettivo non può impostare né bloccare la messa a fuoco."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Questo obiettivo non può impostare né bloccare il bilanciamento del bianco."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Questo obiettivo non ha la modalità notturna"
@@ -8224,6 +8285,9 @@ msgstr "Disattiva la correzione colore per vedere i colori originali della fotoc
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Gira l'immagine dell'occhio sinistro per allinearla a quella destra."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Riattiva la fotocamera del telefono."
@@ -9112,6 +9176,9 @@ msgstr "Lo zoom oltre l'intervallo nativo del telefono viene ritagliato su quest
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Ingrandisci il telefono con la visuale più ampia (quello di destra sopra il 100 %, quello di sinistra sotto) affinché entrambi mostrino la stessa inquadratura."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10581,6 +10648,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Fai clic per aggiungere un punto e trascinalo. Fai doppio clic su un punto per rimuoverlo, oppure sulla curva per ripristinarla."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Compresso. Premi Spazio o Invio per espandere."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Colora l'immagine in base alla luminosità"
 
@@ -10726,6 +10796,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Ovunque, {keys} impedirebbe di digitarlo in altre app. È più sicuro aggiungere Ctrl, Alt o {meta}."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Espanso. Premi Spazio o Invio per comprimere."
 
 #~ msgid "Export grade…"
 #~ msgstr "Esporta correzione…"
@@ -12019,6 +12092,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Passa alla fotocamera anteriore per avere lo schermo del telefono rivolto verso di te."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Cambia mentre tieni premuto (premi per parlare con l'audio disattivato)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Attivarlo chiede la tua password."

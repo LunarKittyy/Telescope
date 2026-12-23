@@ -472,6 +472,9 @@ msgstr[1] "Aktiverad och bevakar {n} zoner"
 msgid "Arrived too late"
 msgstr "Kom fram för sent"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Piltangenterna flyttar den valda bilden lite, Shift med en piltangent flyttar den längre."
 
@@ -1017,6 +1020,10 @@ msgstr "Välj APK"
 msgid "Choose a picture"
 msgstr "Välj en bild"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Välj en väntebild"
 
@@ -1146,9 +1153,6 @@ msgstr "Kod"
 
 msgid "Codes match"
 msgstr "Koderna stämmer"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Hopfälld. Tryck på Blanksteg eller Enter för att fälla ut."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1675,6 +1679,9 @@ msgstr "Radera den här layouten."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Radera det här tilläggets mapp från tilläggsmappen."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Brusreducering"
 
@@ -1960,6 +1967,9 @@ msgstr "Ange ett portnummer från 1024 till 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Ange först en adress som börjar med http:// eller https://."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Skriv in adressen och den sexsiffriga koden som telefonen visar."
 
@@ -2023,9 +2033,6 @@ msgstr "Överallt: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Befintlig v4l2loopback-konfiguration hittades i {paths} - ta bort den först"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Utfälld. Tryck på Blanksteg eller Enter för att fälla ihop."
 
 msgid "Experimental"
 msgstr "Experimentellt"
@@ -2138,6 +2145,9 @@ msgstr "Filter"
 
 msgid "Find"
 msgstr "Sök"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Letar efter senaste adb…"
@@ -3036,6 +3046,12 @@ msgstr "Behåll layouten"
 msgid "Left"
 msgstr "Vänster"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "Vänsterkolumn"
 
@@ -3518,6 +3534,10 @@ msgstr "Mät telefonens exponering mot ditt ansikte."
 msgid "Method"
 msgstr "Metod"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -3744,6 +3764,9 @@ msgstr "Inget grafikkort som Telescope kan använda"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Ingen tangent vald i skrivbordsmiljöns kortkommandoinställningar"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Ingen manuell exponering på det här objektivet. Håll fryser den aktuella exponeringen."
@@ -4532,6 +4555,10 @@ msgstr "Välj din telefon."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Välj {file} eller platform-tools-zipen"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "Vald"
 
@@ -4629,6 +4656,9 @@ msgstr "Tillägg…"
 
 msgid "Point focus"
 msgstr "Punktfokus"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4739,6 +4769,9 @@ msgstr "Dra utklippningens kant inåt mot dig."
 
 msgid "Push"
 msgstr "Tryck"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Lägg en färg eller en bild där skärmen var."
@@ -5444,6 +5477,9 @@ msgstr "Skicka tystnad till appar utan att koppla bort mikrofonen."
 
 msgid "Send the request now to check that it works"
 msgstr "Skicka begäran nu för att kontrollera att det fungerar"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Skicka videon via Wi-Fi med UDP, vilket hoppar över förlorade paket istället för att vänta på dem"
@@ -6563,9 +6599,6 @@ msgstr "Byt till Lätt"
 msgid "Switch to USB"
 msgstr "Byt till USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
-
 msgid "Switch while held, back on release"
 msgstr "Växla medan tangenten hålls ner, tillbaka när du släpper"
 
@@ -7078,6 +7111,9 @@ msgstr "Telescope-appen på {phone} är äldre än den här."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Telescope-appen på {phone} är äldre än den här. Uppdatera den på telefonen."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB-länken är redan inställd"
 
@@ -7116,6 +7152,9 @@ msgstr "Programmet"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Appen skickar en bild på {width}×{height}, vilket är större än vad Telescope tar emot. Sänk upplösningen i appens inställningar."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
@@ -7632,6 +7671,9 @@ msgstr "Tilläggets mapp ({folder}) raderas från mappen för tillägg. Om du vi
 msgid "The preset the shortcut applies"
 msgstr "Förinställningen som kortkommandot använder"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Processorn"
 
@@ -7788,6 +7830,12 @@ msgstr "Tema, färger, storlekar, rörelse och språk."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Det finns inga uppdateringar för Mac ännu. Hämta nya versioner från Telescopes webbplats."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Det finns inga att ta bort"
 
@@ -7812,6 +7860,9 @@ msgstr "Det finns ingen högkvalitativ friläggning för den här datorn än. De
 msgid "There's no nightly release yet."
 msgstr "Det finns ingen Nightly-utgåva än."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7823,6 +7874,9 @@ msgstr "Det finns ingen vision-nedladdning för den här datorn än."
 
 msgid "There's no vision pack for this computer."
 msgstr "Det finns inget Vision-paket för den här datorn."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7874,6 +7928,9 @@ msgstr "Den här kameran kan inte ställa in {what} för ett foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Den här kameran kan inte ta den typen av foto."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Den här kamerans mikrofon går inte genom Telescope. Välj den i stället som mikrofon i appen som använder kameran."
@@ -7980,6 +8037,10 @@ msgstr "Det här objektivet kan inte ställa in eller hålla fokus."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Det här objektivet kan inte ställa in eller hålla vitbalansen."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Det här objektivet har inget nattläge att erbjuda"
@@ -8223,6 +8284,9 @@ msgstr "Stäng av färgkorrigeringen för att se kamerans ursprungliga färger."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Vrid bilden för vänster öga så att den hamnar i linje med höger."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Slå på telefonens kamera igen."
@@ -9111,6 +9175,9 @@ msgstr "Zoom utöver telefonens eget intervall beskärs på den här datorn."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Zooma in på telefonen som ser den bredare vyn (den högra över 100 %, den vänstra under den) så att båda visar samma sak."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10580,6 +10647,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klicka för att lägga till en punkt och dra den. Dubbelklicka på en punkt för att ta bort den, eller på kurvan för att återställa."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Hopfälld. Tryck på Blanksteg eller Enter för att fälla ut."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Färglägg bilden efter hur ljus den är"
 
@@ -10725,6 +10795,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Med Överallt kan {keys} inte längre skrivas i andra appar. Det är säkrare att lägga till Ctrl, Alt eller {meta}."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Utfälld. Tryck på Blanksteg eller Enter för att fälla ihop."
 
 #~ msgid "Export grade…"
 #~ msgstr "Exportera gradering…"
@@ -12015,6 +12088,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Växla till den främre kameran för att ha telefonens skärm vänd mot dig."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Du behöver ange ditt lösenord för att slå på den."

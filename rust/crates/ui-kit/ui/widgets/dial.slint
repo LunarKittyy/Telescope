@@ -1,5 +1,6 @@
 // A row of stops to drag or scroll through, for a value that moves in steps (ISO, shutter time).
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -191,13 +192,13 @@ export component Dial inherits Rectangle {
         : touch.has-hover ? Theme.hover : Theme.raise;
     animate background, border-width, border-color { duration: Motion.tone-for(held); easing: Motion.tone; }
     accessible-role: slider;
-    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: read;
     accessible-value-minimum: 0;
     accessible-value-maximum: max(0, stops.length - 1);
     accessible-value-step: 1;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, "");
     accessible-action-increment => { if (enabled) { step-by(1, 1); } }
     accessible-action-decrement => { if (enabled) { step-by(-1, 1); } }
     forward-focus: focus;

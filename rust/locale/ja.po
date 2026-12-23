@@ -472,6 +472,9 @@ msgstr[0] "{n}個のゾーンを監視中"
 msgid "Arrived too late"
 msgstr "到着遅延"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "矢印キーで選択した画像を少し移動し、Shift+矢印キーで大きく移動します。"
 
@@ -1017,6 +1020,10 @@ msgstr "APKを選択"
 msgid "Choose a picture"
 msgstr "画像を選択"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "待機画面を選択"
 
@@ -1146,9 +1153,6 @@ msgstr "コード"
 
 msgid "Codes match"
 msgstr "コードが一致"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "折りたたまれています。SpaceキーまたはEnterキーを押すと展開します。"
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1673,6 +1677,9 @@ msgstr "このレイアウトを消去します。"
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "プラグイン フォルダーからこのプラグインのフォルダーを消去します。"
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "ノイズ低減"
 
@@ -1958,6 +1965,9 @@ msgstr "1024から65535までのポート番号を入力してください。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "スマートフォンに表示されているペアリング アドレスと6桁のコードを入力してください。"
 
@@ -2021,9 +2031,6 @@ msgstr "すべての場所: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths}に既存のv4l2loopback設定が見つかりました - 先に削除してください"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "展開されています。SpaceキーまたはEnterキーを押すと折りたたみます。"
 
 msgid "Experimental"
 msgstr "実験的機能"
@@ -2136,6 +2143,9 @@ msgstr "フィルター"
 
 msgid "Find"
 msgstr "検索"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "最新のadbを検索中…"
@@ -3031,6 +3041,12 @@ msgstr "レイアウトを維持"
 msgid "Left"
 msgstr "左"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "左レール"
 
@@ -3512,6 +3528,10 @@ msgstr "スマートフォンの露出を顔に合わせて測光します。"
 msgid "Method"
 msgstr "メソッド"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "マイク"
 
@@ -3736,6 +3756,9 @@ msgstr "Telescopeで使用可能なグラフィックカードがありません
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "デスクトップ環境のショートカット設定でキーが設定されていません"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "このレンズは手動露出に対応していません。保持を押すと、現在の露出が固定されます。"
@@ -4524,6 +4547,10 @@ msgstr "スマートフォンを選択"
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file}またはplatform-toolsのzipを選択"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "抽出色"
 
@@ -4621,6 +4648,9 @@ msgstr "プラグイン…"
 
 msgid "Point focus"
 msgstr "ポイント フォーカス"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4731,6 +4761,9 @@ msgstr "切り抜きの境界線を内側に寄せます。"
 
 msgid "Push"
 msgstr "プッシュ"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "背景幕があった場所に色や画像を表示します。"
@@ -5433,6 +5466,9 @@ msgstr "マイクを切断せずに無音をアプリに送信します。"
 
 msgid "Send the request now to check that it works"
 msgstr "リクエストを今すぐ送信して動作を確認します"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "パケット損失時に到着を待たずにスキップするUDPを使用し、Wi-Fi経由で映像を送信します"
@@ -6549,9 +6585,6 @@ msgstr "「軽量」に切り替え"
 msgid "Switch to USB"
 msgstr "USBに切り替え"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
-
 msgid "Switch while held, back on release"
 msgstr "押している間切り替え、離すと戻す"
 
@@ -7062,6 +7095,9 @@ msgstr "{phone}のTelescopeアプリは、このアプリより古いバージ�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}のTelescopeアプリは、このアプリより古いバージョンです。スマートフォン側でアップデートしてください。"
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB接続はセットアップ済みです"
 
@@ -7100,6 +7136,9 @@ msgstr "アプリ"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "アプリが送信している画像は{width}×{height}で、Telescopeが受け付けられるサイズより大きくなっています。アプリの設定で解像度を下げてください。"
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
@@ -7615,6 +7654,9 @@ msgstr "プラグイン フォルダーからプラグインのフォルダー�
 msgid "The preset the shortcut applies"
 msgstr "ショートカットが適用するプリセット"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "プロセッサー"
 
@@ -7771,6 +7813,12 @@ msgstr "テーマ、色、サイズ、動き、言語。"
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Mac向けのアップデートはまだありません。新しいバージョンはTelescopeのウェブサイトから入手してください。"
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "削除するものがありません"
 
@@ -7795,6 +7843,9 @@ msgstr "このコンピューター用の高品質切り抜きはまだありま
 msgid "There's no nightly release yet."
 msgstr "Nightlyリリースはまだありません。"
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7806,6 +7857,9 @@ msgstr "このコンピューター向けのビジョン パックのダウン�
 
 msgid "There's no vision pack for this computer."
 msgstr "このコンピューター用のVisionパックはありません。"
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7857,6 +7911,9 @@ msgstr "このカメラでは、1枚の撮影で{what}を設定できません�
 
 msgid "This camera can't take that kind of photo."
 msgstr "このカメラではその種類の写真を撮影できません。"
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "このカメラのマイクはTelescopeを経由しません。代わりにカメラを使うアプリでマイクとして選択してください。"
@@ -7963,6 +8020,10 @@ msgstr "このレンズではフォーカスの設定と保持ができません
 
 msgid "This lens can't set or hold white balance."
 msgstr "このレンズではホワイト バランスの設定と保持ができません。"
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "このレンズには夜景モードがありません"
@@ -8206,6 +8267,9 @@ msgstr "グレーディングをオフにして、カメラ本来の色を表示
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "左目の映像を右目に合わせて回転させます。"
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "スマートフォンのカメラを再びオンにします。"
@@ -9093,6 +9157,9 @@ msgstr "スマートフォンの性能を超えるズームは、このコンピ
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "両方に同じ範囲が映るよう、画角が広い方のスマートフォンをズームします（右側を100%超、左側を100%未満に設定）。"
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10554,6 +10621,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "クリックで制御点を追加してドラッグします。ダブルクリックで制御点を削除、カーブをダブルクリックでリセットします。"
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "折りたたまれています。SpaceキーまたはEnterキーを押すと展開します。"
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "明るさに応じて映像を着色"
 
@@ -10699,6 +10769,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "「すべての場所」に設定すると、他のアプリで{keys}を入力できなくなります。Ctrl、Alt、または{meta}を追加することをおすすめします。"
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "展開されています。SpaceキーまたはEnterキーを押すと折りたたみます。"
 
 #~ msgid "Export grade…"
 #~ msgstr "グレーディングをエクスポート…"
@@ -11992,6 +12065,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "スマートフォンの画面を自分に向けるには、前面カメラに切り替えてください。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "オンにするとパスワードを求められます。"

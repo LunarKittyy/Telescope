@@ -541,7 +541,7 @@ impl AudioFeed for BrowserAudio {
         if data.is_empty() {
             return Err(FeedEnd::Stopped);
         }
-        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns() })
+        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns(), at: None })
     }
 
     fn stopper(&self) -> Option<Box<dyn FeedStopper>> {

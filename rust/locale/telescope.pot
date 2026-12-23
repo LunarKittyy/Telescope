@@ -464,6 +464,9 @@ msgstr[1] ""
 msgid "Arrived too late"
 msgstr ""
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr ""
 
@@ -1009,6 +1012,10 @@ msgstr ""
 msgid "Choose a picture"
 msgstr ""
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr ""
 
@@ -1137,9 +1144,6 @@ msgid "Code"
 msgstr ""
 
 msgid "Codes match"
-msgstr ""
-
-msgid "Collapsed. Press Space or Enter to expand."
 msgstr ""
 
 #, python-brace-format
@@ -1667,6 +1671,9 @@ msgstr ""
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr ""
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr ""
 
@@ -1952,6 +1959,9 @@ msgstr ""
 msgid "Enter an address starting with http:// or https:// first."
 msgstr ""
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr ""
 
@@ -2014,9 +2024,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
-msgstr ""
-
-msgid "Expanded. Press Space or Enter to collapse."
 msgstr ""
 
 msgid "Experimental"
@@ -2129,6 +2136,9 @@ msgid "Filters"
 msgstr ""
 
 msgid "Find"
+msgstr ""
+
+msgid "Find a control"
 msgstr ""
 
 msgid "Finding the current adb…"
@@ -3028,6 +3038,12 @@ msgstr ""
 msgid "Left"
 msgstr ""
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr ""
 
@@ -3510,6 +3526,10 @@ msgstr ""
 msgid "Method"
 msgstr ""
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr ""
 
@@ -3735,6 +3755,9 @@ msgid "No graphics card Telescope can use"
 msgstr ""
 
 msgid "No key set in the desktop's shortcut settings"
+msgstr ""
+
+msgid "No longer lens to outline here"
 msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
@@ -4524,6 +4547,10 @@ msgstr ""
 msgid "Pick {file} or the platform-tools zip"
 msgstr ""
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr ""
 
@@ -4620,6 +4647,9 @@ msgid "Plugins…"
 msgstr ""
 
 msgid "Point focus"
+msgstr ""
+
+msgid "Point on the picture"
 msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
@@ -4730,6 +4760,9 @@ msgid "Pull the cutout's border in towards you."
 msgstr ""
 
 msgid "Push"
+msgstr ""
+
+msgid "Push to talk or push to mute"
 msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
@@ -5435,6 +5468,9 @@ msgid "Send silence to apps without disconnecting the microphone."
 msgstr ""
 
 msgid "Send the request now to check that it works"
+msgstr ""
+
+msgid "Send the script to the phone first"
 msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
@@ -6555,9 +6591,6 @@ msgstr ""
 msgid "Switch to USB"
 msgstr ""
 
-msgid "Switch while held (push to talk while muted)"
-msgstr ""
-
 msgid "Switch while held, back on release"
 msgstr ""
 
@@ -7057,6 +7090,9 @@ msgstr ""
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr ""
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr ""
 
@@ -7094,6 +7130,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
+
+msgid "The arrow keys move it"
 msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
@@ -7592,6 +7631,9 @@ msgstr ""
 msgid "The preset the shortcut applies"
 msgstr ""
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr ""
 
@@ -7748,6 +7790,12 @@ msgstr ""
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr ""
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr ""
 
@@ -7772,6 +7820,9 @@ msgstr ""
 msgid "There's no nightly release yet."
 msgstr ""
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7782,6 +7833,9 @@ msgid "There's no vision download for this computer yet."
 msgstr ""
 
 msgid "There's no vision pack for this computer."
+msgstr ""
+
+msgid "There's only one photo mode here"
 msgstr ""
 
 #, python-brace-format
@@ -7833,6 +7887,9 @@ msgid "This camera can't set {what} for one photo."
 msgstr ""
 
 msgid "This camera can't take that kind of photo."
+msgstr ""
+
+msgid "This camera doesn't have this control"
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
@@ -7939,6 +7996,10 @@ msgid "This lens can't set or hold focus."
 msgstr ""
 
 msgid "This lens can't set or hold white balance."
+msgstr ""
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
 msgstr ""
 
 msgid "This lens has no Night mode to offer"
@@ -8182,6 +8243,9 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr ""
 
 msgid "Turn the left eye's picture to line it up with the right."
+msgstr ""
+
+msgid "Turn the microphone on to use this"
 msgstr ""
 
 msgid "Turn the phone's camera back on."
@@ -9070,6 +9134,9 @@ msgid "Zoom beyond the phone's own range is cropped on this computer."
 msgstr ""
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
+msgstr ""
+
+msgid "Zoom in to use this"
 msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."

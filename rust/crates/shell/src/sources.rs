@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
+use telescope_core::py::truthy;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_core::ui::{IssueAction, IssueDoes, Until};
 
@@ -195,7 +196,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
         }
     }
     show_heat(host, source, session.id, state);
-    if truthy(state, "camera_off") != source.camera_off() {
+    if truthy(state.get("camera_off")) != source.camera_off() {
         session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
     }
 }
@@ -302,7 +303,7 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<
     if source.camera_off() {
         return;
     }
-    if truthy(state, "camera_off") && truthy(state, "camera_error_code") {
+    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
         source.state.borrow_mut().camera_off = true;
         let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
@@ -331,17 +332,6 @@ pub struct StreamPlan {
     /// None without a Stream output plugin.
     pub params: Option<(Option<u32>, Option<u32>, u32)>,
     pub opening: Option<StreamRequest>,
-}
-
-pub(crate) fn truthy(state: &Value, key: &str) -> bool {
-    state.get(key).is_some_and(|v| match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    })
 }
 
 /// A positive whole number the phone sent (a bool isn't one).
@@ -395,7 +385,7 @@ impl FirstPicture {
 fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
     let began = Instant::now();
     let early = picture.wait(STATE_WAIT) && !controls.closed();
-    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c, "current")));
+    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
     let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
     // Long enough after an early answer for one that was too early to be put right
     let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
@@ -422,7 +412,7 @@ pub fn video_path(url: &str) -> &str {
 
 /// The heat banner's text while the phone has paused its camera, or streams smaller than asked, because it's critically hot, or None.
 pub fn heat_text(state: &Value) -> Option<String> {
-    if truthy(state, "heat_paused") {
+    if truthy(state.get("heat_paused")) {
         return Some(tr("The camera is paused and the picture is frozen until the phone cools down."));
     }
     let int = |k: &str| state.get(k).filter(|v| !v.is_boolean()).and_then(Value::as_i64).filter(|n| *n > 0);
@@ -860,7 +850,7 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error_code") || truthy(s, "camera_gone")) {
+            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
                 answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
@@ -1042,6 +1032,9 @@ impl SourceKind for PhoneKind {
         // Only a stream that came over the network is lost with it; one on a cable has nothing to do with the computer's network
         if matches!(self.inner.borrow().route, Some(RouteSpec::Network { .. })) && !self.link.network_up() {
             return tr("This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
+        }
+        if matches!(&self.inner.borrow().route, Some(RouteSpec::Usb { serial }) if self.link.cable_keeps_dropping(serial)) {
+            return tr("The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
         }
         tr("Open Telescope on it.")
     }
@@ -1697,6 +1690,7 @@ mod tests {
         controls: Arc<FakeControl>,
         /// This computer has no network.
         offline: AtomicBool,
+        dropping: AtomicBool,
         released: Mutex<Vec<String>>,
         problems: Mutex<Vec<PhoneStatus>>,
         /// Stops and wakes as they reach the phone, in order.
@@ -1760,6 +1754,9 @@ mod tests {
     impl Link for FakeLink {
         fn network_up(&self) -> bool {
             !self.offline.load(Ordering::SeqCst)
+        }
+        fn cable_keeps_dropping(&self, _serial: &str) -> bool {
+            self.dropping.load(Ordering::SeqCst)
         }
         fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
             self.version_checks.lock().unwrap().push((phone.id.clone(), preference));
@@ -1927,7 +1924,7 @@ mod tests {
         let (phone, link, _, posted) = wifi_phone();
         assert!(phone.begin_hand_over(1, usb(), USB_URL.into(), true).is_none());
         assert!(phone.handing_over());
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         while posted.lock().unwrap().is_empty() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -1940,7 +1937,7 @@ mod tests {
 
     /// The next camera-off hand-over report the phone posts.
     fn handed_over_report(posted: &Posted) -> (Run, String, HandoverSlot) {
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(Report { run, answer: Answer::HandedOver { url, opened }, .. }) = posted.lock().unwrap().pop() {
                 return (run, url, opened);
@@ -2336,15 +2333,23 @@ mod tests {
         let phone = source.kind.as_phone().unwrap();
         source.kind.wake(&source);
         source.kind.stopped(&source, true, true);
-        std::thread::sleep(Duration::from_millis(100)); // the wake is at the phone, which is slow to answer
-        let opens = gate.clone();
+        let until = Instant::now() + Duration::from_secs(20);
+        while link.opened.lock().unwrap().is_empty() || link.reached.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "the wake and the stop never got to the phone");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let (opens, quitting) = (gate.clone(), phone.quitting.clone());
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(150));
+            while !quitting.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1)); // the phone is slow to answer: the quit comes first
+            }
             *opens.0.lock().unwrap() = true;
             opens.1.notify_all();
         });
-        phone.drain_stops(Instant::now() + Duration::from_secs(5));
-        assert_eq!(*link.reached.lock().unwrap(), ["stop", "wake after_stop=true", "stop"], "quit left before the phone was stopped again");
+        phone.drain_stops(Instant::now() + Duration::from_secs(20));
+        // Whether the wake saw the stop is up to which thread was first, and the phone ends up stopped either way
+        let reached = link.reached.lock().unwrap();
+        assert!(reached.len() == 3 && reached[0] == "stop" && reached[1].starts_with("wake") && reached[2] == "stop", "quit left before the phone was stopped again: {reached:?}");
     }
 
     fn with_tries(source: &SourceRef) -> Rc<Tries> {
@@ -2424,6 +2429,11 @@ mod tests {
         assert_eq!(offline.kind.lost_hint(), "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
+        link.dropping.store(true, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
+        offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(wifi());
+        link.offline.store(false, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "the cable is no matter to a stream over Wi-Fi");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
         assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }

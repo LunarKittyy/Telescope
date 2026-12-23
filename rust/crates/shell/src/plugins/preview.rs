@@ -420,6 +420,16 @@ impl Plugin for Preview {
              action("skeleton", tr("Skeleton")), action("pop_out", tr("Pop out the preview"))]
     }
 
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        match id {
+            "show_hide" if self.popout => Some(tr("The preview is in its own window")),
+            "lens_outlines" if !host.is_streaming() => Some(tr("Not streaming")),
+            "lens_outlines" if self.boxes.is_empty() => Some(tr("No longer lens to outline here")),
+            "skeleton" if !Self::skeleton_there(host) => Some(tr("Download required")),
+            _ => None,
+        }
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
         match id {
             // Hide waits while the pop-out is open, as its button does

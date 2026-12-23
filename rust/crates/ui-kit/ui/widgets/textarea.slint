@@ -30,10 +30,10 @@ export component TextArea inherits Rectangle {
     background: !enabled ? Theme.trough.mix(Theme.card, 0.4) : Theme.trough;
     forward-focus: input;
     accessible-role: text-input;
-    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: text;
     accessible-placeholder-text: placeholder;
+    accessible-enabled: enabled;
     flick := Flickable {
         x: Theme.stroke;
         y: Theme.stroke;

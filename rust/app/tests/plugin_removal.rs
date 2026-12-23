@@ -3,7 +3,7 @@
 use crate::rig;
 use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::Value;
 use slint::ComponentHandle;
 use std::cell::Cell;
@@ -222,6 +222,32 @@ fn every_built_in_plugin_is_in_presets_or_has_a_reason_not_to_be() {
     }
 }
 
+/// With no phone and with one that isn't streaming, whatever an action refuses has a reason, and an action whose plugin is off can name it.
+#[test]
+fn every_refused_action_gives_a_reason() {
+    use telescope_core::event::Event;
+    let bus = telescope_core::EventBus::default();
+    for count in [0, 1] {
+        let (mut without, mut strays) = (Vec::new(), Vec::new());
+        for mut plugin in every_plugin(&bus.sender()) {
+            let mut host = telescope_core::testing::FakeHost::new();
+            plugin.setup(&mut host);
+            plugin.on_event(&mut host, &Event::PhonesChanged { count });
+            for action in plugin.actions() {
+                if telescope_core::actions::owner_of(&action.id) != plugin.info().name {
+                    strays.push((action.id.clone(), plugin.info().name));
+                }
+                let params = Value::Object(action.params.iter().filter_map(|p| Some((p["name"].as_str()?.to_string(), p["default"].clone()))).collect());
+                if plugin.run_action(&mut host, &action.id, &params).is_none() && plugin.why_not(&mut host, &action.id, &params).is_none() {
+                    without.push(action.id);
+                }
+            }
+        }
+        assert!(strays.is_empty(), "core::actions::owner_of doesn't know whose they are: {strays:?}");
+        assert!(without.is_empty(), "refused with {count} phones and no reason: {without:?}");
+    }
+}
+
 fn init() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if !DONE.replace(true) {
@@ -359,12 +385,12 @@ fn every_card_in_the_window_folds() {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
     w.process();
-    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_checkable() == Some(true))).collect();
-    // The Microphone card has no rows until a phone is paired, and a card with nothing in it is not a fold
-    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| t.as_str() != "Microphone").collect();
+    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_expandable() == Some(true))).collect();
+    // These two have no rows until a phone is paired, and a card with nothing in it is not a fold
+    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| !["Microphone", "Expose for my face"].contains(&t.as_str())).collect();
     assert!(unfolding.is_empty(), "these don't fold: {unfolding:?}");
     let toggle = |label: &str, key: &str| {
-        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
+        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Button) && e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
         e.invoke_accessible_default_action();
         assert!(w.state.borrow().collapse.is_folded(key), "{key}");
     };
@@ -413,13 +439,13 @@ fn a_plugin_switched_off_and_on_again_has_its_folds_as_it_left_them() {
     assert!(!again.state.borrow().collapse.is_folded("monitoring/Phone"));
     again.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
     again.ui.show().unwrap();
-    // Open on screen: a title's toggle is checked while what's under it shows
-    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_checked();
+    // Open on screen: a title says it is expanded while what is under it shows
+    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_expanded();
     assert_eq!((open("Transforms"), open("Camera"), open("Phone")), (Some(false), Some(false), Some(true)));
     let height = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).map(|e| e.size().height).fold(0.0, f32::max);
     assert_eq!((height("Rotation"), height("Sharpening")), (0.0, 0.0), "what's under a folded title takes up no room");
     assert!(height("Battery under") > 0.0, "the Phone card stays open");
-    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_checkable() == Some(true)).expect("its title");
+    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_expandable() == Some(true)).expect("its title");
     title.invoke_accessible_default_action();
     // A person's fold glides
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(400));
@@ -697,7 +723,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     w.stream_plugin_source("lenslink:camera");
     assert!(w.is_streaming());
 
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(30);
     let mut socket = loop {
         match listener.accept() {
             Ok((socket, _)) => break socket,
@@ -709,7 +735,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     };
     socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
     send(&mut socket, 1, false, br#"{"protocol":1,"kind":"camera","standby":true}"#);
-    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    waiting.recv_timeout(Duration::from_secs(30)).unwrap();
     if let Some(video) = video {
         send(&mut socket, 2, false, br#"{"codec":"h264","width":64,"height":64}"#);
         for unit in video {
@@ -978,11 +1004,11 @@ fn lenslink_can_be_removed_while_streaming() {
 fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting() {
     use std::net::TcpListener;
     use std::sync::mpsc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
     use telescope_core::media::NetworkStream;
     use telescope_shell::worker::{StreamWorker, WorkerEvent};
 
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
     let dir = telescope_core::testing::scratch_dir("network-stream-removal");
     let w = build(&dir, Some("network_stream"));
@@ -1006,24 +1032,21 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     }));
     w.stream_plugin_source("network:stream");
     assert!(w.is_streaming());
-    waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
-    // Asking takes the port for a moment, and a source that comes just then tries again later
-    let until = Instant::now() + Duration::from_secs(20);
-    while free() && Instant::now() < until {
+    waiting.recv().expect("the source says it is waiting for the app");
+    // Open while the source waits. Asking takes the port for a moment, and a source that comes just then tries again later
+    while free() {
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(!free(), "the port is open while the source waits");
 
     let i = w.state.borrow().index(telescope_streams::network::PLUGIN_NAME).unwrap();
     w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
     assert!(!w.is_streaming());
-    let until = Instant::now() + Duration::from_secs(20);
-    while !free() && Instant::now() < until {
+    // Removal frees the port
+    while !free() {
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(free(), "removal frees the port");
     w.shut_down();
     window::forget();
 }

@@ -13,6 +13,7 @@ use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::json::{dumps, Style};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::py::truthy;
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::text::{py_lines, py_space, py_strip};
 use telescope_core::time::monotonic_ns;
@@ -78,18 +79,6 @@ pub fn front_facing(state: &Value) -> Option<bool> {
     let current = state.get("cameras").and_then(Value::as_array)?.iter().find(|c| c.is_object() && truthy(c.get("current")))?;
     let facing = current.get("facing").and_then(Value::as_str).filter(|f| !f.is_empty())?;
     Some(facing == "front")
-}
-
-/// Python's bool() of what a phone's state holds.
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
 }
 
 /// What the card knows when it says how the notes are doing.
@@ -667,6 +656,23 @@ impl Plugin for NotesPlugin {
             actions::toggle_action("notes.play", &tr("Scroll script"), &group, "", &[]),
             actions::slider_action(&speed, self.speed as f64),
         ]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if matches!(id, "notes.speed" | "notes.play") && !self.scroll_auto {
+            return Some(tr(BY_HAND_TIP));
+        }
+        if !self.source.is_empty() {
+            return Some(Say::NoPhone.detail());
+        }
+        if self.ctrl.is_none() {
+            return Some(tr("Not streaming"));
+        }
+        match id {
+            "notes.send" if self.too_long() => Some(Say::TooLong.detail()),
+            "notes.send" => (!self.send_enabled()).then(|| tr(PLACEHOLDER)),
+            _ => (!self.is_sent()).then(|| tr("Send the script to the phone first")),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

@@ -34,7 +34,7 @@ export component T inherits Window {{
 // What a screen reader hears of each control: whether it can be used
 fn usable(ui: &ComponentInstance) -> Vec<Option<bool>> {
     use i_slint_backend_testing::{AccessibleRole::*, ElementQuery};
-    let all = ElementQuery::from_root(ui).match_predicate(|e| matches!(e.accessible_role(), Some(Button | Slider | Switch | Combobox | Tab | TextInput)) && e.size().width > 0.0);
+    let all = ElementQuery::from_root(ui).match_predicate(|e| matches!(e.accessible_role(), Some(Button | Slider | Switch | Combobox | Tab | RadioButton | TextInput)) && e.size().width > 0.0);
     all.find_all().iter().map(|e| e.accessible_enabled()).collect()
 }
 
@@ -248,9 +248,9 @@ fn fold_rig() -> ComponentInstance {
     ui
 }
 
-fn centre(ui: &ComponentInstance, label: &str, checkable: bool) -> (f32, f32) {
+fn centre(ui: &ComponentInstance, label: &str, folds: bool) -> (f32, f32) {
     use i_slint_backend_testing::ElementHandle;
-    let e = ElementHandle::find_by_accessible_label(ui, label).find(|e| (e.accessible_checkable() == Some(true)) == checkable).unwrap_or_else(|| panic!("no {label}"));
+    let e = ElementHandle::find_by_accessible_label(ui, label).find(|e| (e.accessible_expandable() == Some(true)) == folds).unwrap_or_else(|| panic!("no {label}"));
     let (p, s) = (e.absolute_position(), e.size());
     (p.x + s.width / 2.0, p.y + s.height / 2.0)
 }
@@ -565,7 +565,7 @@ fn fold_drag(title: &'static str, label: &str, key: &'static str, by_person: boo
     drag_stays_quiet(&ui, label, (300.0, 300.0), |ui| {
         if by_person {
             // The title's own default action folds it by a person, so it eases shut with the pointer still held on the slider
-            let t = ElementHandle::find_by_accessible_label(ui, title).find(|e| e.accessible_checkable() == Some(true)).expect("the title");
+            let t = ElementHandle::find_by_accessible_label(ui, title).find(|e| e.accessible_expandable() == Some(true)).expect("the title");
             t.invoke_accessible_default_action();
         } else {
             // State that came from somewhere else folds at once, in the same frame the rows go

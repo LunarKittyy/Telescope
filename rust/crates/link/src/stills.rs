@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::PhoneStills;
 use telescope_core::photo::PhotoTransform;
+use telescope_core::py::truthy;
 use telescope_core::source::PairedPhone;
 use telescope_core::turns::{Turn, Turns};
 
@@ -181,10 +182,6 @@ impl StillCaps {
             distortion: flag("distortionCorrection"), burst_max: number("burstMax").clamp(1, MAX_BURST),
         })
     }
-}
-
-fn truthy(v: &Value) -> bool {
-    crate::session_client::truthy(Some(v))
 }
 
 /// How a photo is getting on: the phone's state ("waiting", "capturing", "done", "failed"), and what's saved.
@@ -922,8 +919,8 @@ impl<'a> Photo<'a> {
         match answer {
             Ok(started) if started.get("ok").is_some_and(truthy) => {}
             Ok(refused) => {
-                let code = refused.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
-                return not_taken(&code, &refused.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default());
+                let code = refused.get("code").filter(|c| truthy(*c)).map(py_str).unwrap_or_else(|| "failed".into());
+                return not_taken(&code, &refused.get("error").filter(|e| truthy(*e)).map(py_str).unwrap_or_default());
             }
             Err(e @ Failure::Http(..)) => return not_taken("failed", &e.text()),
             // The request may have got there without its answer coming back: the phone knows
@@ -973,12 +970,12 @@ impl<'a> Photo<'a> {
         let mut got = note.got.clone();
         got.extend(board.saved.keys().filter_map(|n| phone_name(board.listed.get(*n)?)));
         let missing = board.listed.iter().filter_map(phone_name).any(|name| !got.contains(&name));
-        let english = board.status.get("error").filter(|e| truthy(e)).map(py_str).unwrap_or_default();
+        let english = board.status.get("error").filter(|e| truthy(*e)).map(py_str).unwrap_or_default();
         match why {
             "" => End { result: StillResult { ok: true, files, code: String::new(), error: String::new(), kept: None }, then: Then::Forget },
             // The phone says how its part went wrong, and all it has is here
             "phone" => {
-                let code = board.status.get("code").filter(|c| truthy(c)).map(py_str).unwrap_or_else(|| "failed".into());
+                let code = board.status.get("code").filter(|c| truthy(*c)).map(py_str).unwrap_or_else(|| "failed".into());
                 End::over(&code, &english, &files, Then::Forget)
             }
             "hidden" | "too_much" | "too_big" => End::over(if why == "too_big" { "failed" } else { why }, "", &files, Then::Forget),
@@ -1042,8 +1039,7 @@ impl<'a> Photo<'a> {
             let new = last.as_ref() != Some(&now);
             last = Some(now);
             let whole = state == "done" || state == "failed";
-            let saved = shared.lock().files();
-            self.report(&status, saved); // before the downloads, which can take a while for a batch of RAW files
+            self.report(|| (status.clone(), shared.lock().files())); // before the downloads, which can take a while for a batch of RAW files
             if whole {
                 drop(turn.take()); // the next photo can be taken while this one comes over
             }
@@ -1073,11 +1069,13 @@ impl<'a> Photo<'a> {
         }
     }
 
-    fn report(&self, status: &Map<String, Value>, saved: Vec<String>) {
+    /// Tells how far it is. `now` is asked with the turn to tell taken, so of two files that land together the later count is told last.
+    fn report(&self, now: impl FnOnce() -> (Map<String, Value>, Vec<String>)) {
         if let Some(progress) = self.on_progress.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            let (status, saved) = now();
             let int = |key: &str| py_int(status.get(key)).unwrap_or(0);
             progress(StillProgress {
-                state: status.get("state").filter(|s| truthy(s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
+                state: status.get("state").filter(|s| truthy(*s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
                 countdown_ms: int("countdown_ms"), paused: status.get("paused").is_some_and(truthy), saved,
             });
         }
@@ -1130,16 +1128,18 @@ impl<'a> Photo<'a> {
                         if let Some(name) = name {
                             self.inner.notes.got(self.id, name);
                         }
-                        let (status, saved) = {
+                        {
                             let mut board = shared.lock();
                             board.bytes += std::fs::metadata(&path).map_or(0, |m| m.len());
                             board.saved.insert(n, path.to_string_lossy().into_owned());
                             board.failing = None;
                             board.moved = Some(Instant::now());
                             shared.news.notify_all();
+                        }
+                        self.report(|| {
+                            let board = shared.lock();
                             (board.status.clone(), board.files())
-                        };
-                        self.report(&status, saved);
+                        });
                         break;
                     }
                     Fetch::NotYet => early = false,
@@ -1211,7 +1211,7 @@ impl<'a> Photo<'a> {
             if hook.is_some_and(|h| !h()) {
                 return Err(Cut::Disk("a test said so".into()));
             }
-            let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(v)).map(py_str).unwrap_or_default(), i);
+            let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(*v)).map(py_str).unwrap_or_default(), i);
             let all: Vec<String> = listed.iter().enumerate().map(|(i, f)| name_of(i, f)).collect();
             let path = reserve_for_photo(&note.folder, &all[n], &all, &mut shared.lock().names).map_err(disk)?;
             let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
@@ -1770,7 +1770,7 @@ mod tests {
         let (server, state) = phone(Phone { early: true, ..Phone::default() });
         let hidden = Arc::new(AtomicBool::new(false));
         let (cover, covered, begun) = (hidden.clone(), hidden.clone(), AtomicBool::new(false));
-        // The second one comes over beside the first, so it's held back until the cover is there
+        // Both come over at once and either can be first, so the other is held back until the cover is there
         stills.set_before_fetch(Some(Arc::new(move || {
             let until = Instant::now() + Duration::from_secs(5);
             while begun.load(Ordering::SeqCst) && !covered.load(Ordering::SeqCst) && Instant::now() < until {
@@ -1779,7 +1779,7 @@ mod tests {
             begun.store(true, Ordering::SeqCst);
             true
         })));
-        // The first shot is saved; the cover lands while the phone is still on the second
+        // One is saved; the cover lands while the phone is still on the other
         let on_progress: Progress = Box::new(move |p| {
             if !p.saved.is_empty() {
                 cover.store(true, Ordering::SeqCst);
@@ -1787,10 +1787,9 @@ mod tests {
         });
         let r = take_guarded(&stills, &server, &dir, hidden, Some(on_progress));
         assert!(!r.ok && r.code == "hidden", "{r:?}");
-        assert_eq!(names(&r.files), ["IMG_1.jpg"]);
-        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-        left.sort();
-        assert_eq!(left, ["IMG_1.jpg"], "the second shot was never saved");
+        let left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left.len(), 1, "only the first to come was saved: {left:?}");
+        assert_eq!(names(&r.files), left);
         settled(&stills);
         assert_eq!(state.lock().unwrap().forgotten, ["abc"], "the phone lets go of the rest");
     }

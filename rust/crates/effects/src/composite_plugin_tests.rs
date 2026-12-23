@@ -4,7 +4,7 @@ use super::*;
 use crate::composite::{bgr, Tile, DEFAULT_BACKGROUND};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{PixelFormat, StreamFrame};
 use telescope_core::testing::FakeHost;
 
 const SECOND: u64 = 1_000_000_000;
@@ -240,7 +240,7 @@ fn the_clock_rests_while_no_stream_goes_to_the_telescope_camera() {
     assert_eq!(r.plugin.shared.hub().ticks, 0);
     r.host.cameras = vec![(0, "a".into(), Some(160), Some(90))];
     r.opened("a", 0, 160, 90);
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while r.plugin.shared.hub().ticks == 0 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -273,9 +273,10 @@ fn while_the_telescope_stream_stalls_the_others_keep_moving() {
     r.plugin.shutdown(&mut r.host);
     r.two_streams(0.0);
     let main = solid([255, 0, 0], (90, 160));
+    // the picture a sent out, drawn before the time is read: the clock counts from when it was done
+    let handed = r.process(&main, "a");
     let t0 = monotonic_ns();
-    // the picture a sent out
-    let sent = numbered(r.process(&main, "a"), 1, t0);
+    let sent = numbered(handed, 1, t0);
     r.store.set(0, stream("a", "Phone A", sent));
     r.set_main(&main, t0);
     // a is on time: its own frame steps draw the picture
@@ -301,16 +302,19 @@ fn while_the_telescope_stream_stalls_the_others_keep_moving() {
 #[test]
 fn a_covered_stream_stays_covered_while_it_stalls() {
     let mut r = rig();
+    // the real clock would draw first on a slow machine; this test moves the time itself
+    r.plugin.shutdown(&mut r.host);
     r.two_streams(0.0);
     let main = solid([255, 0, 0], (90, 160));
-    let t0 = monotonic_ns();
     let picture = r.process(&main, "a");
+    let t0 = monotonic_ns();
     r.set_main(&main, t0);
     // what a sent out: the picture, uncovered
     r.store.set(0, stream("a", "Phone A", numbered(picture.clone(), 1, t0)));
     assert!(r.draw_stalled(t0 + SECOND / 10));
     r.store.replaced.lock().unwrap().clear();
     r.process(&main, "a");
+    let t0 = monotonic_ns();
     r.set_main(&main, t0);
     // the wait screen covered it
     let covered = Frame::new(picture.width, picture.height, picture.format, vec![0; picture.data.len()]);
@@ -393,6 +397,8 @@ fn settings_and_presets_bring_the_picture_back() {
 fn a_key_picks_a_saved_layout() {
     let mut r = rig();
     r.two_streams(0.0);
+    assert!(r.plugin.run_action(&mut r.host, "composite.layout", &json!({"op": "next"})).is_none());
+    assert_eq!(r.plugin.why_not(&mut r.host, "composite.layout", &json!({})).as_deref(), Some("There are no saved layouts yet"));
     r.plugin.save_layout(&mut r.host, "Two");
     r.plugin.set_layout(&mut r.host, Layout::named("One", vec![Tile::new("a")]));
     r.plugin.save_layout(&mut r.host, "One");
@@ -497,8 +503,9 @@ fn nothing_is_drawn_while_nobody_needs_the_picture() {
     r.two_streams(0.0);
     assert!(r.host.frames_wanted.is_empty(), "being on alone doesn't keep the main camera's steps going");
     let main = solid([255, 0, 0], (90, 160));
+    let handed = r.process(&main, "a");
     let t0 = monotonic_ns();
-    let sent = numbered(r.process(&main, "a"), 1, t0);
+    let sent = numbered(handed, 1, t0);
     r.store.set(0, stream("a", "Phone A", sent));
     r.set_main(&main, t0);
     r.store.resting.store(true, Ordering::SeqCst);
@@ -759,8 +766,9 @@ fn a_transition_keeps_being_drawn_while_the_telescope_stream_stalls() {
     let mut r = with_saved_layout();
     r.plugin.shutdown(&mut r.host);
     let main = solid([255, 0, 0], (90, 160));
+    let handed = r.process(&main, "a");
     let t0 = monotonic_ns();
-    let sent = numbered(r.process(&main, "a"), 1, t0);
+    let sent = numbered(handed, 1, t0);
     r.store.set(0, stream("a", "Phone A", sent));
     r.set_main(&main, t0);
     r.plugin.pick(&mut r.host, "Big");

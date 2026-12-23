@@ -472,6 +472,9 @@ msgstr[0] "Siaga dan memantau {n} zona"
 msgid "Arrived too late"
 msgstr "Tiba terlambat"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Tombol panah menggeser gambar yang dipilih sedikit, Shift dengan panah menggesernya lebih jauh."
 
@@ -1017,6 +1020,10 @@ msgstr "Pilih APK"
 msgid "Choose a picture"
 msgstr "Pilih gambar"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Pilih layar tunggu"
 
@@ -1146,9 +1153,6 @@ msgstr "Kode"
 
 msgid "Codes match"
 msgstr "Kode cocok"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "Diciutkan. Tekan Spasi atau Enter untuk memperluas."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1673,6 +1677,9 @@ msgstr "Hapus tata letak ini."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Hapus folder plugin ini dari folder plugin."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Denoise"
 
@@ -1958,6 +1965,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Masukkan alamat dan kode enam digit yang ditampilkan di ponsel."
 
@@ -2021,9 +2031,6 @@ msgstr "Di mana saja: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "Konfigurasi v4l2loopback yang ada ditemukan di {paths} - hapus terlebih dahulu"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "Diperluas. Tekan Spasi atau Enter untuk menciutkan."
 
 msgid "Experimental"
 msgstr "Eksperimental"
@@ -2136,6 +2143,9 @@ msgstr "Filter"
 
 msgid "Find"
 msgstr "Cari"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Mencari adb terbaru…"
@@ -3031,6 +3041,12 @@ msgstr "Biarkan tata letak"
 msgid "Left"
 msgstr "Kiri"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "Rel kiri"
 
@@ -3512,6 +3528,10 @@ msgstr "Ukur eksposur ponsel pada wajah Anda."
 msgid "Method"
 msgstr "Metode"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -3736,6 +3756,9 @@ msgstr "Tidak ada kartu grafis yang dapat digunakan Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Belum ada tombol yang diatur di pengaturan pintasan lingkungan desktop"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Tidak ada eksposur manual untuk lensa ini. Tahan membekukan eksposur saat ini."
@@ -4524,6 +4547,10 @@ msgstr "Pilih ponsel."
 msgid "Pick {file} or the platform-tools zip"
 msgstr "Pilih {file} atau zip platform-tools"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "Dipilih"
 
@@ -4621,6 +4648,9 @@ msgstr "Plugin…"
 
 msgid "Point focus"
 msgstr "Fokus titik"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4731,6 +4761,9 @@ msgstr "Tarik batas potongan ke arah Anda."
 
 msgid "Push"
 msgstr "Dorong"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Pasang warna atau gambar di tempat layar tadi berada."
@@ -5433,6 +5466,9 @@ msgstr "Kirim suara hening ke aplikasi tanpa memutus mikrofon."
 
 msgid "Send the request now to check that it works"
 msgstr "Kirim permintaan sekarang untuk memeriksa fungsinya"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Kirim video melalui Wi-Fi dengan UDP, yang melewati paket yang hilang alih-alih menunggunya"
@@ -6549,9 +6585,6 @@ msgstr "Beralih ke Ringan"
 msgid "Switch to USB"
 msgstr "Beralih ke USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
-
 msgid "Switch while held, back on release"
 msgstr "Beralih saat ditahan, kembali saat dilepas"
 
@@ -7062,6 +7095,9 @@ msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini. Perbarui di ponsel."
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "Koneksi USB sudah disiapkan"
 
@@ -7100,6 +7136,9 @@ msgstr "Aplikasi"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "Aplikasi mengirim gambar {width}×{height}, lebih besar dari yang bisa diterima Telescope. Turunkan resolusi di pengaturannya."
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
@@ -7615,6 +7654,9 @@ msgstr "Folder plugin ({folder}) dihapus dari folder plugin. Untuk menggunakan p
 msgid "The preset the shortcut applies"
 msgstr "Preset yang digunakan pintasan"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "Prosesor"
 
@@ -7771,6 +7813,12 @@ msgstr "Tema, warna, ukuran, gerakan, dan bahasa."
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Belum ada pembaruan untuk Mac. Dapatkan versi baru dari situs Telescope."
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "Tidak ada yang perlu dihapus"
 
@@ -7795,6 +7843,9 @@ msgstr "Belum ada potongan berkualitas tinggi untuk komputer ini. Potongan norma
 msgid "There's no nightly release yet."
 msgstr "Belum ada rilis nightly."
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7806,6 +7857,9 @@ msgstr "Belum ada unduhan vision untuk komputer ini."
 
 msgid "There's no vision pack for this computer."
 msgstr "Tidak ada paket vision untuk komputer ini."
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7857,6 +7911,9 @@ msgstr "Kamera ini tidak bisa mengatur {what} untuk satu foto."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Kamera ini tidak dapat mengambil jenis foto tersebut."
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Mikrofon kamera ini tidak melewati Telescope. Pilih langsung sebagai mikrofon di aplikasi yang menggunakan kamera."
@@ -7963,6 +8020,10 @@ msgstr "Lensa ini tidak bisa mengatur atau menahan fokus."
 
 msgid "This lens can't set or hold white balance."
 msgstr "Lensa ini tidak bisa mengatur atau menahan white balance."
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "Lensa ini tidak punya mode Malam"
@@ -8206,6 +8267,9 @@ msgstr "Nonaktifkan koreksi warna untuk melihat warna asli kamera."
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Putar gambar mata kiri agar sejajar dengan kanan."
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "Aktifkan kembali kamera ponsel."
@@ -9093,6 +9157,9 @@ msgstr "Zoom di luar rentang bawaan ponsel akan dipotong di komputer ini."
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "Perbesar ponsel yang menangkap bidang pandang lebih lebar (kanan di atas 100%, kiri di bawahnya) agar keduanya menampilkan hal yang sama."
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10554,6 +10621,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "Klik untuk menambahkan titik dan seret. Klik dua kali titik untuk menghapusnya, atau klik kurva untuk mereset."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "Diciutkan. Tekan Spasi atau Enter untuk memperluas."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "Warnai gambar berdasarkan tingkat kecerahannya"
 
@@ -10699,6 +10769,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "Di mana saja, {keys} akan membuat tombol tersebut tidak dapat diketik di aplikasi lain. Menambahkan Ctrl, Alt, atau {meta} lebih aman."
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "Diperluas. Tekan Spasi atau Enter untuk menciutkan."
 
 #~ msgid "Export grade…"
 #~ msgstr "Ekspor grade…"
@@ -11992,6 +12065,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Beralih ke kamera depan agar layar ponsel menghadap Anda."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Mengaktifkannya akan meminta kata sandi Anda."

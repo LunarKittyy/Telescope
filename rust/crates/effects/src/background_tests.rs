@@ -270,6 +270,7 @@ fn the_card_and_keys_match_the_python_actions() {
     assert_eq!(ids, ["background.mode", "background.blur"]);
     // no Blur row, so its key has nothing to do
     assert!(rig.plugin.run_action(&mut rig.host, "background.blur", &json!({"op": "up", "amount": 1})).is_none());
+    assert_eq!(rig.plugin.why_not(&mut rig.host, "background.blur", &json!({})).as_deref(), Some("Pick Blur to use this"));
     assert_eq!(rig.plugin.run_action(&mut rig.host, "background.mode", &json!({"value": "blur"})).unwrap(), "Background: Blur");
     assert_eq!(rig.plugin.get_config()["mode"], json!("blur"));
     assert!(rig.plugin.run_action(&mut rig.host, "background.blur", &json!({"op": "set", "value": 8})).is_some());

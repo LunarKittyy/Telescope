@@ -472,6 +472,9 @@ msgstr[0] "已布防，正在监视 {n} 个区域"
 msgid "Arrived too late"
 msgstr "到达太晚"
 
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
+
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "方向键可微调所选画面位置，按住 Shift 加方向键可大幅移动。"
 
@@ -1017,6 +1020,10 @@ msgstr "选择 APK"
 msgid "Choose a picture"
 msgstr "选择画面"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "选择等待画面"
 
@@ -1146,9 +1153,6 @@ msgstr "配对码"
 
 msgid "Codes match"
 msgstr "配对码一致"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "已折叠。按空格键或回车键展开。"
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1673,6 +1677,9 @@ msgstr "删除此布局。"
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "从插件文件夹中删除此插件的文件夹。"
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "降噪"
 
@@ -1958,6 +1965,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "输入手机上显示的地址和六位数字的配对码。"
 
@@ -2021,9 +2031,6 @@ msgstr "全局：{keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "在 {paths} 中发现现有的 v4l2loopback 配置 - 先将其移除"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "已展开。按空格键或回车键折叠。"
 
 msgid "Experimental"
 msgstr "实验性"
@@ -2136,6 +2143,9 @@ msgstr "滤镜"
 
 msgid "Find"
 msgstr "查找"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "正在查找当前版本的 adb…"
@@ -3031,6 +3041,12 @@ msgstr "保持当前布局"
 msgid "Left"
 msgstr "左"
 
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
 msgid "Left rail"
 msgstr "左栏"
 
@@ -3512,6 +3528,10 @@ msgstr "以人脸为基准对手机测光。"
 msgid "Method"
 msgstr "方法"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "麦克风"
 
@@ -3736,6 +3756,9 @@ msgstr "未找到 Telescope 可用的显卡"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "未在桌面环境的快捷键设置中设置按键"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "此镜头无法手动设置曝光。保持会锁定当前曝光。"
@@ -4524,6 +4547,10 @@ msgstr "选择手机"
 msgid "Pick {file} or the platform-tools zip"
 msgstr "选择 {file} 或 platform-tools 压缩包"
 
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
+
 msgid "Picked"
 msgstr "已拾取"
 
@@ -4621,6 +4648,9 @@ msgstr "插件…"
 
 msgid "Point focus"
 msgstr "定点对焦"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4731,6 +4761,9 @@ msgstr "向内收缩抠图边缘。"
 
 msgid "Push"
 msgstr "推移"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "在抠除幕布的区域填充纯色或图片。"
@@ -5433,6 +5466,9 @@ msgstr "不断开麦克风，仅向其他应用发送静音。"
 
 msgid "Send the request now to check that it works"
 msgstr "立即发送请求以检查其是否正常工作"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "通过 UDP 在 Wi-Fi 上发送视频，丢包时直接跳过而非等待重传"
@@ -6549,9 +6585,6 @@ msgstr "切换至“轻量”"
 msgid "Switch to USB"
 msgstr "切换到 USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "按住时切换（静音时按住说话）"
-
 msgid "Switch while held, back on release"
 msgstr "按住时切换，松开时恢复"
 
@@ -7062,6 +7095,9 @@ msgstr "{phone} 上的 Telescope 应用比此应用旧。"
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} 上的 Telescope 应用比此应用旧。请在手机上更新它。"
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB 直连已经配置好了"
 
@@ -7100,6 +7136,9 @@ msgstr "此应用"
 #, python-brace-format
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "应用发送的画面是 {width}×{height}，超过了 Telescope 能接收的尺寸。请在应用设置中降低分辨率。"
+
+msgid "The arrow keys move it"
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
@@ -7615,6 +7654,9 @@ msgstr "插件的文件夹（{folder}）已从插件目录中删除。如需再�
 msgid "The preset the shortcut applies"
 msgstr "快捷键应用的预设"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "处理器"
 
@@ -7771,6 +7813,12 @@ msgstr "主题、颜色、尺寸、动画和语言。"
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Mac 版暂时没有可用更新。请到 Telescope 官网获取新版本。"
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "没有可移除的项"
 
@@ -7795,6 +7843,9 @@ msgstr "这台电脑暂无适用的高质量抠图，已改用标准抠图。"
 msgid "There's no nightly release yet."
 msgstr "暂无 Nightly 版本发布。"
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7806,6 +7857,9 @@ msgstr "尚无适用于这台电脑的视觉组件下载。"
 
 msgid "There's no vision pack for this computer."
 msgstr "没有适用于这台电脑的视觉包。"
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7857,6 +7911,9 @@ msgstr "此相机无法为单张照片设置 {what}。"
 
 msgid "This camera can't take that kind of photo."
 msgstr "此相机无法拍摄此类照片。"
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "此相机的麦克风不经过 Telescope。请直接在使用此相机的应用中选择此麦克风。"
@@ -7963,6 +8020,10 @@ msgstr "此镜头无法设置或保持对焦。"
 
 msgid "This lens can't set or hold white balance."
 msgstr "此镜头无法设置或保持白平衡。"
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "此镜头不提供夜间模式"
@@ -8206,6 +8267,9 @@ msgstr "关闭调色以查看相机的原始色彩。"
 
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "旋转左眼画面，使其与右眼对齐。"
+
+msgid "Turn the microphone on to use this"
+msgstr ""
 
 msgid "Turn the phone's camera back on."
 msgstr "重新开启手机相机。"
@@ -9093,6 +9157,9 @@ msgstr "超出手机自身范围的缩放将在这台电脑上裁剪实现。"
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "对视野更广的手机放大画面（右侧大于 100%，左侧小于 100%），使两者显示相同的画面内容。"
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -10554,6 +10621,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "点击可添加控制点并拖动。双击控制点可将其移除，双击曲线可重置。"
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "已折叠。按空格键或回车键展开。"
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "根据亮度为画面着色"
 
@@ -10699,6 +10769,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "在全局模式下，{keys} 会导致无法在其他应用中正常键入。建议加上 Ctrl、Alt 或 {meta}。"
+
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "已展开。按空格键或回车键折叠。"
 
 #~ msgid "Export grade…"
 #~ msgstr "导出调色…"
@@ -11992,6 +12065,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "切换到前置相机，让手机屏幕正对你。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "按住时切换（静音时按住说话）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "开启时需要输入密码。"

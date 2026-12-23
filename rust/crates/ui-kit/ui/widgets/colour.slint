@@ -1,5 +1,6 @@
 // Picking a colour: a swatch that shows it, and a bubble with a saturation and brightness pad, a hue strip and a pipette.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Reveal } from "folds.slint";
@@ -312,12 +313,12 @@ export component ColourField inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover || open, touch.pressed);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover || open, touch.pressed);
     accessible-role: button;
-    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: hex;
     accessible-expandable: true;
     accessible-expanded: open;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, "");
     accessible-action-default => { if (root.enabled) { root.show(); } }
     forward-focus: focus;
     focus := FocusScope {
@@ -353,6 +354,7 @@ export component ColourField inherits Rectangle {
         hue: root.hue;
         content-width: Theme.u(122);
         label: root.label;
+        takes-focus: false;
         // The values add their rows later, and the bubble keeps to one side as they do: the padding, hex and the three boxes row
         reserve: max(0px, Theme.u(4) + 2 * Theme.row + Theme.u(2) - max(grown-above, grown-below));
         VerticalLayout {

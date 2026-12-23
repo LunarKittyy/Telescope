@@ -317,7 +317,7 @@ impl AudioFeed for MicFeed {
         if !behind {
             self.due += plays;
         }
-        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns() })
+        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns(), at: None })
     }
 
     fn stopper(&self) -> Option<Box<dyn FeedStopper>> {

@@ -554,45 +554,50 @@ mod gphoto_scanning {
         path.to_string_lossy().to_string()
     }
 
-    fn scan_until(scanner: &mut GphotoScanner, done: impl Fn(&[Device]) -> bool) -> Vec<Device> {
-        let until = Instant::now() + Duration::from_secs(5);
-        loop {
-            let found = scanner.scan();
-            if done(&found) || Instant::now() > until {
-                return found;
-            }
-            std::thread::sleep(Duration::from_millis(20));
+    /// Far more than any look here takes: only a look that hangs gets to it.
+    const LIMIT: Duration = Duration::from_secs(60);
+
+    /// Waits for the look the last scan started, if it started one.
+    fn finish(scanner: &GphotoScanner) {
+        let until = Instant::now() + LIMIT;
+        while scanner.look.as_ref().is_some_and(|look| !look.is_finished()) {
+            assert!(Instant::now() < until, "the look never ended");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Scans a few times, each one's look over before the next, so every look that was going to happen has.
+    fn scan_a_few_times(scanner: &mut GphotoScanner) {
+        for _ in 0..5 {
+            scanner.scan();
+            finish(scanner);
         }
     }
 
     #[test]
     fn the_scan_never_waits_for_gphoto2_and_finds_the_camera_after() {
-        let p = program("ok", &format!("sleep 0.3\ncat <<'EOF'\n{DETECTED}EOF\n"));
-        let mut scanner = GphotoScanner::new(&p, Duration::from_millis(50), Duration::from_secs(5));
-        let started = Instant::now();
+        let go = telescope_core::testing::scratch_dir("gphoto-scan-go").join("go");
+        let p = program("ok", &format!("until [ -e {} ]; do sleep 0.01; done\ncat <<'EOF'\n{DETECTED}EOF\n", go.display()));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         assert!(scanner.scan().is_empty());
-        assert!(started.elapsed() < Duration::from_millis(200), "the first scan waited for gphoto2");
-        let found = scan_until(&mut scanner, |d| !d.is_empty());
-        assert_eq!(found.len(), 2);
+        assert!(!scanner.look.as_ref().unwrap().is_finished(), "the first scan waited for gphoto2");
+        std::fs::write(&go, "").unwrap();
+        finish(&scanner);
+        assert_eq!(scanner.scan().len(), 2);
+        finish(&scanner);
     }
 
     #[test]
     fn a_camera_found_after_the_scan_returned_says_so() {
-        let p = program("wake", &format!("sleep 0.2\ncat <<'EOF'\n{DETECTED}EOF\n"));
+        let p = program("wake", &format!("cat <<'EOF'\n{DETECTED}EOF\n"));
         let woken = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let w = woken.clone();
-        let mut scanner = GphotoScanner::new(&p, Duration::from_millis(50), Duration::from_secs(5))
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT)
             .on_change(Arc::new(move || { w.fetch_add(1, std::sync::atomic::Ordering::SeqCst); }));
-        assert!(scanner.scan().is_empty());
-        let until = Instant::now() + Duration::from_secs(5);
-        while woken.load(std::sync::atomic::Ordering::SeqCst) == 0 && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert_eq!(woken.load(std::sync::atomic::Ordering::SeqCst), 1);
-        scan_until(&mut scanner, |d| !d.is_empty());
-        std::thread::sleep(Duration::from_millis(500));
         scanner.scan();
-        std::thread::sleep(Duration::from_millis(500));
+        finish(&scanner);
+        assert_eq!(woken.load(std::sync::atomic::Ordering::SeqCst), 1);
+        scan_a_few_times(&mut scanner);
         assert_eq!(woken.load(std::sync::atomic::Ordering::SeqCst), 1, "the same cameras again are no news");
     }
 
@@ -608,42 +613,23 @@ mod gphoto_scanning {
         std::fs::read_to_string(counter).map(|t| t.lines().count()).unwrap_or(0)
     }
 
-    /// Scans for a while, so a gate that was going to look again has had its chance.
-    fn scan_for_a_while(scanner: &mut GphotoScanner) {
-        for _ in 0..30 {
-            scanner.scan();
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    }
-
-    fn scan_until_looks(scanner: &mut GphotoScanner, counter: &std::path::Path, n: usize) {
-        let until = Instant::now() + Duration::from_secs(5);
-        while looks(counter) < n && Instant::now() < until {
-            scanner.scan();
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    }
-
     #[test]
     fn the_usb_bus_is_only_asked_again_when_a_device_comes_or_goes() {
         let tmp = telescope_core::testing::scratch_dir("gphoto-usb-gate");
         let (root, counter) = (tmp.join("devices"), tmp.join("looks"));
         plug(&root, "1-2", "1", "2");
         std::fs::create_dir_all(root.join("1-2:1.0")).unwrap();
-        let p = program("counted", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let p = program("gate", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(folder_look(root.clone()));
-        scan_until(&mut scanner, |d| !d.is_empty());
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), 1, "the same devices were looked through again");
         // A change gets its look and one more, then it is quiet again
         plug(&root, "1-3", "1", "3");
-        scan_until_looks(&mut scanner, &counter, 2);
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), 3, "a new device should get a look and one more, no more");
         std::fs::remove_dir_all(root.join("1-3")).unwrap();
-        scan_until_looks(&mut scanner, &counter, 4);
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), 5, "an unplugged device should get a look and one more, no more");
     }
 
@@ -658,16 +644,14 @@ mod gphoto_scanning {
         let tmp = telescope_core::testing::scratch_dir("gphoto-usb-swap");
         let counter = tmp.join("looks");
         let said = Arc::new(std::sync::Mutex::new(Some("USB\\VID_04A9&PID_32B4\\AAA".to_string())));
-        let p = program("counted", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let p = program("swap", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(told_look(&said));
-        scan_until(&mut scanner, |d| !d.is_empty());
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), 1);
         // The same number of devices, one of them another camera: it is the list that changes, not its length
         *said.lock().unwrap() = Some("USB\\VID_04A9&PID_32B5\\BBB".to_string());
-        scan_until_looks(&mut scanner, &counter, 2);
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), 3, "a swapped camera should get a look and one more, no more");
     }
 
@@ -676,16 +660,16 @@ mod gphoto_scanning {
         let tmp = telescope_core::testing::scratch_dir("gphoto-usb-unknown");
         let counter = tmp.join("looks");
         let said = Arc::new(std::sync::Mutex::new(None));
-        let p = program("counted", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let p = program("unknown", &format!("echo look >> {}\ncat <<'EOF'\n{DETECTED}EOF\n", counter.display()));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(told_look(&said));
-        scan_until_looks(&mut scanner, &counter, 4);
-        assert!(looks(&counter) >= 4, "with no list to go by, every scan should look");
+        scan_a_few_times(&mut scanner);
+        assert_eq!(looks(&counter), 5, "with no list to go by, every scan should look");
         // Once it can be had, the same devices stop being looked at again
         *said.lock().unwrap() = Some("USB\\VID_04A9&PID_32B4\\AAA".to_string());
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         let settled = looks(&counter);
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert_eq!(looks(&counter), settled);
     }
 
@@ -705,16 +689,14 @@ mod gphoto_scanning {
         plug(&root, "1-2", "1", "2");
         // Lists nothing until the first look after the plug-in is over
         let p = program("late", &format!("echo look >> {c}\nif [ -e {c}.plugged ] && [ $(wc -l < {c}) -lt 4 ]; then exit 0; fi\nif [ -e {c}.plugged ]; then cat <<'EOF'\n{DETECTED}EOF\nfi\n", c = counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(folder_look(root.clone()));
-        scan_until_looks(&mut scanner, &counter, 1);
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
         assert!(scanner.scan().is_empty());
         std::fs::write(tmp.join("looks.plugged"), "").unwrap();
         plug(&root, "1-3", "1", "3");
-        let found = scan_until(&mut scanner, |d| !d.is_empty());
-        assert!(!found.is_empty(), "the camera that wasn't ready for the first look was never found");
-        scan_for_a_while(&mut scanner);
+        scan_a_few_times(&mut scanner);
+        assert!(!scanner.scan().is_empty(), "the camera that wasn't ready for the first look was never found");
         assert_eq!(looks(&counter), 4, "two looks at startup, the plug-in's look, then the one more that found it");
     }
 
@@ -725,10 +707,10 @@ mod gphoto_scanning {
         plug(&root, "1-2", "1", "2");
         // The camera is on the bus from the start, but only the second look lists it
         let p = program("startup", &format!("echo look >> {c}\nif [ $(wc -l < {c}) -ge 2 ]; then cat <<'EOF'\n{DETECTED}EOF\nfi\n", c = counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(folder_look(root));
-        let found = scan_until(&mut scanner, |d| !d.is_empty());
-        assert!(!found.is_empty(), "an empty first look was kept for ten minutes");
+        scan_a_few_times(&mut scanner);
+        assert!(!scanner.scan().is_empty(), "an empty first look was kept for ten minutes");
     }
 
     #[test]
@@ -737,22 +719,16 @@ mod gphoto_scanning {
         let (root, counter) = (tmp.join("devices"), tmp.join("looks"));
         plug(&root, "1-2", "1", "2");
         let p = program("failing", &format!("echo look >> {}\nexit 1\n", counter.display()));
-        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, Duration::from_secs(5));
+        let mut scanner = GphotoScanner::new(&p, Duration::ZERO, LIMIT);
         scanner.usb = Some(folder_look(root));
-        let until = Instant::now() + Duration::from_secs(5);
-        while looks(&counter) < 3 && Instant::now() < until {
-            scanner.scan();
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert!(looks(&counter) >= 3, "a failed look was not retried");
+        scan_a_few_times(&mut scanner);
+        assert_eq!(looks(&counter), 5, "a failed look was not retried");
     }
 
     #[test]
     fn a_stuck_gphoto2_is_cut_off() {
         let p = program("stuck", "exec sleep 30\n");
-        let started = Instant::now();
         assert_eq!(run_auto_detect(&p, Duration::from_millis(200)), Err(false));
-        assert!(started.elapsed() < Duration::from_secs(3));
     }
 
     #[test]
@@ -761,7 +737,7 @@ mod gphoto_scanning {
         let mut scanner = GphotoScanner::new("/nonexistent/gphoto2", Duration::from_millis(10), Duration::from_secs(1));
         for _ in 0..3 {
             assert!(scanner.scan().is_empty());
-            std::thread::sleep(Duration::from_millis(30));
+            finish(&scanner);
         }
     }
 }

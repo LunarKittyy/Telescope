@@ -236,6 +236,23 @@ pub const PHONE_ACTIONS: &[PhoneAction] = &[
     PhoneAction { plugin: "stream_output", id: "stream.phone_quality", label: "Quality" },
 ];
 
+/// The built-in plugin an action belongs to. Most ids start with its name, and these are the others.
+pub fn owner_of(id: &str) -> &str {
+    match id.split_once('.').map_or(id, |(start, _)| start) {
+        "camera" => "camera_control",
+        "stream" => "stream_output",
+        "phone" => "connection",
+        "streaming" | "window" => "shortcuts",
+        "show_hide" | "lens_outlines" | "skeleton" | "pop_out" => "preview",
+        name => name,
+    }
+}
+
+/// Why a control that only comes with some choices (an effect, a page) can't be used: which to pick for it.
+pub fn pick_first(options: &[&str]) -> String {
+    tr("Pick {option} to use this").field("option", options.join(" / "))
+}
+
 /// One choice as a key sees it.
 pub struct Choice<'a> {
     pub value: &'a str,

@@ -1,6 +1,7 @@
 // A jog: a handle on a short track that springs back to the middle when let go. Drag it either way and the further it goes the more it
 // asks for, and the owner keeps going for as long as it's held out. A click at one side of the track is one small step that way.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, KeyFocus } from "basics.slint";
@@ -62,9 +63,10 @@ export component Jog inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover, dragging);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover, dragging);
     accessible-role: slider;
-    accessible-enabled: enabled;
     accessible-label: label;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-value: near-text + " / " + far-text;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, @tr("Left and right arrows move it a step."));
     accessible-action-increment => { if (enabled) { tapped(1); } }
     accessible-action-decrement => { if (enabled) { tapped(-1); } }
     changed enabled => {
