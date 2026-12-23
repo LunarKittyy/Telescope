@@ -65,6 +65,27 @@ fn table(digests: &[(String, String)]) -> String {
     digests.iter().map(|(n, d)| format!("{} = {}", powershell::text(n), powershell::text(d))).collect::<Vec<_>>().join("; ")
 }
 
+/// Takes the deletions of $mine off Windows' list of what to rename or delete at the next restart, where an uninstall puts a camera that was
+/// still in use. Other programs share that list: pairs of a path and where it goes, empty for a deletion. Everything else in it stays as it
+/// is and in order, nothing is written when nothing in it is ours, and a list that isn't in pairs is left alone.
+const KEEP_AT_RESTART: &str = r#"function Stop-QueuedDeletion($hive, $path, $mine) {
+    $list = 'PendingFileRenameOperations'
+    $key = $hive.OpenSubKey($path, $true)
+    if (-not $key) { return }
+    try {
+        if ($key.GetValueNames() -notcontains $list -or $key.GetValueKind($list) -ne 'MultiString') { return }
+        $queued = [string[]]$key.GetValue($list)
+        if ($queued.Length % 2) { return }
+        $kept = New-Object 'Collections.Generic.List[string]'
+        for ($i = 0; $i -lt $queued.Length; $i += 2) {
+            $ours = $queued[$i + 1].Length -eq 0 -and @($mine | Where-Object { [string]::Equals('\??\' + $_, $queued[$i], 'OrdinalIgnoreCase') }).Count
+            if (-not $ours) { $kept.Add($queued[$i]); $kept.Add($queued[$i + 1]) }
+        }
+        if ($kept.Count -eq $queued.Length) { return }
+        if ($kept.Count) { $key.SetValue($list, $kept.ToArray(), 'MultiString') } else { $key.DeleteValue($list) }
+    } finally { $key.Dispose() }
+}"#;
+
 /// The script that runs as admin: find Program Files itself, refuse a Telescope folder there that isn't admin-only all
 /// the way down, copy the DLLs into folder in it, check their hashes there, then run register (PowerShell) on those
 /// copies (_admin_install_script).
@@ -178,6 +199,10 @@ foreach ($name in $files.Keys) {{
         exit {EXIT_CHECKSUM}
     }}
 }}
+# The files are the right ones and staying, so a deletion an uninstall queued for them mustn't happen
+{KEEP_AT_RESTART}
+$mine = @($telescope, $dst) + @($files.Keys | ForEach-Object {{ Join-Path $dst $_ }})
+Stop-QueuedDeletion ([Microsoft.Win32.Registry]::LocalMachine) 'SYSTEM\CurrentControlSet\Control\Session Manager' $mine
 $regsvr32 = Join-Path ([Environment]::SystemDirectory) 'regsvr32.exe'
 {register}
 exit 0
@@ -956,6 +981,96 @@ mod tests {
         let restore = script.find("Move-Item -LiteralPath $aside -Destination $target").unwrap();
         assert!(swap < restore && script[restore..].contains("throw"), "a failed swap puts the old one back and still fails the install");
         assert!(!script.contains("Copy-Item -LiteralPath (Join-Path $src $name) -Destination $target"), "nothing is copied over the working file");
+    }
+
+    /// An uninstall queues a camera still in use for deletion at the next restart, which would take a newly installed one with it.
+    #[test]
+    fn installing_a_camera_calls_off_its_queued_deletion_once_its_files_are_checked() {
+        let files = [("a.dll".to_string(), "AB".to_string())];
+        for script in [mf_install_script(Path::new("C:/app"), "AB", 1, None), uc_install_script(Path::new("C:/app"), &files, 1, false)] {
+            let stop = script.find("Stop-QueuedDeletion ([Microsoft.Win32.Registry]::LocalMachine)").unwrap();
+            assert!(script.rfind("exit 2").unwrap() < stop && stop < script.find("Start-Process $regsvr32").unwrap());
+            assert!(script.contains("$mine = @($telescope, $dst) + @($files.Keys | ForEach-Object { Join-Path $dst $_ })"), "nothing outside our folder");
+        }
+    }
+
+    /// Runs the real function on a list in a key of the test's own: the value's exact bytes after it, None if it is gone, and whether anything was written.
+    #[cfg(windows)]
+    fn after_stopping(name: &str, list: &[&str]) -> (Option<Vec<u8>>, bool) {
+        use windows::core::HSTRING;
+        use windows::Win32::System::Registry::{RegDeleteTreeW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_MULTI_SZ, RRF_NOEXPAND, RRF_RT_REG_MULTI_SZ};
+        let (path, value) = (format!(r"Software\TelescopeTest-{name}"), HSTRING::from("PendingFileRenameOperations"));
+        let key = HSTRING::from(&path);
+        let bytes = blob(list);
+        // SAFETY: NUL-terminated names, and bytes outlives the call
+        unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &key, &value, REG_MULTI_SZ.0, Some(bytes.as_ptr().cast()), bytes.len() as u32) }.ok().unwrap();
+        let script = format!(r#"$ErrorActionPreference = 'Stop'
+{KEEP_AT_RESTART}
+Stop-QueuedDeletion ([Microsoft.Win32.Registry]::CurrentUser) '{path}' @('C:\Program Files\Telescope', 'C:\Program Files\Telescope\VirtualCamera', 'C:\Program Files\Telescope\VirtualCamera\TelescopeCamera.dll')"#);
+        let before = written(&key);
+        std::thread::sleep(Duration::from_millis(30));
+        let ran = std::process::Command::new("powershell").args(powershell::arguments(&script)).output().unwrap();
+        assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+        let wrote = written(&key) != before;
+        let mut size = 0u32;
+        // SAFETY: the first call only asks the size, the second reads into a buffer that big; then the test's own key goes
+        let left = unsafe {
+            let found = RegGetValueW(HKEY_CURRENT_USER, &key, &value, RRF_RT_REG_MULTI_SZ | RRF_NOEXPAND, None, None, Some(&mut size)).is_ok();
+            let mut left = vec![0u8; size as usize];
+            let read = found && RegGetValueW(HKEY_CURRENT_USER, &key, &value, RRF_RT_REG_MULTI_SZ | RRF_NOEXPAND, None, Some(left.as_mut_ptr().cast()), Some(&mut size)).is_ok();
+            let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &key);
+            left.truncate(size as usize);
+            read.then_some(left)
+        };
+        (left, wrote)
+    }
+
+    /// When the key was last written.
+    #[cfg(windows)]
+    fn written(key: &windows::core::HSTRING) -> (u32, u32) {
+        use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, RegQueryInfoKeyW, HKEY, HKEY_CURRENT_USER, KEY_READ};
+        let (mut open, mut time) = (HKEY::default(), FILETIME::default());
+        // SAFETY: a NUL-terminated name and live out values; the key is closed once
+        unsafe {
+            RegOpenKeyExW(HKEY_CURRENT_USER, key, None, KEY_READ, &mut open).ok().unwrap();
+            RegQueryInfoKeyW(open, None, None, None, None, None, None, None, None, None, None, Some(&mut time)).ok().unwrap();
+            let _ = RegCloseKey(open);
+        }
+        (time.dwHighDateTime, time.dwLowDateTime)
+    }
+
+    /// The list as Windows stores it: each text and a NUL, then one more.
+    #[cfg(windows)]
+    fn blob(list: &[&str]) -> Vec<u8> {
+        list.iter().flat_map(|s| s.encode_utf16().chain([0])).chain([0]).flat_map(u16::to_le_bytes).collect()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_telescopes_own_deletions_leave_windows_restart_list() {
+        const DLL: &str = r"\??\C:\Program Files\Telescope\VirtualCamera\TelescopeCamera.dll";
+        const CASED: &str = r"\??\c:\program files\TELESCOPE\VirtualCamera";
+        const FOLDER: &str = r"\??\C:\Program Files\Telescope";
+        let others = [
+            r"\??\C:\Windows\Temp\räksmörgås 望远镜.tmp", "",
+            r"\??\C:\Program Files\Telescope Pro\a.dll", "",
+            r"*1\??\C:\Windows\new.dll", r"!\??\C:\Windows\System32\old.dll",
+            r"\??\C:\Program Files\Telescope\VirtualCamera\other.dll", "",
+            DLL, r"!\??\C:\moved by someone else.dll",
+            r"\??\C:\last", "",
+        ];
+        // Ours before, between and after the others
+        let mut mixed = vec![DLL, ""];
+        mixed.extend(&others[..6]);
+        mixed.extend([CASED, "", FOLDER, ""]);
+        mixed.extend(&others[6..]);
+        mixed.extend([DLL, ""]);
+        assert_eq!(after_stopping("mixed", &mixed), (Some(blob(&others)), true), "every other entry, byte for byte and in order");
+        assert_eq!(after_stopping("foreign", &others), (Some(blob(&others)), false), "nothing of ours, nothing written");
+        assert_eq!(after_stopping("ours", &[DLL, "", FOLDER, ""]), (None, true), "no list at all, as Windows has it when nothing is queued");
+        let odd = [DLL, "", "half a pair"];
+        assert_eq!(after_stopping("odd", &odd), (Some(blob(&odd)), false), "a list that isn't in pairs is left alone");
     }
 
     #[test]

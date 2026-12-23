@@ -335,12 +335,16 @@ begin
       '$r = Start-Process $rs -ArgumentList ''/s'', ''/u'', ([char]34 + $d + [char]34) -Wait -PassThru; ' +
       'if ($r.ExitCode -and $n -like ''VirtualCamera\*'') { $keep = Split-Path $d } } }; ' +
       '$gone = if ($keep) { @(Get-ChildItem -LiteralPath $uc -Force | Where-Object { $_.FullName -ne $keep }) } else { @(Get-Item -LiteralPath $uc) }; ' +
+      // Windows' camera service lets go of the camera about 20 seconds after it was last used
+      'for ($n = 0; $n -lt 80; $n++) { ' +
       'foreach ($g in $gone) { Remove-Item -LiteralPath $g.FullName -Recurse -Force -ErrorAction SilentlyContinue }; ' +
+      'if (-not @($gone | Where-Object { Test-Path -LiteralPath $_.FullName }).Count) { break }; Start-Sleep -Milliseconds 500 }; ' +
       '$left = @(foreach ($g in $gone) { if (Test-Path -LiteralPath $g.FullName) { ' +
       '@(Get-ChildItem -LiteralPath $g.FullName -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath $g.FullName) } }); ' +
       'if ($left) { ' +
       '$k = ''HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager''; $p = @(); ' +
-      '$old = (Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).PendingFileRenameOperations; if ($old) { $p += $old }; ' +
+      // The list is in pairs: another program's that ended halfway is made whole, so ours don't become its other half
+      '$old = (Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).PendingFileRenameOperations; if ($old) { $p += $old; if ($p.Count % 2) { $p += '''' } }; ' +
       'foreach ($i in $left) { $p += ''\??\'' + $i.FullName; $p += '''' }; ' +
       'Set-ItemProperty -LiteralPath $k -Name PendingFileRenameOperations -Type MultiString -Value ([string[]]$p) }; ';
   if Camera then
