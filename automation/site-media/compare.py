@@ -75,21 +75,21 @@ def draw(prog, jobs, runs, ids, more=()):
             raise Problem(f"{prog} drew nothing: {errors.strip()[-500:]}")
     return {out: [l for l in errors.splitlines() if l.startswith("couldn't render")] for out, errors in said.items()}
 
-def mask(before, after):
+def mask(before, after, nothing=NOTHING):
     """Where two pictures differ. A different size counts where only one has pixels."""
     h, w = max(before.shape[0], after.shape[0]), max(before.shape[1], after.shape[1])
     a, b = (np.full((h, w, 3), (255, 0, 255), np.uint8) for _ in range(2))
     a[:before.shape[0], :before.shape[1]] = before
     b[:, :] = (0, 255, 0)
     b[:after.shape[0], :after.shape[1]] = after
-    return (cv2.absdiff(a, b).max(axis=2) > NOTHING).astype(np.uint8)
+    return (cv2.absdiff(a, b).max(axis=2) > nothing).astype(np.uint8)
 
-def difference(before, after, again=None):
+def difference(before, after, again=None, nothing=NOTHING):
     """Boxes around what changed between two pictures and the share of them that did, leaving out what isn't the same twice in the after build either."""
-    changed = mask(before, after)
+    changed = mask(before, after, nothing)
     if again is not None and again.shape == after.shape:
         # a time that is drawn as 10:41:07 and then 10:41:09 may well differ in its minutes too
-        restless = cv2.dilate(mask(after, again), np.ones((17, 97), np.uint8))
+        restless = cv2.dilate(mask(after, again, nothing), np.ones((17, 97), np.uint8))
         changed[:restless.shape[0], :restless.shape[1]][restless > 0] = 0
     if not changed.any():
         return [], 0.0

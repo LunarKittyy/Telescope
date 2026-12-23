@@ -6,17 +6,19 @@ pub fn version() -> &'static str {
     include_str!("../../../../VERSION").trim()
 }
 
-static AS_RELEASED: AtomicBool = AtomicBool::new(false);
+static LINK_NEWEST: AtomicBool = AtomicBool::new(false);
 
-/// Links the downloads of a released build from here on, for pictures of the app that people will see.
-pub fn link_as_released() {
-    AS_RELEASED.store(true, Ordering::Relaxed);
+/// Links the newest release's downloads from here on, for pictures of the app that people still see after the next release.
+pub fn link_newest() {
+    LINK_NEWEST.store(true, Ordering::Relaxed);
 }
 
 /// Download link for a file from the release this build belongs to (dev builds use nightly).
 pub fn release_asset_url(name: &str) -> String {
-    let channel = if AS_RELEASED.load(Ordering::Relaxed) { Some("stable") } else { option_env!("TELESCOPE_CHANNEL") };
-    asset_url_for(version(), channel, name)
+    if LINK_NEWEST.load(Ordering::Relaxed) {
+        return format!("https://github.com/LunarKittyy/Telescope/releases/latest/download/{name}");
+    }
+    asset_url_for(version(), option_env!("TELESCOPE_CHANNEL"), name)
 }
 
 /// A page of the website's help, by its path ("troubleshooting/pairing-fails/#firewall").
