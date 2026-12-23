@@ -8,7 +8,11 @@ Link keys, all optional: delay_ms, jitter_ms (mean of an exponential extra delay
 burst (Gilbert-Elliott: p_gb, p_bg, loss_bad, all counted in packets, and longest_ms after which it's over either way), rate_mbps with queue_ms (a router queue that drops what doesn't fit), stalls (every
 [min s, max s] for [min s, max s], nothing goes through, then it all comes in a clump; `within` limits them to windows of their own),
 slots (period_ms, busy_ms: the medium is taken this long every period, as Bluetooth takes 2.4 GHz) and psm (down only: beacon_ms, dtim,
-awake_ms: a phone that sent nothing for awake_ms dozes and gets what's sent to it at the next DTIM beacon).
+awake_ms: a phone that sent nothing for awake_ms dozes and gets what's sent to it at the next DTIM beacon), rate_drops (every, for, mbps: the
+rate falls to that for a while), pulse (period_ms, busy_ms, loss: during the profile's `pulses` this share is lost in the busy part of every
+period) and reorder (share, late_ms: this share of the packets is overtaken by the ones behind it).
+
+`outages` (every, for) are times when what's sent either way is lost, and `moves` are outages the phone comes out of with another address.
 """
 
 GOOD_LINK = {"delay_ms": 2, "jitter_ms": 1, "loss": 0.001, "rate_mbps": 150, "queue_ms": 50}
@@ -61,5 +65,25 @@ PROFILES = {
     "busy-phone": {
         "up": GOOD_LINK, "down": GOOD_LINK,
         "phone": {"cpu_stalls": {"every": [1.0, 4.0], "for": [0.01, 0.08]}},
+    },
+    # A microwave oven beside a 2.4 GHz link: it radiates for half of every mains period (50 Hz) and is on for 6 to 12 s at a time
+    "microwave": {
+        "up": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.005, "rate_mbps": 40, "queue_ms": 100, "pulse": {"period_ms": 20, "busy_ms": 10, "loss": 0.8}},
+        "down": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.005, "rate_mbps": 40, "queue_ms": 100, "pulse": {"period_ms": 20, "busy_ms": 10, "loss": 0.8}},
+        "pulses": {"every": [3.0, 8.0], "for": [6.0, 12.0]},
+    },
+    # A good link on which nothing gets through for 0.2 to 3 s every few seconds
+    "outages": {"up": GOOD_LINK, "down": GOOD_LINK, "outages": {"every": [3.0, 7.0], "for": [0.2, 3.0]}},
+    # Somebody else's download: what's left for the phone falls to a tenth for 5 to 10 s, behind a router that queues a quarter second
+    "download": {
+        "up": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.001, "rate_mbps": 30, "queue_ms": 250, "rate_drops": {"every": [5.0, 10.0], "for": [5.0, 10.0], "mbps": 3}},
+        "down": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.001, "rate_mbps": 30, "queue_ms": 250},
+    },
+    # Walking to another router: nothing for 0.3 to 1 s, then the phone has another address
+    "new-address": {"up": GOOD_LINK, "down": GOOD_LINK, "moves": {"every": [6.0, 11.0], "for": [0.3, 1.0]}},
+    # One packet in 20 arrives 2 to 25 ms late, behind ones sent after it (two access points, or a repeater)
+    "shuffled": {
+        "up": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.002, "rate_mbps": 100, "queue_ms": 100, "reorder": {"share": 0.05, "late_ms": [2, 25]}},
+        "down": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.002, "rate_mbps": 100, "queue_ms": 100, "reorder": {"share": 0.05, "late_ms": [2, 25]}},
     },
 }
