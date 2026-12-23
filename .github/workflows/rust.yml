@@ -25,7 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.diff.outputs.run || 'true' }}
+      line: ${{ steps.line.outputs.line }}
     steps:
+      # GitHub runs 20 jobs at once. Each test job of a draft waits in one of three lines, which leaves machines for finished work
+      - id: line
+        run: echo "line=$((GITHUB_RUN_NUMBER % 3))" >> "$GITHUB_OUTPUT"
+
       # A pull request checks out its merge into master, whose first parent is master: the diff is what it changes
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -65,9 +70,10 @@ jobs:
       matrix:
         part: [1, 2]
     # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
-    # runs on its own (its group has the commit in it), so each one finishes and reports.
+    # waits in its line without holding a machine, finishes and reports.
     concurrency:
-      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-linux-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:
@@ -174,7 +180,8 @@ jobs:
       matrix:
         part: [1, 2]
     concurrency:
-      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
+      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     defaults:
       run:

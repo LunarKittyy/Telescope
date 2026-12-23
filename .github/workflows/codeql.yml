@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest commit's alerts matter: an older push's analysis stops. On master it finishes and the newest merge goes next
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: ${{ matrix.language }}
@@ -30,6 +35,10 @@ jobs:
           - { language: javascript-typescript, build-mode: none }
           - { language: python, build-mode: none }
           - { language: rust, build-mode: none }
+    # Drafts wait in one line per language (see rust.yml), master with the other checks after a merge (see rust-macos.yml)
+    concurrency:
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
+      queue: max
     steps:
       - uses: actions/checkout@v7
       - if: matrix.build-mode == 'manual'
