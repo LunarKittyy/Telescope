@@ -89,7 +89,9 @@ impl Notes {
     pub fn put(&self, id: &str, mut note: Note) {
         self.change(|book| {
             note.stand_in = self.stand_ins.lock().unwrap().remove(&note.request).or(note.stand_in);
-            book.folder = note.folder.clone();
+            if !note.folder.as_os_str().is_empty() {
+                book.folder = note.folder.clone();
+            }
             book.photos.insert(id.into(), note);
         });
     }
