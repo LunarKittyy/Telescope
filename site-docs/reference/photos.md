@@ -33,7 +33,7 @@ Shots
 : A burst of up to 60, an exposure bracket or a focus bracket.
 
   {% <fold title="Bracket settings"> %}
-  An exposure bracket takes 2 to 15 photos, from a third of a stop to 3 stops apart. A focus bracket takes 2 to 100 steps from near to far. Its **Focus range** slider picks the far and near ends, and a mark shows where the phone is focused now.
+  An exposure bracket takes 2 to 15 photos, from a third of a stop to 3 stops apart. A focus bracket takes 2 to 100 steps from near to far. Its **Focus range** slider picks the far and near ends, and a mark shows where the phone is focused now. Older phone apps allow up to 9 photos, 6 EV and 30 steps.
   {% </fold> %}
 
 Merge bracket

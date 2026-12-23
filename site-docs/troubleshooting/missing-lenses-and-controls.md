@@ -44,6 +44,10 @@ Hold
 Zoom and Pan on the **Transforms** card
 : Auto framing is moving them. Switch it off on its card to use your own zoom and pan.
 
+## Everything in the phone's Preview is greyed out {#preview}
+
+The computer has an older Telescope that doesn't accept changes from the phone. Update it to the same version.
+
 ## A webcam isn't in the list {#webcam-list}
 
 - **Webcams** has to be on in **Plugins**{{ <button_icon name="plug" /> }}, and the camera has to work in another app.

@@ -43,4 +43,8 @@ If the phone is behind the computer, the **Connection** card on the computer sho
 
 The phone and the computer need the same version. Both show a notice when they differ. It clears once they match, even while streaming.
 
+{% <upcoming version="5.5.0"> %}
+5.5.0 can't connect to an older version. After updating one app, update the other one too and streaming works again. You don't have to pair again.
+{% </upcoming> %}
+
 The notice names the older side if both are stable or both nightly. With one of each it can't tell which is older and only shows that they differ.

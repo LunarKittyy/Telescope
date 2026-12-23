@@ -19,6 +19,12 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
 5. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). They show the newest release.
 6. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
+   For 5.5.0, also remove what's only true for older versions.
+   - The two sentences after "Swap them for 7479 to 7482." in `site-docs/reference/connection.md`
+   - "an older phone app" under **Sync** in `site-docs/reference/layouts.md`
+   - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
+   - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
+   - **Greyed out** in `site-docs/reference/phone-controls.md`
 7. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
