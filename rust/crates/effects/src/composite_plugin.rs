@@ -473,6 +473,7 @@ impl CompositePlugin {
     /// transition says, where an edit in the editor takes effect at once.
     pub fn switch_layout(&mut self, host: &mut dyn Host, layout: Layout) {
         self.layout = layout;
+        self.let_go_of_tile();
         self.canvas = host.canvas_size();
         let (reduced, off) = host.reduced_motion();
         self.prepare_with(Some(self.transition.for_motion(reduced, off)));
@@ -1133,6 +1134,7 @@ impl Plugin for CompositePlugin {
             self.prepare();
         } else {
             // a preset that brings another layout goes there the way a switch does
+            self.let_go_of_tile();
             let (reduced, off) = host.reduced_motion();
             self.prepare_with(Some(self.transition.for_motion(reduced, off)));
         }

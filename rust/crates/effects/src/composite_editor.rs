@@ -316,6 +316,13 @@ impl CompositePlugin {
         self.replace_tile(host, selected, new);
     }
 
+    /// Another layout is up: a drag and a pick were of a tile in the one before, and so were the tiles the eye took out.
+    pub(super) fn let_go_of_tile(&mut self) {
+        self.pointer_up();
+        self.forget_hidden();
+        self.select(-1);
+    }
+
     fn pointer_up(&mut self) {
         if let Some(e) = self.editor.as_mut() {
             e.drag = None;

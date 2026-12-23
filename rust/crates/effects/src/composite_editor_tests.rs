@@ -96,6 +96,21 @@ fn dragging_a_stream_moves_it_and_snaps_to_the_middle() {
 }
 
 #[test]
+fn a_layout_picked_with_a_key_in_the_middle_of_a_drag_stays_whole() {
+    let mut r = open();
+    r.picture(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("a", "", 0.5, 0.0, 0.5, 1.0)]);
+    r.plugin.save_layout(&mut r.host, "Other");
+    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.1, 0.1, 0.3, 0.3)]);
+    r.pointer("down", (0.2, 0.2), false, NO_KEYS);
+    r.pointer("move", (0.3, 0.3), false, CTRL);
+    assert!(r.plugin.pick(&mut r.host, "Other"));
+    r.pointer("move", (0.4, 0.4), false, CTRL);
+    r.pointer("up", (0.4, 0.4), false, NO_KEYS);
+    assert_eq!(r.sources(), ["b", "a"], "no stream twice, none gone");
+    assert_eq!((r.tile(0).x, r.tile(1).x), (0.0, 0.5));
+}
+
+#[test]
 fn a_camera_renamed_after_it_was_put_in_shows_its_new_name() {
     let mut r = open();
     r.picture(vec![Tile::boxed("a", "Old name", 0.0, 0.0, 1.0, 1.0), Tile::boxed("gone", "Kitchen", 0.1, 0.1, 0.3, 0.3)]);
