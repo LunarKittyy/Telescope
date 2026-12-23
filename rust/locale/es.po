@@ -7303,6 +7303,9 @@ msgstr "El valor exacto a establecer"
 msgid "The file type photos are saved as."
 msgstr "El tipo de archivo con el que se guardan las fotos."
 
+msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "La carpeta debe tener el mismo nombre que el complemento, usando solo letras minúsculas, números y _ (comenzando con una letra)."
 
