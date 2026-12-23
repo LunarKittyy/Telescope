@@ -107,15 +107,7 @@ class Session:
 
     def start(self) -> None:
         """Streams from the camera that plays the video."""
-        def refused():
-            return self.desktop.log.read_text(errors="replace").count("Banner: Can't connect to the phone")
-        before = refused()
         self.desktop.action("streaming.start_stop", mode="start")
-        wait("'Streaming over' on the desktop", lambda: self.desktop.find("Streaming over") or refused() > before)
-        if refused() > before:
-            # Seen right after pairing on a busy computer. People press Start again
-            self.notes.append("needed a second Start")
-            self.desktop.action("streaming.start_stop", mode="start")
         self.on_desktop("Streaming over")
         self.lens(BACK)
         self.picture()

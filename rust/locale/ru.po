@@ -1028,6 +1028,10 @@ msgstr "Выбрать APK"
 msgid "Choose a picture"
 msgstr "Выбрать картинку"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Выбрать экран ожидания"
 
@@ -2151,6 +2155,9 @@ msgstr "Фильтры"
 
 msgid "Find"
 msgstr "Найти"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Поиск актуальной версии adb…"
@@ -3544,6 +3551,10 @@ msgstr "Замерять экспозицию телефона по твоему
 msgid "Method"
 msgstr "Метод"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Микрофон"
 
@@ -4777,6 +4788,9 @@ msgstr "Сдвинуть границу вырезания ближе к себ�
 
 msgid "Push"
 msgstr "Вытеснение"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Подставить цвет или картинку на место экрана."
@@ -6607,9 +6621,6 @@ msgstr "Переключить на Легкий"
 msgid "Switch to USB"
 msgstr "Переключить на USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Переключать при удержании (нажми и говори, когда звук выключен)"
-
 msgid "Switch while held, back on release"
 msgstr "Переключать при удержании, возвращать при отпускании"
 
@@ -7126,6 +7137,9 @@ msgstr "Приложение Telescope на {phone} старее этой вер
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Приложение Telescope на {phone} старее этой версии. Обнови его на телефоне."
+
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
 
 msgid "The USB link is already set up"
 msgstr "USB-связь уже настроена"
@@ -12117,6 +12131,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Переключись на фронтальную камеру, чтобы экран телефона был направлен на тебя."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Переключать при удержании (нажми и говори, когда звук выключен)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "При включении потребуется ввести пароль."

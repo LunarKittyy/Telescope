@@ -1027,6 +1027,10 @@ msgstr "Elegir APK"
 msgid "Choose a picture"
 msgstr "Elegir una imagen"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Elegir una pantalla de espera"
 
@@ -2148,6 +2152,9 @@ msgstr "Filtros"
 
 msgid "Find"
 msgstr "Buscar"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Buscando el adb actual…"
@@ -3537,6 +3544,10 @@ msgstr "Mide la exposición del teléfono en tu rostro."
 msgid "Method"
 msgstr "Método"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Micrófono"
 
@@ -4768,6 +4779,9 @@ msgstr "Acerca el borde del recorte hacia ti."
 
 msgid "Push"
 msgstr "Empujar"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Pon un color o una imagen donde estaba el fondo."
@@ -6592,9 +6606,6 @@ msgstr "Cambiar a Ligero"
 msgid "Switch to USB"
 msgstr "Cambiar a USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Alternar mientras se mantenga presionado (pulsar para hablar mientras esté silenciado)"
-
 msgid "Switch while held, back on release"
 msgstr "Cambiar al mantener presionado, volver al soltar"
 
@@ -7109,6 +7120,9 @@ msgstr "La app de Telescope en {phone} es más antigua que esta."
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "La app de Telescope en {phone} es más antigua que esta. Actualízala en el teléfono."
+
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
 
 msgid "The USB link is already set up"
 msgstr "El enlace USB ya está configurado"
@@ -12090,6 +12104,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Cambia a la cámara frontal para que la pantalla del teléfono quede frente a ti."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Alternar mientras se mantenga presionado (pulsar para hablar mientras esté silenciado)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Para activarla, se te pedirá tu contraseña."

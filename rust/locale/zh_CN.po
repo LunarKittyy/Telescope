@@ -1026,6 +1026,10 @@ msgstr "选择 APK"
 msgid "Choose a picture"
 msgstr "选择画面"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "选择等待画面"
 
@@ -2145,6 +2149,9 @@ msgstr "滤镜"
 
 msgid "Find"
 msgstr "查找"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "正在查找当前版本的 adb…"
@@ -3530,6 +3537,10 @@ msgstr "以人脸为基准对手机测光。"
 msgid "Method"
 msgstr "方法"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "麦克风"
 
@@ -4759,6 +4770,9 @@ msgstr "向内收缩抠图边缘。"
 
 msgid "Push"
 msgstr "推移"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "在抠除幕布的区域填充纯色或图片。"
@@ -6577,9 +6591,6 @@ msgstr "切换至“轻量”"
 msgid "Switch to USB"
 msgstr "切换到 USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "按住时切换（静音时按住说话）"
-
 msgid "Switch while held, back on release"
 msgstr "按住时切换，松开时恢复"
 
@@ -7092,6 +7103,9 @@ msgstr "{phone} 上的 Telescope 应用比此应用旧。"
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} 上的 Telescope 应用比此应用旧。请在手机上更新它。"
+
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
 
 msgid "The USB link is already set up"
 msgstr "USB 直连已经配置好了"
@@ -12063,6 +12077,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "切换到前置相机，让手机屏幕正对你。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "按住时切换（静音时按住说话）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "开启时需要输入密码。"

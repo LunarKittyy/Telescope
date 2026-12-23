@@ -1018,6 +1018,10 @@ msgstr ""
 msgid "Choose a picture"
 msgstr ""
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr ""
 
@@ -2138,6 +2142,9 @@ msgid "Filters"
 msgstr ""
 
 msgid "Find"
+msgstr ""
+
+msgid "Find a control"
 msgstr ""
 
 msgid "Finding the current adb…"
@@ -3528,6 +3535,10 @@ msgstr ""
 msgid "Method"
 msgstr ""
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr ""
 
@@ -4758,6 +4769,9 @@ msgid "Pull the cutout's border in towards you."
 msgstr ""
 
 msgid "Push"
+msgstr ""
+
+msgid "Push to talk or push to mute"
 msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
@@ -6583,9 +6597,6 @@ msgstr ""
 msgid "Switch to USB"
 msgstr ""
 
-msgid "Switch while held (push to talk while muted)"
-msgstr ""
-
 msgid "Switch while held, back on release"
 msgstr ""
 
@@ -7086,6 +7097,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
+msgstr ""
+
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
 msgstr ""
 
 msgid "The USB link is already set up"

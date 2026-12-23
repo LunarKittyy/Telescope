@@ -1026,6 +1026,10 @@ msgstr "Pilih APK"
 msgid "Choose a picture"
 msgstr "Pilih gambar"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Pilih layar tunggu"
 
@@ -2145,6 +2149,9 @@ msgstr "Filter"
 
 msgid "Find"
 msgstr "Cari"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Mencari adb terbaru…"
@@ -3530,6 +3537,10 @@ msgstr "Ukur eksposur ponsel pada wajah Anda."
 msgid "Method"
 msgstr "Metode"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4759,6 +4770,9 @@ msgstr "Tarik batas potongan ke arah Anda."
 
 msgid "Push"
 msgstr "Dorong"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Pasang warna atau gambar di tempat layar tadi berada."
@@ -6577,9 +6591,6 @@ msgstr "Beralih ke Ringan"
 msgid "Switch to USB"
 msgstr "Beralih ke USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
-
 msgid "Switch while held, back on release"
 msgstr "Beralih saat ditahan, kembali saat dilepas"
 
@@ -7092,6 +7103,9 @@ msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini."
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini. Perbarui di ponsel."
+
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
 
 msgid "The USB link is already set up"
 msgstr "Koneksi USB sudah disiapkan"
@@ -12063,6 +12077,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Beralih ke kamera depan agar layar ponsel menghadap Anda."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Mengaktifkannya akan meminta kata sandi Anda."
