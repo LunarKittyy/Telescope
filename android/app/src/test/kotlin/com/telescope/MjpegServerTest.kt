@@ -1215,4 +1215,20 @@ class MjpegServerTest {
 
     @Test
     fun `an H264 viewer joining as the stream stops is let go`() = stoppedAsAViewerJoins("/v1/video.h264")
+
+    @Test
+    fun `a viewer that comes before the camera is there waits and is answered once it is`() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val server = MjpegServer(0, { asked.countDown(); "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
+        server.open()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 3_000
+                socket.getOutputStream().write("GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                assertFalse(asked.await(200, java.util.concurrent.TimeUnit.MILLISECONDS), "answered before there was a camera")
+                server.start()
+                assertTrue(asked.await(3, java.util.concurrent.TimeUnit.SECONDS), "never answered")
+            }
+        } finally { server.stop() }
+    }
 }

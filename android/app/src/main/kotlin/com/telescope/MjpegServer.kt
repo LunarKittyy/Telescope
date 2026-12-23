@@ -64,6 +64,7 @@ class MjpegServer(
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
     private var serverSocket: ServerSocket? = null
+    private var opened = false
     private val clients = CopyOnWriteArrayList<MjpegClient>()
     private val h264Clients = CopyOnWriteArrayList<H264Client>()
     private val udpClients = CopyOnWriteArrayList<UdpVideoClient>()
@@ -110,7 +111,8 @@ class MjpegServer(
     // The poll each token has open now: a newer one from the same computer ends it
     private val openPolls = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
 
-    fun start() {
+    // Takes the port. Viewers already get through and wait, but nobody is answered before start()
+    fun open() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
         // Set SO_REUSEADDR before binding to avoid EADDRINUSE on quick restart.
@@ -124,6 +126,12 @@ class MjpegServer(
             throw e
         }
         serverSocket = socket
+        opened = true
+    }
+
+    fun start() {
+        if (!opened) open()
+        opened = false
         thread(name = "mjpeg-accept", isDaemon = true) {
             while (running.get()) {
                 try {

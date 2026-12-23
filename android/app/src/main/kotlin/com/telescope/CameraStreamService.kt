@@ -971,6 +971,8 @@ class CameraStreamService : Service() {
             onBusy = { busy -> server?.holdViewers(busy) },
             onError = { op, error -> recordControlError(op, error) })
         watchThermalStatus()
+        // Only now: a viewer answered before there is a camera to give it would get no picture
+        server?.start()
 
         if (startOff) {
             ctrl.openOff(initialEntry, initialOis)
@@ -1048,7 +1050,7 @@ class CameraStreamService : Service() {
             onAuthenticated = ::recordAuthenticatedContact,
         )
         server = serving
-        serving.start()
+        serving.open()
         startIdleWatchdog()
     }
 
