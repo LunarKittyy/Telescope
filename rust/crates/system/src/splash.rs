@@ -13,6 +13,20 @@ pub const WHY_AFTER: Duration = Duration::from_secs(5);
 /// Characters: about what fits across the splash in its font.
 pub const WRAP_AT: usize = 58;
 
+/// The splash's size at 100% scaling (telescope.spec's picture).
+pub const SIZE: (i32, i32) = (420, 180);
+
+/// A length at 100% scaling, on a screen of `dpi` (96 is 100%).
+pub fn scaled(length: i32, dpi: i32) -> i32 {
+    (length * dpi + 48) / 96
+}
+
+/// Where the splash goes on a screen that big in real pixels: its left and top, then its width and height.
+pub fn place(screen: (i32, i32), dpi: i32) -> (i32, i32, i32, i32) {
+    let (width, height) = (scaled(SIZE.0, dpi), scaled(SIZE.1, dpi));
+    ((screen.0 - width) / 2, (screen.1 - height) / 2, width, height)
+}
+
 /// The splash window, as much of it as the text needs. Both calls do nothing once it's closed.
 pub trait SplashWindow: Send + Sync {
     fn update_text(&self, text: &str);
@@ -146,6 +160,14 @@ mod tests {
         std::fs::write(dir.join("sv.po"), "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n != 1);\\n\"\n\nmsgid \"Starting Telescope…\"\nmsgstr \"Startar Telescope…\"\n\n\
             msgid \"This can take a minute while Windows runs a security scan.\"\nmsgstr \"Det kan ta en minut medan Windows söker igenom filerna efter virus.\"\n").unwrap();
         i18n::use_folder(dir);
+    }
+
+    #[test]
+    fn the_splash_keeps_its_share_of_the_screen_and_its_middle_at_any_scaling() {
+        assert_eq!(place((1920, 1080), 96), (750, 450, 420, 180));
+        assert_eq!(place((1920, 1080), 120), (697, 427, 525, 225), "125%");
+        assert_eq!(place((1920, 1080), 144), (645, 405, 630, 270), "150%");
+        assert_eq!(place((3840, 2160), 192), (1500, 900, 840, 360), "200%");
     }
 
     #[test]

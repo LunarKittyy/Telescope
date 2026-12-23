@@ -433,7 +433,7 @@ mod real {
         let answer = || {
             // A logout or shutdown that's going ahead: Windows ends the process once every window has answered this
             if msg == WM_ENDSESSION && wparam != 0 {
-                crate::update_guard::last_act();
+                crate::update_guard::ending();
             }
             handle(hwnd, msg, lparam)
         };

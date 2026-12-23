@@ -32,8 +32,8 @@ pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plu
     let installers = services.map(|s| {
         let (outputs, link, usb, apk) = (s.outputs.clone(), s.link.clone(), s.link.clone(), s.link.clone());
         onboarding::Installers {
-            camera: Arc::new(move || {
-                let done = outputs.set_up(telescope_core::output::SetupAction::Install { devices: 1, reset: false }, &|_| {});
+            camera: Arc::new(move |progress| {
+                let done = outputs.set_up(telescope_core::output::SetupAction::Install { devices: 1, reset: false }, progress);
                 (done.ok, done.message)
             }),
             usb_ready: Arc::new(move || usb.bundled_apk().is_some() && usb.adb_available()),
