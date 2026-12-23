@@ -87,7 +87,7 @@ pub fn apply_line(reading: &SensorReading, line: &Value, at: f64) -> SensorReadi
         out.camera = match o.get("camera") {
             Some(Value::String(s)) => s.clone(),
             Some(Value::Bool(true)) => "True".into(),
-            Some(v) if crate::session_client::truthy(Some(v)) => v.to_string(),
+            Some(v) if telescope_core::py::truthy(v) => v.to_string(),
             _ => String::new(),
         };
         out.orientation_at = at;

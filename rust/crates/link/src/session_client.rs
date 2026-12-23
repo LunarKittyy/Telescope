@@ -2,6 +2,7 @@
 
 use crate::https::{self, Error, PhoneAuth, Request, MAX_REPLY_BYTES};
 use crate::util::clean_name;
+use telescope_core::py::truthy;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 
@@ -237,7 +238,7 @@ impl SessionClient {
         match self.auth.json(Request::post(&url, payload.as_bytes(), REQUEST_TIMEOUT)) {
             Ok(reply) if truthy(reply.get("ok")) => SessionResult::ok(),
             Ok(reply) if reply.is_object() => {
-                let error = reply.get("error").filter(|e| truthy(Some(e))).map(|e| match e {
+                let error = reply.get("error").filter(|e| truthy(*e)).map(|e| match e {
                     Value::String(s) => s.clone(),
                     other => other.to_string(),
                 });
@@ -261,18 +262,6 @@ impl SessionApi for SessionClient {
 
     fn ping(&self) -> Ping {
         SessionClient::ping(self)
-    }
-}
-
-/// Python's truthiness for a JSON value.
-pub fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
     }
 }
 
