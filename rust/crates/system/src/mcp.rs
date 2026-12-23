@@ -971,11 +971,12 @@ impl McpPlugin {
             Some(Value::Null) | None => groups.iter().flat_map(|g| g.settings.iter().map(move |s| format!("{}.{}", g.name, s.key))).collect(),
             Some(_) => return Err("ids has to be a list of setting ids.".into()),
         };
+        let mut configs: HashMap<&str, Value> = HashMap::new();
         for id in ids {
             match split_id(&groups, &id) {
                 Some((group, spec)) => {
-                    let config = host.plugin_config(&group.name).unwrap_or(Value::Null);
-                    values.insert(id, spec.read(&config));
+                    let config = configs.entry(&group.name).or_insert_with(|| host.plugin_config(&group.name).unwrap_or(Value::Null));
+                    values.insert(id, spec.read(config));
                 }
                 None => missing.push(id),
             }
@@ -1369,9 +1370,14 @@ fn split_id<'a>(groups: &'a [PluginSettings], id: &str) -> Option<(&'a PluginSet
     group.settings.iter().find(|s| s.key == key).map(|s| (group, s))
 }
 
+/// How many unknown ids an answer names. The rest it counts.
+const UNKNOWN_NAMED: usize = 20;
+
 fn unknown_ids(groups: &[PluginSettings], ids: &[String]) -> String {
+    let (ids, more) = ids.split_at(ids.len().min(UNKNOWN_NAMED));
     let known: Vec<String> = groups.iter().flat_map(|g| g.settings.iter().map(move |s| format!("{}.{}", g.name, s.key))).collect();
-    let mut text = format!("There is no setting called {}.", ids.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join(", "));
+    let named = ids.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join(", ");
+    let mut text = format!("There is no setting called {named}{}.", if more.is_empty() { String::new() } else { format!(" (and {} more)", more.len()) });
     let near: Vec<&str> = known.iter().map(String::as_str).filter(|k| ids.iter().any(|i| i.len() >= 3 && (k.contains(i.as_str()) || i.contains(k)))).collect();
     if !near.is_empty() {
         text.push_str(&format!(" Did you mean {}?", near.join(" or ")));
