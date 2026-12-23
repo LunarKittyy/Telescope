@@ -27,7 +27,7 @@ In your call app choose **Telescope Microphone**. It's only there while the mic 
 {% <tab key="windows" name="Windows"> %}
 In your call app choose **CABLE Output**.
 
-Not in the list? Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) for it. Click **Install VB-Cable** on the **Microphone** card, confirm the admin prompt and restart the computer. Then switch the mic off and on again in Telescope.
+Not in the list? Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) for it. Click **Install VB-Cable** on the **Microphone** card, confirm the admin prompt and click **Install Driver** in the setup. Restart the computer if the card still shows **VB-Cable required** after that.
 
 {% <pictures> %}
 {{ <picture src="steps/mic-windows.webp" alt="A call app's microphone menu with CABLE Output picked" caption="In the call app" /> }}
