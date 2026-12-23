@@ -3,6 +3,7 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
+use crate::plugins::presets;
 use telescope_core::config::CONFIG_VERSION;
 use telescope_core::source::is_phone_id;
 
@@ -210,6 +211,12 @@ pub fn copy_device(cfg: &mut Value, old: &str, new: &str) {
     if cfg.get("selected_device").and_then(Value::as_str) == Some(old) {
         cfg["selected_device"] = json!(new);
     }
+    // The other phones' presets can have it in a picture too, and the Presets plugin only holds the shown phone's
+    for device in cfg.get_mut("devices").and_then(Value::as_object_mut).into_iter().flat_map(|d| d.values_mut()) {
+        if let Some(saved) = device.pointer_mut(&format!("/plugin_configs/{}", presets::NAME)) {
+            presets::follow_source(saved, old, new);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -278,6 +285,15 @@ mod tests {
         assert_eq!(cfg["selected_device"], "new");
         forget_device(&mut cfg, "old");
         assert_eq!(cfg["output_slots"], json!({"new": 2}));
+    }
+
+    #[test]
+    fn another_phones_presets_keep_a_phone_that_is_back_with_a_new_id() {
+        let saved = |id: &str| json!({"presets": {"presets": [{"name": "Desk", "composite": {"layout": {"tiles": [{"source_id": id}, {"source_id": "other"}]}}}]}});
+        let mut cfg = json!({"devices": {"old": {"plugin_configs": saved("old")}, "other": {"plugin_configs": saved("old")}, "odd": 3}});
+        copy_device(&mut cfg, "old", "new");
+        assert_eq!(cfg["devices"]["other"]["plugin_configs"], saved("new"));
+        assert_eq!(cfg["devices"]["new"]["plugin_configs"], saved("new"));
     }
 
     #[test]

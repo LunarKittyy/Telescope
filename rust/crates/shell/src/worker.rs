@@ -1387,7 +1387,7 @@ impl Shared {
         let mut phone_crop = None;
         if let Some(gate) = &self.gate {
             let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced);
-            if let Some(lens) = gate.take_expired() {
+            if let Some(lens) = gate.take_expired(&self.source_id) {
                 (self.events)(WorkerEvent::LensWaitOver(lens));
             }
             let checked = checked?;

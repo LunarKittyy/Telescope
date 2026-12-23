@@ -205,6 +205,20 @@ impl Shared {
         true
     }
 
+    /// A phone paired again under a new id goes on being shared, under the name its sender had. Whether it was shared.
+    fn follow_source(&self, old: &str, new: &str) -> bool {
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut entry) = entries.remove(old) else { return false };
+        // The thread says how it's doing under the old id, so the next picture starts another
+        let worker = entry.worker.take();
+        entry.generation = self.generations.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        entries.entry(new.to_string()).or_insert(entry);
+        drop(entries);
+        self.states.lock().unwrap_or_else(|e| e.into_inner()).remove(old);
+        drop(worker);
+        true
+    }
+
     fn stop_all(&self) {
         let all = std::mem::take(&mut *self.entries.lock().unwrap_or_else(|e| e.into_inner()));
         self.states.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -394,6 +408,14 @@ impl Plugin for SpoutSendPlugin {
             // A phone picked while another streams is announced before the old stream has stopped, so the window names the old one until this
             Event::DeviceChanged { source_id } => self.follow(host, source_id),
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
+            Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
+                let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
+                if self.shared.follow_source(old, new) {
+                    self.tell_cut_outs(host, false);
+                    host.schedule_save();
+                    self.render(host);
+                }
+            }
             _ => {}
         }
     }

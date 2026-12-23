@@ -340,3 +340,21 @@ fn switching_the_plugin_off_stops_asking_for_every_cut_out() {
     assert_eq!(cut_out_events(&host).last(), Some(&("phone-a".to_string(), false)));
     assert!(p.told.is_empty());
 }
+
+#[test]
+fn a_phone_paired_again_goes_on_being_shared_under_the_same_name() {
+    let (mut p, mut host, log) = plugin();
+    p.set_config(&json!({"streams": {"phone-a": {"name": "Pixel", "transparent": true}, "phone-b": {"name": "Desk"}}})).unwrap();
+    p.on_plugins_ready(&mut host);
+    let mut tap = step(&mut p);
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-a".into()));
+    wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
+    host.calls.clear();
+    p.on_event(&mut host, &Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "phone-a", "new": "phone-new"}) });
+    assert_eq!(p.get_config(), json!({"streams": {"phone-b": {"name": "Desk"}, "phone-new": {"name": "Pixel", "transparent": true}}}));
+    assert_eq!(cut_out_events(&host)[1..], [("phone-new".to_string(), true), ("phone-a".to_string(), false)]);
+    assert!(host.calls.iter().any(|c| c == "schedule_save"));
+    let before = log.sent.lock().unwrap().len();
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-new".into()));
+    wait_for("a picture from the new pairing", || log.sent.lock().unwrap().len() > before);
+}
