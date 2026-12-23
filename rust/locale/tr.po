@@ -4178,9 +4178,6 @@ msgstr "Yayında ayarlarını aç."
 msgid "Open the Telescope page in the browser again."
 msgstr "Tarayıcıda Telescope sayfasını tekrar aç."
 
-msgid "Open the app on the phone first."
-msgstr "Önce telefonda uygulamayı aç."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -9039,9 +9036,6 @@ msgstr "Evet, {level}"
 msgid "You"
 msgstr "Sen"
 
-msgid "You can start streaming now."
-msgstr "Artık yayını başlatabilirsin."
-
 msgid "You have the latest version."
 msgstr "En son sürüme sahipsin."
 
@@ -11464,6 +11458,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Telescope sayfasını orada tekrar aç."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Önce telefonda uygulamayı aç."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Tam günlüğü aç. Sistem tarafından temizlenen geçici klasörde tutulur."
 
@@ -12733,6 +12730,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Sarı: sınırlayıcı tepe noktalarını bastırıyor. Kırmızı: ses patladı."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Artık yayını başlatabilirsin."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

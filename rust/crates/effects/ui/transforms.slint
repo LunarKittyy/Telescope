@@ -19,7 +19,6 @@ component ZoomMap inherits Rectangle {
     // What the phone's longer lenses see, as boxes on the map
     in property <[PadMark]> marks;
     callback moved(float, float);
-    callback grabbed(bool);
     height: Theme.u(76);
     horizontal-stretch: 1;
     property <float> span: 1 - 1 / max(1, zoom);
@@ -54,7 +53,6 @@ component ZoomMap inherits Rectangle {
         setting-x: root.setting-x;
         setting-y: root.setting-y;
         moved(x, y) => { root.moved(x, y); }
-        changed held => { root.grabbed(self.held); }
     }
 }
 
@@ -104,7 +102,6 @@ export component TransformsCard inherits Card {
     callback zoom-moved(float);
     // The middle of the crop as a fraction of the frame, across and down, and whether the crop is held
     callback map-moved(float, float);
-    callback map-grabbed(bool);
     callback stretch-moved(int, float);
     callback distortion-moved(float);
 
@@ -286,7 +283,6 @@ export component TransformsCard inherits Card {
             setting-x: "transforms.pan_x";
             setting-y: "transforms.pan_y";
             moved(x, y) => { root.map-moved(x, y); }
-            grabbed(on) => { root.map-grabbed(on); }
         }
     }
     RailSlider {

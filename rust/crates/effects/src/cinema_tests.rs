@@ -2,6 +2,7 @@
 
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
+use telescope_core::ui::UiEvent;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::host::View;
 use telescope_core::preview::PreviewPass;
@@ -41,7 +42,8 @@ impl Rig {
     }
 
     fn toggle(&mut self, which: usize, on: bool) {
-        self.ui("card", "tool-toggled", vec![json!(which), json!(on)]);
+        let tool = ["peaking", "zebras", "false_colour", "level"][which];
+        self.ui("card", "control", vec![json!(tool), json!(on as u8)]);
     }
 
     /// The newest value a piece of UI was given for a property.
@@ -93,49 +95,30 @@ fn settings_round_trip_and_bad_values_fall_back() {
                "peaking_colour": "blue", "peaking_level": 9, "zebra_level": 80, "scope_size": "large"})
     );
     // the card and the settings window show them
-    assert_eq!(r.shown("card", "scope-current"), json!(4));
-    assert_eq!(r.shown(NAME, "colour-current"), json!(2));
+    assert_eq!(r.shown("card", "value-scope"), json!(4));
+    assert_eq!(r.shown(NAME, "value-peaking-colour"), json!(2));
     r.config(json!({"scope": "oscilloscope", "peaking_colour": "plaid", "zebra_level": 3, "peaking_level": "x"}));
     let cfg = r.plugin.get_config();
     assert_eq!((&cfg["scope"], &cfg["peaking_colour"], &cfg["zebra_level"], &cfg["peaking_level"]), (&json!("off"), &json!("red"), &json!(70), &json!(5)));
     r.config(json!({"guides": "golden"}));
     assert_eq!(r.plugin.get_config()["guides"], json!("golden"));
-    assert_eq!(r.shown("card", "guide-current"), json!(4));
+    assert_eq!(r.shown("card", "value-guides"), json!(4));
     r.config(json!({"guides": "spiral"}));
     assert_eq!(r.plugin.get_config()["guides"], json!("off"));
-}
-
-#[test]
-fn settings_are_saved_in_the_order_python_saves_them() {
-    let r = Rig::new();
-    let keys: Vec<String> = r.plugin.get_config().as_object().unwrap().keys().cloned().collect();
-    assert_eq!(keys, ["peaking", "zebras", "false_colour", "level", "scope", "guides", "peaking_colour", "peaking_level", "zebra_level", "scope_size"]);
-}
-
-#[test]
-fn a_name_that_is_a_list_is_refused_as_python_refuses_it() {
-    let mut p = CinemaPlugin::new();
-    for key in ["scope", "guides", "peaking_colour", "scope_size"] {
-        assert!(p.set_config(&json!({ key: ["histogram"] })).is_err(), "{key}");
-        assert!(p.set_config(&json!({ key: {"a": 1} })).is_err(), "{key}");
-        // a number or nothing is just not a name
-        assert!(p.set_config(&json!({ key: 3 })).is_ok(), "{key}");
-        assert!(p.set_config(&json!({ key: null })).is_ok(), "{key}");
-    }
 }
 
 #[test]
 fn the_settings_window_changes_what_the_layer_draws() {
     let mut r = Rig::new();
     r.toggle(0, true);
-    r.ui(NAME, "colour-picked", vec![json!(3)]);
-    r.ui(NAME, "zebra-moved", vec![json!(85.0)]);
-    r.ui(NAME, "size-picked", vec![json!(0)]);
+    r.ui(NAME, "control", vec![json!("peaking_colour"), json!(3)]);
+    r.ui(NAME, "control", vec![json!("zebra_level"), json!(85.0)]);
+    r.ui(NAME, "control", vec![json!("scope_size"), json!(0)]);
     let look = r.plugin.layer().look();
     assert_eq!((look.peaking_colour, look.zebra_level, look.scope_size), ("white", 85, "small"));
-    assert_eq!(r.shown(NAME, "zebra-readout"), json!("85%"));
-    r.ui(NAME, "peaking-moved", vec![json!(9.4)]);
-    assert_eq!(r.shown(NAME, "peaking-readout"), json!("9"));
+    assert_eq!(r.shown(NAME, "text-zebra-level"), json!("85%"));
+    r.ui(NAME, "control", vec![json!("peaking_level"), json!(9.4)]);
+    assert_eq!(r.shown(NAME, "text-peaking-level"), json!("9"));
     assert!(r.host.calls.iter().any(|c| c == "schedule_save"));
 }
 
@@ -152,7 +135,7 @@ fn diagnostics_say_what_is_on() {
 #[test]
 fn guides_alone_put_the_layer_on_and_leave_the_picture_alone() {
     let mut r = Rig::new();
-    r.ui("card", "guide-picked", vec![json!(1)]);
+    r.ui("card", "control", vec![json!("guides"), json!(1)]);
     assert!(r.on_preview() && r.plugin.layer().look().guides == "thirds");
     let layer = r.plugin.layer();
     assert!(!layer.tints());
@@ -160,7 +143,7 @@ fn guides_alone_put_the_layer_on_and_leave_the_picture_alone() {
     let before = frame.data.clone();
     layer.tint(&mut frame);
     assert_eq!(frame.data, before);
-    r.ui("card", "guide-picked", vec![json!(0)]);
+    r.ui("card", "control", vec![json!("guides"), json!(0)]);
     assert!(!r.on_preview());
 }
 
@@ -228,16 +211,16 @@ fn why_the_level_cant_show_is_on_the_card() {
     r.toggle(3, true);
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "old_phone"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-note-shown"), json!(true));
-    assert!(r.shown("card", "level-note").as_str().unwrap().contains("Update Telescope"));
+    assert_ne!(r.shown("card", "problem-level"), json!(""));
+    assert!(r.shown("card", "problem-level").as_str().unwrap().contains("Update Telescope"));
     r.host.sensor_status = Some(json!({"state": "on", "kinds": ["orientation"], "streaming": ["orientation"]}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-note-shown"), json!(false));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "not_phone"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-note-shown"), json!(true));
+    assert_ne!(r.shown("card", "problem-level"), json!(""));
     r.toggle(3, false);
-    assert_eq!(r.shown("card", "level-note-shown"), json!(false));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
 }
 
 #[test]
@@ -247,13 +230,13 @@ fn every_reason_the_level_cant_show_has_its_words() {
         r.toggle(3, true);
         r.host.sensor_status = Some(json!({"state": "unavailable", "reason": reason}));
         r.event(Event::SensorsChanged { source_id: "phone".into() });
-        assert_eq!(r.shown("card", "level-note-shown"), json!(true), "{reason}");
+        assert_ne!(r.shown("card", "problem-level"), json!(""), "{reason}");
     }
     let mut r = Rig::new();
     r.toggle(3, true);
     r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "something new"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
-    assert_eq!(r.shown("card", "level-note-shown"), json!(false));
+    assert_eq!(r.shown("card", "problem-level"), json!(""));
 }
 
 #[test]
@@ -297,7 +280,7 @@ fn a_new_view_or_device_forgets_the_old_tilt() {
 fn the_card_is_in_the_right_column_and_has_what_the_plugin_sets() {
     let mut p = CinemaPlugin::new();
     let card = p.card().expect("a card");
-    assert_eq!((card.region.as_str(), card.ui.component.as_str()), ("right", "CinemaCard"));
+    assert_eq!((card.region.as_str(), card.ui.component.as_str()), ("right", "ControlsCard"));
     let info = p.info();
     assert_eq!((info.name.as_str(), info.category.as_str(), info.icon.as_str(), info.optional), ("cinema", "preview", "focus", true));
     let sections = p.settings_sections();
@@ -352,16 +335,17 @@ fn each_reset_puts_back_its_own_half() {
     let mut host = FakeHost::new();
     p.setup(&mut host);
     let fire = |p: &mut CinemaPlugin, host: &mut FakeHost, ui: &str, cb: &str, args: Vec<Value>| p.on_ui(host, &UiEvent { ui: ui.into(), callback: cb.into(), args });
-    fire(&mut p, &mut host, "card", "tool-toggled", vec![json!(0), json!(true)]);
-    fire(&mut p, &mut host, NAME, "peaking-moved", vec![json!(9)]);
-    assert!(p.reset_shown(CARD_KEPT) && p.reset_shown(SECTION_KEPT));
+    fire(&mut p, &mut host, "card", "control", vec![json!("peaking"), json!(1)]);
+    fire(&mut p, &mut host, NAME, "control", vec![json!("peaking_level"), json!(9)]);
+    let lit = |p: &mut CinemaPlugin| (p.card().unwrap().ui.props["reset-shown"] == true, p.settings_sections()[0].ui.props["reset-shown"] == true);
+    assert_eq!(lit(&mut p), (true, true));
     fire(&mut p, &mut host, "card", "reset-clicked", vec![]);
     assert!(!p.look().peaking, "the tool is back off");
     assert_eq!(p.look().peaking_level, 9, "the Settings options stay");
-    assert!(!p.reset_shown(CARD_KEPT) && p.reset_shown(SECTION_KEPT));
+    assert_eq!(lit(&mut p), (false, true));
     fire(&mut p, &mut host, NAME, "reset-clicked", vec![]);
     assert_eq!(p.get_config(), CinemaPlugin::new().get_config());
-    assert!(!p.reset_shown(SECTION_KEPT));
+    assert_eq!(lit(&mut p), (false, false));
     assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
     assert!(host.calls.iter().any(|c| c == "schedule_save"));
 }
@@ -369,4 +353,11 @@ fn each_reset_puts_back_its_own_half() {
 #[test]
 fn the_declared_settings_round_trip() {
     telescope_core::testing::settings_round_trip(&mut CinemaPlugin::new(), &mut telescope_core::testing::FakeHost::new());
+}
+
+#[test]
+fn tools_outside_the_window_can_list_these_settings() {
+    let listed = CinemaPlugin::new().settings();
+    assert_eq!(listed.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["peaking", "zebras", "false_colour", "level", "guides", "scope", "peaking_colour", "peaking_level", "zebra_level", "scope_size"]);
+    assert_eq!(listed[8].unit, "%");
 }

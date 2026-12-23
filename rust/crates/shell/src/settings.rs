@@ -649,8 +649,12 @@ impl Settings {
     pub fn set_props(&self, plugin: &str, ui: &str, props: &serde_json::Value) {
         let Some((_, _, id)) = self.pieces.iter().find(|p| p.0 == plugin && p.1 == ui) else { return };
         for (k, v) in props.as_object().into_iter().flatten() {
+            // The Settings window reads this one itself, for the section's colour
+            if k == "card-group" {
+                continue;
+            }
             let name = format!("{id}-{k}");
-            let _ = crate::same::set(&self.ui, &name, to_property(&self.ui, &name, v));
+            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
         }
     }
 

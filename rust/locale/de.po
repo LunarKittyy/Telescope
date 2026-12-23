@@ -4178,9 +4178,6 @@ msgstr "Die Einstellungen für On Air öffnen."
 msgid "Open the Telescope page in the browser again."
 msgstr "Öffne die Telescope-Seite erneut im Browser."
 
-msgid "Open the app on the phone first."
-msgstr "Öffne zuerst die App auf dem Smartphone."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -9039,9 +9036,6 @@ msgstr "Ja, {level}"
 msgid "You"
 msgstr "Du"
 
-msgid "You can start streaming now."
-msgstr "Du kannst das Streaming jetzt starten."
-
 msgid "You have the latest version."
 msgstr "Du hast die neueste Version."
 
@@ -11464,6 +11458,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Öffne die Telescope-Seite darin erneut."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Öffne zuerst die App auf dem Smartphone."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Das vollständige Protokoll öffnen. Es liegt im temporären Ordner, den das System bereinigt."
 
@@ -12733,6 +12730,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Gelb: Der Limiter dämpft Spitzen. Rot: Es hat übersteuert."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Du kannst das Streaming jetzt starten."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

@@ -4178,9 +4178,6 @@ msgstr "Abre as configurações do No Ar."
 msgid "Open the Telescope page in the browser again."
 msgstr "Abra a página do Telescope no navegador novamente."
 
-msgid "Open the app on the phone first."
-msgstr "Abra o app no celular primeiro."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -9039,9 +9036,6 @@ msgstr "Sim, {level}"
 msgid "You"
 msgstr "Você"
 
-msgid "You can start streaming now."
-msgstr "Você já pode iniciar a transmissão."
-
 msgid "You have the latest version."
 msgstr "Você já tem a versão mais recente."
 
@@ -11464,6 +11458,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Abra a página do Telescope nele novamente."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Abra o app no celular primeiro."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Abre o log completo. Ele fica na pasta temporária, que o sistema limpa."
 
@@ -12733,6 +12730,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Amarelo: o limitador está segurando os picos. Vermelho: distorceu."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Você já pode iniciar a transmissão."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

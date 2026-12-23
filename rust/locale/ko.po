@@ -4169,9 +4169,6 @@ msgstr "온에어 설정을 열어요."
 msgid "Open the Telescope page in the browser again."
 msgstr "브라우저에서 Telescope 페이지를 다시 여세요."
 
-msgid "Open the app on the phone first."
-msgstr "먼저 휴대폰에서 앱을 여세요."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -9021,9 +9018,6 @@ msgstr "예, {level}"
 msgid "You"
 msgstr "사용자"
 
-msgid "You can start streaming now."
-msgstr "이제 스트리밍을 시작할 수 있어요."
-
 msgid "You have the latest version."
 msgstr "최신 버전을 사용하고 있어요."
 
@@ -11437,6 +11431,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "해당 브라우저에서 Telescope 페이지를 다시 여세요."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "먼저 휴대폰에서 앱을 여세요."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "전체 로그를 열어요. 로그는 시스템이 비우는 임시 폴더에 보관돼요."
 
@@ -12705,6 +12702,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "노란색: 리미터가 피크를 억제하고 있어요. 빨간색: 소리가 깨졌어요."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "이제 스트리밍을 시작할 수 있어요."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

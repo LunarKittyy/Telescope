@@ -1960,7 +1960,6 @@ impl ConnectionPlugin {
         put("step-found", json!(self.found_phone_rows()));
         put("title", json!(tr("Telescope app")));
         put("kinds", json!(self.add_rows()));
-        put("subtitle", json!(if paired { tr("You can start streaming now.") } else { tr("Open the app on the phone first.") }));
         put("qr-cells", json!(add.qr.0));
         put("qr-size", json!(add.qr.1));
         put("wifi-text", json!(add.wifi_text));
@@ -2004,7 +2003,7 @@ impl ConnectionPlugin {
         for (k, v) in &view {
             let key = match k.as_str() {
                 "editing" => continue, // only the Sources tab changes an address
-                "kind" | "title" | "kinds" | "subtitle" => format!("add-{k}"),
+                "kind" | "title" | "kinds" => format!("add-{k}"),
                 _ => k.clone(),
             };
             flat.insert(key, v.clone());

@@ -194,12 +194,12 @@ fn connection_dialog_shots() {
     let f = "crates/link/ui/connection.slint";
     let (cells, modules) = telescope_core::qr::encode("telescope://pair/example");
     let cells = cells.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", ");
-    let card = format!("status-text: \"Connected\"; status-kind: \"status_ok\"; using-text: \"Wi-Fi\"; using-shown: true; route-shown: true; wifi-text: \"192.168.1.20\"; add-subtitle: \"Scan this with the Telescope app\"; qr-cells: [{cells}]; qr-size: {modules}; usb-text: \"Plug the phone in\"; usb-kind: \"status_dim\";");
+    let card = format!("status-text: \"Connected\"; status-kind: \"status_ok\"; using-text: \"Wi-Fi\"; using-shown: true; route-shown: true; wifi-text: \"192.168.1.20\"; qr-cells: [{cells}]; qr-size: {modules}; usb-text: \"Plug the phone in\"; usb-kind: \"status_dim\";");
     file_widget(&dir, "connection-card", f, "ConnectionCard", &card, (420.0, 300.0), &nothing);
     file_widget(&dir, "add-a-phone", f, "ConnectionCard", &card, (560.0, 700.0), &|ui| {
         let _ = ui.set_property("add-open", Value::Bool(true));
     });
-    file_widget(&dir, "add-a-phone-usb", f, "ConnectionCard", "status-text: \"No phone\"; add-subtitle: \"Pair a phone\"; usb-text: \"USB debugging is off\"; usb-action: \"Turn it on\"; qr-size: 0; wifi-text: \"This computer isn't on a network\";", (560.0, 520.0), &|ui| {
+    file_widget(&dir, "add-a-phone-usb", f, "ConnectionCard", "status-text: \"No phone\"; usb-text: \"USB debugging is off\"; usb-action: \"Turn it on\"; qr-size: 0; wifi-text: \"This computer isn't on a network\";", (560.0, 520.0), &|ui| {
         let _ = ui.set_property("add-open", Value::Bool(true));
     });
 }
@@ -347,7 +347,7 @@ fn card_from_files(files: &[&str], component: &str, group: &str, props: Json) ->
     let source: String = files.iter().map(|f| std::fs::read_to_string(root.join(f)).unwrap()).collect::<Vec<_>>().join("\n");
     let head = format!("export component {component} inherits");
     let at = source.find(&head).expect("the card's component");
-    // The interpreter instantiates the last component of a file: a second one after the card (Cinema's settings) is left off
+    // The interpreter instantiates the last component of a file: a second one after the card is left off
     let end = source[at + head.len()..].find("\nexport component ").map_or(source.len(), |i| at + head.len() + i);
     let source = &source[..end];
     let open = at + source[at..].find('{').unwrap() + 1;
@@ -419,26 +419,20 @@ fn unfolding_rows_film() {
     std::fs::create_dir_all(&film).unwrap();
     let on = json!({"active": true, "on": true});
     let fx = |files: &[&str], c: &str, g: &str| card_from_files(files, c, g, json!({}));
-    let vision: &[&str] = &["effects/ui/parts.slint", "effects/ui/vision_status.slint"];
-    let join = |extra: &str| {
-        let mut v = vision.to_vec();
-        v.push(Box::leak(extra.to_string().into_boxed_str()));
-        v
-    };
     unfold_film(&film, "chroma-behind", &fx(&["effects/ui/parts.slint", "effects/ui/chroma_key.slint"], "ChromaKeyCard", "look"), on.clone(), json!({"behind": 0}), json!({"behind": 1}));
     unfold_film(&film, "chroma-status", &fx(&["effects/ui/parts.slint", "effects/ui/chroma_key.slint"], "ChromaKeyCard", "look"), on.clone(), json!({"status": ""}), json!({"status": "Picked from the preview", "status-kind": "status_warn"}));
     unfold_film(&film, "photos-status", &fx(&["effects/ui/parts.slint", "effects/ui/photos.slint"], "PhotosCard", "camera"), on.clone(), json!({"status": ""}), json!({"status": "Saved to Pictures", "status-kind": "status_ok"}));
     unfold_film(&film, "photos-exposure", &fx(&["effects/ui/parts.slint", "effects/ui/photos.slint"], "PhotosCard", "camera"), on.clone(), json!({"iso-options": [], "shutter-options": []}), json!({"iso-options": ["100", "200", "400"], "shutter-options": ["1/60", "1/125"]}));
-    unfold_film(&film, "framing-vision", &fx(&join("effects/ui/framing.slint"), "FramingCard", "vision"), on.clone(), json!({"vision-text": ""}), json!({"vision-text": "Needs a download", "vision-download": true}));
-    unfold_film(&film, "face-held", &fx(&join("effects/ui/face_exposure.slint"), "FaceExposureCard", "camera"), on.clone(), json!({"held": false, "vision-text": ""}), json!({"held": true, "held-note": "Manual", "follow-tip": "Go back to following your face.", "vision-text": ""}));
-    unfold_film(&film, "face-vision", &fx(&join("effects/ui/face_exposure.slint"), "FaceExposureCard", "camera"), on.clone(), json!({"held": false, "vision-text": ""}), json!({"vision-text": "Looking for a face", "vision-download": false}));
-    unfold_film(&film, "background-blur", &fx(&join("effects/ui/background.slint"), "BackgroundCard", "look"), on.clone(), json!({"mode": 0}), json!({"mode": 1}));
-    unfold_film(&film, "privacy-vision", &fx(&join("effects/ui/privacy_blur.slint"), "PrivacyBlurCard", "vision"), on.clone(), json!({"vision-text": ""}), json!({"vision-text": "Needs a download", "vision-download": true}));
-    unfold_film(&film, "cinema-level", &fx(&["effects/ui/parts.slint", "effects/ui/cinema.slint"], "CinemaCard", "preview"), json!({"active": true}), json!({"level-note-shown": false}), json!({"level-note-shown": true, "level-note": "This phone has no tilt sensor."}));
+    unfold_film(&film, "framing-vision", &fx(&["effects/ui/parts.slint", "effects/ui/framing.slint"], "FramingCard", "vision"), on.clone(), json!({"vision-text": ""}), json!({"vision-text": "Needs a download", "vision-download": true}));
+    unfold_film(&film, "face-held", &fx(&["effects/ui/parts.slint", "effects/ui/face_exposure.slint"], "FaceExposureCard", "camera"), on.clone(), json!({"held": false, "vision-text": ""}), json!({"held": true, "held-note": "Manual", "follow-tip": "Go back to following your face.", "vision-text": ""}));
+    unfold_film(&film, "face-vision", &fx(&["effects/ui/parts.slint", "effects/ui/face_exposure.slint"], "FaceExposureCard", "camera"), on.clone(), json!({"held": false, "vision-text": ""}), json!({"vision-text": "Looking for a face", "vision-download": false}));
+    unfold_film(&film, "background-blur", &fx(&["effects/ui/parts.slint", "effects/ui/background.slint"], "BackgroundCard", "look"), on.clone(), json!({"mode": 0}), json!({"mode": 1}));
+    unfold_film(&film, "privacy-vision", &card_of(&mut telescope_effects::privacy_blur::PrivacyBlurPlugin::new(), "vision"), on.clone(), json!({"vision-text": ""}), json!({"vision-text": "Needs a download", "vision-download": true}));
+    unfold_film(&film, "cinema-level", &card_of(&mut telescope_effects::cinema::CinemaPlugin::new(), "preview"), json!({"active": true}), json!({"problem-level": ""}), json!({"problem-level": "This phone has no tilt sensor."}));
     unfold_film(&film, "notes-status", &fx(&["effects/ui/parts.slint", "effects/ui/notes.slint"], "NotesCard", "on_screen"), on.clone(), json!({"status": ""}), json!({"status": "Sent to the phone", "status-kind": "status_ok"}));
     unfold_film(&film, "desk-status", &fx(&["effects/ui/parts.slint", "effects/ui/desk.slint"], "DeskCard", "extras"), on.clone(), json!({"status": ""}), json!({"status": "Sheet unclear", "status-kind": "status_warn"}));
     unfold_film(&film, "qr-status", &fx(&["effects/ui/parts.slint", "effects/ui/qr_reader.slint"], "QrReaderCard", "vision"), on.clone(), json!({"status": "", "copy-shown": false}), json!({"status": "Copied", "copy-shown": true, "copy-text": "Copy again"}));
-    unfold_film(&film, "composite-rows", &fx(&["effects/ui/parts.slint", "effects/ui/vision_status.slint", "effects/ui/composite.slint"], "CompositeCard", "on_screen"), on.clone(), json!({"edit-shown": false, "status": ""}), json!({"edit-shown": true, "status": "Needs two streams"}));
+    unfold_film(&film, "composite-rows", &fx(&["effects/ui/parts.slint", "effects/ui/composite.slint"], "CompositeCard", "on_screen"), on.clone(), json!({"edit-shown": false, "status": ""}), json!({"edit-shown": true, "status": "Needs two streams"}));
     let mic = card_from_files(&["audio/ui/microphone.slint"], "MicrophoneCard", "sound", json!({}));
     unfold_film(&film, "mic-here", &mic, json!({"active": true, "on": true}), json!({"here": false}), json!({"here": true}));
     unfold_film(&film, "mic-status", &mic, json!({"active": true, "on": true, "here": true}), json!({"status-text": "", "fix-shown": false}), json!({"status-short": "Stopped", "status-text": "The virtual microphone stopped taking audio.", "status-kind": "status_err", "fix-shown": true, "fix-text": "Install VB-Cable"}));

@@ -28,7 +28,7 @@ use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::view::{upright_to_shown, Geometry};
 
 pub const NAME: &str = "fun_pack";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/fun_pack.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/fun_pack.slint"));
 const GAME_BOY: &str = include_str!("game_boy.wgsl");
 const CRT: &str = include_str!("crt.wgsl");
 const VHS: &str = include_str!("vhs.wgsl");
