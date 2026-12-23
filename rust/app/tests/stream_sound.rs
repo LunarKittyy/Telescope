@@ -305,6 +305,11 @@ fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
+/// SRT listens over UDP, and Windows can keep a port for itself there that is free over TCP.
+fn free_udp_port() -> u16 {
+    UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
 fn rtsp(port: u16) -> NetworkStream {
     NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }
 }
@@ -336,7 +341,7 @@ fn a_camera_that_wont_send_its_sound_still_shows_its_picture() {
 #[test]
 fn srt_with_aac_is_heard_with_its_picture() {
     if ready("srt") {
-        let port = free_port();
+        let port = free_udp_port();
         let _sending = sent_to(port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
         together("SRT with AAC", NetworkStream::SrtListen { port });
     }
@@ -345,7 +350,7 @@ fn srt_with_aac_is_heard_with_its_picture() {
 #[test]
 fn srt_with_sound_in_big_packets_is_heard_with_its_picture() {
     if ready("srt") {
-        let port = free_port();
+        let port = free_udp_port();
         let _sending = sent_to(port, &AAC, "mpegts", "srt://127.0.0.1:PORT");
         together("SRT with AAC in big packets", NetworkStream::SrtListen { port });
     }
@@ -354,7 +359,7 @@ fn srt_with_sound_in_big_packets_is_heard_with_its_picture() {
 #[test]
 fn srt_with_opus_is_heard_with_its_picture() {
     if ready("srt") {
-        let port = free_port();
+        let port = free_udp_port();
         let _sending = sent_to(port, &["-c:a", "libopus", "-b:a", "64k"], "mpegts", "srt://127.0.0.1:PORT");
         together("SRT with Opus", NetworkStream::SrtListen { port });
     }
