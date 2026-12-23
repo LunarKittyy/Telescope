@@ -20,4 +20,7 @@ class ManifestTest {
 
     @Test
     fun `Preview stays open when dark mode switches`() = assertEquals(emptyList<String>(), rebuiltFor(".PreviewActivity"))
+
+    @Test
+    fun `Notes keep their place when dark mode switches`() = assertEquals(emptyList<String>(), rebuiltFor(".NotesActivity"))
 }
