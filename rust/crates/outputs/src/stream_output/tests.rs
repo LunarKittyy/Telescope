@@ -715,7 +715,7 @@ fn falling_behind_without_light_to_offer_has_no_button() {
 #[test]
 fn falling_behind_on_light_offers_dynamic() {
     let (mut p, mut host) = phone_a();
-    start(&mut p, &mut host, "url");
+    start(&mut p, &mut host, "https://127.0.0.1:41000/v1/video.h264");
     p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
@@ -986,7 +986,8 @@ fn falling_behind_says_when_the_phones_wifi_is_why() {
         p.on_phone_state(&mut host, &s);
         behind(&mut p, &mut host, "phone-a", true);
         let text = &issue(&host, "behind").unwrap().text;
-        assert!(text.starts_with(starts) && text.ends_with("Try Dynamic or lower quality."), "{text}");
+        let advice = if url == wifi { "Try a lower resolution or FPS." } else { "Try Dynamic or lower quality." };
+        assert!(text.starts_with(starts) && text.ends_with(advice), "{text}");
     }
 }
 

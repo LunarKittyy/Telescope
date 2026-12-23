@@ -1920,7 +1920,7 @@ mod tests {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         let cfg = json!({"format": "h264"});
-        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.h264"));
+        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.udp"));
         assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), false)).unwrap().ends_with("/v1/video"));
     }
 
@@ -2087,7 +2087,7 @@ mod tests {
         add(&mut c, "id-a");
         streaming_over(&mut c, usb(), h264());
         c.selected_id = Some("id-b".into()); // the panels moved to another phone, on Heavy
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.h264"));
+        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.udp"));
     }
 
     #[test]
