@@ -546,6 +546,8 @@ impl UpdatesPlugin {
         }
         self.switch_channel(channel);
         host.schedule_save();
+        // One under way asks for the other channel's version, so its answer isn't waited for
+        self.checking = false;
         self.check(host, true);
     }
 
@@ -1077,6 +1079,22 @@ mod tests {
         assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"]);
         assert!(button_shown(&host));
         assert!(last_props(&host, "header")["tip"].as_str().unwrap().contains("0.6.0 nightly 200"));
+    }
+
+    #[test]
+    fn a_channel_picked_during_a_check_doesnt_offer_the_other_channels_version() {
+        let (mut plugin, mut host, fake) = env();
+        // Stable has nothing newer
+        *fake.result.lock().unwrap() = Some(Ok(None));
+        // A check of nightly is on its way
+        plugin.check_id += 1;
+        plugin.checking = true;
+        let id = plugin.check_id;
+        plugin.set_channel(&mut host, "stable");
+        plugin.on_checked(&mut host, id, Ok(Some(newer())));
+        assert_eq!(plugin.channel, "stable");
+        assert_eq!(*fake.channels.lock().unwrap(), vec!["stable"]);
+        assert!(plugin.available.is_none(), "on stable, {:?} is offered", plugin.status_text(&host));
     }
 
     #[test]
