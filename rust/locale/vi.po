@@ -7405,6 +7405,9 @@ msgstr "Điện thoại gửi hình ảnh nhỏ nhất vẫn lấp đầy camera
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Điện thoại đã gửi dữ liệu mà phiên bản này không thể đọc. Hãy cập nhật cả hai ứng dụng lên cùng một phiên bản."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Điện thoại đã dừng truyền phát"
 

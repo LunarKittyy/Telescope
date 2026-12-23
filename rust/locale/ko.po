@@ -7405,6 +7405,9 @@ msgstr "휴대폰은 가상 카메라를 채울 수 있는 가장 작은 화면�
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어요. 두 앱을 모두 동일한 버전으로 업데이트하세요."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "휴대폰이 스트리밍을 중지함"
 

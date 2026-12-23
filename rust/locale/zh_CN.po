@@ -7405,6 +7405,9 @@ msgstr "手机发送的是仍能填满虚拟相机的最小画面，这样电脑
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "手机发送了此版本无法读取的数据。请将两端的应用更新到同一版本。"
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "手机已停止串流"
 

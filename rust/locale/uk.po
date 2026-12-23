@@ -7439,6 +7439,9 @@ msgstr "Телефон надсилає найменше зображення, �
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Телефон надіслав дані, які ця версія не може прочитати. Оновіть обидва додатки до однакової версії."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Телефон зупинив трансляцію"
 

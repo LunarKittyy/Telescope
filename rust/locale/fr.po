@@ -7422,6 +7422,9 @@ msgstr "Le téléphone envoie la plus petite image qui remplit encore la caméra
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Le téléphone a envoyé des données que cette version ne peut pas lire. Mettez à jour les deux applications vers la même version."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Le téléphone a arrêté la diffusion"
 

@@ -7422,6 +7422,9 @@ msgstr "Telefon, sanal kamerayı yine de dolduran en küçük görüntüyü gön
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefon bu sürümün okuyamadığı veriler gönderdi. Her iki uygulamayı da aynı sürüme güncelle."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Telefon yayın yapmayı durdurdu"
 

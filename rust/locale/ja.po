@@ -7405,6 +7405,9 @@ msgstr "スマートフォンは、仮想カメラを満たせる最小のサイ
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "スマートフォンからこのバージョンで読み取れないデータが送信されました。両方のアプリを同じバージョンにアップデートしてください。"
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "スマートフォンのストリーミングが停止しました"
 

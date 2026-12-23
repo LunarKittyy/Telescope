@@ -7405,6 +7405,9 @@ msgstr "Ponsel mengirim gambar terkecil yang tetap mengisi kamera virtual, yang 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Ponsel mengirim data yang tidak dapat dibaca oleh versi ini. Perbarui kedua aplikasi ke versi yang sama."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Ponsel berhenti streaming"
 

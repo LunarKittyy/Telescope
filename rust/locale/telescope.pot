@@ -7387,6 +7387,9 @@ msgstr ""
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr ""
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr ""
 

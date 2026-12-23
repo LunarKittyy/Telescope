@@ -7421,6 +7421,9 @@ msgstr "Telefonen skickar den minsta bild som ändå fyller den virtuella kamera
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefonen skickade data som den här versionen inte kan läsa. Uppdatera båda apparna till samma version."
 
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "Telefonen slutade strömma"
 
