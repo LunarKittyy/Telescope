@@ -337,7 +337,10 @@ fn layouts_are_saved_picked_renamed_and_deleted() {
     assert!(r.plugin.saved_match().is_empty() && r.plugin.card_props()["layout-current"] == -1);
     r.plugin.save_layout(&mut r.host, "Just one");
     assert!(r.plugin.pick(&mut r.host, "Side by side") && r.plugin.layout().tiles.len() == 2);
+    r.host.events.clear();
     r.plugin.rename_layout(&mut r.host, "Side by side", "Two");
+    let renamed = Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": "Side by side", "new": "Two"}) };
+    assert!(r.host.events.contains(&renamed), "its shortcuts hear of it");
     assert!(r.plugin.names() == ["Two", "Just one"] && r.plugin.layout().name == "Two");
     r.plugin.delete_layout(&mut r.host, "Just one");
     assert!(r.plugin.names() == ["Two"] && !r.plugin.pick(&mut r.host, "Just one"));
@@ -832,6 +835,58 @@ fn a_fading_out_tile_keeps_its_cut_out_until_the_transition_has_ended() {
     r.plugin.on_event(&mut r.host, &timer);
     assert_eq!(cut_out_events(&mut r), told(&[("a", false)]));
     assert!(!r.host.scheduled.iter().any(|(_, t)| t == "cut-outs"), "nothing more to look for");
+}
+
+#[test]
+fn the_card_says_why_a_cut_out_tile_stays_empty() {
+    use telescope_core::frame::Alpha;
+    let mut r = rig();
+    r.two_streams(0.0);
+    let why = |r: &Rig| (r.plugin.card_props()["vision-text"].as_str().unwrap().to_string(), r.plugin.card_props()["vision-download"] == true);
+    let look = |r: &mut Rig| {
+        let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::CUT_OUT_NOTE_TIMER.into() };
+        r.plugin.on_event(&mut r.host, &timer);
+    };
+    let give = |r: &Rig, alpha: Option<Alpha>| {
+        let now = monotonic_ns();
+        for sf in r.store.frames.lock().unwrap().iter_mut() {
+            sf.frame.time_ns = now;
+            sf.frame.clear_alpha();
+            if let Some(alpha) = &alpha {
+                sf.frame.set_alpha(Arc::new(alpha.clone()));
+            }
+        }
+    };
+    let nobody = || Alpha::new(160, 90, vec![0; 160 * 90], false).keep_opaque_when_empty();
+    with_cut_out(&mut r, false, true);
+    assert_eq!(why(&r).0, "", "it gets a moment first");
+    look(&mut r);
+    assert_eq!(why(&r).0, "Cut out needs the Background or Chroma key plugin.");
+    r.host.plugins.push("background".into());
+    look(&mut r);
+    assert_eq!(why(&r).0, "Phone B has an effect on that doesn't work with Cut out.");
+    give(&r, Some(nobody()));
+    r.host.vision = Some(telescope_core::vision::MISSING.into());
+    r.host.pack = telescope_core::vision::VisionPack { available: true, size_mb: 47, ..Default::default() };
+    look(&mut r);
+    assert_eq!(why(&r), ("One-time download required (about 47 MB).".into(), true));
+    r.host.pack.available = false;
+    look(&mut r);
+    assert_eq!(why(&r), ("This doesn't work on this computer's processor.".into(), false));
+    r.host.vision = Some("ready".into());
+    look(&mut r);
+    assert_eq!(why(&r).0, "", "nobody in front of the camera is no problem");
+    // a key that finds nobody says nothing about vision
+    r.host.vision = Some(telescope_core::vision::MISSING.into());
+    give(&r, Some(Alpha::new(160, 90, vec![0; 160 * 90], false)));
+    look(&mut r);
+    assert_eq!(why(&r).0, "");
+    give(&r, None);
+    look(&mut r);
+    assert_ne!(why(&r).0, "");
+    with_cut_out(&mut r, false, false);
+    assert_eq!(why(&r).0, "");
+    assert!(!r.host.scheduled.iter().any(|(_, t)| t == CompositePlugin::CUT_OUT_NOTE_TIMER));
 }
 
 #[test]

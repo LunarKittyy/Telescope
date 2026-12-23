@@ -113,10 +113,42 @@ def find(rgb: np.ndarray) -> Seen | None:
     return Seen(number if good else None, turn, bool(mirrored), float(np.hypot(*right) * 2 / max(rgb.shape[:2])), colours)
 
 
-def i420_to_rgb(data, width: int, height: int) -> np.ndarray:
-    """BT.709 limited range, as the desktop writes it."""
+def i420_to_rgb(data, width: int, height: int, step: int = 1) -> np.ndarray:
+    """BT.709 limited range, as the desktop writes it. step: 1, or an even number to take only every so many pixels, which is a lot faster."""
     raw = np.frombuffer(data, np.uint8, width * height * 3 // 2)
-    y = (raw[:width * height].reshape(height, width).astype(np.float32) - 16) * 1.164
-    chroma = raw[width * height:].reshape(2, height // 2, width // 2).astype(np.float32) - 128
-    u, v = (c.repeat(2, 0).repeat(2, 1) for c in chroma)
+    y = (raw[:width * height].reshape(height, width)[::step, ::step].astype(np.float32) - 16) * 1.164
+    chroma = raw[width * height:].reshape(2, height // 2, width // 2)
+    chroma = chroma.repeat(2, 1).repeat(2, 2) if step == 1 else chroma[:, ::step // 2, ::step // 2]
+    u, v = chroma[:, :y.shape[0], :y.shape[1]].astype(np.float32) - 128
     return np.stack([y + 1.793 * v, y - 0.213 * u - 0.533 * v, y + 2.112 * u], -1).clip(0, 255).astype(np.uint8)
+
+
+def number(data, width: int, height: int) -> int | None:
+    """Only the frame's number, quick enough for every picture of a stream."""
+    seen = find(i420_to_rgb(data, width, height, max(1, max(width, height) // 960 * 2)))
+    return seen and seen.number
+
+
+@dataclass
+class Flow:
+    """How the pictures came out of the virtual camera for a while."""
+    fps: float      # different pictures a second
+    freeze: float   # the longest time one stood still, in seconds
+    clock: float    # when the video's frame 0 would have come out. A later one is a longer delay, and only that
+    late: float     # how much later than usual the pictures came, median, in seconds
+    latest: float   # the same for the latest twentieth
+
+    def __str__(self) -> str:
+        return f"{self.fps:.0f} fps, longest freeze {self.freeze:.1f} s, {self.late:.1f} s later than usual and {self.latest:.1f} s at worst"
+
+
+def flow(shown: list, usual: Flow | None, until: float) -> Flow:
+    """shown: (time, number) of each picture. usual: the same stream on a good network."""
+    fresh = [shown[0], *(b for a, b in zip(shown, shown[1:]) if b[1] != a[1])]
+    times = [t for t, _ in fresh]
+    clocks = np.array([t - n / FPS for t, n in fresh])
+    since = usual.clock if usual else clocks[0]
+    # The video starts over, so a delay is only known up to its length. Five seconds of it are left for being early
+    loop = FRAMES / FPS
+    late = (clocks - since + 5) % loop - 5
+    return Flow(len(fresh) / (until - times[0]), max(b - a for a, b in zip(times, [*times[1:], until])), since + float(np.median(late)), float(np.median(late)), float(np.percentile(late, 95)))

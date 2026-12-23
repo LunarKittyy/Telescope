@@ -1556,6 +1556,9 @@ msgstr "直切"
 msgid "Cut out"
 msgstr "抠出"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "更精细地抠出发丝和边缘，约占用一个 CPU 核心的 40%。"
 
@@ -2893,8 +2896,8 @@ msgstr "它会保留在你的来源中，并重新出现在来源列表中。"
 msgid "It stays in your sources but leaves the picker."
 msgstr "它会保留在你的来源中，但不再出现在来源列表中。"
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "它使用“背景”或“色度键”抠出的人像。对于当前查看的串流，若没有其他功能在使用，它会把“背景”切换为“虚化”。其他串流只有在开启“背景”或“色度键”时，才会有透明背景。"
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "其设置已保存，以便在重新开启时使用。"
@@ -9712,6 +9715,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz，{n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} 已存在且不是 v4l2loopback 设备。"
 
@@ -10860,6 +10867,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "当其中两路串流开始运行后，便会自动生效。"
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "它使用“背景”或“色度键”抠出的人像。对于当前查看的串流，若没有其他功能在使用，它会把“背景”切换为“虚化”。其他串流只有在开启“背景”或“色度键”时，才会有透明背景。"
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

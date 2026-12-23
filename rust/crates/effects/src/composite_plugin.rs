@@ -12,6 +12,7 @@ use crate::composite::{clean_layout, clean_layouts, clean_name, layout_dict, sam
 use crate::compositor::{Compositor, Frames};
 use crate::shared::{no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
+use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,7 +31,7 @@ use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "composite";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/composite.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/composite.slint"));
 /// How often the picture is drawn while the stream it goes out on stalls.
 pub const FALLBACK_FPS: u64 = 30;
 /// What the Telescope camera opens at before any stream has said how big it is (vcam.DEFAULT_SIZE).
@@ -320,6 +321,8 @@ pub struct CompositePlugin {
     max_zoom: f64,
     /// The streams whose Cut out was last announced on (Event::CutOutWantedBy), so only a change is announced again.
     cut_outs_told: BTreeSet<String>,
+    /// Why a cut-out tile shows nothing, and whether a download would help; None while no such tile is on.
+    cut_out_note: Option<(String, bool)>,
     /// How the picture goes from one layout to the next when one is switched to.
     transition: Spec,
     /// The Auto director's switch, and what it has seen while it's on.
@@ -349,7 +352,7 @@ impl CompositePlugin {
         let mut plugin = CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
-            max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), transition: Spec::default(), director_on: false,
+            max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
             director: director::Director::new(),
         };
         plugin.prepare();
@@ -612,6 +615,8 @@ impl CompositePlugin {
         self.show(host);
         host.refresh_actions();
         host.schedule_save();
+        // Shortcuts for it hold its name, so they're told where it went
+        host.emit(Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": old, "new": new}) });
     }
 
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
@@ -640,9 +645,12 @@ impl CompositePlugin {
     fn card_props(&self) -> Value {
         let names = self.names();
         let current = names.iter().position(|n| *n == self.saved_match()).map_or(-1, |i| i as i64);
+        let (problem, download) = self.cut_out_note.clone().unwrap_or_default();
         let mut props = Self::fixed_props();
         if let Value::Object(o) = &mut props {
             o.extend([
+                ("vision-text".to_string(), json!(problem)),
+                ("vision-download".to_string(), json!(download)),
                 ("on".to_string(), json!(self.on)),
                 ("layout-items".to_string(), json!(names)),
                 ("layout-current".to_string(), json!(current)),
@@ -714,8 +722,48 @@ impl CompositePlugin {
         }
     }
 
+    const CUT_OUT_NOTE_TIMER: &'static str = "cut-out-note";
+    const CUT_OUT_NOTE_MS: u64 = 1000;
+
+    /// Why this tile's cut-out has nobody in it, and whether a download would help. "" when it has, or nobody is there.
+    fn cut_out_problem(&self, host: &dyn Host, tile: &Tile, frames: &Frames) -> (String, bool) {
+        let Some((frame, _)) = frames.get(&tile.source_id) else { return Default::default() };
+        match frame.alpha() {
+            Some(alpha) if alpha.found_nobody() => vision_row::status(host, &vision_row::background_problem(host)),
+            Some(_) => Default::default(),
+            None if host.has_plugin("background") => (tr("{camera} has an effect on that doesn't work with Cut out.").field("camera", &tile.name), false),
+            None => (tr("Cut out needs the Background or Chroma key plugin."), false),
+        }
+    }
+
+    /// Looks once a second whether a cut-out tile stays empty, while there is one: nothing else says when a stream's frames start or stop having a cut-out.
+    fn watch_cut_outs(&mut self, host: &mut dyn Host) {
+        if !self.on || !self.layout.tiles.iter().any(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id))) {
+            if self.cut_out_note.take().is_some() {
+                host.cancel_schedule(Self::CUT_OUT_NOTE_TIMER);
+            }
+        } else if self.cut_out_note.is_none() {
+            // The first look comes after a second, which the cut-out has to arrive
+            self.cut_out_note = Some(Default::default());
+            host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
+        }
+    }
+
+    fn note_cut_outs(&mut self, host: &mut dyn Host) {
+        let Some(before) = self.cut_out_note.clone() else { return };
+        host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
+        let cut_out = self.layout.tiles.iter().filter(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id)));
+        let frames = self.shared.frames(&self.shared.hub(), None, monotonic_ns());
+        let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|(text, _)| !text.is_empty()).unwrap_or_default();
+        if note != before {
+            self.cut_out_note = Some(note);
+            host.set_ui_props("card", &self.card_props());
+        }
+    }
+
     fn show(&mut self, host: &mut dyn Host) {
         self.tell_cut_outs(host, false);
+        self.watch_cut_outs(host);
         // While it's on it draws from other streams' frames, which only keep coming when the steps run
         host.want_frames(NAME, self.on);
         let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).count();
@@ -845,6 +893,7 @@ impl Plugin for CompositePlugin {
             host.emit(Event::CutOutWanted { source_id, on: false });
         }
         host.cancel_schedule(Self::CUT_OUT_TIMER);
+        host.cancel_schedule(Self::CUT_OUT_NOTE_TIMER);
         host.want_frames(NAME, false);
         host.want_people(NAME, false);
         self.shared.hub().shut = true;
@@ -870,6 +919,7 @@ impl Plugin for CompositePlugin {
                 self.sync_director(host);
             }
             Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_TIMER => self.tell_cut_outs(host, false),
+            Event::TimerFired { owner, token } if owner == NAME && token == Self::CUT_OUT_NOTE_TIMER => self.note_cut_outs(host),
             Event::StreamsChanged { .. } => self.follow_camera(host),
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             Event::CameraOpened { slot: 0, .. } => self.follow_camera(host),
@@ -910,6 +960,7 @@ impl Plugin for CompositePlugin {
                 self.set_director(host, on);
             }
             "reset-clicked" => self.reset(host),
+            "download-clicked" => host.download_vision(),
             "switch-toggled-by-hand" => {
                 let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
                 self.set_on(host, on);
