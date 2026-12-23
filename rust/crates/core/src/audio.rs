@@ -106,8 +106,8 @@ pub trait MicDevice: Send + Sync {
     fn fill_from(&self, fill: Option<FillMic>);
     /// Whether the sound server still has it.
     fn alive(&self) -> bool;
-    /// Whether it was ever asked for sound; true when it can't tell.
-    fn used(&self) -> bool {
-        true
+    /// Whether the sound server let go of it while going on itself, before anything took sound from it. False when it can't tell.
+    fn refused(&self) -> bool {
+        false
     }
 }

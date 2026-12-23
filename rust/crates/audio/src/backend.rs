@@ -67,16 +67,16 @@ impl LinuxMic {
     }
 }
 
-/// A microphone that's gone this soon, before anything recorded from it, was never any good: a restarted PipeWire leaves one that worked.
-const GONE_SOON: Duration = Duration::from_secs(10);
+/// A microphone PipeWire refuses this soon after taking it was never any good.
+const REFUSED_SOON: Duration = Duration::from_secs(10);
 /// After this many of those in a row the pipe source takes over until the microphone is switched off and on.
-const GONE_SOON_MOST: u32 = 2;
+const REFUSED_MOST: u32 = 2;
 
 /// The microphone added to PipeWire.
 #[derive(Default)]
 struct Added {
     device: Option<(Arc<dyn MicDevice>, Instant)>,
-    gone_soon: u32,
+    refused: u32,
 }
 
 /// A microphone right in PipeWire, when that's what plays this computer's sound: one that's still there, or a new one.
@@ -86,12 +86,12 @@ fn ensure_device(added: &Mutex<Added>, devices: Option<&dyn MicDevices>, run: &R
         return Some(there.clone());
     }
     if let Some((gone, since)) = added.device.take() {
-        added.gone_soon = if gone.used() || since.elapsed() >= GONE_SOON { 0 } else { added.gone_soon + 1 };
-        if added.gone_soon == GONE_SOON_MOST {
+        added.refused = if gone.refused() && since.elapsed() < REFUSED_SOON { added.refused + 1 } else { 0 };
+        if added.refused == REFUSED_MOST {
             log::warn!("PipeWire keeps letting go of the microphone; using its pipe source, which is later");
         }
     }
-    if added.gone_soon >= GONE_SOON_MOST {
+    if added.refused >= REFUSED_MOST {
         return None;
     }
     let devices = devices?;
@@ -308,7 +308,7 @@ mod tests {
     #[derive(Default)]
     struct Device {
         gone: AtomicBool,
-        used: AtomicBool,
+        refused: bool,
     }
 
     impl MicDevice for Device {
@@ -316,8 +316,8 @@ mod tests {
         fn alive(&self) -> bool {
             !self.gone.load(Ordering::SeqCst)
         }
-        fn used(&self) -> bool {
-            self.used.load(Ordering::SeqCst)
+        fn refused(&self) -> bool {
+            self.refused
         }
     }
 
@@ -327,7 +327,8 @@ mod tests {
             if self.refuses.load(Ordering::SeqCst) {
                 return Err("no".into());
             }
-            let device = Arc::new(Device { gone: AtomicBool::new(self.drops.load(Ordering::SeqCst)), ..Device::default() });
+            let refused = self.drops.load(Ordering::SeqCst);
+            let device = Arc::new(Device { gone: AtomicBool::new(refused), refused });
             self.added.lock().unwrap().push(device.clone());
             Ok(device)
         }
@@ -445,7 +446,6 @@ mod tests {
         for _ in 0..6 {
             assert!(open().unwrap().device().is_some());
             let device = pipewire.added.lock().unwrap().last().unwrap().clone();
-            device.used.store(true, Ordering::SeqCst); // an app recorded from it, even if only for a moment
             device.gone.store(true, Ordering::SeqCst);
         }
     }

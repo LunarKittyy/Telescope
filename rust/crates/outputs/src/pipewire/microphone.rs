@@ -113,7 +113,7 @@ impl MicDevice for Microphone {
         !self.shared.failed.load(Ordering::SeqCst) && !self.connection.is_dead()
     }
 
-    fn used(&self) -> bool {
-        self.shared.used.load(Ordering::Relaxed)
+    fn refused(&self) -> bool {
+        !self.shared.used.load(Ordering::Relaxed) && !self.connection.is_dead()
     }
 }
