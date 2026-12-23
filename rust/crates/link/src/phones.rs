@@ -518,6 +518,9 @@ pub struct RouteResolver {
     pub discover: Discover,
     pub client: ClientFactory,
     pub wifi_timeout: Duration,
+    /// Addresses the phone was heard from lately. It's there, so one that's slow to answer gets heard_timeout.
+    pub heard: Vec<String>,
+    pub heard_timeout: Duration,
 }
 
 impl RouteResolver {
@@ -701,7 +704,8 @@ impl RouteResolver {
         let mut results: Vec<Option<Option<Resolution>>> = vec![None; candidates.len()];
         let (tx, rx) = std::sync::mpsc::channel::<(usize, Option<Resolution>)>();
         for (i, ip) in candidates.into_iter().enumerate() {
-            let (tx, client_of, timeout, phone) = (tx.clone(), self.client.clone(), self.wifi_timeout, phone.clone());
+            let timeout = if self.heard.contains(&ip) { self.heard_timeout } else { self.wifi_timeout };
+            let (tx, client_of, phone) = (tx.clone(), self.client.clone(), phone.clone());
             std::thread::spawn(move || tx.send((i, RouteResolver::probe_wifi(&client_of, timeout, &phone, &ip))));
         }
         drop(tx);
@@ -796,6 +800,8 @@ pub(crate) mod tests {
         pub auths: Arc<Mutex<Vec<PhoneAuth>>>,
         /// How long a base URL takes to answer hello.
         pub delays: HashMap<String, Duration>,
+        /// Answers this late, which is too late for a shorter timeout.
+        pub slow: HashMap<String, Duration>,
     }
 
     struct Client {
@@ -804,7 +810,13 @@ pub(crate) mod tests {
     }
 
     impl SessionApi for Client {
-        fn hello(&self, _timeout: Duration) -> Hello {
+        fn hello(&self, timeout: Duration) -> Hello {
+            if let Some(slow) = self.net.slow.get(&self.base) {
+                std::thread::sleep(timeout.min(*slow));
+                if *slow > timeout {
+                    return Hello::status(HelloStatus::None);
+                }
+            }
             if let Some(delay) = self.net.delays.get(&self.base) {
                 std::thread::sleep(*delay);
             }
@@ -871,6 +883,8 @@ pub(crate) mod tests {
             discover: Box::new(move |_| discovered.clone()),
             client: net.factory(),
             wifi_timeout: Duration::from_millis(100),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_millis(100),
         }, ports)
     }
 
@@ -1107,6 +1121,16 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_phone_that_was_just_heard_may_answer_slowly() {
+        let mut net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false))]);
+        net.slow = [(WIFI.to_string(), Duration::from_millis(400))].into();
+        let mut resolver = resolver(&net, &[], true, &[]).0;
+        assert_eq!(resolver.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Unreachable);
+        (resolver.heard, resolver.heard_timeout) = (vec!["192.168.1.40".into()], Duration::from_secs(5));
+        assert_eq!(resolver.resolve(&phone(), RoutePreference::Auto).status, PhoneStatus::Ready);
+    }
+
+    #[test]
     fn the_first_candidate_still_wins_when_a_later_one_answers_first() {
         let net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false)), ("https://192.168.1.77:7480", answers("ph-1", PingStatus::Paired, false))]);
         // 192.168.1.40 is slow but ranks after the discovered .77? No: discovered comes first, so make the first one the slow one
@@ -1222,6 +1246,8 @@ pub(crate) mod tests {
             discover: Box::new(|_| Vec::new()),
             client: net.factory(),
             wifi_timeout: Duration::from_millis(100),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_millis(100),
         }, forwards)
     }
 
@@ -1351,6 +1377,8 @@ pub(crate) mod tests {
             tunnels: Arc::new(UsbTunnels::new(|_, _| None, |_, _| {})), discover: Box::new(|_| vec!["127.0.0.1".into()]),
             client: Arc::new(move |base, auth| Box::new(SessionClient::new(&base.replace(":7480", &format!(":{port}")), auth))),
             wifi_timeout: Duration::from_secs(1),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_secs(1),
         };
         let phone = PairedPhone { ips: vec![], cert_sha256: pin_of("phone"), ..phone() };
         assert_eq!(resolver.resolve(&phone, RoutePreference::Auto).status, PhoneStatus::Unreachable);
