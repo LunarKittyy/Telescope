@@ -2034,7 +2034,8 @@ impl Plugin for StargazerPlugin {
         self.camera = cfg.get("camera") == Some(&Value::Bool(true));
         self.use_zoom = cfg.get("use_zoom") == Some(&Value::Bool(true));
         self.shot_initialized = cfg.get("shot").is_some() || self.input == Input::Photos;
-        self.shot_default = self.input == Input::Photos && (cfg.get("shot").is_none() || cfg.get("shot_default") == Some(&Value::Bool(true)));
+        let kept = cfg.get("shot").is_some();
+        self.shot_default = if kept { cfg.get("shot_default") == Some(&Value::Bool(true)) } else { self.input == Input::Photos };
         self.shot = cfg.get("shot").cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_else(|| {
             if self.input == Input::Photos { Self::default_shot() } else { ShotChoice::default() }
         });
