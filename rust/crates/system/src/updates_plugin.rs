@@ -814,7 +814,11 @@ impl Plugin for UpdatesPlugin {
                 self.maybe_auto_check(host);
             }
             Event::TimerFired { token, .. } if token == "restart" => {
-                if let Some(argv) = self.relaunch_argv.take() {
+                if self.relaunch_argv.is_some() && in_use(host) {
+                    // A stream began since the stop that brought this: its own stop brings it again
+                    self.phase = Phase::RestartPending;
+                    self.refresh(host);
+                } else if let Some(argv) = self.relaunch_argv.take() {
                     self.restart_into(host, &argv);
                 }
             }
@@ -1412,6 +1416,24 @@ mod tests {
         plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
         assert_eq!(*fake.relaunched.lock().unwrap(), vec![vec!["start.sh".to_string()]]);
         assert_eq!(quits(&host), 1);
+    }
+
+    #[test]
+    fn a_stream_begun_just_before_the_restart_isnt_cut_off_by_it() {
+        let (mut plugin, mut host, fake) = env();
+        plugin.check(&mut host, false);
+        plugin.phase = Phase::Downloading;
+        host.streaming = true;
+        plugin.on_installed(&mut host, Ok((200, InstallResult { relaunch: vec!["start.sh".into()], skipped: vec![] })));
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        host.streaming = true;
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert!(fake.relaunched.lock().unwrap().is_empty() && quits(&host) == 0);
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert_eq!((fake.relaunched.lock().unwrap().len(), quits(&host)), (1, 1), "it restarts once that one stops");
     }
 
     #[test]
