@@ -309,7 +309,7 @@ impl PhototrapPlugin {
     }
 
     /// The photo options for the picks and what the lens offers.
-    fn options(&self, caps: &StillCaps, host: &dyn Host) -> Value {
+    fn options(&self, caps: &StillCaps) -> Value {
         let mut choices = defaults();
         choices.insert("use_zoom".into(), json!(self.use_zoom));
         let burst = caps.burst_max >= 2;
@@ -320,7 +320,8 @@ impl PhototrapPlugin {
         if night {
             choices.insert("mode".into(), json!("night"));
         }
-        let rotation = host.view().rotation.filter(|r| [90, 180, 270].contains(r)).unwrap_or(0);
+        // Its own phone's, which the one on screen may not be
+        let rotation = self.orientation.rotation.filter(|r| [90, 180, 270].contains(r)).unwrap_or(0);
         let mut options = build_options(caps, &choices, rotation);
         if caps.camera {
             if let Some(map) = options.as_object_mut() { map.remove("quality"); }
@@ -535,7 +536,7 @@ impl PhototrapPlugin {
         }
         let Some(raw) = host.still_caps(Some(&source)) else { return };
         let caps: StillCaps = serde_json::from_value(raw).unwrap_or_default();
-        let mut options = self.running(&*host, |p| p.options(&caps, host));
+        let mut options = self.running(&*host, |p| p.options(&caps));
         // The host looks again when the request is about to go to the phone
         options["skip_if_hidden"] = json!(true);
         let Some(id) = host.take_still(&options, &self.folder, Some(&source)) else { return };

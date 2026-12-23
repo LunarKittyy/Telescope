@@ -762,16 +762,16 @@ fn trap_shot_choices_survive_night_presets_and_reset() {
     p.set_config(&json!({"shot": {"shutter_s": 0.004, "iso": 800}})).unwrap();
     p.setup(&mut h);
     let saved = p.get_config()["shot"].clone();
-    assert_eq!(p.options(p.caps.as_ref().unwrap(), &h)["shot"], saved);
+    assert_eq!(p.options(p.caps.as_ref().unwrap())["shot"], saved);
     click(&mut p, &mut h, "night-toggled", json!(true));
     assert_eq!(card(&h)["shot-shutter-enabled"], false);
     assert_eq!(card(&h)["shot-iso-enabled"], false);
-    assert!(p.options(p.caps.as_ref().unwrap(), &h).get("shot").is_none());
+    assert!(p.options(p.caps.as_ref().unwrap()).get("shot").is_none());
     click(&mut p, &mut h, "shot-iso-picked", json!(0));
     assert_eq!(p.get_config()["shot"], saved);
     p.apply_preset(&mut h, &json!({"night": false})).unwrap();
     assert_eq!(p.preset_config()["shot"], saved);
-    assert_eq!(p.options(p.caps.as_ref().unwrap(), &h)["shot"], saved);
+    assert_eq!(p.options(p.caps.as_ref().unwrap())["shot"], saved);
     click(&mut p, &mut h, "reset-clicked", Value::Null);
     assert!(p.get_config().get("shot").is_none());
 }
@@ -788,7 +788,7 @@ fn the_trap_focus_slider_sets_the_photos_focus_and_night_holds_it() {
     assert_eq!(card(&h)["shot-focus-enabled"], true);
     click(&mut p, &mut h, "shot-focus-moved", json!(250.0));
     assert_eq!(p.get_config()["shot"], json!({"focus_diopters": 2.5}));
-    assert_eq!(p.options(p.caps.as_ref().unwrap(), &h)["shot"], json!({"focus_diopters": 2.5}));
+    assert_eq!(p.options(p.caps.as_ref().unwrap())["shot"], json!({"focus_diopters": 2.5}));
     assert_eq!(p.preset_config()["shot"], json!({"focus_diopters": 2.5}));
     click(&mut p, &mut h, "night-toggled", json!(true));
     assert_eq!(card(&h)["shot-focus-enabled"], false);
@@ -818,7 +818,7 @@ fn phototrap_use_zoom_defaults_off_and_survives_a_preset() {
     assert_eq!(preset["use_zoom"], true);
     let (mut restored, _) = plugin();
     restored.apply_preset(&mut h, &preset).unwrap();
-    assert_eq!(restored.options(&serde_json::from_value(caps()).unwrap(), &h)["use_zoom"], true);
+    assert_eq!(restored.options(&serde_json::from_value(caps()).unwrap())["use_zoom"], true);
     restored.apply_preset(&mut h, &json!({"use_zoom": false})).unwrap();
     assert_eq!(restored.get_config()["use_zoom"], false);
 }
@@ -940,4 +940,20 @@ fn the_focus_dot_follows_the_lens_while_customise_camera_is_open() {
     assert_eq!(asks(&h), 2, "each tick asks again");
     click(&mut p, &mut h, "customize-toggled", json!(false));
     assert!(!h.scheduled.iter().any(|(_, t)| t == "focus_poll"), "closing Customise camera stops the asking");
+}
+
+#[test]
+fn photos_of_the_armed_phone_are_turned_its_own_way() {
+    let (mut p, mut h, _) = armed();
+    moved(&mut p, &mut h);
+    // The panels move to another phone, which is mounted upright
+    h.focused = Some("other".into());
+    h.view.rotation = Some(90);
+    p.on_focus_lost(&mut h);
+    p.on_focus_gained(&mut h, &StreamInfo { source_id: "other".into(), url: "u".into(), session: 0 });
+    p.taking.clear();
+    p.ready_at = 0.0;
+    moved(&mut p, &mut h);
+    assert_eq!(h.stills_taken.len(), 2);
+    assert_eq!(h.stills_taken[0].0, h.stills_taken[1].0);
 }
