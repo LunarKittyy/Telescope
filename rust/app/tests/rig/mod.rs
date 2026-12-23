@@ -26,7 +26,7 @@ use telescope_core::control_groups::CommandOrder;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_shell::offscreen;
 use telescope_shell::session::SourceRef;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Report, Run};
 use telescope_shell::window::{self, Window, WindowOptions};
 use telescope_shell::worker::{Events, Opener, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
 
@@ -199,6 +199,8 @@ pub struct FakeLink {
     pub stops_hang: AtomicBool,
     /// The video URLs of the next USB routes opened, each on a forward of its own.
     pub usb_forwards: Mutex<std::collections::VecDeque<String>>,
+    /// Recovery's next moves wait here to hear whether their route opens.
+    pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
 }
 
 impl FakeLink {
@@ -223,6 +225,13 @@ impl FakeLink {
         }
         drop(phones);
         self.release.notify_all();
+    }
+
+    /// One of recovery's next moves waits until it's told whether its route opens.
+    pub fn hold_move(&self) -> std::sync::mpsc::Sender<bool> {
+        let (says, opens) = std::sync::mpsc::channel();
+        self.held_moves.lock().unwrap().push_back(opens);
+        says
     }
 
     /// This phone paired again.
@@ -352,6 +361,10 @@ impl Link for FakeLink {
     }
     fn adopt_route(&self, source_id: Option<&str>, route: &RouteSpec) -> Option<String> {
         note(&self.log, format!("adopt {} {route:?}", source_id.unwrap_or("")));
+        let held = self.held_moves.lock().unwrap().pop_front();
+        if held.is_some_and(|opens| !opens.recv().unwrap_or(false)) {
+            return None;
+        }
         Some("https://moved:8080/v1/video.h264".to_string())
     }
     fn show_problem(&self, source_id: Option<&str>, res: &Resolution) {
@@ -879,6 +892,11 @@ impl Rig {
         self.w.source(Some(id))
     }
 
+    /// What one of the phone's threads found out reaches the window.
+    pub fn answers(&self, id: &str, run: Run, answer: Answer) {
+        self.w.phone_report(Report { source_id: id.into(), run, answer });
+    }
+
     pub fn session_id(&self, id: &str) -> u64 {
         self.source(id).session().expect("a stream").id
     }
@@ -886,7 +904,7 @@ impl Rig {
     /// The phone's state coming back for its stream.
     pub fn phone_says(&self, id: &str, state: Value) {
         let session_id = self.session_id(id);
-        self.w.phone_report(Report::State { source_id: id.into(), session_id, state });
+        self.answers(id, Run::Stream(session_id), Answer::State(state));
     }
 
     /// A window property's text, by name.
