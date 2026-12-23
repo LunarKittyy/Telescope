@@ -70,7 +70,7 @@ const FRAMING: Kind = Kind {
 const NOTES: Kind = Kind { group: "on_screen", extra: &[], images: &[], callbacks: &[("size-moved", "float"), ("text-edited", "string")] };
 const BACKGROUND: Kind = Kind {
     group: "look",
-    extra: &[("blur-peek", "string"), ("vision-text", "string"), ("vision-download", "bool")],
+    extra: &[("blur-peek", "string")],
     images: &["blur-picture", "picture-thumb"],
     callbacks: &[("blur-moved", "float"), ("blur-peek-open", "bool"), ("mode-picked", "int")],
 };

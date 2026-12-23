@@ -4034,9 +4034,6 @@ msgstr "Cần tải về một lần (khoảng {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Cần tải về một lần (khoảng {mb} MB). Cho đến lúc đó, bản tách nền thông thường sẽ được dùng."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Trên bộ xử lý của máy tính này, chỉ Tách nền chất lượng cao là dùng được."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Chỉ điện thoại mới có thể tắt camera và tiếp tục truyền phát mic."
 
@@ -11267,6 +11264,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Khi trình cài đặt VB-Cable báo hoàn tất, hãy khởi động lại máy tính, sau đó tắt rồi bật lại tùy chọn này."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Trên bộ xử lý của máy tính này, chỉ Tách nền chất lượng cao là dùng được."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Chỉ luồng phát của điện thoại mới có video mà tính năng này cần."

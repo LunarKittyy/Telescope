@@ -842,7 +842,7 @@ fn the_card_says_why_a_cut_out_tile_stays_empty() {
     use telescope_core::frame::Alpha;
     let mut r = rig();
     r.two_streams(0.0);
-    let why = |r: &Rig| (r.plugin.card_props()["vision-text"].as_str().unwrap().to_string(), r.plugin.card_props()["vision-download"] == true);
+    let why = |r: &Rig| r.plugin.card_props()["cut-out-text"].as_str().unwrap().to_string();
     let look = |r: &mut Rig| {
         let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::CUT_OUT_NOTE_TIMER.into() };
         r.plugin.on_event(&mut r.host, &timer);
@@ -857,35 +857,21 @@ fn the_card_says_why_a_cut_out_tile_stays_empty() {
             }
         }
     };
-    let nobody = || Alpha::new(160, 90, vec![0; 160 * 90], false).keep_opaque_when_empty();
     with_cut_out(&mut r, false, true);
-    assert_eq!(why(&r).0, "", "it gets a moment first");
+    assert_eq!(why(&r), "", "it gets a moment first");
     look(&mut r);
-    assert_eq!(why(&r).0, "Cut out needs the Background or Chroma key plugin.");
+    assert_eq!(why(&r), "Cut out needs the Background or Chroma key plugin.");
     r.host.plugins.push("background".into());
     look(&mut r);
-    assert_eq!(why(&r).0, "Phone B has an effect on that doesn't work with Cut out.");
-    give(&r, Some(nobody()));
-    r.host.vision = Some(telescope_core::vision::MISSING.into());
-    r.host.pack = telescope_core::vision::VisionPack { available: true, size_mb: 47, ..Default::default() };
-    look(&mut r);
-    assert_eq!(why(&r), ("One-time download required (about 47 MB).".into(), true));
-    r.host.pack.available = false;
-    look(&mut r);
-    assert_eq!(why(&r), ("This doesn't work on this computer's processor.".into(), false));
-    r.host.vision = Some("ready".into());
-    look(&mut r);
-    assert_eq!(why(&r).0, "", "nobody in front of the camera is no problem");
-    // a key that finds nobody says nothing about vision
-    r.host.vision = Some(telescope_core::vision::MISSING.into());
+    assert_eq!(why(&r), "Phone B has an effect on that doesn't work with Cut out.");
     give(&r, Some(Alpha::new(160, 90, vec![0; 160 * 90], false)));
     look(&mut r);
-    assert_eq!(why(&r).0, "");
+    assert_eq!(why(&r), "", "nobody in front of the camera is no problem");
     give(&r, None);
     look(&mut r);
-    assert_ne!(why(&r).0, "");
+    assert_ne!(why(&r), "");
     with_cut_out(&mut r, false, false);
-    assert_eq!(why(&r).0, "");
+    assert_eq!(why(&r), "");
     assert!(!r.host.scheduled.iter().any(|(_, t)| t == CompositePlugin::CUT_OUT_NOTE_TIMER));
 }
 

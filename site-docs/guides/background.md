@@ -38,6 +38,10 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 **Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
+{% <upcoming version="5.5.0"> %}
+Background works without a download and takes far less of the processor on a computer with a graphics card. Hair and hands get a cleaner outline that keeps up when you move.
+{% </upcoming> %}
+
 {% <trouble> %}
 My hair or hands get cut off
 : Switch on **High quality cutout** on the card. It's a second download (about 25 MB on Linux, 20 MB on Windows) and uses more of the processor. Better light on you also helps.
