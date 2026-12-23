@@ -1006,6 +1006,11 @@ impl Window {
             WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
+            WorkerEvent::PhoneDraws(drawing) => {
+                if let Some(session) = source.session().filter(|_| source.kind.as_phone().is_some()) {
+                    session.client.send(&drawing);
+                }
+            }
             WorkerEvent::Moved(url) => self.moved_over(&source, Some(&worker), &url),
             WorkerEvent::MoveFailed(url) => {
                 if let Some(phone) = source.kind.as_phone() {

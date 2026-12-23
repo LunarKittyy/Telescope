@@ -109,6 +109,8 @@ pub enum WorkerEvent {
     FrameSizeChanged(u32, u32),
     /// The decoder changed mid-stream and has nothing to start from until a keyframe.
     NeedsKeyframe,
+    /// The `draw` control for the stream's phone: which steps it draws into the picture for this computer from now on.
+    PhoneDraws(serde_json::Value),
     /// The virtual camera couldn't be opened or written to, with why. The phone is fine.
     CameraFailed(String),
 }
@@ -301,6 +303,25 @@ impl Settle {
         self.since = None;
         true
     }
+}
+
+/// Set once this computer couldn't keep up with effects the phone can draw. It stays for the run of the app, so later streams have the phone draw from their start.
+static PHONE_HELPS: AtomicBool = AtomicBool::new(false);
+
+/// Whether the phone is to draw what it can: this computer couldn't keep up, or TELESCOPE_PHONE_DRAWS is set (for trying it on a fast one).
+fn phone_helps() -> bool {
+    static ASKED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("TELESCOPE_PHONE_DRAWS").is_some());
+    *ASKED || PHONE_HELPS.load(Ordering::Relaxed)
+}
+/// The share of a picture's time the steps may take, and of the pictures that may be dropped, before the phone is asked to draw effects.
+const STEPS_FULL: f32 = 0.4;
+const DROPPED_TOO_MANY: f32 = 0.1;
+/// How many windows of 2 s in a row have to be like that.
+const SLOW_WINDOWS: u32 = 2;
+
+/// Whether effects a phone could draw are more than this computer has room for: `share` is phone_could_save, `dropped` the share of a window's pictures.
+fn steps_too_slow(share: f32, dropped: f32) -> bool {
+    share > STEPS_FULL || (share > 0.0 && dropped > DROPPED_TOO_MANY)
 }
 
 /// What a frame's transparency goes over before the virtual camera gets it: black, until a layout can say another colour.
@@ -499,6 +520,8 @@ struct Shared {
     newest_arrival: AtomicU64,
     /// Frames that arrived and were dropped before the steps because they couldn't keep up, so the rate that counts is what is left.
     frames_shed: AtomicU64,
+    /// The pipeline's phone_could_save after the last picture, as f32 bits, for a thread that must not wait for the steps.
+    phone_could_save: AtomicU32,
     /// Why the virtual camera last didn't open, as already said.
     camera_refused: Mutex<Option<String>>,
     /// Frames that made it through the steps and into the slot, which the camera loop counts the ones it skipped from. Locked around the slot's
@@ -665,7 +688,7 @@ impl StreamWorker {
             restart_vcam: Flag::default(), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
-            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
+            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), phone_could_save: AtomicU32::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
@@ -1059,6 +1082,9 @@ impl Shared {
             log::info!("An app is reading the camera again (or something needs frames): the frame steps and vision carry on");
         }
         let pipeline = publish.0.as_mut();
+        if !self.plugin_source {
+            pipeline.let_phone_draw(phone_helps());
+        }
         let arrived = frame.time_ns;
         let Ok(prepared) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             // what the steps that keep pictures of their own hold is from before the gap
@@ -1105,6 +1131,10 @@ impl Shared {
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
         publish.1 = seq;
+        self.phone_could_save.store(publish.0.phone_could_save().to_bits(), Ordering::Relaxed);
+        if let Some(drawing) = publish.0.take_phone_drawing() {
+            (self.events)(WorkerEvent::PhoneDraws(drawing));
+        }
         true
     }
 
@@ -1891,6 +1921,7 @@ impl Shared {
         let (mut t0, mut bytes0, mut recv0) = (Instant::now(), arrived.bytes, arrived.received);
         let mut shed0 = self.frames_shed.load(Ordering::Relaxed);
         let mut weak_streak = 0;
+        let mut slow_windows = 0;
         let mut pacer = Pacer::new(period);
         let (mut seen, mut fitted): (u64, Option<Frame>) = (0, None);
         let mut fitted_to = (cam_w, cam_h);
@@ -2062,6 +2093,13 @@ impl Shared {
                 let shed_now = self.frames_shed.load(Ordering::Relaxed);
                 let delivered_fps = (recv_now - recv0).saturating_sub(shed_now - shed0) as f64 / secs;
                 (self.events)(WorkerEvent::Rate { fps: delivered_fps, size: (src_w, src_h) });
+                let arrived_now = (recv_now - recv0).max(1) as f32;
+                let could_save = f32::from_bits(self.phone_could_save.load(Ordering::Relaxed));
+                let slow = self.steps_judged() && steps_too_slow(could_save, (shed_now - shed0) as f32 / arrived_now);
+                slow_windows = if slow { slow_windows + 1 } else { 0 };
+                if slow_windows == SLOW_WINDOWS && !PHONE_HELPS.swap(true, Ordering::Relaxed) {
+                    log::info!("This computer can't keep up with the effects: the phone is asked to draw them");
+                }
                 let mbps = (bytes_now - bytes0) as f64 * 8.0 / secs / 1_000_000.0;
                 // Warn only if frames sustainedly arrive well under the target rate. A window that started while the
                 // phone was still settling says nothing about the link, and nothing at all is a dropped link.
@@ -2318,6 +2356,7 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.capture_ns = frame.capture_ns;
     f.phone_share = frame.phone_share;
     f.phone_lens = frame.phone_lens.clone();
+    f.phone_drew = frame.phone_drew;
     f
 }
 
@@ -2332,6 +2371,13 @@ fn is_new_failure(last: &mut Option<String>, now: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_phone_is_asked_for_effects_that_cost_too_much_and_never_for_a_slow_decoder() {
+        for (share, dropped, asks) in [(0.0, 0.0, false), (0.0, 0.9, false), (0.2, 0.0, false), (0.2, 0.3, true), (0.5, 0.0, true), (1.0, 0.0, true)] {
+            assert_eq!(steps_too_slow(share, dropped), asks, "{share} of the time, {dropped} dropped");
+        }
+    }
+
     #[test]
     fn an_open_failure_is_logged_once_until_it_changes() {
         let mut last = None;

@@ -571,6 +571,16 @@ pub trait FramePipeline: Send {
     fn is_empty(&self) -> bool;
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
+    /// Whether the stream's phone may be asked to draw steps into the picture before it sends it, for a computer that can't keep up.
+    fn let_phone_draw(&mut self, _on: bool) {}
+    /// The `draw` control the phone needs now, once each time it changes.
+    fn take_phone_drawing(&mut self) -> Option<serde_json::Value> {
+        None
+    }
+    /// The share of a picture's time the steps took lately: 0 while none of them is one the phone could draw, 1 while such a step can't be shown here at all.
+    fn phone_could_save(&self) -> f32 {
+        0.0
+    }
     /// Where to count what each step costs while the stats ask for it (Timers::on); a pipeline that can't just doesn't.
     fn set_stats(&mut self, _stats: Arc<crate::stats::SourceStats>) {}
     /// Set while the first step to run does it on the graphics card: the only frames a decoder may leave on the card are the ones this wants.

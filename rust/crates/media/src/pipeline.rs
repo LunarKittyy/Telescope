@@ -5,6 +5,7 @@
 //! run either way goes where core::balance says, which hears from here what each frame waited for the card.
 
 use crate::gpu::{self, Gpu, Held, MaskPlane};
+use crate::phone_draw::{Part, PhoneDraws};
 use crate::transfers;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -106,12 +107,19 @@ struct Entry {
     timer: Option<Arc<Timer>>,
     /// Which shader and settings it was made with (a step with a card half), to tell it from the one a frame already went through.
     sig: Option<u64>,
+    /// The phone drew it into the picture in hand, so it has nothing to do on this one (idle is set with it).
+    drawn: bool,
+    /// What its CPU half gives the shader for a picture of this size, once a phone may draw it: None for a step that gives something else each time.
+    sized: Option<Sized>,
 }
+
+/// A step's uniforms and pictures for one size (CpuStep::card_uniforms, card_size_textures), None when they aren't the same each time.
+type Sized = ((u32, u32), Option<(serde_json::Value, Vec<(String, Frame)>)>);
 
 impl Entry {
     fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>, source: Option<&str>) -> Entry {
         let kind = Kind::of(step);
-        let mut entry = Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, idle: false, no_shader: false, no_textures: false, has_textures: false, timer };
+        let mut entry = Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, idle: false, no_shader: false, no_textures: false, has_textures: false, timer, drawn: false, sized: None };
         entry.idle = entry.idle_on(source, false);
         entry
     }
@@ -121,6 +129,39 @@ impl Entry {
         match &self.kind {
             Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.idle(source, cut_out))).unwrap_or(false),
             Kind::Shader(_) => false,
+        }
+    }
+
+    /// Whether a phone could do this step: a shader that changes the picture's look and needs nothing but the picture.
+    fn portable(&self) -> bool {
+        matches!(self.stage, FrameStage::Effects | FrameStage::Colour) && !self.hides() && match &self.kind {
+            Kind::Shader(_) => true,
+            Kind::Either(_, step) => step.card_textures_offered() != Some(true),
+            Kind::Cpu(_) => false,
+        }
+    }
+
+    /// Works out what the shader is given for a picture of `size`, once per size.
+    fn size_for(&mut self, size: (u32, u32)) {
+        if self.sized.as_ref().is_some_and(|(at, _)| *at == size) {
+            return;
+        }
+        let set = self.kind.slot_ref().map(|s| s.uniforms().clone()).unwrap_or_default();
+        let given = match &mut self.kind {
+            Kind::Either(_, cpu) => {
+                let (first, again) = (cpu.card_uniforms(size.0, size.1), cpu.card_uniforms(size.0, size.1));
+                (first == again).then(|| (first.unwrap_or(set), cpu.card_size_textures(size.0, size.1).unwrap_or_default()))
+            }
+            _ => Some((set, Vec::new())),
+        };
+        self.sized = Some((size, given));
+    }
+
+    /// Whether a phone could show it and this computer can't: too slow for it, or without the graphics card it needs.
+    fn only_on_phone(&self, cardless: bool) -> bool {
+        !self.idle && self.portable() && match &self.kind {
+            Kind::Shader(_) => cardless && self.skipped(),
+            Kind::Either(_, step) | Kind::Cpu(step) => !self.skipped() && step.too_slow(),
         }
     }
 
@@ -154,6 +195,14 @@ impl Entry {
     fn textures_from_memory(&self) -> bool {
         let Kind::Either(_, cpu) = &self.kind else { return false };
         !self.no_textures && (self.has_textures || catch_unwind(AssertUnwindSafe(|| cpu.card_textures_offered())).ok().flatten() == Some(true))
+    }
+
+    /// What a CPU step says it does with this frame.
+    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
+        match &self.kind {
+            Kind::Cpu(step) => catch_unwind(AssertUnwindSafe(|| step.touch(ctx))).unwrap_or(Touch::Changes),
+            _ => Touch::Changes,
+        }
     }
 
     /// Whether this step puts a picture of its own over the whole frame, so what runs before it on this frame is thrown away.
@@ -332,6 +381,9 @@ pub struct Pipeline {
     trial: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
     /// Whether the stream's decoder has left pictures on the card this card can take in.
     card_decoder: bool,
+    /// What the stream's phone is asked to draw (phone_draw.rs), and the share of a picture's time the steps take while it could.
+    phone: PhoneDraws,
+    phone_could_save: f32,
 }
 
 impl Drop for Pipeline {
@@ -362,7 +414,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, phone: PhoneDraws::default(), phone_could_save: 0.0 };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -396,7 +448,8 @@ impl Pipeline {
         // What the CPU does this frame that the card would have done, for the balance: the decoder's copy off the card (noted on the frame
         // when the card's way would have spared it) and making a surface's picture ready in memory, when the first step would have taken
         // the picture on the card
-        self.note_idle(ctx.source_id());
+        self.note_idle(ctx.source_id(), frame.phone_drew);
+        self.ask_phone(&frame, ctx);
         let card_takes_it = self.steps.iter().find(|e| !e.left_out()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
@@ -418,6 +471,7 @@ impl Pipeline {
                 self.applied = self.hiding.clone();
                 self.note_surface_wish();
                 span("pipeline", began);
+                self.phone_could_save = 0.0;
                 return PipelineFrame::new(frame, Some(picture));
             }
         }
@@ -450,12 +504,17 @@ impl Pipeline {
         let timing = self.stats.as_ref().is_some_and(|s| s.steps().on());
         // A step that covers the whole picture makes what pixel-only steps before it did on this frame pointless; the cover itself always runs
         let covered_by = self.steps.iter().position(Entry::covers);
+        let phone_drew = self.steps.iter().any(|e| e.drawn);
         for i in 0..self.steps.len() {
             if ctx.stopped() {
                 // Stop is waiting for this worker: nothing more is done, and what's left goes out dark in case it is published after all
                 frame = neutral((frame.width, frame.height), frame.format, &frame);
                 self.drop_card_work(&mut chain);
                 break;
+            }
+            // A step that measures the clean picture waits for one the phone drew nothing into
+            if phone_drew && self.steps[i].stage == FrameStage::Reading && self.steps[i].touch(ctx) == Touch::Changes {
+                continue;
             }
             if self.steps[i].idle || self.steps[i].idle_on(Some(ctx.source_id()), frame.alpha().is_some()) {
                 continue;
@@ -585,22 +644,74 @@ impl Pipeline {
         self.applied = self.hiding.clone();
         self.note_surface_wish();
         span("pipeline", began);
+        let cardless = self.cardless();
+        let share = match self.stats.as_ref().map_or(0, |s| s.target_fps()) {
+            _ if self.steps.iter().any(|e| e.only_on_phone(cardless)) => 1.0,
+            fps if fps > 0 && self.steps.iter().any(|e| !e.left_out() && e.portable()) => monotonic_ns().saturating_sub(began) as f32 * fps as f32 / 1e9,
+            _ => 0.0,
+        };
+        self.phone_could_save = if share == 1.0 { 1.0 } else { self.phone_could_save + (share - self.phone_could_save) * 0.1 };
         PipelineFrame::new(frame, picture)
     }
 
     /// Asks every step whether it has something to do on this stream. One that woke up or went idle changes what a frame costs, as new steps would.
-    fn note_idle(&mut self, source: &str) {
+    fn note_idle(&mut self, source: &str, drew: u32) {
         if self.source.as_deref() != Some(source) {
             self.source = Some(source.to_string());
         }
         let mut changed = false;
+        let was_drawn = self.steps.iter().any(|e| e.drawn);
         for entry in &mut self.steps {
-            let idle = entry.idle_on(Some(source), false);
+            entry.drawn = drew != 0 && entry.portable() && self.phone.has(drew, &entry.owner, entry.stage, entry.kind.slot_ref().expect("a shader").step());
+            let idle = entry.drawn || entry.idle_on(Some(source), false);
             changed |= std::mem::replace(&mut entry.idle, idle) != idle;
+        }
+        let drawn = self.steps.iter().any(|e| e.drawn);
+        if drawn != was_drawn {
+            log::info!("{}", if drawn { "The phone draws effects now" } else { "The phone stopped drawing effects, this computer does them again" });
         }
         if changed {
             self.balance.work_changed();
         }
+    }
+
+    /// Tells the phone what to draw: the first steps that change the picture, for as long as they are ones it can do. A step before them that it can't do keeps them all here, as it has to see the picture first.
+    fn ask_phone(&mut self, frame: &Frame, ctx: &dyn FrameContext) {
+        if !self.phone.on && frame.phone_drew == 0 && !self.phone.asked() {
+            return;
+        }
+        let size = (frame.width, frame.height);
+        let (mut moves, mut picked, cardless) = (Moves::Stays, Vec::new(), self.cardless());
+        for (i, e) in self.steps.iter().enumerate() {
+            if !e.drawn && e.idle && !e.skipped() {
+                continue;
+            }
+            // Left out here for want of a card, which the phone has
+            let broken = e.skipped() && !(cardless && matches!(e.kind, Kind::Shader(_)));
+            let moved = match &e.kind {
+                Kind::Cpu(step) if picked.is_empty() && e.stage == FrameStage::View => step.moves().and_then(|m| moves.then(m)),
+                _ => None,
+            };
+            if let Some(moved) = moved {
+                moves = moved;
+            } else if !broken && e.portable() && self.phone.portable(e.kind.slot_ref().expect("a shader").step()) {
+                picked.push(i);
+            } else if broken || !matches!(e.kind, Kind::Cpu(_)) || e.touch(ctx) == Touch::Changes {
+                break;
+            }
+        }
+        for &i in &picked {
+            self.steps[i].size_for(moves.size(size));
+        }
+        // One that is given something else for each picture ends the list too
+        let parts: Vec<Part> = picked.iter().map_while(|&i| {
+            let e = &self.steps[i];
+            let (uniforms, pictures) = e.sized.as_ref()?.1.as_ref()?;
+            Some(Part { owner: &e.owner, stage: e.stage, step: e.kind.slot_ref()?.step(), uniforms, pictures })
+        }).collect();
+        let left = self.steps.iter().enumerate().filter(|(i, e)| e.portable() && !picked[..parts.len()].contains(i));
+        let left = left.filter_map(|(_, e)| Some((e.owner.clone(), e.stage, e.kind.slot_ref()?.step()))).collect();
+        self.phone.want(&parts, left, size, moves, frame.phone_drew, monotonic_ns());
     }
 
     /// Whether the card reads chroma the way the CPU does: when any step that runs has a CPU way that takes it by its block, so both ways see the same colours.
@@ -615,6 +726,11 @@ impl Pipeline {
     /// The stages in the order their steps run, for tests and diagnostics.
     pub fn stages(&self) -> Vec<(String, FrameStage)> {
         self.steps.iter().map(|e| (e.owner.clone(), e.stage)).collect()
+    }
+
+    /// Whether a graphics card was looked for and there is none.
+    fn cardless(&self) -> bool {
+        matches!(self.gpu, Some(None))
     }
 
     fn gpu(&mut self) -> Option<Arc<Gpu>> {
@@ -783,7 +899,7 @@ impl Pipeline {
             return None;
         }
         // A step skipped for failing may be one that hides, which only the usual way holds the picture back for
-        self.steps.iter().try_fold(Moves::Stays, |so_far, e| match &e.kind {
+        self.steps.iter().filter(|e| !e.drawn).try_fold(Moves::Stays, |so_far, e| match &e.kind {
             Kind::Cpu(step) if !step.hides() && !e.skipped() => so_far.then(step.moves()?),
             _ => None,
         })
@@ -1446,6 +1562,18 @@ impl FramePipeline for Pipeline {
         self.steps.splice(at..at, fresh);
         self.steps_changed();
         self.note_geometry();
+    }
+
+    fn let_phone_draw(&mut self, on: bool) {
+        self.phone.on = on;
+    }
+
+    fn take_phone_drawing(&mut self) -> Option<serde_json::Value> {
+        self.phone.take()
+    }
+
+    fn phone_could_save(&self) -> f32 {
+        self.phone_could_save
     }
 
     fn surface_wish(&self) -> Option<Arc<AtomicBool>> {
