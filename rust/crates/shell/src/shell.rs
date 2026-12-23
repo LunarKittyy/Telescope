@@ -1404,6 +1404,12 @@ impl State {
             self.sync_preview_source();
         }
         if names.iter().any(|n| n == "view") {
+            match hook {
+                Hook::StreamStart(info) | Hook::FocusGained(info) => self.motion.left(&info.source_id, None),
+                // It streams on behind the panels with the turn it has now
+                Hook::FocusLost => self.motion.left(self.streams.source_id.as_deref().unwrap_or_default(), Some(*self.upright.lock().unwrap())),
+                _ => {}
+            }
             let (vc, view, now) = (&mut self.vc, &self.view, now_s());
             let said = match hook {
                 Hook::StreamStart(info) => vc.stream_start(view, &info.source_id, info.session, now),
@@ -4650,6 +4656,28 @@ mod tests {
         fn on_event(&mut self, _host: &mut dyn telescope_core::host::Host, event: &Event) {
             self.0.lock().unwrap().push(event.clone());
         }
+    }
+
+    #[test]
+    fn a_stream_behind_the_panels_is_watched_the_way_it_is_turned_itself() {
+        use crate::stream_flow::Hook;
+        use telescope_core::vision::Upright;
+        let mut s = state();
+        let view = ["view".to_string()];
+        let info = |id: &str| telescope_core::plugin::StreamInfo { source_id: id.into(), url: String::new(), session: 0 };
+        let turned = |s: &State, id: &str| s.motion.upright_of(id, *s.upright.lock().unwrap()).turn.rotation;
+        s.streams.source_id = Some("a".into());
+        s.view.rotation = Some(90);
+        s.follow_view_for_vision();
+        // The window's order: focus lost, the next phone's view, focus gained
+        s.call_hook(&view, &Hook::FocusLost);
+        s.view.rotation = None;
+        s.follow_view_for_vision();
+        s.call_hook(&view, &Hook::FocusGained(info("b")));
+        assert_eq!((turned(&s, "a"), turned(&s, "b")), (Some(90), None));
+        s.call_hook(&view, &Hook::FocusLost);
+        s.call_hook(&view, &Hook::FocusGained(info("a")));
+        assert_eq!(s.motion.upright_of("a", Upright::default()), Upright::default(), "it follows the shown view again");
     }
 
     #[test]
