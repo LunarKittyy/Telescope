@@ -734,6 +734,7 @@ impl ColourGradingPlugin {
         self.auto.shared.start(&source, Geometry::from(&host.view()), hold);
         host.schedule(if hold { HOLD_TIMEOUT_MS } else { MEASURE_TIMEOUT_MS }, if hold { T_HOLD } else { T_TIMEOUT });
         self.auto.busy = true;
+        host.refresh_frame_step();
         // The look is taken from frames that go through the steps, which a stream nobody watches would stop making
         host.want_frames(AUTO_TITLE, true);
         self.say(host, tr(AUTO_LOOKING), "dim");
@@ -759,6 +760,7 @@ impl ColourGradingPlugin {
         }
         host.schedule(MEASURE_TIMEOUT_MS, T_TIMEOUT);
         self.auto.busy = true;
+        host.refresh_frame_step();
         host.want_frames(AUTO_TITLE, true);
         self.say(host, tr(AUTO_LOOKING), "dim");
     }
@@ -771,6 +773,7 @@ impl ColourGradingPlugin {
             }
             self.auto.shared.stop();
             self.auto.busy = false;
+            host.refresh_frame_step();
             self.auto.lock = None;
             host.cancel_schedule(T_TIMEOUT);
             host.cancel_schedule(T_HOLD);
@@ -790,6 +793,7 @@ impl ColourGradingPlugin {
         host.want_people(AUTO_TITLE, false);
         host.want_frames(AUTO_TITLE, false);
         self.auto.busy = false;
+        host.refresh_frame_step();
         let lock = self.auto.lock.take().unwrap_or_default();
         let source = self.auto.shared.source();
         let measurement: Option<Measurement> = self.auto.shared.take();
@@ -1159,7 +1163,8 @@ impl Plugin for ColourGradingPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        let poster = self.auto.poster.clone()?;
+        // Only while it measures: a CPU step has every picture copied off the card, even when it does nothing
+        let poster = self.auto.poster.clone().filter(|_| self.auto.busy)?;
         Some(FrameStep::Cpu(Box::new(MeasureStep { shared: self.auto.shared.clone(), poster })))
     }
 

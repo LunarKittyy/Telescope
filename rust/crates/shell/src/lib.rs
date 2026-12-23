@@ -14,6 +14,8 @@ pub mod flow;
 mod frame;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod kde;
+#[cfg(target_os = "linux")]
+mod kwin;
 mod main_camera;
 pub mod handover;
 pub mod idle;

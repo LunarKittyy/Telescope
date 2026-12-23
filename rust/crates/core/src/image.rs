@@ -1159,11 +1159,11 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     ou.fill(128);
     ov.fill(128);
     let (fw, fh) = (frame.width as usize, frame.height as usize);
-    resize_linear_into(sy, fw, fh, 1, oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
+    fit_plane(sy, (fw, fh), oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
     let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
     let chroma = ((x / 2) as usize, (y / 2) as usize, nw.div_ceil(2) as usize, nh.div_ceil(2) as usize);
-    resize_linear_into(su, fcw, fch, 1, ou, cw, chroma);
-    resize_linear_into(sv, fcw, fch, 1, ov, cw, chroma);
+    fit_plane(su, (fcw, fch), ou, cw, chroma);
+    fit_plane(sv, (fcw, fch), ov, cw, chroma);
     let mut fitted = Frame::new(width, height, PixelFormat::I420, out);
     fitted.number = frame.number;
     fitted.time_ns = frame.time_ns;
@@ -1171,6 +1171,24 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.phone_share = frame.phone_share;
     fitted.phone_lens = frame.phone_lens.clone();
     fitted
+}
+
+/// How many samples a side each pixel of a plane shrunk from `from` to `to` averages: 1 up to half size, where a two-tap blend still reaches every
+/// pixel, and enough to skip none past it. The graphics card's fit uses the same.
+pub fn fit_samples(from: (usize, usize), to: (usize, usize)) -> usize {
+    let times = |n: usize, m: usize| (n * 10 + m) / (m * 10).max(1);
+    if from.0 <= 2 * to.0 || from.1 <= 2 * to.1 { 1 } else { times(from.0, to.0).min(times(from.1, to.1)).max(1) }
+}
+
+/// One plane scaled into the (x, y, w, h) box of dst: blended to a whole multiple of the box and averaged down when it shrinks past half.
+fn fit_plane(src: &[u8], (w, h): (usize, usize), dst: &mut [u8], stride: usize, (x, y, w2, h2): (usize, usize, usize, usize)) {
+    let k = fit_samples((w, h), (w2, h2));
+    if k == 1 || w2 == 0 || h2 == 0 {
+        return resize_linear_into(src, w, h, 1, dst, stride, (x, y, w2, h2));
+    }
+    let blended = ((w2 * k, h2 * k) != (w, h)).then(|| resize_linear_fixed(src, w, h, 1, w2 * k, h2 * k));
+    let small = resize_area(blended.as_deref().unwrap_or(&src[..w * h]), w2 * k, h2 * k, 1, w2, h2);
+    resize_linear_into(&small, w2, h2, 1, dst, stride, (x, y, w2, h2));
 }
 
 /// resize_linear_fixed into the (x, y, w, h) box of dst, whose rows are `stride` bytes long; what falls outside dst is left off.
@@ -1884,5 +1902,17 @@ mod tests {
             crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
         });
         assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
+    }
+
+    #[test]
+    fn a_frame_fitted_past_half_its_size_averages_every_pixel() {
+        // One bright column in three: a third of the light, wherever the columns fall
+        let (w, h) = (1920u32, 1080u32);
+        for at in 0..3 {
+            let mut data: Vec<u8> = (0..w * h).map(|i| if i % w % 3 == at { 220 } else { 40 }).collect();
+            data.resize(PixelFormat::I420.size(w, h), 128);
+            let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
+            assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
     }
 }

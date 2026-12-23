@@ -17,8 +17,9 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 2. Against that commit's nightly, run `windows_pass.py`, go through [Every release](#every-release), then run `python3 .github/checklist_due.py` and go through each section it lists.
 3. Tag it and push the tag: `git tag v3.1.0 <commit> && git push origin v3.1.0`.
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
-5. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
-6. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
+5. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). They show the newest release.
+6. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
+7. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
 
@@ -31,7 +32,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 - [ ] A call or OBS on Linux and on Windows picks up the Telescope camera and the Telescope microphone and still has them after a Stop and Start.
 - [ ] `rust/Cargo.lock` and the vision pack's pins haven't drifted out of date and for every dependency bumped since the last release its entries in [Upstream bugs](upstream-bugs.md) are checked (fixed ones have their workaround dropped).
 - [ ] Each phone tested for this release has its row in [Device compatibility](../device-compatibility.md) updated (`python3 tools/device_row.py` drafts one from the phone's diagnostics), along with any new reports in the Device compatibility discussions.
-- [ ] `python3 tools/docs_fresh.py` flags no docs, or each flagged doc has been read and bumped (see [Keeping docs fresh](../../CONTRIBUTING.md#keeping-docs-fresh)).
+- [ ] `python3 tools/docs_fresh.py` flags no docs and no old website pictures, or each flagged doc has been read and bumped (see [Keeping docs fresh](../../CONTRIBUTING.md#keeping-docs-fresh)).
 - [ ] Decided whether to translate this release's new texts first (`python tools/i18n.py status` in `rust/` shows what's left).
 - [ ] Release notes written in `.github/release-notes/<VERSION>.md` (the release uses them; without one it falls back to generated notes).
 
@@ -45,7 +46,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 ### Windows packaging
 
-<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
+<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/bt709.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
 
 `windows_pass.py` checks the rest of Windows packaging. These need a real phone:
 
@@ -57,7 +58,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 ### Linux system setup
 
-<!-- due: tools/install.sh .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
+<!-- due: tools/install.sh .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/bt709.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
 
 - [ ] With the module not loaded, Start shows a prompt once with the startup box ticked and after a reboot Start shows no prompt. Unticked, the prompt returns after a reboot.
 - [ ] With the startup box ticked, the extra cameras Telescope #2 to #4 are still there after adding them and rebooting. Removing them and rebooting leaves only Telescope. A setup from before the rename shows Telescope after Unload and Load, and after a reboot too.

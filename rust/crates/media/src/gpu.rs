@@ -60,6 +60,11 @@ mod tint;
 mod fit;
 #[path = "gpu_person.rs"]
 mod person;
+#[cfg(all(target_os = "linux", ffmpeg))]
+#[path = "gpu_pack.rs"]
+mod pack;
+#[cfg(all(target_os = "linux", ffmpeg))]
+pub(crate) use pack::Packed;
 #[cfg(test)]
 #[path = "gpu_small_tests.rs"]
 mod small_tests;
@@ -116,6 +121,14 @@ pub struct Gpu {
     person_kit: person::KitCell,
     /// Set once fitting a picture on this card failed: the processor fits them from then on.
     fit_refused: AtomicBool,
+    /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    previewed: AtomicU64,
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_kit: OnceLock<pack::Kit>,
+    /// Set once laying a picture out in one pass failed on this card: the older way does it from then on.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_refused: AtomicBool,
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
@@ -198,7 +211,7 @@ type ImportCapabilities = ();
 pub fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
@@ -224,6 +237,24 @@ fn frame_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
         max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
         max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
         ..least
+    }
+}
+
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+pub fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
     }
 }
 
@@ -376,7 +407,7 @@ impl Gpu {
         let (device, queue) = gpu_marker::marked_while(card, || pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope frames"),
             required_features: surface_features(adapter),
-            required_limits: frame_limits(adapter),
+            required_limits: layout_limits(frame_limits(adapter), adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         }))).map_err(|e| e.to_string())?;
@@ -458,6 +489,12 @@ impl Gpu {
             fit_kit: OnceLock::new(),
             person_kit: OnceLock::new(),
             fit_refused: AtomicBool::new(false),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            previewed: AtomicU64::new(0),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_kit: OnceLock::new(),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
             wait_limit,
@@ -633,6 +670,7 @@ impl Gpu {
         self.convert_pass_encoded(enc, planes, mode, target, taps, src_size, block_chroma, 0);
     }
 
+    /// taps is the packed picture's width with gpu_pack.rs's bits in `colour`.
     fn convert_pass_encoded(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], mode: Mode, target: &wgpu::Texture, taps: u32, src_size: (u32, u32), block_chroma: bool, colour: u32) {
         let mut settings: [u32; 12] = [mode as u32 | if block_chroma { BLOCK_CHROMA } else { 0 } | colour, taps.max(1), src_size.0, src_size.1, 0, 0, 0, 0, 0, 0, 0, 0];
         #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
@@ -716,6 +754,12 @@ impl Gpu {
             log::error!("wgpu panicked while {what}: {said}");
             Err(format!("the graphics card failed while {what} ({said})"))
         })
+    }
+
+    /// A texture's bytes, for tests.
+    #[cfg(all(test, target_os = "linux", ffmpeg))]
+    pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
+        self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
 
     /// Makes the next readback go wrong, for tests.
@@ -2945,6 +2989,11 @@ mod tests {
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
             assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+            for _ in 0..130 {
+                let buffers: Vec<_> = (0..3).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+                encoder.reset_all(buffers.into_iter());
+            }
+            assert_eq!(encoder.idle_command_buffers(), 3, "once frames are small again");
         }
     }
 

@@ -61,7 +61,8 @@ impl Header {
 
 pub struct SharedView {
     map: Box<dyn Mapping>,
-    /// The frame's U and V interleaved, kept for its allocation.
+    /// The frame in BT.709 and its U and V interleaved, both kept for their allocation.
+    bt709: Vec<u8>,
     chroma: Vec<u8>,
 }
 
@@ -74,7 +75,7 @@ fn bytes_of<R>(map: &mut dyn Mapping, f: impl FnOnce(Region<'_>) -> R) -> R {
 
 impl SharedView {
     pub fn new(map: Box<dyn Mapping>) -> SharedView {
-        SharedView { map, chroma: Vec::new() }
+        SharedView { map, bt709: Vec::new(), chroma: Vec::new() }
     }
 
     fn bytes<R>(&mut self, f: impl FnOnce(Region<'_>) -> R) -> R {
@@ -106,11 +107,16 @@ impl SharedView {
         self.header().reader_size()
     }
 
-    /// Writes an I420 frame of exactly the reader's size as NV12, with the counter odd while it's half written.
+    /// Writes an I420 frame of exactly the reader's size as BT.709 NV12 (what the camera's types say), with the counter odd while it's half written.
     fn write(&mut self, frame: &Frame) {
         let h = self.header();
         let counter = h.counter + (h.counter & 1); // odd: a write was cut off half way
-        let Some((y, u, v)) = frame.i420_planes() else { return };
+        if frame.i420_planes().is_none() {
+            return;
+        }
+        crate::bt709::planes_into(frame, &mut self.bt709);
+        let (y, uv) = self.bt709.split_at(frame.width as usize * frame.height as usize);
+        let (u, v) = uv.split_at(uv.len() / 2);
         self.chroma.clear();
         self.chroma.extend(u.iter().zip(v).flat_map(|(u, v)| [*u, *v]));
         let chroma = &self.chroma;
@@ -384,8 +390,9 @@ pub(crate) mod tests {
     fn the_windows_11_camera_gets_nv12_at_the_readers_size() {
         let o = Opener::new(Some(reading(8, 4)));
         let mut c = cam(&o, 8, 4);
-        let data: Vec<u8> = (0..48u8).collect();
-        let frame = Frame::new(8, 4, PixelFormat::I420, data.clone());
+        let frame = Frame::new(8, 4, PixelFormat::I420, (100..148u8).collect());
+        let mut data = Vec::new();
+        crate::bt709::planes_into(&frame, &mut data);
         let now = Instant::now();
         c.send_at(&frame, now).unwrap();
         let buf = o.buf.lock().unwrap().clone().unwrap();

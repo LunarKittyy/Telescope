@@ -270,9 +270,6 @@ pub trait SourceKind {
     fn end_recovery(&self, source: &Source) {
         source.state.borrow_mut().recovering = false;
     }
-    fn forget_stream_status(&self, source: &Source) {
-        source.state.borrow_mut().forget_stream_status();
-    }
     /// Opens a fresh feed of its video for the worker; None while there's nothing to open.
     fn opener(&self) -> Option<crate::worker::Opener> {
         None

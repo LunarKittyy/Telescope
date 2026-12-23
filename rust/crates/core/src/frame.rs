@@ -257,6 +257,10 @@ pub trait DecodedSurface: std::fmt::Debug + Send + Sync {
     fn fitted(&self, _width: u32, _height: u32) -> Option<Frame> {
         None
     }
+    /// Hands `with` the picture's bytes where they lie, tightly packed and with no copy made; false when they can't be read that way (see ram).
+    fn read(&self, _with: &mut dyn FnMut(&[u8])) -> bool {
+        false
+    }
 }
 
 /// The same picture as the frame's pixels, so it never decides whether two frames are equal.
@@ -626,9 +630,49 @@ pub enum Touch {
     Changes,
 }
 
+/// An exact copy of a picture in another place: whole quarter turns, or a mirror. No pixel is changed or blended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Moves {
+    #[default]
+    Stays,
+    /// A quarter clockwise.
+    Quarter,
+    /// A quarter anticlockwise.
+    QuarterBack,
+    /// Left to right.
+    Mirror,
+    /// Top to bottom.
+    UpsideDown,
+    Half,
+}
+
+impl Moves {
+    /// Whether width and height swap.
+    pub fn turns(self) -> bool {
+        matches!(self, Moves::Quarter | Moves::QuarterBack)
+    }
+
+    /// The size a picture of `size` has afterwards.
+    pub fn size(self, size: (u32, u32)) -> (u32, u32) {
+        if self.turns() { (size.1, size.0) } else { size }
+    }
+
+    /// This and then `next`, when that's still a single one of these.
+    pub fn then(self, next: Moves) -> Option<Moves> {
+        match (self, next) {
+            (Moves::Stays, other) | (other, Moves::Stays) => Some(other),
+            _ => None,
+        }
+    }
+}
+
 /// A frame step in Rust, run on the stream's thread.
 pub trait CpuStep: Send {
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext);
+    /// Where process puts the picture when that is all it does (with card_frame's notes on the frame), so the card can do it on the way. None for any other step.
+    fn moves(&self) -> Option<Moves> {
+        None
+    }
     /// Whether this step is there to hide something (Privacy blur, Background, the wait screen). When it fails, the pipeline sends a dark frame
     /// in place of the one it was given, and keeps doing so if the step ends up skipped, rather than letting the clear picture through.
     fn hides(&self) -> bool {

@@ -295,3 +295,16 @@ fn a_phone_whose_pairing_entry_was_damaged_keeps_its_settings_on_later_starts() 
     assert!(kept["devices"].get("id-b").is_some(), "{kept}");
     assert!(kept["devices"].get("id-a").is_some(), "{kept}");
 }
+
+#[test]
+fn a_question_about_a_reinstalled_phone_outlives_its_start() {
+    let (r, link, _) = window("same-phone-start");
+    pair(&r, &link, "id-old", "Pixel", "tok-old");
+    *link.dropped.lock().unwrap() = true;
+    pair(&r, &link, "id-new", "Pixel", "tok-new");
+    r.until("the question", |r| r.banner("same_phone").is_some());
+    r.start();
+    r.last_worker().says("ok", "Streaming");
+    r.pump();
+    assert!(r.banner("same_phone").is_some(), "nobody answered it yet");
+}

@@ -308,6 +308,7 @@ pub const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 
 /// An I420 frame as NV12, for a camera that only takes that (the Windows camera's shared memory).
 pub fn to_nv12(frame: &Frame) -> Frame {
+    let frame = &frame.materialise();
     let Some((y, u, v)) = frame.i420_planes() else { return frame.clone() };
     let mut out = Vec::with_capacity(frame.data.len());
     out.extend_from_slice(y);
@@ -476,7 +477,7 @@ struct Shared {
     replay: Mutex<Option<telescope_core::media::PipelineFrame>>,
     /// Hiding was asked for on a frame with nothing of it in memory to hide from, so the picture out is still the clear one until the real run on it is published or a newer frame comes: the camera sends nothing meanwhile and keeps the frame it has.
     hiding_owed: AtomicBool,
-    /// A frame took steps that came in (the frame path of installing them), so the hiding count goes up with that frame's publish, as hide_cached's does with its own.
+    /// A frame took steps that came in (the frame path of installing them) and no picture made under them is out yet: the hiding count goes up with the next publish, as hide_cached's does with its own, and hide_cached still has the picture out to hide.
     installed: AtomicBool,
     /// How many times steps were handed over to hide_cached: a replay of an earlier hand-over gives up its wait on the card and publishes nothing.
     handed: AtomicU64,
@@ -1104,8 +1105,15 @@ impl Shared {
         let mut publish = self.publish.lock().unwrap();
         // Read under the lock frames are published under, so a newer frame can't be taken for the one that was there
         let Some((latest, _)) = self.slot.latest_picture() else { return };
-        let epoch = if install {
-            let Some((steps, epoch)) = self.next_steps.lock().unwrap().take() else { return };
+        let handed_over = if install { self.next_steps.lock().unwrap().take() } else { None };
+        if install && handed_over.is_none() {
+            // A frame took them first. If it went out it is hidden already; if it never did (a step failed, the view held it back), the picture out is still from before them
+            if !self.installed.swap(false, Ordering::SeqCst) {
+                return;
+            }
+            self.handed.fetch_add(1, Ordering::SeqCst);
+        }
+        let epoch = if let Some((steps, epoch)) = handed_over {
             self.steps_replaced.store(true, Ordering::SeqCst);
             self.view_epoch.store(epoch, Ordering::SeqCst);
             // what the history holds went out under the old steps: a plugin pairing frames must not get one that was clear before a Blur came on
@@ -1899,7 +1907,7 @@ impl Shared {
             let want_now = cam.fit_size().unwrap_or((cam_w, cam_h));
             let mut ready: Option<(Frame, u64)> = None;
             if let Some((picture, count)) = latest.filter(|(_, count)| *count != seen) {
-                lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some();
+                lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some_and(|p| p.in_place().is_none());
                 // A frame a plugin replaced in the slot has its number and other pixels, so it is never fitted from the picture it replaced
                 let number = picture.metadata().number;
                 fitted_on_card.retain(|(n, _)| *n != number);
@@ -2064,6 +2072,10 @@ impl Shared {
 
 /// What the camera takes from `picture` (Shared::take_for_camera).
 fn take_for_camera(picture: &PipelineFrame, want: (u32, u32), cancel: &dyn Fn() -> bool) -> Option<(Frame, bool)> {
+    // One of the camera's size that can be read where the card put it needs no copy at all
+    if let Some(there) = picture.in_place().filter(|f| (f.width, f.height) == want) {
+        return Some((there, true));
+    }
     // One in memory already (another reader landed it, or the stream did for the camera) is fitted from there, not read back a second time
     let taken = match picture.landed() {
         Some(whole) => (whole, false),
@@ -2085,6 +2097,8 @@ fn fit_for_camera(src: &Frame, cards: &[(u64, PipelineFrame)], want: (u32, u32),
             let whole = picture.land_until(cancel);
             return (picture.stood_in() != Some(StandIn::Unprocessed)).then(|| fit_frame(&whole.flattened(CAMERA_BACKGROUND), want.0, want.1));
         }
+    } else if src.surface().is_some() {
+        return Some(src.clone());
     }
     Some(fit_frame(&src.flattened(CAMERA_BACKGROUND), want.0, want.1))
 }
@@ -2681,8 +2695,10 @@ mod tests {
             if cost > 0 {
                 std::thread::sleep(Duration::from_millis(cost));
             }
-            self.0.sent.lock().unwrap().push(frame.data[0]);
-            self.0.sent_at.lock().unwrap().push((frame.data[0], Instant::now()));
+            // One left on the card is read from there
+            let first = frame.materialise().data[0];
+            self.0.sent.lock().unwrap().push(first);
+            self.0.sent_at.lock().unwrap().push((first, Instant::now()));
             self.0.formats.lock().unwrap().push(frame.format);
             self.0.frames.lock().unwrap().push(frame.clone());
             Ok(())
@@ -3687,6 +3703,110 @@ mod tests {
         vec![StagedStep { owner: "privacy".into(), stage: telescope_core::frame::FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Nothing)) }]
     }
 
+    /// Where a pipeline leaves its pictures.
+    #[derive(Clone, Copy, Debug)]
+    enum Leaves {
+        InMemory,
+        OnTheCard,
+        /// On the card, readable where they are, which the camera takes uncopied.
+        InPlace,
+    }
+
+    /// A picture whose bytes can be read where the card put them.
+    struct ReadInPlace(Frame);
+
+    impl telescope_core::media::CardPicture for ReadInPlace {
+        fn land(&self) -> Frame {
+            self.0.clone()
+        }
+        fn landed(&self) -> Option<Frame> {
+            Some(self.land())
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn in_place(&self) -> Option<Arc<dyn telescope_core::frame::DecodedSurface>> {
+            Some(Arc::new(InPlace(self.0.clone())))
+        }
+    }
+
+    /// Hides with a dark frame once steps were handed over. While its flag is set a frame fails, as one does with a step that panics.
+    struct HidesOrFails(bool, Leaves, Arc<AtomicBool>);
+
+    impl FramePipeline for HidesOrFails {
+        fn set_steps(&mut self, steps: Vec<StagedStep>) {
+            self.0 |= !steps.is_empty();
+        }
+        fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
+            assert!(!self.2.load(Ordering::SeqCst), "a step failed");
+            if self.0 { grey(frame.width, frame.height, 7) } else { frame }
+        }
+        fn process_picture(&mut self, frame: Frame, ctx: &dyn FrameContext) -> PipelineFrame {
+            let frame = self.process(frame, ctx);
+            let picture: Option<Arc<dyn telescope_core::media::CardPicture>> = match self.1 {
+                Leaves::InMemory => None,
+                Leaves::OnTheCard => Some(Arc::new(AwayAs(frame.clone(), std::sync::OnceLock::new(), Arc::new(AtomicBool::new(true))))),
+                Leaves::InPlace => Some(Arc::new(ReadInPlace(frame.clone()))),
+            };
+            PipelineFrame::new(frame, picture)
+        }
+        fn hide_again(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Option<Frame> {
+            self.0.then(|| grey(frame.width, frame.height, 7))
+        }
+        fn is_empty(&self) -> bool {
+            false
+        }
+    }
+
+    /// Steps that hide things are handed over just as a frame arrives, which takes them and then never goes out. The feed stalls right after, so the picture on the camera has to be hidden without another frame.
+    fn hides_after_a_frame_that_never_came_out(leaves: Leaves, gate: Option<Arc<crate::handover::ViewGate>>, lose_the_next: impl FnOnce(&AtomicBool)) {
+        let cams = Arc::new(Cams::default());
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_millis(600)), Step::Frame(201), Step::Pause(Duration::from_secs(30))])]);
+        let fails = Arc::new(AtomicBool::new(false));
+        let media = WithPipeline(Box::new({
+            let fails = fails.clone();
+            move || Box::new(HidesOrFails(false, leaves, fails.clone()))
+        }));
+        let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(Arc::default(), Arc::default()));
+        let events: Events = Arc::new(|_| {});
+        let w = StreamWorker::start(WorkerSetup { gate, ..setup(opener) }, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
+        wait_for(|| cams.sent.lock().unwrap().contains(&200));
+        lose_the_next(&fails);
+        // set_steps in two halves: the frame gets in between putting the steps down and hiding the picture that is out
+        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+        wait_for(|| w.shared.next_steps.lock().unwrap().is_none());
+        w.shared.hide_cached();
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+        let sent = cams.sent.lock().unwrap().clone();
+        w.stop();
+        assert!(!sent.contains(&201), "{leaves:?}: the frame came out after all: {sent:?}");
+    }
+
+    #[test]
+    fn a_picture_is_hidden_when_the_frame_that_took_the_steps_failed() {
+        for leaves in [Leaves::InMemory, Leaves::OnTheCard, Leaves::InPlace] {
+            hides_after_a_frame_that_never_came_out(leaves, None, |fails| fails.store(true, Ordering::SeqCst));
+        }
+    }
+
+    #[test]
+    fn a_picture_is_hidden_when_the_view_held_back_the_frame_that_took_the_steps() {
+        use telescope_core::host::View;
+        for leaves in [Leaves::InMemory, Leaves::OnTheCard, Leaves::InPlace] {
+            let gate = Arc::new(crate::handover::ViewGate::default());
+            gate.follow(Some("p"));
+            let zoom = telescope_core::view::PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.5 };
+            gate.aim(Some(zoom), View { zoom: 2.0, ..View::default() }, &View::default());
+            hides_after_a_frame_that_never_came_out(leaves, Some(gate.clone()), |_| {
+                // The phone tags its frames, and the first ones of a new connection wait for a tag
+                let mut tagged = grey(4, 2, 0);
+                tagged.phone_share = Some(zoom);
+                gate.for_frame_checked("p", &tagged, crate::shell::now_s(), false);
+                gate.connection_reset("p");
+            });
+        }
+    }
+
     #[test]
     fn a_hiding_published_while_a_frame_is_being_fitted_is_not_followed_by_that_frame() {
         let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
@@ -4564,6 +4684,54 @@ mod tests {
         // One that is not in memory is fitted on the card
         let (frame, on_card) = take_for_camera(&picture(Marks(33, asked.clone(), None), 2), (4, 4), &|| false).unwrap();
         assert!(on_card && frame.data[0] == 33 && asked.load(Ordering::SeqCst) == 1);
+    }
+
+    /// A card picture whose bytes can be read where they are; landing it is a test's failure.
+    #[derive(Debug)]
+    struct InPlace(Frame);
+
+    impl telescope_core::frame::DecodedSurface for InPlace {
+        fn ram(&self) -> &Frame {
+            &self.0
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn read(&self, with: &mut dyn FnMut(&[u8])) -> bool {
+            with(&self.0.data);
+            true
+        }
+    }
+
+    struct Packed;
+
+    impl telescope_core::media::CardPicture for Packed {
+        fn land(&self) -> Frame {
+            grey(8, 4, 90)
+        }
+        fn landed(&self) -> Option<Frame> {
+            Some(self.land())
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn in_place(&self) -> Option<Arc<dyn telescope_core::frame::DecodedSurface>> {
+            Some(Arc::new(InPlace(grey(8, 4, 90))))
+        }
+    }
+
+    #[test]
+    fn a_picture_of_the_cameras_size_goes_to_it_uncopied_and_is_fitted_when_the_size_changes() {
+        let cards = [(7, picture(Packed, 7))];
+        let (there, _) = take_for_camera(&cards[0].1, (8, 4), &|| false).unwrap();
+        assert!(there.surface().is_some() && there.data.is_empty() && there.number == 7);
+        let same = fit_for_camera(&there, &cards, (8, 4), &|| false).unwrap();
+        assert!(same.surface().is_some(), "nothing to fit, nothing copied");
+        assert_eq!(to_nv12(&same).data.len(), 48);
+        let fitted = fit_for_camera(&there, &cards, (4, 4), &|| false).unwrap();
+        assert_eq!((fitted.width, fitted.height, fitted.data.len()), (4, 4, 24));
+        let (whole, on_card) = take_for_camera(&cards[0].1, (4, 4), &|| false).unwrap();
+        assert!(!on_card && whole.data[0] == 90);
     }
 
     #[test]

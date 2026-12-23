@@ -520,11 +520,10 @@ impl Accessories {
     pub fn let_go(&self, serial: &str) {
         let shared = &self.shared;
         let link = {
+            // In the order `remember` takes them, or the two could wait for each other for good
+            let remembered = shared.remembered.lock().unwrap();
             let mut phones = shared.phones.lock().unwrap();
-            let Some(phone) = phones.get_mut(serial).filter(|p| !p.known) else { return };
-            if shared.remembered.lock().unwrap().contains(serial) {
-                return;
-            }
+            let Some(phone) = phones.get_mut(serial).filter(|p| !p.known && !remembered.contains(serial)) else { return };
             match &phone.state {
                 State::Up(_, link) => link.clone(),
                 _ => return,
@@ -1900,5 +1899,31 @@ mod tests {
         std::thread::sleep(Duration::from_millis(1100));
         aoa.offer("s");
         wait_for("linked", || aoa.linked("s"));
+    }
+
+    #[test]
+    fn a_look_at_the_cable_and_a_dialog_that_closes_dont_lock_each_other_out() {
+        let (cable, _phone) = rig("normal", false);
+        let cable = Arc::new(cable);
+        cable.shared.phones.lock().unwrap().insert("s".into(), Phone::new());
+        let (ended, both) = std::sync::mpsc::channel();
+        let phones = cable.shared.phones.lock().unwrap();
+        // The dialog closes: waits for the phones
+        let (closing, done) = (cable.clone(), ended.clone());
+        std::thread::spawn(move || {
+            closing.let_go("s");
+            let _ = done.send("let_go");
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        // The two-second look: has the remembered phones and waits for the phones too
+        let (looking, done) = (cable.clone(), ended);
+        std::thread::spawn(move || {
+            looking.remember(["t".to_string()]);
+            let _ = done.send("remember");
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        drop(phones);
+        let finished: Vec<_> = (0..2).map_while(|_| both.recv_timeout(Duration::from_secs(3)).ok()).collect();
+        assert_eq!(finished.len(), 2, "still stuck after 3 s, only these came back: {finished:?}");
     }
 }
