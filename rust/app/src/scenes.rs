@@ -2298,7 +2298,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
                 page: Page::Settings("sources".into()),
                 then: Some(Box::new(move |w| {
                     w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
-                    w.emit(telescope_core::Event::FoundSources { sources: vec![
+                    w.emit(telescope_core::Event::FoundKindSources { kind: "found".into(), sources: vec![
                         telescope_core::event::FoundSource { id: "found:pixel".into(), name: "Pixel 8".into(), kind: "Phone with Telescope".into(), address: "192.168.50.20".into(), icon: String::new() }] });
                     telescope_shell::settings::open(w, "sources");
                 })),

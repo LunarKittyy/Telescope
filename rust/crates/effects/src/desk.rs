@@ -5,7 +5,7 @@
 use crate::imgops::Remap;
 use crate::pixels::{put_rgb, to_rgb};
 use crate::sheet::{self, card_rows, usable_corners, warp_for, warp_map, Sheet, Warp, BACKDROP, P, STRETCH_MAX, STRETCH_MIN};
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::actions::{self, round_half_even, Choice};
@@ -282,11 +282,7 @@ impl DeskPlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     /// What a fresh card has: no writing clean-up, the shape picked for you and the sheet at its own size.

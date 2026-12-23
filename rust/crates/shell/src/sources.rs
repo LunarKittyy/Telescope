@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
+use telescope_core::py::truthy;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_core::ui::{IssueAction, IssueDoes, Until};
 
@@ -195,7 +196,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
         }
     }
     show_heat(host, source, session.id, state);
-    if truthy(state, "camera_off") != source.camera_off() {
+    if truthy(state.get("camera_off")) != source.camera_off() {
         session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
     }
 }
@@ -302,7 +303,7 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<
     if source.camera_off() {
         return;
     }
-    if truthy(state, "camera_off") && truthy(state, "camera_error_code") {
+    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
         source.state.borrow_mut().camera_off = true;
         let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
@@ -331,17 +332,6 @@ pub struct StreamPlan {
     /// None without a Stream output plugin.
     pub params: Option<(Option<u32>, Option<u32>, u32)>,
     pub opening: Option<StreamRequest>,
-}
-
-pub(crate) fn truthy(state: &Value, key: &str) -> bool {
-    state.get(key).is_some_and(|v| match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    })
 }
 
 /// A positive whole number the phone sent (a bool isn't one).
@@ -395,7 +385,7 @@ impl FirstPicture {
 fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
     let began = Instant::now();
     let early = picture.wait(STATE_WAIT) && !controls.closed();
-    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c, "current")));
+    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
     let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
     // Long enough after an early answer for one that was too early to be put right
     let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
@@ -422,7 +412,7 @@ pub fn video_path(url: &str) -> &str {
 
 /// The heat banner's text while the phone has paused its camera, or streams smaller than asked, because it's critically hot, or None.
 pub fn heat_text(state: &Value) -> Option<String> {
-    if truthy(state, "heat_paused") {
+    if truthy(state.get("heat_paused")) {
         return Some(tr("The camera is paused and the picture is frozen until the phone cools down."));
     }
     let int = |k: &str| state.get(k).filter(|v| !v.is_boolean()).and_then(Value::as_i64).filter(|n| *n > 0);
@@ -860,7 +850,7 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error_code") || truthy(s, "camera_gone")) {
+            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
                 answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
