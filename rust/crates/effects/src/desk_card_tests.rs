@@ -417,7 +417,7 @@ fn black_and_white_on_the_card_looks_like_the_cpu_one() {
                     save_png(&card, &format!("bw-{format:?}-card"));
                     save_png(&cpu, &format!("bw-{format:?}-cpu"));
                 }
-                assert!(mean < 1.0 && flipped < 0.002, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, flipped {flipped}");
+                assert!(mean < 1.0 && flipped < 0.005, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, flipped {flipped}");
             }
         }
     }

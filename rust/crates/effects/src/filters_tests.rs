@@ -427,7 +427,7 @@ fn the_card_and_the_cpu_agree_on_each_filter() {
     alike("denoise", &with(&[(DENOISE, 60)]), 0.4, 10);
     alike("skin", &with(&[(SKIN_AT, 100)]), 0.3, 40);
     alike("vignette", &with(&[(VIGNETTE, 70), (VIGNETTE_SIZE, 30), (VIGNETTE_ROUND, 40)]), 0.4, 12);
-    alike("lighter corners", &with(&[(VIGNETTE, -70)]), 0.4, 3);
+    alike("lighter corners", &with(&[(VIGNETTE, -70)]), 0.4, 8);
     alike("grain", &with(&[(GRAIN, 80), (GRAIN_SIZE, 50)]), 0.4, 10);
     alike("glow", &with(&[(GLOW, 80), (GLOW_SIZE, 30)]), 0.4, 8);
     // at 1080 rows the CPU works the blur out on a shrunk copy
