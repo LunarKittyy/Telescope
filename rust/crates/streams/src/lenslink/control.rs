@@ -3,7 +3,7 @@
 
 use super::protocol;
 use super::state::{Snapshot, ANTI_FLICKER, EV_STEP, NEAR, QUALITY, STABILIZATION};
-use crate::socket::SocketWriter;
+use telescope_core::socket::SocketWriter;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};

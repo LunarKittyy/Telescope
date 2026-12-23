@@ -209,7 +209,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
 
 - [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone and iPad**, **LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
@@ -239,7 +239,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Moblin
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/core/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
 - [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
 - [ ] Change the resolution in Moblin and the picture carries on at the new size. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
@@ -250,7 +250,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Android through scrcpy
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/core/src/adb.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/core/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/core/src/adb.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
 
 With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
 
@@ -336,9 +336,10 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 ### Vision effects
 
-<!-- due: rust/crates/core/src/yuv.rs rust/crates/vision/** rust/crates/effects/src/background.rs rust/crates/effects/src/framing.rs rust/crates/effects/src/fun_*.rs rust/crates/effects/src/face_exposure.rs rust/crates/effects/src/privacy_blur.rs rust/crates/effects/src/vision_row.rs rust/tools/build_vision_pack.py rust/tools/vision-pack-requirements.txt rust/tools/build_matting_pack.py ; packages: mediapipe -->
+<!-- due: rust/crates/core/src/yuv.rs rust/crates/core/src/person_*.rs rust/crates/media/src/gpu_person.rs rust/tools/person_net.py rust/crates/vision/** rust/crates/effects/src/background.rs rust/crates/effects/src/framing.rs rust/crates/effects/src/fun_*.rs rust/crates/effects/src/face_exposure.rs rust/crates/effects/src/privacy_blur.rs rust/crates/effects/src/vision_row.rs rust/tools/build_vision_pack.py rust/tools/vision-pack-requirements.txt rust/tools/build_matting_pack.py ; packages: mediapipe -->
 
-- [ ] With Auto framing and Background (Linux and Windows), switching one on under **People** asks before downloading, shows the progress and after **Restart now** its card shows. Auto framing follows you while streaming from a real phone, widens when you hold a hand out and zooms back out when you leave, also at 90, 180 and 270 degrees and flipped. Zoom and Pan in Transforms grey out while it's on. Background blurs and puts a picture behind you. With both off **Remove download** deletes the download.
+- [ ] With Auto framing (Linux and Windows), switching it on under **People** asks before downloading, shows the progress and after **Restart now** its card shows. Auto framing follows you while streaming from a real phone, widens when you hold a hand out and zooms back out when you leave, also at 90, 180 and 270 degrees and flipped. Zoom and Pan in Transforms grey out while it's on. With it off **Remove download** deletes the download.
+- [ ] Background blurs and puts a picture behind you without a download, on Linux and Windows, with a separate graphics card and with an integrated chip. Wave a hand in front of a detailed background: the edge follows it and no sharp patches of the room show, also in the first second after switching it on.
 - [ ] With **Power-saving effects** on and Auto framing at Head or Chest on a real phone, the **Adjusting** list shows **Framing by face** and the framing still follows you. Turn your head away, hold a hand out with **Show hands**, move to Waist or bring a second person in and it follows your body again without a jump. **Follow your body** turns it off until Telescope restarts. A copy that still has the vision download from before this version works without downloading again.
 - [ ] Background's **High quality** (Linux and Windows) is off by default. Switching it on offers its own download with a note about the processor, and until it has finished the normal cutout still works. Afterwards hair and edges are cleaner and the mask is steady in a still room. Switching the camera, the resolution or the stream off and on doesn't leave a ghost of the old picture in the cutout. **Remove download** deletes it too.
 - [ ] With the Fun pack on a real phone, clones, the cloak and the stick figure follow you, light painting draws with a torch and the retro looks hold 30 fps at 1080p. Datamosh on Light smears when you move, **Clean up** and switching it off restore the picture within a second and on Heavy the card states it needs Light.

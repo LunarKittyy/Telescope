@@ -4070,9 +4070,6 @@ msgstr "Tek seferlik indirme gerekli (yaklaşık {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Tek seferlik indirme gerekli (yaklaşık {mb} MB). O zamana kadar normal kırpma kullanılır."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Bu bilgisayarın işlemcisinde sadece Yüksek kaliteli kırpma çalışır."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Sadece bir telefon kamerasını kapatıp mikrofonundan yayın yapmaya devam edebilir."
 
@@ -11349,6 +11346,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable kurulumunun bittiği belirtildiğinde bilgisayarı yeniden başlat, ardından bunu kapatıp aç."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Bu bilgisayarın işlemcisinde sadece Yüksek kaliteli kırpma çalışır."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Bunun gerektirdiği video sadece bir telefonun yayınında bulunur."

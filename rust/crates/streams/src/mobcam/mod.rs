@@ -6,7 +6,7 @@ mod protocol;
 
 use crate::added::Added;
 use crate::cable::{self, unused, Cabled, Cables};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};

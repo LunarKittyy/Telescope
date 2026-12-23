@@ -1,7 +1,7 @@
 //! Mobcam v1 framing, from Moblin's docs/mobcam-protocol.md: a type byte, a big-endian payload length, the payload.
 //! What the document leaves out was checked against Moblin's sender (8f51698df).
 
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::time::{Duration, Instant};
 use telescope_core::json;
 use telescope_core::names::clean_name;
