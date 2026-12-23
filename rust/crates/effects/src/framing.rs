@@ -1,7 +1,7 @@
 //! The Auto framing plugin: zooms and pans to keep the people in the picture framed, through the window's view.
 
 use crate::peek;
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -685,11 +685,7 @@ impl FramingPlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     fn catch_up(&mut self, host: &mut dyn Host) {

@@ -4,7 +4,7 @@ use crate::compositor::cover;
 use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
-use crate::shared::{no_pictures, thumb_of, Paired, PictureReader, Wanted};
+use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -995,10 +995,7 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = BackgroundPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(BackgroundPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "BackgroundCard".into(), props }, region: "right".into() })
     }
 

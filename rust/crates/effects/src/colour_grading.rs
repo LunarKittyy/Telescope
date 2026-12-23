@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cube::{read_cube, write_cube, CubeLut, ReadError};
 use crate::editors::{Change, Curve, Kind, Wheel};
 use crate::grade::{self, Grade, CHANNELS, LINEAR, MASTER_DEFAULT, MASTER_RANGE, WHEELS};
-use crate::shared::{number_in, Paired};
+use crate::shared::{number_in, with_props, Paired};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -1169,10 +1169,7 @@ impl Plugin for ColourGradingPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = ColourGradingPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(ColourGradingPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ColourGradingCard".into(), props }, region: "right".into() })
     }
 

@@ -76,6 +76,14 @@ pub fn no_pictures() -> PictureReader {
     Arc::new(|_| Err("no picture reader".into()))
 }
 
+/// A card's properties with more of them added, which win over the first.
+pub(crate) fn with_props(mut props: Value, more: Value) -> Value {
+    if let (Value::Object(all), Value::Object(more)) = (&mut props, more) {
+        all.extend(more);
+    }
+    props
+}
+
 /// A small copy of a picture for a control to show: at most this many columns wide.
 pub(crate) fn thumb_of(rgb: &crate::cpu::Rgb, columns: usize) -> Frame {
     let small = crate::scopes::shrink(rgb, columns);

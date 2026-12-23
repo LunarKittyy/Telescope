@@ -3,7 +3,7 @@
 //! with the phone. What the card knows about the phone's lenses comes from the view_status events and the phone's state.
 
 use telescope_core::i18n::Fields;
-use crate::shared::{number_in, Paired};
+use crate::shared::{number_in, with_props, Paired};
 use serde_json::{json, Map, Value};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::event::Event;
@@ -929,10 +929,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = TransformsPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(TransformsPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "TransformsCard".into(), props }, region: "left".into() })
     }
 
