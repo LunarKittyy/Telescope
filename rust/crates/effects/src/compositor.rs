@@ -1223,12 +1223,12 @@ impl Compositor {
         self.plan.as_ref().map(|p| &p.layout)
     }
 
-    /// How many of the layout's tiles frames has a picture for.
     /// The canvas the picture is drawn on, None before a layout is prepared.
     pub fn size(&self) -> Option<(u32, u32)> {
         self.plan.as_ref().map(|p| (p.size.0 as u32, p.size.1 as u32))
     }
 
+    /// How many of the layout's tiles frames has a picture for.
     pub fn live_tiles<T>(&self, frames: &BTreeMap<String, T>) -> usize {
         self.plan.as_ref().map_or(0, |p| p.layout.tiles.iter().filter(|t| frames.contains_key(&t.source_id)).count())
     }
