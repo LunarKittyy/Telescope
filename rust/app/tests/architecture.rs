@@ -57,6 +57,19 @@ fn crates_only_meet_through_core() {
     }
 }
 
+/// A feature only one crate asks for is missing when another is built alone, and our copy of the interpreter doesn't build without all of its own.
+#[test]
+fn every_crate_takes_the_interpreter_as_the_workspace_has_it() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let crates = std::fs::read_dir(root.join("crates")).unwrap().flatten().map(|e| e.path());
+    for manifest in crates.chain([root.join("app")]).map(|dir| dir.join("Cargo.toml")).filter(|m| m.exists()) {
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        for line in text.lines().filter(|l| l.starts_with("slint-interpreter")) {
+            assert_eq!(line, "slint-interpreter.workspace = true", "{}: add the feature to rust/Cargo.toml instead", manifest.display());
+        }
+    }
+}
+
 #[test]
 fn every_crate_is_in_the_architecture_table() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
