@@ -4052,9 +4052,6 @@ msgstr "Потрібне одноразове завантаження (близ
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Потрібне одноразове завантаження (близько {mb} МБ). До того часу використовується звичайне вирізання."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "На процесорі цього комп'ютера працює лише «Високоякісне вирізання»."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Лише телефон може вимкнути камеру та продовжувати транслювати мікрофон."
 
@@ -11325,6 +11322,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Коли інсталятор VB-Cable повідомить про завершення, перезавантажте комп'ютер, а потім вимкніть і знову ввімкніть це."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "На процесорі цього комп'ютера працює лише «Високоякісне вирізання»."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Потрібне відео є лише в трансляції з телефону."

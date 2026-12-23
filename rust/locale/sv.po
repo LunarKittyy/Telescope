@@ -4042,9 +4042,6 @@ msgstr "Engångsnedladdning krävs (cirka {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Engångsnedladdning krävs (cirka {mb} MB). Tills dess används den vanliga utklippningen."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Bara Högkvalitativ utklippning fungerar på den här datorns processor."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrofonen."
 
@@ -11294,6 +11291,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "När VB-Cables installation säger att den är klar: starta om datorn och stäng sedan av och slå på det här igen."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Bara Högkvalitativ utklippning fungerar på den här datorns processor."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Bara strömmen från en telefon har videon som behövs."

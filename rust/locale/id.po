@@ -4034,9 +4034,6 @@ msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Diperlukan unduhan satu kali (sekitar {mb} MB). Sampai saat itu, potongan normal tetap digunakan."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikrofonnya."
 
@@ -11271,6 +11268,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Setelah persiapan VB-Cable menyatakan selesai, mulai ulang komputer, lalu nonaktifkan dan aktifkan kembali ini."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Hanya potongan berkualitas tinggi yang berfungsi di prosesor komputer ini."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Hanya stream ponsel yang memiliki video yang diperlukan fitur ini."

@@ -91,6 +91,23 @@ pub struct MaskSpace {
     pub crop_unsure: bool,
 }
 
+/// How a person is cut out along the picture's own edges (person_cut on the processor, CpuStep::card_person on the card).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PersonCut {
+    /// How much of the edge is the plain soft mask instead of the picture's own edge, 0 to 1.
+    pub soft: f32,
+    /// How far the border is pulled in, in pixels of a picture 256 wide.
+    pub pull_in: f32,
+    /// How sure it has to be of a pixel before any of it shows, and from where on all of it does.
+    pub ramp: (f32, f32),
+}
+
+impl Default for PersonCut {
+    fn default() -> PersonCut {
+        PersonCut { soft: 0.0, pull_in: 0.0, ramp: (0.15, 0.85) }
+    }
+}
+
 /// One 8-bit plane of how much of each pixel is the picture (255) and how much is whatever goes behind it (0), at the frame's full size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Alpha {
@@ -116,10 +133,6 @@ impl Alpha {
         self
     }
 
-    /// Whether Background made this with nobody in it, which is also what it gives while it can't look for anyone.
-    pub fn found_nobody(&self) -> bool {
-        self.keep_opaque
-    }
 }
 
 /// x / 255 rounded, for x up to 255 * 255.
@@ -594,6 +607,10 @@ pub trait FrameContext {
         }
         if high_quality { self.person_mask_hq_at(frame, w, h) } else { self.person_mask_at(frame, w, h) }
     }
+    /// The frame as a small copy, while its whole picture is still on the graphics card and the frame in hand is from before the card's work.
+    fn small_picture(&self) -> Option<&Frame> {
+        None
+    }
     /// For a final-stage step: the frame as the preview shows it, with a colour_split drawn in.
     fn colour_preview(&self, frame: &Frame) -> Frame;
     /// How hard the heavy effects should work: 0 is full, and 1 to 3 ask an effect that analyses the picture (a person model, a detector) to do it less often or smaller and to reuse its last result in between, a little more at each level. The app raises it while frames run late and lowers it when there is room. 0 where the host doesn't say.
@@ -690,6 +707,10 @@ pub trait CpuStep: Send {
     /// Asked at the start of each frame, and again right before the step with whether the frame already carries a cut-out (Frame::alpha).
     fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
         false
+    }
+    /// For the CPU half of an Either whose shader lays the picture over a room by a cutout (shader::BLUR_CUTOUT): how to cut the person out where the card finds them by itself, and the other pictures the shader needs. None has card_textures asked instead.
+    fn card_person(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
+        None
     }
     /// For the CPU half of an Either: Rgba frames (red is the value) the shader samples by name, asked with the frame on the CPU; the card re-uploads one only when its data Arc changed, None means never any.
     fn card_textures(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Vec<(String, Frame)>> {

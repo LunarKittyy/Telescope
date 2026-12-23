@@ -4034,9 +4034,6 @@ msgstr "需要一次性下载（约 {mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "需要一次性下载（约 {mb} MB）。在此之前将使用标准抠图。"
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "这台电脑的处理器只支持“高质量抠图”。"
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
@@ -11271,6 +11268,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable 安装程序显示完成后，请重启电脑，然后关闭再开启此项。"
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "这台电脑的处理器只支持“高质量抠图”。"
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "仅手机串流包含此功能所需的视频。"
