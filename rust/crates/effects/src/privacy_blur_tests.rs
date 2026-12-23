@@ -307,10 +307,93 @@ fn a_stream_that_restarts_with_someone_there_comes_back_blurred() {
     assert_eq!(rig.process(), blurred(&stripes()));
     rig.see(1, OFF_S + 1.0);
     assert_eq!(rig.process(), stripes());
-    // a real stop starts over
+    // a real stop starts over: blurred until someone was looked for, clear with one person
     rig.see(2, 0.5);
     rig.plugin.on_stream_stop(&mut rig.host);
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, EVERY);
     assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_stream_that_starts_with_the_switch_on_is_blurred_until_people_were_looked_for() {
+    let mut rig = Rig::new();
+    rig.host.streaming = false;
+    rig.plugin.set_config(&json!({"on": true})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.host.streaming = true;
+    rig.event(Event::StreamsChanged { count: 1 });
+    let mut step = rig.step();
+    assert_eq!(step.touch(&rig.ctx), Touch::Changes);
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
+    assert_eq!(rig.host.hiding.last(), Some(&(FIRST_LOOK.to_string(), Some("phone".to_string()), true)), "photos nobody presses for go on");
+    // two people: never clear in between
+    rig.see(2, EVERY);
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
+    assert_eq!(rig.host.hiding.last(), Some(&(FIRST_LOOK.to_string(), Some("phone".to_string()), false)));
+    rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_stream_isnt_kept_blurred_when_people_cant_be_looked_for() {
+    for state in [vision::MISSING, vision::FAILED] {
+        let mut rig = Rig::new();
+        rig.host.streaming = false;
+        rig.host.vision = Some(state.into());
+        rig.plugin.set_config(&json!({"on": true})).unwrap();
+        rig.plugin.on_plugins_ready(&mut rig.host);
+        rig.host.streaming = true;
+        assert_eq!(rig.process(), stripes(), "{state}");
+        // The download finished or it loads after all: what is on show stays clear
+        rig.host.vision = Some(vision::LOADING.into());
+        rig.event(Event::VisionStateChanged { state: vision::LOADING.into() });
+        assert_eq!(rig.process(), stripes(), "{state}");
+    }
+}
+
+#[test]
+fn a_camera_that_was_off_starts_blurred_too() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    assert_eq!(rig.process(), stripes());
+    rig.plugin.on_camera_off(&mut rig.host);
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, EVERY);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_restart_for_another_size_doesnt_blur_someone_alone() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    rig.host.restarting = true;
+    rig.plugin.on_stream_stop(&mut rig.host);
+    rig.host.streaming = false;
+    rig.event(Event::StreamsChanged { count: 0 });
+    rig.host.streaming = true;
+    rig.event(Event::StreamsChanged { count: 1 });
+    rig.host.restarting = false;
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn blur_now_is_still_on_after_telescope_restarts() {
+    let mut rig = Rig::new();
+    rig.blur_now();
+    let kept = rig.plugin.get_config();
+    assert!(rig.host.calls.iter().any(|c| c == "schedule_save"), "nothing saves it");
+    assert_eq!(rig.plugin.preset_config().get("now"), None, "a preset would switch it on");
+    let mut later = Rig::new();
+    later.plugin.set_config(&kept).unwrap();
+    later.plugin.on_plugins_ready(&mut later.host);
+    assert_eq!(later.process(), blurred(&stripes()));
+    // and off again it isn't written down
+    later.blur_now();
+    assert_eq!(later.process(), stripes());
+    assert_eq!(later.plugin.get_config().get("now"), None);
 }
 
 #[test]
@@ -585,7 +668,7 @@ fn a_blurred_stream_stays_reported_hidden_while_another_is_in_front() {
     rig.host.focused = Some("laptop".into());
     rig.plugin.on_focus_gained(&mut rig.host, &stream);
     let told = rig.host.hiding.clone();
-    assert_eq!(told.last(), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
+    assert_eq!(told.iter().rfind(|(owner, _, _)| owner == NAME), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
     assert_eq!(told.iter().rev().find(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on), Some(true), "a stream never in front still reads blurring");
     // the phone's last word is still that it hides
     let last_for = |id: &str| told.iter().rev().find(|(_, s, _)| s.as_deref() == Some(id)).map(|(_, _, on)| *on);
