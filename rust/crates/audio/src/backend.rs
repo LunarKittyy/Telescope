@@ -6,6 +6,7 @@ use crate::virtual_mic;
 use crate::worker::{Asking, OpenSink};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use telescope_core::audio::{MicDevice, MicDevices};
 use telescope_core::i18n::tr;
 
@@ -46,7 +47,7 @@ pub struct LinuxMic {
     fifo: Option<std::path::PathBuf>,
     devices: Option<Arc<dyn MicDevices>>,
     /// The microphone in PipeWire, in place of the pipe source.
-    device: Arc<Mutex<Option<Arc<dyn MicDevice>>>>,
+    device: Arc<Mutex<Added>>,
 }
 
 impl Default for LinuxMic {
@@ -66,23 +67,46 @@ impl LinuxMic {
     }
 }
 
+/// A microphone that's gone this soon, before anything recorded from it, was never any good: a restarted PipeWire leaves one that worked.
+const GONE_SOON: Duration = Duration::from_secs(10);
+/// After this many of those in a row the pipe source takes over until the microphone is switched off and on.
+const GONE_SOON_MOST: u32 = 2;
+
+/// The microphone added to PipeWire.
+#[derive(Default)]
+struct Added {
+    device: Option<(Arc<dyn MicDevice>, Instant)>,
+    gone_soon: u32,
+}
+
 /// A microphone right in PipeWire, when that's what plays this computer's sound: one that's still there, or a new one.
-fn ensure_device(device: &Mutex<Option<Arc<dyn MicDevice>>>, devices: Option<&dyn MicDevices>, run: &RunFn) -> Option<Arc<dyn MicDevice>> {
-    let mut device = device.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(there) = device.as_ref().filter(|d| d.alive()) {
+fn ensure_device(added: &Mutex<Added>, devices: Option<&dyn MicDevices>, run: &RunFn) -> Option<Arc<dyn MicDevice>> {
+    let mut added = added.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((there, _)) = added.device.as_ref().filter(|(d, _)| d.alive()) {
         return Some(there.clone());
     }
-    *device = None;
+    if let Some((gone, since)) = added.device.take() {
+        added.gone_soon = if gone.used() || since.elapsed() >= GONE_SOON { 0 } else { added.gone_soon + 1 };
+        if added.gone_soon == GONE_SOON_MOST {
+            log::warn!("PipeWire keeps letting go of the microphone; using its pipe source, which is later");
+        }
+    }
+    if added.gone_soon >= GONE_SOON_MOST {
+        return None;
+    }
     let devices = devices?;
     if !virtual_mic::on_pipewire(&**run) {
         return None;
     }
     virtual_mic::remove_stale_source(&**run);
     match devices.add(virtual_mic::source(), virtual_mic::source_name()) {
-        Ok(new) => *device = Some(new),
+        Ok(new) => {
+            added.device = Some((new.clone(), Instant::now()));
+            return Some(new);
+        }
         Err(e) => log::warn!("No microphone right in PipeWire ({e}); using its pipe source, which is later"),
     }
-    device.clone()
+    None
 }
 
 /// The source exists: the modules set up earlier are still loaded, else it's set up again (a restarted sound server
@@ -150,7 +174,7 @@ impl MicBackend for LinuxMic {
     }
 
     fn teardown(&self) {
-        *self.device.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.device.lock().unwrap_or_else(|e| e.into_inner()) = Added::default();
         let ids = std::mem::take(&mut *self.modules.lock().unwrap_or_else(|e| e.into_inner()));
         virtual_mic::linux_teardown(&ids, &*self.run);
     }
@@ -277,17 +301,23 @@ mod tests {
     struct PipeWire {
         added: Mutex<Vec<Arc<Device>>>,
         refuses: AtomicBool,
+        /// Takes microphones and lets go of them right away.
+        drops: AtomicBool,
     }
 
     #[derive(Default)]
     struct Device {
         gone: AtomicBool,
+        used: AtomicBool,
     }
 
     impl MicDevice for Device {
         fn fill_from(&self, _fill: Option<telescope_core::audio::FillMic>) {}
         fn alive(&self) -> bool {
             !self.gone.load(Ordering::SeqCst)
+        }
+        fn used(&self) -> bool {
+            self.used.load(Ordering::SeqCst)
         }
     }
 
@@ -297,7 +327,7 @@ mod tests {
             if self.refuses.load(Ordering::SeqCst) {
                 return Err("no".into());
             }
-            let device = Arc::new(Device::default());
+            let device = Arc::new(Device { gone: AtomicBool::new(self.drops.load(Ordering::SeqCst)), ..Device::default() });
             self.added.lock().unwrap().push(device.clone());
             Ok(device)
         }
@@ -390,6 +420,34 @@ mod tests {
         assert_eq!(*server.loads.lock().unwrap(), 0, "no pipe source next to it");
         mic.teardown();
         assert_eq!(Arc::strong_count(&pipewire.added.lock().unwrap()[1]), 1, "mic off takes it away");
+    }
+
+    #[test]
+    fn a_pipewire_that_keeps_dropping_the_microphone_gets_the_pipe_source_until_it_is_switched_off_and_on() {
+        let (server, pipewire) = (Server::new("drops"), Arc::new(PipeWire::default()));
+        *server.name.lock().unwrap() = "PulseAudio (on PipeWire 1.4.7)";
+        pipewire.drops.store(true, Ordering::SeqCst);
+        let mic = server.mic().with_devices(pipewire.clone());
+        let open = mic.open_sink();
+        let quick: Vec<bool> = (0..6).map(|_| open().unwrap().device().is_some()).collect();
+        assert_eq!(quick, [true, true, false, false, false, false]);
+        mic.teardown();
+        pipewire.drops.store(false, Ordering::SeqCst);
+        assert!(open().unwrap().device().is_some());
+    }
+
+    #[test]
+    fn pipewire_restarting_again_and_again_still_gets_the_quick_microphone() {
+        let (server, pipewire) = (Server::new("restarts"), Arc::new(PipeWire::default()));
+        *server.name.lock().unwrap() = "PulseAudio (on PipeWire 1.4.7)";
+        let mic = server.mic().with_devices(pipewire.clone());
+        let open = mic.open_sink();
+        for _ in 0..6 {
+            assert!(open().unwrap().device().is_some());
+            let device = pipewire.added.lock().unwrap().last().unwrap().clone();
+            device.used.store(true, Ordering::SeqCst); // an app recorded from it, even if only for a moment
+            device.gone.store(true, Ordering::SeqCst);
+        }
     }
 
     #[test]

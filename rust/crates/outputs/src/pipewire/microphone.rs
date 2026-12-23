@@ -19,6 +19,7 @@ pub struct Microphones;
 struct Shared {
     fill: Mutex<Option<FillMic>>,
     failed: AtomicBool,
+    used: AtomicBool,
 }
 
 /// Watches the stream; its cycles run on the real-time thread (Shared::cycle).
@@ -44,6 +45,7 @@ impl Shared {
             let room = if data.data.is_null() { 0 } else { data.maxsize as usize / BYTES };
             let samples = if asked == 0 { USUAL } else { asked }.min(room);
             if samples > 0 {
+                self.used.store(true, Ordering::Relaxed);
                 // SAFETY: data is mapped (MAP_BUFFERS) for maxsize bytes, aligned for samples, and nobody else has the buffer
                 let out = unsafe { std::slice::from_raw_parts_mut(data.data.cast::<i16>(), samples) };
                 match self.fill.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
@@ -72,7 +74,7 @@ struct Microphone {
 impl MicDevices for Microphones {
     fn add(&self, name: &str, label: &str) -> Result<Arc<dyn MicDevice>, String> {
         let connection = Connection::connect()?;
-        let shared = Arc::new(Shared { fill: Mutex::new(None), failed: AtomicBool::new(false) });
+        let shared = Arc::new(Shared { fill: Mutex::new(None), failed: AtomicBool::new(false), used: AtomicBool::new(false) });
         let props = [
             ("media.class", "Audio/Source"), ("node.name", name), ("node.description", label), ("node.virtual", "true"),
             // 10.7 ms at a time (it counts in powers of two) unless whoever records asks for less
@@ -109,5 +111,9 @@ impl MicDevice for Microphone {
 
     fn alive(&self) -> bool {
         !self.shared.failed.load(Ordering::SeqCst) && !self.connection.is_dead()
+    }
+
+    fn used(&self) -> bool {
+        self.shared.used.load(Ordering::Relaxed)
     }
 }
