@@ -671,9 +671,8 @@ impl Window {
         for w in first {
             w.inner.hide_behind();
         }
-        if !last.is_empty() {
-            self.refresh_frame_steps();
-        }
+        // The shown one takes its steps now even if the plugin doesn't ask: its camera sends nothing until it has
+        self.refresh_frame_steps();
         for w in last {
             w.inner.hide_behind();
         }

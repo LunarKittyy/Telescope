@@ -599,6 +599,10 @@ pub trait FrameContext {
     fn entry_epoch(&self) -> Option<u64> {
         None
     }
+    /// For a step that sends the picture out by itself, some time after it ran: whether it still may. None where the host doesn't say.
+    fn leave(&self) -> Option<crate::media::Leave> {
+        None
+    }
     /// Whether the stream is being stopped, so a step that would wait on something slow (the graphics card) gives up and the frame is dropped. False where the host doesn't say.
     fn stopped(&self) -> bool {
         false
