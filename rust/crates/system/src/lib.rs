@@ -29,6 +29,8 @@ pub mod tray;
 #[allow(clashing_extern_declarations)]
 pub mod tray_windows;
 #[cfg(all(test, target_os = "linux"))]
+mod closed_windows_test;
+#[cfg(all(test, target_os = "linux"))]
 mod test_bus;
 pub mod update_guard;
 pub mod updates;

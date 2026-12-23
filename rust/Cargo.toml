@@ -106,6 +106,8 @@ wgpu-hal = { path = "vendor/wgpu-hal" }
 slint-interpreter = { path = "vendor/slint-interpreter" }
 # The tracker behind the interpreter's geometry cache has to keep an invalidation raised while it evaluates: see vendor/i-slint-core/PATCH.txt
 i-slint-core = { path = "vendor/i-slint-core" }
+# A closed window leaves everything it told screen readers on the accessibility bus: see vendor/accesskit_unix/PATCH.txt
+accesskit_unix = { path = "vendor/accesskit_unix" }
 
 [profile.release]
 opt-level = 3
