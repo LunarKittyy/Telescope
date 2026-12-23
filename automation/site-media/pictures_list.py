@@ -20,21 +20,23 @@ def hand(how, covers, *names):
 for mm, id in ((15, "2"), (23, "0"), (85, "4")):
     SOURCES[f"window-{mm}"] = (("--site-window",), state(id, auto=False, iso=400, shutter_ns=8_000_000))
 
+SOURCES["window-idle"] = (("--site-window",), state("0", _idle=True))
+
 # Setting up and pairing
 SOURCES["setup"] = (("--setup-clip",), state("0"))
 whole("checklist", "setup", 1310, box=(0, 58.67, 873.33, 578.67))
 app("code-download", "setup", at="OnboardingCard", margin=0, above=-113, h=585)
 app("code-pairing", "pair-ready", at="DialogFrame", margin=0, h=585)
-app("pair-firewall-windows", "pair-firewall", "Allow", margin=0, above=11, h=270)
-app("pair-firewall-linux", "pair-ufw", "Copy", margin=0, above=40, h=390)
-app("pair-usb", "pair-usb-phone", "Pair Pixel 8", margin=0, above=40, h=243)
+app("pair-firewall-windows", "pair-firewall", "Allow", margin=0, above=11, h=330)
+app("pair-firewall-linux", "pair-ufw", "Copy", margin=0, above=40, h=450)
+app("pair-usb", "pair-usb-phone", "Pair Pixel 8", margin=0, above=40, h=300)
 app("add-source-phone", "add-source-android-dark", "Telescope app", margin=0)
 app("pairing-required", "connection-not-paired", ("Add a source", {"area": "ConnectionCard"}), h=308)
 app("cant-reach", "connection-unreachable", at="ConnectionCard", h=308)
 app("connected-usb", "connection-ready-usb", at="ConnectionCard", h=308)
 app("webcam-busy", "connection-webcam-busy", at="ConnectionCard", w=360, h=275)
 app("checklist-secure-boot", "checklist-secure-boot", ("Copy", {"area": "OnboardingCard"}), above=140)
-app("start-streaming", "main-wide", "Start streaming", at="CameraCard", above=12, h=255)
+app("start-streaming", "window-idle", "Start streaming", at="CameraCard", above=12)
 app("list-browser-camera", "sources-picker", "Browser camera", w=400, above=10, h=300)
 app("list-webcam", "sources-picker", "HD USB Camera", w=400, above=44, h=300)
 
@@ -46,7 +48,7 @@ app("module-startup", "setup-module-not-loaded", "Load when the computer starts"
 app("module-unload", "setup-module-ready", "Unload", margin=5)
 app("copy-diagnostics", "r2set-about-narrow", ("Copy", {"area": "AboutSettings"}))
 app("report-a-bug", "r2set-about-narrow", "Report a bug")
-app("graphics-card", "r2set-video-narrow", "Graphics card", above=14, h=324)
+app("graphics-card", "r2set-video-narrow", "Graphics card", h=324)
 app("power-saving", "r2set-video-narrow", "Power-saving effects", above=14, row=True, h=310)
 app("canvas-size", "r2set-video-narrow", "Canvas size", above=78, h=310)
 app("udp-switch", "r2set-streaming-narrow", "UDP on Wi-Fi", row=True, h=290)
