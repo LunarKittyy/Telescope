@@ -61,7 +61,7 @@ fn glue(text: &str, component: &str) -> String {
         }
         None
     };
-    let setter = Regex::new(r"pub fn set_((?:r#)?\w+)\s*\(\s*&\s*self\s*,\s*value").unwrap();
+    let setter = Regex::new(r"pub\s+fn\s+set_((?:r#)?\w+)\s*\(\s*&\s*self\s*,\s*value").unwrap();
     let mut out = String::from("use crate::json::FromJson;\n");
     let arms = |head: &str, on: &str| -> String {
         let Some(body) = block(head) else { return String::new() };
@@ -74,8 +74,8 @@ fn glue(text: &str, component: &str) -> String {
         write!(globals, "\"{}\" => {{ let g = slint::ComponentHandle::global::<{0}>(ui); match name {{ {} _ => return false }} }}\n", g.1, arms(&regex::escape(&g.0), "g")).unwrap();
     }
     write!(out, "pub fn set(ui: &{component}, global: &str, name: &str, value: &serde_json::Value) -> bool {{ match global {{ \"\" => match name {{ {own} _ => return false }}, {globals} _ => return false }}; true }}\n").unwrap();
-    let shape = Regex::new(r"PartialEq\s*,\s*Debug\s*,\s*Clone\s*\)\s*\]\s*pub struct (?:r#)?(\w+)\s*\{([^{}]*)\}").unwrap();
-    let field = Regex::new(r"pub ((?:r#)?\w+)\s*:").unwrap();
+    let shape = Regex::new(r"PartialEq\s*,\s*Debug\s*,\s*Clone\s*\)\s*\]\s*pub\s+struct\s+(?:r#)?(\w+)\s*\{([^{}]*)\}").unwrap();
+    let field = Regex::new(r"pub\s+((?:r#)?\w+)\s*:").unwrap();
     let mut seen = Vec::new();
     for s in shape.captures_iter(text) {
         if seen.contains(&s[1].to_string()) {
