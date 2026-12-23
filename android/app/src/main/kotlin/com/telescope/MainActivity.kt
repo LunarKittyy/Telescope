@@ -73,6 +73,7 @@ class MainActivity : LookActivity() {
             if (starting && CameraStreamService.instance == null && !SessionStartWindow.open()) starting = false
             adoptRemoteStart()
             NetworkPairing.requests.tick()
+            Updater.recoverStuckInstall()
             updateStatusText()
             renderComputerVersion()
             renderOldComputer()
