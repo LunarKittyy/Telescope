@@ -93,6 +93,8 @@ Before publishing, `.github/check_release.py` checks the files it's about to upl
 
 These run on pull requests without publishing. `release.yml` calls them for the real thing. The checks called `android`, `windows` and `linux` have to pass before `master` takes a pull request (the maintainer can push past it). `build-apk.yml` and `rust.yml` each have a small `changes` job that skips the check when nothing it covers changed, which GitHub counts as passing. A docs-only pull request then doesn't wait on a check that isn't running. A new push to a ready pull request cancels checks still running. Every push to a draft runs to the end.
 
+GitHub runs at most 20 jobs at once for this account. Drafts wait in three lines per test job and one line per CodeQL language. Waiting there doesn't hold a machine. The checks after a merge (ARM64, macOS, speed and CodeQL) go one at a time.
+
 | Workflow | Runs for | What it does |
 |---|---|---|
 | `build-apk.yml` | `android/**` | `./gradlew lintDebug testDebugUnitTest`, then `assembleRelease`. In a release it checks the APK isn't debug-signed and keeps its R8 `mapping.txt` for 90 days as the `android-mapping-<build>` artifact, to read crash traces from that build |

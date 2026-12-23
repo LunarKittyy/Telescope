@@ -35,9 +35,9 @@ jobs:
           - { language: javascript-typescript, build-mode: none }
           - { language: python, build-mode: none }
           - { language: rust, build-mode: none }
-    # Drafts wait in one line per language, see rust.yml
+    # Drafts wait in one line per language (see rust.yml), master with the other checks after a merge (see rust-macos.yml)
     concurrency:
-      group: codeql-${{ matrix.language }}-${{ github.event.pull_request.draft && 'draft' || github.run_id }}
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
       queue: max
     steps:
       - uses: actions/checkout@v7
