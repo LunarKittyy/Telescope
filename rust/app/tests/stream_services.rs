@@ -86,7 +86,12 @@ struct Stills {
     alive: Later<dyn Fn() -> bool + Send>,
     /// The flags a photo that asked to be skipped while hidden was given for its own thread.
     gates: Mutex<Vec<Arc<AtomicBool>>>,
+    /// What each stream asked its phone for from before, and the photos that weren't wanted after all.
+    collects: Mutex<Vec<Collect>>,
+    let_go: Mutex<Vec<String>>,
 }
+
+type Collect = (Box<dyn Fn() -> bool + Send + Sync>, Box<dyn Fn(&str, Value) + Send>);
 
 impl PhoneStills for Stills {
     fn note_state(&self, _source_id: Option<&str>, state: &Value) {
@@ -114,6 +119,12 @@ impl PhoneStills for Stills {
                           hidden: Arc<AtomicBool>) -> bool {
         self.gates.lock().unwrap().push(hidden);
         self.take(source_id, stream_base, phone, options, folder, on_progress, on_done, alive)
+    }
+    fn collect(&self, _source_id: Option<&str>, _stream_base: &str, _phone: &PairedPhone, alive: Box<dyn Fn() -> bool + Send + Sync>, on_saved: Box<dyn Fn(&str, Value) + Send>) {
+        self.collects.lock().unwrap().push((alive, on_saved));
+    }
+    fn let_go(&self, _stream_base: &str, _phone: &PairedPhone, id: &str) {
+        self.let_go.lock().unwrap().push(id.into());
     }
     fn shutdown(&self) {}
 }
@@ -190,7 +201,7 @@ fn photos_follow_the_shown_streams_phone_and_tell_every_plugin() {
 
     r.forget_heard();
     assert!(take(&r));
-    assert_eq!(*stills.taken.lock().unwrap(), [(Some("pixel".to_string()), with_transforms(json!({"format": "jpeg"})), "/tmp".to_string())]);
+    assert_eq!(*stills.taken.lock().unwrap(), [(Some("pixel".to_string()), with_transforms(json!({"format": "jpeg", "_owner": "panel"})), "/tmp".to_string())]);
     assert_eq!(busy(&r), ["panel busy pixel true"]);
     (stills.progress.lock().unwrap().as_ref().unwrap())(json!({"state": "capturing"}));
     r.until("the stream is held", |r| r.worker(0).did("hold_for_photo 3"));
@@ -213,7 +224,33 @@ fn a_photo_ending_while_the_next_has_started_stays_busy() {
     r.until("it reported back", |r| r.heard().iter().any(|l| l.starts_with("panel done true")));
     r.pump();
     assert_eq!(busy(&r), ["panel busy pixel true"]);
-    assert!(!take(&r), "one at a time");
+    assert!(take(&r), "another one waits its turn");
+}
+
+#[test]
+fn photos_left_on_the_phone_are_asked_for_once_a_stream_and_go_to_the_plugin_that_took_them() {
+    let (r, stills) = on_air_with_stills("photos-left");
+    let state = || state_with(json!({"stills_caps": {"formats": ["jpeg"]}}));
+    r.phone_says("pixel", state());
+    r.phone_says("pixel", state());
+    r.pump();
+    assert_eq!(stills.collects.lock().unwrap().len(), 1);
+    (stills.collects.lock().unwrap()[0].1)("panel", json!({"ok": true, "files": ["/tmp/IMG_9.jpg"]}));
+    r.until("the plugin heard", |r| r.did_hear("panel late [\"/tmp/IMG_9.jpg\"]"));
+    // One that ended with files still on the phone is tried again, and one nobody wants any more is let go of
+    take(&r);
+    stills.done.lock().unwrap().take().unwrap()(json!({"ok": false, "files": [], "code": "save", "kept": "11"}));
+    assert_eq!((stills.collects.lock().unwrap().len(), stills.let_go.lock().unwrap().len()), (2, 0));
+    let request = asks(&r, |host| host.take_still(&json!({"format": "jpeg"}), "/tmp", None)).unwrap();
+    r.pump();
+    asks(&r, |host| host.cancel_still(request));
+    stills.done.lock().unwrap().take().unwrap()(json!({"ok": false, "files": [], "code": "interrupted", "kept": "22"}));
+    assert_eq!((stills.collects.lock().unwrap().len(), stills.let_go.lock().unwrap().clone()), (2, vec!["22".to_string()]));
+    // The stream's end is the end of the looking
+    assert!(stills.collects.lock().unwrap().iter().all(|(alive, _)| alive()));
+    r.stop(Some("pixel"));
+    r.pump();
+    assert!(stills.collects.lock().unwrap().iter().all(|(alive, _)| !alive()));
 }
 
 fn skippable() -> Value {
@@ -274,7 +311,7 @@ fn cancelling_a_pending_photo_prevents_it_reaching_the_phone() {
     });
     r.until("it ended", |r| r.did_hear("panel done code interrupted"));
     assert!(stills.taken.lock().unwrap().is_empty());
-    assert!(r.w.state.borrow().still_alive.is_empty());
+    assert_eq!(r.w.state.borrow().still_alive.len(), 1, "only the look for photos left on the phone");
 }
 
 #[test]
@@ -380,7 +417,9 @@ fn a_cameras_photos_go_through_its_own_service_and_tell_every_plugin() {
     assert!(!asks(&r, |host| host.still_busy(None)));
     r.forget_heard();
     assert!(take(&r));
-    assert_eq!(*stills.taken.lock().unwrap(), [(with_transforms(json!({"format": "jpeg"})), "/tmp".to_string())]);
+    let (mut options, folder) = stills.taken.lock().unwrap()[0].clone();
+    assert!(options.as_object_mut().unwrap().remove("_request").is_some_and(|r| r.is_u64()));
+    assert_eq!((options, folder.as_str()), (with_transforms(json!({"format": "jpeg"})), "/tmp"));
     assert_eq!(busy(&r), ["panel busy webcam:d5100 true"]);
     stills.busy.store(true, Ordering::SeqCst);
     assert!(asks(&r, |host| host.still_busy(None)));
@@ -427,12 +466,11 @@ fn a_cameras_photo_service_is_announced_when_the_window_installs_it_and_not_agai
 }
 
 #[test]
-fn a_camera_takes_one_photo_at_a_time_and_offers_nothing_once_it_lets_go() {
+fn a_camera_is_asked_for_every_photo_and_offers_nothing_once_it_lets_go() {
     let (r, stills) = camera_on_air("photos-camera-busy");
     stills.busy.store(true, Ordering::SeqCst);
-    assert!(!take(&r), "one at a time");
-    assert!(stills.taken.lock().unwrap().is_empty());
-    stills.busy.store(false, Ordering::SeqCst);
+    assert!(take(&r), "the camera's own line is what it waits in");
+    assert_eq!(stills.taken.lock().unwrap().len(), 1);
     *stills.caps.lock().unwrap() = None;
     assert!(asks(&r, |host| host.still_caps(None)).is_none());
     assert!(!take(&r), "a camera with no photos to offer");

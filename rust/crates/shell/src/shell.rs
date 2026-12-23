@@ -609,6 +609,8 @@ pub struct State {
     pub source_stills: Vec<(String, Arc<dyn telescope_core::source::SourceStills>)>,
     /// Photos' "still running" flags, by request and stream: cleared on cancellation or when that stream ends.
     pub still_alive: Vec<(RequestId, String, Arc<std::sync::atomic::AtomicBool>)>,
+    /// Photos their plugin cancelled: nothing of them is kept, where one whose stream ended is still wanted.
+    pub unwanted_stills: Arc<std::sync::Mutex<Vec<RequestId>>>,
     /// Reads what's on the clipboard (the window pastes it into a hidden box); None before there is a window.
     pub clipboard: Option<Box<dyn Fn() -> Option<String>>>,
     next_request: u64,
@@ -703,7 +705,7 @@ impl State {
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
-            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
+            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), unwanted_stills: Arc::default(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
         }
     }
 
@@ -2041,6 +2043,7 @@ impl State {
                 self.photo_message_event(&event);
                 self.photo_restore_event(&event);
                 self.still_ended(&event);
+                self.late_photo_notice(&owner, &event);
                 self.deliver_to(&owner, &event);
             }
         }
@@ -2067,6 +2070,17 @@ impl State {
                 .unwrap_or_else(|| tr("Check the camera settings before taking another photo.")),
             details: errors, kind: "warn".into(), actions: Vec::new(), tell_dismiss: false,
         }, Until::Connected);
+    }
+
+    /// Says where photos that came over late are, which the Photos card does itself.
+    fn late_photo_notice(&mut self, owner: &str, event: &Event) {
+        let Event::RequestProgress { data, .. } = event else { return };
+        let first = data["files"].get(0).and_then(Value::as_str).filter(|_| data["state"] == "late");
+        let Some(folder) = first.and_then(|file| std::path::Path::new(file).parent()) else { return };
+        if owner != "photos" || self.index(owner).is_none() {
+            let body = tr("Photos that were still on the phone or camera are now in {folder}").field("folder", folder.display());
+            self.effects.push(Effect::Notify { title: tr("Photo saved"), body, urgent: false });
+        }
     }
 
     /// A photo's end: its stream is free for another, and every plugin hears that and what was saved.
@@ -2449,6 +2463,20 @@ mod tests {
     fn stub_added(name: &str, title: &str, added: bool) -> Box<dyn Plugin> {
         let info = PluginInfo { name: name.into(), title: title.into(), added, ..Default::default() };
         Box::new(Stub { info, config: json!({}), applied: Default::default() })
+    }
+
+    #[test]
+    fn photos_that_come_late_say_where_they_are_unless_the_photos_card_does() {
+        let late = |files: Value| Event::RequestProgress { request: RequestId(0), data: json!({"state": "late", "files": files}) };
+        let mut s = state();
+        let bodies = |s: &mut State| std::mem::take(&mut s.effects).into_iter().filter_map(|e| if let Effect::Notify { body, .. } = e { Some(body) } else { None }).collect::<Vec<_>>();
+        bodies(&mut s);
+        s.late_photo_notice("photos", &late(json!(["/pics/IMG_1.jpg"])));
+        s.late_photo_notice("phototrap", &late(json!([])));
+        assert_eq!(bodies(&mut s), ["Photos that were still on the phone or camera are now in /pics"], "the card is off");
+        s.register(stub_added("photos", "Photos", false)).unwrap();
+        s.late_photo_notice("photos", &late(json!(["/pics/IMG_1.jpg"])));
+        assert!(bodies(&mut s).is_empty());
     }
 
     #[test]

@@ -340,16 +340,6 @@ fn a_failed_photo_shows_why() {
 }
 
 #[test]
-fn a_photo_the_host_wont_start_says_the_phone_is_busy() {
-    let mut rig = Rig::new(Some(json!({"size": [1920, 1080]})), true);
-    // The phone becomes busy between the check and the start
-    rig.host.still_busy = true;
-    rig.plugin.busy = false;
-    rig.plugin.take(&mut rig.host);
-    assert!(rig.host.stills_taken.is_empty(), "nothing is asked of a busy phone");
-}
-
-#[test]
 fn a_bracket_refused_while_the_merge_queue_is_full_says_it_is_merging() {
     let mut rig = Rig::new(Some(full_json()), true);
     // Two brackets already hold the merge queue
@@ -363,14 +353,27 @@ fn a_bracket_refused_while_the_merge_queue_is_full_says_it_is_merging() {
 }
 
 #[test]
-fn the_button_waits_while_any_plugin_takes_a_photo() {
+fn every_press_is_a_photo_with_the_picture_of_the_press_shown_first() {
     let mut rig = Rig::new(Some(json!({"size": [1920, 1080]})), true);
-    rig.host.still_busy = true;
+    rig.ui("take-clicked", vec![]);
     rig.event(Event::StillBusyChanged { source_id: "phone-1".into(), busy: true });
-    assert_eq!(rig.props()["take-enabled"], false);
-    rig.host.still_busy = false;
-    rig.event(Event::StillBusyChanged { source_id: "phone-1".into(), busy: false });
     assert_eq!(rig.props()["take-enabled"], true);
+    rig.ui("take-clicked", vec![]);
+    assert_eq!(rig.host.stills_taken.iter().filter(|(options, ..)| options["at_once"] == true).count(), 2);
+    let [first, second] = rig.plugin.taking[..] else { panic!("both are being taken") };
+    rig.event(Event::RequestProgress { request: second, data: json!({"state": "at_once", "file": "/p/IMG_2.jpg"}) });
+    assert_eq!((rig.props()["status"].clone(), rig.props()["open-enabled"].clone()), (json!("Saved. The full photo is on its way…"), json!(true)));
+    // The older photo getting on doesn't take the card back
+    rig.event(Event::RequestProgress { request: first, data: json!({"state": "capturing", "shots": 1, "taken": 0}) });
+    assert_eq!(rig.props()["status"], "Saved. The full photo is on its way…");
+    // The full one never came: what there is is the picture of the press, and the card says so
+    rig.event(Event::RequestDone { request: second, ok: false, message: String::new(), data: json!({"ok": false, "files": ["/p/IMG_2.jpg"], "at_once": true, "error": "Lost the phone."}) });
+    assert_eq!(rig.props()["status"], "Only the video's picture was saved. Lost the phone.");
+    assert_eq!(rig.props()["open-enabled"], true);
+    // Still on the phone: that's what matters
+    let kept = json!({"ok": false, "files": ["/p/IMG_1.jpg"], "at_once": true, "kept": "11", "error": "The photo is kept on the phone and comes over later."});
+    rig.event(Event::RequestDone { request: first, ok: false, message: String::new(), data: kept });
+    assert_eq!(rig.props()["status"], "The photo is kept on the phone and comes over later.");
 }
 
 #[test]
@@ -403,8 +406,8 @@ fn the_shortcuts_take_a_photo_pick_a_mode_and_set_the_timer() {
     assert_eq!(rig.plugin.run_action(&mut rig.host, "photos.timer", &json!({"op": "next"})).as_deref(), Some("Photo timer: 3 s"));
     assert_eq!(rig.plugin.get_config()["timer"], 3);
     assert_eq!(rig.plugin.run_action(&mut rig.host, "photos.timer", &json!({"op": "set", "option": "Off"})).as_deref(), Some("Photo timer: Off"));
-    // A button that isn't ready does nothing: the photo is being taken
-    rig.host.still_busy = true;
+    // A button that isn't ready does nothing
+    rig.host.still_caps = None;
     rig.caps_changed();
     assert!(rig.plugin.run_action(&mut rig.host, "photos.take", &json!({})).is_none());
 }
@@ -596,11 +599,11 @@ fn picks_from_the_cameras_lists_go_with_the_photo_without_a_quality_and_are_not_
     rig.ui("take-clicked", vec![]);
     let (options, folder) = rig.host.stills_taken[0].clone();
     assert_eq!(folder, "/tmp/photos");
-    assert_eq!(options, json!({"format": "jpeg", "raw": 1, "use_zoom": false, "rotation": 0, "iso": "800", "shutter": "30,0000s"}));
+    assert_eq!(options, json!({"format": "jpeg", "raw": 1, "use_zoom": false, "rotation": 0, "iso": "800", "shutter": "30,0000s", "at_once": true}));
     // Without a pick nothing is asked of the camera but the format
     let mut quiet = dslr(dslr_json());
     quiet.ui("take-clicked", vec![]);
-    assert_eq!(quiet.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0}));
+    assert_eq!(quiet.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0, "at_once": true}));
 }
 
 #[test]
@@ -630,10 +633,6 @@ fn a_camera_says_camera_where_a_phone_says_phone() {
     let id = *rig.plugin.taking.last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": []}) });
     assert_eq!(rig.props()["status"], "The camera couldn't take the photo.");
-    // The host won't start a second one while one is on
-    rig.host.still_busy = true;
-    rig.plugin.take(&mut rig.host);
-    assert_eq!(rig.host.stills_taken.len(), 1, "nothing more started");
     // The phone's wording is unchanged
     let mut phone = Rig::new(Some(full_json()), true);
     phone.ui("take-clicked", vec![]);
@@ -831,7 +830,7 @@ fn picks_made_on_one_camera_are_not_sent_with_another_cameras_photo() {
     rig.event(Event::DeviceChanged { source_id: "webcam:b".into() });
     assert_eq!((tile(&rig.props(), "iso").unwrap().1, tile(&rig.props(), "shutter").unwrap().1), (2, 1), "the camera's own values show");
     rig.ui("take-clicked", vec![]);
-    assert_eq!(rig.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0}), "nothing from the other camera goes with it");
+    assert_eq!(rig.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0, "at_once": true}), "nothing from the other camera goes with it");
     // The same camera again after the stream stops and starts keeps what was picked on it
     let mut same = dslr(dslr_json());
     same.host.focused = Some("webcam:a".into());

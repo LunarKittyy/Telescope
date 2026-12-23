@@ -629,6 +629,7 @@ impl Plugin for Listener {
             Event::FocusModeChanged { mode } => note(&self.heard, format!("{} focus mode {mode}", self.name)),
             Event::SensorsChanged { source_id } => note(&self.heard, format!("{} sensors {source_id}", self.name)),
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
+            Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}

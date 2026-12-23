@@ -142,6 +142,37 @@ fn verify_jpeg(data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// A JPEG of a video picture, with the moment it was taken (`20261223_120000`) in it the way a photo has it.
+pub fn from_frame(picture: &crate::frame::Frame, quality: u8, taken: &str) -> Option<Vec<u8>> {
+    let rgb = crate::image::frame_rgb(picture)?;
+    let exif = exif_of(taken);
+    libjpeg_turbo_rs::compress_with_metadata(&rgb, picture.width as usize, picture.height as usize, libjpeg_turbo_rs::PixelFormat::Rgb,
+                                             quality, libjpeg_turbo_rs::Subsampling::S420, None, exif.as_deref()).ok()
+}
+
+/// An EXIF block with nothing but the date, as DateTime and DateTimeOriginal; None for what isn't one.
+fn exif_of(taken: &str) -> Option<Vec<u8>> {
+    let (day, time) = taken.split_once('_')?;
+    if day.len() != 8 || time.len() != 6 || !(day.bytes().chain(time.bytes())).all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let date = format!("{}:{}:{} {}:{}:{}\0", &day[..4], &day[4..6], &day[6..], &time[..2], &time[2..4], &time[4..]);
+    // One entry in each of the two lists; the date is after them
+    let entry = |tag: u16, kind: u16, count: u32, value: u32| [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count.to_le_bytes(), &value.to_le_bytes()].concat();
+    let (exif_at, first_date, second_date) = (38u32, 56u32, 76u32);
+    let mut tiff = b"II*\0\x08\0\0\0".to_vec();
+    tiff.extend([2, 0]);
+    tiff.extend(entry(0x0132, 2, 20, first_date));
+    tiff.extend(entry(0x8769, 4, 1, exif_at));
+    tiff.extend([0; 4]);
+    tiff.extend([1, 0]);
+    tiff.extend(entry(0x9003, 2, 20, second_date));
+    tiff.extend([0; 4]);
+    tiff.extend(date.as_bytes());
+    tiff.extend(date.as_bytes());
+    Some(tiff)
+}
+
 fn finite(value: f64, default: f64) -> f64 {
     if value.is_finite() { value } else { default }
 }
