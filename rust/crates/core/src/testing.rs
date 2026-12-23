@@ -168,6 +168,8 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What why_not answers for an action id.
+    pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
     pub action_effects: HashMap<String, (String, Value)>,
     /// How often toggle_window ran: it shows, then hides.
@@ -571,6 +573,9 @@ impl HostShell for FakeHost {
             return answer.clone();
         }
         self.actions.iter().any(|(p, a)| p == plugin && a.id == id).then(|| format!("{id} ran"))
+    }
+    fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
+        self.action_reasons.get(id).cloned()
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));

@@ -499,6 +499,10 @@ fn run_action_runs_one_and_refuses_the_ones_left_to_the_person() {
     let said = r.ask("run_action", json!({"action": "grading.reset"})).unwrap();
     assert_eq!(said["said"], json!("grading.reset ran"));
     assert!(said.get("changed").is_none() && said["note"].as_str().unwrap().contains("nothing to put back"), "an action that moved no setting says revert can't undo it: {said}");
+    r.host.action_answers.insert("grading.reset".into(), None);
+    assert!(r.ask("run_action", json!({"action": "grading.reset"})).unwrap_err().contains("can't be used right now"));
+    r.host.action_reasons.insert("grading.reset".into(), "Start streaming first".into());
+    assert!(r.ask("run_action", json!({"action": "grading.reset"})).unwrap_err().ends_with(": Start streaming first"));
     for id in OUT_OF_REACH {
         let why = r.ask("run_action", json!({"action": id})).unwrap_err();
         assert!(why.contains("left to the person"), "{why}");

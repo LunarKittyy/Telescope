@@ -156,3 +156,32 @@ fn choice_over_buttons_that_come_and_go() {
     assert_eq!(r.cam.lenses.checked, Some(1));
     assert_eq!(choices(&r.action("camera.lens")).len(), 2);
 }
+
+/// What the card's tooltip has for a control that's off is what its action gives as the reason.
+#[test]
+fn a_refused_action_gives_the_cards_own_reason() {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    let why = |r: &mut Rig, id: &str, params: Value| {
+        assert_eq!(r.run(id, params.clone()), None, "{id} was refused");
+        r.cam.why_not(&mut r.host, id, &params).map(Value::from)
+    };
+    assert_eq!(why(&mut r, "camera.lens", json!({})), Some(json!("Start streaming to load lenses")));
+    assert_eq!(why(&mut r, "camera.low_light", json!({})), Some(r.cam.props()["low-light"]["tip"].clone()));
+    assert_eq!(why(&mut r, "camera.torch", json!({})), None, "its tooltip gives no reason without a phone");
+
+    let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFlash": false, "hasOis": false, "supportsManualFocus": false, "supportsAfLock": false});
+    let mut r = Rig::new(one_lens(lens, json!({})));
+    let props = r.cam.props();
+    assert_eq!(props["torch"]["tip"], json!("This lens has no flash to use as a torch"));
+    assert_eq!(why(&mut r, "camera.torch", json!({})), Some(props["torch"]["tip"].clone()));
+    assert_eq!(why(&mut r, "camera.stabilization", json!({})), Some(props["ois"]["tip"].clone()));
+    assert_eq!(why(&mut r, "camera.focus_mode", json!({"op": "set", "option": "Manual"})), Some(props["focus-tips"][2].clone()));
+    assert_eq!(why(&mut r, "camera.focus", json!({})), Some(props["focus-off-tip"].clone()));
+    assert_eq!(why(&mut r, "camera.iso", json!({})), Some(props["exposure-off-tip"].clone()));
+    assert_eq!(why(&mut r, "camera.temperature", json!({})), Some(props["wb-off-tip"].clone()));
+
+    let mut r = Rig::new(one_lens(json!({"id": "0", "label": "Main", "current": true, "supportsFlash": true}), json!({"auto": false, "iso": 400, "shutter_ns": 10_000_000})));
+    assert_eq!(why(&mut r, "camera.compensation", json!({})), Some(json!("Only used in Auto exposure.")));
+    assert!(r.run("camera.torch", json!({"mode": "on"})).is_some());
+    assert_eq!(r.cam.why_not(&mut r.host, "camera.torch", &json!({})), None, "nothing is in the way");
+}

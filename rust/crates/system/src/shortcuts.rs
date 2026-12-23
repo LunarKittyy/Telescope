@@ -2112,7 +2112,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "nope"}))["ok"], json!(false));
         assert!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"colour": "red"}}))["text"].as_str().unwrap().contains("no setting 'colour'"));
         host.action_answers.insert("camera.torch".into(), None);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"}))["ok"], json!(false));
+        let off = json!({"ok": false, "text": format!("{} can't be used right now (no device, or the control is off).", "Torch")});
+        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"})), off);
+        host.action_reasons.insert("camera.torch".into(), "This lens has no flash to use as a torch".into());
+        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"})), json!({"ok": false, "text": "Torch: This lens has no flash to use as a torch"}));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"})), json!({"ok": true, "text": "Streaming: starting"}));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));

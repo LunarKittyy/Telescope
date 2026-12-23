@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::remote::checked_params;
+use crate::remote::{checked_params, why_refused};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginSettings, Poster};
 use telescope_core::i18n::{n_, tr, tr_ctx, Fields};
@@ -1266,7 +1266,8 @@ impl McpPlugin {
         let before = all_configs(host);
         let source = host.focused_source_id();
         let Some(said) = host.run_action(&plugin, id, &params) else {
-            return Err(format!("{} can't be used right now (no device, or its control is off).", action.label));
+            let why = why_refused(host, &plugin, &action, &params);
+            return Err(why.unwrap_or_else(|| format!("{} can't be used right now (no device, or its control is off).", action.label)));
         };
         let moved = moves(host, &before, &all_configs(host));
         let changed: Vec<Value> = moved.iter().map(|(plugin, key, was, now)| json!({"id": format!("{plugin}.{key}"), "was": was, "now": now})).collect();

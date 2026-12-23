@@ -596,6 +596,10 @@ pub trait HostShell {
     fn run_action(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
         None
     }
+    /// Why another plugin's action can't run right now (Plugin::why_not).
+    fn why_not(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
+        None
+    }
     /// The key held for another plugin's action came back up (Plugin::release_action).
     fn release_action(&mut self, _plugin: &str, _id: &str, _params: &Value) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).
