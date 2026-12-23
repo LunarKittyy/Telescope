@@ -165,7 +165,12 @@ fn off_leaves_frames_alone_without_asking_for_a_mask() {
     let frame = Rgb::filled(64, 36, [200, 200, 200]);
     assert_eq!(rig.process(&frame), frame);
     assert_eq!(rig.ctx.1.get(), 0);
-    assert!(rig.plugin.frame_step().is_none());
+    assert!(rests(&mut rig), "the pipeline goes on as if it had no step");
+}
+
+/// Whether the step it hands out now has nothing to do on any stream.
+fn rests(rig: &mut Rig) -> bool {
+    matches!(rig.plugin.frame_step(), Some(FrameStep::Cpu(step)) if step.idle())
 }
 
 #[test]
@@ -1582,11 +1587,11 @@ fn the_plugins_steps_hear_which_streams_want_a_cut_out_without_being_made_again(
 #[test]
 fn wanting_a_cut_out_switches_blur_on_and_the_last_stream_letting_go_puts_it_back() {
     let mut rig = Rig::new(None, "ready");
-    assert!(rig.plugin.frame_step().is_none(), "off to start with");
+    assert!(rests(&mut rig), "off to start with");
     let told = rig.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
     rig.event(Event::CutOutWanted { source_id: "a".into(), on: true });
     assert_eq!(rig.plugin.mode_name(), "blur");
-    assert!(matches!(rig.plugin.frame_step(), Some(FrameStep::Either(..))));
+    assert!(!rests(&mut rig));
     assert_eq!(rig.shown("mode"), json!(1));
     assert!(rig.host.calls.iter().filter(|c| *c == "refresh_frame_step").count() > told, "the stream is given the step");
     assert_eq!(rig.host.hiding.last(), Some(&(NAME.to_string(), None, false)));
@@ -1597,7 +1602,7 @@ fn wanting_a_cut_out_switches_blur_on_and_the_last_stream_letting_go_puts_it_bac
     assert_eq!(rig.plugin.mode_name(), "blur", "b still wants it");
     rig.event(Event::CutOutWanted { source_id: "b".into(), on: false });
     assert_eq!(rig.plugin.mode_name(), "off");
-    assert!(rig.plugin.frame_step().is_none());
+    assert!(rests(&mut rig));
     assert_eq!(rig.host.hiding.last(), Some(&(NAME.to_string(), None, false)));
 }
 
@@ -1633,6 +1638,34 @@ fn only_the_camera_shown_has_its_background_switched_on() {
     assert_eq!(rig.plugin.mode_name(), "off", "the settings here are the shown camera's");
     rig.event(Event::CutOutWanted { source_id: "shown".into(), on: true });
     assert_eq!(rig.plugin.mode_name(), "blur");
+}
+
+#[test]
+fn a_stream_behind_the_panels_is_cut_out_while_asked_with_the_steps_it_has() {
+    let (scene, mask) = peek::sample_scene(160, 90);
+    let served = Served::new(mask.shrink(40, 22));
+    // the steps from before the ask, and the ones from while its blur was switched on for it
+    for asked_before in [false, true] {
+        let mut rig = Rig::new(None, "ready");
+        rig.host.focused = Some("phone".into());
+        let ask = |on: bool| Event::CutOutWanted { source_id: "phone".into(), on };
+        if asked_before {
+            rig.event(ask(true));
+            assert_eq!(rig.plugin.mode_name(), "blur");
+        }
+        let Some(FrameStep::Cpu(mut step)) = rig.plugin.frame_step() else { panic!("a step that can't be left on the card") };
+        rig.host.focused = Some("another".into());
+        rig.event(ask(true));
+        assert_eq!(step.touch(&served), Touch::Changes);
+        let mut asked = i420_of(&scene);
+        step.process(&mut asked, &served);
+        assert!(asked.alpha().is_some_and(|a| a.data.contains(&255) && a.data.contains(&0)));
+        rig.event(ask(false));
+        assert!(step.idle() && step.touch(&served) == Touch::Nothing);
+        let mut let_go = i420_of(&scene);
+        step.process(&mut let_go, &served);
+        assert!(let_go.alpha().is_none() && let_go.data == i420_of(&scene).data, "no blur stays on it");
+    }
 }
 
 #[test]

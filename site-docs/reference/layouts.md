@@ -73,7 +73,7 @@ Picked stream
 : **Place** takes exact X, Y, W and H in pixels. **Trade places with** swaps position, size and layer with another. **Crop in %** trims each side and **Reset crop** clears it. **Fit its shape** shows its real shape.
 
 Looks
-: Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing.
+: Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing. If it stays empty, look at the One picture card for the reason.
 
 ### Layouts and transitions {#layouts}
 

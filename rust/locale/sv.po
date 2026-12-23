@@ -1554,6 +1554,9 @@ msgstr "Klipp"
 msgid "Cut out"
 msgstr "Klipp ut"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Klipp ut hår och kanter renare, för cirka 40 % av en processorkärna."
 
@@ -2894,8 +2897,8 @@ msgstr "Den finns kvar i dina källor och visas i listan igen."
 msgid "It stays in your sources but leaves the picker."
 msgstr "Den finns kvar i dina källor men försvinner från listan."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Det använder personutklippet från Bakgrund eller Chroma key. För strömmen du tittar på byter det Bakgrund till Oskärpa när inget annat använder det. En annan ström har bara en genomskinlig bakgrund när Bakgrund eller Chroma key är på för den."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Dess inställningar sparas tills du slår på det igen."
@@ -9726,6 +9729,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} finns redan och är inte en v4l2loopback-enhet."
 
@@ -10882,6 +10889,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Den tar över så fort två av dess strömmar körs."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Det använder personutklippet från Bakgrund eller Chroma key. För strömmen du tittar på byter det Bakgrund till Oskärpa när inget annat använder det. En annan ström har bara en genomskinlig bakgrund när Bakgrund eller Chroma key är på för den."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

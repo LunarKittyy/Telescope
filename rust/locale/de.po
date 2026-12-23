@@ -1555,6 +1555,9 @@ msgstr "Schnitt"
 msgid "Cut out"
 msgstr "Freistellen"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Haare und Kanten sauberer freistellen, bei etwa 40 % Auslastung eines CPU-Kerns."
 
@@ -2895,8 +2898,8 @@ msgstr "Sie bleibt in deinen Quellen und erscheint wieder in der Quellenauswahl.
 msgid "It stays in your sources but leaves the picker."
 msgstr "Sie bleibt in deinen Quellen, verschwindet aber aus der Quellenauswahl."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Sie nutzt den Personen-Freisteller von Hintergrund oder Chroma-Key. Für den Stream, den du gerade ansiehst, schaltet sie Hintergrund auf Weichzeichnen um, solange nichts anderes ihn nutzt. Ein anderer Stream hat nur dann einen transparenten Hintergrund, wenn Hintergrund oder Chroma-Key für ihn aktiv ist."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Seine Einstellungen bleiben gespeichert, falls du es wieder einschaltest."
@@ -9727,6 +9730,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} existiert bereits und ist kein v4l2loopback-Gerät."
 
@@ -10883,6 +10890,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Wird aktiv, sobald zwei der Streams laufen."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Sie nutzt den Personen-Freisteller von Hintergrund oder Chroma-Key. Für den Stream, den du gerade ansiehst, schaltet sie Hintergrund auf Weichzeichnen um, solange nichts anderes ihn nutzt. Ein anderer Stream hat nur dann einen transparenten Hintergrund, wenn Hintergrund oder Chroma-Key für ihn aktiv ist."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

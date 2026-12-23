@@ -1598,7 +1598,8 @@ impl State {
                         }
                     }
                     // A picture kept before it was switched on went out with the room in it
-                    background |= comparing && stage == FrameStage::Background;
+                    let idle = matches!(&step, telescope_core::frame::FrameStep::Cpu(step) if step.idle());
+                    background |= comparing && stage == FrameStage::Background && !idle;
                     let step = match step {
                         telescope_core::frame::FrameStep::Cpu(inner) if comparing && hides => {
                             telescope_core::frame::FrameStep::Cpu(Box::new(DropsBeforeWhenHiding { inner, before: self.colour_before.clone(), pending: pending.clone() }))

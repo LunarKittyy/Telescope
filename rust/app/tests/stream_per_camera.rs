@@ -5,15 +5,22 @@ use rig::{state_with, Listener, Rig};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::frame::{Frame, FrameContext, FrameStep, PixelFormat};
+use telescope_core::balance::{Balance, Place};
+use telescope_core::media::FramePipeline;
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::UiEvent;
+use telescope_effects::background::BackgroundPlugin;
 use telescope_effects::colour_grading::ColourGradingPlugin;
+use telescope_effects::composite::{layout_dict, Layout, Tile};
+use telescope_effects::composite_plugin::CompositePlugin;
 use telescope_effects::fun_pack::{FunPackPlugin, EFFECTS};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
+use telescope_media::pipeline::Pipeline;
 use telescope_shell::plugins::camera_control::CameraControl;
 use telescope_shell::plugins::presets::PresetsPlugin;
+use telescope_shell::worker::VideoWorker;
 
 fn with(name: &str, optional: Vec<Box<dyn Plugin>>) -> Rig {
     let r = Rig::with(name, |link, heard| {
@@ -234,7 +241,7 @@ fn stays_on_its_camera(name: &str, plugin: Box<dyn Plugin>, id: &str, on_it: Val
 
 #[test]
 fn turning_a_camera_effect_on_leaves_the_other_cameras_alone() {
-    stays_on_its_camera("own-background", Box::new(telescope_effects::background::BackgroundPlugin::new()), "background", json!({"mode": "blur"}));
+    stays_on_its_camera("own-background", Box::new(BackgroundPlugin::new()), "background", json!({"mode": "blur"}));
     stays_on_its_camera("own-chroma", Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::new()), "chroma_key", json!({"on": true}));
     stays_on_its_camera("own-framing", Box::new(telescope_effects::framing::FramingPlugin::new()), "framing", json!({"on": true}));
     stays_on_its_camera("own-face", Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()), "face_exposure", json!({"on": true}));
@@ -617,6 +624,61 @@ fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back
     assert!(r.did_hear("panel camera switched 2"), "{:?}", r.heard());
     assert!(r.did_hear("panel polled pixel true"));
     assert_eq!(sent(&r, "pixel"), [] as [Value; 0], "the phone made the switch");
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+/// The person fills the left half, once vision has found them.
+struct Watched(bool);
+
+impl FrameContext for Watched {
+    fn source_id(&self) -> &str {
+        "pixel"
+    }
+    fn person_mask(&self, frame: &Frame) -> Option<Arc<Vec<u8>>> {
+        let w = frame.width as usize;
+        self.0.then(|| Arc::new((0..w * frame.height as usize).map(|i| if i % w < w / 2 { 255 } else { 0 }).collect()))
+    }
+    fn colour_preview(&self, frame: &Frame) -> Frame {
+        frame.clone()
+    }
+}
+
+#[test]
+fn cut_out_works_for_a_camera_behind_the_panels_and_never_shows_its_room() {
+    let r = with("cut-out-behind", vec![Box::new(BackgroundPlugin::new()), Box::new(CompositePlugin::new())]);
+    r.start();
+    second(&r);
+    assert_eq!(r.shown().as_deref(), Some("oneplus"));
+    let grey = |luma: u8| {
+        let mut data = vec![luma; 320 * 180];
+        data.extend(std::iter::repeat_n(128, 320 * 90));
+        let mut frame = Frame::new(320, 180, PixelFormat::I420, data);
+        frame.time_ns = telescope_core::time::monotonic_ns();
+        frame
+    };
+    let tiles = vec![Tile { cut_out: true, ..Tile::boxed("pixel", "Pixel", 0.0, 0.0, 1.0, 0.8) }, Tile::boxed("oneplus", "OnePlus", 0.4, 0.85, 0.1, 0.1)];
+    r.configure("composite", json!({"on": false, "layout": layout_dict(&Layout { background: "#000000".into(), ..Layout::of(tiles) })}));
+    let behind = r.worker(0);
+    let handed = behind.steps.lock().unwrap().len();
+    let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
+    pipeline.set_steps(std::mem::take(&mut *behind.staged.lock().unwrap()));
+    let mut out = |found: bool| {
+        r.worker(1).slot().publish(grey(90));
+        let picture = pipeline.process(grey(200), &Watched(found));
+        let (w, h) = (picture.width as usize, picture.height as usize);
+        // the person, then the room beside them
+        (picture.data[h / 3 * w + w / 4], picture.data[h / 3 * w + w * 3 / 4])
+    };
+    let one_picture = |on: bool| ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(on)]);
+    assert_eq!(out(true), (200, 200), "Background is off and nothing asks for a cut-out");
+    one_picture(true);
+    assert_eq!(out(false), (16, 16), "nobody found yet: empty, not the room");
+    let (person, room) = out(true);
+    assert!(person > 180 && room == 16, "{person} {room}");
+    one_picture(false);
+    assert_eq!(out(true), (200, 200), "and no blur stays on it");
+    assert_eq!(behind.steps.lock().unwrap().len(), handed, "all with the steps it had");
     r.w.stop_all_streams();
     r.pump();
 }

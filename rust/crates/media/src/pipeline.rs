@@ -94,6 +94,8 @@ struct Entry {
     stage: FrameStage,
     kind: Kind,
     fails: u32,
+    /// It said it has nothing to do for now (CpuStep::idle), asked once a frame.
+    idle: bool,
     /// Its shader won't build here, so a step with a CPU way stays on that.
     no_shader: bool,
     /// Its CPU half has no pictures for the shader (it said so on the first ask), so it isn't asked again.
@@ -109,7 +111,18 @@ struct Entry {
 impl Entry {
     fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>) -> Entry {
         let kind = Kind::of(step);
-        Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, no_shader: false, no_textures: false, has_textures: false, timer }
+        let mut entry = Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, idle: false, no_shader: false, no_textures: false, has_textures: false, timer };
+        entry.note_idle();
+        entry
+    }
+
+    fn note_idle(&mut self) {
+        self.idle = matches!(&self.kind, Kind::Cpu(step) if catch_unwind(AssertUnwindSafe(|| step.idle())).unwrap_or(false));
+    }
+
+    /// Whether frames go by without this step: it failed too often, or has nothing to do for now.
+    fn left_out(&self) -> bool {
+        self.idle || self.skipped()
     }
 
     fn skipped(&self) -> bool {
@@ -377,7 +390,8 @@ impl Pipeline {
         // What the CPU does this frame that the card would have done, for the balance: the decoder's copy off the card (noted on the frame
         // when the card's way would have spared it) and making a surface's picture ready in memory, when the first step would have taken
         // the picture on the card
-        let card_takes_it = self.steps.iter().find(|e| !e.skipped()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
+        self.steps.iter_mut().for_each(Entry::note_idle);
+        let card_takes_it = self.steps.iter().find(|e| !e.left_out()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
         if (frame.width, frame.height) != self.size {
@@ -421,6 +435,9 @@ impl Pipeline {
                 frame = neutral((frame.width, frame.height), frame.format, &frame);
                 self.drop_card_work(&mut chain);
                 break;
+            }
+            if self.steps[i].idle {
+                continue;
             }
             if self.steps[i].skipped() {
                 if self.steps[i].hides() {
@@ -703,7 +720,7 @@ impl Pipeline {
             None => true,
         };
         let on_card = card && self.balance.place() == Place::Card && !self.card_lost;
-        match self.steps.iter().find(|e| !e.skipped()) {
+        match self.steps.iter().find(|e| !e.left_out()) {
             None => self.plain_on_card(),
             Some(e) => match &e.kind {
                 Kind::Shader(_) => card,
@@ -727,9 +744,9 @@ impl Pipeline {
         card && !self.card_lost && allowed && self.balance.place() == Place::Card && self.no_steps_run()
     }
 
-    /// Whether every step is left out (none, or all skipped for failing).
+    /// Whether every step is left out (none, or all skipped for failing or idle).
     fn no_steps_run(&self) -> bool {
-        self.steps.iter().all(Entry::skipped)
+        self.steps.iter().all(Entry::left_out)
     }
 
     /// Takes the decoder's picture in on the card, converted there into I420; anything that stops that leaves it to come down the CPU's way.
@@ -2272,6 +2289,34 @@ pub(crate) mod tests {
         fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
             self.0.lock().unwrap().push(frame.data[0]);
         }
+    }
+
+    /// Nothing to do on any stream until it's woken.
+    struct Asleep(Arc<AtomicBool>);
+
+    impl CpuStep for Asleep {
+        fn idle(&self) -> bool {
+            !self.0.load(Ordering::SeqCst)
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut()[0] = 99;
+        }
+    }
+
+    #[test]
+    fn an_idle_step_counts_as_not_there_until_it_wakes() {
+        let awake = Arc::new(AtomicBool::new(false));
+        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        p.set_steps(vec![StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Cpu(Box::new(Asleep(awake.clone()))) }]);
+        assert!(p.no_steps_run(), "a decoder's picture can stay on the card");
+        let picture = || Frame::new(2, 2, PixelFormat::I420, vec![7; 6]);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        awake.store(true, Ordering::SeqCst);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 99, "from the next frame, with no new steps");
+        assert!(!p.no_steps_run());
+        awake.store(false, Ordering::SeqCst);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        assert!(p.no_steps_run());
     }
 
     /// Sits this frame out.

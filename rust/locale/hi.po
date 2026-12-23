@@ -1555,6 +1555,9 @@ msgstr "कट"
 msgid "Cut out"
 msgstr "काटकर अलग करें"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "लगभग 40% CPU कोर के इस्तेमाल से अपने बालों और किनारों को ज़्यादा साफ़-सुथरा काटें."
 
@@ -2895,8 +2898,8 @@ msgstr "यह आपके स्रोतों में रहेगा औ�
 msgid "It stays in your sources but leaves the picker."
 msgstr "यह आपके स्रोतों में रहेगा, पर सूची से हट जाएगा."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "यह बैकग्राउंड या क्रोमा की के लिए व्यक्ति का कटआउट इस्तेमाल करता है. जिस स्ट्रीम को आप देख रहे हैं, उसके लिए बैकग्राउंड को ब्लर में बदल देता है, जब उसका कोई और इस्तेमाल न हो. कोई दूसरी स्ट्रीम सिर्फ़ तभी पारदर्शी बैकग्राउंड रखती है जब उसके लिए बैकग्राउंड या क्रोमा की चालू हो."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
@@ -9727,6 +9730,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} पहले से मौजूद है और यह v4l2loopback डिवाइस नहीं है."
 
@@ -10883,6 +10890,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "इसकी दो स्ट्रीम चालू होते ही यह काम संभाल लेता है."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "यह बैकग्राउंड या क्रोमा की के लिए व्यक्ति का कटआउट इस्तेमाल करता है. जिस स्ट्रीम को आप देख रहे हैं, उसके लिए बैकग्राउंड को ब्लर में बदल देता है, जब उसका कोई और इस्तेमाल न हो. कोई दूसरी स्ट्रीम सिर्फ़ तभी पारदर्शी बैकग्राउंड रखती है जब उसके लिए बैकग्राउंड या क्रोमा की चालू हो."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

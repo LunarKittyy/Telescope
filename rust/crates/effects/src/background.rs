@@ -12,7 +12,7 @@ use std::sync::{Arc, OnceLock};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::config::clamped_int;
 use telescope_core::event::Event;
-use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep};
+use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares};
@@ -268,6 +268,15 @@ fn background_alpha(w: usize, h: usize, data: Vec<u8>) -> Arc<Alpha> {
 }
 
 impl CpuStep for Step {
+    /// With Background off it's only there for a cut-out, which can be asked of a stream the panels don't show: no new steps reach that one
+    fn idle(&self) -> bool {
+        self.settings.mode == 0 && !self.wanted.any()
+    }
+
+    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
+        if self.settings.mode == 0 && !self.wanted.has(ctx.source_id()) { Touch::Nothing } else { Touch::Changes }
+    }
+
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
         let mut spares = std::mem::take(&mut self.spares);
         with_spares(&mut spares, || self.run(frame, ctx));
@@ -425,7 +434,8 @@ fn card_picture_step() -> ShaderStep {
 
 impl Step {
     fn run(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        if self.settings.mode == 0 {
+        // Off, unless the stream's cut-out is wanted and Chroma key didn't make it: then it's Blur
+        if self.settings.mode == 0 && !self.wants_cut_out(frame, ctx) {
             return;
         }
         if self.run_planes(frame, ctx) {
@@ -710,9 +720,7 @@ impl BackgroundPlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.report_hiding(host);
         let mut props = self.all_props();
-        // A processor MediaPipe doesn't run on can still use the high quality cutout, which needs nothing from it
-        let only_cutout = !host.vision_pack().available && host.matting_pack().available;
-        let problem = if only_cutout { tr("Only High quality cutout works on this computer's processor.") } else { String::new() };
+        let (only_cutout, problem) = (vision_row::only_cutout(&*host), vision_row::background_problem(&*host));
         let row = vision_row::props(&*host, self.mode != 0 && !(only_cutout && self.high_quality), &problem);
         // The preview shows the blur only while it streams and the person can be told from the room; until then the bubble does
         let working = host.is_streaming() && row.get("vision-text").and_then(Value::as_str) == Some("");
@@ -976,16 +984,15 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        if self.mode == 0 {
-            return None;
-        }
-        let settings = Settings { mode: self.mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
-        let blur = MODES[self.mode].0 == "blur";
+        // Blur that only a cut-out switched on isn't the chosen mode, and its step stops by itself
+        let mode = if self.auto_on { 0 } else { self.mode };
+        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
+        let blur = MODES[mode].0 == "blur";
         let step = Box::new(Step { settings, wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_mask: None, card_room: None });
         // Both go to the graphics card while it has room; a picture that can't be read leaves Picture mode on the CPU, where it blurs
         Some(if blur {
             FrameStep::Either(card_blur(self.blur), step)
-        } else if self.picture.is_some() {
+        } else if mode != 0 && self.picture.is_some() {
             FrameStep::Either(card_picture_step(), step)
         } else {
             FrameStep::Cpu(step)

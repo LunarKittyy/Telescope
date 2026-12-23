@@ -1558,6 +1558,9 @@ msgstr "Склейка"
 msgid "Cut out"
 msgstr "Вирізати"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Точніше вирізає волосся та краї, використовуючи приблизно 40 % одного ядра процесора."
 
@@ -2901,8 +2904,8 @@ msgstr "Джерело лишиться у ваших джерелах і зно
 msgid "It stays in your sources but leaves the picker."
 msgstr "Джерело лишиться у ваших джерелах, але зникне зі списку джерел."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Для цього використовується вирізання людини з «Фону» або «Хромакею». Для трансляції, яку ви переглядаєте, «Фон» перемикається на «Розмиття», доки ним ніхто не користується. Інша трансляція має прозорий фон, лише коли для неї ввімкнено «Фон» або «Хромакей»."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Його налаштування збережуться на випадок, коли ви знову його ввімкнете."
@@ -9746,6 +9749,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} ГГц, {n} дБм"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} вже існує і не є пристроєм v4l2loopback."
 
@@ -10910,6 +10917,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Він бере керування на себе, щойно запрацюють два його потоки."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Для цього використовується вирізання людини з «Фону» або «Хромакею». Для трансляції, яку ви переглядаєте, «Фон» перемикається на «Розмиття», доки ним ніхто не користується. Інша трансляція має прозорий фон, лише коли для неї ввімкнено «Фон» або «Хромакей»."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

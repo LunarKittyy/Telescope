@@ -1552,6 +1552,9 @@ msgstr "Cắt"
 msgid "Cut out"
 msgstr "Tách nền"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Tách tóc và các cạnh viền gọn gàng hơn, dùng khoảng 40 % công suất của một lõi CPU."
 
@@ -2889,8 +2892,8 @@ msgstr "Nguồn vẫn nằm trong danh sách nguồn của bạn và hiện lạ
 msgid "It stays in your sources but leaves the picker."
 msgstr "Nguồn vẫn nằm trong danh sách nguồn của bạn nhưng không còn trong danh sách chọn."
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "Tính năng này dùng phần người được tách ra từ Nền hoặc Chroma key. Với luồng bạn đang xem, nó chuyển Nền sang Làm mờ khi không có gì khác đang dùng. Một luồng khác chỉ có nền trong suốt khi Nền hoặc Chroma key được bật cho luồng đó."
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Cài đặt của tiện ích được lưu lại cho khi bạn bật lại."
@@ -9708,6 +9711,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device} đã tồn tại và không phải là thiết bị v4l2loopback."
 
@@ -10856,6 +10863,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Khung hình sẽ kích hoạt ngay khi có hai luồng phát đang chạy."
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "Tính năng này dùng phần người được tách ra từ Nền hoặc Chroma key. Với luồng bạn đang xem, nó chuyển Nền sang Làm mờ khi không có gì khác đang dùng. Một luồng khác chỉ có nền trong suốt khi Nền hoặc Chroma key được bật cho luồng đó."
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."

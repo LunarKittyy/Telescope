@@ -1552,6 +1552,9 @@ msgstr "カット"
 msgid "Cut out"
 msgstr "切り抜き"
 
+msgid "Cut out needs the Background or Chroma key plugin."
+msgstr ""
+
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "約40%のCPUコア使用率で、髪の毛や輪郭をよりきれいに切り抜きます。"
 
@@ -2889,8 +2892,8 @@ msgstr "ソースには残り、ソース選択リストに再び表示されま
 msgid "It stays in your sources but leaves the picker."
 msgstr "ソースには残りますが、ソース選択リストからは消えます。"
 
-msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr "背景またはクロマキーの人物切り抜きを使います。表示中のストリームでは、ほかに使う機能がなければ背景がぼかしに切り替わります。別のストリームは、背景またはクロマキーがオンのときだけ透明な背景になります。"
+msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "プラグインの設定は、再度オンにしたときのために保存されます。"
@@ -9708,6 +9711,10 @@ msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz、{n} dBm"
 
 #, python-brace-format
+msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
 msgstr "{device}はすでに存在しますが、v4l2loopbackデバイスではありません。"
 
@@ -10856,6 +10863,9 @@ msgstr "∞"
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "含まれるストリームのうち2つが開始されると自動的に切り替わります。"
+
+#~ msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
+#~ msgstr "背景またはクロマキーの人物切り抜きを使います。表示中のストリームでは、ほかに使う機能がなければ背景がぼかしに切り替わります。別のストリームは、背景またはクロマキーがオンのときだけ透明な背景になります。"
 
 #, python-brace-format
 #~ msgid "It was made for an older Telescope (plugin API {api}) and needs an update."
