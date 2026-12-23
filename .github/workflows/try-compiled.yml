@@ -13,33 +13,146 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  # The windows as Telescope writes them, with the state they are in, from its own scenes
+  dump:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+
+      # The package mirror is sometimes slow enough to run out the install's time, so the downloaded packages are kept
+      - uses: actions/cache@v6
+        with:
+          path: ~/apt-archives
+          key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/rust.yml') }}
+          restore-keys: apt-${{ runner.os }}-
+
+      # FFmpeg's headers for the decoder (bindgen needs clang to read them) and fontconfig for Slint's text
+      - name: Install system libraries
+        timeout-minutes: 16
+        run: |
+          mkdir -p ~/apt-archives/partial
+          apt="sudo timeout 420 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dir::Cache::Archives=$HOME/apt-archives"
+          for try in 1 2; do
+            $apt update && $apt install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
+            libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev \
+            fonts-inter fonts-noto-core fonts-noto-cjk libegl1 libgl1 libdbus-1-3 && break
+            echo "apt try $try failed"
+            sudo dpkg --configure -a || true
+            [ "$try" = 2 ] && exit 1
+          done
+          sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
+          sudo chown -R "$USER" ~/apt-archives
+          # Fontconfig's build script reruns when anything in this folder is newer than the kept build, and half of Slint is rebuilt
+          # after it. The versions are in the cache's key, so an update still builds it all again
+          sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
+
+      - name: Name the kept build
+        id: kept
+        run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # The whole build folder of the last merge, Telescope's own crates included. Swatinem/rust-cache would leave out the vendored crates
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Tell Cargo what is unchanged since the kept build
+        id: dates
+        working-directory: .
+        run: rust/.config/build_dates.sh apply
+
+      - name: Build Telescope
+        run: cargo build --locked -p telescope-app
+
+      - name: Write the windows
+        run: |
+          raw=$RUNNER_TEMP/raw
+          mkdir -p $raw/all $raw/few $raw/de $raw/ja
+          t=target/debug/telescope-rs
+          SLINT_DUMP=$raw/all $t scenes $raw/all-pictures main-wide main-narrow setup-about --scale 1 --controls
+          SCENES_FEWER=1 SLINT_DUMP=$raw/few $t scenes $raw/few-pictures main-wide --scale 1 --controls
+          for lang in de ja; do TELESCOPE_LANG=$lang SLINT_DUMP=$raw/$lang $t scenes $raw/$lang-pictures main-wide --scale 1; done
+          find $raw -maxdepth 3 | head -60
+          python3 try-compiled/prepare.py $raw
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dumps
+          path: rust/try-compiled/dumps
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: raw
+          path: ${{ runner.temp }}/raw
+
+  build:
+    needs: dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include:
-          - { name: popout, features: popout, windows: popout, profile: quick, dir: quick }
+          - { name: list, features: "interpreter,list", windows: list, profile: quick, dir: quick }
+          - { name: window, features: "interpreter,window", windows: window, profile: quick, dir: quick }
+          - { name: all, features: "interpreter,all", windows: "window all", profile: quick, dir: quick, edit: true }
+          - { name: settings, features: "interpreter,settings", windows: settings, profile: quick, dir: quick }
+          - { name: languages, features: "interpreter,all,languages", windows: all, profile: quick, dir: quick, languages: "1" }
+          - { name: every, features: "popout,all,settings,languages", windows: "", profile: quick, dir: quick, size: true }
+          - { name: dev, features: "interpreter,all", windows: all, profile: dev, dir: debug, edit: true }
+          - { name: release, features: "interpreter,all", windows: all, profile: release, dir: release }
     defaults:
       run:
         working-directory: rust/try-compiled
+    env:
+      CARGO_INCREMENTAL: ${{ matrix.profile == 'dev' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: dumps
+          path: rust/try-compiled/dumps
       - name: Install system libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang pkg-config libfontconfig1-dev libxkbcommon-dev fonts-inter fonts-noto-core fonts-noto-cjk python3-numpy python3-pil time
       - name: Build what doesn't change with the window
-        run: cargo build --locked --profile ${{ matrix.profile }} --features interpreter
+        run: |
+          if [ -n "${{ matrix.size }}" ]; then
+            cargo build --locked --profile ${{ matrix.profile }}
+            f=target/${{ matrix.dir }}/try-compiled; echo "SIZE nothing: $(stat -c %s $f), packed $(xz -6 -c $f | wc -c)"
+          fi
+          cargo build --locked --profile ${{ matrix.profile }} --features interpreter
+          f=target/${{ matrix.dir }}/try-compiled; echo "SIZE interpreter: $(stat -c %s $f), packed $(xz -6 -c $f | wc -c)"
       - name: Build the window
         run: |
           free -m; nproc
-          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features interpreter,${{ matrix.features }} --timings 2> build.txt || { tail -60 build.txt; exit 1; }
+          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} --timings 2> build.txt || { tail -60 build.txt; exit 1; }
           grep -E "slint to Rust|Maximum resident|Elapsed" build.txt
-          ls -la target/${{ matrix.dir }}/try-compiled
+          f=target/${{ matrix.dir }}/try-compiled; echo "SIZE ${{ matrix.name }}: $(stat -c %s $f), packed $(xz -6 -c $f | wc -c)"
       - name: Draw and compare
+        if: matrix.windows != ''
+        env:
+          LANGUAGES: ${{ matrix.languages }}
         run: /usr/bin/python3 compare.py target/${{ matrix.dir }}/try-compiled out ${{ matrix.windows }}
+      - name: Build again after changing one word in a card
+        if: matrix.edit
+        run: |
+          grep -c '"Mirror"' dumps/all/plugins/transforms/card.slint
+          sed -i 's/"Mirror"/"Mirrored"/' dumps/all/plugins/transforms/card.slint
+          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} 2> build.txt || { tail -60 build.txt; exit 1; }
+          grep -E "slint to Rust|Maximum resident|Elapsed" build.txt | sed 's/^/EDIT /'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

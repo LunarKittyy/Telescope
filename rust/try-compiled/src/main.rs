@@ -127,7 +127,13 @@ fn run<C: ComponentHandle>(window: &Rc<MinimalSoftwareWindow>, state: &Value, ou
 
 macro_rules! compiled {
     ($name:ident, $component:ident, $window:expr, $state:expr, $out:expr) => {
-        run(&$window, &$state, &$out, || windows::$name::$component::new().unwrap(), |ui, global, name, value| windows::$name::set(ui, global, name, value))
+        run(&$window, &$state, &$out, || {
+            let ui = windows::$name::$component::new().unwrap();
+            // Chosen once a window exists, as the texts come with it
+            #[cfg(feature = "languages")]
+            slint::select_bundled_translation($state["language"].as_str().unwrap_or("en")).unwrap();
+            ui
+        }, |ui, global, name, value| windows::$name::set(ui, global, name, value))
     };
 }
 
@@ -136,14 +142,13 @@ fn main() {
     let state: Value = serde_json::from_str(&std::fs::read_to_string(state).unwrap()).unwrap();
     let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     slint::platform::set_platform(Box::new(Screen(window.clone()))).unwrap();
-    #[cfg(feature = "languages")]
-    if let Some(lang) = state["language"].as_str().filter(|_| how == "compiled") {
-        // Chosen once a window exists, as the texts are in it
-        println!("languages in the program: {:?}", lang);
-    }
     let told = match (how.as_str(), name.as_str()) {
         #[cfg(feature = "popout")]
         ("compiled", "popout") => compiled!(popout, PreviewPopout, window, state, out),
+        #[cfg(feature = "list")]
+        ("compiled", "list") => compiled!(list, ListWindow, window, state, out),
+        #[cfg(feature = "settings")]
+        ("compiled", "settings") => compiled!(settings, TelescopeSettings, window, state, out),
         #[cfg(feature = "window")]
         ("compiled", "window") => compiled!(window, TelescopeWindow, window, state, out),
         #[cfg(feature = "all")]
@@ -176,17 +181,22 @@ mod interpreted {
     }
 
     pub fn run_it(window: &Rc<MinimalSoftwareWindow>, name: &str, state: &Value, out: &str) -> Value {
-        let (file, component) = if name == "popout" { ("popout", "PreviewPopout") } else { ("window", "TelescopeWindow") };
+        let (file, component) = match name {
+            "popout" => ("popout", "PreviewPopout"),
+            "list" => ("list", "ListWindow"),
+            "settings" => ("settings", "TelescopeSettings"),
+            _ => ("window", "TelescopeWindow"),
+        };
         let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let kit = here.join("../crates/ui-kit/ui");
+        // A dump in another language has its texts and the kit's already translated
+        let dump = here.join("dumps").join(state["dump"].as_str().unwrap_or(name));
+        let kit = if dump.join("ui-kit").exists() { dump.join("ui-kit") } else { here.join("../crates/ui-kit/ui") };
         let mut compiler = Compiler::default();
         compiler.set_include_paths(vec![kit.join("menus")]);
         compiler.set_library_paths([("ui-kit".to_string(), kit)].into_iter().collect());
         compiler.set_default_translation_context(DefaultTranslationContext::None);
-        // A dump in another language has its texts and the kit's already translated
-        let dump = state["dump"].as_str().unwrap_or(name);
         let t = Instant::now();
-        let path = here.join("dumps").join(dump).join(format!("{file}.slint"));
+        let path = dump.join(format!("{file}.slint"));
         let mut work = std::pin::pin!(compiler.build_from_path(path));
         let result = loop {
             if let std::task::Poll::Ready(r) = work.as_mut().poll(&mut std::task::Context::from_waker(std::task::Waker::noop())) {

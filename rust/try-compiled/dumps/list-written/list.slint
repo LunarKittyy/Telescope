@@ -1,0 +1,23 @@
+import { Theme, Icons, Card, SectionHeading, UnfoldGroup, Unfolding, RailRow, RailSlider, SwitchRow, ToggleTile, ChoiceField, Segmented, Button, Status, StatusUnfold, VisionStatus } from "@ui-kit/ui-kit.slint";
+
+export struct Row { kind: string, key: string, label: string, tip: string, icon: string, heading: string, enabled: bool, value: float, text: string, low: float, high: float, start: float, items: [string] }
+
+component ControlsCard inherits Card {
+    callback control(string, float);
+    in property <bool> active: true;
+    in property <bool> on; in property <float> strength; in property <string> strength-text; in property <int> look; in property <bool> soft; in property <bool> now;
+    title: "Black and white"; icon: Icons.colour; idle: !active; enabled: active; blocked: !active;
+    has-switch: true; switch-enabled: active; switch-checked: on; switch-label: "Black and white picture"; switch-tip: "Black and white picture"; switch-toggled(v) => { root.control("on", v ? 1 : 0); }
+    RailSlider { icon: Icons.strength; label: "Strength"; hue: root.hue; enabled: active && on; tip: "Strength"; tip-detail: ""; minimum: 0; maximum: 100; value: strength; readout: strength-text; has-default: true; default-value: 100; moved(v) => { root.control("strength", v); } }
+    VerticalLayout { SectionHeading { text: "Look"; } RailRow { icon: Icons.colour; label: "Kind of film"; hue: root.hue; enabled: active; ChoiceField { enabled: active; compact: true; caption: "Kind of film"; items: ["Soft", "Hard", "Very hard"]; current: look; tip: "Kind of film"; tip-detail: ""; picked(i) => { root.control("look", i); } } } }
+    SwitchRow { icon: Icons.aperture; label: "Softer edges"; hue: root.hue; enabled: active; tip: ""; checked: soft; toggled(v) => { root.control("soft", v ? 1 : 0); } }
+    RailRow { icon: Icons.strength; label: "Try it"; hue: root.hue; enabled: active; Button { horizontal-stretch: 1; enabled: active; text: "Try it"; tip: "Try it"; tip-detail: ""; role: now ? "primary" : ""; hue: root.hue; clicked => { root.control("now", now ? 0 : 1); } } }
+}
+
+export { Theme }
+export component ListWindow inherits Window {
+    in property <bool> on; in property <float> strength; in property <string> strength-text; in property <int> look; in property <bool> soft; in property <bool> now;
+    in property <[Row]> rows;
+    background: Theme.bg;
+    VerticalLayout { padding: 16px; alignment: start; ControlsCard { hue: Theme.plugin-hue("camera"); on: root.on; strength: root.strength; strength-text: root.strength-text; look: root.look; soft: root.soft; now: root.now; } }
+}

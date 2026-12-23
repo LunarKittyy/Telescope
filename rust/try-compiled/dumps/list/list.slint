@@ -1,0 +1,25 @@
+import { Theme, Icons, Card, SectionHeading, UnfoldGroup, Unfolding, RailRow, RailSlider, SwitchRow, ToggleTile, ChoiceField, Segmented, Button, Status, StatusUnfold, VisionStatus } from "@ui-kit/ui-kit.slint";
+
+export struct Row { kind: string, key: string, label: string, tip: string, icon: string, heading: string, enabled: bool, value: float, text: string, low: float, high: float, start: float, items: [string] }
+
+component ListCard inherits Card {
+    in property <[Row]> rows;
+    in property <bool> active: true;
+    callback control(string, float);
+    idle: !active; enabled: active; blocked: !active;
+    for row in rows: VerticalLayout {
+        if row.heading != "": SectionHeading { text: row.heading; }
+        if row.kind == "slider": RailSlider { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.label; tip-detail: row.tip; minimum: row.low; maximum: row.high; value: row.value; readout: row.text; has-default: true; default-value: row.start; moved(v) => { root.control(row.key, v); } }
+        if row.kind == "switch": SwitchRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; tip: row.tip; checked: row.value != 0; toggled(v) => { root.control(row.key, v ? 1 : 0); } }
+        if row.kind == "choice": RailRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; ChoiceField { enabled: row.enabled; compact: true; caption: row.label; items: row.items; current: row.value; tip: row.label; tip-detail: row.tip; picked(i) => { root.control(row.key, i); } } }
+        if row.kind == "button": RailRow { icon: Icons.named(row.icon); label: row.label; hue: root.hue; enabled: row.enabled; Button { horizontal-stretch: 1; enabled: row.enabled; text: row.label; tip: row.label; tip-detail: row.tip; role: row.value != 0 ? "primary" : ""; hue: root.hue; clicked => { root.control(row.key, row.value != 0 ? 0 : 1); } } }
+    }
+}
+
+export { Theme }
+export component ListWindow inherits Window {
+    in property <bool> on; in property <float> strength; in property <string> strength-text; in property <int> look; in property <bool> soft; in property <bool> now;
+    in property <[Row]> rows;
+    background: Theme.bg;
+    VerticalLayout { padding: 16px; alignment: start; ListCard { title: "Black and white"; icon: Icons.colour; hue: Theme.plugin-hue("camera"); has-switch: true; switch-enabled: active; switch-checked: root.on; switch-label: "Black and white picture"; switch-tip: "Black and white picture"; rows: root.rows; } }
+}

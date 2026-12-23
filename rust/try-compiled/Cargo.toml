@@ -8,6 +8,8 @@ publish = false
 popout = []
 window = []
 all = []
+list = []
+settings = []
 interpreter = ["dep:slint-interpreter"]
 languages = []
 

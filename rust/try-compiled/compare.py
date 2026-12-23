@@ -1,6 +1,7 @@
 """Draws every dumped state compiled and interpreted, compares the pictures and prints a table: compare.py PROGRAM OUT WINDOW..."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,9 +12,11 @@ from PIL import Image
 program, out = sys.argv[1], Path(sys.argv[2])
 dumps = Path(__file__).parent / "dumps"
 out.mkdir(parents=True, exist_ok=True)
+# Only a program with the languages in it can draw the ones in another
+LANGUAGES = os.environ.get("LANGUAGES") == "1"
 rows, wrong = [], 0
 for window in sys.argv[3:]:
-    for state in sorted(dumps.glob(f"{window}-*.json")):
+    for state in sorted(p for p in dumps.glob(f"{window}-*.json") if LANGUAGES or json.loads(p.read_text()).get("language", "en") == "en"):
         took = {}
         for how in ("interpreted", "compiled"):
             runs = []
@@ -38,6 +41,11 @@ for window in sys.argv[3:]:
             wrong += n > 0
             print(f"{'SAME' if n == 0 else 'DIFFERENT'} {a.name}: {n} of {off.size} pixels, by up to {off.max()}" + (f", in x {np.nonzero(off.any(axis=0))[0][[0, -1]]} y {np.nonzero(off.any(axis=1))[0][[0, -1]]}" if n else ""))
         rows.append((state.stem, took))
+# The window with every card in it and the extra ones hidden, against the smaller window interpreted
+a, b = (out / n for n in ("window-wide-interpreted.png", "all-few-compiled.png"))
+if a.exists() and b.exists():
+    x, y = (np.asarray(Image.open(p).convert("RGB")).astype(int) for p in (a, b))
+    print("cards switched off:", "SAME" if x.shape == y.shape and (x == y).all() else f"DIFFERENT {x.shape} {y.shape} {(x != y).any(axis=2).sum() if x.shape == y.shape else ''}")
 for name, took in rows:
     for how, t in took.items():
         print(f"{name:24} {how:12} " + "  ".join(f"{k} {v}" if not isinstance(v, float) else f"{k} {v:.2f}" for k, v in t.items()))

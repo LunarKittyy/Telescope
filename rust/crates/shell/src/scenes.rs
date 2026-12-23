@@ -226,9 +226,8 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     let picture = match &page {
         Page::Window => {
             let picture = grown(&w, width, height, scale);
-            if let (Some(p), Some(dir)) = (&picture, std::env::var_os("SLINT_DUMP")) {
-                let state = dump_state(&w, (p.width as f32 / scale, p.height as f32 / scale));
-                std::fs::write(Path::new(&dir).join(format!("{}.json", scene.id)), serde_json::to_vec(&state).unwrap_or_default()).map_err(|e| e.to_string())?;
+            if let Some(p) = &picture {
+                write_state(&w.ui, &scene.id, (p.width as f32 / scale, p.height as f32 / scale))?;
             }
             picture.map(Cut::from)
         }
@@ -349,6 +348,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             settle(&w);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(crate::controls::of(settings.ui.window()));
+            write_state(&settings.ui, &scene.id, (width, height))?;
             crate::settings::forget();
             picture
         }
@@ -569,9 +569,14 @@ fn dumped(value: &slint_interpreter::Value) -> Value {
     }
 }
 
-/// Everything that can be set on the window and is off what a new one has, with where its switches and buttons are.
-pub fn dump_state(w: &window::Window, size: (f32, f32)) -> Value {
-    let ui = &w.ui;
+/// SLINT_DUMP=folder writes the window's state there.
+fn write_state(ui: &slint_interpreter::ComponentInstance, id: &str, size: (f32, f32)) -> Result<(), String> {
+    let Some(dir) = std::env::var_os("SLINT_DUMP") else { return Ok(()) };
+    std::fs::write(Path::new(&dir).join(format!("{id}.json")), serde_json::to_vec(&dump_state(ui, size)).unwrap_or_default()).map_err(|e| e.to_string())
+}
+
+/// Everything that can be set on the window and is off what a new one has.
+fn dump_state(ui: &slint_interpreter::ComponentInstance, size: (f32, f32)) -> Value {
     let fresh = ui.definition().create().expect("another window");
     let moved = |name: &str, now: Option<Value>, new: Option<Value>| (now != new && now.as_ref().is_some_and(|v| !v.is_null())).then(|| (name.to_string(), now.unwrap()));
     let properties: serde_json::Map<String, Value> = ui.definition().properties().filter_map(|(n, _)| moved(&n, ui.get_property(&n).ok().map(|v| dumped(&v)), fresh.get_property(&n).ok().map(|v| dumped(&v)))).collect();

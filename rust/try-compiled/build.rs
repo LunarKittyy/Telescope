@@ -4,7 +4,7 @@ use regex::Regex;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-const WINDOWS: [(&str, &str, &str); 3] = [("popout", "popout", "PreviewPopout"), ("window", "window", "TelescopeWindow"), ("all", "window", "TelescopeWindow")];
+const WINDOWS: [(&str, &str, &str); 5] = [("popout", "popout", "PreviewPopout"), ("list", "list", "ListWindow"), ("settings", "settings", "TelescopeSettings"), ("window", "window", "TelescopeWindow"), ("all", "window", "TelescopeWindow")];
 
 fn main() {
     let here = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
