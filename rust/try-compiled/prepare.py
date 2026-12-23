@@ -37,9 +37,10 @@ def clicks(source, scene, labels):
     at = []
     for label in labels:
         c = next((c for c in found if label in (c["text"], *c["names"]) and c["enabled"]), None)
-        print(f"{scene}: {label} at {c and (c['x'], c['y'], c['width'], c['height'])}")
+        print(f"{scene}: {label} at {c and c['rect']}")
         if c:
-            at.append([c["x"] + c["width"] / 2, c["y"] + c["height"] / 2])
+            x, y, w, h = c["rect"]
+            at.append([x + w / 2, y + h / 2])
     return at
 
 
