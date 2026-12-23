@@ -8,7 +8,7 @@ const AREA: (f64, f64) = (800.0, 450.0);
 fn open() -> Rig {
     let mut r = rig();
     r.two_streams(0.0);
-    r.plugin.shared.hub().main_frame = Some((solid([255, 0, 0], (90, 160)), monotonic_ns() + 3600 * SECOND));
+    r.plugin.shared.hub().main_frame = Some((solid([255, 0, 0], (90, 160)).into(), monotonic_ns() + 3600 * SECOND));
     r.plugin.open_editor(&mut r.host);
     r
 }

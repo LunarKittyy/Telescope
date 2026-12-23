@@ -10,6 +10,7 @@ pub mod canvas;
 pub mod clock;
 pub mod balance;
 pub mod blocks;
+pub mod compose;
 pub mod colour;
 pub mod colour_cpu;
 pub mod config;

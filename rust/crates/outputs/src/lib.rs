@@ -135,6 +135,60 @@ impl VideoOutput for V4l2 {
 }
 
 impl VirtualCameras {
+    /// watch_slot, with what says whether its answer can be trusted.
+    fn watch_with(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>, reliable: Arc<std::sync::atomic::AtomicBool>) -> Option<Box<dyn telescope_core::output::Held>> {
+        if self.hands_off_when_idle {
+            return None;
+        }
+        #[cfg(target_os = "linux")]
+        let device: Arc<dyn Fn() -> String + Send + Sync> = {
+            // An extra camera that isn't set up has nothing to watch
+            if slot != 0 && self.node(slot).is_none() {
+                return None;
+            }
+            let preset = self.device.clone();
+            // Looked up at every open: a camera can come back under another number
+            Arc::new(move || watched_node(v4l2::SYSFS, preset.as_deref(), slot))
+        };
+        #[cfg(not(target_os = "linux"))]
+        let device: Arc<dyn Fn() -> String + Send + Sync> = Arc::new(String::new);
+        let holder_device = device.clone();
+        let deps = watch::WatchDeps {
+            device,
+            retry_open: RETRY_OPEN,
+            proc_scan: PROC_SCAN_PERIOD,
+            #[cfg(target_os = "linux")]
+            holders: Arc::new(move || v4l2::camera_holders(&holder_device(), std::process::id(), "/proc")),
+            #[cfg(not(target_os = "linux"))]
+            holders: Arc::new(move || { let _ = &holder_device; Vec::new() }),
+            #[cfg(target_os = "linux")]
+            elsewhere: Arc::new(move || pipewire_camera::is_read(slot)),
+            #[cfg(not(target_os = "linux"))]
+            elsewhere: Arc::new(|| false),
+            #[cfg(windows)]
+            use_mf: Arc::new(move || wincam::use_mf(&wincam::System, slot)),
+            #[cfg(not(windows))]
+            use_mf: Arc::new(|| false),
+            #[cfg(windows)]
+            mf_open: Arc::new(move || mf::open_shared(slot)),
+            #[cfg(not(windows))]
+            mf_open: Arc::new(|| None),
+            mf_period: MF_WATCH_PERIOD,
+            linger: mf::WATCH_LINGER,
+            #[cfg(windows)]
+            uc_want: Arc::new(move || {
+                let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
+                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
+                Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
+            }),
+            #[cfg(not(windows))]
+            uc_want: Arc::new(|| None),
+            reliable,
+        };
+        let watcher = watch::Watcher::new(on_change, deps);
+        Some(Box::new(watch::CameraWatch(held::Held::new(watcher, gate()))))
+    }
+
     /// slot's /dev/video node on Linux, if it's set up.
     #[cfg(target_os = "linux")]
     fn node(&self, slot: u32) -> Option<String> {
@@ -309,61 +363,12 @@ impl Outputs for VirtualCameras {
     }
 
     fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
-        self.watch_slot(0, on_change)
+        self.watch_with(0, on_change, self.watch_reliable.clone())
     }
 
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
-        if self.hands_off_when_idle {
-            return None;
-        }
-        #[cfg(target_os = "linux")]
-        let device: Arc<dyn Fn() -> String + Send + Sync> = {
-            // An extra camera that isn't set up has nothing to watch
-            if slot != 0 && self.node(slot).is_none() {
-                return None;
-            }
-            let preset = self.device.clone();
-            // Looked up at every open: a camera can come back under another number
-            Arc::new(move || watched_node(v4l2::SYSFS, preset.as_deref(), slot))
-        };
-        #[cfg(not(target_os = "linux"))]
-        let device: Arc<dyn Fn() -> String + Send + Sync> = Arc::new(String::new);
-        let holder_device = device.clone();
-        let deps = watch::WatchDeps {
-            device,
-            retry_open: RETRY_OPEN,
-            proc_scan: PROC_SCAN_PERIOD,
-            #[cfg(target_os = "linux")]
-            holders: Arc::new(move || v4l2::camera_holders(&holder_device(), std::process::id(), "/proc")),
-            #[cfg(not(target_os = "linux"))]
-            holders: Arc::new(move || { let _ = &holder_device; Vec::new() }),
-            #[cfg(target_os = "linux")]
-            elsewhere: Arc::new(move || pipewire_camera::is_read(slot)),
-            #[cfg(not(target_os = "linux"))]
-            elsewhere: Arc::new(|| false),
-            #[cfg(windows)]
-            use_mf: Arc::new(move || wincam::use_mf(&wincam::System, slot)),
-            #[cfg(not(windows))]
-            use_mf: Arc::new(|| false),
-            #[cfg(windows)]
-            mf_open: Arc::new(move || mf::open_shared(slot)),
-            #[cfg(not(windows))]
-            mf_open: Arc::new(|| None),
-            mf_period: MF_WATCH_PERIOD,
-            linger: mf::WATCH_LINGER,
-            #[cfg(windows)]
-            uc_want: Arc::new(move || {
-                let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
-                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
-                Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
-            }),
-            #[cfg(not(windows))]
-            uc_want: Arc::new(|| None),
-            // What the main camera's watch can vouch for is what the stream's idle stop goes by: an extra camera's is its own
-            reliable: if slot == 0 { self.watch_reliable.clone() } else { Arc::default() },
-        };
-        let watcher = watch::Watcher::new(on_change, deps);
-        Some(Box::new(watch::CameraWatch(held::Held::new(watcher, gate()))))
+        // What the main camera's watch can vouch for is what the stream's idle stop goes by: any other watch's is its own
+        self.watch_with(slot, on_change, Arc::default())
     }
 
     fn watch_reliable(&self) -> bool {

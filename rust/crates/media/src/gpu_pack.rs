@@ -1,4 +1,4 @@
-//! A plain stream's picture on its way to the virtual camera: the card lays the decoder's NV12 out as tight I420 in one pass, and the camera
+//! A plain stream's picture or a layout on its way to the virtual camera: the card lays it out as tight I420 in one pass, and the camera
 //! writes it from the memory the card put it in. No copy of the picture is made in between. The preview draws from the card's own copy.
 
 use super::*;
@@ -13,7 +13,7 @@ const UNPACK: u32 = 512;
 const PREVIEW_LASTS_NS: u64 = 500_000_000;
 
 /// The shader that lays a picture out in one go, with the convert shader's colour maths.
-const LAY: &str = concat!(include_str!("shaders/convert.wgsl"), include_str!("shaders/pack.wgsl"));
+const LAY: &str = concat!(include_str!("shaders/encoding.wgsl"), include_str!("shaders/convert.wgsl"), include_str!("shaders/pack.wgsl"));
 
 /// The pipeline that lays pictures out, built for the first one.
 pub(super) struct Kit {
@@ -83,7 +83,7 @@ pub(crate) struct Packed {
     /// The card's copy of them, unless they were written straight to memory.
     texture: Option<wgpu::Texture>,
     /// The planes for the preview, made along with it while the preview is on screen.
-    planes: Option<[wgpu::Texture; 3]>,
+    planes: OnceLock<[wgpu::Texture; 3]>,
     /// How long the card took over it.
     pub(crate) waited_ns: u64,
 }
@@ -117,45 +117,40 @@ impl Packed {
         self.bytes.gpu.serial == gpu.serial
     }
 
-    /// Draws the picture into target, from the card's copy.
-    pub(crate) fn paint(&self, gpu: &Gpu, target: &wgpu::Texture) -> Result<(), String> {
-        let (w, h) = self.bytes.size;
-        self.bytes.gpu.previewed.store(monotonic_ns(), Ordering::Relaxed);
-        if let Some(planes) = &self.planes {
-            return gpu.paint_held(&Shown::Planes(planes.clone(), false), (w, h), target);
+    pub(super) fn size(&self) -> (u32, u32) {
+        self.bytes.size
+    }
+
+    /// The picture's planes on the card, taken out of its copy when they weren't made along with it. The next pictures come with them.
+    pub(super) fn planes(&self) -> Result<[wgpu::Texture; 3], String> {
+        let (gpu, (w, h)) = (&self.bytes.gpu, self.bytes.size);
+        gpu.previewed.store(monotonic_ns(), Ordering::Relaxed);
+        if let Some(planes) = self.planes.get() {
+            return Ok(planes.clone());
         }
-        let Some(texture) = &self.texture else { return self.paint_from_memory(gpu, target) };
         let planes = gpu.guarded("unpacking a picture", || gpu.scoped(|| {
             let planes = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| gpu.texture(w, h, wgpu::TextureFormat::R8Unorm));
+            let Some(texture) = &self.texture else {
+                // One written straight to memory goes up from there
+                let (y, u, v) = self.bytes.ram().i420_planes().ok_or("no picture in memory")?;
+                planes.iter().zip([y, u, v]).for_each(|(plane, bytes)| gpu.write_plane(plane, bytes, plane.width()));
+                return Ok(planes);
+            };
             let views = [texture.create_view(&Default::default()), gpu.blank.clone(), gpu.blank.clone()];
             let mut enc = gpu.device.create_command_encoder(&Default::default());
             for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
                 gpu.convert_pass_encoded(&mut enc, &views, mode, plane, texture.width(), (w, h), false, UNPACK);
             }
             gpu.queue.submit([enc.finish()]);
-            planes
-        }))?;
-        let shown = Shown::Planes(planes.clone(), false);
-        let painted = gpu.paint_held(&shown, (w, h), target);
-        gpu.give_back(planes);
-        painted
+            Ok::<_, String>(planes)
+        })?)?;
+        // Two that asked at once made the same ones
+        Ok(self.planes.get_or_init(|| planes).clone())
     }
 
-    /// The first picture after the preview comes back has no planes on the card, so it goes up from memory once.
-    fn paint_from_memory(&self, gpu: &Gpu, target: &wgpu::Texture) -> Result<(), String> {
-        let (w, h) = self.bytes.size;
-        let frame = self.bytes.ram();
-        let (y, u, v) = frame.i420_planes().ok_or("no picture in memory")?;
-        let planes = gpu.guarded("putting up a picture", || gpu.scoped(|| {
-            [(w, h, y), (chroma(w), chroma(h), u), (chroma(w), chroma(h), v)].map(|(w, h, bytes)| {
-                let plane = gpu.texture(w, h, wgpu::TextureFormat::R8Unorm);
-                gpu.write_plane(&plane, bytes, w);
-                plane
-            })
-        }))?;
-        let painted = gpu.paint_held(&Shown::Planes(planes.clone(), false), (w, h), target);
-        gpu.give_back(planes);
-        painted
+    /// Draws the picture into target, from the card's copy.
+    pub(crate) fn paint(&self, gpu: &Gpu, target: &wgpu::Texture) -> Result<(), String> {
+        gpu.paint_held(&Shown::Planes(self.planes()?, false), self.bytes.size, target)
     }
 }
 
@@ -248,20 +243,11 @@ impl Gpu {
         let usage = if direct { wgpu::BufferUsages::STORAGE } else { wgpu::BufferUsages::COPY_DST } | wgpu::BufferUsages::MAP_READ;
         let planes = surface.import(&self.device, &self.import_capabilities).inspect_err(|why| surface.disable(why))?;
         taken_in.set(true);
-        let kept = {
-            let mut kept = self.downloads.lock().unwrap_or_else(|e| e.into_inner());
-            kept.iter().position(|b| b.size() == size && b.usage() == usage).map(|i| kept.swap_remove(i))
-        };
         let held = source.clone();
         let began = monotonic_ns();
         let previewed = began.saturating_sub(self.previewed.load(Ordering::Relaxed)) < PREVIEW_LASTS_NS;
         let (texture, i420, buffer, index) = self.scoped(|| -> Result<_, String> {
-            let buffer = kept.unwrap_or_else(|| self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("download"),
-                size,
-                usage,
-                mapped_at_creation: false,
-            }));
+            let buffer = self.landing(size, usage);
             // wgpu refuses one encoder that mixes its own commands with raw ones, so the two barriers get encoders of their own
             let mut acquire = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut acquire, &planes, true)?;
@@ -280,10 +266,7 @@ impl Gpu {
                 self.convert_pass_encoded(&mut enc, &views, mode, plane, 1, (w, h), false, read);
             }
             if let Some(texture) = &texture {
-                enc.copy_texture_to_buffer(texture.as_image_copy(), wgpu::TexelCopyBufferInfo {
-                    buffer: &buffer,
-                    layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(across), rows_per_image: None },
-                }, texture.size());
+                copy_down(&mut enc, texture, &buffer);
             }
             let mut release = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
@@ -293,6 +276,53 @@ impl Gpu {
             Ok((texture, i420, buffer, index))
         })??;
         span("submit", began);
+        self.map_packed(buffer, index, (w, h), texture, i420, cancel)
+    }
+
+    /// Sends a picture that is laid out in planes off with a copy the camera can write from, None when it has no planes. The preview draws from its planes.
+    pub(crate) fn pack_held(self: &Arc<Self>, held: &mut Held, cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
+        let Some(planes) = held.planes.clone().filter(|_| held.format == PixelFormat::I420) else { return Ok(None) };
+        self.guarded("packing a layout", || {
+            held.usable()?;
+            let size = held.size();
+            let began = monotonic_ns();
+            let (texture, buffer) = self.scoped(|| {
+                let (texture, buffer) = self.packing(size);
+                let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
+                self.convert_pass_encoded(&mut held.enc, &views, Mode::ToY, &texture, texture.width(), size, false, PACK);
+                copy_down(&mut held.enc, &texture, &buffer);
+                (texture, buffer)
+            })?;
+            let index = self.send(held)?;
+            span("submit", began);
+            let packed = self.map_packed(buffer, index, size, Some(texture), Some(planes), cancel)?;
+            // The planes are the packed picture's from here on
+            held.planes = None;
+            held.waited_ns += packed.waited_ns;
+            Ok(Some(Arc::new(packed) as Arc<dyn telescope_core::media::CardPicture>))
+        })
+    }
+
+    /// What a picture of this size is packed into on the card, and the memory it comes down to.
+    fn packing(&self, (w, h): (u32, u32)) -> (wgpu::Texture, wgpu::Buffer) {
+        // Rows of a multiple of 256 leave no gaps in the buffer
+        let across = w.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let down = (PixelFormat::I420.size(w, h) as u32).div_ceil(across);
+        let buffer = self.landing(across as u64 * down as u64, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
+        (self.texture(across, down, wgpu::TextureFormat::R8Unorm), buffer)
+    }
+
+    /// Memory a picture comes down to, one put away earlier when its size and use fit.
+    fn landing(&self, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+        let kept = {
+            let mut kept = self.downloads.lock().unwrap_or_else(|e| e.into_inner());
+            kept.iter().position(|b| b.size() == size && b.usage() == usage).map(|i| kept.swap_remove(i))
+        };
+        kept.unwrap_or_else(|| self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("download"), size, usage, mapped_at_creation: false }))
+    }
+
+    /// Waits for a packed picture and lays its bytes open.
+    fn map_packed(self: &Arc<Self>, buffer: wgpu::Buffer, index: wgpu::SubmissionIndex, size: (u32, u32), texture: Option<wgpu::Texture>, planes: Option<[wgpu::Texture; 3]>, cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
         let began = monotonic_ns();
         let (tx, rx) = std::sync::mpsc::channel();
         buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
@@ -304,8 +334,16 @@ impl Gpu {
         span("gpu_wait", began);
         transfers::landed();
         let waited_ns = monotonic_ns().saturating_sub(began);
-        Ok(Packed { bytes: Arc::new(Bytes { gpu: self.clone(), buffer: Some(buffer), size: (w, h), ram: OnceLock::new() }), texture, planes: i420, waited_ns })
+        Ok(Packed { bytes: Arc::new(Bytes { gpu: self.clone(), buffer: Some(buffer), size, ram: OnceLock::new() }), texture, planes: planes.map_or_else(OnceLock::new, OnceLock::from), waited_ns })
     }
+}
+
+/// The texture's bytes into the buffer, its rows following each other without gaps.
+fn copy_down(enc: &mut wgpu::CommandEncoder, texture: &wgpu::Texture, buffer: &wgpu::Buffer) {
+    enc.copy_texture_to_buffer(texture.as_image_copy(), wgpu::TexelCopyBufferInfo {
+        buffer,
+        layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(texture.width()), rows_per_image: None },
+    }, texture.size());
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@ use crate::transition::{self, Spec};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use telescope_core::compose::{self, linear_taps};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::image::{halve_2x2, halve_2x2_into, keep_bytes, over_rows, resample_box, resample_box_into, spare_bytes, with_spares};
 use telescope_core::time::monotonic_ns;
@@ -102,24 +103,6 @@ impl Region<'_> {
         }
         out
     }
-}
-
-/// INTER_LINEAR's taps along an axis of n scaled to n2: (first source, second source, their weights out of 2048).
-fn linear_taps(n: usize, n2: usize) -> Vec<(usize, usize, i32, i32)> {
-    let scale = 1.0 / (n2 as f64 / n as f64);
-    (0..n2).map(|d| {
-        let mut f = ((d as f64 + 0.5) * scale - 0.5) as f32;
-        let mut s = f.floor() as i64;
-        f -= s as f32;
-        if s < 0 {
-            (f, s) = (0.0, 0);
-        }
-        if s >= n as i64 - 1 {
-            (f, s) = (0.0, n as i64 - 1);
-        }
-        let s = s as usize;
-        (s, (s + 1).min(n - 1), ((1.0 - f) * 2048.0).round_ties_even() as i32, (f * 2048.0).round_ties_even() as i32)
-    }).collect()
 }
 
 /// cv2.resize(INTER_LINEAR) of an 8-bit region: whole-number taps across, then down with OpenCV's SSE rounding, banded and AVX2 in core.
@@ -1072,6 +1055,40 @@ fn nv12_as_i420(frame: &Frame) -> Option<Frame> {
     Some(Frame::new(frame.width, frame.height, PixelFormat::I420, data))
 }
 
+/// Where each of n columns (or rows) reads the old and the new picture and its share of 256 of the new, `p` of the way through a mix.
+fn mix_line(how: transition::Kind, vertical: bool, n: usize, p: f64, aspect: f64) -> Vec<(usize, usize, u32)> {
+    let index = |c: f64| ((c * n as f64).floor().max(0.0) as usize).min(n - 1);
+    (0..n).map(|i| {
+        let cell = transition::cell(how, vertical, (i as f64 + 0.5) / n as f64, p, aspect);
+        (index(cell.a), index(cell.b), (cell.mix * 256.0).round() as u32)
+    }).collect()
+}
+
+/// draw_items' part for one tile, as the card draws it: None for a tile with nothing to draw, Some(None) for one only the processor can.
+fn card_tile(tile: &Tile, placed: Placed, alpha: f64, frames: &Frames) -> Option<Option<compose::Tile>> {
+    let (frame, _) = frames.get(&tile.source_id)?;
+    if tile.cut_out {
+        return Some(None);
+    }
+    if frame.width == 0 || frame.height == 0 {
+        return None;
+    }
+    let area = |(x, y, w, h): (i64, i64, i64, i64)| (x as usize, y as usize, w as usize, h as usize);
+    let (x, y, w, h) = placed.bx;
+    let b = placed.border.max(0);
+    let inner = (x + b, y + b, (w - 2 * b).max(1), (h - 2 * b).max(1));
+    let crop = crop_px(tile, frame.width as i64, frame.height as i64, inner.2, inner.3);
+    let yuv = colour_planes(Kind::I420, { let [b, g, r] = bgr(&tile.border_colour); [r, g, b] });
+    Some(Some(compose::Tile {
+        source: tile.source_id.clone(),
+        crop: area(crop),
+        outer: (area(placed.bx), placed.radius as usize),
+        inner: (area(inner), if b > 0 { placed.inner } else { placed.radius } as usize),
+        border: (b > 0).then(|| [yuv[0], yuv[1], yuv[2]]),
+        share: (alpha.clamp(0.0, 1.0) * 256.0).round() as u32,
+    }))
+}
+
 impl Compositor {
     pub fn new(reader: PictureReader) -> Compositor {
         Compositor { plan: None, scaled: HashMap::new(), reader, pictures: None, backgrounds: None, ahead: None, picture_missing: false, planes: Vec::new(), covered: Vec::new(), transition: None, spare: Vec::new(), plane_spares: Vec::new(), cols: Vec::new(), times: RenderTimes::default() }
@@ -1206,6 +1223,11 @@ impl Compositor {
         self.plan.as_ref().map(|p| &p.layout)
     }
 
+    /// The canvas the picture is drawn on, None before a layout is prepared.
+    pub fn size(&self) -> Option<(u32, u32)> {
+        self.plan.as_ref().map(|p| (p.size.0 as u32, p.size.1 as u32))
+    }
+
     /// How many of the layout's tiles frames has a picture for.
     pub fn live_tiles<T>(&self, frames: &BTreeMap<String, T>) -> usize {
         self.plan.as_ref().map_or(0, |p| p.layout.tiles.iter().filter(|t| frames.contains_key(&t.source_id)).count())
@@ -1266,6 +1288,84 @@ impl Compositor {
         }
         let out = self.draw_plan(&plan, frames, kind, 0);
         Some(Frame::new(plan.size.0 as u32, plan.size.1 as u32, kind.format(), out))
+    }
+
+    /// What render_at would draw at `now`, for the graphics card to draw in I420 from pictures it has: only their size and alpha are looked at here. The outer None is no
+    /// layout yet, the inner one a picture the card can't make the same: a cut-out, or a transition whose mix isn't by line.
+    pub fn scene_at(&mut self, frames: &Frames, now: u64) -> Option<Option<compose::Scene>> {
+        let plan = self.plan.clone()?;
+        if let Some(active) = self.transition.as_mut() {
+            active.start.get_or_insert(now);
+        }
+        if self.transition.as_ref().is_some_and(|a| a.at(now) >= 1.0) {
+            self.end_transition();
+        }
+        // The processor's scaled pictures aren't used while the card draws
+        self.scaled.clear();
+        Some(match self.transition.clone() {
+            Some(active) => self.scene_between(&plan, &active, active.at(now), frames),
+            None => self.drawing_of(&plan, frames).map(compose::Scene::Drawn),
+        })
+    }
+
+    fn backdrop(&mut self, plan: &Plan) -> compose::Backdrop {
+        if plan.layout.picture.is_empty() {
+            let [b, g, r] = bgr(&plan.layout.background);
+            // One pixel through what makes the processor's
+            let mut dot = Frame::new(2, 2, PixelFormat::I420, vec![0; 6]);
+            put_rgb(&mut dot, &[r, g, b].repeat(4));
+            return compose::Backdrop::Colour([dot.data[0], dot.data[4], dot.data[5]]);
+        }
+        compose::Backdrop::Picture(self.background_planes(plan, Kind::I420))
+    }
+
+    fn drawing_of(&mut self, plan: &Plan, frames: &Frames) -> Option<compose::Drawing> {
+        let tiles = plan.layout.tiles.iter().zip(&plan.boxes).filter_map(|(tile, placed)| card_tile(tile, *placed, 1.0, frames)).collect::<Option<Vec<_>>>()?;
+        Some(compose::Drawing { backdrop: self.backdrop(plan), over: Vec::new(), tiles })
+    }
+
+    /// in_transition as a scene.
+    fn scene_between(&mut self, plan: &Plan, active: &Active, t: f64, frames: &Frames) -> Option<compose::Scene> {
+        let (cw, chh) = plan.size;
+        let (spec, from_plan) = (active.spec, active.from.plan());
+        let share = |v: f64| (v * 256.0).round() as u32;
+        if spec.kind.moves_tiles() {
+            let posed = transition::poses_from(spec.kind, &active.from.tiles(), &plan.layout.tiles, t, spec.ease, cw as f64 / chh as f64);
+            let tiles = posed.iter().filter_map(|p| card_tile(&p.tile, place(&p.tile, cw, chh), p.alpha, frames)).collect::<Option<Vec<_>>>()?;
+            let part_way = match &active.from {
+                Start::Tiles { over: Some((to, w)), .. } => Some((to.clone(), *w)),
+                _ => None,
+            };
+            let new = self.backdrop(plan);
+            if part_way.is_none() && from_plan.layout.background == plan.layout.background && from_plan.layout.picture == plan.layout.picture {
+                return Some(compose::Scene::Drawn(compose::Drawing { backdrop: new, over: Vec::new(), tiles }));
+            }
+            let mut over: Vec<(compose::Backdrop, u32)> = part_way.map(|(to, w)| (self.backdrop(&to), share(w))).into_iter().collect();
+            over.push((new, share(transition::effect(spec.ease, t))));
+            return Some(compose::Scene::Drawn(compose::Drawing { backdrop: self.backdrop(&from_plan), over, tiles }));
+        }
+        let from = match &active.from {
+            Start::Frozen { active: inner, to, t } => self.scene_between(to, inner, *t, frames)?,
+            _ => compose::Scene::Drawn(self.drawing_of(&from_plan, frames)?),
+        };
+        let to = self.drawing_of(plan, frames)?;
+        let p = transition::effect(spec.ease, t);
+        use transition::Kind as K;
+        let how = match spec.kind {
+            K::Iris | K::Dissolve => return None,
+            K::Slide | K::Push | K::Wipe | K::Zoom | K::Blinds | K::Curtain | K::Pixelate => {
+                let sizes = [(cw, chh), (cw.div_ceil(2), chh.div_ceil(2))];
+                let columns = sizes.map(|(w, _)| mix_line(spec.kind, false, w, p, cw as f64 / chh as f64));
+                let mut rows = sizes.map(|(_, h)| mix_line(spec.kind, true, h, p, cw as f64 / chh as f64));
+                if !matches!(spec.kind, K::Zoom | K::Pixelate) {
+                    // These read straight across, whatever the row says
+                    rows.iter_mut().for_each(|r| r.iter_mut().enumerate().for_each(|(y, l)| (l.0, l.1) = (y, y)));
+                }
+                compose::Mix::Lines { columns, rows }
+            }
+            _ => compose::Mix::Even(share(p.clamp(0.0, 1.0))),
+        };
+        Some(compose::Scene::Mixed { from: Box::new(from), to, how })
     }
 
     /// How the last render's time split up.
