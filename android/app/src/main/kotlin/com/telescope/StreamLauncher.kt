@@ -114,9 +114,9 @@ object RemoteStartPolicy {
 }
 
 // What a computer's start asks for, so a size that just failed (too much for the encoder) isn't what opens again.
-// Each part is optional: an older computer sends none of them, and the phone then opens as it last did.
+// Each part is optional: what's missing opens as it last did.
 // codec is the one the computer is going to read (h264 or mjpeg), so the camera opens once with it instead of again when its
-// video request arrives; an older phone ignores it and an older computer sends none.
+// video request arrives.
 data class StreamOpening(val width: Int?, val height: Int?, val fps: Int?, val cameraOff: Boolean = false, val codec: String? = null) {
     companion object {
         private const val MAX_SIDE = 16_384

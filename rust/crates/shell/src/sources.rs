@@ -170,7 +170,7 @@ fn sentence(text: &str) -> String {
 }
 
 /// PhoneSource.on_phone_state: the camera taken by another app, the heat note, and the phone's camera on or off as this
-/// stream wants it (a restart keeps it off, and an older phone can't).
+/// stream wants it (a restart keeps it off).
 pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
     let Some(session) = source.session() else { return };
     let key = format!("camera_taken:{}", source.id_str());
@@ -182,16 +182,6 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
         host.clear_issue(&key);
     }
     show_heat(host, source, session.id, state);
-    let toggle = truthy(state, "camera_toggle");
-    source.state.borrow_mut().camera_toggle = Some(toggle);
-    if !toggle {
-        if source.camera_off() {
-            host.set_camera_on(true);
-            host.show_issue("camera", &tr("This phone can't turn its camera off yet"),
-                            &tr("Update Telescope on the phone to stream the mic with the camera off."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
-        }
-        return;
-    }
     if truthy(state, "camera_off") != source.camera_off() {
         session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
     }
@@ -299,15 +289,16 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<
     if source.camera_off() {
         return;
     }
-    if truthy(state, "camera_off") && truthy(state, "camera_error") {
+    if truthy(state, "camera_off") && truthy(state, "camera_error_code") {
         source.state.borrow_mut().camera_off = true;
+        let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
             if let Some(id) = phone.id.as_deref() {
-                phone.link.camera_failed(id, &camera_error_text(state));
+                phone.link.camera_failed(id, &why);
             }
         }
         host.camera_stayed_off(source);
-        host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
+        host.show_issue("camera", &tr("The camera didn't turn back on"), &why,
                         vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }], Until::CameraConnectsOrStops(source.id_str().into()));
     }
 }
@@ -398,7 +389,7 @@ fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause:
     fetch_state(controls, |time| pause(if time == STATE_WAIT { again } else { time }), !told, report);
 }
 
-/// 0: a phone too old to say, or no answer: the link, as before.
+/// 0 (not known yet, or no answer) blames the link.
 pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
 }
@@ -414,14 +405,6 @@ pub type Post = Arc<dyn Fn(Report) + Send + Sync>;
 /// The path of a video URL ("https://host:port/v1/video.h264" -> "/v1/video.h264").
 pub fn video_path(url: &str) -> &str {
     url.find("/v1/").map_or("/v1/video.h264", |i| &url[i..])
-}
-
-/// Why the phone's camera didn't turn back on, in the current language.
-pub fn camera_error_text(state: &Value) -> String {
-    if state.get("camera_error_code").and_then(Value::as_str) == Some("camera_in_use") {
-        return tr("The camera didn't turn back on. Another app may be using it.");
-    }
-    state.get("camera_error").map(|e| e.as_str().map_or_else(|| e.to_string(), String::from)).unwrap_or_default()
 }
 
 /// The heat banner's text while the phone has paused its camera, or streams smaller than asked, because it's critically hot, or None.
@@ -864,7 +847,7 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error") || truthy(s, "camera_taken")) {
+            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error_code") || truthy(s, "camera_taken")) {
                 answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
@@ -1576,13 +1559,6 @@ mod tests {
         assert!(heat_text(&json!({"heat_width": 0, "heat_height": 720})).is_none());
     }
 
-    #[test]
-    fn a_camera_in_use_is_said_in_the_current_language() {
-        assert_eq!(camera_error_text(&json!({"camera_error_code": "camera_in_use", "camera_error": "busy"})),
-                   "The camera didn't turn back on. Another app may be using it.");
-        assert_eq!(camera_error_text(&json!({"camera_error": "Camera 2 failed"})), "Camera 2 failed");
-    }
-
     struct Offered(&'static str);
 
     impl StreamSource for Offered {
@@ -2193,20 +2169,11 @@ mod tests {
     #[test]
     fn a_camera_that_stays_off_says_so() {
         let (source, _, _, host) = streaming();
-        on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error": "In use"})));
+        on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error_code": "camera_in_use"})));
         assert!(source.camera_off() && host.called("stayed_off 1"));
         let (title, text, actions) = host.issue("camera").unwrap();
-        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "In use"));
+        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "The camera didn't turn back on. Another app may be using it."));
         assert_eq!(actions[0].does, IssueDoes::CameraOnAgain { source_id: Some("p1".into()) });
-    }
-
-    #[test]
-    fn a_phone_that_cant_turn_its_camera_off_gets_it_back_on() {
-        let (source, _, _, host) = streaming();
-        source.state.borrow_mut().camera_off = true;
-        on_phone_state(&host, &source, &json!({"camera_toggle": false}));
-        assert!(host.called("camera_on true"));
-        assert_eq!(host.issue("camera").unwrap().0, "This phone can't turn its camera off yet");
     }
 
     #[test]

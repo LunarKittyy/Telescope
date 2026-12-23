@@ -59,7 +59,7 @@ class MjpegServer(
     // Every interval here runs on a monotonic clock, so a wall-clock step (network time, a manual change) can't stretch or cut one
     private val clock: () -> Long = IntervalClock::nowMs,
     // GET /v1/changes: long poll for control revision and lock changes; null answers 404.
-    val handleChanges: ((query: String, token: String?, stillAllowed: () -> Boolean) -> String?)? = null,
+    val handleChanges: ((query: String, stillAllowed: () -> Boolean) -> String?)? = null,
     // Called on every authorized request on port 8080 so X-Telescope-Version and addresses are recorded.
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
@@ -213,7 +213,7 @@ class MjpegServer(
             queueMs = maxOf(queueMs, c.queue.takeQueueMs())
             sent = minOf(sent, c.queue.takeSentBytes())
         }
-        // A UDP desktop's reports say how its link did; one that sends none (an older desktop) can't be measured
+        // A UDP desktop's reports say how its link did; until the first one it can't be measured
         for (u in udpClients) {
             u.limitBuffer(if (dynamicH264) dynamicSendBuffer(encodedBps) else 0)
             u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0) else 0
@@ -314,7 +314,7 @@ class MjpegServer(
                         return
                     }
                     try {
-                        val body = changes(request.query, HttpWire.bearerToken(request)) {
+                        val body = changes(request.query) {
                             running.get() && stillPaired(request) && !superseded.get() && !peerGone(socket)
                         }
                         if (body != null && running.get() && !superseded.get()) {

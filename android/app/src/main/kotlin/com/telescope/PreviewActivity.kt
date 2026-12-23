@@ -320,13 +320,13 @@ class PreviewActivity : LookActivity() {
             setupLensPillsFromService(streamSize)
             showOverlays(svc)
             val demo = BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)
-            showControls(if (demo) FakeCameraControls(available = intent.getStringExtra(DEMO_STATE) != "unavailable", canTorch = intent.getStringExtra(DEMO_STATE) == "torch")
+            showControls(if (demo) FakeCameraControls(canTorch = intent.getStringExtra(DEMO_STATE) == "torch")
                 else svc.controls?.let { PhoneCameraControls(it, svc::getCameras, svc::liveKelvin) })
             applyOptions()
         } else {
             unbind()
             startStandalone(surface)
-            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls(available = intent.getStringExtra(DEMO_STATE) != "unavailable", canTorch = intent.getStringExtra(DEMO_STATE) == "torch") else null)
+            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls(canTorch = intent.getStringExtra(DEMO_STATE) == "torch") else null)
         }
     }
 

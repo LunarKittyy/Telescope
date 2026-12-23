@@ -241,7 +241,6 @@
     <string name="preview_set_focus">Фокус задано на комп\'ютері</string>
     <string name="preview_set_zoom">Масштаб задано на комп\'ютері</string>
     <string name="preview_set_lens">Об\'єктив змінено на комп\'ютері</string>
-    <string name="preview_update_computer">Оновіть Telescope на комп\'ютері</string>
     <string name="preview_settings">Налаштування перегляду</string>
     <string name="preview_peaking">Підсвітка</string>
     <string name="preview_magnify">Збільшувати під час фокусування</string>

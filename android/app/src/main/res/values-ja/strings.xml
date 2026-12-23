@@ -235,7 +235,6 @@
     <string name="preview_set_focus">コンピューターでフォーカスを設定しました</string>
     <string name="preview_set_zoom">コンピューターでズームを設定しました</string>
     <string name="preview_set_lens">コンピューターでレンズを変更しました</string>
-    <string name="preview_update_computer">コンピューターのTelescopeをアップデートしてください</string>
     <string name="preview_settings">プレビューの設定</string>
     <string name="preview_peaking">ピーキング</string>
     <string name="preview_magnify">フォーカス中に拡大</string>

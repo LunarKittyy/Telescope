@@ -18,7 +18,6 @@ data class PairedComputer(
     val pairedAtMs: Long,
     val addresses: List<PairingCandidate> = emptyList(),
     val desktopVersion: String? = null,
-    val presence: Boolean? = null,
 )
 
 // The paired-computer list as a value; Android-free so it's unit-testable on the JVM.
@@ -114,23 +113,23 @@ object PairedComputers {
 
     fun authenticatedContact(context: Context, computer: PairedComputer, headers: Map<String, String>, address: String?) {
         val addresses = headers["x-telescope-addresses"].orEmpty().split(',') + listOfNotNull(address)
-        contact(context, computer, headers["x-telescope-version"]?.take(64) ?: "", headers["x-telescope-presence"] == "1", addresses)
+        contact(context, computer, headers["x-telescope-version"]?.take(64) ?: "", addresses)
     }
 
     internal fun presenceContact(context: Context, update: PresenceContact) =
-        contact(context, update.computer, update.version, true, listOf(update.address) + update.addresses)
+        contact(context, update.computer, update.version, listOf(update.address) + update.addresses)
 
-    private fun contact(context: Context, computer: PairedComputer, version: String, capable: Boolean, addresses: List<String>) {
+    private fun contact(context: Context, computer: PairedComputer, version: String, addresses: List<String>) {
         val first = synchronized(this) { heardThisRun.add(computer.id) }
         val before = list(context)
-        updateContact(context, computer, version, capable, addresses)
+        updateContact(context, computer, version, addresses)
         if (first && list(context).computers == before.computers) synchronized(this) { listeners.toList() }.forEach { it() }
     }
 
-    private fun updateContact(context: Context, computer: PairedComputer, version: String, capable: Boolean, addresses: List<String>) = update(context) { list ->
+    private fun updateContact(context: Context, computer: PairedComputer, version: String, addresses: List<String>) = update(context) { list ->
         PairedComputerList(list.computers.map { current ->
             if (current.id != computer.id || current.token != computer.token) current
-            else current.copy(desktopVersion = version, presence = capable, addresses = mergeComputerAddresses(addresses, current.addresses))
+            else current.copy(desktopVersion = version, addresses = mergeComputerAddresses(addresses, current.addresses))
         })
     }
 

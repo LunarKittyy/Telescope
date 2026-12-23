@@ -201,7 +201,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     assert_eq!(format(), "h264");
 
     r.phone_says("oneplus", state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true})));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true})));
     r.until("the stop", |r| r.streaming() == ["pixel"]);
     assert_eq!(starts(&r, "oneplus"), 1, "the stopped phone isn't started again on its own");
     let banner = r.banner("encoder").expect("a banner");

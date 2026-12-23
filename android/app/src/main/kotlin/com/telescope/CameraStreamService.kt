@@ -243,10 +243,6 @@ object CameraRequestSelection {
     fun fitFocusDistance(diopters: Float, cam: CameraEntry): Float =
         clamp(diopters, 0f, cam.minFocusDistance.coerceAtLeast(0f))
 
-    // White balance gains are multipliers on each channel: the desktop sends about 0.3 to 4
-    const val MAX_WB_GAIN = 16f
-    fun validWbGain(gain: Float): Boolean = gain > 0f && gain <= MAX_WB_GAIN
-
     // The listed size nearest w x h, shape first and then pixel count; w x h itself when listed or nothing is listed.
     fun closestSize(w: Int, h: Int, sizes: List<Pair<Int, Int>>): Pair<Int, Int> {
         if (sizes.isEmpty() || (w to h) in sizes || w <= 0 || h <= 0) return w to h
@@ -657,21 +653,11 @@ class CameraStreamService : Service() {
     private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
-    // Paired computer IDs that have called GET /v1/changes during this stream run.
-    private val changesCallers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-
-    // Enabled when standalone (no computer owns the stream) or the stream's owner has called /v1/changes this run.
-    private fun phoneControlsEnabled(): Boolean {
-        val owner = ownerId ?: return true
-        return owner in changesCallers
-    }
-
     // Takes a stream nobody else has for caller; false when another computer has it.
     @Synchronized
     fun claim(caller: PairedComputer): Boolean {
         if (otherOwner(caller) != null) return false
         ownerId = caller.id
-        phoneControls?.setEnabled(phoneControlsEnabled())
         return true
     }
 
@@ -870,9 +856,8 @@ class CameraStreamService : Service() {
         startedRemotely = intent?.getBooleanExtra(EXTRA_REMOTE, false) ?: false
         remoteStartNotice.started(startedRemotely)
         ownerId = intent?.getStringExtra(EXTRA_OWNER)
-        changesCallers.clear()
         phoneControls?.close()
-        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled(),
+        phoneControls = PhoneControls(ServiceControlTarget(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
         orientationWatcher?.stop()
         orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
@@ -911,7 +896,6 @@ class CameraStreamService : Service() {
             orientationWatcher = null
             phoneControls?.close()
             phoneControls = null
-            changesCallers.clear()
             setState(StreamState.Failed, failedOp, e)
             stopForeground(STOP_FOREGROUND_REMOVE)
             // onDestroy can wait on a bound activity, so give back the endpoint and the waiting notification now
@@ -1060,12 +1044,7 @@ class CameraStreamService : Service() {
         }
     }
 
-    private fun handleChangesRequest(query: String, token: String?, stillAllowed: () -> Boolean): String? {
-        PairedComputers.list(this).matchToken(token)?.let { computer ->
-            if (changesCallers.add(computer.id)) {
-                phoneControls?.setEnabled(phoneControlsEnabled())
-            }
-        }
+    private fun handleChangesRequest(query: String, stillAllowed: () -> Boolean): String? {
         val result = phoneControls?.waitForChanges(query, stillAllowed = stillAllowed) ?: return null
         return Json.encodeToString(ChangesResult.serializer(), result)
     }
@@ -1169,7 +1148,7 @@ class CameraStreamService : Service() {
         capabilityCache?.takeIf { it.first === cameras }?.let { return it.second }
         val built = cameras.map { e ->
             CameraCapability(
-                id = e.id, logicalId = e.logicalId, label = e.label,
+                id = e.id, logicalId = e.logicalId,
                 facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, sensorOrientation = e.sensorOrientation, current = false,
                 hasOis = e.hasOis, isoMin = e.isoMin, isoMax = e.isoMax,
                 shutterMinNs = e.shutterMinNs, shutterMaxNs = e.shutterMaxNs,
@@ -1184,7 +1163,7 @@ class CameraStreamService : Service() {
                 supportsFocusPoint = e.maxAfRegions > 0 && e.activeArray != null &&
                     CaptureRequest.CONTROL_AF_MODE_AUTO in e.afModes,
                 supportsMeterPoint = e.maxAeRegions > 0 && e.activeArray != null,
-                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true, previewCrop = true,
+                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true,
                 lensZooms = e.lensZooms,
                 maxFps = e.aeFpsRanges.maxOfOrNull { it.upper } ?: 0,
                 capabilities = e.capabilities, focusCalibration = e.focusCalibration, hyperfocal = e.hyperfocal,
@@ -1230,7 +1209,6 @@ class CameraStreamService : Service() {
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
             orientation = changes?.orientation,
-            phone_controls = phoneControlsEnabled(),
             applied_session = applied?.first,
             applied_seq = applied?.second,
             lens_focus = snap?.lensFocus,
@@ -1248,7 +1226,6 @@ class CameraStreamService : Service() {
                      else listOf(H264Stream.CODEC_MJPEG),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
-            dynamic_bitrate = h264Available,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
             h264_profile = snap?.h264Profile,
@@ -1258,22 +1235,15 @@ class CameraStreamService : Service() {
             heat_width = snap?.heatWidth ?: 0,
             heat_height = snap?.heatHeight ?: 0,
             heat_paused = controller?.isHeatPaused() ?: false,
-            low_light_toggle = true,
             clean_video = controller?.cleanVideo ?: false,
-            clean_video_toggle = h264Available,
-            codec_error = snap?.codecFailure?.text,
             codec_error_code = snap?.codecFailure?.code,
             codec_error_width = snap?.codecFailure?.width ?: 0,
             codec_error_height = snap?.codecFailure?.height ?: 0,
             codec_unsupported = snap?.codecFailure?.unsupported ?: false,
             active_lens = snap?.activeLens,
             camera_off = controller?.isCameraOff() ?: false,
-            camera_error = controller?.cameraError,
-            camera_error_code = if (controller?.cameraError != null) "camera_in_use" else null,
+            camera_error_code = if (controller?.cameraFailed == true) "camera_in_use" else null,
             camera_taken = controller?.isCameraTaken() ?: false,
-            camera_toggle = true,
-            takes_notes = true,
-            takes_stats = true,
             stats = PhoneStats.shared.report(
                 controller?.encoderFps(),
                 thermalStatus.takeIf { thermalListener != null },
@@ -1283,7 +1253,6 @@ class CameraStreamService : Service() {
             notes_shown = NotesBoard.hasNotes && NotesBoard.shown,
             notes_closed = NotesBoard.hasNotes && NotesBoard.dismissed,
             notes_preview = NotesBoard.wantsScreen && !NotesBoard.shown && controller?.hasPreviewSurface() == true,
-            stills = 1,
             sensors = sensors.available(),
             stream_width = liveSize.width,
             stream_height = liveSize.height,
@@ -1350,9 +1319,6 @@ class CameraStreamService : Service() {
         override fun setAeLock(on: Boolean) { requireCtrl().setAeLock(on) }
         override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean = requireCtrl().setMeterPoint(x, y, size)
         override fun setWbAuto() { requireCtrl().setWbAuto() }
-        override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
-            requireCtrl().setWbGains(RggbChannelVector(r, ge, go, b))
-        }
         override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
             requireCtrl().setWbKelvin(kelvin, tint, RggbChannelVector(gains[0], gains[1], gains[2], gains[3]))
         }
@@ -1453,7 +1419,6 @@ class CameraStreamService : Service() {
         orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
-        changesCallers.clear()
         server?.stop()
         if (sensorsMade.isInitialized()) sensors.stopAll()
         audio?.stop()

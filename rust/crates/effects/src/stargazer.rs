@@ -1581,7 +1581,7 @@ impl StargazerPlugin {
     }
 
     /// Asks the phone for cleaner video (a higher bitrate, as far as the link takes it) while a run collects video frames, and gives it back
-    /// after. Only a phone that says it takes it is asked; the bitrate changes on the running stream, so there's no reconnect.
+    /// after. Only our own app on H.264 takes it; the bitrate changes on the running stream, so there's no reconnect.
     fn sync_clean_video(&mut self, host: &mut dyn Host) {
         let wanted = (self.phase == Phase::Collecting && self.stack_input == Input::Video && !self.down && !self.source.is_empty()).then(|| self.source.clone());
         if wanted == self.clean_for {
@@ -1591,7 +1591,9 @@ impl StargazerPlugin {
             host.phone_control(Some(&old), &json!({"action": "clean_video", "value": 0}));
         }
         let Some(source) = wanted else { return };
-        let takes = host.phone_state(Some(&source)).is_some_and(|s| s.get("clean_video_toggle") == Some(&Value::Bool(true)));
+        let takes = host.phone_state(Some(&source)).is_some_and(|s| {
+            s.get(telescope_core::source::MISSING_CONTROLS).is_none() && s.get("codecs").and_then(Value::as_array).is_some_and(|c| c.iter().any(|x| x == "h264"))
+        });
         if takes {
             host.phone_control(Some(&source), &json!({"action": "clean_video", "value": 1}));
             self.clean_for = Some(source);

@@ -61,9 +61,6 @@ fn the_shown_streams_phone_state_tells_the_sensors_what_it_has() {
     r.phone_says("pixel", state_with(json!({"sensors": ["orientation", "light"]})));
     r.pump();
     assert_eq!(status(&r, Some("pixel"))["kinds"], json!(["orientation", "light"]));
-    r.phone_says("pixel", state_with(json!({}))); // an older phone
-    r.pump();
-    assert_eq!((status(&r, None)["state"].clone(), status(&r, None)["reason"].clone()), (json!("unavailable"), json!("old_phone")));
     assert!(r.did_hear("panel sensors pixel"), "{:?}", r.heard());
     r.stop(Some("pixel"));
     r.pump();

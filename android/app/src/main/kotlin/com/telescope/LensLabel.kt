@@ -1,7 +1,7 @@
 package com.telescope
 
-// The name of a lens, like "Back ~24mm OIS [auto]". [english] is what goes over the wire in `label` for desktops
-// that don't read the separate fields; [local] is for this phone's own screens, in its language.
+// The name of a lens, like "Back ~24mm OIS [auto]". [english] is for the diagnostics and camera report;
+// [local] is for this phone's own screens, in its language.
 object LensLabel {
     const val BACK = "back"
     const val FRONT = "front"

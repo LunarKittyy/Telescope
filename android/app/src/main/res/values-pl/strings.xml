@@ -241,7 +241,6 @@
     <string name="preview_set_focus">Ostrość ustawiona na komputerze</string>
     <string name="preview_set_zoom">Powiększenie ustawione na komputerze</string>
     <string name="preview_set_lens">Obiektyw zmieniony na komputerze</string>
-    <string name="preview_update_computer">Zaktualizuj Telescope na komputerze</string>
     <string name="preview_settings">Ustawienia podglądu</string>
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Powiększ przy ostrzeniu</string>

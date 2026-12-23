@@ -27,7 +27,6 @@ const MAX_BITRATE_MBPS: i64 = 100;
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
-const NO_DYNAMIC_TIP: &str = n_("The phone app is too old for Dynamic and uses Auto until the app is updated.");
 const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
 
@@ -51,26 +50,16 @@ const A_HEAVY: &str = "switch_heavy";
 const A_LIGHT: &str = "switch_light";
 const A_DYNAMIC: &str = "switch_dynamic";
 
-/// Why the phone went back from H.264, in the current language. A phone sends a code and the size next to its English
-/// text; one that sends neither, or a code this app doesn't know, gets the English as it is.
+/// Why the phone went back from H.264, in the current language.
 pub fn codec_error_text(state: &Value) -> String {
     let code = state.get("codec_error_code").and_then(Value::as_str);
-    let dim = |k: &str| state.get(k).and_then(Value::as_i64).filter(|v| *v > 0);
-    let size = match (dim("codec_error_width"), dim("codec_error_height")) {
-        (Some(w), Some(h)) => format!("{w}x{h}"),
-        _ => String::new(),
-    };
+    let dim = |k: &str| state.get(k).and_then(Value::as_i64).unwrap_or_default();
+    let size = format!("{}x{}", dim("codec_error_width"), dim("codec_error_height"));
     match code {
-        Some("encoder_stopped") => return tr("The phone's H.264 encoder stopped"),
-        Some("h264_unavailable") if !size.is_empty() => return tr("H.264 isn't available at {size} on this phone").field("size", &size),
-        Some("camera_cant_feed") if !size.is_empty() => return tr("The camera can't feed H.264 at {size} on this phone").field("size", &size),
-        Some("camera_stopped") if !size.is_empty() => return tr("H.264 at {size} stopped the camera on this phone").field("size", &size),
-        _ => {}
-    }
-    match state.get("codec_error") {
-        Some(Value::String(s)) => s.clone(),
-        Some(Value::Null) | None => "None".into(),
-        Some(other) => other.to_string(),
+        Some("h264_unavailable") => tr("H.264 isn't available at {size} on this phone").field("size", &size),
+        Some("camera_cant_feed") => tr("The camera can't feed H.264 at {size} on this phone").field("size", &size),
+        Some("camera_stopped") => tr("H.264 at {size} stopped the camera on this phone").field("size", &size),
+        _ => tr("The phone's H.264 encoder stopped"),
     }
 }
 
@@ -235,7 +224,6 @@ pub struct StreamOutputPlugin {
     other_format_pick: Option<String>,
     format: &'static str,
     phone_codecs: Vec<String>,
-    phone_dynamic: Option<bool>,
     h264_profile: Option<String>,
     intra_refresh: bool,
     wifi: (Option<String>, Option<i64>, Option<i64>),
@@ -284,7 +272,7 @@ impl StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
             own: None, picks: Picks::default(), h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
             had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
-            phone_dynamic: None, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
+            h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
             trim: None, trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, trim_at: None, restoring: None, no_retrim: None,
@@ -386,10 +374,7 @@ impl StreamOutputPlugin {
             (self.sizes.res.iter().map(|(w, h)| size_label(*w, *h)).collect(),
              self.sizes.ratios.iter().map(|(a, b)| format!("{a}:{b}")).collect())
         };
-        let mut bitrate_tip = tr(BITRATE_TIP);
-        if self.phone_dynamic == Some(false) {
-            bitrate_tip = format!("{bitrate_tip} {}", tr(NO_DYNAMIC_TIP));
-        }
+        let bitrate_tip = tr(BITRATE_TIP);
         let (rates, current) = self.rates();
         let quality = self.own.as_ref().and_then(|own| own.quality).and_then(|q| QUALITIES.iter().position(|(v, _)| *v == q));
         json!({
@@ -810,7 +795,7 @@ impl StreamOutputPlugin {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
         } else if on_light && self.dynamic() {
             (self.less_to_send(), None) // Dynamic already lowered what it could
-        } else if on_light && self.phone_dynamic != Some(false) {
+        } else if on_light {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {
             (tr("Try lower quality."), None)
@@ -848,7 +833,6 @@ impl StreamOutputPlugin {
             self.phone_codecs = codecs.clone();
         }
         if has_cameras {
-            self.phone_dynamic = Some(truthy(state.get("dynamic_bitrate")));
             self.h264_profile = state.get("h264_profile").and_then(Value::as_str).map(String::from);
             self.intra_refresh = state.get("intra_refresh") == Some(&Value::Bool(true));
             self.wifi = (state.get("wifi_band").and_then(Value::as_str).map(String::from),
@@ -856,7 +840,7 @@ impl StreamOutputPlugin {
                          state.get("wifi_mbps").filter(|v| v.is_i64()).and_then(Value::as_i64));
         }
         let mut back = None;
-        let codec_error = truthy(state.get("codec_error"));
+        let codec_error = truthy(state.get("codec_error_code"));
         if self.format == FORMAT_H264 && !codecs.is_empty() && !codecs.iter().any(|c| c == FORMAT_H264) {
             // Light is the default, and a phone without an encoder sends nothing on its route: Heavy for this phone
             self.set_format(host, FORMAT_MJPEG);
@@ -1209,8 +1193,7 @@ impl Plugin for StreamOutputPlugin {
             ("Phone codecs".into(), if self.phone_codecs.is_empty() { "unknown".into() } else { self.phone_codecs.join(", ") }),
             ("Resolution".into(), self.sizes.current_text()),
             ("FPS".into(), format!("{}{}", self.fps(), if self.fps() != self.wanted_fps { format!(" ({} chosen)", self.wanted_fps) } else { String::new() })),
-            ("Bitrate".into(), format!("{}{}", if self.dynamic() { "Dynamic".to_string() } else if self.bitrate > 0 { format!("{} Mbps", self.bitrate) } else { "Auto".into() },
-                                      if self.dynamic() && self.phone_dynamic == Some(false) { " (phone uses Auto)" } else { "" })),
+            ("Bitrate".into(), if self.dynamic() { "Dynamic".into() } else if self.bitrate > 0 { format!("{} Mbps", self.bitrate) } else { "Auto".into() }),
         ];
         if let Some(profile) = self.h264_profile.as_ref().filter(|p| !p.is_empty()) {
             out.push(("H.264 profile".into(), profile.clone()));
@@ -1443,7 +1426,6 @@ impl StreamOutputPlugin {
             self.render(host);
             return Ok(());
         }
-        host.emit(Event::StreamTransportChanged);
         self.push_initial_settings(host);
         host.update_stream_output(OutputChange { fps: Some(Some(self.fps())), ..OutputChange::default() }, None);
         if wh.is_some() && wh != self.sizes.current() {
@@ -1480,7 +1462,6 @@ impl StreamOutputPlugin {
             Event::DeviceChanged { .. } => {
                 self.forget_sizes();
                 self.phone_codecs.clear();
-                self.phone_dynamic = None;
                 self.h264_profile = None;
                 self.intra_refresh = false;
                 self.wifi = (None, None, None);
@@ -1580,7 +1561,6 @@ impl StreamOutputPlugin {
         self.bitrate = b;
         self.send(host, &json!({"action": "bitrate", "value": self.bitrate_bps()}));
         host.schedule_save();
-        host.emit(Event::StreamTransportChanged);
     }
 }
 

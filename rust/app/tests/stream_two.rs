@@ -545,7 +545,7 @@ fn a_codec_error_while_another_start_prepares_waits_for_it() {
     r.link.hold_wakes(true);
     r.w.with_flow(|flow, host| flow.add_stream(host, "third"));
     r.until("the wake", |r| r.link.logged("wake third") == 1);
-    r.phone_says("pixel", state_with(json!({"codec_error": "Encoder stopped", "camera_toggle": true})));
+    r.phone_says("pixel", state_with(json!({"codec_error_code": "encoder_stopped"})));
     r.pump();
     assert_eq!(r.shown().as_deref(), Some("third"), "the panels stay on the start, so it opens with its own settings");
     r.link.hold_wakes(false);
@@ -645,7 +645,7 @@ fn with_output(name: &str) -> Rig {
 
 fn too_big() -> serde_json::Value {
     state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_unsupported": true,
-                      "codec_error": "H.264 isn't available at 4096x3072 on this phone", "camera_toggle": true}))
+                      "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072}))
 }
 
 #[test]
@@ -653,7 +653,7 @@ fn a_background_phone_without_h264_falls_back_to_mjpeg() {
     let r = two_of(with_output("codec-fallback"));
     assert!(r.link.formats.lock().unwrap().last().unwrap().h264);
     let session = r.session_id("pixel");
-    r.phone_says("pixel", state_with(json!({"codecs": ["mjpeg"], "camera_toggle": true})));
+    r.phone_says("pixel", state_with(json!({"codecs": ["mjpeg"]})));
     r.until("it restarted on the MJPEG route", |r| r.source("pixel").session().is_some_and(|s| s.id != session));
     assert_eq!(r.shown().as_deref(), Some("pixel"));
     assert!(!r.link.formats.lock().unwrap().last().unwrap().h264);

@@ -4340,14 +4340,8 @@ msgstr "फ़ोन सिर्फ़ USB स्वीकार करता �
 msgid "Phone app"
 msgstr "फ़ोन ऐप"
 
-msgid "Phone app is out of date"
-msgstr "फ़ोन ऐप पुराना है"
-
 msgid "Phone app needs an update"
 msgstr "फ़ोन ऐप को अपडेट की ज़रूरत है"
-
-msgid "Phone app update required"
-msgstr "फ़ोन ऐप अपडेट आवश्यक है"
 
 msgid "Phone app updated. Open Telescope on the phone."
 msgstr "फ़ोन ऐप अपडेट हो गया. फ़ोन पर Telescope खोलें."
@@ -6678,9 +6672,6 @@ msgstr "Telescope adb के बिना USB केबल इस्तेमा
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope को adb नहीं मिल रहा. इस विंडो को बंद करें और कार्ड पर adb पाएं बटन दबाएं."
 
-msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
-msgstr "तस्वीरें कब ली गई थीं, इसके आधार पर Telescope उनका मिलान नहीं कर सकता (दोनों फ़ोनों में नया फ़ोन ऐप होना चाहिए). प्रत्येक की सबसे नई तस्वीर का इस्तेमाल किया जाता है."
-
 msgid "Telescope can't open that file."
 msgstr "Telescope वह फ़ाइल नहीं खोल सकता."
 
@@ -6701,6 +6692,9 @@ msgstr ""
 "Telescope ज़िप के अंदर से शुरू नहीं हो सकता.\n"
 "\n"
 "ज़िप पर राइट-क्लिक करें, Extract All चुनें और एक्सट्रैक्ट किए गए फ़ोल्डर से Telescope खोलें."
+
+msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
+msgstr ""
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope खुद को अपडेट नहीं कर सकता क्योंकि इस AppImage वाले फ़ोल्डर में राइट करने की अनुमति नहीं है."
@@ -7302,9 +7296,6 @@ msgstr ""
 
 msgid "The phone already has a newer Telescope app."
 msgstr "फ़ोन पर पहले से नया Telescope ऐप है."
-
-msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
-msgstr "फ़ोन ऐप डाइनैमिक के लिए बहुत पुराना है और जब तक ऐप अपडेट नहीं होता, यह ऑटो का इस्तेमाल करता है."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "फ़ोन ऐप जो कैमरे को इस कंप्यूटर पर स्ट्रीम करता है"
@@ -7918,20 +7909,11 @@ msgstr "यह फ़ोन एक फ़ोटो के लिए {what} स�
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "यह फ़ोन अभी Telescope से फ़ोटो नहीं ले सकता. फ़ोन पर ऐप को अपडेट करें."
 
-msgid "This phone can't take photos from Telescope. Update the app on the phone."
-msgstr "यह फ़ोन Telescope से फ़ोटो नहीं ले सकता. फ़ोन पर ऐप को अपडेट करें."
-
-msgid "This phone can't turn its camera off yet"
-msgstr "यह फ़ोन अभी अपना कैमरा बंद नहीं कर सकता"
-
 msgid "This phone has no H.264 encoder."
 msgstr "इस फ़ोन में H.264 एन्कोडर नहीं है."
 
 msgid "This phone has no motion sensor for the level."
 msgstr "इस फ़ोन में लेवल के लिए कोई मोशन सेंसर नहीं है."
-
-msgid "This phone's app is too old for low light"
-msgstr "लो लाइट के लिए इस फ़ोन का ऐप बहुत पुराना है"
 
 msgid "This phone's camera can't take that photo."
 msgstr "इस फ़ोन का कैमरा वह फ़ोटो नहीं ले सकता."
@@ -8286,17 +8268,8 @@ msgstr "अपडेट करें"
 msgid "Update Telescope on the phone to add it"
 msgstr "इसे जोड़ने के लिए फ़ोन पर Telescope अपडेट करें"
 
-msgid "Update Telescope on the phone to show a script there."
-msgstr "फ़ोन पर स्क्रिप्ट दिखाने के लिए वहाँ Telescope अपडेट करें."
-
-msgid "Update Telescope on the phone to stream the mic with the camera off."
-msgstr "कैमरा बंद रखकर माइक स्ट्रीम करने के लिए फ़ोन पर Telescope को अपडेट करें."
-
-msgid "Update Telescope on the phone to turn its camera off while streaming."
-msgstr "स्ट्रीमिंग के दौरान कैमरा बंद करने के लिए फ़ोन पर Telescope अपडेट करें."
-
-msgid "Update Telescope on the phone to use the level."
-msgstr "लेवल का इस्तेमाल करने के लिए फ़ोन पर Telescope को अपडेट करें."
+msgid "Update Telescope on this computer to add it"
+msgstr ""
 
 msgid "Update and restart"
 msgstr "अपडेट करें और रीस्टार्ट करें"
@@ -8308,15 +8281,8 @@ msgid "Update ready"
 msgstr "अपडेट तैयार है"
 
 #, python-brace-format
-msgid "Update the Telescope app on {phone} to connect"
-msgstr "जुड़ने के लिए {phone} पर Telescope ऐप अपडेट करें"
-
-#, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr "नेटवर्क पर पेयर करने के लिए {phone} पर Telescope ऐप अपडेट करें."
-
-msgid "Update the phone app"
-msgstr "फ़ोन ऐप अपडेट करें"
 
 msgid "Update this app"
 msgstr "इस ऐप को अपडेट करें"
@@ -11409,6 +11375,12 @@ msgstr "∞"
 #~ msgid "Paste the diagnostics into the report."
 #~ msgstr "रिपोर्ट में डायग्नोस्टिक्स पेस्ट करें."
 
+#~ msgid "Phone app is out of date"
+#~ msgstr "फ़ोन ऐप पुराना है"
+
+#~ msgid "Phone app update required"
+#~ msgstr "फ़ोन ऐप अपडेट आवश्यक है"
+
 #~ msgid "Phone plugged in. Allow USB debugging in the prompt on the phone."
 #~ msgstr "फ़ोन कनेक्ट हो गया. फ़ोन पर प्रॉम्प्ट में USB डीबगिंग की अनुमति दें."
 
@@ -11940,6 +11912,9 @@ msgstr "∞"
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
 #~ msgstr "Telescope इसे Google से डाउनलोड कर सकता है (लगभग {size}) और आपके यूज़र के लिए रख सकता है. यह Google का सॉफ़्टवेयर है, इसलिए इस पर उनका Android SDK लाइसेंस लागू होता है: <a href=\"{url}\">इसे यहां पढ़ें</a>.<br><br>Wi-Fi इसके बिना भी काम करता है."
 
+#~ msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
+#~ msgstr "तस्वीरें कब ली गई थीं, इसके आधार पर Telescope उनका मिलान नहीं कर सकता (दोनों फ़ोनों में नया फ़ोन ऐप होना चाहिए). प्रत्येक की सबसे नई तस्वीर का इस्तेमाल किया जाता है."
+
 #~ msgid "Telescope can't open that picture."
 #~ msgstr "Telescope उस तस्वीर को नहीं खोल सकता."
 
@@ -12148,6 +12123,9 @@ msgstr "∞"
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "फ़ोन ऐप का मेल खाना ज़रूरी है. नया फ़ोन ऐप {version} से कनेक्ट नहीं हो सकता है. Android नए ऐप के ऊपर पुराने ऐप को इंस्टॉल नहीं करेगा. फ़ोन पर Telescope को अनइंस्टॉल करें, {version} रिलीज़ से Telescope.apk इंस्टॉल करें और फिर से पेयर करें."
 
+#~ msgid "The phone app is too old for Dynamic and uses Auto until the app is updated."
+#~ msgstr "फ़ोन ऐप डाइनैमिक के लिए बहुत पुराना है और जब तक ऐप अपडेट नहीं होता, यह ऑटो का इस्तेमाल करता है."
+
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
@@ -12311,8 +12289,17 @@ msgstr "∞"
 #~ msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 #~ msgstr "इसके लिए adb चाहिए. Android के platform tools इंस्टॉल करें, या Windows पर “स्रोत जोड़ें” में adb पाएं."
 
+#~ msgid "This phone can't take photos from Telescope. Update the app on the phone."
+#~ msgstr "यह फ़ोन Telescope से फ़ोटो नहीं ले सकता. फ़ोन पर ऐप को अपडेट करें."
+
+#~ msgid "This phone can't turn its camera off yet"
+#~ msgstr "यह फ़ोन अभी अपना कैमरा बंद नहीं कर सकता"
+
 #~ msgid "This phone's app is too old for Dynamic and uses Auto until it's updated."
 #~ msgstr "इस फ़ोन का ऐप डाइनैमिक के लिए बहुत पुराना है और अपडेट होने तक ऑटो का इस्तेमाल करता है."
+
+#~ msgid "This phone's app is too old for low light"
+#~ msgstr "लो लाइट के लिए इस फ़ोन का ऐप बहुत पुराना है"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "इस फ़ोन की सेव की गई कैमरा, आउटपुट, घुमाव और ज़ूम, फ़्रेमिंग और बैकग्राउंड सेटिंग्स"
@@ -12365,8 +12352,27 @@ msgstr "∞"
 #~ msgid "Up turns a hue towards the next one along, down towards the one before."
 #~ msgstr "ऊपर करने से ह्यू अगले रंग की तरफ़ बदलता है, नीचे करने से पिछले रंग की तरफ़."
 
+#~ msgid "Update Telescope on the phone to show a script there."
+#~ msgstr "फ़ोन पर स्क्रिप्ट दिखाने के लिए वहाँ Telescope अपडेट करें."
+
 #~ msgid "Update Telescope on the phone to show notes there."
 #~ msgstr "फ़ोन पर नोट्स दिखाने के लिए उस पर Telescope अपडेट करें."
+
+#~ msgid "Update Telescope on the phone to stream the mic with the camera off."
+#~ msgstr "कैमरा बंद रखकर माइक स्ट्रीम करने के लिए फ़ोन पर Telescope को अपडेट करें."
+
+#~ msgid "Update Telescope on the phone to turn its camera off while streaming."
+#~ msgstr "स्ट्रीमिंग के दौरान कैमरा बंद करने के लिए फ़ोन पर Telescope अपडेट करें."
+
+#~ msgid "Update Telescope on the phone to use the level."
+#~ msgstr "लेवल का इस्तेमाल करने के लिए फ़ोन पर Telescope को अपडेट करें."
+
+#, python-brace-format
+#~ msgid "Update the Telescope app on {phone} to connect"
+#~ msgstr "जुड़ने के लिए {phone} पर Telescope ऐप अपडेट करें"
+
+#~ msgid "Update the phone app"
+#~ msgstr "फ़ोन ऐप अपडेट करें"
 
 #~ msgid "Updates this unzipped folder in place instead of installing Telescope for your user."
 #~ msgstr "आपके यूज़र के लिए Telescope इंस्टॉल करने के बजाय इसी अनज़िप किए गए फ़ोल्डर को अपडेट करता है."

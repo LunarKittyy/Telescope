@@ -11,11 +11,8 @@ struct Rig {
     seen: usize,
 }
 
-fn state(takes_notes: bool, notes: bool, shown: bool, facing: &str, more: Value) -> Value {
+fn state(notes: bool, shown: bool, facing: &str, more: Value) -> Value {
     let mut s = json!({"cameras": [{"id": "1", "current": true, "facing": facing}], "notes": notes, "notes_shown": shown});
-    if takes_notes {
-        s["takes_notes"] = json!(true);
-    }
     for (k, v) in more.as_object().into_iter().flatten() {
         s[k] = v.clone();
     }
@@ -23,7 +20,7 @@ fn state(takes_notes: bool, notes: bool, shown: bool, facing: &str, more: Value)
 }
 
 fn default_state() -> Value {
-    state(true, false, false, "front", json!({}))
+    state(false, false, "front", json!({}))
 }
 
 fn stream(id: &str) -> StreamInfo {
@@ -101,7 +98,7 @@ impl Rig {
 }
 
 fn facts() -> StatusFacts {
-    StatusFacts { streaming: true, phone: true, takes_notes: Some(true), front: Some(true), ..Default::default() }
+    StatusFacts { streaming: true, phone: true, front: Some(true), ..Default::default() }
 }
 
 #[test]
@@ -115,9 +112,8 @@ fn a_set_is_named_by_its_first_line() {
 
 #[test]
 fn the_front_camera_is_read_from_the_current_lens() {
-    assert_eq!(front_facing(&state(true, false, false, "front", json!({}))), Some(true));
-    assert_eq!(front_facing(&state(true, false, false, "back", json!({}))), Some(false));
-    // an older phone leaves facing out
+    assert_eq!(front_facing(&state(false, false, "front", json!({}))), Some(true));
+    assert_eq!(front_facing(&state(false, false, "back", json!({}))), Some(false));
     assert_eq!(front_facing(&json!({"cameras": [{"current": true}]})), None);
     assert_eq!(front_facing(&json!({})), None);
 }
@@ -130,7 +126,6 @@ fn the_status_says_what_stands_in_the_way_first() {
         notes_status(&x)
     };
     assert_eq!(with(|f| f.phone = false), Say::NoPhone);
-    assert_eq!(with(|f| f.takes_notes = Some(false)), Say::Update);
     assert_eq!(with(|f| f.too_long = true).word().1, "status_err");
     assert_eq!(with(|f| f.streaming = false), Say::Nothing, "the Send button is off, and says nothing more");
     // Which camera the phone streams from is not the card's to talk about
@@ -220,17 +215,6 @@ fn clear_takes_the_notes_down() {
 }
 
 #[test]
-fn an_older_phone_is_asked_to_update_instead() {
-    let mut r = Rig::new();
-    r.streaming("p", state(false, false, false, "front", json!({})));
-    r.type_text("Hello");
-    assert!(!r.enabled("send-enabled"));
-    assert_eq!(r.status(), "Update the phone app");
-    r.click("send-clicked");
-    assert!(r.sent().is_empty());
-}
-
-#[test]
 fn a_browser_camera_has_no_screen_for_notes() {
     let mut r = Rig::new();
     r.streaming("p", default_state());
@@ -258,9 +242,9 @@ fn the_card_says_when_the_phone_has_them_but_not_on_screen() {
     r.streaming("p", default_state());
     r.type_text("Hello");
     r.click("send-clicked");
-    r.state(state(true, true, false, "front", json!({})));
+    r.state(state(true, false, "front", json!({})));
     assert_eq!(r.status(), "Not on the phone yet");
-    r.state(state(true, true, true, "front", json!({})));
+    r.state(state(true, true, "front", json!({})));
     assert_eq!(r.status(), "On the phone");
     r.type_text("Hello again");
     assert_eq!(r.status(), "Send again");
@@ -272,9 +256,9 @@ fn the_card_says_when_the_notes_were_closed_or_wait_for_preview() {
     r.streaming("p", default_state());
     r.type_text("Hello");
     r.click("send-clicked");
-    r.state(state(true, true, false, "front", json!({"notes_closed": true})));
+    r.state(state(true, false, "front", json!({"notes_closed": true})));
     assert_eq!(r.status(), "Closed on the phone");
-    r.state(state(true, true, false, "front", json!({"notes_preview": true})));
+    r.state(state(true, false, "front", json!({"notes_preview": true})));
     assert_eq!(r.status(), "Waiting for the phone");
     r.click("send-clicked");
     assert_eq!(r.status(), "On the phone");
@@ -287,11 +271,11 @@ fn notes_the_phone_lost_are_sent_again() {
     r.type_text("Hello");
     r.click("send-clicked");
     r.sent();
-    r.state(state(true, false, false, "front", json!({})));
+    r.state(state(false, false, "front", json!({})));
     // just sent: the phone may not have read it yet
     assert!(r.sent().is_empty());
     *r.clock.lock().unwrap() += 30.0;
-    r.state(state(true, false, false, "front", json!({})));
+    r.state(state(false, false, "front", json!({})));
     assert_eq!(r.sent().last(), Some(&json!({"action": "notes", "text": "Hello"})));
 }
 
@@ -484,7 +468,7 @@ fn sent_notes_are_followed_by_asking_the_phone_its_state() {
     let mut r = Rig::new();
     r.streaming("phone", default_state());
     let asks = |r: &Rig| r.host.calls.iter().filter(|c| *c == "request_phone_state Some(\"phone\")").count();
-    // Nothing sent yet and the phone said it takes notes: nothing to follow
+    // Nothing sent yet: nothing to follow
     r.event(Event::TimerFired { owner: NAME.into(), token: T_POLL.into() });
     assert_eq!(asks(&r), 0);
     assert!(r.host.scheduled.iter().any(|(ms, t)| *ms == POLL_MS && t == T_POLL), "the poll keeps going");
@@ -495,7 +479,7 @@ fn sent_notes_are_followed_by_asking_the_phone_its_state() {
     r.event(Event::TimerFired { owner: NAME.into(), token: T_POLL.into() });
     assert_eq!(asks(&r), 2);
     // The answer comes back as the stream's state
-    r.state(state(true, true, true, "front", json!({})));
+    r.state(state(true, true, "front", json!({})));
     assert!(r.plugin.diagnostics().contains(&("Teleprompter".into(), "on the phone".into())));
     r.plugin.on_stream_stop(&mut r.host);
     assert!(r.host.scheduled.is_empty(), "no polling once the stream stopped");
@@ -535,7 +519,7 @@ fn the_script_on_the_phone_stays_in_reach_when_the_stream_starts_again() {
     r.streaming("p", default_state());
     r.type_text("Hello");
     r.click("send-clicked");
-    let up = || state(true, true, true, "front", json!({}));
+    let up = || state(true, true, "front", json!({}));
     r.state(up());
     // The canvas size changed: this end stops and starts again while the phone keeps showing the script
     r.host.restarting = true;

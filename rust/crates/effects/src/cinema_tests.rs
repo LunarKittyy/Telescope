@@ -226,10 +226,10 @@ fn readings_reach_the_layer_as_shown() {
 fn why_the_level_cant_show_is_on_the_card() {
     let mut r = Rig::new();
     r.toggle(3, true);
-    r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "old_phone"}));
+    r.host.sensor_status = Some(json!({"state": "unavailable", "reason": "none"}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
     assert_eq!(r.shown("card", "level-note-shown"), json!(true));
-    assert!(r.shown("card", "level-note").as_str().unwrap().contains("Update Telescope"));
+    assert!(r.shown("card", "level-note").as_str().unwrap().contains("no motion sensor"));
     r.host.sensor_status = Some(json!({"state": "on", "kinds": ["orientation"], "streaming": ["orientation"]}));
     r.event(Event::SensorsChanged { source_id: "phone".into() });
     assert_eq!(r.shown("card", "level-note-shown"), json!(false));

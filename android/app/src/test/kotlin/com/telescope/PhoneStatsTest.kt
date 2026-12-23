@@ -115,13 +115,8 @@ class PhoneStatsTest {
     }
 
     @Test
-    fun `the state carries stats only while they were asked for, and an older desktop can ignore them`() {
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
-        val report = PhoneStatsReport(encode_ms = 8.5, thermal = 2)
-        val text = json.encodeToString(report)
-        assertEquals("""{"encode_ms":8.5,"thermal":2}""", text)
-        assertEquals(report, json.decodeFromString<PhoneStatsReport>(text))
-        assertEquals(report, json.decodeFromString<PhoneStatsReport>("""{"encode_ms":8.5,"thermal":2,"future":1}"""))
+    fun `the stats leave out what wasn't measured`() {
+        assertEquals("""{"encode_ms":8.5,"thermal":2}""", Json.encodeToString(PhoneStatsReport(encode_ms = 8.5, thermal = 2)))
     }
 
     @Test

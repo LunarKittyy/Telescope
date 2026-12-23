@@ -311,8 +311,7 @@ impl Window {
             let st = w.state.borrow();
             // Light (H.264) without a Stream output card to say otherwise
             let cfg = st.plugin_config("stream_output").unwrap_or_else(|| serde_json::json!({"format": "h264"}));
-            let dynamic = cfg.get("bitrate_mbps").and_then(Value::as_f64) == Some(-1.0);
-            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264"), dynamic };
+            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264") };
             let output = st.index("stream_output").filter(|&i| st.slots[i].stopped.is_none()).and_then(|i| st.slots[i].plugin.as_ref());
             StreamPlan { format, params: output.and_then(|p| p.stream_params()), opening: output.and_then(|p| p.opening()) }
         });
@@ -1765,7 +1764,7 @@ impl Window {
         // A phone leaves codecs out when it's only MJPEG
         let no_h264 = state.get("cameras").is_some()
             && !state.get("codecs").and_then(Value::as_array).is_some_and(|c| c.iter().any(|x| x == "h264"));
-        if !no_h264 && !truthy(state, "codec_error") {
+        if !no_h264 && !truthy(state, "codec_error_code") {
             return false;
         }
         let cfg = self.state.borrow().file.load();

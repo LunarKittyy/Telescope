@@ -118,7 +118,7 @@ Swap eyes
 : Fixes a picture that looks inside out.
 
 Sync
-: Pictures are paired by when they were taken. The card reads **In sync**, **Rough sync** or **Not synced** (an older phone app, a webcam or the browser camera, where the newest pictures are used). If one stream stalls, you get the other phone flat and the card reads **Waiting**.
+: Pictures are paired by when they were taken. The card reads **In sync**, **Rough sync** or **Not synced** (a webcam or the browser camera, where the newest pictures are used). If one stream stalls, you get the other phone flat and the card reads **Waiting**.
 
 Fine tune
 : Sliders to line the pictures up. Double-click one to reset it.

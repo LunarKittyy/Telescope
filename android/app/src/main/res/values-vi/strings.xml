@@ -235,7 +235,6 @@
     <string name="preview_set_focus">Đã đặt lấy nét trên máy tính</string>
     <string name="preview_set_zoom">Đã đặt thu phóng trên máy tính</string>
     <string name="preview_set_lens">Đã đổi ống kính trên máy tính</string>
-    <string name="preview_update_computer">Hãy cập nhật Telescope trên máy tính</string>
     <string name="preview_settings">Cài đặt xem trước</string>
     <string name="preview_peaking">Viền nét</string>
     <string name="preview_magnify">Phóng to khi lấy nét</string>

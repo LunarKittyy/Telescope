@@ -237,7 +237,6 @@
     <string name="preview_set_focus">Mise au point réglée sur l\'ordinateur</string>
     <string name="preview_set_zoom">Zoom réglé sur l\'ordinateur</string>
     <string name="preview_set_lens">Objectif changé sur l\'ordinateur</string>
-    <string name="preview_update_computer">Mettez à jour Telescope sur l\'ordinateur</string>
     <string name="preview_settings">Paramètres d\'aperçu</string>
     <string name="preview_peaking">Pics de netteté</string>
     <string name="preview_magnify">Agrandir pendant la mise au point</string>

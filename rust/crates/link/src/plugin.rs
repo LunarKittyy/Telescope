@@ -13,6 +13,7 @@ use crate::connection::{self, fix_actions, outdated_action, problem_text, route_
                         Check, Connection, Fix, ProbeOutcome, RouteChange, UsbWatch, UseRoute, PAIR_USB_POLL,
                         STATUS_POLL, USB_WATCH};
 use crate::phones::is_usb;
+use crate::session_client::SESSION_PROTOCOL;
 use crate::shared::{Shared, StartProblem, POST_CHANGED, POST_PRESENCE, POST_START_PROBLEM};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -96,8 +97,10 @@ enum UsbRow {
     Unauthorized,
     /// Telescope isn't open on it.
     Closed,
-    /// Its Telescope is too old to pair over the cable.
+    /// Its Telescope is older than this one.
     Outdated,
+    /// Its Telescope is newer than this one.
+    Newer,
     /// Its app is in front and the offer is going out.
     Pairing,
     /// It was paired while plugged in and then removed: it waits for the cable to come out.
@@ -588,6 +591,7 @@ impl ConnectionPlugin {
                     UsbRow::Unauthorized => tr("Allow USB debugging on the phone"),
                     UsbRow::Closed => tr("Open Telescope on the phone to add it"),
                     UsbRow::Outdated => tr("Update Telescope on the phone to add it"),
+                    UsbRow::Newer => tr("Update Telescope on this computer to add it"),
                     UsbRow::Pairing => tr("Adding…"),
                     UsbRow::Removed => tr("Plug it in again to add it"),
                     UsbRow::Ask => tr("Pair it again with Add a source"),
@@ -1024,7 +1028,7 @@ impl ConnectionPlugin {
                 }
             }
             if auto.ids.get(&serial).is_some_and(|id| paired.contains(id)) && !auto.stale.contains(&serial) {
-                linkable |= row["state"] == "device" && auto.hellos.get(&serial).is_some_and(|h| h.accessory);
+                linkable |= row["state"] == "device" && auto.hellos.get(&serial).is_some_and(|h| h.protocol == SESSION_PROTOCOL);
                 auto.settled.insert(serial);
                 continue; // under Your sources
             }
@@ -1035,7 +1039,8 @@ impl ConnectionPlugin {
                 "unauthorized" => UsbRow::Unauthorized,
                 "device" if auto.stale.contains(&serial) => UsbRow::Ask,
                 "device" if auto.settled.contains(&serial) => UsbRow::Removed,
-                "device" if hello.as_ref().is_some_and(|h| h.outdated) => UsbRow::Outdated,
+                "device" if hello.as_ref().is_some_and(|h| h.protocol < SESSION_PROTOCOL) => UsbRow::Outdated,
+                "device" if hello.as_ref().is_some_and(|h| h.protocol > SESSION_PROTOCOL) => UsbRow::Newer,
                 // The cable step has this one
                 "device" if self.cable.as_ref().and_then(|c| c.busy_with()) == Some(serial.as_str()) => continue,
                 "device" if hello.as_ref().is_some_and(|h| h.pairable) => {
@@ -2193,7 +2198,6 @@ impl ConnectionPlugin {
                 self.phone_paired(host, phone);
             }
         }
-        host.clear_issue(Some("old_phone"), None);
         host.cancel_schedule(T_PAIR_POLL);
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
@@ -2202,19 +2206,11 @@ impl ConnectionPlugin {
     fn poll_pairing(&mut self, host: &mut dyn Host) {
         let Some(add) = self.add.as_mut() else { return };
         let Some(offer) = add.offer.clone() else { return };
-        if let Some(name) = offer.poll_old_phone() {
-            log::info!("{name} tried to pair with an older app");
-            host.show_issue("old_phone", Issue {
-                title: tr("Phone app is out of date"), text: tr("Update the Telescope app on {phone} to connect").field("phone", &name),
-                kind: "warn".into(), actions: vec![], details: String::new(), tell_dismiss: false,
-            }, Until::Cleared);
-        }
         let Some(phone) = offer.poll() else {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
         log::info!("Paired with {} ({})", phone.name, phone.id);
-        host.clear_issue(Some("old_phone"), None);
         add.paired = Some(phone.name.clone());
         offer.revoke();
         add.offer = None;
@@ -2502,7 +2498,7 @@ impl ConnectionPlugin {
     }
 
     fn refresh_transport(&mut self, host: &mut dyn Host) {
-        // What Stream output says now, not what the stream opened with: Dynamic on or off is why this runs
+        // What Stream output says now, not what the stream opened with
         if let Some(cfg) = host.plugin_config("stream_output") {
             self.shared.set_format(connection::stream_format(Some(&cfg), true));
         }
@@ -3456,7 +3452,6 @@ mod tests {
     #[derive(Default)]
     struct FakeOffer {
         paired: Mutex<Option<PairedPhone>>,
-        old_phone: Mutex<Option<String>>,
         offline: bool,
         offered: Mutex<Vec<String>>,
         revoked: std::sync::atomic::AtomicBool,
@@ -3477,9 +3472,6 @@ mod tests {
         }
         fn poll(&self) -> Option<PairedPhone> {
             self.paired.lock().unwrap().take()
-        }
-        fn poll_old_phone(&self) -> Option<String> {
-            self.old_phone.lock().unwrap().take()
         }
         fn offer_to(&self, serial: &str, _package: &str) -> bool {
             self.offered.lock().unwrap().push(serial.to_string());
@@ -5238,7 +5230,7 @@ mod tests {
     }
 
     fn usb_hello(id: &str, name: &str) -> UsbHello {
-        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false, accessory: false, pairs_over_cable: true, protocol: 1 }
+        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), protocol: SESSION_PROTOCOL }
     }
 
     #[test]
@@ -5268,11 +5260,11 @@ mod tests {
     fn a_paired_phone_on_the_cable_that_can_do_the_usb_link_is_said_once() {
         let said = |e: &Env| e.host.events.iter()
             .filter_map(|ev| match ev { Event::UsbLinkPhone { plugged } => Some(*plugged), _ => None }).collect::<Vec<_>>();
-        for (accessory, expected) in [(true, vec![true, false]), (false, vec![])] {
+        for (protocol, expected) in [(SESSION_PROTOCOL, vec![true, false]), (SESSION_PROTOCOL - 1, vec![])] {
             let mut e = env();
             e.add("px", "Pixel 8");
             *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: String::new() }];
-            e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { accessory, ..usb_hello("px", "Pixel 8") });
+            e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { protocol, ..usb_hello("px", "Pixel 8") });
             look(&mut e);
             look(&mut e);
             e.link.usb.lock().unwrap().clear();
@@ -5282,13 +5274,15 @@ mod tests {
     }
 
     #[test]
-    fn a_plugged_in_phone_with_an_older_app_is_told_to_update() {
-        let mut e = env();
-        *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: "Pixel_8".into() }];
-        e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { pairable: false, outdated: true, ..usb_hello("px", "Pixel 8") });
-        look(&mut e);
-        assert_eq!(plugged(&e), [("Pixel 8".to_string(), "Update Telescope on the phone to add it".to_string())]);
-        assert!(e.link.usb_offers.lock().unwrap().is_empty());
+    fn a_plugged_in_phone_on_another_version_gets_no_offer_and_says_which_side_to_update() {
+        for (protocol, says) in [(SESSION_PROTOCOL - 1, "Update Telescope on the phone to add it"), (SESSION_PROTOCOL + 1, "Update Telescope on this computer to add it")] {
+            let mut e = env();
+            *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: "Pixel_8".into() }];
+            e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { protocol, ..usb_hello("px", "Pixel 8") });
+            look(&mut e);
+            assert_eq!(plugged(&e), [("Pixel 8".to_string(), says.to_string())]);
+            assert!(e.link.usb_offers.lock().unwrap().is_empty());
+        }
     }
 
     #[test]
@@ -5824,8 +5818,8 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on_and_dynamic_only_where_the_phone_runs_it() {
-        let h264 = telescope_core::link::StreamFormat { h264: true, dynamic: false };
+    fn udp_is_used_on_wifi_only_when_switched_on() {
+        let h264 = telescope_core::link::StreamFormat { h264: true };
         let mut e = env();
         e.add("id-a", "Pixel");
         e.shared.set_format(h264);
@@ -5846,15 +5840,6 @@ mod tests {
         assert!(e.shared.prepare_route("id-a", &usb()).unwrap().ends_with("/v1/video.h264")); // handing over to the cable too
         e.shared.drop_route("id-a", false);
 
-        e.stream_config(json!({"format": "h264", "bitrate_mbps": -1})); // an older phone measures TCP's queue
-        e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264"));
-        e.resolve(Resolution { udp_dynamic: true, ..ready(wifi()) }); // a newer one runs it from our reports
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.udp"));
-        e.resolve(Resolution::new(PhoneStatus::Unreachable)); // a check that didn't reach it doesn't forget that
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.udp"));
-        e.resolve(ready(wifi())); // downgraded
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264"));
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
         assert!(adopt(&e, &wifi()).ends_with("/v1/video")); // Heavy is never UDP
@@ -5871,30 +5856,10 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_keeps_udp_on_a_phone_that_runs_it_there() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.resolve(Resolution { udp_dynamic: true, ..ready(wifi()) });
-        e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
-        e.ui("udp", "udp-toggled", vec![json!(true)]);
-        e.shared.conn().set_stream_route(Some(wifi()));
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://phone/v1/video.udp".into(), session: 0 });
-        e.stream_config(json!({"format": "h264", "bitrate_mbps": -1}));
-        e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
-        assert_eq!(e.count("reconnect_stream"), 0);
-    }
-
-    #[test]
-    fn dynamic_replaces_a_running_udp_stream_with_tcp_on_an_older_phone() {
+    fn the_udp_switch_is_read_from_the_settings() {
         let mut e = env();
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
         e.ui("udp", "udp-toggled", vec![json!(true)]);
-        e.shared.conn().set_stream_route(Some(wifi()));
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.udp".into(), session: 0 });
-        e.stream_config(json!({"format": "h264", "bitrate_mbps": -1}));
-        e.plugin.on_event(&mut e.host, &Event::StreamTransportChanged);
-        assert_eq!(e.count("reconnect_stream"), 1);
-
         let mut cfg = e.plugin.get_config();
         cfg["udp"] = json!(false);
         e.plugin.set_config(&cfg).unwrap();
@@ -5947,7 +5912,7 @@ mod tests {
     }
 
     #[test]
-    fn capable_phones_use_presence_checks_and_blocked_udp_restores_legacy_polling() {
+    fn phones_are_checked_over_presence_and_on_the_timer_where_udp_is_blocked() {
         let mut e = env();
         e.add("id-a", "Pixel");
         e.link.checks.lock().unwrap().clear();
@@ -6025,35 +5990,6 @@ mod tests {
         *held.paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
         e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
         assert!(held.revoked.load(std::sync::atomic::Ordering::SeqCst));
-    }
-
-    #[test]
-    fn a_phone_with_an_older_app_knocking_gets_an_update_notice() {
-        let mut e = env();
-        e.ui("card", "add-kind-picked", vec![json!("phone")]);
-        let held = offer(&e);
-        assert!(e.issue("old_phone").is_none());
-        *held.old_phone.lock().unwrap() = Some("Pixel 6".into());
-        e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
-        let issue = e.issue("old_phone").expect("a notice");
-        assert_eq!(issue.text, "Update the Telescope app on Pixel 6 to connect");
-        // It keeps listening: the person may fix the phone and scan again
-        assert!(!held.revoked.load(std::sync::atomic::Ordering::SeqCst));
-        e.ui("card", "add-closed", vec![]);
-        assert!(e.issue("old_phone").is_none());
-    }
-
-    #[test]
-    fn the_update_notice_goes_when_another_phone_pairs() {
-        let mut e = env();
-        e.ui("card", "add-kind-picked", vec![json!("phone")]);
-        let held = offer(&e);
-        *held.old_phone.lock().unwrap() = Some("Pixel 6".into());
-        e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
-        assert!(e.issue("old_phone").is_some());
-        *held.paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
-        e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
-        assert!(e.issue("old_phone").is_none());
     }
 
     #[test]

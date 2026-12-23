@@ -128,7 +128,7 @@ sudo ufw allow from 192.168.1.0/24 to any port 7483 proto udp
 {% </tabs> %}
 
 {% <fold title="You opened ports 8765 to 8768 for an older Telescope"> %}
-Swap them for 7479 to 7482. Leave 8765 open on the computer and 8766 on the phone if you still use an old version on one side. The message that asks you to update goes over those two.
+Swap them for 7479 to 7482.
 {% </fold> %}
 
 When Telescope finds a firewall in the way itself, it shows a **Firewall** line under the pairing code, with an **Allow** button on Windows or a command to copy on Linux. **Allow** adds a rule for Telescope on your local network only and removes rules that block it.

@@ -109,7 +109,7 @@ class CameraSessionController(
     private val onControlError: (String, Throwable) -> Unit = { _, _ -> },
     private val onH264: (bytes: ByteArray, key: Boolean, config: Boolean) -> Unit = { _, _, _ -> },
     // The encoder failed and the stream went back to MJPEG; the message says why.
-    private val onCodecFailed: (String) -> Unit = {},
+    private val onCodecFailed: () -> Unit = {},
     // Called on the camera thread before the camera is opened: false when something else in the app still holds one
     private val freeCamera: () -> Boolean = { true },
 ) {
@@ -257,8 +257,8 @@ class CameraSessionController(
     @Volatile private var heatPaused = false
     // The camera has made frames for this stream at least once; a camera taken before then fails the start instead.
     @Volatile private var streamedOnce = false
-    // Why the camera didn't come back on; cleared on the next try.
-    @Volatile var cameraError: String? = null
+    // The camera didn't come back on; cleared on the next try.
+    @Volatile var cameraFailed = false
         private set
 
     // Guards against stale onOpened/onConfigured callbacks after a new open.
@@ -704,15 +704,6 @@ class CameraSessionController(
         currentWbTint = null
         heldCCM = null
     }
-    fun setWbGains(gains: RggbChannelVector) {
-        currentAwbLock = false
-        currentWbGains = gains
-        currentWbMode = PhoneControls.WB_MODE_GAINS
-        currentWbKelvin = null
-        currentWbTint = null
-        heldCCM = null
-        post { applyExposure() }
-    }
     fun setWbKelvin(kelvin: Int, tint: Float, gains: RggbChannelVector) {
         currentAwbLock = false
         currentWbGains = gains
@@ -920,7 +911,7 @@ class CameraSessionController(
         turningOn = false
         taken = false  // off on purpose: no longer waiting for it
         unwatchAvailability()
-        cameraError = null
+        cameraFailed = false
         teardown()  // also drops a lens switch or reopen still opening
         onStateChanged(StreamState.Streaming, "cameraOff", null)
     }
@@ -929,7 +920,7 @@ class CameraSessionController(
         if (!cameraOff) return
         cameraOff = false
         turningOn = true
-        cameraError = null
+        cameraFailed = false
         reopen("cameraOn")
     }
 
@@ -939,7 +930,7 @@ class CameraSessionController(
             turningOn = false
             cameraOff = true
             teardown()
-            cameraError = "The camera didn't turn back on. Another app may be using it."
+            cameraFailed = true
             onControlError(op, e ?: IllegalStateException(op))
             onStateChanged(StreamState.Streaming, "$op.cameraStaysOff", null)
             return
@@ -1234,7 +1225,7 @@ class CameraSessionController(
                 forgetFrameRate()  // Dynamic's step was for H.264; JPEG goes back to the rate asked for
                 codecFailure = CodecFailure(CodecFailure.UNAVAILABLE, streamWidth, streamHeight)
                 onControlError("h264Encoder", e)
-                onCodecFailed(codecFailure!!.text)
+                onCodecFailed()
                 fitToCodec()
             }
         }
@@ -1251,7 +1242,7 @@ class CameraSessionController(
         forgetFrameRate()  // Dynamic's step was for H.264, and it can't step back up on JPEG
         codecFailure = CodecFailure(code, streamWidth, streamHeight)
         onControlError("h264Encoder", e)
-        onCodecFailed(codecFailure!!.text)
+        onCodecFailed()
         reopen("encoderFailed", reopenTries)
     }
 
@@ -1790,7 +1781,7 @@ class CameraSessionController(
 
             setControl(this, CaptureRequest.JPEG_QUALITY, currentJpegQuality.toByte())
 
-            // White balance - gains from Kelvin, wb_hold, or raw wb_gains
+            // White balance - gains from Kelvin or wb_hold
             val gains = currentWbGains
             if (gains != null && cam?.supportsManualWB == true) {
                 setControl(this, CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)

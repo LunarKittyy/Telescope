@@ -16,7 +16,7 @@ const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
 /// Pace camera changes while the desktop crops the frames in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
-const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
+const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
                             "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
 
 /// The field get_state puts in a state it read: how many sends there were when the read began.
@@ -24,9 +24,8 @@ const ASKED: &str = "asked_after_send";
 
 /// How long one /v1/changes request may take: the phone holds it for 20 s.
 const CHANGES_WAIT: Duration = Duration::from_secs(25);
-/// Between tries when the phone didn't answer /v1/changes, and when it doesn't know it.
+/// Between tries when the phone didn't answer /v1/changes.
 const CHANGES_RETRY: Duration = Duration::from_secs(2);
-const CHANGES_ABSENT: Duration = Duration::from_secs(30);
 
 /// A request lost on a stalling link is sent again, a little later each time, for this long. Every action sets a
 /// value, so one that did arrive and only lost its reply does no harm arriving twice.
@@ -143,26 +142,16 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     }
     }
     let wb_manual = truthy(get(state, "wb_manual"));
-    let latest_wb = ["wb_auto", "wb_gains", "wb_kelvin", "wb_hold"].into_iter().filter_map(|a| Some((index(a)?, a))).max().map(|(_, a)| a);
+    let latest_wb = ["wb_auto", "wb_kelvin", "wb_hold"].into_iter().filter_map(|a| Some((index(a)?, a))).max().map(|(_, a)| a);
+    let wb_mode = get(state, "wb_mode").and_then(Value::as_str).unwrap_or("auto");
     match latest_wb {
-        Some("wb_gains") => check("wb_gains", &|_| Some(wb_manual)),
-        // A phone that doesn't say its mode shows nothing to compare
-        Some("wb_hold") => {
-            if let Some(held) = get(state, "wb_mode").and_then(Value::as_str).map(|m| m == "hold") {
-                check("wb_hold", &|_| Some(held));
-            }
-        }
+        Some("wb_hold") => check("wb_hold", &|_| Some(wb_mode == "hold")),
         Some("wb_kelvin") => {
-            // A phone that says its mode shows the Kelvin it was given; an older one only whether it's manual
-            let shown = get(state, "wb_mode").and_then(Value::as_str).map(|m| (m == "kelvin", py_float(get(state, "wb_kelvin")), py_float(get(state, "wb_tint"))));
             if let Some(params) = find("wb_kelvin") {
                 let (kelvin, tint) = (py_float(get(params, "kelvin")), py_float(get(params, "tint")));
                 let near = |a: Option<f64>, b: Option<f64>, within: f64| a.zip(b).is_some_and(|(a, b)| (a - b).abs() <= within);
-                let kept = match shown {
-                    Some((true, k, t)) => near(k, kelvin, 1.0) && near(Some(t.unwrap_or(0.0)), Some(tint.unwrap_or(0.0)), 1.0),
-                    Some((false, _, _)) => false,
-                    None => wb_manual,
-                };
+                let kept = wb_mode == "kelvin" && near(py_float(get(state, "wb_kelvin")), kelvin, 1.0)
+                    && near(Some(py_float(get(state, "wb_tint")).unwrap_or(0.0)), Some(tint.unwrap_or(0.0)), 1.0);
                 if !kept {
                     first.push(params.clone());
                 }
@@ -201,11 +190,8 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     check("black_level_lock", &|v| Some(lock == is_one(v)));
     check("nr_mode", &int_check("nr_mode", &one));
     check("edge_mode", &int_check("edge_mode", &one));
-    if truthy(get(state, "low_light_toggle")) {
-        // An older phone doesn't know it: sending it again wouldn't change that
-        let low = truthy(Some(state_or(state, "low_light", &f)));
-        check("low_light", &|v| Some(low == is_one(v)));
-    }
+    let low = truthy(Some(state_or(state, "low_light", &f)));
+    check("low_light", &|v| Some(low == is_one(v)));
     first.extend(out);
     first
 }
@@ -280,15 +266,14 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             put_lock(&mut put, state, "ae_lock");
         }
         "wb" => {
-            match get(state, "wb_mode").and_then(Value::as_str) {
-            Some("auto") => put("wb_auto", serde_json::json!({"action": "wb_auto"})),
-            Some("kelvin") => {
+            match get(state, "wb_mode").and_then(Value::as_str).unwrap_or("auto") {
+            "auto" => put("wb_auto", serde_json::json!({"action": "wb_auto"})),
+            "kelvin" => {
                 if let Some(kelvin) = number("wb_kelvin") {
                     put("wb_kelvin", serde_json::json!({"action": "wb_kelvin", "kelvin": kelvin, "tint": number("wb_tint").cloned().unwrap_or(Value::from(0))}));
                 }
             }
-            Some("hold") => put("wb_hold", serde_json::json!({"action": "wb_hold"})),
-            // A raw white balance can't be sent again from what the state says
+            "hold" => put("wb_hold", serde_json::json!({"action": "wb_hold"})),
             _ => {}
             }
             put_lock(&mut put, state, "awb_lock");
@@ -507,13 +492,6 @@ impl ControlClient {
             let asked = Instant::now();
             let reply = match self.inner.auth.open(Request::get(&url, CHANGES_WAIT)) {
                 Ok(mut r) => r.read_capped(MAX_REPLY_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()).filter(|v| v.get("revs").is_some()),
-                Err(Error::Http(code)) => {
-                    log::debug!("The phone doesn't take /v1/changes: HTTP {code}");
-                    if self.pause(CHANGES_ABSENT) {
-                        return;
-                    }
-                    continue;
-                }
                 Err(e) => {
                     log::debug!("Asking the phone what changed failed: {e}");
                     None
@@ -526,7 +504,7 @@ impl ControlClient {
                 continue;
             };
             let now_revs = revs_of(&reply);
-            // A reply without it (an older phone, or lying flat) leaves what was last said
+            // A reply without it (lying flat) leaves what was last said
             let now_held = py_int(reply.get("orientation")).or(held);
             if now_revs == revs && now_held == held {
                 // The hold ran out with nothing new; one that came back at once would otherwise spin
@@ -1637,12 +1615,10 @@ mod tests {
     }
 
     #[test]
-    fn low_light_is_checked_only_on_a_phone_that_takes_it() {
+    fn a_lost_low_light_is_found() {
         let s = settings(&[json!({"action": "low_light", "value": "1"})]);
-        assert!(drifted_settings(&s, &state()).is_empty());
-        let newer = with(json!({"low_light_toggle": true}));
-        assert_eq!(drifted_settings(&s, &newer), [json!({"action": "low_light", "value": "1"})]);
-        assert!(drifted_settings(&s, &with(json!({"low_light_toggle": true, "low_light": true}))).is_empty());
+        assert_eq!(drifted_settings(&s, &state()), [json!({"action": "low_light", "value": "1"})]);
+        assert!(drifted_settings(&s, &with(json!({"low_light": true}))).is_empty());
     }
 
     // ── Revisions, locks and /v1/changes ──

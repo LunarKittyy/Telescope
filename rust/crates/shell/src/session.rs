@@ -61,8 +61,6 @@ pub struct SourceState {
     pub camera_off: bool,
     /// Automatic streaming turned it off, so an app opening the camera turns it on.
     pub camera_off_auto: bool,
-    /// Whether this stream's phone can turn its camera off; None: not known yet.
-    pub camera_toggle: Option<bool>,
     /// A dropped stream looking for its way back.
     pub recovering: bool,
     pub behind: bool,
@@ -84,7 +82,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false,
             recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };

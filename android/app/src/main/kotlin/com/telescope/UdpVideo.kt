@@ -134,7 +134,7 @@ class UdpLink {
     private var tripFrame = -1
     private val peaks = ArrayDeque<DoubleArray>()  // (when, bps), falling: its first is the fastest lately
 
-    /** Whether this desktop sends reports at all (an older one doesn't). */
+    /** Whether this desktop's first report has come. */
     @Volatile var reporting = false
         private set
 
@@ -658,10 +658,10 @@ class UdpVideoClient(
         } catch (_: Exception) {}
     }
 
-    /** Whether this desktop reports how its link does (an older one doesn't). */
+    /** Whether this desktop has reported how its link does yet. */
     val reporting: Boolean get() = link.reporting
 
-    /** How the link to this desktop did since the last call, for Dynamic; null while it sends no reports. */
+    /** How the link to this desktop did since the last call, for Dynamic; null before its first report. */
     fun takeLink(): UdpLink.Take? = link.take(nowMs(), queue.oldestAgeMs())
 
     /** The fastest video reached this desktop lately while it queued on the way (UdpLink.peakBps), 0 when not known. */

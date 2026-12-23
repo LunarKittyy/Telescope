@@ -71,8 +71,8 @@ fn jumped(best: &ClockOffset, new: &ClockOffset) -> bool {
 }
 
 impl Estimator {
-    /// Takes in a round trip and gives the best offset of the last KEPT within MAX_AGE_NS, or None while no round trip had a phone clock in it
-    /// (an older phone). An offset that jumps away from the best one starts the estimate over from the new one.
+    /// Takes in a round trip and gives the best offset of the last KEPT within MAX_AGE_NS, or None while no round trip had a phone clock in it.
+    /// An offset that jumps away from the best one starts the estimate over from the new one.
     pub fn add(&mut self, sample: Sample) -> Option<ClockOffset> {
         if let Some(new) = sample.offset() {
             if self.best().is_some_and(|best| jumped(&best, &new)) {
