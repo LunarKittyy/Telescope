@@ -19,6 +19,12 @@ def place(name, window, source, own_kit=False):
     shutil.copytree(raw / source / window, to, dirs_exist_ok=True)
     if not own_kit:
         shutil.rmtree(to / "ui-kit", ignore_errors=True)
+    # Slint 1.19 calls this row's height a loop: a button with a place of its own no longer counts for it
+    for card in to.glob("plugins/phot*/card.slint"):
+        text = card.read_text()
+        old = "        Button {\n            width: parent.width;\n            height: parent.height;\n            shrinks: true;"
+        assert old in text
+        card.write_text(text.replace(old, old + " x: 0; y: 0;"))
     return (to / f"{window}.slint").read_text()
 
 

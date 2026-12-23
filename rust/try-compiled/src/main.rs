@@ -142,7 +142,7 @@ fn main() {
     let state: Value = serde_json::from_str(&std::fs::read_to_string(state).unwrap()).unwrap();
     let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     slint::platform::set_platform(Box::new(Screen(window.clone()))).unwrap();
-    let told = match (how.as_str(), name.as_str()) {
+    let told: Value = match (how.as_str(), name.as_str()) {
         #[cfg(feature = "popout")]
         ("compiled", "popout") => compiled!(popout, PreviewPopout, window, state, out),
         #[cfg(feature = "list")]

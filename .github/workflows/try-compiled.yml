@@ -138,7 +138,7 @@ jobs:
       - name: Build the window
         run: |
           free -m; nproc
-          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} --timings 2> build.txt || { tail -60 build.txt; exit 1; }
+          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} --timings 2> build.txt || { grep -E "^ *error" -A25 build.txt | head -150; grep -E "Maximum|Elapsed" build.txt; exit 1; }
           grep -E "slint to Rust|Maximum resident|Elapsed" build.txt
           f=target/${{ matrix.dir }}/try-compiled; echo "SIZE ${{ matrix.name }}: $(stat -c %s $f), packed $(xz -6 -c $f | wc -c)"
       - name: Draw and compare
@@ -151,7 +151,7 @@ jobs:
         run: |
           grep -c '"Mirror"' dumps/all/plugins/transforms/card.slint
           sed -i 's/"Mirror"/"Mirrored"/' dumps/all/plugins/transforms/card.slint
-          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} 2> build.txt || { tail -60 build.txt; exit 1; }
+          /usr/bin/time -v cargo build --locked --profile ${{ matrix.profile }} --features ${{ matrix.features }} 2> build.txt || { grep -E "^ *error" -A25 build.txt | head -150; grep -E "Maximum|Elapsed" build.txt; exit 1; }
           grep -E "slint to Rust|Maximum resident|Elapsed" build.txt | sed 's/^/EDIT /'
       - uses: actions/upload-artifact@v7
         if: always()
