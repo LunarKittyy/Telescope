@@ -116,7 +116,8 @@ fn fs_blur(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let c = vec2<i32>(reflected(at.x, size.x), reflected(at.y, size.y));
         var v = textureLoad(a, c, 0);
         if p.weighted == 1u {
-            let w = textureLoad(b, c, 0).r;
+            // The card's own weights come at another size than the blur is worked at
+            let w = textureSampleLevel(b, smp, (vec2<f32>(c) + 0.5) / vec2<f32>(size), 0.0).r;
             v = vec4<f32>(v.rgb * w, w);
         }
         sum += v * weight;
@@ -153,7 +154,15 @@ fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     } else if p.plane == 2u {
         room = 128.0 + 0.439216 * rgb.r - 0.367788 * rgb.g - 0.071427 * rgb.b;
     }
-    let cut = u32(round(clamp(textureSampleLevel(e, smp, uv, 0.0).r, 0.0, 1.0) * 255.0));
+    let given = textureSampleLevel(e, smp, uv, 0.0);
+    var share = given.r;
+    if p.weighted == 1u {
+        // The cutout as a line of the picture's own Y, U and V (person.wgsl), so its edge is as sharp as the picture's
+        var yuv = vec3<f32>(textureSampleLevel(a, smp, uv, 0.0).r, textureSampleLevel(b, smp, uv, 0.0).r, textureSampleLevel(c, smp, uv, 0.0).r);
+        yuv[p.plane] = own;
+        share = dot(given.xyz, yuv) + given.w;
+    }
+    let cut = u32(round(clamp(share, 0.0, 1.0) * 255.0));
     let top = u32(round(own * 255.0));
     let under = u32(round(clamp(room, 0.0, 255.0)));
     let x = top * cut + under * (255u - cut) + 128u;
