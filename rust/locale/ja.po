@@ -4132,9 +4132,6 @@ msgstr "オンエアの設定を開きます。"
 msgid "Open the Telescope page in the browser again."
 msgstr "ブラウザーでTelescopeのページをもう一度開いてください。"
 
-msgid "Open the app on the phone first."
-msgstr "先にスマートフォンでアプリを開いてください。"
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8914,9 +8911,6 @@ msgstr "あり（{level}）"
 msgid "You"
 msgstr "自分"
 
-msgid "You can start streaming now."
-msgstr "ストリーミングを開始できるようになりました。"
-
 msgid "You have the latest version."
 msgstr "最新バージョンを使用しています。"
 
@@ -11296,6 +11290,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "そちらで再度Telescopeのページを開いてください。"
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "先にスマートフォンでアプリを開いてください。"
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "完全なログを開きます。ログはシステムが消去する一時フォルダーに保存されます。"
 
@@ -12552,6 +12549,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "黄: リミッターがピークを抑えています。赤: 音割れしました。"
+
+#~ msgid "You can start streaming now."
+#~ msgstr "ストリーミングを開始できるようになりました。"
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

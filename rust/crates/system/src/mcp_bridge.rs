@@ -189,6 +189,11 @@ pub fn run(mut input: impl BufRead, output: Box<dyn Write + Send>, mut connect: 
                 emit(&output, &error(&message["id"], "Telescope closed the connection, because it quit or its MCP server was switched off."));
             }
             open.alive.store(false, Ordering::SeqCst);
+        } else if let Some(id) = request_id.filter(|_| !open.alive.load(Ordering::SeqCst)) {
+            // It went while this was being sent, and may have answered what was lost before this was on the list
+            if open.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
+                emit(&output, &error(&message["id"], "Telescope closed the connection, because it quit or its MCP server was switched off."));
+            }
         }
     }
     0
@@ -289,6 +294,18 @@ mod tests {
         let forwarded: Vec<Value> = (0..3).map(|_| seen.recv_timeout(Duration::from_secs(5)).unwrap()).collect();
         assert_eq!(forwarded[1]["method"], json!("notifications/initialized"), "notifications are passed on too");
         assert!(out.recv_timeout(Duration::from_millis(100)).is_err(), "and get no answer");
+    }
+
+    #[test]
+    fn a_request_sent_as_telescope_quits_still_gets_an_answer() {
+        // A TCP peer that closed takes the first write, so only the reader's end says it is gone. About 1 try in 250 hits the gap
+        let unanswered = (0..20_000).find(|_| {
+            let (out_tx, out) = channel();
+            let gone = || Ok(Pipe { read: Box::new(std::io::empty()), write: Box::new(std::io::sink()) });
+            run(lines(&[json!({"jsonrpc": "2.0", "id": 1, "method": "ping"})]), Box::new(ChanWriter(out_tx)), gone);
+            out.recv_timeout(Duration::from_secs(1)).is_err()
+        });
+        assert_eq!(unanswered, None, "this try never got an answer");
     }
 
     #[test]

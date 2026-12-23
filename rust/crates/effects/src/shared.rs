@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use telescope_core::frame::{Frame, FrameContext};
 use telescope_core::media::Media;
+pub use telescope_core::controls::Paired;
 use telescope_core::time::monotonic_ns;
-use telescope_core::Event;
 
 /// The person mask of this frame as a picture of its own size, when the stream has one that fits.
 pub(crate) fn mask_of(ctx: &dyn FrameContext, frame: &Frame) -> Option<crate::imgops::Gray> {
@@ -182,34 +182,6 @@ pub fn number_in(value: Option<&Value>, default: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-/// dim_until_paired: a card is out of use until a phone is paired (or a source that isn't a phone picked).
-#[derive(Clone, Debug, Default)]
-pub struct Paired {
-    phones: u32,
-    source: String,
-}
-
-impl Paired {
-    /// The new state when this event changes it.
-    pub fn hear(&mut self, event: &Event) -> Option<bool> {
-        match event {
-            Event::PhonesChanged { count } => self.phones = *count,
-            Event::SourceSelected { source_id } => self.source = source_id.clone(),
-            _ => return None,
-        }
-        Some(self.on())
-    }
-
-    pub fn on(&self) -> bool {
-        self.phones > 0 || !self.source.is_empty()
-    }
-
-    /// A source that isn't a phone is picked (a card for phones only goes away then).
-    pub fn source(&self) -> bool {
-        !self.source.is_empty()
-    }
-}
-
 /// secrets.token_urlsafe(18): 24 characters of the URL-safe alphabet, the token in a link to a page this computer serves.
 pub(crate) fn new_token() -> String {
     use base64::Engine;
@@ -318,16 +290,6 @@ mod tests {
         for bad in ["", "#", "12345", "1234567", "gg0000", "#12 456", "é12345"] {
             assert_eq!(parse_hex(bad), None, "{bad:?}");
         }
-    }
-
-    #[test]
-    fn a_card_wakes_for_a_phone_or_another_source() {
-        let mut p = Paired::default();
-        assert!(!p.on());
-        assert_eq!(p.hear(&Event::PhonesChanged { count: 1 }), Some(true));
-        assert_eq!(p.hear(&Event::PhonesChanged { count: 0 }), Some(false));
-        assert_eq!(p.hear(&Event::SourceSelected { source_id: "browser".into() }), Some(true));
-        assert_eq!(p.hear(&Event::StreamStopped), None);
     }
 }
 

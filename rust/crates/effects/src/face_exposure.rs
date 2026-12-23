@@ -16,7 +16,7 @@ use telescope_core::view::{upright_to_shown, Geometry};
 
 pub const NAME: &str = "face_exposure";
 const TITLE: &str = n_("Expose for my face");
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/face_exposure.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/face_exposure.slint"));
 
 /// The face moving less than this (of the picture) from the point leaves the point where it is.
 pub const DEAD_ZONE: f64 = 0.08;

@@ -4132,9 +4132,6 @@ msgstr "Mở cài đặt Đang lên sóng."
 msgid "Open the Telescope page in the browser again."
 msgstr "Mở lại trang Telescope trong trình duyệt."
 
-msgid "Open the app on the phone first."
-msgstr "Trước tiên hãy mở ứng dụng trên điện thoại."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8914,9 +8911,6 @@ msgstr "Có, {level}"
 msgid "You"
 msgstr "Bạn"
 
-msgid "You can start streaming now."
-msgstr "Bây giờ bạn có thể bắt đầu truyền phát."
-
 msgid "You have the latest version."
 msgstr "Bạn đang có phiên bản mới nhất."
 
@@ -11296,6 +11290,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "Mở lại trang Telescope trên đó."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "Trước tiên hãy mở ứng dụng trên điện thoại."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Mở toàn bộ nhật ký. Tệp này được lưu trong thư mục tạm và sẽ do hệ thống tự dọn dẹp."
 
@@ -12552,6 +12549,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "Vàng: bộ giới hạn đang ghìm đỉnh âm. Đỏ: âm bị vỡ."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "Bây giờ bạn có thể bắt đầu truyền phát."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

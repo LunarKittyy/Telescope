@@ -4141,9 +4141,6 @@ msgstr "On Air सेटिंग्स खोलें."
 msgid "Open the Telescope page in the browser again."
 msgstr "ब्राउज़र में Telescope पेज को फिर से खोलें."
 
-msgid "Open the app on the phone first."
-msgstr "पहले फ़ोन पर ऐप खोलें."
-
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
@@ -8932,9 +8929,6 @@ msgstr "हां, {level}"
 msgid "You"
 msgstr "आप"
 
-msgid "You can start streaming now."
-msgstr "अब आप स्ट्रीमिंग शुरू कर सकते हैं."
-
 msgid "You have the latest version."
 msgstr "आपके पास सबसे नया वर्शन है."
 
@@ -11323,6 +11317,9 @@ msgstr "∞"
 #~ msgid "Open the Telescope page in it again."
 #~ msgstr "इसमें Telescope पेज फिर से खोलें."
 
+#~ msgid "Open the app on the phone first."
+#~ msgstr "पहले फ़ोन पर ऐप खोलें."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "पूरा लॉग खोलें. यह टेम्प फ़ोल्डर में रहता है, जिसे सिस्टम साफ़ कर देता है."
 
@@ -12580,6 +12577,9 @@ msgstr "∞"
 
 #~ msgid "Yellow: the limiter is holding peaks down. Red: it clipped."
 #~ msgstr "पीला: लिमिटर तेज़ आवाज़ को रोक रहा है. लाल: आवाज़ क्लिप हो गई."
+
+#~ msgid "You can start streaming now."
+#~ msgstr "अब आप स्ट्रीमिंग शुरू कर सकते हैं."
 
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version} and settings that didn't exist then are ignored."

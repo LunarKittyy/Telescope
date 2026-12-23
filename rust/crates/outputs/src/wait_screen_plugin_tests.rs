@@ -835,6 +835,22 @@ fn it_is_a_cover_stage_plugin_in_on_screen_that_can_be_switched_off() {
 
 /// A stream in the Windows camera's format is covered too: the real picture must never show through.
 #[test]
+fn three_covered_streams_of_different_sizes_keep_their_wait_screens() {
+    let mut r = Rig::new();
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    let frames = [320, 640, 960].map(|w| blank(w, w * 9 / 16, PixelFormat::I420));
+    for frame in &frames {
+        covered(&mut r.plugin, frame);
+    }
+    let mut step = step_of(&mut r.plugin).expect("covering");
+    for frame in &frames {
+        let mut out = frame.clone();
+        step.process(&mut out, &Ctx);
+        assert!(!r.plugin.covers.loading(), "{} is being made again", frame.width);
+    }
+}
+
+#[test]
 fn an_nv12_stream_is_covered_like_any_other() {
     let mut r = Rig::new();
     let frame = Frame::new(320, 180, PixelFormat::Nv12, vec![200; PixelFormat::Nv12.size(320, 180)]);
