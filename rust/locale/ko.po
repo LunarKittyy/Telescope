@@ -4189,6 +4189,9 @@ msgstr "별도의 창에서 미리보기를 열어요."
 msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표시 열기"
 
+msgid "Opening the image…"
+msgstr ""
+
 msgid "Option"
 msgstr "옵션"
 
@@ -6698,6 +6701,9 @@ msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어�
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
 
+msgid "Telescope can't read that file as an image"
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope에서 이 센더의 화면을 읽을 수 없어요. 다른 센더를 시도하거나 센더의 출력 설정을 확인해 보세요."
 
@@ -6976,6 +6982,9 @@ msgstr "해당 소스를 더 이상 사용할 수 없어요."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "색상이 거의 없는 지점이에요. 스크린 부분을 클릭해 보세요."
+
+msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
+msgstr ""
 
 msgid "The AI apps connected right now"
 msgstr "현재 연결된 AI 앱"
@@ -7256,6 +7265,9 @@ msgstr "스트림 상자의 높이(픽셀)예요."
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "이 컴퓨터에서 고화질 인물 분리를 불러오지 못했어요. 대신 일반 분리를 사용해요."
 
+msgid "The image is too big to open"
+msgstr ""
+
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
 msgstr "설치 프로그램이 중지되었어요(코드: {code}). 현재 실행 중인 Telescope 프로그램은 변경되지 않았어요."
@@ -7422,6 +7434,9 @@ msgstr "휴대폰은 가상 카메라를 채울 수 있는 가장 작은 화면�
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어요. 두 앱을 모두 동일한 버전으로 업데이트하세요."
+
+msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
 
 msgid "The phone stopped streaming"
 msgstr "휴대폰이 스트리밍을 중지함"
@@ -9795,6 +9810,10 @@ msgid "{file} failed checksum verification - not registering"
 msgstr "{file} 체크섬 확인 실패 - 등록하지 않음"
 
 #, python-brace-format
+msgid "{file} has to be an ordinary file under {size} KB."
+msgstr ""
+
+#, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
 msgstr "{file}에서 폴더 이름을 \"name\"(으)로 지정해야 해요."
 
@@ -9805,6 +9824,10 @@ msgstr "{file}은(는) 끝에서 플러그인 테이블을 반환해야 해요."
 #, python-brace-format
 msgid "{file} is already there. Replace it?"
 msgstr "{file} 파일이 이미 있어요. 덮어쓸까요?"
+
+#, python-brace-format
+msgid "{file} isn't an ordinary file."
+msgstr ""
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."

@@ -326,6 +326,36 @@ impl KeptPicture for Frame {
     }
 }
 
+/// Why a picture didn't load.
+#[derive(Debug)]
+pub enum PictureError {
+    /// The file couldn't be opened.
+    File(std::io::Error),
+    /// Reading it would take more memory than a picture may.
+    TooBig,
+    /// It isn't a picture, or a broken one.
+    Unreadable(String),
+}
+
+impl std::fmt::Display for PictureError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PictureError::File(e) => write!(f, "{e}"),
+            PictureError::TooBig => f.write_str("it's over the memory limit for reading a picture"),
+            PictureError::Unreadable(why) => f.write_str(why),
+        }
+    }
+}
+
+impl From<image::ImageError> for PictureError {
+    fn from(e: image::ImageError) -> Self {
+        match e {
+            image::ImageError::Limits(_) => PictureError::TooBig,
+            other => PictureError::Unreadable(other.to_string()),
+        }
+    }
+}
+
 /// The image or animation at path as [(picture, seconds)] fitted to width x height; empty if it won't load. An
 /// animation keeps every nth frame if all of them wouldn't fit in FRAME_BUDGET (vcam.read_image_frames).
 pub fn read_image_frames(path: &str, width: u32, height: u32) -> Vec<(Rgb, f64)> {
@@ -334,41 +364,59 @@ pub fn read_image_frames(path: &str, width: u32, height: u32) -> Vec<(Rgb, f64)>
 
 /// read_image_frames, with convert turning each picture into what gets kept as it loads, so the budget counts that.
 pub fn read_image_frames_as<T: KeptPicture>(path: &str, width: u32, height: u32, convert: &dyn Fn(Rgb) -> T) -> Vec<(T, f64)> {
-    match read_frames(path, width, height, FRAME_BUDGET, convert) {
-        Ok(frames) if !frames.is_empty() => frames,
-        Ok(_) => {
-            log::warn!("Wait screen image {path:?} didn't load: no frames");
-            Vec::new()
-        }
-        Err(e) => {
-            log::warn!("Wait screen image {path:?} didn't load: {e}");
-            Vec::new()
-        }
-    }
-}
-
-/// The frames of the animation at path, or None for a picture that isn't one (a WebP can be either).
-fn animation_frames(path: &str, format: Option<image::ImageFormat>) -> Result<Option<image::Frames<'static>>, String> {
-    use image::AnimationDecoder;
-    let file = || std::fs::File::open(path).map(std::io::BufReader::new).map_err(|e| e.to_string());
-    Ok(match format {
-        Some(image::ImageFormat::Gif) => Some(image::codecs::gif::GifDecoder::new(file()?).map_err(|e| e.to_string())?.into_frames()),
-        Some(image::ImageFormat::WebP) => {
-            let decoder = image::codecs::webp::WebPDecoder::new(file()?).map_err(|e| e.to_string())?;
-            decoder.has_animation().then(|| decoder.into_frames())
-        }
-        _ => None,
+    read_frames(path, width, height, FRAME_BUDGET, convert).unwrap_or_else(|e| {
+        log::warn!("Wait screen image {path:?} didn't load: {e}");
+        Vec::new()
     })
 }
 
-fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usize, convert: &dyn Fn(Rgb) -> T) -> Result<Vec<(T, f64)>, String> {
+/// read_image_frames, saying why when it won't load.
+pub fn try_image_frames(path: &str, width: u32, height: u32) -> Result<Vec<(Rgb, f64)>, PictureError> {
+    read_frames(path, width, height, FRAME_BUDGET, &|rgb| rgb)
+}
+
+/// The most the frames of an animation may come to while it's read, one after the other: 500 at 1080p, thousands of an ordinary GIF's.
+/// What comes after that isn't played.
+const ANIMATION_BUDGET: u64 = 4 << 30;
+/// What a frame counts as at least, since even a tiny one takes a moment.
+const LEAST_FRAME: u64 = 64 * 1024;
+
+/// The frames of the animation at path up to the first that can't be read, or None for a picture that isn't one (a WebP can be either).
+fn animation_frames(path: &str, format: Option<image::ImageFormat>) -> Result<Option<impl Iterator<Item = image::Frame>>, PictureError> {
+    use image::{AnimationDecoder, ImageDecoder};
+    let file = || std::fs::File::open(path).map(std::io::BufReader::new).map_err(PictureError::File);
+    let frames = match format {
+        Some(image::ImageFormat::Gif) => {
+            let mut decoder = image::codecs::gif::GifDecoder::new(file()?)?;
+            within_limit(&decoder)?;
+            decoder.set_limits(decode_limits())?;
+            decoder.into_frames()
+        }
+        Some(image::ImageFormat::WebP) => {
+            let decoder = image::codecs::webp::WebPDecoder::new(file()?)?;
+            if !decoder.has_animation() {
+                return Ok(None);
+            }
+            within_limit(&decoder)?;
+            decoder.into_frames()
+        }
+        _ => return Ok(None),
+    };
+    let mut left = ANIMATION_BUDGET;
+    Ok(Some(frames.map_while(Result::ok).take_while(move |frame| {
+        let (w, h) = frame.buffer().dimensions();
+        let cost = (u64::from(w) * u64::from(h) * 4).max(LEAST_FRAME);
+        let fits = cost <= left;
+        left = left.saturating_sub(cost);
+        fits
+    })))
+}
+
+fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usize, convert: &dyn Fn(Rgb) -> T) -> Result<Vec<(T, f64)>, PictureError> {
     use image::ImageDecoder;
-    let open = || -> Result<image::ImageReader<std::io::BufReader<std::fs::File>>, String> {
-        let mut reader = image::ImageReader::open(path).map_err(|e| e.to_string())?.with_guessed_format().map_err(|e| e.to_string())?;
-        // A huge photo is scaled down as it's read, but nothing is allowed to ask for more than this
-        let mut limits = image::Limits::default();
-        limits.max_alloc = Some(DECODE_LIMIT);
-        reader.limits(limits);
+    let open = || -> Result<image::ImageReader<std::io::BufReader<std::fs::File>>, PictureError> {
+        let mut reader = image::ImageReader::open(path).and_then(|r| r.with_guessed_format()).map_err(PictureError::File)?;
+        reader.limits(decode_limits());
         Ok(reader)
     };
     let format = open()?.format();
@@ -377,7 +425,6 @@ fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usiz
         let mut keep_every = 1;
         let mut frames: Vec<(T, f64)> = Vec::new();
         for (i, frame) in animation_frames(path, format)?.into_iter().flatten().enumerate() {
-            let frame = frame.map_err(|e| e.to_string())?;
             let (num, den) = frame.delay().numer_denom_ms();
             let seconds = (num as f64 / den.max(1) as f64 / 1000.0).max(MIN_GIF_PERIOD);
             if i % keep_every == 0 && frames.first().is_none_or(|first| frames.len() * first.0.nbytes() < budget) {
@@ -391,7 +438,7 @@ fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usiz
         }
         return Ok(frames);
     }
-    let mut decoder = open()?.into_decoder().map_err(|e| e.to_string())?;
+    let mut decoder = open()?.into_decoder()?;
     let orientation = decoder.orientation().ok();
     let mut img = decode_still(decoder, width.max(height), QT_ALLOC_LIMIT)?;
     if let Some(o) = orientation {
@@ -404,6 +451,18 @@ fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usiz
 const QT_ALLOC_LIMIT: u64 = 256 * 1024 * 1024;
 /// The most a picture's decoder may allocate: room for a 100 megapixel photo, and nothing a few header bytes could claim.
 const DECODE_LIMIT: u64 = 512 * 1024 * 1024;
+
+/// A huge photo is scaled down as it's read, but nothing is allowed to ask for more than DECODE_LIMIT.
+fn decode_limits() -> image::Limits {
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(DECODE_LIMIT);
+    limits
+}
+
+/// Not every decoder holds itself to the limits, so the header's claim is checked before anything is allocated.
+fn within_limit(decoder: &impl image::ImageDecoder) -> Result<(), PictureError> {
+    if decoder.total_bytes() > DECODE_LIMIT { Err(PictureError::TooBig) } else { Ok(()) }
+}
 
 /// The size a picture too big for Qt's allocation limit is read at, if it is (vcam._limit_decode_size): fitted to
 /// longest a side, keeping its shape. The longest side, not width x height, so a rotated photo still has pixels to spare.
@@ -419,13 +478,10 @@ fn reduced_decode_size(w: u32, h: u32, longest: u32, limit: u64) -> Option<(u32,
 
 /// A still picture, shrunk to the reduced size when it is big. Python asks Qt for that size, which a JPEG gives by
 /// decoding fewer coefficients; the image crate reads it whole (within DECODE_LIMIT) and it is shrunk before it is kept.
-fn decode_still(decoder: impl image::ImageDecoder, longest: u32, limit: u64) -> Result<image::DynamicImage, String> {
+fn decode_still(decoder: impl image::ImageDecoder, longest: u32, limit: u64) -> Result<image::DynamicImage, PictureError> {
     let (w, h) = decoder.dimensions();
-    // The JPEG decoder doesn't hold itself to the reader's limit, so the header's claim is checked here before anything is allocated
-    if decoder.total_bytes() > DECODE_LIMIT {
-        return Err(format!("a {w} x {h} picture is over the memory limit for reading one"));
-    }
-    let img = image::DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    within_limit(&decoder)?;
+    let img = image::DynamicImage::from_decoder(decoder)?;
     Ok(match reduced_decode_size(w, h, longest, limit) {
         Some((rw, rh)) => img.resize_exact(rw.max(1), rh.max(1), image::imageops::FilterType::Triangle),
         None => img,
@@ -1300,7 +1356,47 @@ mod tests {
         std::fs::write(&path, jpeg_claiming(30000, 30000)).unwrap();
         // Not unwrap_err: a picture that did load would be printed pixel by pixel
         let Err(why) = read_frames(&path.to_string_lossy(), 64, 36, FRAME_BUDGET, &|rgb| rgb) else { panic!("a 30000 x 30000 photo was decoded") };
-        assert!(why.to_lowercase().contains("limit") || why.to_lowercase().contains("memory"), "{why}");
+        assert!(matches!(why, PictureError::TooBig), "{why}");
+    }
+
+    /// A GIF saying it's this big a side, with this many frames of one pixel, no colours of its own for them when `colours` is false.
+    fn tiny_frames(side: u16, frames: usize, colours: bool) -> Vec<u8> {
+        let mut out = b"GIF89a".to_vec();
+        out.extend(side.to_le_bytes().iter().chain(&side.to_le_bytes()));
+        out.extend(if colours { &[0x80, 0, 0, 0, 0, 0, 255, 255, 255][..] } else { &[0, 0, 0] });
+        out.extend([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0].repeat(frames));
+        out.push(0x3b);
+        out
+    }
+
+    /// try_image_frames for a file with these bytes, on a thread so one that never ends fails the test instead of hanging it.
+    fn read_soon(name: &str, bytes: Vec<u8>) -> Result<Vec<(Rgb, f64)>, PictureError> {
+        let path = telescope_core::testing::scratch_dir("wait").join(name);
+        std::fs::write(&path, bytes).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(try_image_frames(&path.to_string_lossy(), 64, 36)));
+        rx.recv_timeout(Duration::from_secs(60)).expect("the picture is never read to its end")
+    }
+
+    #[test]
+    fn an_animation_over_the_memory_limit_isnt_read() {
+        assert!(matches!(read_soon("huge.gif", tiny_frames(60_000, 2, true)), Err(PictureError::TooBig)));
+    }
+
+    #[test]
+    fn a_very_long_animation_is_cut_off() {
+        let most = (ANIMATION_BUDGET / LEAST_FRAME) as usize;
+        let frames = read_soon("long.gif", tiny_frames(8, most + 100, true)).unwrap();
+        let played = frames.iter().map(|f| f.1).sum::<f64>() / MIN_GIF_PERIOD;
+        assert_eq!(played.round() as usize, most);
+    }
+
+    #[test]
+    fn a_damaged_animation_plays_up_to_the_damage() {
+        assert!(matches!(read_soon("none.gif", tiny_frames(8, 3, false)), Err(PictureError::Unreadable(_))), "no frame of it can be read");
+        let cut = WAIT_GIF.len() - 20;
+        let frames = read_soon("cut.gif", WAIT_GIF[..cut].to_vec()).unwrap();
+        assert_eq!(frames.len(), 2, "the frames before the end of what's there");
     }
 
     #[test]

@@ -523,6 +523,7 @@ fn the_state_needs_the_token() {
     assert_eq!(get(&sign, &stats, "/state?after=-1", Some(&"b".repeat(24))).status, 403);
     assert_eq!(get(&sign, &stats, "/state?after=-1", Some("")).status, 403);
     let ok = get(&sign, &stats, "/state?after=-1", Some(&sign.token()));
+    assert!(ok.known && !get(&sign, &stats, "/", None).known, "only the code tells the server who to keep places for");
     assert_eq!((ok.status, ok.content_type.as_str()), (200, "application/json"));
     assert_eq!(String::from_utf8_lossy(&ok.body), r#"{"on": true, "text": "On air", "seq": 1}"#);
     assert_eq!(stats.count(Step::Refused), 3);

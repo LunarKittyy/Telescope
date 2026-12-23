@@ -32,6 +32,11 @@ Closing the window
 Wait screen
 : What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
 
+{% <upcoming version="5.5.0"> %}
+Wait screen images that don't open
+: You're told what's wrong with the image and the wait screen you had is still used.
+{% </upcoming> %}
+
 When Start can't go ahead
 : A banner explains the reason and has a button that fixes it.
 
