@@ -113,12 +113,17 @@ impl Rig {
     }
 
     fn switch_on(&mut self) {
-        self.ui("switch-toggled-by-hand", vec![json!(true)]);
+        self.ui("control", vec![json!("on"), json!(1)]);
+    }
+
+    fn blur_now(&mut self) {
+        let on = !self.plugin.controls.on("now");
+        self.ui("control", vec![json!("now"), json!(i32::from(on))]);
     }
 
     fn set_mode(&mut self, mode: &str) {
         let i = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-        self.ui("mode-picked", vec![json!(i)]);
+        self.ui("control", vec![json!("mode"), json!(i)]);
     }
 
     /// This many people found in each update for this many seconds, at the quick rate.
@@ -188,14 +193,21 @@ fn nothing_blurs_with_the_switch_off() {
 }
 
 #[test]
+fn blur_now_can_be_clicked_while_the_switch_is_off() {
+    let card = Rig::new().plugin.controls.markup();
+    let button = card.lines().find(|l| l.contains("Button {")).unwrap();
+    assert!(button.contains("enabled: active;"), "{button}");
+}
+
+#[test]
 fn blur_now_works_without_anyone_found() {
     let mut rig = Rig::new();
     assert_eq!(rig.plugin.get_config()["on"], json!(false));
     assert!(!rig.wanted());
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(rig.wanted());
     assert_eq!(rig.process(), blurred(&stripes()));
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(!rig.wanted());
     assert_eq!(rig.process(), stripes());
 }
@@ -304,9 +316,9 @@ fn keys_do_what_the_card_does() {
     assert_eq!(rig.plugin.get_config()["mode"], json!("wait"));
     // a key held flips it, and letting go puts it back
     rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
-    assert!(rig.plugin.now);
+    assert!(rig.plugin.controls.on("now"));
     rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
-    assert!(!rig.plugin.now);
+    assert!(!rig.plugin.controls.on("now"));
     rig.event(Event::PhonesChanged { count: 0 });
     assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).is_none());
 }
@@ -334,7 +346,7 @@ fn settings_round_trip_and_shutdown_lets_go() {
     rig.plugin.set_config(&json!({"on": 1, "mode": "sparkles"})).unwrap();
     assert_eq!(rig.plugin.get_config(), json!({"on": false, "mode": "blur"}));
     rig.plugin.set_config(&json!({"on": true, "mode": "wait"})).unwrap();
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     rig.plugin.shutdown(&mut rig.host);
     assert!(!rig.wanted());
     assert_eq!(rig.host.events.last(), Some(&Event::CoverRequested { owner: "Privacy blur".into(), on: false, note: None }));
@@ -369,7 +381,7 @@ fn it_copes_with_vision_being_absent() {
     // no people ever come, and nothing blurs by itself
     assert_eq!(rig.process(), stripes());
     // by hand still works, and so does the wait screen choice
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(rig.process(), blurred(&stripes()));
     rig.set_mode("wait");
     assert_eq!(rig.asks(), [true]);
@@ -380,7 +392,7 @@ fn it_copes_with_vision_being_absent() {
 #[test]
 fn an_i420_frame_goes_through_too() {
     let mut rig = Rig::new();
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     let mut frame = Frame::new(64, 36, PixelFormat::I420, vec![128; PixelFormat::I420.size(64, 36)]);
     frame.data_mut()[..64 * 36].iter_mut().enumerate().for_each(|(i, v)| *v = if i % 2 == 0 { 40 } else { 200 });
     let mut step = rig.step();
@@ -482,11 +494,11 @@ fn the_automatic_blur_keeps_frames_running_so_nobody_walks_in_unseen() {
     assert!(rig.host.frames_wanted.is_empty());
     rig.switch_on();
     assert!(rig.host.frames_wanted.contains("Privacy blur"), "a paused stream would send clear frames on waking");
-    rig.ui("switch-toggled-by-hand", vec![json!(false)]);
+    rig.ui("control", vec![json!("on"), json!(0)]);
     assert!(rig.host.frames_wanted.is_empty());
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(rig.host.frames_wanted.is_empty(), "Blur now needs no people count");
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     rig.switch_on();
     rig.plugin.shutdown(&mut rig.host);
     assert!(rig.host.frames_wanted.is_empty(), "switching the plugin off lets go too");
@@ -495,15 +507,15 @@ fn the_automatic_blur_keeps_frames_running_so_nobody_walks_in_unseen() {
 #[test]
 fn reset_puts_the_mode_back_and_keeps_the_switch() {
     let mut rig = Rig::new();
-    let ui = |rig: &mut Rig, cb: &str, args: Vec<Value>| rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: cb.into(), args });
-    ui(&mut rig, "switch-toggled-by-hand", vec![json!(true)]);
-    ui(&mut rig, "mode-picked", vec![json!(1)]);
-    assert!(rig.plugin.reset_shown());
-    ui(&mut rig, "reset-clicked", vec![]);
+    let reset_shown = |rig: &Rig| rig.plugin.controls.props()["reset-shown"] == json!(true);
+    rig.switch_on();
+    rig.set_mode("wait");
+    assert!(reset_shown(&rig));
+    rig.ui("reset-clicked", vec![]);
     let mut want = PrivacyBlurPlugin::new().get_config();
     want["on"] = json!(true);
     assert_eq!(rig.plugin.get_config(), want);
-    assert!(!rig.plugin.reset_shown());
+    assert!(!reset_shown(&rig));
     assert!(rig.host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
     assert!(rig.host.calls.iter().any(|c| c == "schedule_save"));
 }
@@ -537,9 +549,9 @@ fn the_host_is_told_when_it_starts_and_stops_hiding_and_not_while_it_only_has_it
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), false)));
     assert_eq!(told(&rig).len(), 3);
     // Blur now hides with nobody found
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), true)));
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), false)));
 }
 

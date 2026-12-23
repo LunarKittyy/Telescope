@@ -1,4 +1,5 @@
 use super::*;
+use telescope_core::ui::UiEvent;
 use std::sync::Arc;
 use telescope_core::frame::PixelFormat;
 use telescope_core::media::{Media, StagedStep};
@@ -462,21 +463,18 @@ fn the_settings_are_kept_clamped_and_come_back() {
 fn a_slider_changes_the_steps_and_asks_for_a_save() {
     let (mut p, mut host) = rig();
     assert!(p.staged_frame_steps().is_empty());
-    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "slider-moved".into(), args: vec![json!(SHARPEN_AT), json!(60.4)] });
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!(SLIDERS[SHARPEN_AT].key), json!(60.4)] });
     assert_eq!(p.get_config()["sharpen"], json!(60));
     assert_eq!(p.staged_frame_steps().len(), 1);
     assert!(host.calls.iter().any(|c| c == "refresh_frame_step") && host.calls.iter().any(|c| c == "schedule_save"));
-    assert_eq!(shown(&host, "slider-text")[SHARPEN_AT], json!("60"));
-    // the radius shows once there's an amount to take it
-    assert_eq!(shown(&host, "slider-shown")[RADIUS], json!(true));
-    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "slider-moved".into(), args: vec![json!(SHARPEN_AT), json!(0)] });
-    assert_eq!(shown(&host, "slider-shown")[RADIUS], json!(false));
+    assert_eq!(shown(&host, "sharpen-text"), json!("60"));
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!(SLIDERS[SHARPEN_AT].key), json!(0)] });
     assert!(p.staged_frame_steps().is_empty());
     // the switch in the header sets them aside without losing them
-    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "slider-moved".into(), args: vec![json!(GRAIN), json!(30)] });
-    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(false)] });
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!(SLIDERS[GRAIN].key), json!(30)] });
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!("on"), json!(0)] });
     assert!(p.staged_frame_steps().is_empty() && p.get_config()["grain"] == json!(30));
-    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+    p.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "control".into(), args: vec![json!("on"), json!(1)] });
     assert_eq!(p.staged_frame_steps().len(), 1);
 }
 
@@ -1097,15 +1095,15 @@ fn reset_puts_the_sliders_back_and_keeps_the_switch() {
     let mut host = FakeHost::new();
     p.setup(&mut host);
     let ui = |p: &mut FiltersPlugin, host: &mut FakeHost, cb: &str, args: Vec<Value>| p.on_ui(host, &UiEvent { ui: "card".into(), callback: cb.into(), args });
-    ui(&mut p, &mut host, "switch-toggled-by-hand", vec![json!(false)]);
-    ui(&mut p, &mut host, "slider-moved", vec![json!(0), json!(60)]);
-    assert!(p.reset_shown());
+    ui(&mut p, &mut host, "control", vec![json!("on"), json!(0)]);
+    ui(&mut p, &mut host, "control", vec![json!("denoise"), json!(60)]);
+    assert_eq!(p.controls.props()["reset-shown"], json!(true));
     ui(&mut p, &mut host, "reset-clicked", vec![]);
     assert!(!p.is_on(), "the switch stays");
     let mut want = FiltersPlugin::new().get_config();
     want["on"] = json!(false);
     assert_eq!(p.get_config(), want);
-    assert!(!p.reset_shown());
+    assert_eq!(p.controls.props()["reset-shown"], json!(false));
     assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
     assert!(host.calls.iter().any(|c| c == "schedule_save"));
 }
