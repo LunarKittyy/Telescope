@@ -354,3 +354,10 @@ fn each_reset_puts_back_its_own_half() {
 fn the_declared_settings_round_trip() {
     telescope_core::testing::settings_round_trip(&mut CinemaPlugin::new(), &mut telescope_core::testing::FakeHost::new());
 }
+
+#[test]
+fn tools_outside_the_window_can_list_these_settings() {
+    let listed = CinemaPlugin::new().settings();
+    assert_eq!(listed.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["peaking", "zebras", "false_colour", "level", "guides", "scope", "peaking_colour", "peaking_level", "zebra_level", "scope_size"]);
+    assert_eq!(listed[8].unit, "%");
+}

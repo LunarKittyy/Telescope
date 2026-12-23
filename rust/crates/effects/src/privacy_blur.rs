@@ -155,9 +155,10 @@ impl PrivacyBlurPlugin {
     pub fn with_clock(clock: Box<dyn Fn() -> f64 + Send>) -> PrivacyBlurPlugin {
         PrivacyBlurPlugin {
             controls: Controls::new(NAME, TITLE, n_("Blur the whole picture or show the wait screen when more than one person is in it."), "eye-off", vec![
-                switch("on", TITLE, false).in_header().tip(n_("Blur automatically when more than one person is in the picture."))
+                switch("on", TITLE, false).in_header().unlisted().tip(n_("Blur automatically when more than one person is in the picture."))
                     .shortcut("privacy_blur.auto", n_("Privacy blur when someone walks in")),
                 choice("mode", n_("What happens"), &MODES).icon("eye-off").tip(n_("What happens while more than one person is in the picture."))
+                    .about("What is shown while hidden").options_about(&["The whole picture blurred", "The wait screen"])
                     .shortcut("privacy_blur.mode", n_("Privacy blur: what happens")),
                 button("now", n_("Blur now")).icon("blur").tip(n_("Blur the picture until you click again.")).shortcut("privacy_blur.now", n_("Blur now")).with_vision(),
             ]).resets(n_("Set what happens with more than one person back to default.")),

@@ -21,25 +21,30 @@ const SEEN_EVERY_MS: u64 = 1000;
 
 /// The tools on the card, and their options in Settings.
 fn controls() -> Controls {
-    let tool = |key, label, tip, icon, id| switch(key, label, false).tip(tip).icon(icon).shortcut(id, label).tile("sliders", n_("Tools"));
+    let tool = |key, label, about, tip, icon, id| switch(key, label, false).about(about).tip(tip).icon(icon).shortcut(id, label).tile("sliders", n_("Tools"));
     let colours = PEAKING_COLOURS.map(|(key, name, _)| (key, name));
     let sizes = SIZES.map(|(key, name, _)| (key, name));
     Controls::new(NAME, TITLE, n_("Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."), "focus", vec![
-        tool("peaking", n_("Focus peaking"), n_("Outline the parts of the picture that are in focus."), "focus", "cinema.peaking"),
-        tool("zebras", n_("Zebras"), n_("Show stripes on areas that are about to clip to white."), "stripes", "cinema.zebras"),
-        tool("false_colour", n_("False colour"), n_("Colour each area of the picture by its brightness."), "colour", "cinema.false_colour"),
-        tool("level", n_("Level"), n_("Show a horizon line from the phone's motion sensors."), "level", "cinema.level").with_problem(n_("Level unavailable")),
+        tool("peaking", n_("Focus peaking"), "Outlines what is in focus on the preview", n_("Outline the parts of the picture that are in focus."), "focus", "cinema.peaking"),
+        tool("zebras", n_("Zebras"), "Stripes over what is too bright on the preview", n_("Show stripes on areas that are about to clip to white."), "stripes", "cinema.zebras"),
+        tool("false_colour", n_("False colour"), "Paints the preview by how bright each part is", n_("Colour each area of the picture by its brightness."), "colour", "cinema.false_colour"),
+        tool("level", n_("Level"), "Shows a level line on the preview", n_("Show a horizon line from the phone's motion sensors."), "level", "cinema.level").with_problem(n_("Level unavailable")),
         choice("guides", n_("Guides"), &GUIDES).icon("grid").tip(n_("Lines to help frame the shot.")).shortcut("cinema.guides", n_("Guides"))
-            .about("Which framing lines show on the preview"),
+            .about("Which framing lines show on the preview")
+            .options_about(&["No lines", "A grid of thirds", "A cross through the centre", "A grid of four by four boxes", "Lines at the golden ratio"]),
         choice("scope", n_("Scope"), &SCOPES).icon("waveform").tip(n_("Which scope is drawn on the preview.")).shortcut("cinema.scope", n_("Scope"))
-            .about("Which graph shows on the preview: how many pixels sit at each brightness, brightness or red, green and blue across the picture, or colours by hue and strength"),
+            .about("Which brightness or colour graph shows on the preview")
+            .options_about(&["No graph", "How many pixels sit at each brightness", "Brightness across the width of the picture", "The waveform of red, green and blue side by side", "Colours placed by hue and strength"]),
     ]).resets(n_("Turn the tools off and set the guides and scope back to default."))
     .page(NAME, TITLE, "", "focus", vec![
-        choice("peaking_colour", n_("Peaking colour"), &colours).icon("colour").tip(n_("The colour that marks the sharp parts of the picture")).segmented(0),
+        choice("peaking_colour", n_("Peaking colour"), &colours).icon("colour").tip(n_("The colour that marks the sharp parts of the picture")).segmented(0)
+            .about("The colour of the focus outlines").options_about(&["Red outlines", "Green outlines", "Blue outlines", "White outlines"]),
         slider("peaking_level", n_("Peaking sensitivity"), 1..=10, 5).icon("focus").tip(n_("Higher values also outline softer edges."))
             .about("How soft an edge has to be to still be outlined"),
-        slider("zebra_level", n_("Zebras from"), 70..=100, 95).icon("stripes").tip(n_("How bright something has to be to get stripes.")).unit("%"),
-        choice("scope_size", n_("Scope size"), &sizes).starts_at("medium").icon("aspect").tip(n_("How big the scope is on the preview")).segmented(100),
+        slider("zebra_level", n_("Zebras from"), 70..=100, 95).icon("stripes").tip(n_("How bright something has to be to get stripes.")).unit("%")
+            .about("How bright something has to be to get stripes"),
+        choice("scope_size", n_("Scope size"), &sizes).starts_at("medium").icon("aspect").tip(n_("How big the scope is on the preview")).segmented(100)
+            .about("How big the graph is").options_about(&["About a quarter of the preview's width", "About a third of the preview's width", "Half the preview's width"]),
     ]).resets(n_("Set the peaking colour, sensitivity, zebra level and scope size back to default."))
     .in_settings("video", 40, "preview", tr_ctx("search", "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"))
 }

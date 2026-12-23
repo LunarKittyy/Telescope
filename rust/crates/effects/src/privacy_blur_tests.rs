@@ -571,3 +571,9 @@ fn a_blurred_stream_stays_reported_hidden_while_another_is_in_front() {
     let last_for = |id: &str| told.iter().rev().find(|(_, s, _)| s.as_deref() == Some(id)).map(|(_, _, on)| *on);
     assert_eq!(last_for("phone"), Some(true));
 }
+
+#[test]
+fn tools_outside_the_window_can_list_these_settings() {
+    let listed = PrivacyBlurPlugin::new().settings();
+    assert_eq!(listed.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["mode"], "its switch isn't for tools outside the window");
+}

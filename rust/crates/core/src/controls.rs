@@ -43,6 +43,10 @@ pub struct Control {
     header: bool,
     vision: bool,
     keywords: String,
+    /// What each option of a choice does, for the tools that list settings (not translated). The options' names when they aren't given.
+    options_about: Vec<String>,
+    /// Kept out of what those tools list.
+    unlisted: bool,
     /// The icon and name of the row this switch shares with the tiles next to it.
     tile: Option<(String, String)>,
     /// A choice as buttons side by side: how wide in Theme.u, or 0 for the whole row.
@@ -56,7 +60,7 @@ pub struct Control {
 fn control(key: &str, label: &str, kind: Kind, default: Value) -> Control {
     Control {
         key: key.into(), label: label.into(), kind, default, tip: String::new(), about: String::new(), icon: String::new(), heading: String::new(),
-        shortcut: None, needs: Vec::new(), under: None, header: false, vision: false, keywords: String::new(), tile: None, segments: None, problem: String::new(), page: 0,
+        shortcut: None, needs: Vec::new(), under: None, header: false, vision: false, keywords: String::new(), options_about: Vec::new(), unlisted: false, tile: None, segments: None, problem: String::new(), page: 0,
     }
 }
 
@@ -88,6 +92,18 @@ impl Control {
     /// What it does, for the tools that list settings (not translated). The label when it isn't given.
     pub fn about(mut self, about: &str) -> Control {
         self.about = about.into();
+        self
+    }
+
+    /// The same for each option of a choice.
+    pub fn options_about(mut self, about: &[&str]) -> Control {
+        self.options_about = about.iter().map(|a| a.to_string()).collect();
+        self
+    }
+
+    /// Left out of the settings that tools outside the window can list and change.
+    pub fn unlisted(mut self) -> Control {
+        self.unlisted = true;
         self
     }
 
@@ -210,9 +226,13 @@ impl Control {
     fn spec(&self) -> SettingSpec {
         let about = if self.about.is_empty() { &self.label } else { &self.about };
         match &self.kind {
-            Kind::Slider { lo, hi, .. } => SettingSpec::number(&self.key, about, *lo as f64, *hi as f64, 0, self.default.as_f64().unwrap_or(0.0)),
+            Kind::Slider { lo, hi, scale, unit, .. } => {
+                let spec = SettingSpec::number(&self.key, about, *lo as f64, *hi as f64, 0, self.default.as_f64().unwrap_or(0.0));
+                // The saved number of a slider in tenths isn't in its unit
+                if *scale == 1.0 { spec.unit(unit.trim()) } else { spec }
+            }
             Kind::Choice(options) => {
-                let options: Vec<(&str, &str)> = options.iter().map(|(v, t)| (v.as_str(), t.as_str())).collect();
+                let options: Vec<(&str, &str)> = options.iter().enumerate().map(|(i, (v, t))| (v.as_str(), self.options_about.get(i).unwrap_or(t).as_str())).collect();
                 SettingSpec::choice(&self.key, about, &options, self.default.as_str().unwrap_or(""))
             }
             _ => SettingSpec::switch(&self.key, about, self.default == json!(true)),
@@ -374,7 +394,7 @@ impl Controls {
     }
 
     pub fn settings(&self) -> Vec<SettingSpec> {
-        self.controls.iter().filter(|c| c.saved()).map(Control::spec).collect()
+        self.controls.iter().filter(|c| c.saved() && !c.unlisted).map(Control::spec).collect()
     }
 
     fn defaults(&self) -> Value {
