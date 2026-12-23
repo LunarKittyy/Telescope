@@ -4044,9 +4044,6 @@ msgstr "初回のみダウンロードが必要です（約{mb} MB）。"
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "初回のみダウンロードが必要です（約{mb} MB）。完了するまでは標準の切り抜きが使用されます。"
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "カメラをオフにしてマイクのみのストリーミングを継続できるのは、スマートフォンのみです。"
 
@@ -11301,6 +11298,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cableのセットアップが完了したらコンピューターを再起動し、この機能を一度オフにしてから再度オンにしてください。"
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "このコンピューターのプロセッサでは、使えるのは高品質切り抜きだけです。"
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "これに必要な映像を含むのは、スマートフォンのストリームのみです。"

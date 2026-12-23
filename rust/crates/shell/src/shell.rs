@@ -1194,7 +1194,7 @@ impl State {
         self.banners.show("plugins", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: false,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
-        }, Until::Connected);
+        }, Until::Cleared);
     }
 
     /// Once per change: which built-in plugins are off, so a card that's gone doesn't look like a bug.
@@ -1237,12 +1237,12 @@ impl State {
                 title: tr("Your settings couldn't be read"),
                 text: tr("Telescope started with its defaults and paired phones need pairing again.") + &where_,
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            }, Until::Connected);
+            }, Until::Cleared);
         }
         // Windows says it in a message box once the window has shown; elsewhere nothing else would
         if let Some(card) = telescope_core::gpu_marker::take_crash_notice().filter(|_| !cfg!(windows)) {
             let (title, text) = telescope_core::gpu_marker::crash_text(&card);
-            self.banners.show("graphics_card_skipped", Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
+            self.banners.show("graphics_card_skipped", Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
         }
     }
 
@@ -2295,6 +2295,25 @@ mod tests {
         s.apply_saved_config();
         let issue = s.banners.issue("config").expect("a banner");
         assert!(issue.title.contains("couldn't be read") && issue.text.contains(".invalid-"), "{issue:?}");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn what_went_wrong_at_the_start_is_still_there_after_a_camera_connects() {
+        use telescope_core::gpu_marker::{begin_start, mark, Card};
+        let folder = scratch_dir("shell-start-notices");
+        begin_start(&folder);
+        mark(&Card::new("Some card", "Vulkan", "1.2"));
+        begin_start(&folder);
+        let mut s = state();
+        std::fs::create_dir_all(s.file.path().parent().unwrap()).unwrap();
+        std::fs::write(s.file.path(), "not valid json").unwrap();
+        s.set_plugin_problems(&[broken("a", "Alpha")]);
+        s.apply_saved_config();
+        s.banners.camera_connected("pixel", true);
+        for key in ["plugins", "config", "graphics_card_skipped"] {
+            assert!(s.banners.issue(key).is_some(), "Auto start would hide {key} before anyone read it");
+        }
     }
 
     #[test]

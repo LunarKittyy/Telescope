@@ -40,7 +40,7 @@ fn a_picture_with_a_non_ascii_path_opens() {
     assert!(read(dir.join("broken.png").to_str().unwrap()).is_err());
 }
 
-/// A person on the left half.
+/// A person on the left half, for the high quality cutout: the normal one looks at the picture itself.
 struct HalfMask;
 
 impl FrameContext for HalfMask {
@@ -88,13 +88,13 @@ fn picture_mode_puts_the_picture_behind_and_survives_a_bad_file() {
     let path = dir.join("beach.png");
     write_png(&path, 20, 10, [0, 0, 255]);
     let path = path.to_str().unwrap().to_string();
-    plugin.set_config(&json!({"mode": "picture", "picture": path, "edges": 0})).unwrap();
+    plugin.set_config(&json!({"mode": "picture", "picture": path, "edges": 0, "high_quality": true})).unwrap();
     let out = process(&mut plugin, &grey_frame());
     assert!(pixels(&out, 40, 64).iter().all(|p| *p == [0, 0, 255]), "the picture behind");
     assert!(pixels(&out, 0, 30).iter().all(|p| *p == [200, 200, 200]), "the person in front");
     assert_eq!(plugin.get_config()["picture"], json!(path));
     let gone = dir.join("gone.png");
-    plugin.set_config(&json!({"mode": "picture", "picture": gone.to_str().unwrap()})).unwrap();
+    plugin.set_config(&json!({"mode": "picture", "picture": gone.to_str().unwrap(), "high_quality": true})).unwrap();
     let frame = grey_frame();
     // A picture that can't be read blurs the room behind instead of showing it, so the person still comes through untouched
     let out = process(&mut plugin, &frame);

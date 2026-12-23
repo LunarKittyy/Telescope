@@ -4062,9 +4062,6 @@ msgstr "Wymagane jednorazowe pobranie (około {mb} MB)."
 msgid "One-time download required (about {mb} MB). Until then the normal cutout is used."
 msgstr "Wymagane jednorazowe pobranie (około {mb} MB). Do tego czasu używane jest wycinanie standardowe."
 
-msgid "Only High quality cutout works on this computer's processor."
-msgstr "Na procesorze tego komputera działa tylko „Wycinanie wysokiej jakości”."
-
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Tylko telefon może wyłączyć kamerę i nadal strumieniować dźwięk z mikrofonu."
 
@@ -11355,6 +11352,9 @@ msgstr "∞"
 
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Gdy instalator VB-Cable zakończy pracę, uruchom ponownie komputer, a następnie wyłącz i włącz tę opcję."
+
+#~ msgid "Only High quality cutout works on this computer's processor."
+#~ msgstr "Na procesorze tego komputera działa tylko „Wycinanie wysokiej jakości”."
 
 #~ msgid "Only a phone's stream has the video this needs."
 #~ msgstr "Tylko strumień z telefonu zawiera wideo wymagane do tego celu."

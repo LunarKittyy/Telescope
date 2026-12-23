@@ -719,7 +719,7 @@ impl VideoFeed for UdpFeed {
     }
 
     fn request_keyframe(&mut self) -> bool {
-        let Some(udp) = self.udp.as_mut() else { return false };
+        let Some(udp) = self.udp.as_mut() else { return self.tcp.as_mut().is_some_and(|tcp| tcp.request_keyframe()) };
         let now = clock(self.origin);
         // Shares the chase's pacing, so the two together never ask more often than KEY_ASK_S
         if due(now, udp.last_key_ask, KEY_ASK_S) {
@@ -1250,8 +1250,8 @@ mod tests {
         let phone = fake_phone(frames(3), Behaviour { refused: true, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(feed.fell_back);
-        // Slices of a byte stream now, which a reader can't drop up to a keyframe, and no keyframe to ask for
-        assert!(!feed.packetized() && !feed.request_keyframe());
+        // Slices of a byte stream now, which a reader cuts itself, and the phone's controls to ask for a keyframe
+        assert!(!feed.packetized() && feed.request_keyframe());
         assert!(!read_all(&mut feed, 10).is_empty());
     }
 

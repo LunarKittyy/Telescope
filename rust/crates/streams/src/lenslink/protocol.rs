@@ -1,7 +1,7 @@
 //! LensLink v1 framing from docs/PROTOCOL.md.
 
 use std::time::{Duration, Instant};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::{h264, json, Value};
 
 const HEADER_LEN: usize = 20;
