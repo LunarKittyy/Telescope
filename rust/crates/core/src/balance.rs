@@ -178,7 +178,7 @@ impl Watch {
             return None;
         }
         if let Some(at) = self.frame_at.filter(|at| now.saturating_sub(*at) <= self.gap()) {
-            self.stayed += now - at;
+            self.stayed += now.saturating_sub(at);
         }
         self.frame_at = Some(now);
         let late = wait > self.late();
@@ -652,6 +652,15 @@ mod tests {
         let mut s = Sim::new();
         s.frames(0, 10_000, 3 * MS);
         assert_eq!((s.place(), s.moves.len()), (Place::Card, 0));
+    }
+
+    #[test]
+    fn frames_that_come_out_of_order_count_for_nothing() {
+        let mut s = Sim::new();
+        s.frame(3 * MS, LATER);
+        let stayed = s.w.stayed;
+        s.frame(3 * MS, LATER - 5 * MS);
+        assert_eq!(s.w.stayed, stayed);
     }
 
     #[test]
