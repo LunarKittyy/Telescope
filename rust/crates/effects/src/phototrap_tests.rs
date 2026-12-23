@@ -957,3 +957,29 @@ fn photos_of_the_armed_phone_are_turned_its_own_way() {
     assert_eq!(h.stills_taken.len(), 2);
     assert_eq!(h.stills_taken[0].0, h.stills_taken[1].0);
 }
+
+#[test]
+fn something_that_came_during_the_pause_and_stayed_is_photographed_after_it() {
+    let (mut p, mut h, now) = armed();
+    moved(&mut p, &mut h);
+    let burst = h.stills_taken.len() as u64;
+    finished(&mut p, &mut h, burst, true, json!({"files": ["/photos/Phototrap/a.jpg"]}));
+    let pause_over = |p: &mut PhototrapPlugin, h: &mut FakeHost| {
+        assert!(h.scheduled.iter().any(|(_, t)| t == T_PAUSE));
+        p.on_event(h, &Event::TimerFired { owner: NAME.into(), token: T_PAUSE.into() });
+    };
+    now.fetch_add(3, Ordering::SeqCst);
+    moved(&mut p, &mut h); // the first one left and another came 3 s into the pause: the host says nothing more while it stays
+    pause_over(&mut p, &mut h);
+    assert_eq!(h.stills_taken.len(), 1, "still paused");
+    now.fetch_add(8, Ordering::SeqCst);
+    pause_over(&mut p, &mut h);
+    assert_eq!(h.stills_taken.len(), 2);
+    // One that left again before the pause was over isn't
+    now.fetch_add(3, Ordering::SeqCst);
+    moved(&mut p, &mut h);
+    seen(&mut p, &mut h, "phone", &[]);
+    now.fetch_add(60, Ordering::SeqCst);
+    pause_over(&mut p, &mut h);
+    assert_eq!(h.stills_taken.len(), 2);
+}
