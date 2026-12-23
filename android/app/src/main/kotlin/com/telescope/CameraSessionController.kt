@@ -277,6 +277,8 @@ class CameraSessionController(
     fun getAskedSize(): android.util.Size = askedSize().let { (w, h) -> android.util.Size(w, h) }
     // The size picked, even while this codec streams another because the camera only has it for the other one
     fun getPickedSize(): android.util.Size = android.util.Size(askedWidth, askedHeight)
+    // The same, or one asked for since that the camera thread hasn't got to yet
+    fun getWantedSize(): android.util.Size = wantedSize?.let { (w, h) -> android.util.Size(w, h) } ?: getPickedSize()
 
     // True while PreviewActivity has a surface attached - the idle watchdog must not stop this.
     fun hasPreviewSurface(): Boolean = previewSurface != null

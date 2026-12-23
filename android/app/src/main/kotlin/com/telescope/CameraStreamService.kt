@@ -764,7 +764,7 @@ class CameraStreamService : Service() {
     // A lens that doesn't list the current size gets the closest one it does, or its session would fail
     private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry) {
         keepSavedSelection = false
-        val size = ctrl.getPickedSize()
+        val size = ctrl.getWantedSize()
         val (w, h) = entry.pickSize(size.width, size.height)
         ctrl.switchTo(entry)
         stills?.lensChanged()
