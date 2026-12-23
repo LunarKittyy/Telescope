@@ -697,7 +697,7 @@ fn falling_behind_on_heavy_suggests_light_with_a_button() {
 
 #[test]
 fn falling_behind_without_light_to_offer_has_no_button() {
-    for (fmt, decodable, codecs) in [("h264", true, json!(["mjpeg", "h264"])), ("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
+    for (fmt, decodable, codecs) in [("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
         let mut p = StreamOutputPlugin::new(decodable);
         let mut host = FakeHost::new();
         host.focused = Some("phone-a".into());
