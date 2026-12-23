@@ -308,6 +308,7 @@ pub const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 
 /// An I420 frame as NV12, for a camera that only takes that (the Windows camera's shared memory).
 pub fn to_nv12(frame: &Frame) -> Frame {
+    let frame = &frame.materialise();
     let Some((y, u, v)) = frame.i420_planes() else { return frame.clone() };
     let mut out = Vec::with_capacity(frame.data.len());
     out.extend_from_slice(y);
@@ -1899,7 +1900,7 @@ impl Shared {
             let want_now = cam.fit_size().unwrap_or((cam_w, cam_h));
             let mut ready: Option<(Frame, u64)> = None;
             if let Some((picture, count)) = latest.filter(|(_, count)| *count != seen) {
-                lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some();
+                lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some_and(|p| p.in_place().is_none());
                 // A frame a plugin replaced in the slot has its number and other pixels, so it is never fitted from the picture it replaced
                 let number = picture.metadata().number;
                 fitted_on_card.retain(|(n, _)| *n != number);
@@ -2064,6 +2065,10 @@ impl Shared {
 
 /// What the camera takes from `picture` (Shared::take_for_camera).
 fn take_for_camera(picture: &PipelineFrame, want: (u32, u32), cancel: &dyn Fn() -> bool) -> Option<(Frame, bool)> {
+    // One of the camera's size that can be read where the card put it needs no copy at all
+    if let Some(there) = picture.in_place().filter(|f| (f.width, f.height) == want) {
+        return Some((there, true));
+    }
     // One in memory already (another reader landed it, or the stream did for the camera) is fitted from there, not read back a second time
     let taken = match picture.landed() {
         Some(whole) => (whole, false),
@@ -2085,6 +2090,8 @@ fn fit_for_camera(src: &Frame, cards: &[(u64, PipelineFrame)], want: (u32, u32),
             let whole = picture.land_until(cancel);
             return (picture.stood_in() != Some(StandIn::Unprocessed)).then(|| fit_frame(&whole.flattened(CAMERA_BACKGROUND), want.0, want.1));
         }
+    } else if src.surface().is_some() {
+        return Some(src.clone());
     }
     Some(fit_frame(&src.flattened(CAMERA_BACKGROUND), want.0, want.1))
 }
@@ -4564,6 +4571,54 @@ mod tests {
         // One that is not in memory is fitted on the card
         let (frame, on_card) = take_for_camera(&picture(Marks(33, asked.clone(), None), 2), (4, 4), &|| false).unwrap();
         assert!(on_card && frame.data[0] == 33 && asked.load(Ordering::SeqCst) == 1);
+    }
+
+    /// A card picture whose bytes can be read where they are; landing it is a test's failure.
+    #[derive(Debug)]
+    struct InPlace(Frame);
+
+    impl telescope_core::frame::DecodedSurface for InPlace {
+        fn ram(&self) -> &Frame {
+            &self.0
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn read(&self, with: &mut dyn FnMut(&[u8])) -> bool {
+            with(&self.0.data);
+            true
+        }
+    }
+
+    struct Packed;
+
+    impl telescope_core::media::CardPicture for Packed {
+        fn land(&self) -> Frame {
+            grey(8, 4, 90)
+        }
+        fn landed(&self) -> Option<Frame> {
+            Some(self.land())
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn in_place(&self) -> Option<Arc<dyn telescope_core::frame::DecodedSurface>> {
+            Some(Arc::new(InPlace(grey(8, 4, 90))))
+        }
+    }
+
+    #[test]
+    fn a_picture_of_the_cameras_size_goes_to_it_uncopied_and_is_fitted_when_the_size_changes() {
+        let cards = [(7, picture(Packed, 7))];
+        let (there, _) = take_for_camera(&cards[0].1, (8, 4), &|| false).unwrap();
+        assert!(there.surface().is_some() && there.data.is_empty() && there.number == 7);
+        let same = fit_for_camera(&there, &cards, (8, 4), &|| false).unwrap();
+        assert!(same.surface().is_some(), "nothing to fit, nothing copied");
+        assert_eq!(to_nv12(&same).data.len(), 48);
+        let fitted = fit_for_camera(&there, &cards, (4, 4), &|| false).unwrap();
+        assert_eq!((fitted.width, fitted.height, fitted.data.len()), (4, 4, 24));
+        let (whole, on_card) = take_for_camera(&cards[0].1, (4, 4), &|| false).unwrap();
+        assert!(!on_card && whole.data[0] == 90);
     }
 
     #[test]

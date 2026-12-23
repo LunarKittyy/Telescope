@@ -110,6 +110,11 @@ impl VideoOutput for V4l2 {
         } else if self.obs.as_ref().is_some_and(v4l2::ObsWatch::alone) {
             bt709::planes_into(frame, &mut self.bt709);
             camera.send(&self.bt709)
+        } else if let Some(there) = frame.surface() {
+            // Straight from where the card put it, or from a copy when it can't be read there
+            let mut wrote = None;
+            there.read(&mut |bytes| wrote = Some(camera.send(bytes)));
+            wrote.unwrap_or_else(|| camera.send(&there.ram().data))
         } else {
             camera.send(&frame.data)
         };
