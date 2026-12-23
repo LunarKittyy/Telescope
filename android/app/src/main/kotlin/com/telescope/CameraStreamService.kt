@@ -1105,7 +1105,7 @@ class CameraStreamService : Service() {
         if (codec == H264Stream.CODEC_H264 && !h264Available) return  // the reader sees no data and gives up
         // Failed once this stream: stay on MJPEG rather than reopen, fail and reopen as the reader reconnects.
         if (codec == H264Stream.CODEC_H264 && ctrl.snapshot().codecFailure != null) return
-        if (ctrl.snapshot().codec == codec) return
+        if (ctrl.wantedCodec == codec) return
         if (codec == H264Stream.CODEC_MJPEG) server?.closeH264Clients() else server?.closeMjpegClients()
         ctrl.setCodec(codec)
     }

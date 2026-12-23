@@ -213,6 +213,9 @@ class CameraSessionController(
     @Volatile private var askedWidth:   Int = initialStreamWidth
     @Volatile private var askedHeight:  Int = initialStreamHeight
     @Volatile private var codec: String = H264Stream.CODEC_MJPEG
+    // The last one asked for, which the camera thread may not have got to yet
+    @Volatile var wantedCodec: String = H264Stream.CODEC_MJPEG
+        private set
     @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps, H264Stream.DYNAMIC = dynamic
     // Cleaner video for a run that stacks frames: Dynamic with the encoder's whole range, whatever the bitrate asked for
     @Volatile var cleanVideo: Boolean = false
@@ -543,13 +546,15 @@ class CameraSessionController(
 
     // The codec a start asked for, set before the first open so there's no second one when the video request arrives.
     fun presetCodec(value: String) {
+        wantedCodec = value
         codec = value
     }
 
     // Which route the viewer connected to decides the codec; switching rebuilds the output (a reopen).
     fun setCodec(value: String) {
+        wantedCodec = value
         post {
-            if (value == codec) return@post
+            if (value != wantedCodec || value == codec) return@post
             codec = value
             codecFailure = null
             forgetFrameRate()  // the reopen below picks the rate up again
@@ -1225,6 +1230,7 @@ class CameraSessionController(
                 return
             } catch (e: Exception) {
                 codec = H264Stream.CODEC_MJPEG
+                wantedCodec = codec
                 forgetFrameRate()  // Dynamic's step was for H.264; JPEG goes back to the rate asked for
                 codecFailure = CodecFailure(CodecFailure.UNAVAILABLE, streamWidth, streamHeight)
                 onControlError("h264Encoder", e)
@@ -1241,6 +1247,7 @@ class CameraSessionController(
     private fun encoderFailed(e: Throwable, code: String = CodecFailure.ENCODER_STOPPED, reopenTries: Int = 0) {
         if (codec != H264Stream.CODEC_H264) return
         codec = H264Stream.CODEC_MJPEG
+        wantedCodec = codec
         forgetFrameRate()  // Dynamic's step was for H.264, and it can't step back up on JPEG
         codecFailure = CodecFailure(code, streamWidth, streamHeight)
         onControlError("h264Encoder", e)
