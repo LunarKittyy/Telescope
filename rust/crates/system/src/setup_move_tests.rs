@@ -353,6 +353,15 @@ fn the_installer_clears_a_trial_a_failed_mark_and_old_exe_a_crashed_migration_le
 }
 
 #[test]
+fn uninstalling_takes_every_ffmpeg_library_an_update_may_have_brought() {
+    let iss = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../installer/Telescope.iss")).unwrap();
+    let section = iss.split("[UninstallDelete]").nth(1).expect("an [UninstallDelete] section").split("\n[").next().unwrap();
+    for name in FFMPEG_LIBRARIES {
+        assert!(section.contains(&format!("Name: \"{{app}}\\{name}*.dll\"")), "{name}");
+    }
+}
+
+#[test]
 fn the_unzipped_copy_goes_once_the_installed_one_runs() {
     let root = scratch_dir("move");
     let old = unzipped(&root.join("Telescope"), &[]);

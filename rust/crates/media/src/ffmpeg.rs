@@ -58,6 +58,10 @@ impl Hw {
     }
 }
 
+/// How many of a decoder's pictures left on the card are also copied down, to see that the driver wrote them.
+#[cfg(surfaces)]
+const CHECKED_PICTURES: u32 = 3;
+
 /// A failure to force on a card decoder, so the fallback can be seen working on a real stream:
 /// TELESCOPE_HW_FAULT=open or TELESCOPE_HW_FAULT=<kind>@<frames>, after that many good frames (0 when left out).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -704,6 +708,29 @@ impl Codec {
         Ok(())
     }
 
+    /// copy_off_the_card, refusing a picture the driver never wrote.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture on the card.
+    unsafe fn copy_checked(&mut self) -> Result<(), Fault> {
+        self.copy_off_the_card()?;
+        let copy = self.sw_frame;
+        match self.forced_now() {
+            Some(Forced::Empty) => (*copy).width = 0,
+            Some(Forced::Blank) => {
+                // Bottom-up rows would start elsewhere in the buffer
+                for (plane, rows) in [(0, (*copy).height), (1, (*copy).height / 2)].into_iter().filter(|&(plane, _)| (*copy).linesize[plane] >= 0) {
+                    ptr::write_bytes((*copy).data[plane], 0, ((*copy).linesize[plane] * rows) as usize);
+                }
+            }
+            _ => {}
+        }
+        if (*copy).width > 0 && unwritten(copy) {
+            return Err(Fault::Invalid);
+        }
+        Ok(())
+    }
+
     /// The plain copy (av_hwframe_transfer_data) into sw_frame; a negative FFmpeg error when it fails.
     ///
     /// # Safety
@@ -828,9 +855,13 @@ impl Codec {
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
         let pts = Some((*self.frame).pts).filter(|&p| p != ff::AV_NOPTS_VALUE);
         #[cfg(surfaces)]
-        if self.defer_surfaces && self.forced.is_none() && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled() {
+        if self.defer_surfaces && (self.forced.is_none() || self.pictures < CHECKED_PICTURES) && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled() {
             match import_mod::Surface::capture(self.frame, self.import.clone(), self.import_node.clone()) {
                 Ok(Some(surface)) => {
+                    // A driver can decode nothing without an error, which only shows in memory, so the first pictures are looked at there
+                    if cfg!(target_os = "linux") && self.pictures < CHECKED_PICTURES {
+                        self.copy_checked()?;
+                    }
                     // The card converts these, so their tags are only seen here
                     let matrix = ptr::addr_of!((*self.frame).colorspace).cast::<i32>().read();
                     let full_range = ptr::addr_of!((*self.frame).color_range).cast::<i32>().read() == ff::AVColorRange::AVCOL_RANGE_JPEG as i32;
@@ -850,21 +881,8 @@ impl Codec {
             self.note_copied(from);
             #[cfg(not(surfaces))]
             let _ = from;
-            self.copy_off_the_card()?;
+            self.copy_checked()?;
             src = self.sw_frame;
-            match self.forced_now() {
-                Some(Forced::Empty) => (*src).width = 0,
-                Some(Forced::Blank) => {
-                    // Bottom-up rows would start elsewhere in the buffer
-                    for (plane, rows) in [(0, (*src).height), (1, (*src).height / 2)].into_iter().filter(|&(plane, _)| (*src).linesize[plane] >= 0) {
-                        ptr::write_bytes((*src).data[plane], 0, ((*src).linesize[plane] * rows) as usize);
-                    }
-                }
-                _ => {}
-            }
-            if (*src).width > 0 && unwritten(src) {
-                return Err(Fault::Invalid);
-            }
         }
         let (w, h) = ((*src).width as usize, (*src).height as usize);
         if w == 0 || h == 0 {

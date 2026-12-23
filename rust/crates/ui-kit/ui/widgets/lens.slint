@@ -23,6 +23,8 @@ export component LensArt inherits Rectangle {
     in property <LensTile> lens;
     in property <bool> on;
     in property <color> hue;
+    // The only tile in its row, with no other's baseline to keep to
+    in property <bool> alone;
     VerticalLayout {
         alignment: center;
         spacing: Theme.u(1);
@@ -37,7 +39,7 @@ export component LensArt inherits Rectangle {
                 color: on ? hue : Theme.ink;
                 accessible-role: none;
             }
-            Text {
+            if lens.unit != "": Text {
                 text: lens.unit;
                 font-family: Theme.font;
                 font-size: Theme.small;
@@ -48,8 +50,8 @@ export component LensArt inherits Rectangle {
                 accessible-role: none;
             }
         }
-        // Always there, empty or not, so the focal length sits on the same baseline in every tile
-        Text {
+        // Empty or not, so the focal length sits on the same baseline in every tile. A lone tile with none is just centred
+        if !root.alone || lens.rest != "": Text {
             text: lens.rest;
             height: Theme.small * 1.3;
             font-family: Theme.font;
@@ -238,6 +240,7 @@ export component LensRow inherits Rectangle {
             lens: k < root.lenses.length ? root.lenses[k] : root.held[k];
             hue: root.hue;
             on: root.shown == k;
+            alone: root.count == 1;
         }
     }
     // Layer 3, what takes a press and a key: only for a tile that has a lens

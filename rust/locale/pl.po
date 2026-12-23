@@ -6779,8 +6779,8 @@ msgid "Telescope didn't answer in time."
 msgstr "Telescope nie odpowiedział na czas."
 
 #, python-brace-format
-msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr "Telescope nie otworzył się na {phone}. Sprawdź, czy jest zainstalowany, odblokuj telefon i spróbuj ponownie."
+msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
+msgstr ""
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope nie rozpoznał żądania. Czy uruchomiony Telescope to starsza wersja? Zaktualizuj Telescope, aby używać --action."
@@ -6961,6 +6961,9 @@ msgstr "Żądanie testowe powiodło się."
 msgid "Text size"
 msgstr "Rozmiar tekstu"
 
+msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+msgstr ""
+
 #, python-brace-format
 msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
 msgstr ""
@@ -7109,6 +7112,9 @@ msgstr "Kamera generuje mniej klatek niż żądano. Słabe oświetlenie obniża 
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nadeszła."
+
+msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
+msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Aparat zbyt długo robił zdjęcie. Zdjęcie zostanie zapisane i otrzymasz powiadomienie, jeśli mimo to nadejdzie."
@@ -7494,6 +7500,9 @@ msgstr "Obraz może na chwilę drgnąć podczas przełączania."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "Obraz uległ zmianie. Zarejestruj pusty pokój ponownie."
+
+msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Obraz pokazuje się w tym oknie. Inne aplikacje nie mogą jeszcze używać go jako kamery na macOS."
@@ -11934,6 +11943,10 @@ msgstr "∞"
 
 #~ msgid "Telescope couldn't start a new copy of itself. Close it and open it again to apply your changes."
 #~ msgstr "Telescope nie mógł uruchomić nowej instancji programu. Zamknij go i otwórz ponownie, aby zastosować zmiany."
+
+#, python-brace-format
+#~ msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+#~ msgstr "Telescope nie otworzył się na {phone}. Sprawdź, czy jest zainstalowany, odblokuj telefon i spróbuj ponownie."
 
 #~ msgid "Telescope didn't understand that. Is it an older version? Update it to use --action."
 #~ msgstr "Telescope nie rozpoznał tego polecenia. Czy to starsza wersja? Zaktualizuj program, aby używać parametru --action."

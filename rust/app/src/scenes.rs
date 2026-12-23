@@ -1956,6 +1956,8 @@ fn resized(scene: Scene, width: f32, height: Option<f32>) -> Scene {
 /// `scenes --play ID [--size WxH] [--scale S]`: that scene's window, or one of starts(), driven by commands on stdin (telescope_shell::play).
 fn run_play(words: &[String]) -> Result<(), String> {
     let value = |flag: &str| words.iter().position(|w| w == flag).and_then(|i| words.get(i + 1));
+    // the how-to clips show a code people can scan
+    telescope_core::version::link_as_released();
     let id = value("--play").ok_or("--play needs a scene")?;
     let scale = value("--scale").map_or(Ok(2.0), |s| s.parse::<f32>().map_err(|_| format!("not a scale: {s}")))?;
     let mut scene = starts().into_iter().chain(all()).find(|s| &s.id == id).ok_or_else(|| format!("no such scene: {id}"))?;

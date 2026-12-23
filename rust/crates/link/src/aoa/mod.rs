@@ -225,6 +225,8 @@ struct Phone {
     switched: bool,
     /// The person chose file transfer: left alone until the phone is unplugged.
     released: bool,
+    /// Its reset out of accessory mode for that is under way: off the bus for a moment, which isn't being unplugged.
+    releasing: bool,
     /// Loopback ports the link handed out.
     ports: Vec<u16>,
 }
@@ -233,7 +235,7 @@ impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
                 ended: false, short: 0, not_before: None, denied: None, switched: false,
-                released: false, ports: Vec::new() }
+                released: false, releasing: false, ports: Vec::new() }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -375,7 +377,7 @@ impl Accessories {
             let (seat, usual) = match shared.bus.place(serial) {
                 Place::Absent => {
                     *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, not_before: phone.not_before,
-                                     ..Phone::new() };
+                                     released: phone.released && phone.releasing, releasing: phone.releasing, ..Phone::new() };
                     return;
                 }
                 Place::Accessory(seat) => (seat, false),
@@ -452,7 +454,7 @@ impl Accessories {
             let mut phones = self.shared.phones.lock().unwrap();
             if let Some(phone) = phones.get_mut(serial) {
                 // Unplugged: offered again when it comes back
-                if !plugged {
+                if !plugged && !phone.releasing {
                     phone.released = false;
                 }
                 if phone.released {
@@ -898,7 +900,7 @@ fn link_ended(shared: &Arc<Shared>, serial: &str, generation: u64) {
 
 /// Takes a link that's gone out of the phone's state, forwards and all: the given generation, or whichever has died.
 fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
-    let (old, released) = {
+    let (old, releasing) = {
         let mut phones = shared.phones.lock().unwrap();
         let Some(phone) = phones.get_mut(serial) else { return };
         if !matches!(&phone.state, State::Up(g, link) if generation.map_or_else(|| !link.alive(), |ours| *g == ours)) {
@@ -907,6 +909,7 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
         let old = std::mem::replace(&mut phone.state, State::Down);
         if let State::Up(_, link) = &old {
             phone.released = link.released();
+            phone.releasing = phone.released && !shared.quitting.load(Ordering::SeqCst);
         }
         let lived = phone.up_since.elapsed();
         // One that worked is tried again at once, one that fell straight over waits like any failed try
@@ -925,7 +928,7 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
         if let Some(gate) = shared.gate.get() {
             gate.mark_dead(serial, &ports);
         }
-        (old, phone.released)
+        (old, phone.releasing)
     };
     // Outside the lock: both can call back into the state
     drop(old);
@@ -933,12 +936,15 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
         gate.drop_idle(serial);
     }
     // The person wants the cable for files: the phone goes back to its usual mode, and isn't switched again
-    if released && !shared.quitting.load(Ordering::SeqCst) {
+    if releasing {
         let work = Work::new(shared);
         let (shared, serial) = (shared.clone(), serial.to_string());
         std::thread::Builder::new().name("aoa-release".into()).spawn(move || {
             if let Err(why) = to_normal(&shared, &serial) {
                 log::info!("The phone {serial} stays in accessory mode for now: {why}");
+            }
+            if let Some(phone) = shared.phones.lock().unwrap().get_mut(&serial) {
+                phone.releasing = false;
             }
             drop(work);
         }).ok();
@@ -970,6 +976,8 @@ mod tests {
         open_denied: AtomicBool,
         switch_takes: AtomicU32,
         reset_hangs: AtomicBool,
+        /// How long a reset keeps the phone off the bus.
+        reset_takes: AtomicU32,
         /// How long after the request that switches it the phone shows up as an accessory.
         appears_after: AtomicU32,
         /// The request reaches the phone and the transfer still ends in an error.
@@ -992,7 +1000,7 @@ mod tests {
                 place: Mutex::new(place), seat: AtomicU32::new(1), app_attached: AtomicBool::new(attached), denied: AtomicBool::new(false),
                 attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(), speakers: Mutex::default(),
                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
-                reset_hangs: AtomicBool::new(false), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
+                reset_hangs: AtomicBool::new(false), reset_takes: AtomicU32::new(0), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
                 access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), tethers: AtomicBool::new(false), debugging: AtomicBool::new(false), adb_state: Mutex::default(),
                 asked_for: Mutex::default(), on_stamp: Mutex::default(),
             })
@@ -1098,6 +1106,8 @@ mod tests {
                 return Err(Fail::Other("reset: it didn't".into()));
             }
             self.0.resets.fetch_add(1, Ordering::SeqCst);
+            *self.0.place.lock().unwrap() = "gone";
+            std::thread::sleep(Duration::from_millis(self.0.reset_takes.load(Ordering::SeqCst).into()));
             *self.0.place.lock().unwrap() = "normal";
             self.0.seat.fetch_add(1, Ordering::SeqCst);
             self.0.app_attached.store(self.0.attaches.load(Ordering::SeqCst), Ordering::SeqCst);
@@ -1411,8 +1421,15 @@ mod tests {
         aoa.remember(["s".to_string()]);
         aoa.offer("s");
         wait_for("linked", || aoa.linked("s"));
+        phone.reset_takes.store(200, Ordering::SeqCst);
         phone.release();
-        wait_for("sent back", || !aoa.linked("s") && phone.at() == "normal");
+        // Looked at the whole time it's off the bus, as the window does every few seconds
+        wait_for("sent back", || {
+            let back = !aoa.linked("s") && phone.at() == "normal";
+            aoa.offer("s");
+            aoa.waiting();
+            back
+        });
         assert!(phone.resets.load(Ordering::SeqCst) >= 1);
         for _ in 0..5 {
             aoa.offer("s");
@@ -1420,6 +1437,11 @@ mod tests {
         }
         assert_eq!(phone.switches.load(Ordering::SeqCst), 1);
         assert!(!aoa.waiting());
+        // Unplugged and plugged in again it's offered the link as before
+        *phone.place.lock().unwrap() = "gone";
+        assert!(!aoa.waiting());
+        *phone.place.lock().unwrap() = "normal";
+        assert!(aoa.waiting());
         // Picked by hand on the computer it links again
         aoa.link_now("s", Purpose::Link, wanted()).unwrap();
         assert!(aoa.linked("s"));

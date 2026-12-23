@@ -182,6 +182,7 @@ class PhoneCameraControls(
     private val listeners = CopyOnWriteArrayList<CameraControls.Listener>()
     private var seenRevs: Map<ControlGroup, Int> = emptyMap()
     private var seenEnabled = true
+    private var seenTorch = false
     private val relay: (PhoneControlState) -> Unit = ::relayChange
 
     override fun addListener(listener: CameraControls.Listener) {
@@ -190,6 +191,7 @@ class PhoneCameraControls(
                 val s = controls.state()
                 seenRevs = s.revs
                 seenEnabled = s.enabled
+                seenTorch = s.torch
                 controls.addListener(relay)
             }
             listeners += listener
@@ -204,7 +206,12 @@ class PhoneCameraControls(
     }
 
     private fun relayChange(s: PhoneControlState) {
+        val torchChanged: Boolean
         val calls = synchronized(this) {
+            // Read now: a late notice's own state could leave an old value as the last one seen
+            val torch = torch()
+            torchChanged = torch != seenTorch
+            seenTorch = torch
             val moved = ControlGroup.entries.filter { (s.revs[it] ?: 0) != (seenRevs[it] ?: 0) }
                 .map { it to (s.origin[it] ?: ControlOrigin.COMPUTER) }
             // The row turns grey or comes back when the computer's version changes, which no group's revision says
@@ -214,6 +221,7 @@ class PhoneCameraControls(
             if (enabledChanged) moved + ControlGroup.entries.filter { g -> moved.none { it.first == g } }.map { it to ControlOrigin.PHONE } else moved
         }
         calls.forEach { (group, origin) -> listeners.forEach { it.changed(group, origin) } }
+        if (torchChanged) listeners.forEach { it.torchChanged() }
     }
 
     // Freezing: A off keeps what auto had

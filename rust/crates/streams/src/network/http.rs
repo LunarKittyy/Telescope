@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
-use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
+use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT, WWW_AUTHENTICATE};
+use ureq::http::Uri;
+use ureq::ResponseExt;
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
 const TIMEOUT: Duration = Duration::from_secs(6);
@@ -20,6 +22,9 @@ const SNAPSHOT_EVERY: Duration = Duration::from_millis(200);
 const SNAPSHOT_FAILS: u32 = 3;
 /// Parts in a row that aren't JPEG before the stream counts as not MJPEG at all.
 const MAX_NOT_JPEG: u32 = 20;
+const MAX_REDIRECTS: u32 = 3;
+/// The most one picture may take to arrive.
+const PICTURE_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 20 });
 
 /// Why an HTTP address didn't give video.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,12 +32,18 @@ pub enum HttpError {
     Stopped,
     /// 401 or 403: the user name or password is wrong or missing.
     Unauthorized,
+    /// 401 from a camera that only takes Digest logins, which aren't sent.
+    DigestOnly,
     /// 404 or 410: nothing at that path.
     NotFound,
     /// Another status.
     Status(u16),
     /// A 2xx answer that isn't MJPEG; its Content-Type.
     NotMjpeg(String),
+    /// A 2xx answer said to be a JPEG that isn't one.
+    NotJpeg,
+    /// A 2xx answer with no Content-Type.
+    NoType,
     /// The camera's certificate isn't trusted.
     Certificate,
     /// Couldn't connect or the answer broke off (English, for the log).
@@ -44,9 +55,12 @@ impl std::fmt::Display for HttpError {
         match self {
             HttpError::Stopped => write!(f, "stopped"),
             HttpError::Unauthorized => write!(f, "HTTP 401, the user name or password is wrong"),
+            HttpError::DigestOnly => write!(f, "HTTP 401, the camera only takes a Digest login"),
             HttpError::NotFound => write!(f, "HTTP 404, nothing at that path"),
             HttpError::Status(code) => write!(f, "HTTP {code}"),
             HttpError::NotMjpeg(kind) => write!(f, "the answer is {kind}, not MJPEG"),
+            HttpError::NotJpeg => write!(f, "the picture isn't a JPEG"),
+            HttpError::NoType => write!(f, "the answer has no type, not MJPEG"),
             HttpError::Certificate => write!(f, "the certificate isn't trusted"),
             HttpError::Unreachable(why) => write!(f, "{why}"),
         }
@@ -86,15 +100,14 @@ fn percent_decode(text: &str) -> String {
 
 /// A Content-Type as the log and the card may show it: its type alone, short and plain.
 fn shown_type(content_type: &str) -> String {
-    let kind: String = content_type.split(';').next().unwrap_or("").trim().chars().filter(|c| c.is_ascii_graphic()).take(40).collect();
-    if kind.is_empty() { "no type".into() } else { kind }
+    content_type.split(';').next().unwrap_or("").trim().chars().filter(|c| c.is_ascii_graphic()).take(40).collect()
 }
 
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .proxy(None)
-        .max_redirects(3)
+        .max_redirects(MAX_REDIRECTS)
         .timeout_resolve(Some(TIMEOUT))
         .timeout_connect(Some(TIMEOUT))
         .timeout_send_request(Some(TIMEOUT))
@@ -102,6 +115,32 @@ fn agent() -> ureq::Agent {
         .timeout_per_read(Some(TIMEOUT))
         .build()
         .into()
+}
+
+/// An answer's body, no longer read after a Stop or once a picture is overdue. TIMEOUT sees neither while bytes trickle in.
+struct Watched<R> {
+    body: R,
+    stop: Arc<AtomicBool>,
+    /// When the picture being read is overdue.
+    by: Instant,
+}
+
+impl<R: Read> Watched<R> {
+    fn new(body: R, stop: Arc<AtomicBool>) -> Self {
+        Watched { body, stop, by: Instant::now() + PICTURE_TIME }
+    }
+}
+
+impl<R: Read> Read for Watched<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.stop.load(Ordering::SeqCst) {
+            return Err(std::io::Error::other("stopped"));
+        }
+        if Instant::now() > self.by {
+            return Err(std::io::Error::other("a picture took too long to arrive"));
+        }
+        self.body.read(buf)
+    }
 }
 
 struct Stop(Arc<AtomicBool>);
@@ -112,17 +151,52 @@ impl FeedStopper for Stop {
     }
 }
 
-fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+/// Whether the login typed for `from` may go to `to`: the same scheme, host and port, or the same host moving up to https.
+pub(super) fn same_server(from: &Uri, to: &Uri) -> bool {
+    let port = |uri: &Uri| uri.port_u16().unwrap_or(if uri.scheme_str() == Some("https") { 443 } else { 80 });
+    from.host().zip(to.host()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+        && match (from.scheme_str(), to.scheme_str()) {
+            (Some("http"), Some("https")) => true,
+            (a, b) => a == b && port(from) == port(to),
+        }
+}
+
+fn request(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
     let mut request = agent.get(url).header(USER_AGENT, "Telescope").header(ACCEPT, "multipart/x-mixed-replace, image/jpeg, */*");
     if let Some(auth) = auth {
         request = request.header(AUTHORIZATION, auth);
     }
-    let answer = request.call().map_err(|e| {
+    request.call().map_err(|e| {
         let text = e.to_string();
         if text.to_ascii_lowercase().contains("certificate") { HttpError::Certificate } else { HttpError::Unreachable(text) }
-    })?;
+    })
+}
+
+/// Whether the camera asks for a Digest login and offers no Basic one.
+fn only_digest(answer: &ureq::http::Response<ureq::Body>) -> bool {
+    let offers = |scheme: &str| {
+        let asked = answer.headers().get_all(WWW_AUTHENTICATE).iter().filter_map(|v| v.to_str().ok());
+        asked.flat_map(|v| v.split(',')).any(|part| part.split_whitespace().next().is_some_and(|word| word.eq_ignore_ascii_case(scheme)))
+    };
+    offers("Digest") && !offers("Basic")
+}
+
+fn get(agent: &ureq::Agent, url: &str, auth: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+    let mut answer = request(agent, url, auth)?;
+    // ureq leaves the login behind at a redirect. It's sent again here, and only to the same server
+    if let (Some(auth), Ok(mut asked)) = (auth, url.parse::<Uri>()) {
+        for _ in 0..MAX_REDIRECTS {
+            let moved = answer.get_uri().clone();
+            if answer.status().as_u16() != 401 || moved == asked || !same_server(&asked, &moved) {
+                break;
+            }
+            answer = request(agent, &moved.to_string(), Some(auth))?;
+            asked = moved;
+        }
+    }
     match answer.status().as_u16() {
         200..=299 => Ok(answer),
+        401 if only_digest(&answer) => Err(HttpError::DigestOnly),
         401 | 403 => Err(HttpError::Unauthorized),
         404 | 410 => Err(HttpError::NotFound),
         code => Err(HttpError::Status(code)),
@@ -155,17 +229,18 @@ pub fn open(url: &str, auth: Option<String>, open: &OpenStop) -> Result<Box<dyn 
     let kind = content_type(&answer);
     match boundary_of(&kind) {
         Ok(boundary) => {
-            let body = answer.into_body().into_reader();
+            let body = Watched::new(answer.into_body().into_reader(), stop.clone());
             Ok(Box::new(StreamFeed { parts: Multipart::new(body, boundary), stop, not_jpeg: 0, rate: FrameRate::default() }))
         }
         Err(()) if kind.trim_start().to_ascii_lowercase().starts_with("image/jp") => {
-            let first = read_picture(answer.into_body().into_reader())?;
+            let first = read_picture(Watched::new(answer.into_body().into_reader(), stop.clone()));
+            let first = first.map_err(|e| if stop.load(Ordering::SeqCst) { HttpError::Stopped } else { e })?;
             let mut rate = FrameRate::default();
             // Asked at this rate, so the stream needn't wait to measure it
             rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
             Ok(Box::new(SnapshotFeed { agent, url: url.to_string(), auth, first: Some(first), last: Instant::now(), stop, fails: 0, rate }))
         }
-        Err(()) => Err(HttpError::NotMjpeg(shown_type(&kind))),
+        Err(()) => Err(Some(shown_type(&kind)).filter(|shown| !shown.is_empty()).map_or(HttpError::NoType, HttpError::NotMjpeg)),
     }
 }
 
@@ -177,13 +252,13 @@ fn read_picture(body: impl Read) -> Result<Vec<u8>, HttpError> {
         return Err(HttpError::Unreachable("a picture is larger than Telescope takes".into()));
     }
     if !is_jpeg(&data) {
-        return Err(HttpError::NotMjpeg("not a JPEG".into()));
+        return Err(HttpError::NotJpeg);
     }
     Ok(data)
 }
 
 struct StreamFeed<R> {
-    parts: Multipart<R>,
+    parts: Multipart<Watched<R>>,
     stop: Arc<AtomicBool>,
     /// Parts in a row that didn't start like a JPEG.
     not_jpeg: u32,
@@ -195,6 +270,7 @@ impl<R: Read + Send> VideoFeed for StreamFeed<R> {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
         loop {
             let ended = |stop: &AtomicBool, otherwise: FeedEnd| if stop.load(Ordering::SeqCst) { FeedEnd::Stopped } else { otherwise };
+            self.parts.source_mut().by = Instant::now() + PICTURE_TIME;
             match self.parts.next_part() {
                 Ok(Some(part)) if is_jpeg(&part) => {
                     self.not_jpeg = 0;
@@ -258,7 +334,7 @@ impl SnapshotFeed {
 
     fn fetch(&self) -> Result<Vec<u8>, HttpError> {
         let answer = get(&self.agent, &self.url, self.auth.as_deref())?;
-        read_picture(answer.into_body().into_reader())
+        read_picture(Watched::new(answer.into_body().into_reader(), self.stop.clone()))
     }
 }
 

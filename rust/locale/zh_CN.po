@@ -6747,8 +6747,8 @@ msgid "Telescope didn't answer in time."
 msgstr "Telescope 未及时响应。"
 
 #, python-brace-format
-msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
-msgstr "无法在 {phone} 上打开 Telescope。请确认已安装，解锁手机后再试一次。"
+msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
+msgstr ""
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope 无法识别此请求。当前运行的 Telescope 是旧版本吗？请更新 Telescope 以使用 --action。"
@@ -6927,6 +6927,9 @@ msgstr "测试请求成功。"
 msgid "Text size"
 msgstr "文字大小"
 
+msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+msgstr ""
+
 #, python-brace-format
 msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
 msgstr ""
@@ -7075,6 +7078,9 @@ msgstr "相机生成的帧数少于请求值。光线昏暗会降低帧率。"
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
+
+msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
+msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
@@ -7458,6 +7464,9 @@ msgstr "在切换过程中，画面可能会出现短暂晃动。"
 
 msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
+
+msgid "The picture from that address is broken or isn't a JPEG."
+msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "画面显示在此窗口中。在 macOS 上，其他应用暂时还不能把它当作相机使用。"
@@ -11880,6 +11889,10 @@ msgstr "∞"
 
 #~ msgid "Telescope couldn't start a new copy of itself. Close it and open it again to apply your changes."
 #~ msgstr "Telescope 无法启动自身的新实例。请将其关闭并重新打开以应用更改。"
+
+#, python-brace-format
+#~ msgid "Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."
+#~ msgstr "无法在 {phone} 上打开 Telescope。请确认已安装，解锁手机后再试一次。"
 
 #~ msgid "Telescope didn't understand that. Is it an older version? Update it to use --action."
 #~ msgstr "Telescope 无法识别此命令。是否为较旧版本？请更新以使用 --action。"

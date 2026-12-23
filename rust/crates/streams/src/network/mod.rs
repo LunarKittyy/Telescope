@@ -401,8 +401,11 @@ impl NetworkSource {
         let opened = http::open(&url, auth, open);
         let problem = match &opened {
             Err(HttpError::Unauthorized) => tr("The camera turned down the user name or password. Check them in the stream address."),
+            Err(HttpError::DigestOnly) => tr("The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."),
             Err(HttpError::NotFound) => tr("The camera has nothing at that address. Check the path at the end of it."),
             Err(HttpError::NotMjpeg(kind)) => tr("That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here.").field("kind", kind),
+            Err(HttpError::NotJpeg) => tr("The picture from that address is broken or isn't a JPEG."),
+            Err(HttpError::NoType) => tr("That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."),
             Err(HttpError::Status(code)) => tr("The camera answered with an error ({code}).").field("code", code),
             Err(HttpError::Certificate) => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
             Err(HttpError::Unreachable(_)) => self.not_started(),

@@ -12,12 +12,15 @@
 use slint_interpreter::ComponentDefinition;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use telescope_core::i18n::{tr, tr_ctx};
 
 /// How many stay in the folder: the main window, Settings and the small ones, and the main window and Settings of the cards before.
 const KEPT: usize = 8;
 /// And how many notes that an added plugin's card or settings section compiled. They're empty files.
 const NOTES_KEPT: usize = 200;
+/// A half-written file this old was left behind. A younger one may be another Telescope's, still being written.
+const LEFTOVER_AFTER: Duration = Duration::from_secs(600);
 
 thread_local! {
     static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
@@ -39,6 +42,18 @@ pub fn use_usual_folder() {
         env("XDG_CACHE_HOME").or_else(|| Some(env("HOME")?.join(".cache"))).map(|p| p.join("telescope"))
     };
     use_folder(telescope_core::config::dev_profile().or(cache).map(|folder| folder.join("windows")));
+    folder().iter().for_each(|folder| clear_leftovers(folder));
+}
+
+/// Removes the half-written files that earlier starts left behind (named after the process that wrote them).
+fn clear_leftovers(folder: &Path) {
+    for entry in [folder.to_path_buf(), folder.join("checked")].iter().flat_map(|f| std::fs::read_dir(f).into_iter().flatten().flatten()) {
+        let half = entry.path().extension().is_some_and(|e| e.as_encoded_bytes().iter().all(u8::is_ascii_digit));
+        let old = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > LEFTOVER_AFTER);
+        if half && old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Where a package has the windows it comes with.
@@ -152,8 +167,10 @@ fn put_in_place(file: &Path, data: &[u8], kept: usize) -> std::io::Result<()> {
     let folder = file.parent().unwrap_or(Path::new(""));
     std::fs::create_dir_all(folder)?;
     let half = file.with_extension(std::process::id().to_string());
-    std::fs::write(&half, data)?;
-    std::fs::rename(&half, file)?;
+    std::fs::write(&half, data).and_then(|()| std::fs::rename(&half, file)).inspect_err(|_| {
+        // A full disk or a refused rename leaves half a file that nothing reads again
+        let _ = std::fs::remove_file(&half);
+    })?;
     let mut all: Vec<_> = std::fs::read_dir(folder)?.flatten().filter_map(|e| Some((e.metadata().ok().filter(|m| m.is_file())?.modified().ok()?, e.path()))).collect();
     all.sort_by(|a, b| b.cmp(a));
     all.iter().skip(kept).for_each(|(_, path)| drop(std::fs::remove_file(path)));
@@ -218,6 +235,27 @@ export component Probe inherits Window {
         assert!(!place.own.exists(), "and it isn't copied");
         place.id = id("probe.slint", &format!("{CARD} "), &[], "Probe");
         assert!(!place.is_saved() && place.read("Probe").is_none());
+    }
+
+    #[test]
+    fn a_save_that_fails_leaves_nothing_and_an_earlier_starts_leftovers_go() {
+        let folder = scratch_dir("saved-leftovers");
+        std::fs::create_dir_all(folder.join("taken").join("inside")).unwrap();
+        assert!(put_in_place(&folder.join("taken"), b"window", KEPT).is_err(), "a folder is in the way");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1, "no half file stays");
+
+        let hour_old = |name: &str| {
+            let file = std::fs::File::create(folder.join(name)).unwrap();
+            file.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+            folder.join(name)
+        };
+        std::fs::create_dir_all(folder.join("checked")).unwrap();
+        let (left, note, window) = (hour_old("abc.4711"), hour_old("checked/abc.4712"), hour_old("abc"));
+        let writing = folder.join("abc.4713");
+        std::fs::write(&writing, b"half").unwrap();
+        clear_leftovers(&folder);
+        assert!(!left.exists() && !note.exists());
+        assert!(window.exists() && writing.exists(), "a saved window stays, and so does one being written now");
     }
 
     fn only_file(folder: &Path) -> PathBuf {

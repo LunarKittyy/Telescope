@@ -354,8 +354,13 @@ fn packet(tag: u32, body: &[u8]) -> Vec<u8> {
 
 /// An XML property list as JSON: dicts, arrays, strings, integers and booleans; anything else is null.
 fn plist(bytes: &[u8]) -> Option<Value> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    // A real one has none
+    if text.contains("<!ENTITY") {
+        return None;
+    }
     let options = roxmltree::ParsingOptions { allow_dtd: true, nodes_limit: 100_000, ..Default::default() };
-    let document = roxmltree::Document::parse_with_options(std::str::from_utf8(bytes).ok()?, options).ok()?;
+    let document = roxmltree::Document::parse_with_options(text, options).ok()?;
     let root = document.root_element();
     if !root.has_tag_name("plist") {
         return None;

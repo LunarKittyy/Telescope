@@ -1836,8 +1836,9 @@ impl State {
     }
 
     /// Copies old's settings and camera under new. The old entries go after the next save, which writes the new pairing,
-    /// so a file written at any point in between holds them under a phone it lists.
+    /// so a file written at any point in between holds them under a phone it lists. Panels that show new get them at once.
     pub fn move_device_settings(&mut self, old: &str, new: &str) {
+        let shown = self.selected.as_deref() == Some(new);
         self.forget_after_save.push(old.to_string());
         if self.selected.as_deref() == Some(old) {
             self.selected = Some(new.to_string()); // else the next save files the pick under the id that is going
@@ -1854,6 +1855,7 @@ impl State {
         drop(mic_only);
         let copies: Vec<_> = self.unsaved_profiles.iter().filter(|s| s.device.as_deref() == Some(old)).cloned()
             .map(|mut s| { s.device = Some(new.to_string()); s }).collect();
+        self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(new));
         self.unsaved_profiles.extend(copies);
         let copied = self.file.load_strict().is_ok_and(|mut cfg| {
             profiles::copy_device(&mut cfg, old, new);
@@ -1861,6 +1863,14 @@ impl State {
         });
         if !copied {
             self.unsaved_copies.push((old.to_string(), new.to_string()));
+        }
+        if shown {
+            let mut cfg = self.file.load();
+            profiles::copy_device(&mut cfg, old, new);
+            let window = WindowState::from_config(&cfg);
+            let unsaved: Vec<_> = self.unsaved_profiles.iter().filter(|s| s.device.as_deref() == Some(new)).cloned().collect();
+            merge_for_save(&mut cfg, &window, &unsaved);
+            self.apply_device_profile(Some(new), &cfg);
         }
     }
 
@@ -2723,6 +2733,28 @@ mod tests {
         assert_eq!(saved["devices"]["new"]["plugin_configs"]["transforms"]["zoom"], 4, "{saved}");
         assert_eq!(saved["output_slots"], json!({"new": 2}));
         assert!(saved["devices"].get("old").is_none());
+    }
+
+    #[test]
+    fn a_picked_phone_that_turns_out_to_be_an_older_one_shows_that_ones_settings_and_keeps_streaming() {
+        for refused in [false, true] {
+            let mut s = state();
+            s.register(stub("transforms", json!({"zoom": 1}), true).0).unwrap();
+            let zoom = |n: u32| json!({"plugin_configs": {"transforms": {"zoom": n}}});
+            s.file.save(&mut json!({"selected_device": "new", "devices": {"old": zoom(4), "new": zoom(2)}}));
+            s.apply_saved_config();
+            s.streams.streaming = true;
+            s.effects.clear();
+            s.file.refuse_saves(refused);
+            s.move_device_settings("old", "new");
+            assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 4, "saving refused: {refused}");
+            assert!(!s.effects.contains(&Effect::StopAll));
+            s.file.refuse_saves(false);
+            assert!(s.save_now());
+            let saved = s.file.load();
+            assert_eq!(saved["devices"]["new"]["plugin_configs"]["transforms"]["zoom"], 4);
+            assert!(saved["devices"].get("old").is_none());
+        }
     }
 
     #[test]

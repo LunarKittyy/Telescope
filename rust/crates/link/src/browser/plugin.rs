@@ -518,8 +518,10 @@ pub struct BrowserCameraPlugin {
     selected_id: String,
     size: String,
     fps: u32,
-    /// The address picked for the code, if there's more than one.
+    /// The address the code uses now.
     address: String,
+    /// The one picked for it, or the first one taken. Kept while its network is away, to go back to.
+    picked: String,
     candidates: Vec<String>,
 }
 
@@ -538,7 +540,7 @@ impl BrowserCameraPlugin {
             make_server, clock: Box::new(unix_now), addresses: Box::new(addresses), names: Box::new(NoNames), links: Links::default(),
             hub, shared, room, cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
             known: Vec::new(), server: None, problem: String::new(), selected_id: String::new(), size: DEFAULT_SIZE.into(),
-            fps: DEFAULT_FPS, address: String::new(), candidates: Vec::new(),
+            fps: DEFAULT_FPS, address: String::new(), picked: String::new(), candidates: Vec::new(),
         }
     }
 
@@ -791,15 +793,20 @@ impl BrowserCameraPlugin {
 
     fn fill_addresses(&mut self) {
         self.candidates = (self.addresses)();
-        if !self.candidates.contains(&self.address) {
+        if self.picked.is_empty() {
+            self.picked = self.candidates.first().cloned().unwrap_or_default();
+        }
+        if self.candidates.contains(&self.picked) {
+            self.address = self.picked.clone();
+        } else if !self.candidates.contains(&self.address) {
             self.address = self.candidates.first().cloned().unwrap_or_default();
         }
     }
 
     pub fn on_address_picked(&mut self, h: &mut dyn BrowserHost, i: usize) {
         let Some(ip) = self.candidates.get(i).cloned() else { return };
-        if ip != self.address {
-            self.address = ip;
+        if ip != self.picked {
+            (self.address, self.picked) = (ip.clone(), ip);
             h.schedule_save();
             self.render(h);
         }
@@ -1228,7 +1235,7 @@ impl BrowserCameraPlugin {
     fn config(&self) -> Value {
         let cameras: Vec<Value> = self.cameras[1..].iter()
             .map(|c| Entry { id: c.id.clone(), number: c.number, label: c.label.clone() }.value()).collect();
-        let mut out = json!({"size": self.size, "fps": self.fps, "address": self.address, "cameras": cameras});
+        let mut out = json!({"size": self.size, "fps": self.fps, "address": self.picked, "cameras": cameras});
         // An earlier version's list, until ready() has made cameras of it
         if !self.known.is_empty() {
             let known: Map<String, Value> = self.known.iter().map(|(bid, s)| (bid.clone(), json!({"name": s.name, "seen": s.seen}))).collect();
@@ -1244,7 +1251,8 @@ impl BrowserCameraPlugin {
             .and_then(|f| FPS_CHOICES.iter().copied().find(|c| f64::from(*c) == f));
         self.fps = fps.unwrap_or(DEFAULT_FPS);
         self.shared.fps.store(self.fps, Ordering::SeqCst);
-        self.address = cfg.get("address").and_then(Value::as_str).unwrap_or("").into();
+        self.picked = cfg.get("address").and_then(Value::as_str).unwrap_or("").into();
+        self.address = self.picked.clone();
         for value in cfg.get("cameras").and_then(Value::as_array).into_iter().flatten() {
             if let Some(entry) = Entry::read(value).filter(|e| self.camera(&e.id).is_none()) {
                 self.push_camera(entry);

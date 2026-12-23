@@ -508,6 +508,35 @@ mod tests {
     }
 
     #[test]
+    fn a_card_that_hands_back_empty_pictures_is_noticed_while_they_stay_on_it() {
+        let Some(packets) = testenc::h264(&[70, 120, 180, 90, 100, 110], 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
+        // How many pictures stayed on the card, were refused and were copied off it
+        let run = |forced| {
+            let mut codec = Codec::h264(Some(Hw::Vaapi)).ok()?;
+            codec.surfaces(true);
+            codec.forced = forced;
+            let (mut kept, mut refused) = (0, 0);
+            let ((), costs) = crate::transfers::measurement::measure(|| {
+                for packet in &packets {
+                    codec.parse(packet, |codec, unit| {
+                        codec.decode_newest(unit).unwrap();
+                        match codec.take_newest() {
+                            Ok(picture) => kept += u32::from(picture.is_some_and(|p| p.surface().is_some())),
+                            Err(_) => refused += 1,
+                        }
+                    });
+                }
+            });
+            Some((kept, refused, costs.decoded_down))
+        };
+        let Some((kept, refused, copied)) = run(None) else { return eprintln!("no VA-API device; skipped") };
+        assert!(kept > 3, "{kept}");
+        assert_eq!((refused, copied), (0, 3), "only the first pictures are looked at");
+        let (kept, refused, _) = run(Some((crate::ffmpeg::Forced::Blank, 0))).unwrap();
+        assert!(kept == 0 && refused > 3, "an empty picture got through: {kept} kept, {refused} refused");
+    }
+
+    #[test]
     fn a_stream_that_changes_size_and_matrix_gives_the_copied_pictures_at_sizes_off_the_16_grid() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
         let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };

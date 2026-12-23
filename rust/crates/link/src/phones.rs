@@ -692,44 +692,34 @@ impl RouteResolver {
         }
     }
 
-    /// Probes every address at once (four at a time) and answers as soon as the result can't change: the first Ready,
-    /// in candidate order, once every address before it has answered too. An address that never answers (another
-    /// network's, a dead VPN) after it no longer holds the check up for its whole timeout.
+    /// Probes every address at once (a few discovered and remembered ones) and answers as soon as the result can't change:
+    /// the first Ready, in candidate order, once every address before it has answered too. Past twice the timeout any Ready
+    /// will do, so a stuck address before it doesn't hold the check up.
     fn try_wifi(&self, phone: &PairedPhone) -> Resolution {
-        let candidates = Arc::new(self.wifi_candidates(phone));
-        if candidates.is_empty() {
-            return Resolution::new(PhoneStatus::Unreachable);
-        }
-        let (client_of, timeout, phone) = (self.client.clone(), self.wifi_timeout, Arc::new(phone.clone()));
+        let candidates = self.wifi_candidates(phone);
+        let by = std::time::Instant::now() + self.wifi_timeout * 2;
+        let mut results: Vec<Option<Option<Resolution>>> = vec![None; candidates.len()];
         let (tx, rx) = std::sync::mpsc::channel::<(usize, Option<Resolution>)>();
-        let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        for _ in 0..candidates.len().min(4) {
-            let (tx, next, done, candidates, client_of, phone) = (tx.clone(), next.clone(), done.clone(), candidates.clone(), client_of.clone(), phone.clone());
-            std::thread::spawn(move || loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                let Some(ip) = candidates.get(i) else { break };
-                if done.load(std::sync::atomic::Ordering::SeqCst) {
-                    break;
-                }
-                if tx.send((i, RouteResolver::probe_wifi(&client_of, timeout, &phone, ip))).is_err() {
-                    break;
-                }
-            });
+        for (i, ip) in candidates.into_iter().enumerate() {
+            let (tx, client_of, timeout, phone) = (tx.clone(), self.client.clone(), self.wifi_timeout, phone.clone());
+            std::thread::spawn(move || tx.send((i, RouteResolver::probe_wifi(&client_of, timeout, &phone, &ip))));
         }
         drop(tx);
-        let mut results: Vec<Option<Option<Resolution>>> = vec![None; candidates.len()];
-        let answer = loop {
+        loop {
             if let Some(ready) = first_decided_ready(&results) {
-                break ready;
+                return ready;
             }
-            match rx.recv() {
-                Ok((i, found)) => results[i] = Some(found),
-                Err(_) => break pick_wifi_answer(results),
+            let have_one = results.iter().flatten().flatten().any(|r| r.status == PhoneStatus::Ready);
+            let next = if have_one {
+                rx.recv_timeout(by.saturating_duration_since(std::time::Instant::now())).ok()
+            } else {
+                rx.recv().ok()
+            };
+            match next {
+                Some((i, found)) => results[i] = Some(found),
+                None => return pick_wifi_answer(results),
             }
-        };
-        done.store(true, std::sync::atomic::Ordering::SeqCst);
-        answer
+        }
     }
 }
 
@@ -1099,8 +1089,10 @@ pub(crate) mod tests {
     fn resolve_with_delays(net: &FakeNet, discovered: &[&str]) -> (PhoneStatus, String, Duration) {
         let mut net = net.clone();
         net.delays = [(WIFI.to_string(), Duration::from_millis(600)), ("https://192.168.1.99:7480".to_string(), Duration::from_millis(600))].into();
+        let mut resolver = resolver(&net, &[], true, discovered).0;
+        resolver.wifi_timeout = Duration::from_millis(500);
         let started = std::time::Instant::now();
-        let res = resolver(&net, &[], true, discovered).0.resolve(&phone(), RoutePreference::Auto);
+        let res = resolver.resolve(&phone(), RoutePreference::Auto);
         let address = match res.route { Some(RouteSpec::Network { address }) => address, _ => String::new() };
         (res.status, address, started.elapsed())
     }
@@ -1121,6 +1113,18 @@ pub(crate) mod tests {
         let (status, address, took) = resolve_with_delays(&net, &["192.168.1.40", "192.168.1.77"]);
         assert_eq!((status, address.as_str()), (PhoneStatus::Ready, "192.168.1.40"));
         assert!(took >= Duration::from_millis(600), "returned before the better candidate answered: {took:?}");
+    }
+
+    #[test]
+    fn a_phone_at_a_later_address_is_found_while_every_earlier_one_hangs() {
+        let mut net = FakeNet::new(&[(WIFI, answers("ph-1", PingStatus::Paired, false))]);
+        let hanging: Vec<String> = (70..74).map(|n| format!("192.168.1.{n}")).collect();
+        net.delays = hanging.iter().map(|ip| (format!("https://{ip}:7480"), Duration::from_secs(20))).collect();
+        let hanging: Vec<&str> = hanging.iter().map(String::as_str).collect();
+        let started = std::time::Instant::now();
+        let res = resolver(&net, &[], true, &hanging).0.resolve(&phone(), RoutePreference::Auto);
+        assert_eq!((res.status, res.route), (PhoneStatus::Ready, wifi("192.168.1.40")));
+        assert!(started.elapsed() < Duration::from_secs(5), "waited {:?}", started.elapsed());
     }
 
     #[test]

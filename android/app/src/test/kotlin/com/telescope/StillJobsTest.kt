@@ -89,6 +89,17 @@ class StillJobsTest {
     }
 
     @Test
+    fun `a shot taken again after the rest of the series keeps its place in the numbers`() {
+        val jobs = jobs()
+        val id = jobs.start(3, 0)!!
+        // The second shot comes last, with a RAW and a JPEG of its own time each; one more copy of it goes after the series
+        val names = listOf("jpg" to 0, "jpg" to 2, "dng" to 1, "jpg" to 1, "jpg" to 1).mapIndexed { i, (ext, place) ->
+            jobs.newFile(id, ext, 100L + i, place)!!.name.removeSuffix(".part").replace(Regex("^IMG_\\d{8}_\\d{6}_|_$id"), "")
+        }
+        assertEquals(listOf("01.jpg", "03.jpg", "02.dng", "02.jpg", "04.jpg"), names)
+    }
+
+    @Test
     fun `the status counts down, then lists the files as they're written`() {
         val jobs = jobs()
         val id = jobs.start(2, 5_000)!!
