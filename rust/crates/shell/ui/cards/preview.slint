@@ -67,6 +67,8 @@ export component PreviewCard inherits Rectangle {
     in property <bool> skeleton-shown;
     in property <bool> skeleton-on;
     in property <bool> smooth-on;
+    /// The computer is behind with the stream, so the picture here is painted a few times a second (window.rs).
+    in property <bool> sparse;
     in property <bool> reset-shown;
     // Clicks and drags on the picture (FrameLabel): what the mouse would do here, and the square where it last focused
     in property <string> stage-cursor;

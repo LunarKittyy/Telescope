@@ -92,6 +92,8 @@ pub struct Preview {
     /// The Skeleton button, and the people it draws.
     skeleton: bool,
     smooth: bool,
+    /// When the shown stream was last too much for the computer, while the card is painted less often for it.
+    slow_at: Option<u64>,
     people: Vec<Person>,
     /// A click focuses there, and a drag pans (FrameLabel).
     pickable: bool,
@@ -99,7 +101,19 @@ pub struct Preview {
     press: Option<Press>,
 }
 
+/// How long the card is painted less often after the computer was last behind, so it can't switch back and forth.
+const SPARSE_FOR_NS: u64 = 120_000_000_000;
+
 impl Preview {
+    /// Whether the computer is behind with the shown stream: what the preview costs then goes to the camera.
+    fn note_slow(&mut self, host: &mut dyn Host, slow: bool, now: u64) {
+        let before = self.slow_at.is_some();
+        self.slow_at = if slow { Some(now) } else { self.slow_at.filter(|at| now.saturating_sub(*at) < SPARSE_FOR_NS) };
+        if self.slow_at.is_some() != before {
+            host.set_ui_props("card", &json!({"sparse": self.slow_at.is_some()}));
+        }
+    }
+
     /// _idle_text: what the stage says with no frame to show.
     pub fn idle_text(&self, host: &dyn Host) -> String {
         if !host.is_streaming() {
@@ -423,6 +437,11 @@ impl Plugin for Preview {
                 self.window_hidden = !*shown;
                 return self.sync_skeleton_demand(host);
             }
+            Event::StatsUpdated { snapshot } => {
+                let shown = host.focused_source_id().unwrap_or_default();
+                let slow = snapshot.sources.iter().any(|s| s.source_id == shown && s.computer_is_slow());
+                return self.note_slow(host, slow, telescope_core::time::monotonic_ns());
+            }
             Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
             Event::FocusPointAvailable { available } => {
                 self.pickable = *available;
@@ -478,6 +497,9 @@ impl Plugin for Preview {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.press = None;
         self.people.clear();
+        if self.slow_at.take().is_some() {
+            host.set_ui_props("card", &json!({"sparse": false}));
+        }
         self.render(host, true);
         self.show_cursor(host);
         self.show_skeleton(host);
@@ -854,6 +876,22 @@ mod tests {
         next.set_config(&json!({})).unwrap();
         next.on_profile_applied(&mut host);
         assert_eq!(card(&host)["smooth-on"], false);
+    }
+
+    #[test]
+    fn the_card_is_painted_less_while_the_computer_is_behind_and_for_a_while_after() {
+        let (mut p, mut host) = ready();
+        let sparse = |host: &FakeHost| card(host)["sparse"].as_bool().unwrap_or(false);
+        p.note_slow(&mut host, false, 0);
+        assert!(!sparse(&host));
+        p.note_slow(&mut host, true, 1);
+        p.note_slow(&mut host, false, SPARSE_FOR_NS);
+        assert!(sparse(&host));
+        p.note_slow(&mut host, false, SPARSE_FOR_NS + 1);
+        assert!(!sparse(&host));
+        p.note_slow(&mut host, true, SPARSE_FOR_NS + 2);
+        p.on_stream_stop(&mut host);
+        assert!(!sparse(&host));
     }
 
     #[test]

@@ -1360,8 +1360,14 @@ impl Window {
         if again && !resized && !ready && !(tints && self.passes.borrow().tint_newer(source)) {
             return;
         }
-        // Half the frames on the card unless Smooth is on; what it skips only changes what's painted here, and a resized stage paints at once
-        let due = again || self.cadence.borrow_mut().due(number, popout_seen || on("smooth-on"), self.painted.get() == 0 || self.painted_stage.get() != stage);
+        // Half the frames on the card unless Smooth is on, far fewer while the computer is behind; what it skips only changes what's painted here, and a
+        // resized stage paints at once
+        let every = match (popout_seen, on("sparse"), on("smooth-on")) {
+            (true, ..) | (_, false, true) => 1,
+            (_, true, _) => crate::preview::SPARSE,
+            _ => 2,
+        };
+        let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
             crate::preview::Step::Skip => return,

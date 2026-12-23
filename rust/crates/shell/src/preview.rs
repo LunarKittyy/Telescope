@@ -657,28 +657,27 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// Which of a stream's new frames the window's card paints: every second one, counted in frames so the gaps stay even at any
-/// rate, or all of them.
+/// The card paints one frame in this many while the computer is behind.
+pub const SPARSE: u32 = 6;
+
+/// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
 #[derive(Default)]
 pub struct Cadence {
     seen: u64,
-    skip_next: bool,
+    /// New frames to leave out before the next one is painted.
+    skip: u32,
 }
 
 impl Cadence {
-    /// Whether to paint the newest frame. `always` is for a frame that has to be shown whatever the count, or all of them.
-    pub fn due(&mut self, number: u64, every_frame: bool, always: bool) -> bool {
-        if every_frame || always {
-            self.seen = number;
-            self.skip_next = true;
+    /// Whether to paint the newest frame when one in `every` is. `always` is for a frame that has to be shown whatever the count.
+    pub fn due(&mut self, number: u64, every: u32, always: bool) -> bool {
+        let new = std::mem::replace(&mut self.seen, number) != number;
+        if always || every <= 1 || (new && self.skip == 0) {
+            self.skip = every.max(2) - 1;
             return true;
         }
-        if number == self.seen {
-            return false;
-        }
-        self.seen = number;
-        self.skip_next = !self.skip_next;
-        self.skip_next
+        self.skip = self.skip.min(every - 1).saturating_sub(new as u32);
+        false
     }
 }
 
@@ -687,38 +686,45 @@ mod tests {
     use super::*;
 
     // Frames as a timer that looks several times sees them: each new one a few times
-    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every_frame: bool) -> Vec<u64> {
-        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every_frame, false)).filter(|d| *d).count() > 0).collect()
+    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every: u32) -> Vec<u64> {
+        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every, false)).filter(|d| *d).count() > 0).collect()
     }
 
     #[test]
     fn the_card_paints_every_second_frame_however_often_it_looks() {
         let mut c = Cadence::default();
-        assert!(c.due(1, false, true), "a new stream's first frame shows at once");
-        assert_eq!(painted(&mut c, 2..10, false), [3, 5, 7, 9]);
+        assert!(c.due(1, 2, true), "a new stream's first frame shows at once");
+        assert_eq!(painted(&mut c, 2..10, 2), [3, 5, 7, 9]);
     }
 
     #[test]
     fn numbers_needn_t_be_neighbours() {
         // Frame numbers are shared by all the streams
         let mut c = Cadence::default();
-        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, false, false)).collect();
+        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, 2, false)).collect();
         assert_eq!(got.len(), 3, "{got:?}");
     }
 
     #[test]
     fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..5, true), [1, 2, 3, 4]);
-        assert_eq!(painted(&mut c, 5..9, false), [6, 8]);
+        assert_eq!(painted(&mut c, 1..5, 1), [1, 2, 3, 4]);
+        assert_eq!(painted(&mut c, 5..9, 2), [6, 8]);
     }
 
     #[test]
     fn a_frame_that_has_to_show_doesn_t_upset_the_count() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..4, false), [1, 3]);
-        assert!(c.due(4, false, true));
-        assert_eq!(painted(&mut c, 5..8, false), [6]);
+        assert_eq!(painted(&mut c, 1..4, 2), [1, 3]);
+        assert!(c.due(4, 2, true));
+        assert_eq!(painted(&mut c, 5..8, 2), [6]);
+    }
+
+    #[test]
+    fn a_computer_that_is_behind_paints_one_in_six_and_catches_up_at_once_after() {
+        let mut c = Cadence::default();
+        assert_eq!(painted(&mut c, 1..20, SPARSE), [1, 7, 13, 19]);
+        assert_eq!(painted(&mut c, 20..25, 2), [21, 23], "not after the rest of the long gap");
     }
 
     #[test]
