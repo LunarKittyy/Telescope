@@ -543,7 +543,7 @@ fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the
     r.pump();
     forget_sent(&r, "pixel");
     let poll = |state| {
-        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(state));
         r.pump();
         let s = r.w.state.borrow();
         (s.view.zoom, s.vc.shown(&s.view).zoom)
@@ -586,7 +586,7 @@ fn a_phone_change_from_before_a_lens_was_picked_here_doesnt_take_the_pick_back()
     r.pump();
     ui(&r, "camera_control", "card", "lens-picked", vec![json!(1)]);
     let poll = |state| {
-        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(state));
         r.pump();
     };
     // Pinched on the first lens, and read before the phone got the pick
@@ -619,7 +619,7 @@ fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back
     r.pump();
     forget_sent(&r, "pixel");
     r.forget_heard();
-    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: two_lenses(1, 1, "phone") });
+    r.answers("pixel", telescope_shell::sources::Run::Stream(r.session_id("pixel")), telescope_shell::sources::Answer::Polled(two_lenses(1, 1, "phone")));
     r.pump();
     assert!(r.did_hear("panel camera switched 2"), "{:?}", r.heard());
     assert!(r.did_hear("panel polled pixel true"));
