@@ -73,7 +73,11 @@ It's a Spout sender called **Telescope** followed by your phone's name. OBS need
 
 ### A see-through background {#see-through}
 
-Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. If the Background plugin is off, press **Switch on** on the card. Whether it shows through depends on the program reading it.
+Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Whether it shows through depends on the program reading it.
+
+{% <upcoming version="5.5.0"> %}
+Press **Switch on** on the card if the Background plugin is off.
+{% </upcoming> %}
 
 ## The other direction {#from-obs}
 

@@ -27,6 +27,9 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
    - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
    - **Greyed out** in `site-docs/reference/phone-controls.md`
+   - "and VB-Audio's setup prompts you to restart" and the whole sentence after it in `site-docs/guides/phone-microphone.md`
+   - "Then switch the mic off and on again in Telescope." in `site-docs/troubleshooting/sound.md`, and "and restart the computer" before it (the sentence then ends "and confirm the admin prompt.")
+   - "Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope." in `site-docs/reference/sound.md`
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
