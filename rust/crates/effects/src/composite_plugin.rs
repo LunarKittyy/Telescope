@@ -20,9 +20,10 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions::{self, Choice};
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, StreamFrame, Touch};
+use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, StreamFrame, Touch};
 use telescope_core::host::{FrameStore, Host};
 use telescope_core::i18n::{n_, tr};
+use telescope_core::media::PipelineFrame;
 use telescope_core::output::Outputs;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, PresetOption, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
@@ -75,10 +76,10 @@ pub(crate) struct Hub {
     pub(crate) on: bool,
     /// The source id of the stream going to the Telescope camera, where it goes out.
     pub(crate) target: Option<String>,
-    /// (frame, when) the target stream had before the picture.
-    pub(crate) main_frame: Option<(Frame, u64)>,
-    /// What the step last handed on in the target stream, picture or not.
-    pub(crate) handed: Option<Frame>,
+    /// (picture, when) the target stream had before the layout.
+    pub(crate) main_frame: Option<(PipelineFrame, u64)>,
+    /// What the step last handed on in the target stream, laid out or not.
+    pub(crate) handed: Option<PipelineFrame>,
     pub(crate) last_picture_at: Option<u64>,
     /// The frames the clock last drew from, so it doesn't draw the same picture again.
     fallback_key: Option<BTreeSet<(String, Option<u64>)>>,
@@ -137,10 +138,15 @@ impl Shared {
         self.store.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// The newest picture of the stream source_id is, wherever it is.
+    fn newest(&self, source_id: Option<&str>) -> Option<PipelineFrame> {
+        self.store().stream_pictures().into_iter().find(|(id, _)| Some(id.as_str()) == source_id).map(|(_, p)| p)
+    }
+
     /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
     fn frames(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
-        let kept = hub.main_frame.as_ref().filter(|(_, at)| now.saturating_sub(*at) < STALE_NS).map(|(f, _)| f);
-        let main = main.or(kept);
+        let kept = hub.main_frame.as_ref().filter(|(_, at)| main.is_none() && now.saturating_sub(*at) < STALE_NS).map(|(f, _)| f.land());
+        let main = main.or(kept.as_ref());
         let mut out = Frames::new();
         for sf in self.store().stream_frames() {
             if Some(&sf.source_id) == hub.target.as_ref() {
@@ -162,6 +168,50 @@ impl Shared {
         out
     }
 
+    /// frames() for the card to draw from: every other stream's newest picture where it is, with the target stream's own size and stamps.
+    fn pictures(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> (Frames, Vec<(String, PipelineFrame)>) {
+        let others: Vec<(String, PipelineFrame)> = self.store().stream_pictures().into_iter().filter(|(id, p)| Some(id) != hub.target.as_ref() && p.age(now) < STALE_NS).collect();
+        let mut sizes: Frames = others.iter().map(|(id, p)| (id.clone(), (p.metadata().clone(), Some(p.metadata().number)))).collect();
+        if let (Some(target), Some(main)) = (&hub.target, main) {
+            sizes.insert(target.clone(), (main.without_pixels(), None));
+        }
+        (sizes, others)
+    }
+
+    /// step() for a frame that can stay on the card: what the card is to draw in its place.
+    fn compose(&self, frame: &Frame, source_id: &str) -> Composition {
+        let mut hub = self.hub();
+        let _fed = Fed(&self.fed_at);
+        if !hub.on || hub.target.as_deref() != Some(source_id) {
+            return Composition::Leave;
+        }
+        let now = monotonic_ns();
+        let (sizes, others) = self.pictures(&hub, Some(frame), now);
+        if hub.compositor.live_tiles(&sizes) < 2 {
+            return Composition::Leave;
+        }
+        if sizes.values().any(|(f, _)| f.format != PixelFormat::I420) {
+            return Composition::Process;
+        }
+        let size = hub.compositor.size();
+        let (scene, size) = match (hub.compositor.scene_at(&sizes, now), size) {
+            (Some(Some(scene)), Some(size)) => (scene, size),
+            (Some(_), _) => return Composition::Process,
+            (None, _) => return Composition::Leave,
+        };
+        hub.last_picture_at = Some(now);
+        hub.fallback_key = None;
+        Composition::Draw { scene, size, pictures: others }
+    }
+
+    /// What the card made of compose()'s frame.
+    fn composed(&self, own: PipelineFrame, out: Option<&PipelineFrame>) {
+        let mut hub = self.hub();
+        let _fed = Fed(&self.fed_at);
+        hub.main_frame = Some((own, monotonic_ns()));
+        hub.handed = out.cloned();
+    }
+
     /// The frame step of whichever stream source_id is: the picture in place of the target stream's frame.
     fn step(&self, frame: &mut Frame, source_id: &str) {
         let mut hub = self.hub();
@@ -171,15 +221,15 @@ impl Shared {
             return;
         }
         let now = monotonic_ns();
-        hub.main_frame = Some((frame.clone(), now));
+        hub.main_frame = Some((frame.clone().into(), now));
         let frames = self.frames(&hub, Some(frame), now);
         let out = if hub.compositor.live_tiles(&frames) >= 2 { hub.compositor.render(&frames, frame.format) } else { None };
         let Some(mut out) = out else {
-            hub.handed = Some(frame.clone());
+            hub.handed = Some(frame.clone().into());
             return;
         };
         (out.number, out.time_ns, out.capture_ns) = (frame.number, frame.time_ns, frame.capture_ns);
-        hub.handed = Some(out.clone());
+        hub.handed = Some(out.clone().into());
         hub.last_picture_at = Some(now);
         hub.fallback_key = None;
         *frame = out;
@@ -197,9 +247,9 @@ impl Shared {
         }
         let store = self.store();
         // its camera is off, or it hasn't sent a frame yet
-        let Some(current) = store.stream_frame(Some(&target)) else { return false };
+        let Some(current) = self.newest(Some(&target)) else { return false };
         // a later step changed what it sent (the wait screen covers it): drawing would undo that
-        if !hub.handed.as_ref().is_some_and(|h| Arc::ptr_eq(&h.data, &current.frame.data)) {
+        if !hub.handed.as_ref().is_some_and(|h| h.same_picture(&current)) {
             return false;
         }
         let frames = self.frames(&hub, None, now);
@@ -209,9 +259,9 @@ impl Shared {
         if !hub.compositor.has_transition() && (hub.fallback_key.as_ref() == Some(&key) || hub.compositor.live_tiles(&others) == 0) {
             return false;
         }
-        let Some(out) = hub.compositor.render(&frames, main.format) else { return false };
+        let Some(out) = hub.compositor.render(&frames, main.metadata().format) else { return false };
         // not if the stream sent a frame in the meantime: that one has the newer picture
-        if !store.replace_frame(Some(&target), out, current.frame.number) {
+        if !store.replace_frame(Some(&target), out, current.metadata().number) {
             return false;
         }
         hub.fallback_key = Some(key);
@@ -283,6 +333,22 @@ impl CpuStep for CompositeStep {
         } else {
             Touch::Nothing
         }
+    }
+
+    fn idle(&self, source_id: Option<&str>, _cut_out: bool) -> bool {
+        source_id.is_some_and(|id| !self.0.is_target(id))
+    }
+
+    fn composes(&self, source_id: &str) -> bool {
+        self.0.is_target(source_id)
+    }
+
+    fn compose(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Composition {
+        self.0.compose(frame, ctx.source_id())
+    }
+
+    fn composed(&mut self, own: PipelineFrame, out: Option<&PipelineFrame>) {
+        self.0.composed(own, out);
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
@@ -510,7 +576,7 @@ impl CompositePlugin {
     /// The streams with a recent frame, from the store.
     fn fresh_streams(&self) -> BTreeSet<String> {
         let now = monotonic_ns();
-        self.shared.store().stream_frames().into_iter().filter(|f| f.age(now) < STALE_NS).map(|f| f.source_id).collect()
+        self.shared.store().stream_pictures().into_iter().filter(|(_, p)| p.age(now) < STALE_NS).map(|(id, _)| id).collect()
     }
 
     /// Whether a layout can be drawn now: at least two of its streams are sending.
@@ -576,9 +642,9 @@ impl CompositePlugin {
         // hands count where the layout that would cut to this stream shows them
         let hands = self.director.layout_for(&self.layouts, source_id, &|l| Self::drawable(l, &fresh))
             .and_then(|l| l.tiles.iter().find(|t| t.source_id == source_id))
-            .zip(self.shared.store().stream_frame(Some(source_id)))
-            .is_some_and(|(tile, sf)| {
-                let (sw, sh) = (sf.frame.width as f64, sf.frame.height as f64);
+            .zip(self.shared.newest(Some(source_id)))
+            .is_some_and(|(tile, picture)| {
+                let (sw, sh) = (picture.metadata().width as f64, picture.metadata().height as f64);
                 let (cw, ch) = self.size();
                 let (x0, y0, x1, y1) = crate::composite::shown(tile, sw, sh, tile.w * cw as f64, tile.h * ch as f64);
                 people.iter().filter_map(telescope_core::pose::Person::from_value).any(|p| {
@@ -769,7 +835,11 @@ impl CompositePlugin {
         let Some(before) = self.cut_out_note.clone() else { return };
         host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
         let cut_out = self.layout.tiles.iter().filter(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id)));
-        let frames = self.shared.frames(&self.shared.hub(), None, monotonic_ns());
+        let frames = {
+            let hub = self.shared.hub();
+            let main = hub.main_frame.as_ref().map(|(picture, _)| picture.metadata().clone());
+            self.shared.pictures(&hub, main.as_ref(), monotonic_ns()).0
+        };
         let note = cut_out.map(|t| self.cut_out_problem(host, t, &frames)).find(|text| !text.is_empty()).unwrap_or_default();
         if note != before {
             self.cut_out_note = Some(note);
@@ -794,7 +864,7 @@ impl CompositePlugin {
             tr("Active once two streams are running.")
         } else if self.target.is_none() {
             tr("Set to output on {camera} but no stream is running there.").field("camera", camera)
-        } else if self.shared.store().stream_frame(self.target.as_deref()).is_none() {
+        } else if self.shared.newest(self.target.as_deref()).is_none() {
             tr("Will output on {camera} once the stream there sends a picture.").field("camera", camera)
         } else {
             tr("Outputting on {camera}.").field("camera", camera)
@@ -805,7 +875,7 @@ impl CompositePlugin {
             (tr("Nothing in it"), "status_dim")
         } else if live < 2 {
             (tr("Two streams required"), "status_warn")
-        } else if self.target.is_none() || self.shared.store().stream_frame(self.target.as_deref()).is_none() {
+        } else if self.target.is_none() || self.shared.newest(self.target.as_deref()).is_none() {
             (tr("Not going out"), "status_warn")
         } else {
             (tr("Going out"), "status_ok")

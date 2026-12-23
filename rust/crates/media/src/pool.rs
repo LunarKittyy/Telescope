@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
-/// How many of one size are kept: a frame's steps want a few at once.
-const PER_SIZE: usize = 4;
+/// How many of one size are kept: a frame's steps want a few at once, and so does every camera in a layout.
+const PER_SIZE: usize = 24;
 /// A size untouched for this many takes and gives is dropped, so a picture size nobody uses any more doesn't stay.
 const IDLE_TICKS: u64 = 1200;
 
@@ -129,7 +129,7 @@ mod tests {
     fn a_size_keeps_a_few_and_hands_them_back() {
         let alive = Arc::new(AtomicUsize::new(0));
         let mut pool = Pool::new(1 << 30);
-        for _ in 0..10 {
+        for _ in 0..PER_SIZE + 6 {
             pool.give((64, 36), Tex::new(&alive), 100);
         }
         assert_eq!(alive.load(Ordering::SeqCst), PER_SIZE);
@@ -145,8 +145,7 @@ mod tests {
         let mut pool = Pool::new(1000);
         // A window dragged through 200 sizes while a 1080p stream carries on
         for i in 0..200u32 {
-            pool.give((1920, 1080), Tex::new(&alive), 100);
-            let t = pool.take((1920, 1080)).unwrap();
+            let t = pool.take((1920, 1080)).unwrap_or_else(|| Tex::new(&alive));
             pool.give((100 + i, 50), Tex::new(&alive), 100);
             pool.give((1920, 1080), t, 100);
             assert!(alive.load(Ordering::SeqCst) <= 10, "{} textures kept after {i} sizes", alive.load(Ordering::SeqCst));

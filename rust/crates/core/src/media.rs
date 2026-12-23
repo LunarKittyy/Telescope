@@ -462,6 +462,20 @@ impl PipelineFrame {
         &self.frame
     }
 
+    /// How long ago (in ns) the picture was published, at now.
+    pub fn age(&self, now_ns: u64) -> u64 {
+        now_ns.saturating_sub(self.frame.time_ns)
+    }
+
+    /// Whether this is the same picture as other, whatever their stamps.
+    pub fn same_picture(&self, other: &PipelineFrame) -> bool {
+        match (&self.picture, &other.picture) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => Arc::ptr_eq(&self.frame.data, &other.frame.data),
+            _ => false,
+        }
+    }
+
     pub fn picture(&self) -> Option<&Arc<dyn CardPicture>> {
         self.picture.as_ref()
     }
@@ -583,6 +597,8 @@ pub trait FramePipeline: Send {
     fn camera_fit(&self) -> Option<Arc<std::sync::atomic::AtomicU64>> {
         None
     }
+    /// Which stream this is, before its first frame: what its steps answer can depend on it (CpuStep::idle).
+    fn set_source(&mut self, _source_id: &str) {}
     /// Set while no step needs the picture and nothing converts it on the card, so the stream may let pictures wait for the card to scale them. None for a pipeline that never does.
     fn plain_steps(&self) -> Option<Arc<std::sync::atomic::AtomicBool>> {
         None
@@ -617,6 +633,10 @@ pub trait FrameSlot: Send + Sync {
     }
     /// The frame for the virtual camera and a count that goes up whenever it changes.
     fn latest(&self) -> Option<(Frame, u64)>;
+    /// The newest picture the stream itself made, as kept (see latest_picture).
+    fn published_picture(&self) -> Option<PipelineFrame> {
+        self.published().map(PipelineFrame::from)
+    }
     /// Waits until latest's count passes seen, or timeout; true if it did.
     fn wait_newer(&self, seen: u64, timeout: Duration) -> bool;
     /// The stream's phone clock, which is what its frames' capture times were read against (None for a stream with no phone clock), so

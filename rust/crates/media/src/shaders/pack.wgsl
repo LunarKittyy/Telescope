@@ -47,8 +47,8 @@ fn block(at: vec2<u32>) -> Block {
     }
     let w = vec3<i32>(8421, 16515, 3211);
     let d = c - 128;
-    let corner = cpu_colour(y.w, d.x, d.y);
-    let luma = vec4<i32>(weigh(1024, cpu_colour(y.x, d.x, d.y), w), weigh(1024, cpu_colour(y.y, d.x, d.y), w), weigh(1024, cpu_colour(y.z, d.x, d.y), w), weigh(1024, corner, w));
+    let corner = cpu_colour(y.w, d.x, d.y, conv.matrix, conv.green);
+    let luma = vec4<i32>(weigh(1024, cpu_colour(y.x, d.x, d.y, conv.matrix, conv.green), w), weigh(1024, cpu_colour(y.y, d.x, d.y, conv.matrix, conv.green), w), weigh(1024, cpu_colour(y.z, d.x, d.y, conv.matrix, conv.green), w), weigh(1024, corner, w));
     // The upper left pixel's colour gives the chroma back
     let u = weigh(8192, corner, vec3<i32>(-4850, -9535, 14385));
     let v = weigh(8192, corner, vec3<i32>(14385, -12059, -2327));

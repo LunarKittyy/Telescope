@@ -630,6 +630,16 @@ pub enum Touch {
     Changes,
 }
 
+/// What a step that lays several pictures into one has the pipeline do with a frame (CpuStep::compose).
+pub enum Composition {
+    /// The frame goes on as it is.
+    Leave,
+    /// The card draws this scene at this size, from these streams' pictures (this stream's own is the frame).
+    Draw { scene: crate::compose::Scene, size: (u32, u32), pictures: Vec<(String, crate::media::PipelineFrame)> },
+    /// The processor does it (CpuStep::process).
+    Process,
+}
+
 /// An exact copy of a picture in another place: whole quarter turns, or a mirror. No pixel is changed or blended.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Moves {
@@ -692,6 +702,16 @@ pub trait CpuStep: Send {
     fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
         Touch::Changes
     }
+    /// Whether this step lays several streams' pictures into this stream's, which the card can do from the pictures it has (compose).
+    fn composes(&self, _source_id: &str) -> bool {
+        false
+    }
+    /// For a step that composes, in place of process: what to do with this frame, which may have no pixels in memory. Only its size, format, stamps and alpha can be read.
+    fn compose(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Composition {
+        Composition::Process
+    }
+    /// Told what became of a frame compose had the card draw: this stream's own picture from before, and the one that goes out when no later step changed it.
+    fn composed(&mut self, _own: crate::media::PipelineFrame, _out: Option<&crate::media::PipelineFrame>) {}
     /// Told when the pipeline sends a dark frame in place of this step's work because it's skipped, without touch or process being asked. Only for a step that hides.
     fn withheld(&self, _ctx: &dyn FrameContext) {}
     /// For the CPU half of an Either: the shader's uniforms for a frame of this size, asked before each run on the card. A step whose

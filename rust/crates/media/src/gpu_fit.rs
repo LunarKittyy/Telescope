@@ -105,6 +105,7 @@ impl Gpu {
         #[cfg(test)]
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Land);
         self.card_ok()?;
+        self.send_decoders(held)?;
         if held.format != PixelFormat::I420 || width == 0 || height == 0 || held.width == 0 || held.height == 0 {
             return Err(format!("can't fit a {:?} picture into {width}x{height} on the card", held.format));
         }

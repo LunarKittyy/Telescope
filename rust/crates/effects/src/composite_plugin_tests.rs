@@ -132,7 +132,7 @@ impl Rig {
     }
 
     fn set_main(&self, frame: &Frame, at: u64) {
-        self.plugin.shared.hub().main_frame = Some((frame.clone(), at));
+        self.plugin.shared.hub().main_frame = Some((frame.clone().into(), at));
     }
 
     fn draw_stalled(&self, now: u64) -> bool {

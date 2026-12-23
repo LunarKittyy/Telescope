@@ -47,6 +47,7 @@ mod kit_dialogs;
 mod kit_input;
 mod language_shell;
 mod layouts_cost;
+mod layouts_on_card;
 mod lens_pick;
 mod map_wheel_shots;
 mod mcp;

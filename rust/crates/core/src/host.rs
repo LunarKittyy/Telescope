@@ -188,6 +188,10 @@ pub trait FrameStore: Send + Sync {
     /// Every running stream that has sent a picture, in the order they started.
     fn stream_frames(&self) -> Vec<StreamFrame>;
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame>;
+    /// Every running stream's id and newest picture where it is now, on the graphics card or in memory: nothing is read back until someone lands one.
+    fn stream_pictures(&self) -> Vec<(String, crate::media::PipelineFrame)> {
+        self.stream_frames().into_iter().map(|f| (f.source_id, f.frame.into())).collect()
+    }
     /// Sends frame out on source_id's virtual camera in place of the stream's newest one, numbered number; false once it's newer.
     fn replace_frame(&self, source_id: Option<&str>, frame: Frame, number: u64) -> bool;
     /// The frame of source_id's stream (None: the one with no phone picked) from its recent history whose Frame::capture_ns is nearest

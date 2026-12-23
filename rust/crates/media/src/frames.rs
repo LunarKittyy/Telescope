@@ -148,6 +148,10 @@ impl FrameSlot for Slot {
         frame.map(|f| self.in_memory(&f))
     }
 
+    fn published_picture(&self) -> Option<PipelineFrame> {
+        self.state.lock().unwrap().published.clone()
+    }
+
     fn replace(&self, frame: Frame, number: u64) -> bool {
         self.replace_when(frame, number, None)
     }
@@ -242,6 +246,10 @@ fn stream_frame(entry: &(String, String, Arc<dyn FrameSlot>)) -> Option<StreamFr
 impl FrameStore for Frames {
     fn stream_frames(&self) -> Vec<StreamFrame> {
         self.streams().iter().filter_map(stream_frame).collect()
+    }
+
+    fn stream_pictures(&self) -> Vec<(String, PipelineFrame)> {
+        self.streams().iter().filter_map(|(id, _, slot)| Some((id.clone(), slot.published_picture()?))).collect()
     }
 
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {

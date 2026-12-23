@@ -651,6 +651,7 @@ impl StreamWorker {
         stats.set_link(&setup.url, setup.plugin_source);
         stats.set_target_fps(setup.fps.max(1));
         pipeline.set_stats(stats.clone());
+        pipeline.set_source(&setup.source_id);
         pipeline.set_steps(setup.steps);
         let surface_wish = pipeline.surface_wish();
         let camera_fit = pipeline.camera_fit();
