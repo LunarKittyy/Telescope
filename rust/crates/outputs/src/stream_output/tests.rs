@@ -1332,6 +1332,8 @@ fn a_computer_that_cant_hold_the_pick_gets_what_it_can_and_the_pick_stays_saved(
     assert_eq!(asked(&host), (Some(json!([1280, 720])), Some(json!(30))));
     assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true }), "{:?}", host.events);
     assert_eq!((p.get_config()["resolution"].clone(), p.get_config()["fps"].clone()), (json!("1920 x 1080"), json!(60)));
+    let rates = |host: &FakeHost| host.calls.iter().filter(|c| c.starts_with("update_stream_output") && c.contains("fps: Some(Some(")).cloned().collect::<Vec<_>>();
+    assert!(rates(&host).last().is_some_and(|c| c.contains("Some(30)") && c.contains("keep_camera: true")), "a recording of the camera goes on: {:?}", rates(&host));
     p.on_stream_stop(&mut host);
     assert_eq!((p.opening()["width"].clone(), p.opening()["fps"].clone()), (json!(1920), json!(60)), "the next start opens at the pick");
 }

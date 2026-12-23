@@ -497,6 +497,9 @@ pub struct OutputChange {
     pub width: Option<Option<u32>>,
     pub height: Option<Option<u32>>,
     pub fps: Option<Option<u32>>,
+    /// The virtual camera stays open at the rate it has: a new one reopens it, which can end a recording or a call in the program reading it.
+    #[serde(default)]
+    pub keep_camera: bool,
 }
 
 /// A stream running behind the panels.

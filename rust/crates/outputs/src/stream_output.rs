@@ -700,7 +700,7 @@ impl StreamOutputPlugin {
         log::info!("Stream: {} x {} at {} fps from now on, {}", level.size.0, level.size.1, level.fps,
                    if reading.slow { "this computer couldn't keep up" } else { "there is room for it" });
         if self.show_fps() {
-            self.apply_fps(host);
+            self.send_fps(host, true); // a recording or a call goes on, as the camera stays open
         }
         self.reconsider_size(host);
         if self.sizes.current() == Some(live) {
@@ -774,8 +774,12 @@ impl StreamOutputPlugin {
     }
 
     fn apply_fps(&self, host: &mut dyn Host) {
+        self.send_fps(host, false);
+    }
+
+    fn send_fps(&self, host: &mut dyn Host, keep_camera: bool) {
         let fps = self.fps();
-        host.update_stream_output(OutputChange { fps: Some(Some(fps)), ..OutputChange::default() }, None);
+        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, None);
         self.send(host, &json!({"action": "fps_target", "value": fps}));
     }
 

@@ -3889,7 +3889,7 @@ mod tests {
         s.streams.cameras = vec![CameraUse { source_id: "phone-1".into(), slot: 0, label: "Telescope".into(), size: Some((1920, 1080)) }];
         let answers = s.call(0, |_, host| (host.stream_output("phone-1"), host.stream_on_camera(0), host.stream_on_camera(1)));
         assert_eq!(answers, Some(("Telescope".to_string(), Some(("phone-1".to_string(), Some(1920), Some(1080))), None)));
-        let change = OutputChange { width: None, height: None, fps: Some(Some(60)) };
+        let change = OutputChange { fps: Some(Some(60)), ..OutputChange::default() };
         s.call(0, |_, host| host.update_stream_output(change, None));
         assert!(s.effects.iter().any(|e| matches!(e, Effect::UpdateOutput { change: c, source_id: None } if c.fps == Some(Some(60)))));
     }

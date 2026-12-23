@@ -648,10 +648,10 @@ fn a_reconnect_keeps_the_worker_from_hearing_a_gone_stream() {
 fn update_stream_output_forwards_only_provided_values() {
     let r = Rig::new("update-output");
     let change = |change: OutputChange| r.w.update_output(&change, None);
-    change(OutputChange { width: Some(Some(1280)), height: Some(Some(720)), fps: None }); // no-op when idle
+    change(OutputChange { width: Some(Some(1280)), height: Some(Some(720)), ..OutputChange::default() }); // no-op when idle
     r.start();
-    change(OutputChange { width: None, height: None, fps: Some(Some(60)) });
-    change(OutputChange { width: Some(None), height: Some(None), fps: None }); // None: pass-through
+    change(OutputChange { fps: Some(Some(60)), ..OutputChange::default() });
+    change(OutputChange { width: Some(None), height: Some(None), ..OutputChange::default() }); // None: pass-through
     assert_eq!(*r.worker(0).log.lock().unwrap(), ["update_output None None Some(60)", "update_output Some(None) Some(None) None"]);
 }
 
