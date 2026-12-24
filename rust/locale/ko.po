@@ -414,6 +414,10 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -807,6 +811,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Windows에서 카메라 접근이 꺼져 있어요(설정 > 개인 정보 및 보안 > 카메라). 켠 다음 다시 시도해 보세요"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -10416,6 +10424,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}이(가) {computer}에 스트리밍 중임"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone}에서 지금 요청을 받지 않고 있어요. Telescope가 열려 있나요?"
 
@@ -10446,6 +10458,14 @@ msgstr "{phone}: 네트워크에서 찾지 못했어요. iPhone에서 LensLink�
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone}의 배터리가 {level}%예요"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."

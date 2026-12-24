@@ -414,6 +414,10 @@ msgstr "Otra app podría estar usando la cámara web. Cierra la cámara web en e
 msgid "Another app on the phone is using the camera"
 msgstr "Otra app en el teléfono está usando la cámara"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -808,6 +812,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "El acceso a la cámara está desactivado en Windows (Configuración > Privacidad y seguridad > Cámara). Actívalo e intenta de nuevo"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -10440,6 +10448,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} está transmitiendo a {computer}"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} no acepta solicitudes en este momento. ¿Está abierta la app de Telescope?"
 
@@ -10470,6 +10482,14 @@ msgstr "No encontramos {phone} en la red. Abre LensLink en el iPhone. Si cambias
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "La batería de {phone} está al {level} %"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."

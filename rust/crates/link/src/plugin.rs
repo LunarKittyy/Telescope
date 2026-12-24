@@ -844,8 +844,9 @@ impl ConnectionPlugin {
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
+                let name = self.conn().phone(Some(&source_id)).map(|p| p.name.clone()).unwrap_or_else(|| tr("Phone"));
                 host.show_issue("start", Issue {
-                    title: tr("Can't connect to the phone"),
+                    title: tr("Can't reach {phone}").field("phone", &name),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
