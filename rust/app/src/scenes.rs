@@ -2331,6 +2331,9 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             }
         }));
     }
+    // One of each kind of source nobody has named, with made up names
+    scenes.push(Scene::new("sources-picker-kinds", || kinds_setup(Page::Picker { label: "Source".into(), size: (420.0, 640.0) }, WIDTH_THREE_COL)));
+    scenes.push(Scene::new("sources-settings-kinds", || kinds_setup(Page::Settings("sources".into()), 940.0)));
     scenes.push(Scene::new("sources-settings-add", || {
         let (config, sources) = sources_setup(3, 2);
         Setup {
@@ -2361,6 +2364,42 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
                 ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 400.0)
             }
         }));
+    }
+}
+
+/// One of each kind of source, under the names they give themselves.
+fn kinds_setup(page: Page, width: f32) -> Setup {
+    let (mut config, _) = sources_setup(1, 0);
+    let plugins = &mut config["plugin_configs"];
+    plugins["connection"]["phones"][0]["name"] = json!("Slab 4");
+    plugins["connection"]["added_sources"] = json!(["browser", "scrcpy"]);
+    plugins["browser_camera"] = json!({"cameras": [{"id": "browser:2", "number": 2}], "devices": {
+        "browser": {"browser": "Firefox", "system": "Android"}, "browser:2": {"browser": "Safari", "system": "iPhone"}}});
+    plugins["network_stream"] = json!({"streams": [
+        {"id": "network:1", "protocol": "rtsp", "address": "rtsp://192.0.2.20/live", "named": {"title": "Back garden", "settled": true}},
+        {"id": "network:2", "protocol": "rtsp", "address": "rtsp://192.0.2.21/live"},
+        {"id": "network:3", "protocol": "http", "address": "http://shed-pi.local:8080/video"},
+        {"id": "network:4", "protocol": "rtmp", "address": "1935", "named": {"app": "OBS", "device": "studio-laptop", "sender": "192.0.2.30", "settled": true}},
+        {"id": "network:5", "protocol": "srt", "address": "9000"},
+    ]});
+    plugins["lenslink"] = json!({"phones": [{"id": "lenslink:1", "name": "iPhone", "address": "192.0.2.40", "announced": "iPhone"}]});
+    plugins["mobcam"] = json!({"phones": [{"id": "mobcam:1", "name": "iPhone", "udid": "made-up"}]});
+    plugins["scrcpy"] = json!({"device": "made-up", "phones": {"made-up": {"name": "Tablo 9"}}});
+    let found = [("webcam:1", "Integrated Camera", "video", tr("Webcam")), ("webcam:2", "Integrated Camera (infrared)", "video", tr("Webcam")),
+                 ("webcam:3", "Capture card", "video", tr("Webcam")), ("webcam:gphoto2-1", "Mirrorless M1", "video", tr("Camera"))];
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            let mut sources = offered(w, "");
+            sources.sort_by(|a, b| a.id.cmp(&b.id));
+            sources.extend(found.iter().map(|(id, name, icon, kind)| telescope_core::event::SourceName {
+                id: (*id).into(), name: (*name).into(), about: SourceAbout::found(icon, kind.clone()) }));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources });
+            if width < 1000.0 {
+                telescope_shell::settings::open(w, "sources");
+            }
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { sources: true, ..Changes::default() })), config, width, 830.0)
     }
 }
 
