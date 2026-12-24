@@ -271,6 +271,8 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
 struct Read {
     ours: bool,
     corrupt: bool,
+    /// What its track is in by now.
+    codec: ff::AVCodecID,
     size: usize,
     data: Option<Vec<u8>>,
     /// A new configuration that came with it, when it is a size worth reading.
@@ -704,6 +706,14 @@ unsafe extern "C" {
     fn pixel_layout(format: c_int) -> *const ff::AVPixFmtDescriptor;
 }
 
+fn standard(id: ff::AVCodecID) -> Option<Standard> {
+    match id {
+        ff::AVCodecID::AV_CODEC_ID_H264 => Some(Standard::H264),
+        ff::AVCodecID::AV_CODEC_ID_HEVC => Some(Standard::H265),
+        _ => None,
+    }
+}
+
 /// The first video track, checked: H.264 or H.265 in 8 bits, a size that is allowed and a configuration that makes sense.
 unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Result<(c_int, Converter), NetworkError> {
     let mut found = None;
@@ -717,11 +727,7 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     let Some((index, par)) = found else {
         return Err(NetworkError::Failed("the stream has no video".into()));
     };
-    let standard = match (*par).codec_id {
-        ff::AVCodecID::AV_CODEC_ID_H264 => Standard::H264,
-        ff::AVCodecID::AV_CODEC_ID_HEVC => Standard::H265,
-        other => return Err(NetworkError::Unsupported(codec_name(other))),
-    };
+    let standard = standard((*par).codec_id).ok_or_else(|| NetworkError::Unsupported(codec_name((*par).codec_id)))?;
     // What probing saw, for streams whose parameter sets only come with the pictures (SRT)
     let layout = pixel_layout((*par).format);
     if let Some(layout) = layout.as_ref() {
@@ -782,7 +788,8 @@ impl NetFeed {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
                     let size = pkt.size.max(0) as usize;
-                    let mut read = Read { ours, corrupt: ours && pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0, size, data: None, extradata: None, extradata_size: 0 };
+                    let codec = (*(**(*self.input.ctx).streams.add(pkt.stream_index as usize)).codecpar).codec_id;
+                    let mut read = Read { ours, codec, corrupt: ours && pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0, size, data: None, extradata: None, extradata_size: 0 };
                     if ours {
                         let mut side_size = 0usize;
                         let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
@@ -815,6 +822,10 @@ impl NetFeed {
             };
             if !read.ours {
                 continue;
+            }
+            // Opened again, it gets a decoder for what it sends now
+            if standard(read.codec) != Some(self.converter.config().standard()) {
+                return Err(FeedEnd::Error(format!("network stream: the video changed to {}", codec_name(read.codec))));
             }
             if read.size > MAX_PACKET {
                 self.lose_sync();

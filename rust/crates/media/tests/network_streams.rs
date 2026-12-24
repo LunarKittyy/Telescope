@@ -718,6 +718,59 @@ fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_wh
     assert_eq!(notes.refused_size(), Some((4112, 64)));
 }
 
+/// Sends MPEG-TS as it is over SRT, once.
+fn send_transport_stream(data: Vec<u8>, port: u16) -> thread::JoinHandle<()> {
+    use std::io::Write;
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(400));
+        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        // At the speed of a live stream, since SRT drops what comes late
+        for part in data.chunks(data.len() / 200 + 1) {
+            let _ = pipe.write_all(part);
+            thread::sleep(FRAME / 2);
+        }
+        drop(pipe);
+        child.wait().unwrap();
+    })
+}
+
+/// A sender that switches between H.264 and H.265 while it sends, in both directions: the feed ends within a moment and no picture is shown wrong.
+#[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
+fn a_stream_that_changes_its_codec_ends_to_be_opened_again() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    if !ffmpeg_output(&["-encoders"]).is_some_and(|list| list.contains("libx265")) {
+        return eprintln!("no H.265 encoder in this ffmpeg; skipped");
+    }
+    let h265 = || encoded_clip("libx265", "320x240", 3, "mpegts", &["-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"]);
+    let h264 = || encoded_clip(encoder, "320x240", 3, "mpegts", &[]);
+    for (codec, data, next) in [(Codec::H264, [h264(), h265()].concat(), "hevc"), (Codec::H265, [h265(), h264()].concat(), "h264")] {
+        let port = free_port();
+        let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+        let sender = send_transport_stream(data, port);
+        let (opened_as, mut feed) = rx.recv_timeout(Duration::from_secs(20)).expect("the stream opened in time").unwrap_or_else(|why| panic!("{codec:?}: {why:?}"));
+        assert_eq!(opened_as, codec);
+        let mut decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
+        let (mut shown, mut quiet) = (0, Instant::now());
+        let end = loop {
+            match feed.read() {
+                Ok(packet) => {
+                    shown += decoder.decode(&packet).count;
+                    quiet = Instant::now();
+                }
+                Err(end) => break end,
+            }
+        };
+        drop(feed);
+        sender.join().unwrap();
+        eprintln!("{codec:?}: {shown} pictures, ended {:?} after the last one: {end:?}", quiet.elapsed());
+        assert!(shown > 30, "{shown}");
+        assert!(matches!(&end, FeedEnd::Error(why) if why.contains(next)), "{end:?}");
+    }
+}
+
 /// Two FLV files as one: the second's video tags follow the first's, their times moved on, so its sequence header arrives again.
 fn join_flv(first: &[u8], second: &[u8]) -> Vec<u8> {
     fn tags(file: &[u8]) -> Vec<&[u8]> {
@@ -829,19 +882,7 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
 
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
-    let sender = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(400));
-        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
-            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
-        let mut pipe = child.stdin.take().unwrap();
-        // At the speed of a live stream, since SRT drops what comes late
-        for part in data.chunks(data.len() / 200 + 1) {
-            let _ = pipe.write_all(part);
-            thread::sleep(FRAME / 2);
-        }
-        drop(pipe);
-        child.wait().unwrap();
-    });
+    let sender = send_transport_stream(data, port);
     let mut feed = opened(&rx, 20);
     let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
     let mut shown = Vec::new();
