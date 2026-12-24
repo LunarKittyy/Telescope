@@ -23,7 +23,7 @@ if ($Rust) {
     foreach ($want in "$app\ui-kit\ui-kit.slint", "$app\rnnoise.dll", "$app\vcruntime140.dll") {
         if (-not (Test-Path $want)) { $problems += "after install, missing $want" }
     }
-    foreach ($dll in "avcodec-*.dll", "avutil-*.dll", "swresample-*.dll", "swscale-*.dll") {
+    foreach ($dll in "avcodec-*.dll", "avformat-*.dll", "avutil-*.dll", "swresample-*.dll", "swscale-*.dll") {
         if (-not (Get-ChildItem $app -Filter $dll)) { $problems += "after install, no $dll" }
     }
 }
@@ -39,7 +39,7 @@ Set-Content "$app\.update.json" "{}"
 Set-Content "$app\TelescopeDesktop.old.exe" "x"
 if ($Rust) {
     # The next FFmpeg and a new ui-kit file, as an update would leave them
-    Set-Content "$app\avcodec-99.dll" "x"
+    foreach ($dll in "avcodec", "avformat", "avutil", "swresample", "swscale") { Set-Content "$app\$dll-99.dll" "x" }
     Set-Content "$app\ui-kit\new.slint" "x"
 }
 $adb = "$env:LOCALAPPDATA\Telescope\platform-tools"  # adb as Get adb downloads it
@@ -141,8 +141,8 @@ if ((Get-ItemProperty $allKey -ErrorAction SilentlyContinue).InstallLocation -no
 if (Test-Path $userKey) { $problems += "an all-users install also wrote a per-user uninstall entry" }
 if (Test-Path "$app\TelescopeDesktop.exe") { $problems += "an all-users install also went into the user's folder" }
 if (Test-Path "$env:ProgramFiles\Telescope\TelescopeDesktop.exe") { $problems += "an all-users install went into the camera's Program Files\Telescope" }
-# The app's update runs the same setup over it with these switches
-$p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/ALLUSERS", "/RELAUNCH=0", "/DIR=`"$all`"" -Wait -PassThru
+# The app's update runs the same setup over it with these switches. A message box here would wait for an answer that nobody gives
+$p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/ALLUSERS", "/RELAUNCH=0", "/DIR=`"$all`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { $problems += "updating the all-users install exited with $($p.ExitCode)" }
 if (-not (Test-Path "$all\TelescopeDesktop.exe") -or (Test-Path $userKey) -or (Test-Path "$app\TelescopeDesktop.exe")) { $problems += "updating the all-users install changed its mode or folder" }
 $p = Start-Process -FilePath "$all\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru

@@ -9,6 +9,7 @@ autotests = false
 
 [dependencies]
 telescope-core.workspace = true
+telescope-ui-kit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true

@@ -1,4 +1,4 @@
-// The Spout capture card: which frame rate the picked Spout sender is taken at, and what it's sending now.
+// The Spout capture card (PipeWire input on Linux): which frame rate the picked sender is taken at, and what it's sending now.
 
 import { Theme, Icons, Card, RailRow, ChoiceField } from "@ui-kit/ui-kit.slint";
 
@@ -9,10 +9,12 @@ export component SpoutCard inherits Card {
     in-out property <int> fps-current;
     in property <bool> fps-enabled;
     in property <string> fps-tip;
+    // On Linux, where the senders come from PipeWire
+    in property <bool> pipewire;
     callback fps-picked(int);
 
-    title: @tr("Spout capture");
-    tip: @tr("Stream from programs on this computer that share their picture through Spout.");
+    title: root.pipewire ? @tr("PipeWire input") : @tr("Spout capture");
+    tip: root.pipewire ? @tr("Stream from programs on this computer that share their picture through PipeWire.") : @tr("Stream from programs on this computer that share their picture through Spout.");
     icon: Icons.arrow-in;
     header-status: root.status-text;
     header-status-label: @tr("Sender");

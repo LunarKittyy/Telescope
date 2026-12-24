@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """A pretend camera that speaks Telescope's camera API (camera-api.md), to try Telescope with or to start your own from.
 
-    python3 pretend_camera.py            then add http://<this computer>:8088 in Telescope, or pick it from the found ones
+    python3 pretend_camera.py            then add http://<this computer>:8088 in Telescope
     python3 pretend_camera.py --key cat  the same, asking for a key
 
-The API is the first part. The rest draws the picture and announces the camera, which a real device has its own ways for.
+The API is the first part. The rest draws the picture, which a real device has its own way for.
 """
 
 import argparse
@@ -13,7 +13,6 @@ import json
 import math
 import socket
 import struct
-import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -175,43 +174,6 @@ def jpeg_of_squares(squares):
     return JPEG_START + bytes(out) + b"\xff\xd9"
 
 
-SERVICE = "_telescope-camera._tcp.local"
-MDNS = ("224.0.0.251", 5353)
-
-
-def announce(name, port, address):
-    """Answers mDNS questions for cameras, so Telescope finds this one. Most boards and systems have a library for it (Bonjour, Avahi, ESPmDNS)."""
-    def text(*labels):
-        return b"".join(bytes([len(part)]) + part for part in (label.encode() for label in labels)) + b"\0"
-
-    def record(owner, kind, data):
-        return owner + struct.pack(">HHIH", kind, 1 if kind == 12 else 0x8001, 120, len(data)) + data
-
-    service, host = text(*SERVICE.split(".")), text(f"pretend-camera-{port}", "local")
-    instance = text(name[:60], *SERVICE.split("."))
-    records = [
-        record(service, 12, instance),
-        record(instance, 33, struct.pack(">HHH", 0, 0, port) + host),
-        record(instance, 16, b"\0"),
-        record(host, 1, socket.inet_aton(address)),
-    ]
-    message = struct.pack(">HHHHHH", 0, 0x8400, 0, len(records), 0, 0) + b"".join(records)
-
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    for option in ("SO_REUSEADDR", "SO_REUSEPORT"):
-        if hasattr(socket, option):
-            sock.setsockopt(socket.SOL_SOCKET, getattr(socket, option), 1)
-    sock.bind(("", MDNS[1]))
-    sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
-    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(MDNS[0]) + socket.inet_aton(address))
-    sock.sendto(message, MDNS)
-    while True:
-        question, _ = sock.recvfrom(9000)
-        is_question = len(question) > 2 and not question[2] & 0x80
-        if is_question and service[:-1] in question:
-            sock.sendto(message, MDNS)
-
-
 def own_address():
     """This computer's address on its network. Nothing is sent to find it."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -227,16 +189,12 @@ def main():
     options.add_argument("--port", type=int, default=8088, help="0 picks a free one")
     options.add_argument("--name", default=CAMERA["name"])
     options.add_argument("--key", help="ask for this key")
-    options.add_argument("--hidden", action="store_true", help="don't announce the camera on the network")
-    options.add_argument("--address", default=own_address(), help="this computer's address to announce")
     chosen = options.parse_args()
     CAMERA["name"], Api.key = chosen.name, chosen.key
     server = ThreadingHTTPServer(("", chosen.port), Api)
     server.daemon_threads = True
     port = server.server_address[1]
-    if not chosen.hidden:
-        threading.Thread(target=announce, args=(chosen.name, port, chosen.address), daemon=True).start()
-    print(f"Pretend camera at http://{chosen.address}:{port}", flush=True)
+    print(f"Pretend camera at http://{own_address()}:{port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

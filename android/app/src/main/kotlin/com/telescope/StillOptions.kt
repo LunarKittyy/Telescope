@@ -38,7 +38,6 @@ data class StillCaps(
         exposureMaxNs = if (manualSensor) exposureMaxNs else 0L,
         bracketing = manualSensor,
         focusBracketing = manualFocus,
-        focusDistance = manualFocus,
         noiseReductionHq = nrHq, sharpeningHq = edgeHq, hotPixelHq = hotPixelHq, distortionCorrection = distortion,
         burstMax = StillOptions.MAX_SHOTS,
         exposureMinNs = if (manualSensor) exposureMinNs else 0L,
@@ -72,6 +71,13 @@ data class StillRequest(
     val ownSession: Boolean get() = extension != null
     // Each picture's file count: RAW and a processed one come from the same exposure
     val filesPerShot: Int get() = (if (raw) 1 else 0) + (if (format != null) 1 else 0)
+    // About what its files take on the phone, erring high: two bytes a pixel for RAW, and a JPEG rarely has more than half a byte
+    fun roughBytes(caps: StillCaps): Long {
+        fun pixels(size: Pair<Int, Int>?) = (size ?: caps.jpeg).let { it.first.toLong() * it.second }
+        val processed = if (format != null) pixels(if (maxRes) caps.maxResJpeg else caps.jpeg) / 2 else 0L
+        val rawBytes = if (raw) pixels(if (maxRes) caps.maxResRaw else caps.raw) * 2 else 0L
+        return shots.size * (processed + rawBytes)
+    }
     // How long the sensor is busy, for the job's time limit
     val exposureMs: Long get() = shots.sumOf { (it.exposureNs ?: videoExposureNs) / 1_000_000L }
     // Manual stills hold both previews until their exposure settings have been restored.

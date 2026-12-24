@@ -1,12 +1,11 @@
 //! Telescope's camera API (docs/development/camera-api.md): what a camera says about itself, checked, and told in the shape of our own phone's
 //! /v1/state. Everything here comes from the network, so every length, count and number is held to a limit.
 
-use super::address::{parse_http, parse_rtsp};
+use super::client::join;
 use serde_json::{json, Map, Value};
-use telescope_core::i18n::tr;
-use telescope_core::media::NetworkStream;
 use telescope_core::names::clean_name;
-use telescope_core::source::MISSING_CONTROLS;
+use telescope_core::source::{CONTROLS, MISSING_CONTROLS};
+use url::Url;
 
 /// Where the API is on a camera.
 pub(super) const PATH: &str = "/telescope/camera";
@@ -19,21 +18,22 @@ const MAX_TEXT: usize = 64;
 const MAX_UNIT: usize = 8;
 /// Further from 0 than anything a camera counts, and still exact in the window's numbers.
 const MAX_NUMBER: f64 = 1e9;
+/// A range narrower than this has no steps to speak of.
+const NARROWEST: f64 = 1e-6;
 const MAX_STEPS: f64 = 10_000.0;
 const NS: f64 = 1e9;
 /// The nearest a focus can be, in metres: a distance of 0 has no dioptre.
 const NEAREST_M: f64 = 0.01;
-/// The f-numbers a lens with a range stops at, a third of a stop apart.
-const F_STOPS: [f64; 31] = [1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5, 2.8, 3.2, 3.5, 4.0, 4.5, 5.0, 5.6, 6.3, 7.1, 8.0, 9.0, 10.0, 11.0, 13.0, 14.0, 16.0,
-                            18.0, 20.0, 22.0, 25.0, 29.0, 32.0];
+/// More than any lens or exposure has.
+const MAX_EV: f64 = 20.0;
 
 /// What a control is, which its value and what comes with it decide.
 #[derive(Clone, Debug, PartialEq)]
 enum Is {
     Switch(bool),
+    /// `now` is one of the options, or null when the camera says something else.
     Choice { now: Value, options: Vec<Value> },
     Range { now: f64, min: f64, max: f64, step: f64 },
-    Text(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,27 +90,21 @@ impl Is {
     fn read(control: &Map<String, Value>) -> Option<Is> {
         let value = control.get("value")?;
         let usable = |v: &&Value| match v {
-            Value::String(s) => !clean_name(s).is_empty() && s.chars().count() <= MAX_TEXT,
+            Value::String(s) => !s.is_empty() && s.chars().count() <= MAX_TEXT && clean_name(s) == *s,
             v => number(Some(v)).is_some(),
         };
         let options: Vec<Value> = control.get("options").and_then(Value::as_array).into_iter().flatten().filter(usable).take(MAX_OPTIONS).cloned().collect();
         if !options.is_empty() {
-            return Some(Is::Choice { now: value.clone(), options });
+            let now = options.iter().find(|o| same(o, value)).cloned().unwrap_or(Value::Null);
+            return Some(Is::Choice { now, options });
         }
         if let Some(on) = value.as_bool() {
             return Some(Is::Switch(on));
         }
-        let range = number(control.get("min")).zip(number(control.get("max"))).filter(|(min, max)| min < max);
-        if let (Some(now), Some((min, max))) = (number(Some(value)), range) {
-            let step = number(control.get("step")).filter(|s| *s > 0.0 && *s <= max - min && (max - min) / s <= MAX_STEPS).unwrap_or_else(|| usual_step(max - min));
-            return Some(Is::Range { now: now.clamp(min, max), min, max, step });
-        }
-        let text = match value {
-            Value::String(s) => clean_name(s),
-            Value::Number(n) => n.to_string(),
-            _ => return None,
-        };
-        Some(Is::Text(text))
+        let (min, max) = number(control.get("min")).zip(number(control.get("max"))).filter(|(min, max)| max - min >= NARROWEST)?;
+        let now = number(Some(value))?.clamp(min, max);
+        let step = number(control.get("step")).filter(|s| *s > 0.0 && *s <= max - min && (max - min) / s <= MAX_STEPS).unwrap_or_else(|| usual_step(max - min));
+        Some(Is::Range { now, min, max, step })
     }
 }
 
@@ -135,7 +129,6 @@ impl Control {
             Is::Switch(on) => json!(on),
             Is::Choice { now, .. } => now.clone(),
             Is::Range { now, .. } => json!(now),
-            Is::Text(text) => json!(text),
         }
     }
 
@@ -147,7 +140,7 @@ impl Control {
                 let numbers = || options.iter().filter_map(Value::as_f64);
                 Some((numbers().fold(f64::MAX, f64::min), numbers().fold(f64::MIN, f64::max))).filter(|(min, max)| min < max)
             }
-            _ => None,
+            Is::Switch(_) => None,
         }
     }
 
@@ -161,13 +154,12 @@ impl Control {
                 let distance = |o: &Value| o.as_f64().map_or(f64::MAX, |o| (o - wanted).abs());
                 options.iter().filter(|o| o.is_number()).min_by(|a, b| distance(a).total_cmp(&distance(b)))
             }).cloned(),
-            Is::Text(_) => None,
         }
     }
 
     /// The control as the card's own part draws it, with everything already checked.
     fn to_json(&self) -> Value {
-        let label = if self.label.is_empty() { title(&self.name).unwrap_or_else(|| clean_name(&self.name)) } else { self.label.clone() };
+        let label = if self.label.is_empty() { title(&self.name) } else { self.label.clone() };
         let mut control = json!({"name": self.name, "label": label, "unit": self.unit, "disabled": self.disabled, "value": self.now()});
         match &self.is {
             Is::Choice { options, .. } => control["options"] = json!(options),
@@ -176,45 +168,26 @@ impl Control {
                     control[key] = value;
                 }
             }
-            _ => {}
+            Is::Switch(_) => {}
         }
         control
     }
 }
 
-/// What people see for a name of the API that came without a label and has no place on the card.
-fn title(name: &str) -> Option<String> {
-    Some(match name {
-        "zoom" => tr("Zoom"),
-        "torch" => tr("Torch"),
-        "exposureMode" => tr("Exposure mode"),
-        "exposureTime" => tr("Exposure time"),
-        "exposureCompensation" => tr("Exposure compensation"),
-        "iso" => "ISO".into(),
-        "whiteBalanceMode" => tr("White balance mode"),
-        "colorTemperature" => tr("Colour temperature"),
-        "focusMode" => tr("Focus mode"),
-        "focusDistance" => tr("Focus distance"),
-        "brightness" => tr("Brightness"),
-        "contrast" => tr("Contrast"),
-        "saturation" => tr("Saturation"),
-        "sharpness" => tr("Sharpness"),
-        "pan" => tr("Pan"),
-        "tilt" => tr("Tilt"),
-        "aperture" => tr("Aperture"),
-        _ => return None,
-    })
-}
-
-/// The host of an address without its port, user name and path.
-fn host_of(url: &str) -> &str {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let authority = &rest[..rest.find(['/', '?']).unwrap_or(rest.len())];
-    let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
-    match host.strip_prefix('[').and_then(|v6| v6.split_once(']')) {
-        Some((v6, _)) => v6,
-        None => host.split(':').next().unwrap_or(host),
+/// What people see for a control without a label: "Night light" for nightLight.
+fn title(name: &str) -> String {
+    if name == "iso" {
+        return "ISO".into();
     }
+    let mut out = String::new();
+    for c in clean_name(name).chars() {
+        match c {
+            c if out.is_empty() => out.extend(c.to_uppercase()),
+            c if c.is_ascii_uppercase() && out.ends_with(|last: char| last.is_ascii_lowercase()) => out.extend([' ', c.to_ascii_lowercase()]),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 impl Camera {
@@ -233,19 +206,9 @@ impl Camera {
         })
     }
 
-    /// The video's address for a camera at `origin` ("http://192.168.1.50:8080"). It has to be on the camera itself: a device can't send
-    /// Telescope to another one on the network or to this computer. An HTTPS camera's video doesn't go back to HTTP either.
-    pub fn video_at(&self, origin: &str) -> Option<NetworkStream> {
-        if self.video.is_empty() {
-            return None;
-        }
-        if !self.video.contains("://") {
-            return parse_http(&format!("{origin}/{}", self.video.trim_start_matches('/'))).ok();
-        }
-        let stream = parse_http(&self.video).or_else(|_| parse_rtsp(&self.video)).ok()?;
-        let (NetworkStream::Http { url } | NetworkStream::Rtsp { url }) = &stream else { return None };
-        let downgraded = origin.starts_with("https:") && url.starts_with("http:");
-        (host_of(url).eq_ignore_ascii_case(host_of(origin)) && !downgraded).then_some(stream)
+    /// The video's address for a camera at `origin`, if it names one. The client only goes there when it's on the camera itself.
+    pub fn video_at(&self, origin: &Url) -> Option<Url> {
+        join(origin, &self.video).ok().filter(|_| !self.video.is_empty())
     }
 
     fn get(&self, name: &str) -> Option<&Control> {
@@ -260,58 +223,55 @@ impl Camera {
         number(Some(&self.get(name)?.now()))
     }
 
-    /// Whether a mode is on manual, when the camera has both ways and at least one of the values that go with it.
-    fn manual(&self, mode: &str, values: &[&str]) -> Option<bool> {
+    /// Whether a mode is on manual, when the camera has both ways and `values` to go with it.
+    fn manual(&self, mode: &str, values: bool) -> Option<bool> {
         let Is::Choice { now, options } = &self.get(mode)?.is else { return None };
         let has = |name: &str| options.iter().any(|o| o == name);
-        (has("continuous") && has("manual") && values.iter().any(|v| self.bounds(v).is_some())).then(|| now == "manual")
+        (values && has("continuous") && has("manual")).then(|| now == "manual")
+    }
+
+    /// The numbers of a control with a dial, which counts in stops: twice as much at the end as at the start, and some of it in `usual`.
+    fn dial(&self, name: &str, usual: (f64, f64)) -> Option<(f64, f64)> {
+        self.bounds(name).map(|(low, high)| (low.max(usual.0), high.min(usual.1))).filter(|(low, high)| *high >= low * 2.0)
+    }
+
+    fn iso(&self) -> Option<(f64, f64)> {
+        self.dial("iso", (25.0, 102_400.0))
+    }
+
+    /// The shutter in seconds.
+    fn shutter(&self) -> Option<(f64, f64)> {
+        self.dial("exposureTime", (1e-5, 30.0))
     }
 
     fn exposure(&self) -> Option<bool> {
-        self.manual("exposureMode", &["exposureTime", "iso"])
+        self.manual("exposureMode", self.iso().or(self.shutter()).is_some())
     }
 
     fn white_balance(&self) -> Option<bool> {
-        self.manual("whiteBalanceMode", &["colorTemperature"])
+        self.manual("whiteBalanceMode", self.bounds("colorTemperature").is_some())
     }
 
     fn focus(&self) -> Option<bool> {
-        self.manual("focusMode", &["focusDistance"])
-    }
-
-    /// Nanoseconds in one of exposureTime's units.
-    fn shutter_scale(&self) -> f64 {
-        match self.get("exposureTime").map_or("", |c| c.unit.as_str()) {
-            "ms" => NS / 1e3,
-            "us" | "µs" | "μs" => NS / 1e6,
-            _ => NS,
-        }
+        self.manual("focusMode", self.bounds("focusDistance").is_some())
     }
 
     fn zoom_max(&self) -> Option<f64> {
         self.bounds("zoom").map(|(_, max)| max.min(1000.0)).filter(|max| *max > 1.0)
     }
 
-    fn ev_step(&self) -> f64 {
-        match self.get("exposureCompensation").map(|c| &c.is) {
-            Some(Is::Range { step, .. }) => *step,
-            Some(Is::Choice { options, .. }) => {
-                let mut evs: Vec<f64> = options.iter().filter_map(Value::as_f64).collect();
-                evs.sort_by(f64::total_cmp);
-                evs.windows(2).map(|w| w[1] - w[0]).filter(|gap| *gap > 1e-6).fold(1.0, f64::min)
-            }
-            _ => 1.0,
+    /// The lowest and highest exposure compensation and its step, in EV.
+    fn ev(&self) -> Option<(f64, f64, f64)> {
+        match self.get("exposureCompensation")?.is {
+            Is::Range { min, max, step, .. } if min >= -MAX_EV && max <= MAX_EV => Some((min, max, step)),
+            _ => None,
         }
     }
 
     /// The f-numbers the lens can be set to, from the widest opening.
     fn f_stops(&self) -> Vec<f64> {
-        let mut stops = match self.get("aperture").map(|c| &c.is) {
-            Some(Is::Choice { options, .. }) => options.iter().filter_map(Value::as_f64).collect(),
-            Some(Is::Range { min, max, .. }) => F_STOPS.into_iter().filter(|f| f > min && f < max).chain([*min, *max]).collect(),
-            _ => Vec::new(),
-        };
-        stops.retain(|f| (0.1..=512.0).contains(f));
+        let Some(Is::Choice { options, .. }) = self.get("aperture").map(|c| &c.is) else { return Vec::new() };
+        let mut stops: Vec<f64> = options.iter().filter_map(Value::as_f64).filter(|f| (0.1..=512.0).contains(f)).collect();
         stops.sort_by(f64::total_cmp);
         stops.dedup();
         if stops.len() > 1 { stops } else { Vec::new() }
@@ -323,8 +283,9 @@ impl Camera {
             "zoom" => self.zoom_max().is_some(),
             "torch" => matches!(control.is, Is::Switch(_)),
             "exposureMode" => self.exposure().is_some(),
-            "exposureTime" | "iso" => self.exposure().is_some() && control.bounds().is_some(),
-            "exposureCompensation" => control.bounds().is_some(),
+            "exposureTime" => self.exposure().is_some() && self.shutter().is_some(),
+            "iso" => self.exposure().is_some() && self.iso().is_some(),
+            "exposureCompensation" => self.ev().is_some(),
             "whiteBalanceMode" | "colorTemperature" => self.white_balance().is_some(),
             "focusMode" | "focusDistance" => self.focus().is_some(),
             "aperture" => !self.f_stops().is_empty(),
@@ -335,8 +296,8 @@ impl Camera {
     fn missing(&self) -> Vec<&'static str> {
         let mut missing = vec!["lens_choice", "stabilization", "anti_flicker", "low_light", "black_level_lock", "noise_reduction", "sharpening", "tint"];
         for (name, there) in [
-            ("exposure", self.exposure().is_some()), ("iso", self.exposure().is_some() && self.bounds("iso").is_some()),
-            ("shutter", self.exposure().is_some() && self.bounds("exposureTime").is_some()), ("brightness", self.bounds("exposureCompensation").is_some()),
+            ("exposure", self.exposure().is_some()), ("iso", self.exposure().is_some() && self.iso().is_some()),
+            ("shutter", self.exposure().is_some() && self.shutter().is_some()), ("brightness", self.ev().is_some()),
             ("white_balance", self.white_balance().is_some()), ("focus", self.focus().is_some()),
             ("torch", self.get("torch").is_some_and(|c| self.on_card(c))),
         ] {
@@ -348,12 +309,14 @@ impl Camera {
     }
 
     pub fn to_state(&self) -> Value {
-        let scale = self.shutter_scale();
-        let shutter = |v: f64| (v * scale).round().clamp(1e3, 6e11) as i64;
-        let (iso_min, iso_max) = self.bounds("iso").map_or((50, 6400), |(low, high)| (low.max(1.0).round() as i64, high.max(1.0).round() as i64));
-        let (shutter_min, shutter_max) = self.bounds("exposureTime").map_or((100_000, 1_000_000_000), |(low, high)| (shutter(low), shutter(high)));
-        let ev_step = self.ev_step();
-        let (ev_min, ev_max) = self.bounds("exposureCompensation").map_or((0, 0), |(low, high)| ((low / ev_step).round() as i64, (high / ev_step).round() as i64));
+        // Nothing to control, so nothing for the card to show
+        if self.controls.is_empty() {
+            return json!({MISSING_CONTROLS: CONTROLS});
+        }
+        let shutter = |v: f64| (v * NS).round().clamp(1e4, 3e10) as i64;
+        let (iso_min, iso_max) = self.iso().map_or((50, 6400), |(low, high)| (low.round() as i64, high.round() as i64));
+        let (shutter_min, shutter_max) = self.shutter().map_or((100_000, 1_000_000_000), |(low, high)| (shutter(low), shutter(high)));
+        let (ev_min, ev_max, ev_step) = self.ev().map_or((0, 0, 1.0), |(low, high, step)| ((low / step).round() as i64, (high / step).round() as i64, step));
         let dioptres = |m: f64| 1.0 / m.max(NEAREST_M);
         let nearest = self.bounds("focusDistance").map_or(10.0, |(near, _)| dioptres(near));
         let (exposure, focus) = (self.exposure() == Some(true), self.focus() == Some(true));
@@ -423,14 +386,14 @@ impl Camera {
             changes.push((name, value.map(Value::from)));
             changes
         };
-        let shutter = given("shutter").map(|ns| ns / self.shutter_scale());
+        let shutter = given("shutter").map(|ns| ns / NS);
         let (exposure, white_balance, focus) = (self.exposure().is_some(), self.white_balance().is_some(), self.focus().is_some());
         let wanted = match body.get("action").and_then(Value::as_str).unwrap_or("") {
             "auto" if exposure => mode("exposureMode", false),
             "exposure" if exposure => with(with(mode("exposureMode", true), "exposureTime", shutter), "iso", given("iso")),
             // The camera keeps what automatic had
             "exposure_hold" if exposure => mode("exposureMode", true),
-            "ae_comp" => with(Vec::new(), "exposureCompensation", given("value").map(|steps| steps * self.ev_step())),
+            "ae_comp" => with(Vec::new(), "exposureCompensation", given("value").zip(self.ev()).map(|(steps, (.., step))| steps * step)),
             "wb_auto" if white_balance => mode("whiteBalanceMode", false),
             "wb_hold" if white_balance => mode("whiteBalanceMode", true),
             "wb_kelvin" if white_balance => with(mode("whiteBalanceMode", true), "colorTemperature", given("kelvin")),

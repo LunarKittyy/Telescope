@@ -88,7 +88,6 @@ fn too_much_for_the_encoder_stops_and_offers_the_last_size_that_worked() {
     started(&mut p, &mut host);
     p.on_phone_state(&mut host, &state(&[(3840, 2160), (1920, 1080)], Some((1920, 1080))));
     let mut s = state(&[(3840, 2160), (1920, 1080)], Some((3840, 2160)));
-    s["codec_error"] = json!("Too big");
     s["codec_unsupported"] = json!(true);
     s["codec_error_code"] = json!("h264_unavailable");
     s["codec_error_width"] = json!(3840);
@@ -106,7 +105,7 @@ fn too_much_for_the_encoder_stops_and_offers_the_last_size_that_worked() {
 fn the_phone_going_back_to_mjpeg_switches_to_heavy_with_a_banner() {
     let (mut p, mut host) = (plugin(), FakeHost::new());
     let mut s = state(&[(1280, 720)], None);
-    s["codec_error"] = json!("Encoder failed");
+    s["codec_error_code"] = json!("encoder_stopped");
     p.on_phone_state(&mut host, &s);
     assert!(host.calls.iter().any(|c| c == "show_issue h264 Switched to Heavy"));
     assert_eq!(p.stream_format(), FORMAT_MJPEG);
@@ -118,7 +117,6 @@ fn falling_behind_suggests_what_helps_with_the_wifi_hint_first() {
     host.focused = Some("phone1".into());
     let mut s = state(&[(1280, 720)], None);
     s["wifi_band"] = json!("2.4");
-    s["dynamic_bitrate"] = json!(true);
     p.on_phone_state(&mut host, &s);
     p.on_event(&mut host, &Event::StreamBehind { source_id: "phone1".into(), behind: true });
     assert!(host.calls.iter().any(|c| c == "show_issue behind Can't keep up"));
@@ -433,7 +431,7 @@ fn a_size_too_much_for_the_encoder_goes_back_to_the_last_that_worked() {
     failed["codec"] = json!("mjpeg");
     failed["stream_width"] = json!(1280);
     failed["stream_height"] = json!(720);
-    failed["codec_error"] = json!("The camera can't feed H.264 at 1280x720");
+    failed["codec_error_code"] = json!("camera_cant_feed");
     failed["codec_unsupported"] = json!(true);
     p.on_phone_state(&mut host, &failed);
     let i = issue(&host, "encoder").unwrap();
@@ -668,7 +666,7 @@ fn h264_needs_a_decoder_here() {
 fn an_encoder_failure_goes_back_to_mjpeg_with_a_banner() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"format": "h264"})).unwrap();
-    p.on_phone_state(&mut host, &json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_error": "The phone's H.264 encoder stopped"}));
+    p.on_phone_state(&mut host, &json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg", "codec_error_code": "encoder_stopped"}));
     assert_eq!(p.stream_format(), "mjpeg");
     assert_eq!(reconnects(&host), 1);
     assert!(issue(&host, "h264").unwrap().text.contains("encoder stopped"));
@@ -678,7 +676,7 @@ fn an_encoder_failure_goes_back_to_mjpeg_with_a_banner() {
 fn falling_behind_on_heavy_suggests_light_with_a_button() {
     let (mut p, mut host) = phone_a();
     p.set_config(&json!({"format": "mjpeg"})).unwrap();
-    host.show_issue("h264", Issue { title: "Switched to Heavy".into(), text: String::new(), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
+    host.show_issue("h264", Issue { title: "Switched to Heavy".into(), text: String::new(), actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
     assert_eq!((i.title.as_str(), i.text.as_str(), i.kind.as_str()), ("Can't keep up", "Try Light or lower quality.", "warn"));
@@ -699,7 +697,7 @@ fn falling_behind_on_heavy_suggests_light_with_a_button() {
 
 #[test]
 fn falling_behind_without_light_to_offer_has_no_button() {
-    for (fmt, decodable, codecs) in [("h264", true, json!(["mjpeg", "h264"])), ("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
+    for (fmt, decodable, codecs) in [("mjpeg", false, json!(["mjpeg", "h264"])), ("mjpeg", true, json!(["mjpeg"]))] {
         let mut p = StreamOutputPlugin::new(decodable);
         let mut host = FakeHost::new();
         host.focused = Some("phone-a".into());
@@ -718,7 +716,7 @@ fn falling_behind_without_light_to_offer_has_no_button() {
 fn falling_behind_on_light_offers_dynamic() {
     let (mut p, mut host) = phone_a();
     start(&mut p, &mut host, "url");
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true}));
+    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
     assert_eq!(i.text, "Try Dynamic or lower quality.");
@@ -842,22 +840,6 @@ fn dynamic_is_the_bitrate_slider_all_the_way_right() {
 }
 
 #[test]
-fn a_phone_too_old_for_dynamic_says_so() {
-    let (mut p, mut host) = phone_a();
-    let tip = |p: &StreamOutputPlugin| p.props()["bitrate-tip"].as_str().unwrap().to_string();
-    p.set_config(&json!({"bitrate_mbps": -1})).unwrap();
-    assert!(!tip(&p).contains("too old"));
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
-    assert!(tip(&p).contains("too old for Dynamic"));
-    assert_eq!(diag(&p)["Bitrate"], "Dynamic (phone uses Auto)");
-    p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true}));
-    assert!(!tip(&p).contains("too old"));
-    assert_eq!(diag(&p)["Bitrate"], "Dynamic");
-    p.on_event(&mut host, &Event::DeviceChanged { source_id: "another".into() });
-    assert!(!tip(&p).contains("too old"));
-}
-
-#[test]
 fn dynamic_is_no_wider_than_the_readouts_already_there() {
     use telescope_core::text::{app_font, Face, Weight};
     let face = Face::em(app_font(Weight::SemiBold).expect("a font"), 13.0);
@@ -870,7 +852,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     let (mut p, mut host) = phone_a();
     host.focused = Some("phone-b".into());
     p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true}));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true}));
     assert!(host.is_scheduled(T_STOP));
     assert_eq!(host.calls.iter().filter(|c| c.starts_with("stop_stream")).count(), 0, "after the other plugins have this state");
     p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_STOP.into() });
@@ -983,7 +965,7 @@ fn falling_behind_says_when_the_phones_wifi_is_why() {
     ] {
         let (mut p, mut host) = phone_a();
         start(&mut p, &mut host, url);
-        let mut s = json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true});
+        let mut s = json!({"cameras": [], "codecs": ["mjpeg", "h264"]});
         s.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         p.on_phone_state(&mut host, &s);
         behind(&mut p, &mut host, "phone-a", true);
@@ -1120,14 +1102,14 @@ fn resolutions(host: &FakeHost) -> Vec<Value> {
 fn late_frames_and_a_smaller_camera_send_the_smaller_size_and_keep_the_pick() {
     let (mut p, host) = at_4k(true, (1920, 1080));
     assert_eq!(resolutions(&host), [json!({"action": "resolution", "width": 1920, "height": 1080})]);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.sizes.current(), Some((1920, 1080)), "the card shows what is sent");
     assert_eq!(p.get_config()["resolution"], "3840 x 2160", "the pick is what is saved");
     let mut host = host;
     p.on_stream_stop(&mut host);
     assert_eq!(p.get_config()["resolution"], "3840 x 2160");
     assert_eq!(p.opening()["width"], 3840, "the next start opens at the pick");
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
 }
 
 #[test]
@@ -1169,7 +1151,7 @@ fn zooming_in_after_a_trim_goes_back_to_the_pick() {
     p.trim_at = None; // the phone has settled
     p.on_event(&mut host, &Event::ViewStatus { status: json!({"desktop_zoom": 1.5}) });
     assert_eq!(resolutions(&host).last(), Some(&json!({"action": "resolution", "width": 3840, "height": 2160})));
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.trim, None);
 }
 
@@ -1180,7 +1162,7 @@ fn nothing_goes_down_right_after_a_change_and_a_new_pick_ends_the_trim() {
     assert_eq!(resolutions(&host).len(), 1, "the phone is still reopening its camera");
     pick_size(&mut p, &mut host, (1280, 720));
     assert_eq!(p.trim, None);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.get_config()["resolution"], "1280 x 720");
 }
 
@@ -1266,7 +1248,7 @@ fn moving_to_another_phone_gives_the_trimmed_one_its_pick_back() {
     p.on_focus_lost(&mut host);
     assert_eq!(resolutions(&host).last(), Some(&four_k()));
     assert_eq!(p.trim, None);
-    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160 }));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
     assert_eq!(p.get_config()["resolution"], "3840 x 2160");
 }
 
@@ -1293,6 +1275,102 @@ fn a_preset_with_the_size_that_is_being_sent_makes_it_the_pick() {
     assert!(host.events.iter().any(|e| matches!(e, Event::StreamSizeTrimmed { trimmed: false, .. })), "Adjustments stops listing it");
     p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
     assert_eq!(resolutions(&host).len(), 1, "nothing goes back up to 4K");
+}
+
+/// A second of a stream sent at `fps` of which `delivered` got through, with the decoder at work for `busy` of it.
+fn second(p: &mut StreamOutputPlugin, host: &mut FakeHost, fps: u32, delivered: f32, busy: f32) {
+    let series = telescope_core::stats::SourceSeries { delivered_fps: vec![delivered; 5], decoded_fps: vec![delivered; 5], decoder_busy: vec![busy; 5], ..Default::default() };
+    let source = telescope_core::stats::SourceSnapshot { source_id: "phone-a".into(), target_fps: fps, series, ..Default::default() };
+    p.on_event(host, &Event::StatsUpdated { snapshot: telescope_core::stats::Snapshot { sources: vec![source], ..Default::default() } });
+}
+
+/// The stream has run for a while, so readings count.
+fn long_running(p: &mut StreamOutputPlugin) {
+    p.pace.skip_the_start();
+}
+
+/// What the phone was last asked for: (size, rate).
+fn asked(host: &FakeHost) -> (Option<Value>, Option<Value>) {
+    let last = |action: &str| sent(host).into_iter().rev().find(|b| b["action"] == action);
+    (last("resolution").map(|b| json!([b["width"], b["height"]])), last("fps_target").map(|b| b["value"].clone()))
+}
+
+fn too_much() -> (StreamOutputPlugin, FakeHost) {
+    let (mut p, mut host) = phone_a();
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 60})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &on_lens(&FOUR_SIZES, 1920, 1080));
+    long_running(&mut p);
+    for _ in 0..8 {
+        second(&mut p, &mut host, 60, 18.0, 1.0);
+    }
+    (p, host)
+}
+
+#[test]
+fn a_computer_that_cant_hold_the_pick_gets_what_it_can_and_the_pick_stays_saved() {
+    let (mut p, mut host) = too_much();
+    // A third of 1080p60 gets through, which is room for 720p30
+    assert_eq!(asked(&host), (Some(json!([1280, 720])), Some(json!(30))));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true }), "{:?}", host.events);
+    assert_eq!((p.get_config()["resolution"].clone(), p.get_config()["fps"].clone()), (json!("1920 x 1080"), json!(60)));
+    let rates = |host: &FakeHost| host.calls.iter().filter(|c| c.starts_with("update_stream_output") && c.contains("fps: Some(Some(")).cloned().collect::<Vec<_>>();
+    assert!(rates(&host).last().is_some_and(|c| c.contains("Some(30)") && c.contains("keep_camera: true")), "a recording of the camera goes on: {:?}", rates(&host));
+    p.on_stream_stop(&mut host);
+    assert_eq!((p.opening()["width"].clone(), p.opening()["fps"].clone()), (json!(1920), json!(60)), "the next start opens at the pick");
+}
+
+#[test]
+fn a_camera_the_panels_leave_gets_its_own_rate_back_and_not_the_next_one() {
+    let (mut p, mut host) = too_much();
+    let own = p.stream.clone().unwrap();
+    host.calls.clear();
+    p.on_focus_lost(&mut host);
+    let rates: Vec<_> = host.calls.iter().filter(|c| c.starts_with("update_stream_output")).collect();
+    assert!(!rates.is_empty() && rates.iter().all(|c| c.contains("Some(60)") && c.ends_with(&format!("for {own}"))), "{rates:?}");
+}
+
+#[test]
+fn a_pick_a_hold_or_a_preset_ends_what_the_computer_was_sent() {
+    let over = |p: &StreamOutputPlugin, host: &FakeHost| (p.trim.is_none() && p.pace.level().is_none(), asked(host));
+    let (mut p, mut host) = too_much();
+    p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(60)))));
+    second(&mut p, &mut host, 60, 18.0, 1.0);
+    assert_eq!(asked(&host).1, Some(json!(60)), "held");
+    let (mut p, mut host) = too_much();
+    p.pick_fps(&mut host, 48);
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(48)))));
+    let (mut p, mut host) = too_much();
+    pick_size(&mut p, &mut host, (1920, 1080));
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(60)))));
+    let (mut p, mut host) = too_much();
+    p.apply_preset(&mut host, &json!({"resolution": "1920 x 1080", "fps": 30})).unwrap();
+    assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(30)))));
+    assert!(matches!(host.events.iter().rev().find(|e| matches!(e, Event::StreamSizeTrimmed { .. })), Some(Event::StreamSizeTrimmed { trimmed: false, .. })));
+}
+
+#[test]
+fn only_a_lower_rate_is_told_too_and_a_photo_or_a_stack_is_left_alone() {
+    let (mut p, mut host) = phone_a();
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 60})).unwrap();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &on_lens(&FOUR_SIZES, 1920, 1080));
+    long_running(&mut p);
+    let photo = |busy| Event::StillBusyChanged { source_id: "phone-a".into(), busy };
+    for (starts, ends) in [(photo(true), photo(false)), (Event::OneSizeWanted { on: true }, Event::OneSizeWanted { on: false })] {
+        p.on_event(&mut host, &starts);
+        for _ in 0..8 {
+            second(&mut p, &mut host, 60, 40.0, 1.0);
+        }
+        assert_eq!(asked(&host).1, None);
+        p.on_event(&mut host, &ends);
+    }
+    for _ in 0..8 {
+        second(&mut p, &mut host, 60, 40.0, 1.0);
+    }
+    assert_eq!(asked(&host), (None, Some(json!(30))));
+    assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true }));
 }
 
 /// The state of a source that runs its own format (LensLink), at (w, h) and `fps`.
@@ -1326,6 +1404,7 @@ fn a_source_with_its_own_format_is_sent_nothing_nobody_picked() {
     p.on_phone_state(&mut host, &own_state(1920, 1080, 60));
     p.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: T_INITIAL.into() });
     assert!(controls(&host).is_empty(), "{:?}", controls(&host));
+    assert!(telescope_core::testing::is_phone_action(NAME, &p.actions(), "stream.phone_quality"));
     let props = p.props();
     assert_eq!((&props["phone-only-hidden"], &props["own-format"], &props["phone-quality"]), (&json!(false), &json!(true), &json!(1)));
     assert_eq!((&props["fps-items"], &props["fps-current"]), (&json!(["30 fps", "60 fps"]), &json!(1)));

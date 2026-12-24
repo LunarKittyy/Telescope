@@ -51,13 +51,14 @@ It follows from the value. There's no type to fill in.
 | `options` | a list to pick from |
 | `true` or `false` | a switch |
 | `min` and `max` | a slider |
-| only a `value` | the value as text, nothing to change |
+
+Anything else is left out.
 
 A control can also have these:
 
 | Optional | What it does |
 |---|---|
-| `label` | the name people see. Without it they see the control's own name |
+| `label` | the name people see. Without it `nightLight` becomes "Night light" |
 | `unit` | shown after the value |
 | `step` | how far a slider moves at a time. Without it Telescope divides the range into 100 to 1000 steps |
 | `"disabled": true` | can't be used right now, like the shutter while exposure is automatic |
@@ -71,37 +72,30 @@ These get their usual place on the Camera card. The names come from the web's ow
 | `zoom` | 1 is the full picture |
 | `torch` | the light |
 | `exposureMode` | `continuous` (automatic) or `manual`, for `exposureTime` and `iso` |
-| `exposureTime` | the shutter, in seconds unless `unit` says `ms` or `us` (the web standard counts in 100 µs) |
+| `exposureTime` | the shutter in seconds (the web standard counts in 100 µs) |
 | `iso` | |
 | `exposureCompensation` | brightness in EV |
 | `whiteBalanceMode` | `continuous` or `manual`, for `colorTemperature` |
 | `colorTemperature` | in kelvin |
 | `focusMode` | `continuous` or `manual`, for `focusDistance` |
 | `focusDistance` | in metres |
-| `aperture` | the f-number. It isn't in the web standard |
-| `brightness`, `contrast`, `saturation`, `sharpness` | shown below the others |
-| `pan`, `tilt` | in degrees, shown below the others (the web standard counts in arc seconds) |
+| `aperture` | the f-numbers as `options`. It isn't in the web standard |
 
 A mode and its values belong together. `exposureTime` without an `exposureMode` still works, but it's shown below the others.
 
-Any other name works too and is shown there with its label. A camera with several picture sizes can have a `resolution` control with its sizes as `options`, for example.
+Any other name works too and is shown there. A camera with several picture sizes can have a `resolution` control with its sizes as `options`, for example.
 
 ## Video
 
-`video` is a path on the camera, or a full address if it has another port or uses RTSP:
+`video` is a path on the camera like `/stream`, or a full address if it has another port, like `http://192.168.1.50:81/stream`. MJPEG is the easiest to send. Everything else that **Network stream** plays over HTTP works too, like H.264 in MPEG-TS.
 
-- MJPEG over HTTP, like `/stream` or `http://192.168.1.50:81/stream`
-- RTSP with H.264, like `rtsp://192.168.1.50:8554/live`
+It has to be on the camera itself. Telescope doesn't follow a camera to another device, since a camera could otherwise make your computer send requests to other devices and programs.
 
-It has to be on the camera itself. Telescope doesn't open a video address on another device or follow a redirect, since a device on your network could otherwise make your computer send requests to other devices and programs.
-
-## Being found
-
-Announce `_telescope-camera._tcp` over mDNS with the port of the API and the camera shows up in **Add a source** with the name you announce. Without that, people choose **Network stream**, **HTTP** and enter its address. `192.168.1.50` is enough.
+People choose **Add a source**, **Network stream**, **HTTP** and enter the camera's address. `192.168.1.50` is enough, unless the camera shows video at `/`. Then they add `/telescope/camera` to it.
 
 ## With a key
 
-A camera can ask for a key. Every request then has it, the video too when it's HTTP:
+A camera can ask for a key. Every request then has it, the video's too:
 
 ```
 Authorization: Bearer the-key
@@ -109,7 +103,7 @@ Authorization: Bearer the-key
 
 Without the right key the camera answers `401` and the Camera card shows a field for it. The key is saved with the camera's address and isn't sent to another one. If the camera moves to a new address, the key has to be entered again.
 
-On plain HTTP other people on the network can read the key and the video. Use HTTPS on a network you share. The video then has to be HTTPS or RTSP. Without a key, any device on the network can change the camera.
+On plain HTTP other people on the network can read the key and the video. Use HTTPS on a network you share. The video then has to be HTTPS too. Without a key, any device on the network can change the camera.
 
 ## Rules that keep it working
 

@@ -1,7 +1,7 @@
 //! What the photo plugins share about the phone's stills: what a lens can take, the options a set of picks asks for and the folder photos
 //! go to unless told otherwise. Plain helpers with no plugin in them, so Photos and Phototrap each use them without using each other.
 
-use crate::shared::py_float;
+use telescope_core::py;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -13,11 +13,6 @@ pub const EXTENSIONS: [&str; 4] = ["night", "hdr", "bokeh", "auto"];
 /// The shutter speeds offered, in whole stops: the fast ones as fractions of a second (the n of 1/n), then the long ones in seconds.
 const FAST_N: [u32; 12] = [4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4, 2];
 const LONG_S: [f64; 8] = [1.0, 2.0, 4.0, 8.0, 15.0, 30.0, 60.0, 120.0];
-/// What a phone that doesn't say takes for a bracket: the most photos and the most EV away from the middle.
-pub const BRACKET_MAX: i64 = 9;
-pub const EV_MAX: i64 = 6;
-/// The most steps of a focus bracket when the phone doesn't say.
-pub const FOCUS_STEPS_MAX: i64 = 30;
 pub const TIMERS: [i64; 3] = [0, 3, 10];
 
 /// What the lens a stream is on can take (stills.StillCaps), as the link crate describes it. Anything not here isn't offered.
@@ -33,9 +28,9 @@ pub struct StillCaps {
     pub extensions: Vec<String>,
     /// Long exposures up to this; 0 = no manual exposure.
     pub exposure_max_ns: i64,
-    /// The fastest shutter the sensor has; 0 when the phone didn't say, which keeps the list to long exposures.
+    /// The fastest shutter the sensor has.
     pub exposure_min_ns: i64,
-    /// The most photos in an exposure bracket and the most EV a photo is from the middle (the phone's own, else what older phones take).
+    /// The most photos in an exposure bracket and the most EV a photo is from the middle.
     pub bracket_max: i64,
     pub ev_max: i64,
     /// The most steps of a focus bracket.
@@ -146,7 +141,7 @@ impl Default for StillCaps {
     fn default() -> StillCaps {
         StillCaps {
             formats: vec!["jpeg".into()], size: None, max_res: None, max_res_raw: false, extensions: Vec::new(), exposure_max_ns: 0,
-            exposure_min_ns: 0, bracket_max: BRACKET_MAX, ev_max: EV_MAX, focus_steps_max: FOCUS_STEPS_MAX, focus_near_max: 0.0,
+            exposure_min_ns: 0, bracket_max: 2, ev_max: 12, focus_steps_max: 2, focus_near_max: 0.0,
             bracketing: false, focus_bracketing: false, noise_reduction_hq: false, sharpening_hq: false, hot_pixel_hq: false,
             distortion: false, burst_max: 1, extension_sizes: Vec::new(), camera: false, iso: None, shutter: None, shot: None,
         }
@@ -177,7 +172,7 @@ pub fn text<'a>(choices: &'a Choices, key: &str) -> &'a str {
 }
 
 pub fn number(choices: &Choices, key: &str, default: f64) -> f64 {
-    choices.get(key).and_then(py_float).filter(|v| v.is_finite()).unwrap_or(default)
+    choices.get(key).and_then(py::float).filter(|v| v.is_finite()).unwrap_or(default)
 }
 
 /// What the card offers for this lens, given what's picked, as keys. A maker's mode only saves single JPEGs or bursts of them and sets
@@ -231,11 +226,9 @@ pub fn offered(caps: &StillCaps, choices: &Choices) -> Offered {
     Offered { formats, modes, shots, exposures }
 }
 
-/// The shutter speeds this sensor takes, in seconds, slowest last. A phone that doesn't say its fastest shutter gets the long ones only.
+/// The shutter speeds this sensor takes, in seconds, slowest last.
 pub fn shutter_speeds(caps: &StillCaps) -> Vec<f64> {
-    let fastest = if caps.exposure_min_ns > 0 { caps.exposure_min_ns as f64 / 1e9 } else { 1.0 };
-    let longest = caps.exposure_max_ns as f64 / 1e9;
-    speeds(fastest, longest)
+    speeds(caps.exposure_min_ns as f64 / 1e9, caps.exposure_max_ns as f64 / 1e9)
 }
 
 fn speeds(fastest_s: f64, longest_s: f64) -> Vec<f64> {
@@ -366,7 +359,7 @@ pub fn pick_shot(choice: &mut ShotChoice, caps: &StillCaps, shutter: bool, index
     *choice != before
 }
 
-/// The nearest focus a photo can be set to, in diopters; 0 when this camera takes no focus for a photo (an older phone, a DSLR).
+/// The nearest focus a photo can be set to, in diopters; 0 when this camera takes no focus for a photo (a fixed-focus lens, a DSLR).
 pub fn shot_focus_near(caps: Option<&StillCaps>) -> f64 {
     caps.and_then(|c| c.shot.as_ref()).and_then(|c| c.focus.as_ref()).map_or(0.0, |f| f.near_diopters).max(0.0)
 }
@@ -376,14 +369,9 @@ pub fn shot_focus(caps: Option<&StillCaps>, choice: &ShotChoice) -> Option<f64> 
     choice.focus_diopters.filter(|_| shot_focus_near(caps) > 0.0)
 }
 
-/// Where the phone on screen is focused now in diopters: where its lens is (on auto too), or on an older phone the manual focus,
-/// the only time that one says.
+/// Where the lens of the phone on screen is focused now in diopters, on auto too.
 pub fn focus_now(host: &dyn Host) -> Option<f64> {
-    let state = host.phone_state(None)?;
-    if let Some(lens) = state.get("lens_focus").and_then(Value::as_f64) {
-        return Some(lens);
-    }
-    (state.get("focus_mode").and_then(Value::as_str) == Some("manual")).then(|| state.get("focus_distance").and_then(Value::as_f64)).flatten()
+    host.phone_state(None)?.get("lens_focus").and_then(Value::as_f64)
 }
 
 /// How often a card whose Focus slider can be seen asks the phone where its lens is.
@@ -464,7 +452,7 @@ pub fn shot_choice(value: Option<&Value>) -> ShotChoice {
 }
 
 // Keep requested overrides so an unavailable setting is refused instead of silently falling back.
-// The focus is left out on a camera that can't set it, since an older phone would refuse the photo.
+// The focus is left out on a camera that can't set it, since the phone would refuse the photo.
 pub fn add_shot(options: &mut Value, caps: &StillCaps, choice: &ShotChoice, shutter: bool, suppressed: bool) {
     if suppressed { return; }
     let shot = ShotChoice {
@@ -480,15 +468,9 @@ pub fn shutter_n(seconds: f64) -> Option<u32> {
     (seconds < 1.0).then(|| (1.0 / seconds).round() as u32)
 }
 
-/// The photos of a focus bracket the phone can take.
-pub fn focus_steps_cap(caps: &StillCaps) -> i64 {
-    // A phone that says it takes more steps than a burst has them as a bracket of their own; otherwise the burst limit holds
-    if caps.focus_steps_max > FOCUS_STEPS_MAX { caps.focus_steps_max } else { caps.burst_max.min(caps.focus_steps_max.max(2)) }
-}
-
 /// The counts offered for a focus bracket: every one up to 10, then by 2 to 20, by 5 to 50 and by 10 to 100, up to what the phone takes.
 pub fn focus_counts(caps: &StillCaps) -> Vec<i64> {
-    let max = focus_steps_cap(caps).max(2);
+    let max = caps.focus_steps_max.max(2);
     let counts = (2..=10).chain((12..=20).step_by(2)).chain((25..=50).step_by(5)).chain((60..=100).step_by(10));
     counts.filter(|n| *n <= max).collect()
 }
@@ -599,7 +581,7 @@ pub fn build_options(caps: &StillCaps, choices: &Choices, rotation: i32) -> Valu
             opts.insert("bracket_ev".into(), json!(bracket_steps(photos, gap).iter().map(|ev| ev.to_string()).collect::<Vec<_>>().join(",")));
         }
         "focus" => {
-            opts.insert("focus_steps".into(), json!(focus_steps_cap(caps).min(int(choices, "focus_steps", 5).max(2))));
+            opts.insert("focus_steps".into(), json!(caps.focus_steps_max.min(int(choices, "focus_steps", 5).max(2))));
             let (near, far) = focus_range(caps, choices);
             if (near, far) != (caps.focus_near_max, 0.0) {
                 opts.insert("focus_from".into(), json!(near));

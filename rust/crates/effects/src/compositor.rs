@@ -15,6 +15,7 @@ use crate::transition::{self, Spec};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use telescope_core::compose::{self, linear_taps};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::image::{halve_2x2, halve_2x2_into, keep_bytes, over_rows, resample_box, resample_box_into, spare_bytes, with_spares};
 use telescope_core::time::monotonic_ns;
@@ -104,24 +105,6 @@ impl Region<'_> {
     }
 }
 
-/// INTER_LINEAR's taps along an axis of n scaled to n2: (first source, second source, their weights out of 2048).
-fn linear_taps(n: usize, n2: usize) -> Vec<(usize, usize, i32, i32)> {
-    let scale = 1.0 / (n2 as f64 / n as f64);
-    (0..n2).map(|d| {
-        let mut f = ((d as f64 + 0.5) * scale - 0.5) as f32;
-        let mut s = f.floor() as i64;
-        f -= s as f32;
-        if s < 0 {
-            (f, s) = (0.0, 0);
-        }
-        if s >= n as i64 - 1 {
-            (f, s) = (0.0, n as i64 - 1);
-        }
-        let s = s as usize;
-        (s, (s + 1).min(n - 1), ((1.0 - f) * 2048.0).round_ties_even() as i32, (f * 2048.0).round_ties_even() as i32)
-    }).collect()
-}
-
 /// cv2.resize(INTER_LINEAR) of an 8-bit region: whole-number taps across, then down with OpenCV's SSE rounding, banded and AVX2 in core.
 fn linear(src: Region, w2: usize, h2: usize) -> Vec<u8> {
     let (xs, ys) = (linear_taps(src.w, w2), linear_taps(src.h, h2));
@@ -205,6 +188,12 @@ pub fn cover(image: &Rgb, w: usize, h: usize) -> Rgb {
     let scale = (w as f64 / image.w as f64).max(h as f64 / image.h as f64);
     let sw = w.max((image.w as f64 * scale).round_ties_even() as usize);
     let sh = h.max((image.h as f64 * scale).round_ties_even() as usize);
+    // A strip most of which falls outside is cut before it's scaled, as whole it can come to gigabytes
+    let (kw, kh) = (((w as f64 / scale).ceil() as usize).clamp(1, image.w), ((h as f64 / scale).ceil() as usize).clamp(1, image.h));
+    if sw.saturating_mul(sh) > 4 * w * h && (kw, kh) != (image.w, image.h) {
+        let kept = Region { data: &image.data, stride: image.w, ch: 3, x0: (image.w - kw) / 2, y0: (image.h - kh) / 2, w: kw, h: kh };
+        return cover(&Rgb { w: kw, h: kh, data: kept.copy() }, w, h);
+    }
     let scaled = if scale < 1.0 {
         resize_area(&image.data, image.w, image.h, 3, sw, sh)
     } else {
@@ -937,6 +926,34 @@ pub struct RenderTimes {
 
 type BackgroundKey = (String, String, usize, usize);
 
+fn background_key(layout: &Layout, (width, height): (u32, u32)) -> BackgroundKey {
+    (layout.picture.clone(), layout.background.clone(), width.max(1) as usize, height.max(1) as usize)
+}
+
+/// A background ready to draw, with its picture as read: None when it has none or it can't be opened.
+pub(crate) struct Background {
+    key: BackgroundKey,
+    picture: Option<Arc<Rgb>>,
+    drawn: Arc<Rgb>,
+}
+
+/// Works a layout's background out, reading its picture unless it's `kept`. Slow for a big file or a network drive.
+pub(crate) fn make_background(reader: &PictureReader, kept: Option<Arc<Rgb>>, layout: &Layout, size: (u32, u32)) -> Background {
+    let key = background_key(layout, size);
+    let picture = kept.or_else(|| {
+        let read = (!layout.picture.is_empty()).then(|| (reader)(&layout.picture).ok()).flatten().filter(|f| f.width > 0 && f.height > 0)?;
+        to_rgb(&read).map(|data| Arc::new(Rgb { w: read.width as usize, h: read.height as usize, data }))
+    });
+    let drawn = Arc::new(match &picture {
+        Some(p) => cover(p, key.2, key.3),
+        None => {
+            let [b, g, r] = bgr(&layout.background);
+            Rgb::filled(key.2, key.3, [r, g, b])
+        }
+    });
+    Background { key, picture, drawn }
+}
+
 /// composite.Compositor: prepare() on the host thread (it may read the background picture), render() on a stream's thread.
 pub struct Compositor {
     plan: Option<Arc<Plan>>,
@@ -947,8 +964,12 @@ pub struct Compositor {
     pictures: Option<(String, Arc<Rgb>)>,
     /// (picture, colour, size): the background drawn, so moving a tile reuses it.
     backgrounds: Option<(BackgroundKey, Arc<Rgb>)>,
+    /// One worked out before it was needed.
+    ahead: Option<Background>,
+    /// The layout has a background picture that can't be opened.
+    picture_missing: bool,
     /// The background in the planes last drawn in.
-    planes: Vec<(usize, Kind, Arc<Vec<u8>>)>,
+    planes: Vec<(Arc<Rgb>, Kind, Arc<Vec<u8>>)>,
     /// The sizes a background picture was scaled to, for the tests.
     pub covered: Vec<(usize, usize)>,
     transition: Option<Active>,
@@ -957,17 +978,8 @@ pub struct Compositor {
     plane_spares: Vec<Vec<u8>>,
     /// The columns of a mix, worked out again each plane of each picture into the same room.
     cols: Vec<(usize, usize, u32)>,
-    /// The clock of the picture being drawn (ns).
-    now: u64,
-    /// Cut-out tiles (by source id) drawn without an alpha in this picture, and when each one first was.
-    waiting: HashMap<String, u64>,
-    /// The same as of the picture before, so a tile that has an alpha now or isn't cut out any more starts again next time.
-    waiting_before: HashMap<String, u64>,
     times: RenderTimes,
 }
-
-/// How long a cut-out tile whose stream has no alpha stays blank before it is drawn plain (ns).
-const MASK_GRACE_NS: u64 = 1_000_000_000;
 
 impl Default for Compositor {
     fn default() -> Self {
@@ -1043,9 +1055,43 @@ fn nv12_as_i420(frame: &Frame) -> Option<Frame> {
     Some(Frame::new(frame.width, frame.height, PixelFormat::I420, data))
 }
 
+/// Where each of n columns (or rows) reads the old and the new picture and its share of 256 of the new, `p` of the way through a mix.
+fn mix_line(how: transition::Kind, vertical: bool, n: usize, p: f64, aspect: f64) -> Vec<(usize, usize, u32)> {
+    let index = |c: f64| ((c * n as f64).floor().max(0.0) as usize).min(n - 1);
+    (0..n).map(|i| {
+        let cell = transition::cell(how, vertical, (i as f64 + 0.5) / n as f64, p, aspect);
+        (index(cell.a), index(cell.b), (cell.mix * 256.0).round() as u32)
+    }).collect()
+}
+
+/// draw_items' part for one tile, as the card draws it: None for a tile with nothing to draw, Some(None) for one only the processor can.
+fn card_tile(tile: &Tile, placed: Placed, alpha: f64, frames: &Frames) -> Option<Option<compose::Tile>> {
+    let (frame, _) = frames.get(&tile.source_id)?;
+    if tile.cut_out {
+        return Some(None);
+    }
+    if frame.width == 0 || frame.height == 0 {
+        return None;
+    }
+    let area = |(x, y, w, h): (i64, i64, i64, i64)| (x as usize, y as usize, w as usize, h as usize);
+    let (x, y, w, h) = placed.bx;
+    let b = placed.border.max(0);
+    let inner = (x + b, y + b, (w - 2 * b).max(1), (h - 2 * b).max(1));
+    let crop = crop_px(tile, frame.width as i64, frame.height as i64, inner.2, inner.3);
+    let yuv = colour_planes(Kind::I420, { let [b, g, r] = bgr(&tile.border_colour); [r, g, b] });
+    Some(Some(compose::Tile {
+        source: tile.source_id.clone(),
+        crop: area(crop),
+        outer: (area(placed.bx), placed.radius as usize),
+        inner: (area(inner), if b > 0 { placed.inner } else { placed.radius } as usize),
+        border: (b > 0).then(|| [yuv[0], yuv[1], yuv[2]]),
+        share: (alpha.clamp(0.0, 1.0) * 256.0).round() as u32,
+    }))
+}
+
 impl Compositor {
     pub fn new(reader: PictureReader) -> Compositor {
-        Compositor { plan: None, scaled: HashMap::new(), reader, pictures: None, backgrounds: None, planes: Vec::new(), covered: Vec::new(), transition: None, spare: Vec::new(), plane_spares: Vec::new(), cols: Vec::new(), now: 0, waiting: HashMap::new(), waiting_before: HashMap::new(), times: RenderTimes::default() }
+        Compositor { plan: None, scaled: HashMap::new(), reader, pictures: None, backgrounds: None, ahead: None, picture_missing: false, planes: Vec::new(), covered: Vec::new(), transition: None, spare: Vec::new(), plane_spares: Vec::new(), cols: Vec::new(), times: RenderTimes::default() }
     }
 
     pub fn prepare(&mut self, layout: &Layout, size: (u32, u32)) {
@@ -1125,52 +1171,61 @@ impl Compositor {
 
     fn plan_of(&mut self, layout: &Layout, size: (u32, u32)) -> Arc<Plan> {
         let (width, height) = (size.0.max(1) as usize, size.1.max(1) as usize);
-        let background = self.background(layout, width, height);
+        let background = self.background(layout, size);
         let boxes = layout.tiles.iter().map(|tile| place(tile, width, height)).collect();
         Arc::new(Plan { layout: layout.clone(), size: (width, height), background, boxes })
     }
 
+    /// The background picture as read, if it's the one kept.
+    fn kept_picture(&self, layout: &Layout) -> Option<Arc<Rgb>> {
+        self.pictures.as_ref().filter(|(path, _)| *path == layout.picture).map(|(_, rgb)| rgb.clone())
+    }
+
+    /// What make_background needs for a layout whose picture isn't drawn at this size yet: the picture, if it was read before.
+    pub(crate) fn background_wanted(&self, layout: &Layout, size: (u32, u32)) -> Option<Option<Arc<Rgb>>> {
+        let drawn = self.backgrounds.as_ref().is_some_and(|(k, _)| *k == background_key(layout, size));
+        (!layout.picture.is_empty() && !drawn).then(|| self.kept_picture(layout))
+    }
+
+    /// Takes a background made while frames went on being drawn, for the next prepare.
+    pub(crate) fn take_background(&mut self, made: Background) {
+        self.ahead = Some(made);
+    }
+
+    /// Whether the layout has a background picture that couldn't be opened.
+    pub fn picture_missing(&self) -> bool {
+        self.picture_missing
+    }
+
     /// The picture behind the tiles, worked out once per picture, colour and size.
-    fn background(&mut self, layout: &Layout, width: usize, height: usize) -> Arc<Rgb> {
-        let key = (layout.picture.clone(), layout.background.clone(), width, height);
-        if let Some((k, bg)) = &self.backgrounds {
-            if *k == key {
-                return bg.clone();
-            }
+    fn background(&mut self, layout: &Layout, size: (u32, u32)) -> Arc<Rgb> {
+        let key = background_key(layout, size);
+        self.picture_missing = false;
+        if let Some((_, bg)) = self.backgrounds.as_ref().filter(|(k, _)| *k == key) {
+            return bg.clone();
         }
-        let mut picture = None;
-        if !layout.picture.is_empty() {
-            picture = self.pictures.as_ref().filter(|(p, _)| *p == layout.picture).map(|(_, rgb)| rgb.clone());
-            if picture.is_none() {
-                // one that's missing now may be there next time
-                let read = (self.reader)(&layout.picture).ok().filter(|f| f.width > 0 && f.height > 0)
-                    .and_then(|f| to_rgb(&f).map(|data| Rgb { w: f.width as usize, h: f.height as usize, data }));
-                if let Some(rgb) = read {
-                    let rgb = Arc::new(rgb);
-                    self.pictures = Some((layout.picture.clone(), rgb.clone()));
-                    picture = Some(rgb);
-                }
-            }
+        let ahead = self.ahead.take().filter(|a| a.key == key);
+        let made = ahead.unwrap_or_else(|| make_background(&self.reader, self.kept_picture(layout), layout, size));
+        if let Some(picture) = made.picture {
+            self.covered.push((key.2, key.3));
+            self.pictures = Some((layout.picture.clone(), picture));
+        } else if !layout.picture.is_empty() {
+            // one that's missing now may be there next time
+            self.picture_missing = true;
+            return made.drawn;
         }
-        let background = Arc::new(match &picture {
-            Some(p) => {
-                self.covered.push((width, height));
-                cover(p, width, height)
-            }
-            None => {
-                let [b, g, r] = bgr(&layout.background);
-                Rgb::filled(width, height, [r, g, b])
-            }
-        });
         // one at a time: a new size or colour replaces it
-        if picture.is_some() || layout.picture.is_empty() {
-            self.backgrounds = Some((key, background.clone()));
-        }
-        background
+        self.backgrounds = Some((key, made.drawn.clone()));
+        made.drawn
     }
 
     pub fn layout(&self) -> Option<&Layout> {
         self.plan.as_ref().map(|p| &p.layout)
+    }
+
+    /// The canvas the picture is drawn on, None before a layout is prepared.
+    pub fn size(&self) -> Option<(u32, u32)> {
+        self.plan.as_ref().map(|p| (p.size.0 as u32, p.size.1 as u32))
     }
 
     /// How many of the layout's tiles frames has a picture for.
@@ -1185,8 +1240,7 @@ impl Compositor {
     }
 
     fn background_planes(&mut self, plan: &Plan, kind: Kind) -> Arc<Vec<u8>> {
-        let id = Arc::as_ptr(&plan.background) as usize;
-        if let Some((_, _, data)) = self.planes.iter().find(|(i, k, _)| *i == id && *k == kind) {
+        if let Some((_, _, data)) = self.planes.iter().find(|(of, k, _)| Arc::ptr_eq(of, &plan.background) && *k == kind) {
             return data.clone();
         }
         let (w, h) = plan.size;
@@ -1196,7 +1250,7 @@ impl Compositor {
         let data = frame.data.clone();
         // the picture's and the one it leaves, no more
         self.planes.truncate(1);
-        self.planes.insert(0, (id, kind, data.clone()));
+        self.planes.insert(0, (plan.background.clone(), kind, data.clone()));
         data
     }
 
@@ -1208,12 +1262,9 @@ impl Compositor {
 
     /// render() as it is at `now` (ns): partway through a transition, if one is going.
     pub fn render_at(&mut self, frames: &Frames, format: PixelFormat, now: u64) -> Option<Frame> {
-        self.now = now;
-        self.waiting.clear();
         let mut spares = std::mem::take(&mut self.plane_spares);
         let out = with_spares(&mut spares, || self.render_picture(frames, format, now));
         self.plane_spares = spares;
-        std::mem::swap(&mut self.waiting, &mut self.waiting_before);
         out
     }
 
@@ -1236,6 +1287,84 @@ impl Compositor {
         }
         let out = self.draw_plan(&plan, frames, kind, 0);
         Some(Frame::new(plan.size.0 as u32, plan.size.1 as u32, kind.format(), out))
+    }
+
+    /// What render_at would draw at `now`, for the graphics card to draw in I420 from pictures it has: only their size and alpha are looked at here. The outer None is no
+    /// layout yet, the inner one a picture the card can't make the same: a cut-out, or a transition whose mix isn't by line.
+    pub fn scene_at(&mut self, frames: &Frames, now: u64) -> Option<Option<compose::Scene>> {
+        let plan = self.plan.clone()?;
+        if let Some(active) = self.transition.as_mut() {
+            active.start.get_or_insert(now);
+        }
+        if self.transition.as_ref().is_some_and(|a| a.at(now) >= 1.0) {
+            self.end_transition();
+        }
+        // The processor's scaled pictures aren't used while the card draws
+        self.scaled.clear();
+        Some(match self.transition.clone() {
+            Some(active) => self.scene_between(&plan, &active, active.at(now), frames),
+            None => self.drawing_of(&plan, frames).map(compose::Scene::Drawn),
+        })
+    }
+
+    fn backdrop(&mut self, plan: &Plan) -> compose::Backdrop {
+        if plan.layout.picture.is_empty() {
+            let [b, g, r] = bgr(&plan.layout.background);
+            // One pixel through what makes the processor's
+            let mut dot = Frame::new(2, 2, PixelFormat::I420, vec![0; 6]);
+            put_rgb(&mut dot, &[r, g, b].repeat(4));
+            return compose::Backdrop::Colour([dot.data[0], dot.data[4], dot.data[5]]);
+        }
+        compose::Backdrop::Picture(self.background_planes(plan, Kind::I420))
+    }
+
+    fn drawing_of(&mut self, plan: &Plan, frames: &Frames) -> Option<compose::Drawing> {
+        let tiles = plan.layout.tiles.iter().zip(&plan.boxes).filter_map(|(tile, placed)| card_tile(tile, *placed, 1.0, frames)).collect::<Option<Vec<_>>>()?;
+        Some(compose::Drawing { backdrop: self.backdrop(plan), over: Vec::new(), tiles })
+    }
+
+    /// in_transition as a scene.
+    fn scene_between(&mut self, plan: &Plan, active: &Active, t: f64, frames: &Frames) -> Option<compose::Scene> {
+        let (cw, chh) = plan.size;
+        let (spec, from_plan) = (active.spec, active.from.plan());
+        let share = |v: f64| (v * 256.0).round() as u32;
+        if spec.kind.moves_tiles() {
+            let posed = transition::poses_from(spec.kind, &active.from.tiles(), &plan.layout.tiles, t, spec.ease, cw as f64 / chh as f64);
+            let tiles = posed.iter().filter_map(|p| card_tile(&p.tile, place(&p.tile, cw, chh), p.alpha, frames)).collect::<Option<Vec<_>>>()?;
+            let part_way = match &active.from {
+                Start::Tiles { over: Some((to, w)), .. } => Some((to.clone(), *w)),
+                _ => None,
+            };
+            let new = self.backdrop(plan);
+            if part_way.is_none() && from_plan.layout.background == plan.layout.background && from_plan.layout.picture == plan.layout.picture {
+                return Some(compose::Scene::Drawn(compose::Drawing { backdrop: new, over: Vec::new(), tiles }));
+            }
+            let mut over: Vec<(compose::Backdrop, u32)> = part_way.map(|(to, w)| (self.backdrop(&to), share(w))).into_iter().collect();
+            over.push((new, share(transition::effect(spec.ease, t))));
+            return Some(compose::Scene::Drawn(compose::Drawing { backdrop: self.backdrop(&from_plan), over, tiles }));
+        }
+        let from = match &active.from {
+            Start::Frozen { active: inner, to, t } => self.scene_between(to, inner, *t, frames)?,
+            _ => compose::Scene::Drawn(self.drawing_of(&from_plan, frames)?),
+        };
+        let to = self.drawing_of(plan, frames)?;
+        let p = transition::effect(spec.ease, t);
+        use transition::Kind as K;
+        let how = match spec.kind {
+            K::Iris | K::Dissolve => return None,
+            K::Slide | K::Push | K::Wipe | K::Zoom | K::Blinds | K::Curtain | K::Pixelate => {
+                let sizes = [(cw, chh), (cw.div_ceil(2), chh.div_ceil(2))];
+                let columns = sizes.map(|(w, _)| mix_line(spec.kind, false, w, p, cw as f64 / chh as f64));
+                let mut rows = sizes.map(|(_, h)| mix_line(spec.kind, true, h, p, cw as f64 / chh as f64));
+                if !matches!(spec.kind, K::Zoom | K::Pixelate) {
+                    // These read straight across, whatever the row says
+                    rows.iter_mut().for_each(|r| r.iter_mut().enumerate().for_each(|(y, l)| (l.0, l.1) = (y, y)));
+                }
+                compose::Mix::Lines { columns, rows }
+            }
+            _ => compose::Mix::Even(share(p.clamp(0.0, 1.0))),
+        };
+        Some(compose::Scene::Mixed { from: Box::new(from), to, how })
     }
 
     /// How the last render's time split up.
@@ -1319,13 +1448,9 @@ impl Compositor {
         for item in items {
             let (tile, placed) = (item.tile.as_ref(), item.placed);
             let Some((frame, number)) = frames.get(&tile.source_id) else { continue };
-            // a cut-out has nothing to show until its stream's alpha arrives, as the whole frame would flash the room; if none comes it is drawn plain
+            // a cut-out shows nothing without its stream's alpha, however long that takes: the whole frame would show the room
             if tile.cut_out && frame.alpha().is_none() {
-                let since = *self.waiting.get(&tile.source_id).or(self.waiting_before.get(&tile.source_id)).unwrap_or(&self.now);
-                self.waiting.insert(tile.source_id.clone(), since);
-                if self.now.saturating_sub(since) < MASK_GRACE_NS {
-                    continue;
-                }
+                continue;
             }
             let (mut x, mut y, mut w, mut h) = placed.bx;
             let under = (item.alpha < 1.0).then(|| save_region(out, kind, cw, chh, (x as usize, y as usize, w as usize, h as usize)));

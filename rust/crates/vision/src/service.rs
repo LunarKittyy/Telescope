@@ -287,6 +287,8 @@ pub(crate) struct MaskView {
 }
 
 pub(crate) struct MaskSnapshot {
+    /// The time on the service's clock when it was handed out.
+    pub(crate) now: f64,
     pub(crate) mask: Arc<Vec<u8>>,
     pub(crate) at: f64,
     /// When its frame was taken up, for telling which of two models' masks is of the newer frame: `at` can be later by a slow model open.
@@ -297,12 +299,12 @@ pub(crate) struct MaskSnapshot {
 
 impl MaskSnapshot {
     pub(crate) fn fresh(&self) -> bool {
-        monotonic() - self.at <= MASK_MAX_AGE_S
+        self.now - self.at <= MASK_MAX_AGE_S
     }
 
     /// How far behind the picture it is, seconds.
     pub(crate) fn age(&self) -> f64 {
-        monotonic() - self.at
+        self.now - self.at
     }
 }
 
@@ -352,10 +354,10 @@ struct MaskSize {
 }
 
 impl MadeMask {
-    /// Whether it still says where a person is in a picture of w x h: new enough, and of a picture the same shape.
-    fn usable(&self, w: usize, h: usize) -> bool {
+    /// Whether it still says at `now` where a person is in a picture of w x h: new enough, and of a picture the same shape.
+    fn usable(&self, w: usize, h: usize, now: f64) -> bool {
         let (ours, theirs) = ((self.w * h) as f64, (self.h * w) as f64);
-        monotonic() - self.at <= MASK_MAX_AGE_S && (ours - theirs).abs() <= MASK_SHAPE_SLACK * ours.max(theirs)
+        now - self.at <= MASK_MAX_AGE_S && (ours - theirs).abs() <= MASK_SHAPE_SLACK * ours.max(theirs)
     }
 }
 
@@ -402,8 +404,10 @@ pub(crate) struct Cutout {
 }
 
 /// The stream key a stream's cutout masks go under, so they have a mask thread and a model of their own beside the normal ones.
+const CUTOUT: &str = "\u{1}cutout";
+
 pub(crate) fn cutout_key(key: &str) -> String {
-    format!("{key}\u{1}cutout")
+    format!("{key}{CUTOUT}")
 }
 
 pub(crate) struct PeopleState {
@@ -424,6 +428,8 @@ pub(crate) struct PeopleState {
 
 /// One stream's models and its people thread.
 pub(crate) struct StreamVision {
+    /// How many times its view has turned (Inner::turns).
+    turns: Arc<AtomicU64>,
     /// The model's state: the mask thread holds this while the model runs, a frame step never waits for it.
     pub(crate) mask: Mutex<MaskState>,
     pub(crate) newest: Mutex<NewestMask>,
@@ -437,8 +443,9 @@ pub(crate) struct StreamVision {
 }
 
 impl StreamVision {
-    fn new() -> StreamVision {
+    fn new(turns: Arc<AtomicU64>) -> StreamVision {
         StreamVision {
+            turns,
             mask: Mutex::new(MaskState { segment: None, clock: Timestamps::new(), seq: None, mask: None, small: None, at: 0.0, frame_at: 0.0, seen: 0.0, seen_frame: 0.0, ran: None,
                                          motion: Motion::default(), asked: 0.0, turns: 0, fails: 0, geometry: None, space: MaskSpace::default(), unsure: false }),
             newest: Mutex::default(),
@@ -487,10 +494,12 @@ pub(crate) struct Inner {
     pub(crate) hold_people: AtomicBool,
     /// Tests with a real model: a frame step waits for its own mask.
     masks_wait: AtomicBool,
+    /// How long a stream's first frame waits for its mask, FIRST_MASK_WAIT_S but in tests.
+    first_wait: Mutex<std::time::Duration>,
     /// Tests: the clock's bits while it is faked (see Vision::fake_clock), 0 for the real one.
     fake_now: AtomicU64,
-    /// How many times the view has turned (drop_masks), so a mask made for a picture from before one isn't taken for the new picture's.
-    turns: AtomicU64,
+    /// How many times each stream's view has turned (drop_masks), so a mask made for a picture from before one isn't taken for the new picture's.
+    turns: Mutex<HashMap<String, Arc<AtomicU64>>>,
 }
 
 /// The vision service's core, shared with its threads.
@@ -545,8 +554,9 @@ impl Vision {
             give_back: Mutex::new(Box::new(give_back_memory)),
             hold_people: AtomicBool::new(false),
             masks_wait: AtomicBool::new(false),
+            first_wait: Mutex::new(std::time::Duration::from_secs_f64(FIRST_MASK_WAIT_S)),
             fake_now: AtomicU64::new(0),
-            turns: AtomicU64::new(0),
+            turns: Mutex::default(),
         }) }
     }
 
@@ -610,7 +620,7 @@ impl Vision {
     }
 
     /// Seconds on the clock the service goes by: the monotonic one, or the faked one tests move by hand.
-    fn now(&self) -> f64 {
+    pub(crate) fn now(&self) -> f64 {
         match self.inner.fake_now.load(Ordering::SeqCst) {
             0 => monotonic(),
             bits => f64::from_bits(bits),
@@ -621,6 +631,18 @@ impl Vision {
     #[cfg(test)]
     pub(crate) fn fake_clock(&self) {
         self.inner.fake_now.store(monotonic().to_bits(), Ordering::SeqCst);
+    }
+
+    /// Tests: how many frames of a stream the mask thread has finished with.
+    #[cfg(test)]
+    pub(crate) fn masks_done(&self, key: &str) -> u64 {
+        self.stream(key).newest.lock().unwrap().done
+    }
+
+    /// Tests: how long a stream's first frame waits for its mask.
+    #[cfg(test)]
+    pub(crate) fn wait_for_first_mask(&self, longest: std::time::Duration) {
+        *self.inner.first_wait.lock().unwrap() = longest;
     }
 
     #[cfg(test)]
@@ -730,12 +752,18 @@ impl Vision {
     /// A frame step's way in: how sure the model was about each pixel of the newest frame it has done, at w x h, or None when there's
     /// nothing yet. Frame seq goes to the mask thread, and picture() runs there.
     pub fn newest_mask(&self, key: &str, seq: u64, w: usize, h: usize, picture: Picture) -> Option<Arc<Vec<u8>>> {
-        self.newest_mask_in(key, seq, w, h, picture, self.view_epoch())
+        self.newest_mask_in(key, seq, w, h, picture, self.view_epoch(key))
     }
 
-    /// How many times the view has turned. A frame's picture is of the view it went through, so what asks for its mask says which count that was (newest_mask_in).
-    pub fn view_epoch(&self) -> u64 {
-        self.inner.turns.load(Ordering::SeqCst)
+    /// How many times the stream's view has turned. A frame's picture is of the view it went through, so what asks for its mask says which count that was (newest_mask_in).
+    pub fn view_epoch(&self, key: &str) -> u64 {
+        self.turns(key).load(Ordering::SeqCst)
+    }
+
+    /// The stream's count of turns, which its cutout goes by too and which outlives its models.
+    fn turns(&self, key: &str) -> Arc<AtomicU64> {
+        let key = key.strip_suffix(CUTOUT).unwrap_or(key);
+        self.inner.turns.lock().unwrap().entry(key.to_string()).or_default().clone()
     }
 
     /// newest_mask for a picture made when the view had turned `epoch` times: once it has turned again, that picture's mask is of the wrong way round, so none is made or handed out for it.
@@ -778,7 +806,7 @@ impl Vision {
             let has_look = look.is_some();
             let mut look_fn = || look.take().and_then(|f| f());
             let look_arg = has_look.then_some(&mut look_fn as &mut dyn FnMut() -> Option<Vec<u8>>);
-            return self.mask(&mut m, &*backend, Which::Normal, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), epoch, self.now()).map(|mask| MaskSnapshot { mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
+            return self.mask(&mut m, &*backend, Which::Normal, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { now: self.now(), mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
         }
         let Some(backend) = self.ready() else {
             self.load();
@@ -790,7 +818,7 @@ impl Vision {
     /// The high quality cutout's way in, the same as newest_mask from its own model and thread, and never waiting: None while it isn't
     /// downloaded, loading, failed, hasn't a mask yet or its newest is too old, and the caller then has the normal mask to use.
     pub fn newest_cutout(&self, key: &str, seq: u64, w: usize, h: usize, picture: Picture) -> Option<Arc<Vec<u8>>> {
-        self.newest_cutout_in(key, seq, w, h, picture, self.view_epoch())
+        self.newest_cutout_in(key, seq, w, h, picture, self.view_epoch(key))
     }
 
     /// newest_cutout for a picture made when the view had turned `epoch` times (see newest_mask_in).
@@ -826,7 +854,7 @@ impl Vision {
             let has_look = look.is_some();
             let mut look_fn = || look.take().and_then(|f| f());
             let look_arg = has_look.then_some(&mut look_fn as &mut dyn FnMut() -> Option<Vec<u8>>);
-            return self.mask(&mut m, &*backend, Which::Cutout, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), epoch, self.now()).map(|mask| MaskSnapshot { mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
+            return self.mask(&mut m, &*backend, Which::Cutout, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { now: self.now(), mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
         }
         self.newest_from(&key, backend, Which::Cutout, false, seq, w, h, look, picture, epoch, view)
     }
@@ -837,7 +865,7 @@ impl Vision {
         let sv = self.stream(key);
         let mut n = sv.newest.lock().unwrap();
         // Read under the lock drop_masks turns the count with
-        if self.view_epoch() != epoch {
+        if sv.turns.load(Ordering::SeqCst) != epoch {
             return None;
         }
         if n.asked != Some(seq) {
@@ -850,9 +878,9 @@ impl Vision {
             sv.mask_wanted.notify_all();
         }
         let usable = |n: &NewestMask| n.for_view(view).is_some_and(|m| (view.keep_late || m.epoch == epoch)
-            && (view.keep_late && !view.unsure || m.usable(w, h)) && m.space == view.space && compatible_geometry(m.geometry, view.geometry));
+            && (view.keep_late && !view.unsure || m.usable(w, h, self.now())) && m.space == view.space && compatible_geometry(m.geometry, view.geometry));
         if wait && !usable(&n) && !n.gave_up {
-            let (done, until) = (n.done, std::time::Instant::now() + std::time::Duration::from_secs_f64(FIRST_MASK_WAIT_S));
+            let (done, until) = (n.done, std::time::Instant::now() + *self.inner.first_wait.lock().unwrap());
             while !usable(&n) && n.done == done {
                 let Some(left) = until.checked_duration_since(std::time::Instant::now()) else {
                     n.gave_up = true;
@@ -867,10 +895,10 @@ impl Vision {
         let made = n.for_view(view)?;
         let (at, frame_at, made_seq) = (made.at, made.frame_at, made.seq);
         if (made.w, made.h) == (w, h) && made.geometry == view.geometry {
-            return Some(MaskSnapshot { mask: made.mask.clone(), at, frame_at, seq: made_seq });
+            return Some(MaskSnapshot { now: self.now(), mask: made.mask.clone(), at, frame_at, seq: made_seq });
         }
         if let Some(m) = made.sizes.iter().find(|m| m.size == (w, h) && m.geometry == view.geometry) {
-            return Some(MaskSnapshot { mask: m.mask.clone(), at, frame_at, seq: made_seq });
+            return Some(MaskSnapshot { now: self.now(), mask: m.mask.clone(), at, frame_at, seq: made_seq });
         }
         let (base, (bw, bh), geometry, generation) = (made.mask.clone(), (made.w, made.h), made.geometry, made.generation);
         drop(n);
@@ -882,13 +910,13 @@ impl Vision {
         let made = if view.keep_late { &mut n.background } else { &mut n.mask };
         if let Some(made) = made.as_mut().filter(|m| m.generation == generation) {
             if let Some(m) = made.sizes.iter().find(|m| m.size == (w, h) && m.geometry == view.geometry) {
-                return Some(MaskSnapshot { mask: m.mask.clone(), at, frame_at, seq: made_seq });
+                return Some(MaskSnapshot { now: self.now(), mask: m.mask.clone(), at, frame_at, seq: made_seq });
             }
             // Moving crops must not keep a resized mask for every position they pass.
             made.sizes.truncate(3);
             made.sizes.insert(0, MaskSize { size: (w, h), geometry: view.geometry, mask: resized.clone() });
         }
-        Some(MaskSnapshot { mask: resized, at, frame_at, seq: made_seq })
+        Some(MaskSnapshot { now: self.now(), mask: resized, at, frame_at, seq: made_seq })
     }
 
     /// From now on a frame step waits for its own mask, as a test with a real model wants.
@@ -899,7 +927,7 @@ impl Vision {
     /// How sure the model is each pixel of frame `seq` (w x h) is a person, or None when it can't say yet. picture() gives the
     /// frame as RGB and is only called when the model needs it.
     pub fn person_mask(&self, key: &str, seq: u64, w: usize, h: usize, picture: &mut dyn FnMut() -> Option<Rgb>) -> Option<Arc<Vec<u8>>> {
-        self.person_mask_in(key, seq, w, h, picture, self.view_epoch())
+        self.person_mask_in(key, seq, w, h, picture, self.view_epoch(key))
     }
 
     fn person_mask_in(&self, key: &str, seq: u64, w: usize, h: usize, picture: &mut dyn FnMut() -> Option<Rgb>, epoch: u64) -> Option<Arc<Vec<u8>>> {
@@ -910,14 +938,14 @@ impl Vision {
         let sv = self.stream(key);
         let mut m = sv.mask.lock().unwrap();
         m.asked = self.now();
-        self.mask(&mut m, &*backend, Which::Normal, seq, w, h, None, picture, epoch, self.now())
+        self.mask(&mut m, &*backend, Which::Normal, seq, w, h, None, picture, &sv.turns, epoch, self.now())
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn mask(&self, m: &mut MaskState, backend: &dyn Backend, which: Which, seq: u64, w: usize, h: usize, look: Option<&mut dyn FnMut() -> Option<Vec<u8>>>, picture: &mut dyn FnMut() -> Option<Rgb>, epoch: u64, taken: f64)
+    fn mask(&self, m: &mut MaskState, backend: &dyn Backend, which: Which, seq: u64, w: usize, h: usize, look: Option<&mut dyn FnMut() -> Option<Vec<u8>>>, picture: &mut dyn FnMut() -> Option<Rgb>, turns: &AtomicU64, epoch: u64, taken: f64)
             -> Option<Arc<Vec<u8>>> {
         // A picture from before a turn of the view leaves what's kept alone: it's of the old way round, and what it would blend into the next mask is too
-        if self.view_epoch() != epoch {
+        if turns.load(Ordering::SeqCst) != epoch {
             return None;
         }
         if m.turns != epoch {
@@ -1108,7 +1136,7 @@ impl Vision {
         let Some(frame) = picture() else { return };
         p.motion.used();
         p.at = now;
-        p.turns = self.inner.turns.load(Ordering::SeqCst);
+        p.turns = sv.turns.load(Ordering::SeqCst);
         let (w, h) = people_size(frame.w, frame.h, PEOPLE_WIDTH);
         p.frame = Some((if (frame.w, frame.h) == (w, h) { frame } else { frame.area(w, h) }, upright));
         if p.thread.is_none() && !self.inner.hold_people.load(Ordering::SeqCst) {
@@ -1129,7 +1157,7 @@ impl Vision {
         if let Some(sv) = streams.get(key) {
             return sv.clone();
         }
-        let sv = Arc::new(StreamVision::new());
+        let sv = Arc::new(StreamVision::new(self.turns(key)));
         streams.insert(key.to_string(), sv.clone());
         drop(streams);
         let mut tidier = self.inner.tidier.lock().unwrap();
@@ -1184,10 +1212,13 @@ impl Vision {
     }
 
     /// Invalidate strict masks after a view turn; Background retains its source-mapped snapshot.
-    pub fn drop_masks(&self) {
-        // Once, before any stream's: a stream with nothing yet still has its first picture asked about under the new count
-        self.inner.turns.fetch_add(1, Ordering::SeqCst);
-        let streams: Vec<Arc<StreamVision>> = self.inner.streams.lock().unwrap().values().cloned().collect();
+    pub fn drop_masks(&self, key: &str) {
+        // Before the masks: a stream with nothing yet still has its first picture asked about under the new count
+        self.turns(key).fetch_add(1, Ordering::SeqCst);
+        let streams: Vec<Arc<StreamVision>> = {
+            let streams = self.inner.streams.lock().unwrap();
+            [key, &cutout_key(key)].into_iter().filter_map(|k| streams.get(k).cloned()).collect()
+        };
         for sv in streams {
             let mut n = sv.newest.lock().unwrap();
             (n.job, n.asked, n.mask, n.gave_up) = (None, None, None, false);
@@ -1499,7 +1530,7 @@ fn mask_loop(inner: Arc<Inner>, backend: Arc<dyn Backend>, sv: Arc<StreamVision>
         let has_look = look.is_some();
         let mut look_fn = || look.take().and_then(|f| f());
         let look_arg = has_look.then_some(&mut look_fn as &mut dyn FnMut() -> Option<Vec<u8>>);
-        let mask = vision.mask(&mut m, &*backend, which, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), epoch, taken);
+        let mask = vision.mask(&mut m, &*backend, which, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, taken);
         if sv.stopping.load(Ordering::SeqCst) {
             m.segment = None;
         }
@@ -1514,7 +1545,7 @@ fn mask_loop(inner: Arc<Inner>, backend: Arc<dyn Backend>, sv: Arc<StreamVision>
             if geometry.is_some() {
                 n.background = Some(made.clone());
             }
-            if vision.inner.turns.load(Ordering::SeqCst) == epoch {
+            if sv.turns.load(Ordering::SeqCst) == epoch {
                 n.mask = Some(made);
             }
             n.gave_up = false;
@@ -1626,7 +1657,7 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
         Vision { inner: inner.clone() }.note("people", t0);
         let _held = inner.callback_lock.lock().unwrap();
         // not for a stream that ended or a worker that was replaced meanwhile, nor for a picture from before the view turned
-        if !inner.closed.load(Ordering::SeqCst) && !done() && inner.turns.load(Ordering::SeqCst) == turns {
+        if !inner.closed.load(Ordering::SeqCst) && !done() && sv.turns.load(Ordering::SeqCst) == turns {
             (inner.on_people)(&key, people);
         }
     }

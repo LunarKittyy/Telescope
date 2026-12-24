@@ -135,11 +135,10 @@ fn the_step_hands_the_pictures_of_a_shared_stream_to_a_sender_and_skips_the_othe
     let (mut p, mut host, log) = plugin();
     toggle(&mut p, &mut host, true);
     let mut tap = step(&mut p);
-    assert_eq!(tap.touch(&Ctx("phone-a".into())), Touch::Reads);
-    assert_eq!(tap.touch(&Ctx("phone-b".into())), Touch::Nothing);
-    let mut frame = picture(2, 2, 5);
-    tap.process(&mut frame, &Ctx("phone-a".into()));
-    tap.process(&mut frame, &Ctx("phone-b".into()));
+    assert!(tap.idle(Some("phone-a"), false), "a shared stream's picture isn't brought into memory on the stream's own thread");
+    let frame = picture(2, 2, 5);
+    tap.finished(&frame.clone().into(), &Ctx("phone-a".into()));
+    tap.finished(&frame.clone().into(), &Ctx("phone-b".into()));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     assert_eq!(log.opened.lock().unwrap().len(), 1, "only the shared stream has a sender");
     assert_eq!(frame.data[0], 5, "the picture is left as it is");
@@ -160,7 +159,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
     let worker = Worker::spawn("Telescope test".into(), Arc::new(Mock(log.clone())), tell, Duration::from_secs(60), Duration::from_secs(60), true).unwrap();
     // Packing NV12 would report a format error, so Idle proves packing was skipped.
     let unsupported = Frame::new(2, 2, PixelFormat::Nv12, vec![0; 6]);
-    assert!(worker.put(unsupported.clone()));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert!(log.sent.lock().unwrap().is_empty());
     assert_eq!(log.opened.lock().unwrap().len(), 1);
@@ -168,22 +167,22 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
 
     log.no_reader.store(false, Ordering::SeqCst);
     let frame = Frame::new(2, 2, PixelFormat::Rgba, [10, 20, 30, 0].repeat(4));
-    assert!(worker.put(frame.clone()));
-    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
+    assert!(worker.put(frame.clone(), true, Box::new(|| true)));
+    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Solid(2, 2));
     assert_eq!(log.sent.lock().unwrap()[0], [30, 20, 10, 255].repeat(4));
 
     log.no_reader.store(true, Ordering::SeqCst);
-    assert!(worker.put(unsupported.clone()));
+    assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Idle);
     assert_eq!(log.sent.lock().unwrap().len(), 1);
     assert_eq!(log.closed.load(Ordering::SeqCst), 0);
 
     log.no_reader.store(false, Ordering::SeqCst);
-    assert!(worker.put(frame));
-    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
+    assert!(worker.put(frame, true, Box::new(|| true)));
+    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Solid(2, 2));
     assert_eq!(log.sent.lock().unwrap().len(), 2);
     assert_eq!(log.opened.lock().unwrap().len(), 1);
-    assert!(worker.put(unsupported));
+    assert!(worker.put(unsupported, true, Box::new(|| true)));
     assert_eq!(states.recv_timeout(timeout).unwrap(), State::Failed(Problem::Format));
 }
 
@@ -192,11 +191,11 @@ fn switching_a_stream_off_takes_its_sender_down() {
     let (mut p, mut host, log) = plugin();
     toggle(&mut p, &mut host, true);
     let mut tap = step(&mut p);
-    tap.process(&mut picture(2, 2, 1), &Ctx("phone-a".into()));
+    tap.finished(&picture(2, 2, 1).into(), &Ctx("phone-a".into()));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     toggle(&mut p, &mut host, false);
     assert_eq!(log.closed.load(Ordering::SeqCst), 1);
-    tap.process(&mut picture(2, 2, 1), &Ctx("phone-a".into()));
+    tap.finished(&picture(2, 2, 1).into(), &Ctx("phone-a".into()));
     assert_eq!(log.opened.lock().unwrap().len(), 1, "a step that was already out there makes no new sender");
 }
 
@@ -209,9 +208,9 @@ fn a_stream_that_stops_sending_lets_its_sender_go_and_a_new_picture_makes_anothe
     p.shared = shared;
     toggle(&mut p, &mut host, true);
     let mut tap = step(&mut p);
-    tap.process(&mut picture(2, 2, 1), &Ctx("phone-a".into()));
+    tap.finished(&picture(2, 2, 1).into(), &Ctx("phone-a".into()));
     wait_for("the sender to go", || log.closed.load(Ordering::SeqCst) == 1);
-    tap.process(&mut picture(2, 2, 2), &Ctx("phone-a".into()));
+    tap.finished(&picture(2, 2, 2).into(), &Ctx("phone-a".into()));
     wait_for("another sender", || log.opened.lock().unwrap().len() == 2);
 }
 
@@ -236,7 +235,7 @@ fn the_card_says_what_the_shown_stream_is_doing() {
     assert_eq!(p.props()["checked"], json!(true));
     assert!(p.props()["status-text"].as_str().unwrap().contains("Telescope"), "{}", p.props());
     let mut tap = step(&mut p);
-    tap.process(&mut picture(4, 2, 1), &Ctx("phone-a".into()));
+    tap.finished(&picture(4, 2, 1).into(), &Ctx("phone-a".into()));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     wait_for("the state", || p.props()["status-kind"] == json!("status_ok"));
     assert!(p.props()["status-text"].as_str().unwrap().contains("4 × 2"));
@@ -256,7 +255,7 @@ fn a_thread_that_ends_after_its_stream_was_switched_off_leaves_no_state_behind()
     let (mut p, mut host, log) = plugin();
     toggle(&mut p, &mut host, true);
     let mut tap = step(&mut p);
-    tap.process(&mut picture(2, 2, 1), &Ctx("phone-a".into()));
+    tap.finished(&picture(2, 2, 1).into(), &Ctx("phone-a".into()));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     toggle(&mut p, &mut host, false);
     toggle(&mut p, &mut host, true);
@@ -318,13 +317,13 @@ fn the_cut_out_goes_out_as_alpha_only_for_a_stream_that_asked() {
     let cut = |frame: &mut Frame| assert!(frame.set_alpha(Arc::new(Alpha::new(2, 2, vec![0, 64, 128, 255], false))));
     let mut frame = picture(2, 2, 9);
     cut(&mut frame);
-    tap.process(&mut frame, &Ctx("phone-a".into()));
+    tap.finished(&frame.clone().into(), &Ctx("phone-a".into()));
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     assert!(log.sent.lock().unwrap()[0].as_chunks::<4>().0.iter().all(|px| px[3] == 255), "solid unless asked");
     toggle_transparent(&mut p, &mut host, true);
     let before = log.sent.lock().unwrap().len();
     cut(&mut frame);
-    tap.process(&mut frame, &Ctx("phone-a".into()));
+    tap.finished(&frame.clone().into(), &Ctx("phone-a".into()));
     wait_for("the second picture", || log.sent.lock().unwrap().len() > before);
     let sent = log.sent.lock().unwrap().last().cloned().unwrap();
     assert_eq!(sent.as_chunks::<4>().0.iter().map(|px| px[3]).collect::<Vec<_>>(), [0, 64, 128, 255]);
@@ -340,4 +339,83 @@ fn switching_the_plugin_off_stops_asking_for_every_cut_out() {
     p.shutdown(&mut host);
     assert_eq!(cut_out_events(&host).last(), Some(&("phone-a".to_string(), false)));
     assert!(p.told.is_empty());
+}
+
+#[test]
+fn a_phone_paired_again_goes_on_being_shared_under_the_same_name() {
+    let (mut p, mut host, log) = plugin();
+    p.set_config(&json!({"streams": {"phone-a": {"name": "Pixel", "transparent": true}, "phone-b": {"name": "Desk"}}})).unwrap();
+    p.on_plugins_ready(&mut host);
+    let mut tap = step(&mut p);
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-a".into()));
+    wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
+    host.calls.clear();
+    p.on_event(&mut host, &Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "phone-a", "new": "phone-new"}) });
+    assert_eq!(p.get_config(), json!({"streams": {"phone-b": {"name": "Desk"}, "phone-new": {"name": "Pixel", "transparent": true}}}));
+    assert_eq!(cut_out_events(&host)[1..], [("phone-new".to_string(), true), ("phone-a".to_string(), false)]);
+    assert!(host.calls.iter().any(|c| c == "schedule_save"));
+    let before = log.sent.lock().unwrap().len();
+    tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-new".into()));
+    wait_for("a picture from the new pairing", || log.sent.lock().unwrap().len() > before);
+}
+
+fn see_through(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    toggle(p, host, true);
+    p.on_ui(host, &UiEvent { ui: "card".into(), callback: "transparent-toggled".into(), args: vec![json!(true)] });
+}
+
+fn look(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    p.on_event(host, &Event::TimerFired { owner: NAME.into(), token: T_STATUS.into() });
+}
+
+fn press_note(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    p.on_ui(host, &UiEvent { ui: "card".into(), callback: "note-clicked".into(), args: Vec::new() });
+}
+
+#[test]
+fn see_through_without_background_says_so_and_switches_it_on() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.clear();
+    toggle(&mut p, &mut host, true);
+    assert_eq!(p.props()["cut-note"], json!(""), "nothing to say while the picture is meant to be solid");
+    see_through(&mut p, &mut host);
+    assert_eq!((&p.props()["cut-short"], &p.props()["cut-action"]), (&json!("Background is off"), &json!("Switch on")));
+    press_note(&mut p, &mut host);
+    assert!(host.calls.iter().any(|c| c == "switch_on_plugin background"));
+    host.share("chroma_key", "keying", Some(json!(true))).unwrap();
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""), "Chroma key cuts out without it");
+}
+
+#[test]
+fn see_through_offers_the_download_background_needs() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.push("background".into());
+    host.vision = Some(telescope_core::vision::MISSING.into());
+    host.pack = telescope_core::vision::VisionPack { available: true, size_mb: 47, ..Default::default() };
+    see_through(&mut p, &mut host);
+    assert_eq!(p.props()["cut-action"], json!("Download"));
+    press_note(&mut p, &mut host);
+    assert!(host.calls.iter().any(|c| c == "download_vision"));
+    host.vision = Some("ready".into());
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""));
+}
+
+#[test]
+fn a_picture_that_stays_solid_is_told_after_a_few_looks() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.push("background".into());
+    host.vision = Some("ready".into());
+    see_through(&mut p, &mut host);
+    p.shared.states.lock().unwrap().insert("phone-a".into(), State::Solid(640, 480));
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""), "the first pictures after the switch are solid anyway");
+    for _ in 1..SOLID_LOOKS {
+        look(&mut p, &mut host);
+    }
+    assert_eq!((&p.props()["cut-note"], &p.props()["status-kind"]), (&json!("An effect or layout fills the background in"), &json!("status_ok")));
+    p.shared.states.lock().unwrap().insert("phone-a".into(), State::Sending(640, 480));
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""));
 }

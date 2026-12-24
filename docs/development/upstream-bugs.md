@@ -24,6 +24,24 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** [`rust/crates/shell/src/parent.rs`](../../rust/crates/shell/src/parent.rs)
 - **Fixed when:** a winit release has a parent and an activation call for Wayland and X11. Then `parent.rs` can be a few lines.
 
+## accesskit
+
+### accesskit_unix leaves a closed window on the accessibility bus
+
+- **Bug:** when a window's adapter is dropped, accesskit_unix sends "window destroyed" but doesn't unregister the D-Bus objects of its nodes. zbus also holds on to the window's own path. Seen in 0.22.1. The code in 0.24.2 is the same.
+- **Symptom:** on Wayland, Slint closes the real window each time it's hidden. Hiding the main window left about 170 objects and 0.2 MB in memory every time. A closed Settings window left 88 objects. Linux only, with accessibility on.
+- **Workaround:** `rust/vendor/accesskit_unix` lists what each window registered and unregisters it when the window closes (see its `PATCH.txt`). `closed_windows_tests.rs` in `rust/crates/system` counts the objects on a private bus.
+- **Code:** `unregister_adapter` in [`rust/vendor/accesskit_unix/src/atspi/bus.rs`](../../rust/vendor/accesskit_unix/src/atspi/bus.rs)
+- **Fixed when:** accesskit_unix unregisters the nodes of a dropped adapter and the test passes without the vendored folder.
+
+### accesskit_atspi_common leaves out values in words
+
+- **Bug:** a control's value only reaches AT-SPI when it is a number, and a disabled button is still reported as enabled. Seen in 0.19.1. The disabled state is fixed in 0.21.
+- **Symptom:** Orca read "Zoom, slider" with no value and nothing while it moved. The picked item of a list was missing too. Linux only.
+- **Workaround:** `rust/vendor/accesskit_atspi_common` passes the words on as the `valuetext` attribute and announces them when they change (see its `PATCH.txt`).
+- **Code:** [`rust/vendor/accesskit_atspi_common/src/node.rs`](../../rust/vendor/accesskit_atspi_common/src/node.rs)
+- **Fixed when:** `a_value_in_words_and_open_or_shut_reach_a_screen_reader` in `rust/crates/system` passes without the vendored folder.
+
 ## wgpu
 
 ### wgpu 30 crashes Intel's Windows Vulkan driver

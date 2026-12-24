@@ -9,7 +9,7 @@ nav = "Licences"
 h1 = "Licences"
 lede = "Telescope is licensed under the GNU Affero General Public License v3.0."
 covers = ["LICENSE", "BRANDING.md", "docs/licenses.md"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## What you can do {#telescope}
@@ -22,4 +22,4 @@ The AGPL-3.0 is for the code. The Telescope name, logo, app icons, banner, websi
 
 ## Other people's work in it {#third-party}
 
-Telescope builds on others' work, including FFmpeg, UnityCapture, RNNoise, the IBM Plex font plus many Rust libraries. Some parts, like the MediaPipe download for Background and Auto framing, are only fetched when you switch those on. Every package ships a `THIRD_PARTY_NOTICES.txt` with the full list, and [the repository has a summary](https://github.com/LunarKittyy/Telescope/blob/master/docs/licenses.md#third-party-components).
+Telescope builds on others' work, including FFmpeg, UnityCapture, RNNoise, the IBM Plex font plus many Rust libraries. Some parts, like the MediaPipe download for Auto framing, are only fetched when you switch those on. Every package ships a `THIRD_PARTY_NOTICES.txt` with the full list. [The repository has a summary](https://github.com/LunarKittyy/Telescope/blob/master/docs/licenses.md#third-party-components).

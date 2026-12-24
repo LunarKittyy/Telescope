@@ -10,7 +10,7 @@ hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Slow Wi-Fi is behind most of it. Try these from the top."
 covers = ["rust/crates/link/src", "rust/crates/media/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
@@ -64,6 +64,10 @@ Background and Auto framing cost the most. Switch off the one you don't need, or
 {% </pictures> %}
 
 **Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why.
+
+{% <upcoming version="5.5.0"> %}
+**Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
+{% </upcoming> %}
 
 ## A webcam is choppy {#webcam}
 

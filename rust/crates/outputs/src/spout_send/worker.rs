@@ -1,4 +1,4 @@
-//! The thread that shares one stream's pictures: it takes the newest picture the frame step left (older ones are dropped, the stream never waits for it), packs it and hands it
+//! The thread that shares one stream's pictures: it takes the newest finished picture (older ones are dropped, the stream never waits for it), brings it into memory when a program takes it, packs it and hands it
 //! to the backend's sender, which it opens when the first picture comes and again when the size changes, and closes when the pictures stop.
 
 use super::pack;
@@ -6,7 +6,7 @@ use super::{Backend, Resized, Sender};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::frame::Frame;
+use telescope_core::media::{PipelineFrame, StandIn};
 
 /// Without a new picture for this long the sender is taken down, so a stream that stopped doesn't leave one behind.
 pub const IDLE: Duration = Duration::from_secs(3);
@@ -31,15 +31,28 @@ pub enum Problem {
 pub enum State {
     /// Sending pictures of this size.
     Sending(u32, u32),
+    /// Sending pictures of this size without the cut-out that was asked for: they have none.
+    Solid(u32, u32),
     /// Couldn't open or write the sender.
     Failed(Problem),
     /// Nothing to send right now.
     Idle,
 }
 
+/// Whether a picture may still leave: false once something began hiding after it was made.
+pub type MayGo = Box<dyn Fn() -> bool + Send>;
+
+/// A picture to send.
+struct Offer {
+    picture: PipelineFrame,
+    /// Its cut-out goes out as alpha.
+    transparent: bool,
+    may_go: MayGo,
+}
+
 struct Slot {
     /// The picture, and once it is being retried, when it was first tried (a fresh one has no time, however long the thread took to get to it).
-    latest: Mutex<Option<(Frame, Option<Instant>)>>,
+    latest: Mutex<Option<(Offer, Option<Instant>)>>,
     ready: Condvar,
     stop: AtomicBool,
     alive: AtomicBool,
@@ -78,13 +91,13 @@ impl Worker {
         self.slot.alive.load(Ordering::SeqCst)
     }
 
-    /// Hands over a picture, in place of the one that hadn't been taken yet. False when the thread has ended.
-    pub fn put(&self, frame: Frame) -> bool {
+    /// Hands over a picture, in place of the one that hadn't been taken yet, with its cut-out as alpha when `transparent`. False when the thread has ended.
+    pub fn put(&self, picture: impl Into<PipelineFrame>, transparent: bool, may_go: MayGo) -> bool {
         let mut latest = self.slot.latest.lock().unwrap_or_else(|e| e.into_inner());
         if !self.alive() {
             return false;
         }
-        *latest = Some((frame, None));
+        *latest = Some((Offer { picture: picture.into(), transparent, may_go }, None));
         self.slot.ready.notify_all();
         true
     }
@@ -92,7 +105,11 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        self.slot.stop.store(true, Ordering::SeqCst);
+        {
+            // Under the lock, or the thread could have looked at the flag just before and sleep through the wake-up
+            let _latest = self.slot.latest.lock().unwrap_or_else(|e| e.into_inner());
+            self.slot.stop.store(true, Ordering::SeqCst);
+        }
         self.slot.ready.notify_all();
         let Some(thread) = self.thread.take() else { return };
         let until = std::time::Instant::now() + JOIN_WAIT;
@@ -108,7 +125,7 @@ impl Drop for Worker {
 }
 
 enum Next {
-    Picture(Box<Frame>, Option<Instant>),
+    Picture(Box<Offer>, Option<Instant>),
     /// No picture for the idle time.
     Quiet,
     Stopped,
@@ -121,14 +138,14 @@ fn next(slot: &Slot, idle: Duration) -> Next {
     if slot.stop.load(Ordering::SeqCst) {
         return Next::Stopped;
     }
-    latest.take().map_or(Next::Quiet, |(frame, retried)| Next::Picture(Box::new(frame), retried))
+    latest.take().map_or(Next::Quiet, |(offer, retried)| Next::Picture(Box::new(offer), retried))
 }
 
 /// Puts a picture back to be taken again, unless a newer one has come meanwhile (which is then the one that goes out).
-fn requeue(slot: &Slot, frame: Frame, first_try: Instant) {
+fn requeue(slot: &Slot, offer: Offer, first_try: Instant) {
     let mut latest = slot.latest.lock().unwrap_or_else(|e| e.into_inner());
     if latest.is_none() {
-        *latest = Some((frame, Some(first_try)));
+        *latest = Some((offer, Some(first_try)));
     }
 }
 
@@ -157,7 +174,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
     let mut open: Option<(u32, u32, Box<dyn Sender>)> = None;
     let mut bytes = Vec::new();
     loop {
-        let (frame, retried) = match next(slot, idle) {
+        let (offer, retried) = match next(slot, idle) {
             // A picture retried past the idle time counts as no picture, so a stream that stopped doesn't send its last one late
             Next::Picture(_, Some(first_try)) if first_try.elapsed() >= idle => {
                 if keep || !retire(slot) {
@@ -168,7 +185,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
                 }
                 break;
             }
-            Next::Picture(frame, retried) => (*frame, retried),
+            Next::Picture(offer, retried) => (*offer, retried),
             Next::Quiet if keep => {
                 tell(State::Idle);
                 continue;
@@ -176,7 +193,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
             Next::Quiet if !retire(slot) => continue,
             Next::Quiet | Next::Stopped => break,
         };
-        let size = (frame.width, frame.height);
+        let size = (offer.picture.metadata().width, offer.picture.metadata().height);
         if size.0 == 0 || size.1 == 0 {
             continue;
         }
@@ -187,7 +204,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
                 Ok(Resized::Remake) => open = None,
                 // A reader holds the picture just now: the sender stays where it is (a reader that is busy is not a sender that is gone) and this picture is tried again
                 Ok(Resized::Busy) => {
-                    requeue(slot, frame, retried.unwrap_or_else(Instant::now));
+                    requeue(slot, offer, retried.unwrap_or_else(Instant::now));
                     pause(slot, RESIZE_RETRY);
                     continue;
                 }
@@ -219,8 +236,18 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
             tell(State::Idle);
             continue;
         }
-        // The cut-out the frame carries (the step that tapped it left it only for a stream that asked for transparency); colours that are already multiplied by it stay opaque
-        let cut_out = frame.alpha().filter(|a| !a.premultiplied);
+        // Off the card only now that a program takes it, once for everyone who reads it
+        let frame = offer.picture.land_until(&|| stopped(slot));
+        if stopped(slot) {
+            break;
+        }
+        // The card failed to land it and what it left is no honest picture: the last one stays up
+        if offer.picture.stood_in() == Some(StandIn::Unprocessed) {
+            continue;
+        }
+        // Colours that are already multiplied by the cut-out stay opaque
+        let cut_out = frame.alpha().filter(|a| offer.transparent && !a.premultiplied);
+        let cut = cut_out.is_some();
         if !pack::bgra(&frame, cut_out.map(|a| &a.data[..]), &mut bytes) {
             tell(State::Failed(Problem::Format));
             continue;
@@ -229,8 +256,13 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
         if stopped(slot) {
             break;
         }
+        // Hidden since it was made: the one that goes out next is the hidden one
+        if !(offer.may_go)() {
+            continue;
+        }
         if let Some((_, _, sender)) = open.as_mut() {
             match sender.send_buffer(&mut bytes) {
+                Ok(()) if offer.transparent && !cut => tell(State::Solid(size.0, size.1)),
                 Ok(()) => tell(State::Sending(size.0, size.1)),
                 Err(why) => {
                     log::warn!("the sender {name} stopped: {why}");

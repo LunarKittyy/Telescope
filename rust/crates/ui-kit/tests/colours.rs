@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 /// The card groups, as Theme.plugin-hue names them.
 const GROUPS: &[&str] = &["camera", "look", "vision", "preview", "on_screen", "sound", "streaming", "extras"];
 /// What sources come from in Add a source, as Theme.system-hue names them.
-const SYSTEMS: &[&str] = &["android", "ios", "browser", "network"];
+const SYSTEMS: &[&str] = &["android", "ios", "browser", "network", "program"];
 const STATUS: &[&str] = &["ok", "warn", "err"];
 
 /// A hue's lightness may stray this far from the middle one of the eight.

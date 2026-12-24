@@ -4,6 +4,8 @@
 import { FineAxis } from "@ui-kit/widgets/fine.slint";
 import { ProgressBar } from "@ui-kit/widgets/progress.slint";
 import { Theme } from "@ui-kit/theme.slint";
+import { KeyFocus } from "@ui-kit/widgets/basics.slint";
+import { KeyPointer } from "@ui-kit/widgets/key-pointer.slint";
 
 export struct LensOutline { label: string, x0: float, y0: float, x1: float, y1: float }
 export struct SkeletonLine { x0: float, y0: float, x1: float, y1: float, sure: bool, out: bool }
@@ -24,6 +26,7 @@ export component PreviewMessage inherits Rectangle {
     background: root.dim ? #000000a6 : transparent;
     accessible-role: groupbox;
     accessible-label: root.text + (root.detail == "" ? "" : " " + root.detail);
+    accessible-live-region: polite;
 
     content := VerticalLayout {
         x: (root.width - self.width) / 2;
@@ -233,7 +236,8 @@ export component PreviewPick {
             border-radius: Theme.r-handle;
             hint := Text {
                 width: parent.width - 6px;
-                text: pick-hint;
+                text: pick-hint + (KeyFocus.keyboard ? " " + keys.key-hint : "");
+                accessible-role: none;
                 font-family: font;
                 font-size: Theme.small;
                 font-weight: 700;
@@ -243,14 +247,22 @@ export component PreviewPick {
             }
         }
     }
-    keys := FocusScope {
+    keys := KeyPointer {
+        width: root.width;
+        height: root.height;
+        pic-x: root.pic-x;
+        pic-y: root.pic-y;
+        pic-width: root.pic-width;
+        pic-height: root.pic-height;
+        label: pick-hint;
         init => { self.focus(); }
-        key-pressed(e) => {
-            if e.text == Key.Return || e.text == Key.Escape {
-                root.pick-key(e.text);
-                return accept;
+        pointer(kind, u, v) => { root.pick-pointer(kind, u, v, pic-width / 1px, pic-height / 1px); }
+        key(text) => {
+            if text == Key.Return || text == Key.Escape {
+                root.pick-key(text);
+                return true;
             }
-            reject
+            false
         }
         // Shift while dragging goes finer: the pick follows a tenth of the pointer's travel
         fine-u := FineAxis { }

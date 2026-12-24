@@ -9,7 +9,13 @@ use std::collections::BTreeSet;
 
 /// Cards whose English title changed since a release that saved folds: (old key, new key). A fold saved under the old
 /// key (and under its sections) counts for the new one.
-const RENAMED: &[(&str, &str)] = &[("notes/Notes", "notes/Teleprompter")];
+const RENAMED: &[(&str, &str)] = &[
+    ("notes/Notes", "notes/Teleprompter"),
+    #[cfg(target_os = "linux")]
+    ("spout/Spout capture", "spout/PipeWire input"),
+    #[cfg(target_os = "linux")]
+    ("spout_send/Spout send", "spout_send/PipeWire output"),
+];
 
 fn renamed(key: &str) -> String {
     for (old, new) in RENAMED {
@@ -52,11 +58,6 @@ impl Collapsing {
         let folded = !self.is_folded(key);
         self.set_folded(key, folded)
     }
-}
-
-/// What a fold heading tells a screen reader and shows as its tooltip.
-pub fn description(folded: bool) -> &'static str {
-    if folded { "Collapsed. Press Space or Enter to expand." } else { "Expanded. Press Space or Enter to collapse." }
 }
 
 #[cfg(test)]

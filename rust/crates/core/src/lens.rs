@@ -27,8 +27,8 @@ fn facing_prefix(facing: &str) -> Option<&'static str> {
     }
 }
 
-/// The shortened English name of a lens from the phone's camera entry. A phone that sends `facing`, `focalMm` and `lensKind`
-/// gets it from those; an older one sends only the English `label`, which is cut down instead.
+/// The shortened English name of a lens from its camera entry. Our phone app, which sends `facing`, `focalMm` and `lensKind`,
+/// gets it from those; another app's camera only has a `label`, which is cut down instead.
 pub fn lens_label(cam: &Value) -> String {
     let prefix = cam.get("facing").and_then(Value::as_str).and_then(facing_prefix);
     let Some(prefix) = prefix else {
@@ -71,7 +71,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn an_older_phone_sends_only_the_label() {
+    fn another_apps_camera_only_has_a_label() {
         assert_eq!(lens_label(&json!({"label": "Back Telephoto ~85mm OIS [phys]"})), "Tele ~85mm OIS");
         assert_eq!(lens_label(&json!({"label": "Back ~24mm OIS [phys]"})), "~24mm OIS");
         assert_eq!(lens_label(&json!({"label": "Front [auto]"})), "Auto Front");

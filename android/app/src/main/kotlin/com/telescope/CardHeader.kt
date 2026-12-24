@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 
 // A card's title row as the desktop draws it (ui-kit widgets/card.slint): the icon bare in the card's hue, then the title, in a row 44dp tall
 class CardHeader @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
@@ -35,6 +36,7 @@ class CardHeader @JvmOverloads constructor(context: Context, attrs: AttributeSet
         title = TextView(context).apply {
             this.text = text
             setTextAppearance(R.style.TextAppearance_Telescope_CardTitle)
+            ViewCompat.setAccessibilityHeading(this, true)
         }
         addView(title, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(11) })
     }

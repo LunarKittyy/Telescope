@@ -6,16 +6,13 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import numpy as np
-
 from lab import LINK, Lab, Trouble, run, wait
 
 PACKAGE = "com.telescope.dev"
 MAIN = f"{PACKAGE}/com.telescope.MainActivity"
 PERMISSIONS = ["CAMERA", "RECORD_AUDIO", "POST_NOTIFICATIONS", "ACCESS_LOCAL_NETWORK"]
 SERIAL = "emulator-5554"
-CONTROL_PORT = 8554
-TONE = 700
+TONE = 220  # Hz, what the phone's microphone hears all the time
 
 AVD = """PlayStore.enabled=no
 abi.type=x86_64
@@ -56,9 +53,10 @@ class Phone:
         (avds / "lab.avd" / "config.ini").write_text(AVD.format(memory=self.memory, image=self.image))
         # Before the emulator, which would start it otherwise and leave the network device open in it
         run("adb", "start-server", check=True)
+        # The emulated sound card's microphone goes dead after some minutes on a busy computer. Without a card Android makes up a steady tone
         self.lab.start("emulator", self.lab.sdk / "emulator" / "emulator", "-avd", "lab", "-no-window", "-no-snapshot", "-no-boot-anim", "-no-metrics",
-                       "-gpu", "swiftshader_indirect", "-memory", self.memory, "-port", SERIAL.rsplit("-", 1)[1], "-grpc", CONTROL_PORT,
-                       "-feature", "-WiFiPacketStream", "-wifi-tap", LINK, "-camera-back", f"videofile:{self.video}", "-camera-front", "emulated",
+                       "-gpu", "swiftshader_indirect", "-memory", self.memory, "-port", SERIAL.rsplit("-", 1)[1],
+                       "-feature", "-WiFiPacketStream,-VirtioSndCard", "-wifi-tap", LINK, "-camera-back", f"videofile:{self.video}", "-camera-front", "emulated",
                        env={"ANDROID_AVD_HOME": str(avds)})
 
         def booted():
@@ -77,10 +75,19 @@ class Phone:
         found = re.search(r"inet (10\.99\.0\.\d+)", self.shell("ip -4 addr show wlan0"))
         return found[1] if found else ""
 
-    def fresh(self) -> None:
-        """The app as just installed, open, with its permissions allowed."""
-        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm grant {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
-                   + f"; dumpsys deviceidle whitelist +{PACKAGE}; logcat -c")
+    def new_address(self) -> None:
+        """The router restarts and gives the phone another address, as after a night or on another access point."""
+        old = self.address
+        self.lab.next_addresses()
+        self.shell("svc wifi disable; sleep 1; svc wifi enable; sleep 1; cmd wifi connect-network AndroidWifi open")
+        self.address = wait("The phone's new address", lambda: (now := self.wifi_address()) != old and now, 60, 0.5)
+        # The restart brought this one back too
+        self.shell("ip link set eth0 down")
+
+    def fresh(self, allowed: bool = True) -> None:
+        """The app as just installed, open, with its permissions allowed or still to be asked for."""
+        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm {'grant' if allowed else 'revoke'} {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
+                   + f"; dumpsys deviceidle whitelist {'+' if allowed else '-'}{PACKAGE}; logcat -c")
         self.adb("forward", "--remove-all")
         self.adb("reverse", "--remove-all")
         self.open()
@@ -113,26 +120,29 @@ class Phone:
         return [t for text, description, _ in self.nodes() for t in (text, description) if t]
 
     def find(self, what: str) -> str:
-        """The first text on the screen that has what in it."""
-        return next((text for text in self.texts() if what.lower() in text.lower()), "")
+        """The first text on the screen that has what in it, from the start of a word: "Already" isn't "Ready"."""
+        return next((text for text in self.texts() if re.search(r"\b" + re.escape(what), text, re.I)), "")
 
     def tap(self, what: str, seconds: float = 30) -> None:
         """Taps the view with exactly this text or description."""
         x, y = wait(f"The '{what}' button on the phone", lambda: next((at for text, description, at in self.nodes() if what in (text, description)), None), seconds)
         self.shell(f"input tap {x} {y}")
 
-    def hear_tone(self, seconds: int) -> subprocess.Popen:
-        """Plays a tone into the phone's microphone through the emulator's injectAudio call. The emulator crashes when it starts before an app records or is cut off."""
-        def field(number: int, data: bytes) -> bytes:
-            size = len(data)
-            return bytes([number << 3 | 2]) + (bytes([size]) if size < 128 else bytes([size & 127 | 128, size >> 7])) + data
-        # AudioPacket{format: AudioFormat{samplingRate: 48000, format: S16}, audio}, 20 ms each, in gRPC's framing
-        sound = (np.sin(np.arange(960) * 2 * np.pi * TONE / 48000) * 12000).astype("<i2").tobytes()
-        packet = field(1, b"\x08\x80\xf7\x02\x18\x01") + field(3, sound)
-        body = self.lab.folder / "tone.grpc"
-        body.write_bytes((b"\0" + len(packet).to_bytes(4, "big") + packet) * 50 * seconds)
-        return self.lab.start(f"tone-{time.monotonic_ns()}", "curl", "-s", "--http2-prior-knowledge", "-H", "content-type: application/grpc", "-H", "te: trailers", "--data-binary", f"@{body}", "-o", "/dev/null",
-                              f"http://127.0.0.1:{CONTROL_PORT}/android.emulation.control.EmulatorController/injectAudio")
+    def deaf(self, on: bool) -> None:
+        """Android's own switch that gives every app silence instead of the microphone."""
+        self.shell(f"cmd sensor_privacy {'enable' if on else 'disable'} 0 microphone")
+
+    def camera_access(self, on: bool) -> None:
+        """Android's own switch that takes the camera from every app."""
+        self.shell(f"cmd sensor_privacy {'disable' if on else 'enable'} 0 camera")
+
+    def crash_camera(self) -> None:
+        """Ends Android's camera service, which starts again right away."""
+        self.shell("su 0 sh -c 'kill -9 $(pidof cameraserver)'")
+
+    def starts(self) -> int:
+        """How often a stream started on the phone since the app was installed."""
+        return self.adb("logcat", "-d", "-s", "CameraStreamService").stdout.count("Idle -> StartingServer")
 
     def recording(self) -> bool:
         """Whether Android says the app is using the microphone."""
@@ -141,6 +151,15 @@ class Phone:
     def torch(self) -> bool:
         """Whether an open camera's newest result says its light is on."""
         return "FIRED" in self.shell("dumpsys media.camera | grep -A1 'flash.state '")
+
+    def use(self) -> dict:
+        """What the app takes up right now: memory in MB (its own, as Android counts it), open files and threads."""
+        out = self.shell(f"P=$(pidof {PACKAGE}); run-as {PACKAGE} ls /proc/$P/fd | wc -l; run-as {PACKAGE} ls /proc/$P/task | wc -l; dumpsys meminfo {PACKAGE} | grep 'TOTAL PSS'", 60)
+        found = re.fullmatch(r"(\d+)\s+(\d+)\s+TOTAL PSS:\s+(\d+).*", out, re.S)
+        if not found:
+            raise Trouble(f"Android didn't say what the phone app uses: {out[:200]}")
+        files, threads, memory = map(int, found.groups())
+        return {"memory": memory / 1024, "files": files, "threads": threads}
 
     def screenshot(self, path: Path) -> None:
         path.write_bytes(self.adb("exec-out", "screencap", "-p", text=False).stdout or b"")

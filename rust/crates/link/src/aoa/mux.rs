@@ -36,8 +36,9 @@ impl Default for Timing {
     }
 }
 
-/// How many frames one connection may have waiting for its reader before it is cut (a reader that stopped taking data).
-const BACKLOG: usize = 128;
+/// How many frames one connection may have waiting for its reader before it is cut (a reader that stopped taking data). 32 MB of
+/// full ones, over half a second of a fast cable: a slow disk can hold up a photo that long.
+const BACKLOG: usize = 2048;
 
 struct Stream {
     to_socket: SyncSender<Vec<u8>>,
@@ -526,6 +527,23 @@ pub mod tests {
     }
 
     #[test]
+    fn a_large_photo_comes_over_whole_when_the_computer_pauses_for_a_moment() {
+        // What a USB 2 cable carries in a pause of 300 ms
+        const PHOTO: usize = 12 << 20;
+        let (link, _phone, _) = linked(Timing::default());
+        let server = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = link.forward(server.local_addr().unwrap().port()).unwrap();
+        std::thread::spawn(move || server.accept().unwrap().0.write_all(&vec![7; PHOTO]));
+        let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        client.read_exact(&mut [0; 1]).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        let mut rest = Vec::new();
+        client.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest.len() + 1, PHOTO);
+    }
+
+    #[test]
     fn two_connections_do_not_mix() {
         let (link, _phone, _) = linked(quick());
         let port = link.forward(echo_server()).unwrap();
@@ -542,7 +560,7 @@ pub mod tests {
     #[test]
     fn a_phone_port_nobody_listens_on_closes_the_connection() {
         let (link, _phone, _) = linked(quick());
-        let closed = TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
+        let closed = telescope_core::testing::free_port();
         let port = link.forward(closed).unwrap();
         let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
         client.set_read_timeout(Some(Duration::from_secs(3))).unwrap();

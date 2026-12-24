@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Your phone as a microphone](@/guides/phone-microphone.md) has them."
 next = ["guides/phone-microphone.md", "reference/monitoring.md", "troubleshooting/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStream.kt", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Microphone {#microphone}
@@ -25,6 +25,10 @@ Linux
 
 Windows
 : Needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). **Install VB-Cable** on the card downloads and opens its setup. Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope.
+
+  {% <upcoming version="5.5.0"> %}
+  Click **Install Driver** in the setup, then pick **CABLE Output** in your apps.
+  {% </upcoming> %}
 
 Gain{{ <button_icon name="volume" /> }}
 : From -24 to +12 dB. **Max gain** under Audio in Settings raises the top. The meter turns yellow while the limiter holds peaks down and red when the sound clips. The limiter is on by default.

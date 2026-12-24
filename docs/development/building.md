@@ -102,7 +102,7 @@ Run both from the repository root.
 
 The LensLink receiver is also checked against LensLink's own test phone. `python3 rust/crates/streams/tests/lenslink/fetch.py rust/target/lenslink-upstream` downloads it at a pinned commit (its files are never kept in this repository) and `cargo test -p telescope-streams -- --ignored fake_phone` in `rust/` runs it. A daily job runs the same test against their newest main and opens an issue called "LensLink changed upstream" when their test phone or protocol document changed.
 
-`docs/development/pretend_camera.py` is a camera with [the camera API](camera-api.md), to try a network camera with controls. It announces itself on the network and shows up in **Add a source** while **Network stream** is on. `--key` sets a key for it. The tests of `telescope-streams` run it too.
+`docs/development/pretend_camera.py` is a camera with [the camera API](camera-api.md), to try a network camera with controls. Add it as a **Network stream** over **HTTP**. `--key` sets a key for it. The tests of `telescope-streams` run it too.
 
 To try the Webcam plugin without a webcam, add a spare v4l2loopback device, feed it a test picture and start the dev desktop with `TELESCOPE_WEBCAM_LOOPBACK=1`, which lists loopback cameras. Don't use Telescope's own camera or ones named as virtual cameras (like OBS Virtual Camera on `/dev/video10`), as they are left out:
 

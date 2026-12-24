@@ -33,6 +33,7 @@
             android:importantForAccessibility="no" />
 
         <TextView
+            android:id="@+id/tvAppName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -114,9 +115,10 @@
             android:padding="12dp"
             android:paddingBottom="24dp">
 
-            <!-- Port busy: shown only while another app holds the session port (SessionEndpoint) -->
+            <!-- Shown while another app holds the session port or the storage is full (SessionEndpoint) -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardPortBusy"
+                android:id="@+id/cardProblem"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -132,17 +134,17 @@
                     android:paddingBottom="@dimen/ts_card_pad_bottom">
 
                     <com.telescope.CardHeader
+                        android:id="@+id/headerProblem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="10dp"
-                        app:headerIcon="@drawable/ic_wifi"
-                        app:headerHue="?attr/tsWarn"
-                        app:headerTitle="@string/port_busy_title" />
+                        app:headerIcon="@drawable/ic_alert"
+                        app:headerHue="?attr/tsWarn" />
 
                     <TextView
+                        android:id="@+id/tvProblem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/port_busy_text"
                         android:textAppearance="@style/TextAppearance.Telescope.Label" />
 
                 </LinearLayout>
@@ -151,6 +153,7 @@
             <!-- Old computer: shown while a computer with an older Telescope keeps trying the old ports (SessionEndpoint.oldComputer) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardOldComputer"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -185,6 +188,7 @@
             <!-- Version information from authenticated computer contacts. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardComputerVersion"
+                android:accessibilityLiveRegion="polite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
@@ -260,7 +264,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- First-run setup: the permissions, in order, each with its reason. Gone once all are allowed. -->
+            <!-- The permissions, in order, each with its reason. It waits until a computer is paired (or one was refused) and goes once all are allowed. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPermissions"
                 android:layout_width="match_parent"
@@ -294,7 +298,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Pairing: the first thing to do, so it sits first and is always there. Nothing paired: what it is and one button.
+            <!-- Pairing: the first thing to do, so it sits first and is always there. Nothing paired: how to connect and one button.
                  Otherwise a count and two buttons; the list itself is on ManageActivity. -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
@@ -311,6 +315,7 @@
                     android:paddingBottom="@dimen/ts_card_pad_bottom">
 
                     <com.telescope.CardHeader
+                        android:id="@+id/headerPairing"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="6dp"
@@ -330,18 +335,17 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
-                        android:text="@string/pair_a_computer"
+                        android:text="@string/scan_the_code"
                         app:role="primary"
                         app:buttonHue="?attr/tsHueStreaming"
                         app:icon="@drawable/ic_qr_scan"
                         app:iconSize="20dp"
                         app:iconGravity="textStart" />
 
-                    <LinearLayout
+                    <com.telescope.FitRow
                         android:id="@+id/rowPairedButtons"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
                         android:visibility="gone">
 
                         <com.telescope.LookButton
@@ -350,7 +354,6 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:minHeight="48dp"
-                            android:layout_marginEnd="4dp"
                             android:text="@string/manage" />
 
                         <com.telescope.LookButton
@@ -359,10 +362,9 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:minHeight="48dp"
-                            android:layout_marginStart="4dp"
                             android:text="@string/pair_a_computer" />
 
-                    </LinearLayout>
+                    </com.telescope.FitRow>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -403,6 +405,7 @@
                     <!-- The desktop's Status row: one coloured word, with the route and the quality as tags under it -->
                     <TextView
                         android:id="@+id/tvStatus"
+                        android:accessibilityLiveRegion="polite"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/ibm_plex_sans_semibold"
@@ -480,6 +483,17 @@
                         android:layout_marginEnd="56dp"
                         android:text="@string/wait_for_computer_hint"
                         android:textAppearance="@style/TextAppearance.Telescope.Hint" />
+
+                    <TextView
+                        android:id="@+id/tvWaitNotifications"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginEnd="56dp"
+                        android:text="@string/wait_notifications_off"
+                        android:textAppearance="@style/TextAppearance.Telescope.Hint"
+                        android:textColor="?attr/tsWarn"
+                        android:visibility="gone" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

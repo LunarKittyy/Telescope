@@ -212,8 +212,11 @@ fn a_reconnect_gets_the_settings_again_but_not_what_the_phone_changed() {
 
 #[test]
 fn a_phone_that_never_answers_or_reads_holds_nothing_up() {
+    let (sent, all_sent) = channel();
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&picture(&full())).unwrap();
+        // It does nothing more until everything is sent, so a send that waited for it would never come back
+        all_sent.recv_timeout(Duration::from_secs(60)).expect("sending waited for the phone");
         for _ in 0..20 {
             thread::sleep(Duration::from_millis(20));
             socket.write_all(&packet(3, true, KEYFRAME)).unwrap();
@@ -221,11 +224,10 @@ fn a_phone_that_never_answers_or_reads_holds_nothing_up() {
     });
     let client = source.control_client().unwrap();
     let mut feed = source.open_feed().unwrap().1;
-    let started = Instant::now();
     for i in 0..20_000 {
         client.send(&json!({"action": "zoom", "ratio": 1.0 + f64::from(i) / 1e4})).unwrap();
     }
-    assert!(started.elapsed() < Duration::from_millis(500), "sending waited for the phone");
+    sent.send(()).unwrap();
     for _ in 0..21 {
         feed.read().unwrap();
     }
@@ -251,7 +253,11 @@ fn hello(extra: &str) -> Vec<u8> {
 
 #[test]
 fn start_and_stop_reach_the_phones_camera_and_its_light() {
-    let (source, peer) = peer(move |mut socket| {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
         // Not armed: nothing but the greeting comes until it is
         socket.write_all(&hello(r#","standby":true,"armed":false"#)).unwrap();
         let greeting = any_command(&mut socket);
@@ -262,12 +268,21 @@ fn start_and_stop_reach_the_phones_camera_and_its_light() {
         assert_eq!(any_command(&mut socket), json!({"cmd": "start_stream"}));
         socket.write_all(&picture(&full())).unwrap();
         assert_eq!(any_command(&mut socket)["program"], false);
-        assert_eq!(any_command(&mut socket), json!({"cmd": "stop_stream"}));
+        // A restart: a new connection to a phone that streams by now
+        let (mut again, _) = listener.accept().unwrap();
+        again.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        again.write_all(&picture(&full())).unwrap();
+        assert_eq!(command(&mut again), json!({"cmd": "stop_stream"}), "the camera we started is still ours to turn off");
     });
     source.prepare(true);
     source.control.set_on_air(true);
     let feed = source.open_feed().unwrap().1;
     source.control.set_on_air(false);
+    thread::sleep(Duration::from_millis(100));
+    drop(feed);
+    source.prepare(true);
+    let feed = source.open_feed().unwrap().1;
+    thread::sleep(Duration::from_millis(100));
     source.stopped();
     drop(feed);
     peer.join().unwrap();

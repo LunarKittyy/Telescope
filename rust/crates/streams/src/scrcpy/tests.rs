@@ -318,6 +318,13 @@ fn forwarded(folder: &std::path::Path) -> u16 {
     port
 }
 
+/// What listens on that port.
+#[cfg(unix)]
+fn listening(folder: &std::path::Path) -> TcpListener {
+    let port = forwarded(folder);
+    adb::KEPT.lock().unwrap().remove(&port).expect("the port the app picked")
+}
+
 /// The whole open against the script.
 #[cfg(unix)]
 #[test]
@@ -336,7 +343,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
     plugin.set_config(&json!({"device": "10.0.0.2:5555", "phones": {"10.0.0.2:5555": {"camera": "front"}}})).unwrap();
     let asked = folder.clone();
-    let server = std::thread::spawn(move || phone(&TcpListener::bind(("127.0.0.1", forwarded(&asked))).unwrap()));
+    let server = std::thread::spawn(move || phone(&listening(&asked)));
     let source = ScrcpySource(plugin.shared.clone());
     let (codec, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{e}"));
     let socket = server.join().unwrap();
@@ -351,6 +358,25 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");
     drop(socket);
+
+    // The torch stays with its phone. Another one, on a camera with the same id, starts dark
+    plugin.shared.live.set_torch(true).unwrap();
+    write("devices", "List of devices attached\n10.0.0.2:5555 device model:Test_Phone\nOTHER device model:Other_Phone\n");
+    for (serial, lit) in [("10.0.0.2:5555", true), ("OTHER", false)] {
+        plugin.shared.state().device = Some(serial.into());
+        plugin.shared.state().phones.entry(serial.into()).or_default().camera = Some("front".into());
+        std::fs::remove_file(folder.join("forwarded")).unwrap();
+        std::fs::remove_file(folder.join("calls")).unwrap();
+        let asked = folder.clone();
+        let server = std::thread::spawn(move || phone_with_control(&listening(&asked)));
+        let feed = source.open_feed().unwrap_or_else(|e| panic!("{e}")).1;
+        let sockets = server.join().unwrap();
+        drop(feed);
+        let calls = std::fs::read_to_string(folder.join("calls")).unwrap();
+        let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
+        assert!(start.contains("camera_id=1") && start.contains("camera_torch=true") == lit, "{serial}: {start}");
+        drop(sockets);
+    }
 }
 
 #[cfg(unix)]
@@ -448,6 +474,41 @@ fn turning_the_plugin_off_ends_a_camera_listing() {
     assert!(!plugin.shared.state().cameras.contains_key("cable1"), "a cancelled listing isn't a phone with no cameras");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_phone_is_picked_by_the_list_the_card_shows() {
+    let (adb, folder) = fake_adb!("scrcpy-picked", "'devices -l') echo;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder);
+    let device = |serial: &str| Device { serial: serial.into(), state: "device".into(), ..Device::default() };
+    plugin.shared.state().set_devices(vec![device("one"), device("two")]);
+    let shown = plugin.card().unwrap().ui.props["device-items"].as_array().unwrap().len();
+    // A look at the phones finds the first one gone, and the card hasn't heard yet
+    plugin.shared.state().set_devices(vec![device("two"), device("three")]);
+    let pick = UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] };
+    plugin.on_ui(&mut telescope_core::testing::FakeHost::new(), &pick);
+    assert_eq!((shown, plugin.shared.state().device.clone()), (2, Some("two".into())));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_source_goes_by_the_picked_phone_whatever_else_is_plugged_in() {
+    let (adb, folder) = fake_adb!("scrcpy-named", "'devices -l') echo;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let mut host = telescope_core::testing::FakeHost::new();
+    let device = |serial: &str, model: &str| Device { serial: serial.into(), state: "device".into(), model: model.into(), ..Device::default() };
+    let name = |plugin: &ScrcpyPlugin| ScrcpySource(plugin.shared.clone()).name();
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4"), device("two", "Tablo 9")]);
+    plugin.card();
+    assert_eq!(name(&plugin), "Android through scrcpy", "nobody picked one yet");
+    plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] });
+    assert_eq!(name(&plugin), "Tablo 9 through scrcpy");
+    assert_eq!(host.calls.iter().filter(|c| c.starts_with("add_stream_source")).count(), 1, "{:?}", host.calls);
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4")]);
+    let mut again = ScrcpyPlugin::new(adb, folder);
+    again.set_config(&plugin.get_config()).unwrap();
+    assert_eq!((name(&plugin), name(&again)), ("Tablo 9 through scrcpy".into(), "Tablo 9 through scrcpy".into()));
+}
+
 /// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.
 fn sound(codec: &[u8; 4], frames: &[(i16, i16)]) -> Vec<u8> {
     let mut out = b"Test Phone".to_vec();
@@ -488,7 +549,7 @@ fn the_phones_stereo_sound_comes_out_mono() {
 fn mic_phone(folder: &std::path::Path, codec: &'static [u8; 4]) -> std::thread::JoinHandle<TcpStream> {
     let folder = folder.to_path_buf();
     std::thread::spawn(move || {
-        let listener = TcpListener::bind(("127.0.0.1", forwarded(&folder))).unwrap();
+        let listener = listening(&folder);
         let (mut socket, _) = listener.accept().unwrap();
         let frames: &[(i16, i16)] = if codec == b"\0raw" { &[(1000, 2000)] } else { &[] };
         socket.write_all(&[[0].as_slice(), &sound(codec, frames)].concat()).unwrap();
@@ -644,6 +705,23 @@ fn the_cards_orders_reach_the_running_camera_in_order() {
     std::io::Read::read_exact(&mut control, &mut got).unwrap();
     assert_eq!(got, expected);
     assert_eq!(live.state(), (false, -5));
+}
+
+#[test]
+fn a_torch_and_zoom_pressed_while_the_camera_starts_reach_it() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let live = control::Live::default();
+    // What the server is started with, then a few seconds of pushing and opening the camera, then its control socket
+    assert_eq!(live.start_options(), Vec::<String>::new());
+    live.set_torch(true).unwrap();
+    live.set_zoom(2, (-5, 20)).unwrap();
+    live.attach(std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap());
+    let (mut phone, _) = listener.accept().unwrap();
+    phone.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    let mut got = [0; 4];
+    std::io::Read::read_exact(&mut phone, &mut got).unwrap();
+    let [zoom, torch] = [control::zoom_messages(0, 2), control::torch_message(true).to_vec()];
+    assert_eq!(got.to_vec(), [zoom, torch].concat(), "the card says {:?}", live.state());
 }
 
 #[cfg(unix)]

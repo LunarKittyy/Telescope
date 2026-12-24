@@ -5,7 +5,7 @@
 use crate::imgops::Remap;
 use crate::pixels::{put_rgb, to_rgb};
 use crate::sheet::{self, card_rows, usable_corners, warp_for, warp_map, Sheet, Warp, BACKDROP, P, STRETCH_MAX, STRETCH_MIN};
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::actions::{self, round_half_even, Choice};
@@ -38,6 +38,7 @@ const SHAPE_VALUES: [&str; 5] = ["Auto", "A4", "Letter", "Square", "Fill the pic
 
 const SWITCH_TIP: &str = n_("Straighten the marked sheet.");
 const MARK_TIP: &str = n_("Drag the four corners of the sheet into place on the preview.");
+const DRAG_CORNERS: &str = n_("Drag the corners onto the sheet's corners, then press Enter.");
 const RESET_TIP: &str = n_("Set the writing, shape and stretch back to default. The marked corners aren't reset.");
 /// What a Reset leaves alone: the switch and the marked paper.
 const RESET_KEPT: &[&str] = &["on", "corners"];
@@ -88,18 +89,14 @@ impl CpuStep for DeskStep {
         match self.sheet.cleanup.as_str() {
             "contrast" => {
                 let (sw, sh) = sheet::shade_size(rw, rh);
-                let k = sheet::shade_kernel();
-                let k = |i: usize| -> [u32; 4] { std::array::from_fn(|j| k.get(i * 4 + j).copied().unwrap_or(0)) };
                 params["small"] = json!([sw, sh]);
-                params["k0"] = json!(k(0));
-                params["k1"] = json!(k(1));
-                params["k2"] = json!(k(2));
-                params["k3"] = json!(k(3));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [sw, sh], [sw, sh], [sw, sh]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh], [sw, sh]]);
             }
             "bw" => {
+                let (sw, sh) = sheet::shade_size(rw, rh);
+                params["small"] = json!([sw, sh]);
                 params["block"] = json!(sheet::bw_block(rw, rh));
-                params[shader::PASS_SIZES] = json!([[rw, rh], [rw, rh], [rw.div_ceil(8), rh], [rw, rh], [rw, rh.div_ceil(8)]]);
+                params[shader::PASS_SIZES] = json!([[sw, sh], [sw, sh], [sw, sh]]);
             }
             _ => {}
         }
@@ -286,11 +283,7 @@ impl DeskPlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     /// What a fresh card has: no writing clean-up, the shape picked for you and the sheet at its own size.
@@ -361,7 +354,7 @@ impl DeskPlugin {
 
     fn mark(&mut self, host: &mut dyn Host) {
         let start = self.corners.map(|c| c.map(|[x, y]| [x as f32, y as f32]));
-        if !host.pick_on_preview(NAME, PickKind::Quad, start, &tr("Drag the corners onto the sheet's corners, then press Enter.")) {
+        if !host.pick_on_preview(NAME, PickKind::Quad, start, &tr(DRAG_CORNERS)) {
             let mut props = self.state_props();
             props["status"] = json!(tr("Not streaming"));
             props["status-detail"] = json!(tr("Start streaming to mark the sheet on the preview."));
@@ -501,6 +494,11 @@ impl Plugin for DeskPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        let marking = (id == "desk.mark" && self.picking).then(|| tr(DRAG_CORNERS));
+        self.paired.why().or(marking)
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         if !self.paired.on() {
@@ -610,6 +608,12 @@ impl Plugin for DeskPlugin {
         self.shape = shape;
         self.stretch = stretch;
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

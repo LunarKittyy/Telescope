@@ -12,7 +12,8 @@ fn plain() -> StillCaps {
 fn full_json() -> Value {
     json!({"formats": ["jpeg", "heic", "ultrahdr", "raw"], "size": [4080, 3072], "max_res": [8160, 6144], "max_res_raw": true,
            "extensions": ["night", "hdr", "bokeh"], "exposure_max_ns": 30_000_000_000i64, "bracketing": true, "focus_bracketing": true,
-           "noise_reduction_hq": true, "sharpening_hq": true, "hot_pixel_hq": true, "distortion": true, "burst_max": 60})
+           "noise_reduction_hq": true, "sharpening_hq": true, "hot_pixel_hq": true, "distortion": true, "burst_max": 60,
+           "exposure_min_ns": 1_000_000_000, "bracket_max": 9, "ev_max": 6, "focus_steps_max": 30})
 }
 
 fn full() -> StillCaps {
@@ -106,13 +107,13 @@ fn brackets_and_focus_steps() {
     // an even count has no photo at 0, and a gap in thirds of a stop
     assert_eq!(ev(json!({"shots": "bracket", "bracket_photos": 4, "bracket_gap": 3}), &full()), "-1.5,-0.5,0.5,1.5");
     assert_eq!(ev(json!({"shots": "bracket", "bracket_photos": 3, "bracket_gap": 2}), &full()), "-0.67,0,0.67");
-    // more photos or a wider gap than the phone takes is fitted (9 photos and 6 EV from the middle on a phone that doesn't say)
+    // more photos or a wider gap than the phone takes is fitted
     assert_eq!(ev(json!({"shots": "bracket", "bracket_photos": 15, "bracket_gap": 9}), &full()), "-5.33,-4,-2.67,-1.33,0,1.33,2.67,4,5.33");
     let wide = caps(json!({"burst_max": 60, "bracketing": true, "bracket_max": 15, "ev_max": 12}));
     assert_eq!(ev(json!({"shots": "bracket", "bracket_photos": 15, "bracket_gap": 9}), &wide).as_str().unwrap().split(',').count(), 15);
     assert_eq!(ev(json!({"shots": "bracket", "bracket_photos": 15, "bracket_gap": 9}), &wide).as_str().unwrap().split(',').next(), Some("-11.67"));
     assert_eq!(build_options(&full(), &choices(json!({"shots": "focus", "focus_steps": 8})), 0)["focus_steps"], 8);
-    let few = caps(json!({"burst_max": 4, "focus_bracketing": true}));
+    let few = caps(json!({"focus_steps_max": 4, "focus_bracketing": true}));
     assert_eq!(build_options(&few, &choices(json!({"shots": "focus", "focus_steps": 8})), 0)["focus_steps"], 4);
     assert_eq!(ev(json!({"shots": "bracket"}), &full()), "-1,0,1");
     // the focus range goes with the photos when it isn't the whole lens
@@ -204,6 +205,7 @@ fn without_photos_the_button_is_off_and_the_card_says_why() {
     let mut rig = Rig::new(None, false);
     assert_eq!(rig.props()["take-enabled"], false);
     assert!(rig.props()["take-tip"].as_str().unwrap().contains("Start streaming"));
+    assert_eq!(rig.plugin.why_not(&mut rig.host, "photos.take", &json!({})).map(Value::from), Some(rig.props()["take-tip"].clone()));
     rig.host.streaming = true;
     rig.caps_changed();
     assert!(rig.props()["take-tip"].as_str().unwrap().contains("Update the app"), "the reason is the disabled button's tooltip, not a sentence on the card");
@@ -339,16 +341,6 @@ fn a_failed_photo_shows_why() {
 }
 
 #[test]
-fn a_photo_the_host_wont_start_says_the_phone_is_busy() {
-    let mut rig = Rig::new(Some(json!({"size": [1920, 1080]})), true);
-    // The phone becomes busy between the check and the start
-    rig.host.still_busy = true;
-    rig.plugin.busy = false;
-    rig.plugin.take(&mut rig.host);
-    assert!(rig.host.stills_taken.is_empty(), "nothing is asked of a busy phone");
-}
-
-#[test]
 fn a_bracket_refused_while_the_merge_queue_is_full_says_it_is_merging() {
     let mut rig = Rig::new(Some(full_json()), true);
     // Two brackets already hold the merge queue
@@ -362,14 +354,27 @@ fn a_bracket_refused_while_the_merge_queue_is_full_says_it_is_merging() {
 }
 
 #[test]
-fn the_button_waits_while_any_plugin_takes_a_photo() {
+fn every_press_is_a_photo_with_the_picture_of_the_press_shown_first() {
     let mut rig = Rig::new(Some(json!({"size": [1920, 1080]})), true);
-    rig.host.still_busy = true;
+    rig.ui("take-clicked", vec![]);
     rig.event(Event::StillBusyChanged { source_id: "phone-1".into(), busy: true });
-    assert_eq!(rig.props()["take-enabled"], false);
-    rig.host.still_busy = false;
-    rig.event(Event::StillBusyChanged { source_id: "phone-1".into(), busy: false });
     assert_eq!(rig.props()["take-enabled"], true);
+    rig.ui("take-clicked", vec![]);
+    assert_eq!(rig.host.stills_taken.iter().filter(|(options, ..)| options["at_once"] == true).count(), 2);
+    let [first, second] = rig.plugin.taking[..] else { panic!("both are being taken") };
+    rig.event(Event::RequestProgress { request: second, data: json!({"state": "at_once", "file": "/p/IMG_2.jpg"}) });
+    assert_eq!((rig.props()["status"].clone(), rig.props()["open-enabled"].clone()), (json!("Saved. The full photo is on its way…"), json!(true)));
+    // The older photo getting on doesn't take the card back
+    rig.event(Event::RequestProgress { request: first, data: json!({"state": "capturing", "shots": 1, "taken": 0}) });
+    assert_eq!(rig.props()["status"], "Saved. The full photo is on its way…");
+    // The full one never came: what there is is the picture of the press, and the card says so
+    rig.event(Event::RequestDone { request: second, ok: false, message: String::new(), data: json!({"ok": false, "files": ["/p/IMG_2.jpg"], "at_once": true, "error": "Lost the phone."}) });
+    assert_eq!(rig.props()["status"], "Only the video's picture was saved. Lost the phone.");
+    assert_eq!(rig.props()["open-enabled"], true);
+    // Still on the phone: that's what matters
+    let kept = json!({"ok": false, "files": ["/p/IMG_1.jpg"], "at_once": true, "kept": "11", "error": "The photo is kept on the phone and comes over later."});
+    rig.event(Event::RequestDone { request: first, ok: false, message: String::new(), data: kept });
+    assert_eq!(rig.props()["status"], "The photo is kept on the phone and comes over later.");
 }
 
 #[test]
@@ -402,8 +407,8 @@ fn the_shortcuts_take_a_photo_pick_a_mode_and_set_the_timer() {
     assert_eq!(rig.plugin.run_action(&mut rig.host, "photos.timer", &json!({"op": "next"})).as_deref(), Some("Photo timer: 3 s"));
     assert_eq!(rig.plugin.get_config()["timer"], 3);
     assert_eq!(rig.plugin.run_action(&mut rig.host, "photos.timer", &json!({"op": "set", "option": "Off"})).as_deref(), Some("Photo timer: Off"));
-    // A button that isn't ready does nothing: the photo is being taken
-    rig.host.still_busy = true;
+    // A button that isn't ready does nothing
+    rig.host.still_caps = None;
     rig.caps_changed();
     assert!(rig.plugin.run_action(&mut rig.host, "photos.take", &json!({})).is_none());
 }
@@ -595,11 +600,11 @@ fn picks_from_the_cameras_lists_go_with_the_photo_without_a_quality_and_are_not_
     rig.ui("take-clicked", vec![]);
     let (options, folder) = rig.host.stills_taken[0].clone();
     assert_eq!(folder, "/tmp/photos");
-    assert_eq!(options, json!({"format": "jpeg", "raw": 1, "use_zoom": false, "rotation": 0, "iso": "800", "shutter": "30,0000s"}));
+    assert_eq!(options, json!({"format": "jpeg", "raw": 1, "use_zoom": false, "rotation": 0, "iso": "800", "shutter": "30,0000s", "at_once": true}));
     // Without a pick nothing is asked of the camera but the format
     let mut quiet = dslr(dslr_json());
     quiet.ui("take-clicked", vec![]);
-    assert_eq!(quiet.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0}));
+    assert_eq!(quiet.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0, "at_once": true}));
 }
 
 #[test]
@@ -629,10 +634,6 @@ fn a_camera_says_camera_where_a_phone_says_phone() {
     let id = *rig.plugin.taking.last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": []}) });
     assert_eq!(rig.props()["status"], "The camera couldn't take the photo.");
-    // The host won't start a second one while one is on
-    rig.host.still_busy = true;
-    rig.plugin.take(&mut rig.host);
-    assert_eq!(rig.host.stills_taken.len(), 1, "nothing more started");
     // The phone's wording is unchanged
     let mut phone = Rig::new(Some(full_json()), true);
     phone.ui("take-clicked", vec![]);
@@ -830,7 +831,7 @@ fn picks_made_on_one_camera_are_not_sent_with_another_cameras_photo() {
     rig.event(Event::DeviceChanged { source_id: "webcam:b".into() });
     assert_eq!((tile(&rig.props(), "iso").unwrap().1, tile(&rig.props(), "shutter").unwrap().1), (2, 1), "the camera's own values show");
     rig.ui("take-clicked", vec![]);
-    assert_eq!(rig.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0}), "nothing from the other camera goes with it");
+    assert_eq!(rig.host.stills_taken[0].0, json!({"format": "jpeg", "use_zoom": false, "rotation": 0, "at_once": true}), "nothing from the other camera goes with it");
     // The same camera again after the stream stops and starts keeps what was picked on it
     let mut same = dslr(dslr_json());
     same.host.focused = Some("webcam:a".into());
@@ -1015,9 +1016,6 @@ fn the_shutter_list_runs_from_the_fastest_to_the_longest_the_sensor_takes() {
     let list = shutter_speeds(&both);
     assert_eq!((list.first().map(|s| shutter_n(*s)), list.last().copied()), (Some(Some(4000)), Some(30.0)));
     assert!(list.windows(2).all(|w| w[0] < w[1]));
-    // a phone that doesn't say its fastest shutter gets the long ones only
-    let old = caps(json!({"exposure_max_ns": 30_000_000_000i64}));
-    assert_eq!(shutter_speeds(&old).first().copied(), Some(1.0));
     // a sensor that stops at 1/1000 s and 2 s
     let fewer = caps(json!({"exposure_min_ns": 1_000_000, "exposure_max_ns": 2_000_000_000i64}));
     assert_eq!(shutter_speeds(&fewer).len(), 10 + 2);
@@ -1025,12 +1023,9 @@ fn the_shutter_list_runs_from_the_fastest_to_the_longest_the_sensor_takes() {
 
 #[test]
 fn focus_counts_go_up_in_bigger_jumps_and_stop_at_what_the_phone_takes() {
-    let all = focus_counts(&caps(json!({"burst_max": 60, "focus_steps_max": 100})));
+    let all = focus_counts(&caps(json!({"focus_steps_max": 100})));
     assert_eq!(all.iter().take(10).copied().collect::<Vec<_>>(), (2..=11).filter(|n| *n <= 10).chain([12]).collect::<Vec<_>>());
     assert_eq!(all.iter().copied().filter(|n| *n > 10).collect::<Vec<_>>(), [12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100]);
-    assert_eq!(focus_counts(&caps(json!({"burst_max": 15, "focus_steps_max": 30}))).last().copied(), Some(14));
-    assert_eq!(focus_counts(&caps(json!({"burst_max": 60, "focus_steps_max": 100}))).last().copied(), Some(100), "a phone that says so takes more steps than a burst");
-    assert_eq!(focus_counts(&caps(json!({"burst_max": 60}))).last().copied(), Some(30), "the old limit is 30");
 }
 
 #[test]
@@ -1052,11 +1047,11 @@ fn the_focus_range_slider_sets_the_ends_and_both_at_the_ends_is_the_whole_lens()
     let cfg = rig.plugin.get_config();
     assert!(cfg.get("focus_far").is_none() && cfg.get("focus_near").is_none());
     assert_eq!(rig.props()["focus-readout"], json!("All"));
-    // the mark is where the phone is focused now, on manual focus only
-    rig.host.phone_state = Some(json!({"focus_mode": "manual", "focus_distance": 2.5}));
+    // the mark is where the phone is focused now
+    rig.host.phone_state = Some(json!({"lens_focus": 2.5}));
     rig.caps_changed();
     assert_eq!((rig.props()["focus-live"].clone(), rig.props()["focus-live-pos"].clone()), (json!(true), json!(250.0)));
-    rig.host.phone_state = Some(json!({"focus_mode": "continuous", "focus_distance": 2.5}));
+    rig.host.phone_state = Some(json!({}));
     rig.caps_changed();
     assert_eq!(rig.props()["focus-live"], json!(false));
     // a lens that doesn't say how near it focuses has no range
@@ -1110,14 +1105,7 @@ fn the_focus_slider_sets_one_focus_for_the_photo_but_not_for_a_focus_bracket() {
     rig.ui("shot-focus-reset", vec![]);
     assert!(rig.plugin.get_config().get("shot").is_none());
     assert_eq!(rig.props()["shot-focus-readout"], "Camera");
-    // A dot where the phone is focused now, on manual focus only
-    rig.host.phone_state = Some(json!({"focus_mode": "manual", "focus_distance": 5.0}));
-    rig.caps_changed();
-    assert_eq!(rig.props()["shot-focus-marks"], json!([500.0]));
-    rig.host.phone_state = Some(json!({"focus_mode": "continuous", "focus_distance": 5.0}));
-    rig.caps_changed();
-    assert_eq!(rig.props()["shot-focus-marks"], json!([]), "an older phone doesn't say where autofocus is");
-    // A phone that says where its lens is gets the dot on autofocus too
+    // A dot where the phone is focused now, on autofocus too
     rig.host.phone_state = Some(json!({"focus_mode": "continuous", "focus_distance": 5.0, "lens_focus": 1.234}));
     rig.caps_changed();
     assert_eq!(rig.props()["shot-focus-marks"], json!([123.0]));
@@ -1134,7 +1122,7 @@ fn a_phone_without_a_focus_for_one_photo_keeps_its_own_in_photos() {
     rig.ui("shot-focus-moved", vec![json!(500.0)]);
     assert_eq!(rig.plugin.get_config()["shot"], json!({"focus_diopters": 2.5}));
     rig.ui("take-clicked", vec![]);
-    assert!(rig.host.stills_taken[0].0.get("shot").is_none(), "an older phone would refuse the photo");
+    assert!(rig.host.stills_taken[0].0.get("shot").is_none(), "the phone would refuse the photo");
 }
 
 #[test]

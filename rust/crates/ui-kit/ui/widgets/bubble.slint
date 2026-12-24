@@ -3,7 +3,7 @@
 import { Theme } from "../theme.slint";
 import { WindowBox } from "dialog.slint";
 import { TipLayer } from "tip.slint";
-import { Motion, Pop, Fade } from "motion.slint";
+import { Motion, Pop, Fade, Gone } from "motion.slint";
 import { Grip } from "fine.slint";
 
 // Where a bubble goes, in window coordinates. Pure, so a test can ask without drawing anything.
@@ -38,7 +38,6 @@ export component BubbleFrame inherits Rectangle {
     in property <color> hue: Theme.accent;
     // The width of what's inside, and room inside is padding and the frame's line on top of that
     in property <length> content-width: Theme.u(100);
-    in property <string> label;
     // The control it points at, in window coordinates, and the window's size
     in property <length> ax;
     in property <length> ay;
@@ -114,8 +113,6 @@ export component BubbleFrame inherits Rectangle {
         drop-shadow-blur: Theme.u(8);
         drop-shadow-offset-y: Theme.u(5);
         drop-shadow-color: Theme.shadow;
-        accessible-role: groupbox;
-        accessible-label: root.label;
         if takes-presses: TouchArea { }
         // The face, then the line, as two paths: femtovg on wgpu knocks out parts of a stroke over an anti-aliased fill of its own shape (a step in the top edge)
         Path {
@@ -167,6 +164,8 @@ export component Bubble inherits Rectangle {
     in property <length> content-width: Theme.u(100);
     // What a screen reader calls it
     in property <string> label;
+    // Off where something inside takes the focus itself when it opens
+    in property <bool> takes-focus: true;
     // Going: it is fading out and the pop-up closes when that is over
     property <bool> leaving;
     out property <bool> open: popup.is-open && !leaving;
@@ -199,10 +198,9 @@ export component Bubble inherits Rectangle {
             }
         }
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: leaving;
-        triggered => { close-now(); }
+    Gone {
+        leaving: root.leaving;
+        done => { close-now(); }
     }
     // Outside the pop-up so it can be read: the pop-up's own content is made again each time it opens
     fade-state := Fade { shown: popup.is-open && !leaving; }
@@ -218,6 +216,11 @@ export component Bubble inherits Rectangle {
         // Set once the content is made, so the pop and the fade start from nothing
         property <bool> arrived;
         focus-in := FocusScope {
+            // Its name is read when it opens, and Tab goes to what is in it
+            init => { if (root.takes-focus) { self.focus(); } }
+            focus-on-tab-navigation: false;
+            accessible-role: groupbox;
+            accessible-label: root.label;
             // Keys meant for a control in a bubble that is fading away go nowhere (Tab and Escape still work)
             capture-key-pressed(e) => { if (!root.leaving || e.text == Key.Tab || e.text == Key.Backtab || e.text == Key.Escape) { reject } else { accept } }
             capture-key-released(e) => { if (!root.leaving || e.text == Key.Tab || e.text == Key.Backtab || e.text == Key.Escape) { reject } else { accept } }
@@ -244,7 +247,6 @@ export component Bubble inherits Rectangle {
                     pop-scale: pop.scale;
                     hue: root.hue;
                     content-width: root.content-width;
-                    label: root.label;
                     ax: root.absolute-position.x;
                     ay: root.absolute-position.y;
                     aw: root.width;

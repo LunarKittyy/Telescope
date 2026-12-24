@@ -1,6 +1,6 @@
-// The Spout send card: whether the shown stream's picture is shared with other programs, and how that is going.
+// The Spout send card (PipeWire output on Linux): whether the shown stream's picture is shared with other programs, and how that is going.
 
-import { Theme, Icons, Card, SwitchTile } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Card, SwitchTile, UnfoldGroup, VisionStatus } from "@ui-kit/ui-kit.slint";
 
 export component SpoutSendCard inherits Card {
     in property <string> status-text;
@@ -8,10 +8,16 @@ export component SpoutSendCard inherits Card {
     in-out property <bool> checked;
     in-out property <bool> transparent;
     in property <bool> transparent-shown;
+    in property <string> cut-note;
+    in property <string> cut-short;
+    in property <string> cut-action;
+    // On Linux, where the picture goes out through PipeWire
+    in property <bool> pipewire;
+    callback note-clicked;
     callback toggled(bool);
     callback transparent-toggled(bool);
 
-    title: @tr("Spout send");
+    title: root.pipewire ? @tr("PipeWire output") : @tr("Spout send");
     tip: @tr("Share this stream's picture with other programs on this computer, such as OBS.");
     icon: Icons.arrow-out;
     header-status: root.status-text;
@@ -26,13 +32,22 @@ export component SpoutSendCard inherits Card {
         checked <=> root.checked;
         toggled(on) => { root.checked = on; root.toggled(on); }
     }
-    if root.transparent-shown: SwitchTile {
-        icon: Icons.cut-in;
-        text: @tr("Transparent background");
-        tip: @tr("Cut yourself out and share the picture with a see-through background, for programs that can lay it over something.");
-        tip-detail: @tr("It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it.");
-        hue: root.hue;
-        checked <=> root.transparent;
-        toggled(on) => { root.transparent = on; root.transparent-toggled(on); }
+    if root.transparent-shown: UnfoldGroup {
+        SwitchTile {
+            icon: Icons.cut-in;
+            text: @tr("Transparent background");
+            tip: @tr("Cut yourself out and share the picture with a see-through background, for programs that can lay it over something.");
+            tip-detail: @tr("It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it.");
+            hue: root.hue;
+            checked <=> root.transparent;
+            toggled(on) => { root.transparent = on; root.transparent-toggled(on); }
+        }
+        VisionStatus {
+            text: root.cut-note;
+            short: root.cut-short;
+            action: root.cut-action;
+            download: root.cut-action != "";
+            download-clicked => { root.note-clicked(); }
+        }
     }
 }

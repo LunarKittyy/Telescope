@@ -174,7 +174,7 @@ fn revocation_and_token_rotation_invalidate_pending_and_replay_state() {
 }
 
 #[test]
-fn unknown_and_legacy_capabilities_send_nothing_but_still_allow_authenticated_answers() {
+fn a_phone_not_known_to_answer_gets_no_requests_but_its_own_are_answered() {
     let mut engine = engine();
     engine.peers.get_mut("phone").unwrap().capable = false;
     assert!(engine.tick(0.0, || nonce(1)).is_empty());

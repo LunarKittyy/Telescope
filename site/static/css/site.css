@@ -307,6 +307,12 @@ details.fold > summary:hover { color: #fff; }
 .body ul:not([class]) { margin: 12px 0 0; padding-left: 20px; color: #c9cdd6; }
 .body ul:not([class]) li { margin-top: 6px; }
 .body ul:not([class]) li::marker { color: var(--lavender); }
+.howto { position: relative; margin: var(--s3) 0 0; }
+.howto :is(img, video) { width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
+@media (max-width: 600px) { .howto { max-width: 360px; margin-inline: auto; } }
+.howto button { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; background: rgba(15, 18, 22, 0.75); color: var(--ink); cursor: pointer; }
+.howto button::before { content: ""; position: absolute; left: 14px; top: 12px; width: 4px; height: 14px; border-inline: 3px solid; }
+.howto button.paused::before { left: 15px; top: 11px; width: 0; height: 0; border-inline: 12px solid transparent; border-block: 8px solid transparent; border-left-color: currentColor; border-right-width: 0; }
 .shot { margin: var(--s3) 0 0; }
 .shot img { border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
 .shot figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }

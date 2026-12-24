@@ -322,13 +322,21 @@ fn a_briefly_locked_config_is_read_again_not_reset() {
     let flaky = |path: &Path| {
         calls.set(calls.get() + 1);
         if calls.get() == 1 {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "locked"));
+            return Err(io::Error::new(io::ErrorKind::ResourceBusy, "locked"));
         }
         fs::read(path)
     };
     let loaded = f.read_with(Mode::Lenient, &flaky, &|_| {}).unwrap();
     assert_eq!(loaded["selected_device"], json!("Phone1"));
     assert_eq!(calls.get(), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_config_without_the_rights_to_read_it_is_given_up_without_a_wait() {
+    let f = file_in(&scratch_dir("config"));
+    let denied = |_: &Path| Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    assert!(f.read_with(Mode::Strict, &denied, &|_| panic!("waited")).is_err());
 }
 
 #[test]
@@ -397,8 +405,62 @@ fn a_reset_is_reported_once_with_where_the_copy_went() {
     f.load();
     f.load();
     let notice = f.take_reset_notice().unwrap();
-    assert!(notice.contains(".invalid-"), "{notice}");
+    assert!(notice.copy.contains(".invalid-") && !notice.restored, "{notice:?}");
     assert_eq!(f.take_reset_notice(), None);
+}
+
+/// The file as a start of its own sees it: what an earlier one remembered is per path, so each gets a folder of its own.
+fn next_start(dir: &Path) -> ConfigFile {
+    let next = scratch_dir("config-next");
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        fs::copy(entry.path(), next.join(entry.file_name())).unwrap();
+    }
+    file_in(&next)
+}
+
+#[test]
+fn a_file_cut_in_half_brings_back_what_the_last_start_read() {
+    let paired = br#"{"version": 3, "plugin_configs": {"connection": {"phones": [{"id": "a"}]}}, "devices": {}, "selected_device": "a"}"#;
+    for damaged in [&paired[..60], b"", b"{}", &[0u8; 200]] {
+        let (dir, f) = file_with(paired);
+        let good = f.load_at_start();
+        fs::write(f.path(), damaged).unwrap();
+        let next = next_start(&dir);
+        assert_eq!(next.load_at_start(), good);
+        let notice = next.take_reset_notice().unwrap();
+        assert!(notice.restored);
+        assert_eq!(fs::read(notice.copy).unwrap(), damaged, "the damaged file is still kept aside");
+        // Every save reads the file again first, and has to find the same settings there
+        assert!(next.update(|cfg| cfg["selected_device"] = json!("b")));
+        assert_eq!(next.load()["plugin_configs"], good["plugin_configs"]);
+    }
+}
+
+#[test]
+fn only_a_start_that_read_the_file_changes_the_good_copy() {
+    let (dir, f) = file_with(br#"{"version": 3, "selected_device": "a"}"#);
+    let good = dir.join(format!("{CONFIG_FILENAME}.good"));
+    f.load();
+    assert!(!good.exists(), "a command only looks");
+    f.load_at_start();
+    let kept = fs::read(&good).unwrap();
+    #[cfg(unix)]
+    assert_eq!(mode(&good), 0o600, "it holds the pairings too");
+    fs::write(f.path(), "half").unwrap();
+    let next = next_start(&dir);
+    next.load_at_start();
+    assert_eq!(fs::read(next.path().with_file_name(format!("{CONFIG_FILENAME}.good"))).unwrap(), kept);
+}
+
+#[test]
+fn a_damaged_file_is_copied_once_however_many_starts_find_it() {
+    let (dir, f) = file_with(b"half a fi");
+    f.load();
+    let next = next_start(&dir);
+    next.load();
+    let copies = backups(next.path().parent().unwrap());
+    assert_eq!(copies.len(), 1, "{copies:?}");
+    assert_eq!(next.take_reset_notice().unwrap().copy, copies[0].display().to_string());
 }
 
 #[test]

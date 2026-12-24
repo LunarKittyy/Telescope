@@ -221,7 +221,7 @@ fn shows_a_qr_code_when_the_computer_is_on_a_network() {
     let mut r = Rig::open(&[]);
     r.add_phone();
     assert!(r.prop("qr-size").as_u64().unwrap() > 0);
-    assert!(r.text("wifi-text").contains("Pair a computer"), "{}", r.text("wifi-text"));
+    assert!(r.text("wifi-text").contains("phone app"), "{}", r.text("wifi-text"));
     assert!(r.offer().payload().contains("computer-id"));
 }
 

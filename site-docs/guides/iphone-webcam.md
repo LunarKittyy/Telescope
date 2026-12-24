@@ -11,7 +11,7 @@ h1 = "Your iPhone as a webcam"
 lede = "There's no Telescope app for iPhone. Use a free camera app called LensLink or stream from the browser."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}
@@ -49,6 +49,8 @@ LensLink has its own controls for the lens, zoom and exposure.
 
 {% <upcoming version="5.5.0"> %}
 You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink).
+
+Start the camera in LensLink to stream right away. Or tap **Arm Remote Start** and leave LensLink open on the screen. Start and Stop in Telescope then turn the camera on and off.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -119,6 +121,10 @@ Light
 Flip camera
 : Switches between the front and back camera.
 
+{% <upcoming version="5.5.0"> %}
+**Zoom.** A slider under the picture, if the browser lets the page zoom that camera.
+{% </upcoming> %}
+
 ### What you don't get {#limits}
 
 You can't change the lens, exposure, focus or zoom from the computer. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card. The phone's mic works with the **Microphone** card.
@@ -130,3 +136,7 @@ Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're usin
 ## If you already stream with Moblin {#moblin}
 
 [Moblin](https://github.com/eerimoq/moblin) 34.2137.0 or newer can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
+
+{% <upcoming version="5.5.0"> %}
+You can use its sound with the **Microphone** card.
+{% </upcoming> %}

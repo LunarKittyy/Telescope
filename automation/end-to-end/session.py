@@ -39,6 +39,7 @@ class Session:
     def __init__(self, args, out: Path):
         self.args, self.out = args, out
         out.mkdir(parents=True, exist_ok=True)
+        self.notes = []
 
     def open(self) -> None:
         for name in self.args.scenarios:
@@ -69,6 +70,16 @@ class Session:
 
     # What a scenario does
 
+    def show_phone(self, what: str | None, across: int = 700) -> None:
+        """Holds the phone in front of what has this name on the computer's screen, from the next time its camera opens. None: the usual video again."""
+        video = self.out / "lab" / "camera.mp4"
+        if what is None:
+            picture.write_video(video)
+            return
+        shot = self.out / "lab" / "screen.png"
+        self.lab.screenshot(shot)
+        picture.write_still(video, shot, self.desktop.place(what), across)
+
     def pair(self, cable: bool = True) -> None:
         """Two freshly installed apps, paired. Without the cable the desktop has no adb and the six digits do it."""
         self.phone.fresh()
@@ -81,9 +92,9 @@ class Session:
     def pair_by_code(self) -> None:
         for step in ("Add a source", "Android", "Telescope app"):
             self.desktop.click(step)
-        self.pair_from_found(self.desktop.click)
+        self.pair_from_found(self.desktop.click, first=True)
 
-    def pair_from_found(self, click) -> None:
+    def pair_from_found(self, click, first: bool = False) -> None:
         """Presses Add on the phone found on the network and confirms the code on both."""
         click("Add sdk*")
         digits = re.compile(r"\d{3} \d{3}")
@@ -91,7 +102,8 @@ class Session:
         self.on_phone(code)
         self.phone.tap("Accept")
         self.desktop.click("Codes match")
-        self.desktop.click("Done", 20)
+        if not first:
+            self.desktop.click("Done", 20)
 
     def start(self) -> None:
         """Streams from the camera that plays the video."""
@@ -139,6 +151,40 @@ class Session:
             return len({s.number for s in codes}) >= 10 and codes[-1]
         return wait("The phone's moving picture in the virtual camera", moving, seconds)
 
+    def watch(self, seconds: float, usual: picture.Flow | None = None) -> picture.Flow:
+        """How smoothly the phone's pictures come out for the next seconds, and how much later than in usual."""
+        shown, last = [], time.monotonic()
+        until = last + seconds
+        while time.monotonic() < until:
+            time.sleep(0.3)
+            for at, (w, h, _, _), data in self.camera.since(last):
+                if at > last and (number := picture.number(data, w, h)) is not None:
+                    shown.append((at, int(number)))
+                last = at
+        if len(shown) < 2:
+            raise Trouble(f"no moving picture for {seconds:g} s")
+        return picture.flow(shown, usual, last)
+
+    def drops(self) -> int:
+        """How often the desktop lost the stream since it started."""
+        return self.desktop.log.read_text(errors="replace").count("Status: Stream dropped")
+
+    def bad_wifi(self, profile: str, fps: float, freeze: float, late: float) -> None:
+        """Half a minute on one of ../smoothness/profiles.py's networks. The stream holds, stays within these limits and is back to normal soon after."""
+        usual, drops = self.watch(6), self.drops()
+        self.lab.wifi(profile)
+        bad = self.watch(30, usual)
+        self.lab.wifi("good")
+        self.notes.append(str(bad))
+        if self.drops() > drops:
+            raise Trouble(f"the stream dropped on {profile}")
+        if bad.fps < fps or bad.freeze > freeze or bad.late > late:
+            raise Trouble(f"too bad on {profile}, where at least {fps:g} fps, a freeze of {freeze:g} s and {late:g} s of delay are fine")
+        def normal():
+            now = self.watch(2, usual)
+            return now.fps > 24 and now.freeze < 0.5 and now.late < 0.3
+        wait("The usual picture coming back on a good network", normal, 20)
+
     def settle(self) -> None:
         """Lets a change that eases in finish, and the frames from before it leave."""
         time.sleep(2.5)
@@ -153,9 +199,7 @@ class Session:
     def hears(self) -> None:
         """The tone in the phone's microphone comes out of the virtual one."""
         wait("The phone's microphone starting", self.phone.recording)
-        tone = self.phone.hear_tone(6)
         wait(f"A {TONE} Hz tone in the virtual microphone", lambda: abs(self.pitch() - TONE) < 15)
-        wait("The end of the tone", lambda: tone.poll() is not None)
 
     def pitch(self) -> float:
         """The loudest frequency in the virtual microphone, 0 when it's silent."""
@@ -180,6 +224,7 @@ class Session:
             for name in names:
                 began = time.monotonic()
                 scenario = load(name)
+                self.notes = []
                 problem = self.one(scenario, self.out / f"{name}-{turn + 1}")
                 verdict = "FAIL" if problem else "pass"
                 # A bug that's reported already, told apart by what goes wrong
@@ -188,8 +233,8 @@ class Session:
                         verdict, problem = "FAIL", f"it works now, so take KNOWN out of {name}.py"
                     elif problem == known:
                         verdict = "known"
-                results.append({"scenario": name, "turn": turn + 1, "verdict": verdict, "seconds": round(time.monotonic() - began, 1), "problem": problem})
-                print(f"{verdict:5} {name:{width}}  {results[-1]['seconds']:5.1f} s  {problem}", flush=True)
+                results.append({"scenario": name, "turn": turn + 1, "verdict": verdict, "seconds": round(time.monotonic() - began, 1), "problem": problem, "notes": self.notes})
+                print(f"{verdict:5} {name:{width}}  {results[-1]['seconds']:5.1f} s  {'; '.join(filter(None, [problem, *self.notes]))}", flush=True)
                 (self.out / "results.json").write_text(json.dumps(results, indent=1))
                 if self.lab.running["emulator"].poll() is not None:
                     raise Trouble(f"the emulator quit during {name}")
@@ -208,12 +253,17 @@ class Session:
         except Exception as e:
             problems.append(f"{type(e).__name__}: {e}")
             (folder / "error.txt").write_text(traceback.format_exc())
+        return "; ".join(problems + self.finish(folder)).replace("\n", " ")
+
+    def finish(self, folder: Path) -> list:
+        """Saves what both sides show and said, ends both apps and gives what was wrong with either."""
+        problems = []
         for step in (self._evidence, self._clean_up):
             try:
                 problems += step(folder)
             except Exception as e:
                 problems.append(f"{type(e).__name__} after the scenario: {e}")
-        return "; ".join(problems).replace("\n", " ")
+        return problems
 
     def _evidence(self, folder: Path) -> list:
         self.phone.screenshot(folder / "phone.png")
@@ -228,12 +278,14 @@ class Session:
     def _clean_up(self, folder: Path) -> list:
         """Leaves nothing for the next scenario, and says what the apps themselves left."""
         self.lab.link(True)
+        self.lab.wifi("good")
+        self.desktop.wake()
         problems = [] if self.desktop.alive else ["the desktop app had quit"]
         self.desktop.quit()
         if self.desktop.log.exists():
             log = self.desktop.log.read_text(errors="replace")
             (folder / "desktop.log").write_text(log)
-            problems += [f"the desktop panicked: {line}" for line in log.splitlines() if "panicked at" in line][:1]
+            problems += [f"the desktop panicked: {line}" for line in log.splitlines() if "CRASH panic" in line][:1]
         if left := self.phone.forwards():
             problems.append(f"{len(left)} adb forwards left after the desktop quit: {left[0]}")
         self.phone.kill()

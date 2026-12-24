@@ -397,6 +397,11 @@ impl SourceStats {
         meta.transport = None;
     }
 
+    /// It goes to another virtual camera from now on.
+    pub fn set_slot(&self, slot: u32) {
+        self.meta.lock().unwrap_or_else(|p| p.into_inner()).slot = slot;
+    }
+
     pub fn set_target_fps(&self, fps: u32) {
         self.meta.lock().unwrap_or_else(|p| p.into_inner()).target_fps = fps;
         self.fps.store(fps, Ordering::Relaxed);
@@ -421,6 +426,11 @@ impl SourceStats {
             delivered: self.delivered.load(Ordering::Relaxed),
             repeated: self.repeated.load(Ordering::Relaxed),
         }
+    }
+
+    /// What went missing since the stream started, by why.
+    pub fn drops(&self) -> Drops {
+        Drops::from_counts(self.drop_counts())
     }
 
     fn drop_counts(&self) -> [u64; 7] {
@@ -553,6 +563,9 @@ const DECODER_FULL: f32 = 0.9;
 const RATE_BEHIND: f32 = 0.85;
 /// How many seconds the decoder is judged over, so one late picture says nothing.
 const DECODER_SECONDS: usize = 3;
+/// A slow decoder has clear room again under this share of the time at work, or at this share of the rate.
+const DECODER_ROOM: f32 = 0.8;
+const RATE_KEPT: f32 = 0.95;
 
 impl SourceSnapshot {
     /// The share of the last `seconds` seconds' frames that were thinned out because the next stage hadn't taken the one before (the frame steps or the
@@ -573,11 +586,39 @@ impl SourceSnapshot {
         self.shed_share(4).is_some_and(|share| share > SHED_BEHIND) || self.decoder_is_slow()
     }
 
+    /// Whether the stream is too much for this computer and lighter effects can't help: they are as light as they go, or the decoder is the slow part.
+    pub fn out_of_room(&self, effort: &EffortSnapshot) -> bool {
+        self.decoder_is_slow() || (effort.at_the_limit() && self.computer_is_slow())
+    }
+
+    /// The share of the last second the busiest of this stream's threads was at work, or the processor's cores together if that is more, 0 to 1.
+    pub fn busy_share(&self, cores: usize) -> f32 {
+        let stage = |name: &str| self.stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32 / 1000.0);
+        let decoder = match self.series.decoder_busy.last() {
+            Some(&busy) if busy > 0.0 => busy,
+            // Pictures decoded side by side
+            _ => stage("decode") / cores.max(1) as f32,
+        };
+        let (steps, camera) = (stage("pipeline"), stage("camera"));
+        ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
+    }
+
     /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
     pub fn decoder_is_slow(&self) -> bool {
-        let mean = |series: &[f32]| series.len().checked_sub(DECODER_SECONDS).map(|from| series[from..].iter().sum::<f32>() / DECODER_SECONDS as f32);
-        let (Some(busy), Some(fps)) = (mean(&self.series.decoder_busy), mean(&self.series.decoded_fps)) else { return false };
-        busy > DECODER_FULL && fps < self.target_fps as f32 * RATE_BEHIND
+        let (busy, fps) = (&self.series.decoder_busy, &self.series.decoded_fps);
+        let rate = self.target_fps as f32;
+        // Newest first: slow since some seconds were behind on average, until as many each had clear room, so it can't flap
+        for end in (DECODER_SECONDS..=busy.len().min(fps.len())).rev() {
+            let last = end - DECODER_SECONDS..end;
+            if last.clone().all(|i| busy[i] < DECODER_ROOM || fps[i] >= rate * RATE_KEPT) {
+                return false;
+            }
+            let mean = |series: &[f32]| series[last.clone()].iter().sum::<f32>() / DECODER_SECONDS as f32;
+            if mean(busy) > DECODER_FULL && mean(fps) < rate * RATE_BEHIND {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -927,8 +968,7 @@ fn take_models() -> Vec<NamedTiming> {
 
 fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
     let totals = e.stats.totals();
-    let counts = e.stats.drop_counts();
-    let drops = Drops::from_counts(counts);
+    let drops = e.stats.drops();
     let dt = (now_ns.saturating_sub(e.prev.ns)).max(1) as f64 / SECOND as f64;
     let per_second = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt) as f32;
     let rates = Rates {

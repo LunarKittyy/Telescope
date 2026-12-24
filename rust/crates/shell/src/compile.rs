@@ -24,6 +24,7 @@ pub fn shell_files() -> Vec<(String, String)> {
         ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
         ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),
         ("shell/card-order.slint".into(), include_str!("../ui/card-order.slint").into()),
+        ("shell/cameras.slint".into(), include_str!("../ui/cameras.slint").into()),
     ]
 }
 
@@ -76,7 +77,13 @@ pub(crate) fn save_ahead(name: &'static str, doc: &str, files: Vec<(String, Stri
     let Some(place) = saved::place(name, doc, &files, component) else { return };
     let doc = doc.to_string();
     // The compiler recurses deeply, and a thread gets less stack than the main one
-    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || save_in(&place, name, &doc, &files, component));
+    let _ = std::thread::Builder::new().name("save ahead".into()).stack_size(16 << 20).spawn(move || {
+        if !place.is_saved() {
+            let _ = save_in(&place, name, &doc, &files, component);
+            // What the compiler used stays with the app until it's handed back
+            (crate::window::app_hooks().release_memory)();
+        }
+    });
 }
 
 /// Compiles a window. With a place it's saved there, and what comes back is what the next start will read.
@@ -205,6 +212,32 @@ mod tests {
         let ui = compile("probe.slint", doc, Vec::new(), "Probe").unwrap().create().unwrap();
         assert_eq!(ui.get_property("says").unwrap(), slint_interpreter::Value::String("Suchen".into()));
         telescope_core::i18n::set_translator(|_| None);
+    }
+
+    #[test]
+    fn a_window_saved_ahead_hands_back_the_compilers_memory() {
+        static RELEASED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let released = || RELEASED.load(std::sync::atomic::Ordering::SeqCst);
+        let count = || {
+            RELEASED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        };
+        crate::window::use_app_hooks(crate::window::AppHooks {
+            build: String::new,
+            commit: || "",
+            release_memory: count,
+            release_memory_soon: || {},
+            relaunch: |_| Ok(()),
+            save_windows: |_, _| Err(io::ErrorKind::Unsupported.into()),
+        });
+        saved::use_folder(Some(scratch_dir("compile-ahead")));
+        let doc = "export component Probe inherits Window { }";
+        save_ahead("probe.slint", doc, Vec::new(), "Probe");
+        let deadline = Instant::now() + std::time::Duration::from_secs(20);
+        while released() == 0 && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(released() == 1 && saved::place("probe.slint", doc, &[], "Probe").unwrap().is_saved());
+        saved::use_folder(None);
     }
 
     /// Two plugin folders, as a plugin's card file would see them.

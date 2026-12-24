@@ -682,3 +682,41 @@ fn a_preset_saved_at_the_default_rate_can_bring_it_back_and_a_sender_that_is_awa
     assert!(!env.host.calls.contains(&"reconnect_stream".to_string()), "{:?}", env.host.calls);
     assert_eq!(env.plugin.shared.fps("Cam"), 15);
 }
+
+#[test]
+fn add_a_source_lists_the_programs_sharing_now_and_picks_one() {
+    let mut env = env();
+    env.plugin.on_plugins_ready(&mut env.host);
+    let offers = |env: &Env| env.host.events.iter().filter_map(|e| match e { Event::SourceKindOffered { offer } => Some(offer.clone()), _ => None }).collect::<Vec<_>>();
+    assert_eq!((offers(&env).len(), offers(&env)[0].systems.clone()), (1, vec!["program".to_string()]));
+    let listed = |env: &Env| env.host.events.iter().filter_map(|e| match e {
+        Event::PluggedKindSources { sources, .. } => Some(sources.iter().map(|s| s.id.clone()).collect::<Vec<_>>()),
+        _ => None,
+    }).collect::<Vec<_>>();
+    scan(&mut env);
+    scan(&mut env);
+    assert_eq!(listed(&env), [vec!["spout:Cam".to_string()]], "told once while nothing changes");
+    env.plugin.on_event(&mut env.host, &Event::FoundSourceAdded { source_id: "spout:Cam".into() });
+    env.plugin.on_event(&mut env.host, &Event::FoundSourceAdded { source_id: "spout:other".into() });
+    let added = env.host.events.iter().filter(|e| matches!(e, Event::SourceAdded { source_id } if source_id == "spout:Cam")).count();
+    assert_eq!((added, env.host.events.iter().filter(|e| matches!(e, Event::SourceAdded { .. })).count()), (1, 1));
+    env.backend.senders.lock().unwrap().clear();
+    scan(&mut env);
+    assert_eq!(listed(&env).last(), Some(&Vec::new()));
+}
+
+#[test]
+fn it_is_named_and_found_by_what_this_system_shares_pictures_through() {
+    use telescope_core::plugin::Plugin;
+    let (input, output) = (SpoutPlugin::new(None).info(), crate::spout_send::SpoutSendPlugin::new(None).info());
+    let names = if cfg!(target_os = "linux") { ["PipeWire input", "PipeWire output"] } else { ["Spout capture", "Spout send"] };
+    assert_eq!([input.title.as_str(), output.title.as_str()], names);
+    assert_eq!([input.name.as_str(), output.name.as_str()], ["spout", "spout_send"], "settings are saved under these");
+    for info in [&input, &output] {
+        for word in ["pipewire", "spout"] {
+            assert!(info.keywords.contains(word), "{} isn't found by {word}", info.title);
+        }
+    }
+    assert!(["obs", "share", "output", "virtual camera"].iter().all(|word| output.keywords.contains(word)));
+    assert_eq!(input.keywords.contains("obs"), !cfg!(target_os = "linux"), "OBS on Linux shares nothing through PipeWire");
+}

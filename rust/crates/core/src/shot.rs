@@ -23,18 +23,15 @@ fn int(caps: &Value, key: &str) -> i64 {
 pub fn phone_ranges(caps: &Value) -> Value {
     let (min, max) = (int(caps, "exposure_min_ns"), int(caps, "exposure_max_ns"));
     let mut shot = Map::new();
-    // Manual exposure is what shutter and ISO both need. A phone that doesn't say its fastest shutter gets the long ones only
+    // Manual exposure is what shutter and ISO both need
     if max > 0 {
-        let fastest = if min > 0 { min.min(max) } else { 1_000_000_000.min(max) };
-        shot.insert("shutter".into(), json!({"min_ns": fastest, "max_ns": max}));
+        shot.insert("shutter".into(), json!({"min_ns": min.min(max), "max_ns": max}));
         let (iso_min, iso_max) = (int(caps, "iso_min"), int(caps, "iso_max"));
         if iso_max > 0 {
             shot.insert("iso".into(), json!({"min": iso_min.min(iso_max), "max": iso_max}));
         }
     }
-    // A phone that takes one focus for a photo says so; an older one only takes focus brackets, which aren't a `shot` key
-    let near = caps.get("focus_near_max").and_then(Value::as_f64).filter(|d| d.is_finite() && *d > 0.0);
-    if let (Some(true), Some(near)) = (caps.get("focus_distance").and_then(Value::as_bool), near) {
+    if let Some(near) = caps.get("focus_near_max").and_then(Value::as_f64).filter(|d| d.is_finite() && *d > 0.0) {
         shot.insert("focus".into(), json!({"near_diopters": near}));
     }
     shot.insert("freezes_from_ns".into(), json!(FREEZES_FROM_NS));
@@ -185,13 +182,6 @@ mod tests {
     }
 
     #[test]
-    fn a_phone_that_doesnt_say_its_fastest_shutter_gets_the_long_ones() {
-        let r = phone_ranges(&json!({"exposure_max_ns": 30_000_000_000i64, "iso_max": 800}));
-        assert_eq!(r["shutter"]["min_ns"], json!(1_000_000_000));
-        assert_eq!(r["iso"]["min"], json!(0));
-    }
-
-    #[test]
     fn shutter_and_iso_become_the_phones_own_options_fitted_to_the_ranges() {
         let mut o = options(json!({"shutter_s": 10.0, "iso": 800}));
         let applied = apply_to_phone(&mut o, &phone_ranges(&caps())).unwrap();
@@ -227,17 +217,17 @@ mod tests {
     }
 
     #[test]
-    fn a_phone_that_takes_one_focus_gets_it_fitted_to_the_lens() {
-        let older = phone_ranges(&json!({"focus_near_max": 10.0}));
-        assert!(older.get("focus").is_none(), "an older phone only takes focus brackets");
-        let ranges = phone_ranges(&json!({"focus_near_max": 10.0, "focus_distance": true}));
+    fn one_focus_for_a_photo_is_fitted_to_the_lens() {
+        let fixed = phone_ranges(&json!({"focus_near_max": 0.0}));
+        assert!(fixed.get("focus").is_none(), "a fixed-focus lens");
+        let ranges = phone_ranges(&json!({"focus_near_max": 10.0}));
         assert_eq!(ranges["focus"], json!({"near_diopters": 10.0}));
         let mut o = options(json!({"focus_diopters": 0.0}));
         assert_eq!(apply_to_phone(&mut o, &ranges).unwrap(), json!({"focus_diopters": 0.0}));
         assert_eq!(o["focus_diopters"], json!(0.0));
         let mut o = options(json!({"focus_diopters": 25.0}));
         assert_eq!(apply_to_phone(&mut o, &ranges).unwrap(), json!({"focus_diopters": 10.0}));
-        assert_eq!(apply_to_phone(&mut options(json!({"focus_diopters": 1.0})), &older).unwrap_err().code, "unsupported");
+        assert_eq!(apply_to_phone(&mut options(json!({"focus_diopters": 1.0})), &fixed).unwrap_err().code, "unsupported");
     }
 
     #[test]

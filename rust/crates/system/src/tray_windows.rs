@@ -97,6 +97,7 @@ mod real {
 
     const WM_DESTROY: u32 = 0x0002;
     const WM_CLOSE: u32 = 0x0010;
+    const WM_ENDSESSION: u32 = 0x0016;
     const WM_NULL: u32 = 0x0000;
     const WM_APP: u32 = 0x8000;
     const WM_ICON: u32 = WM_APP + 1;
@@ -429,7 +430,14 @@ mod real {
     /// # Safety
     /// For Windows to call, with a message of this window's.
     unsafe extern "system" fn window_proc(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
-        match caught("The tray's message handler", || handle(hwnd, msg, lparam)) {
+        let answer = || {
+            // A logout or shutdown that's going ahead: Windows ends the process once every window has answered this
+            if msg == WM_ENDSESSION && wparam != 0 {
+                crate::update_guard::ending();
+            }
+            handle(hwnd, msg, lparam)
+        };
+        match caught("The tray's message handler", answer) {
             Some(Some(result)) => result,
             Some(None) => {
                 // SAFETY: the message as Windows gave it

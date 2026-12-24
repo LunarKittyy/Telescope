@@ -8,7 +8,7 @@
 //! a post, so the settings window never waits on it.
 
 use telescope_core::i18n::Fields;
-use crate::py;
+use telescope_core::py;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use telescope_core::media::Media;
 use telescope_core::output::{Outputs, SetupAction, SetupResult};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "setup";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/setup.slint"));
@@ -756,7 +756,7 @@ impl SetupPlugin {
 
     fn show_usb_offer(&mut self, host: &mut dyn Host, text: String, kind: &str, command: &str, actions: Vec<IssueAction>) {
         self.usb_offer.up = true;
-        host.show_issue(USB_OFFER, Issue { title: tr("USB link"), text, actions, kind: kind.into(), details: command.into(), tell_dismiss: true });
+        host.show_issue(USB_OFFER, Issue { title: tr("USB link"), text, actions, kind: kind.into(), details: command.into(), tell_dismiss: true }, Until::Cleared);
     }
 
     /// The banner's Set up: the Settings row's button, with how it goes said on the banner.
@@ -885,7 +885,7 @@ impl SetupPlugin {
         p.extras_tip = if busy {
             tr("Stop the streams going to them first.")
         } else {
-            format!("{} {}", tr("Go back to one camera. Use Add camera to set up the others again."),
+            format!("{} {}", tr("Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."),
                     if self.linux { tr("Your password is required.") } else { tr("Windows asks for permission.") })
         };
     }
@@ -1134,7 +1134,7 @@ impl SetupPlugin {
                 kind: "warn".into(),
                 details: command.into(),
                 tell_dismiss: false,
-            });
+            }, Until::Connected);
         }
     }
 

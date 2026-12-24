@@ -4,7 +4,7 @@ use super::*;
 use crate::composite::{bgr, Tile, DEFAULT_BACKGROUND};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use telescope_core::frame::PixelFormat;
+use telescope_core::frame::{PixelFormat, StreamFrame};
 use telescope_core::testing::FakeHost;
 
 const SECOND: u64 = 1_000_000_000;
@@ -15,13 +15,31 @@ struct Store {
     frames: Mutex<Vec<StreamFrame>>,
     /// replace_frame finds the stream has sent a newer frame.
     newer: AtomicBool,
+    /// The streams whose pictures are from before a hiding began.
+    owing: Mutex<Vec<String>>,
+    /// The next pictures handed out are the last ones that owe a hiding: each stream sends a hidden one right after.
+    pays: AtomicBool,
+    /// Nobody needs the main stream's picture, so its steps rest.
+    resting: AtomicBool,
     /// (source id, frame, number) handed to replace_frame.
     replaced: Mutex<Vec<(String, Frame, u64)>>,
 }
 
 impl FrameStore for Store {
+    fn resting(&self, _source_id: &str) -> bool {
+        self.resting.load(Ordering::SeqCst)
+    }
     fn stream_frames(&self) -> Vec<StreamFrame> {
+        if self.pays.swap(false, Ordering::SeqCst) {
+            self.owe(&[]);
+        }
         self.frames.lock().unwrap().clone()
+    }
+    fn owes_hiding(&self, source_id: Option<&str>, _entered: u64) -> bool {
+        self.owing.lock().unwrap().iter().any(|id| Some(id.as_str()) == source_id)
+    }
+    fn streams_owing_hiding(&self) -> Vec<String> {
+        self.owing.lock().unwrap().clone()
     }
     fn stream_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
         self.frames.lock().unwrap().iter().find(|f| Some(f.source_id.as_str()) == source_id).cloned()
@@ -37,6 +55,10 @@ impl FrameStore for Store {
 }
 
 impl Store {
+    fn owe(&self, ids: &[&str]) {
+        *self.owing.lock().unwrap() = ids.iter().map(|id| id.to_string()).collect();
+    }
+
     fn set(&self, i: usize, sf: StreamFrame) {
         self.frames.lock().unwrap()[i] = sf;
     }
@@ -132,7 +154,7 @@ impl Rig {
     }
 
     fn set_main(&self, frame: &Frame, at: u64) {
-        self.plugin.shared.hub().main_frame = Some((frame.clone(), at));
+        self.plugin.shared.hub().main_frame = Some((frame.clone().into(), at));
     }
 
     fn draw_stalled(&self, now: u64) -> bool {
@@ -218,7 +240,7 @@ fn the_clock_rests_while_no_stream_goes_to_the_telescope_camera() {
     assert_eq!(r.plugin.shared.hub().ticks, 0);
     r.host.cameras = vec![(0, "a".into(), Some(160), Some(90))];
     r.opened("a", 0, 160, 90);
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while r.plugin.shared.hub().ticks == 0 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -251,9 +273,10 @@ fn while_the_telescope_stream_stalls_the_others_keep_moving() {
     r.plugin.shutdown(&mut r.host);
     r.two_streams(0.0);
     let main = solid([255, 0, 0], (90, 160));
+    // the picture a sent out, drawn before the time is read: the clock counts from when it was done
+    let handed = r.process(&main, "a");
     let t0 = monotonic_ns();
-    // the picture a sent out
-    let sent = numbered(r.process(&main, "a"), 1, t0);
+    let sent = numbered(handed, 1, t0);
     r.store.set(0, stream("a", "Phone A", sent));
     r.set_main(&main, t0);
     // a is on time: its own frame steps draw the picture
@@ -279,16 +302,19 @@ fn while_the_telescope_stream_stalls_the_others_keep_moving() {
 #[test]
 fn a_covered_stream_stays_covered_while_it_stalls() {
     let mut r = rig();
+    // the real clock would draw first on a slow machine; this test moves the time itself
+    r.plugin.shutdown(&mut r.host);
     r.two_streams(0.0);
     let main = solid([255, 0, 0], (90, 160));
-    let t0 = monotonic_ns();
     let picture = r.process(&main, "a");
+    let t0 = monotonic_ns();
     r.set_main(&main, t0);
     // what a sent out: the picture, uncovered
     r.store.set(0, stream("a", "Phone A", numbered(picture.clone(), 1, t0)));
     assert!(r.draw_stalled(t0 + SECOND / 10));
     r.store.replaced.lock().unwrap().clear();
     r.process(&main, "a");
+    let t0 = monotonic_ns();
     r.set_main(&main, t0);
     // the wait screen covered it
     let covered = Frame::new(picture.width, picture.height, picture.format, vec![0; picture.data.len()]);
@@ -337,7 +363,10 @@ fn layouts_are_saved_picked_renamed_and_deleted() {
     assert!(r.plugin.saved_match().is_empty() && r.plugin.card_props()["layout-current"] == -1);
     r.plugin.save_layout(&mut r.host, "Just one");
     assert!(r.plugin.pick(&mut r.host, "Side by side") && r.plugin.layout().tiles.len() == 2);
+    r.host.events.clear();
     r.plugin.rename_layout(&mut r.host, "Side by side", "Two");
+    let renamed = Event::Custom { name: telescope_core::event::LAYOUT_RENAMED.into(), data: json!({"old": "Side by side", "new": "Two"}) };
+    assert!(r.host.events.contains(&renamed), "its shortcuts hear of it");
     assert!(r.plugin.names() == ["Two", "Just one"] && r.plugin.layout().name == "Two");
     r.plugin.delete_layout(&mut r.host, "Just one");
     assert!(r.plugin.names() == ["Two"] && !r.plugin.pick(&mut r.host, "Just one"));
@@ -368,6 +397,8 @@ fn settings_and_presets_bring_the_picture_back() {
 fn a_key_picks_a_saved_layout() {
     let mut r = rig();
     r.two_streams(0.0);
+    assert!(r.plugin.run_action(&mut r.host, "composite.layout", &json!({"op": "next"})).is_none());
+    assert_eq!(r.plugin.why_not(&mut r.host, "composite.layout", &json!({})).as_deref(), Some("There are no saved layouts yet"));
     r.plugin.save_layout(&mut r.host, "Two");
     r.plugin.set_layout(&mut r.host, Layout::named("One", vec![Tile::new("a")]));
     r.plugin.save_layout(&mut r.host, "One");
@@ -465,16 +496,26 @@ fn bench_clock_wakes_while_frames_arrive() {
 }
 
 #[test]
-fn the_one_picture_needs_frames_only_while_it_is_on() {
-    let mut rig = rig();
-    assert!(rig.host.frames_wanted.is_empty());
-    rig.two_streams(0.0);
-    assert!(rig.host.frames_wanted.contains(NAME), "it draws from other streams' frames");
-    rig.switch(false);
-    assert!(rig.host.frames_wanted.is_empty());
-    rig.switch(true);
-    rig.plugin.shutdown(&mut rig.host);
-    assert!(rig.host.frames_wanted.is_empty());
+fn nothing_is_drawn_while_nobody_needs_the_picture() {
+    let mut r = rig();
+    // the real clock would draw first on a slow machine; this test moves the time itself
+    r.plugin.shutdown(&mut r.host);
+    r.two_streams(0.0);
+    assert!(r.host.frames_wanted.is_empty(), "being on alone doesn't keep the main camera's steps going");
+    let main = solid([255, 0, 0], (90, 160));
+    let handed = r.process(&main, "a");
+    let t0 = monotonic_ns();
+    let sent = numbered(handed, 1, t0);
+    r.store.set(0, stream("a", "Phone A", sent));
+    r.set_main(&main, t0);
+    r.store.resting.store(true, Ordering::SeqCst);
+    let back = t0 + 20 * SECOND;
+    assert!(!r.draw_stalled(t0 + SECOND / 5) && !r.draw_stalled(back));
+    // somebody looks again: the stream's own next frame gets its time to come, as what is kept of it is old by now
+    r.store.resting.store(false, Ordering::SeqCst);
+    r.store.set(1, stream("b", "Phone B", numbered(solid([0, 255, 255], (90, 160)), 3, back)));
+    assert!(!r.draw_stalled(back + SECOND * 3 / 100));
+    assert!(r.draw_stalled(back + SECOND / 5), "one that stalls is drawn for again");
 }
 
 #[test]
@@ -725,8 +766,9 @@ fn a_transition_keeps_being_drawn_while_the_telescope_stream_stalls() {
     let mut r = with_saved_layout();
     r.plugin.shutdown(&mut r.host);
     let main = solid([255, 0, 0], (90, 160));
+    let handed = r.process(&main, "a");
     let t0 = monotonic_ns();
-    let sent = numbered(r.process(&main, "a"), 1, t0);
+    let sent = numbered(handed, 1, t0);
     r.store.set(0, stream("a", "Phone A", sent));
     r.set_main(&main, t0);
     r.plugin.pick(&mut r.host, "Big");
@@ -835,6 +877,44 @@ fn a_fading_out_tile_keeps_its_cut_out_until_the_transition_has_ended() {
 }
 
 #[test]
+fn the_card_says_why_a_cut_out_tile_stays_empty() {
+    use telescope_core::frame::Alpha;
+    let mut r = rig();
+    r.two_streams(0.0);
+    let why = |r: &Rig| r.plugin.card_props()["cut-out-text"].as_str().unwrap().to_string();
+    let look = |r: &mut Rig| {
+        let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::CUT_OUT_NOTE_TIMER.into() };
+        r.plugin.on_event(&mut r.host, &timer);
+    };
+    let give = |r: &Rig, alpha: Option<Alpha>| {
+        let now = monotonic_ns();
+        for sf in r.store.frames.lock().unwrap().iter_mut() {
+            sf.frame.time_ns = now;
+            sf.frame.clear_alpha();
+            if let Some(alpha) = &alpha {
+                sf.frame.set_alpha(Arc::new(alpha.clone()));
+            }
+        }
+    };
+    with_cut_out(&mut r, false, true);
+    assert_eq!(why(&r), "", "it gets a moment first");
+    look(&mut r);
+    assert_eq!(why(&r), "Cut out needs the Background or Chroma key plugin.");
+    r.host.plugins.push("background".into());
+    look(&mut r);
+    assert_eq!(why(&r), "Phone B has an effect on that doesn't work with Cut out.");
+    give(&r, Some(Alpha::new(160, 90, vec![0; 160 * 90], false)));
+    look(&mut r);
+    assert_eq!(why(&r), "", "nobody in front of the camera is no problem");
+    give(&r, None);
+    look(&mut r);
+    assert_ne!(why(&r), "");
+    with_cut_out(&mut r, false, false);
+    assert_eq!(why(&r), "");
+    assert!(!r.host.scheduled.iter().any(|(_, t)| t == CompositePlugin::CUT_OUT_NOTE_TIMER));
+}
+
+#[test]
 fn every_cut_out_is_told_again_when_the_plugins_are_ready_and_when_the_shown_stream_changes() {
     let mut r = rig();
     r.two_streams(0.0);
@@ -877,4 +957,161 @@ fn a_layout_from_settings_or_a_preset_with_cut_outs_asks_for_them() {
     assert!(keep.get("layout").is_none());
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();
     assert!(r.plugin.layout().tiles[1].cut_out);
+}
+
+impl Rig {
+    /// Half seconds of the director from `from` to `to`, with hands on stream b while `hands`.
+    fn direct_with_hands(&mut self, from: f64, to: f64, hands: bool) {
+        let mut t = from;
+        while t < to {
+            let now = monotonic_ns();
+            let frame = |id: &str, number| stream(id, id, numbered(solid([0, 0, 0], (90, 160)), number, now));
+            *self.store.frames.lock().unwrap() = vec![frame("a", 1), frame("b", 2)];
+            self.plugin.director.hear(t, "b", hands);
+            self.plugin.direct(&mut self.host, t);
+            t += 0.5;
+        }
+    }
+}
+
+#[test]
+fn the_director_comes_home_to_the_picture_as_it_was_edited() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let mut edited = r.plugin.layout().clone();
+    edited.tiles[1].y = 0.6;
+    r.plugin.set_layout(&mut r.host, edited);
+    let shown = |r: &Rig| (r.plugin.layout().name.clone(), r.plugin.layout().tiles[1].y);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    let saved = r.plugin.get_config()["layout"].clone();
+    assert_eq!((saved["name"].clone(), saved["tiles"][1]["y"].clone()), (json!("A big"), json!(0.6)), "what's saved while away");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+    // Switched off while away, it comes home to the same
+    r.direct_with_hands(40.0, 50.0, true);
+    assert_eq!(shown(&r).0, "B big");
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    assert_eq!(shown(&r), ("A big".to_string(), 0.6));
+}
+
+#[test]
+fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cut() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let big = |id: &str, other: &str| Layout::of(vec![Tile::boxed(id, id, 0.0, 0.0, 0.7, 1.0), Tile::boxed(other, other, 0.7, 0.0, 0.3, 0.4)]);
+    for (name, a, b) in [("B big", "b", "a"), ("A big", "a", "b")] {
+        r.plugin.set_layout(&mut r.host, big(a, b));
+        r.plugin.save_layout(&mut r.host, name);
+    }
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.pick(&mut r.host, "A big");
+    r.plugin.director.picked(0.0, "A big");
+    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    r.direct_with_hands(10.0, 20.0, true);
+    assert_eq!(r.plugin.layout().name, "B big");
+    r.plugin.apply_preset(&mut r.host, &keep).unwrap();
+    assert_eq!(r.plugin.layout().name, "B big", "the preset has no layout, so the picture stays");
+    r.direct_with_hands(20.0, 40.0, false);
+    assert_eq!(r.plugin.layout().name, "A big", "the hands are gone: home again");
+}
+
+#[test]
+fn a_phone_paired_again_keeps_its_tiles() {
+    let mut r = rig();
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("old", "Pixel", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "b", 0.5, 0.0, 0.5, 1.0)]));
+    r.plugin.save_layout(&mut r.host, "Show");
+    let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "old", "new": "new"}) };
+    r.plugin.on_event(&mut r.host, &moved);
+    let ids = |l: &Layout| l.tiles.iter().map(|t| t.source_id.clone()).collect::<Vec<_>>();
+    assert_eq!((ids(r.plugin.layout()), ids(&r.plugin.layouts()[0])), (vec!["new".to_string(), "b".into()], vec!["new".to_string(), "b".into()]));
+    assert_eq!(r.plugin.saved_match(), "Show");
+}
+
+#[test]
+fn opening_a_background_picture_doesnt_stop_the_camera() {
+    // Stands in for a slow network drive
+    let reader: PictureReader = Arc::new(|_| {
+        std::thread::sleep(Duration::from_millis(1200));
+        Ok(solid([1, 2, 3], (90, 160)))
+    });
+    let mut r = rig();
+    r.plugin = CompositePlugin::with(reader, None);
+    r.plugin.setup(&mut r.host);
+    r.plugin.on_stream_start(&mut r.host, &StreamInfo { source_id: "u".into(), url: "u".into(), session: 0 });
+    r.two_streams(0.0);
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let done = Arc::new(AtomicBool::new(false));
+    let end = done.clone();
+    let camera = std::thread::spawn(move || {
+        let mut worst = Duration::ZERO;
+        while !end.load(Ordering::SeqCst) {
+            let began = Instant::now();
+            step.process(&mut solid([9, 9, 9], (90, 160)), &Ctx("a".into()));
+            worst = worst.max(began.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        worst
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let layout = Layout { picture: "/pictures/holiday.jpg".into(), ..r.plugin.layout().clone() };
+    r.plugin.set_layout(&mut r.host, layout);
+    done.store(true, Ordering::SeqCst);
+    let worst = camera.join().unwrap();
+    assert!(worst < Duration::from_millis(600), "the camera waited {worst:?}");
+}
+
+#[test]
+fn a_picture_from_before_blur_now_is_blurred_in_the_tile_until_its_stream_sends_a_hidden_one() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let stripes = |number| {
+        let mut f = solid([0, 0, 0], (90, 160));
+        f.data = (0..90 * 160).flat_map(|i| [if i % 160 / 4 % 2 == 0 { 255u8 } else { 0 }, 0, 0, 255]).collect::<Vec<u8>>().into();
+        numbered(f, number, monotonic_ns())
+    };
+    let spread = |f: &Frame, x0: usize| {
+        let row: Vec<u8> = (x0 + 20..x0 + 140).map(|x| px(f, 90, x)[0]).collect();
+        row.iter().max().unwrap() - row.iter().min().unwrap()
+    };
+    r.store.set(1, stream("b", "Phone B", stripes(5)));
+    let clear = r.process(&stripes(6), "a");
+    assert!(spread(&clear, 0) > 200 && spread(&clear, 160) > 200);
+    r.store.owe(&["b"]);
+    let out = r.process(&stripes(7), "a");
+    assert!(spread(&out, 0) > 200 && spread(&out, 160) < 40, "only the one that owes it: {} {}", spread(&out, 0), spread(&out, 160));
+    r.store.owe(&["a", "b"]);
+    let out = r.process(&stripes(8), "a");
+    assert!(spread(&out, 0) < 40 && spread(&out, 160) < 40, "a picture that was in the steps already too");
+    r.store.pays.store(true, Ordering::SeqCst);
+    assert!(spread(&r.process(&stripes(9), "a"), 160) < 40, "its hidden one came out just after this one was taken");
+    assert!(spread(&r.process(&stripes(10), "a"), 160) > 200, "nothing owes it any more");
+}
+
+#[test]
+fn a_picture_from_before_blur_now_is_never_drawn_from_the_card() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let grey = |number| numbered(Frame::new(160, 90, PixelFormat::I420, vec![128; PixelFormat::I420.size(160, 90)]), number, monotonic_ns());
+    r.store.set(1, stream("b", "Phone B", grey(5)));
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("no step") };
+    let drawn = |step: &mut Box<dyn CpuStep>, number| match step.compose(&grey(number), &Ctx("a".into())) {
+        telescope_core::frame::Composition::Draw { pictures, .. } => Some(pictures.len()),
+        telescope_core::frame::Composition::Process => None,
+        telescope_core::frame::Composition::Leave => panic!("no layout"),
+    };
+    assert_eq!(drawn(&mut step, 6), Some(1));
+    r.store.owe(&["b"]);
+    assert_eq!(drawn(&mut step, 7), None, "the processor blurs it");
+    r.store.pays.store(true, Ordering::SeqCst);
+    assert_eq!(drawn(&mut step, 8), None, "its hidden one came out just after this one was taken");
+    assert_eq!(drawn(&mut step, 9), Some(1));
 }

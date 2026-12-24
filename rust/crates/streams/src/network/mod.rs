@@ -1,37 +1,31 @@
 //! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP and HTTP (Telescope pulls from the phone
 //! or camera), SRT and RTMP (the app sends to Telescope, which listens only while this source is in use). FFmpeg does the
 //! reading of the first three kinds but HTTP (telescope-media) and this side holds what people add in Add a source, the texts and the status.
-//! HTTP carries MJPEG and is read here (`http`, `multipart`). A camera at an HTTP address may also have Telescope's camera API, which says
-//! where its video is and gives it controls on the Camera card (`camera`, `camera_api`).
+//! HTTP carries MJPEG and is read here (`http`, `multipart`).
 
 mod address;
-mod camera;
-mod camera_api;
 mod http;
 mod multipart;
-
-/// The state the Camera card gets from a camera that answers with this, for pictures of the card.
-pub fn camera_state(answer: &Value) -> Option<Value> {
-    camera_api::Camera::read(answer.to_string().as_bytes()).ok().map(|camera| camera.to_state())
-}
+mod naming;
 
 pub use address::{parse_http, parse_port, parse_rtsp};
 
 use self::http::HttpError;
-use self::camera::{Control, Trouble};
+use self::naming::Named;
 use crate::added::Added;
-use crate::discovery::{self, Found};
 use crate::mic::{self, Kind, Mics};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use telescope_core::audio::{MicOf, SoundSink, SourceAudio};
-use telescope_core::event::{Event, FoundSource, KindChoice, KindSource, SourceKindOffer};
+use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::host::Poster;
-use telescope_core::names::clean_name;
+use telescope_core::names::tag_for;
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::web::Web;
@@ -47,10 +41,8 @@ const FIRST_PORT: u16 = 1024;
 
 /// Posted with a source's id once its first sound arrives.
 const P_SOUND: &str = "sound";
-/// Posted with the cameras that announce themselves now.
-const P_FOUND: &str = "found";
-/// Posted once a camera with the API answered: its source's id, name and address.
-const P_MET: &str = "met";
+/// Posted once a stream's first connection told what it's called.
+const P_NAMED: &str = "named";
 
 /// A stream's own sound. Whether there's any shows once some arrived.
 static SOUND: Kind = Kind { key: "network://wifi/audio", mic_of: MicOf::Stream, once_heard: true, silent: |_| tr("No sound is coming from the stream") };
@@ -63,34 +55,9 @@ struct Saved {
     protocol: String,
     /// The camera's rtsp:// or http(s):// address (with its password), or the port listened on.
     address: String,
-    /// The name carries the address or port, to tell it from the first of its protocol.
-    #[serde(default)]
-    numbered: bool,
-    /// What a camera with the API calls itself, "" for any other source.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    camera: String,
-    /// The name it announces itself by, so a new address is followed; "" when the address was typed.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    announced: String,
-    /// The key it asked for. It only ever goes to `address`.
-    #[serde(default, skip_serializing_if = "Key::is_empty")]
-    key: Key,
-}
-
-/// A camera's key, which no log or error text can show.
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
-struct Key(String);
-
-impl Key {
-    fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl std::fmt::Debug for Key {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(if self.is_empty() { "no key" } else { "<key>" })
-    }
+    /// What it's called while nobody has named it (Connection keeps the names people type).
+    #[serde(default, skip_serializing_if = "Named::is_empty")]
+    named: Named,
 }
 
 impl crate::added::Saved for Saved {
@@ -104,36 +71,14 @@ impl Saved {
         entered(&self.protocol, &self.address)
     }
 
-    fn new(protocol: &str, address: String, numbered: bool) -> Saved {
-        Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, numbered, camera: String::new(), announced: String::new(), key: Key::default() }
-    }
-
     fn name(&self) -> String {
-        if !self.camera.is_empty() {
-            return self.camera.clone();
-        }
-        let name = match self.protocol.as_str() {
-            "rtsp" => tr("RTSP camera"),
-            "http" => tr("HTTP camera"),
-            "srt" => tr("SRT stream"),
-            _ => tr("RTMP stream"),
-        };
-        match self.stream() {
-            Ok(stream) if self.numbered => format!("{name} ({})", told_apart(&stream)),
-            _ => name,
-        }
+        self.stream().map_or_else(|_| tr("Network stream"), |stream| self.named.shown(&stream))
     }
-}
 
-/// The part of the address that tells two sources of one protocol apart.
-fn told_apart(stream: &NetworkStream) -> String {
-    match stream {
-        NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => {
-            let shown = address::shown(stream);
-            let rest = shown.split_once("://").map_or(shown.as_str(), |(_, rest)| rest);
-            rest.split('/').next().unwrap_or(rest).to_string()
-        }
-        NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
+    /// Sets it apart from others that have its name already.
+    fn tell_apart(&mut self, others: &[String]) {
+        let Ok(stream) = self.stream() else { return };
+        self.named.tag = tag_for(&self.named.base(&stream), &naming::hints(&stream), |name| others.iter().any(|o| o == name));
     }
 }
 
@@ -172,7 +117,7 @@ fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
         });
     }
     if protocol == "http" {
-        return parse_http(&address::with_scheme(text)).map_err(|_| tr("Enter the camera's address, like http://192.168.1.20:8080/video."));
+        return parse_http(text).map_err(|_| tr("Enter the camera's address, like http://192.168.1.20:8080/video."));
     }
     let port = parse_port(text).ok().filter(|p| *p >= FIRST_PORT).ok_or_else(|| tr("Enter a port number from 1024 to 65535."))?;
     match protocol {
@@ -191,38 +136,14 @@ pub struct NetworkStreamPlugin {
     mics: Mics,
     /// Reaches this plugin from the streams' threads, once it's set up.
     poster: Option<Arc<dyn Poster>>,
-    /// Each source's camera controls, which outlive a source offered again.
-    controls: Mutex<BTreeMap<String, Arc<Control>>>,
-    /// The cameras announcing themselves now, shared with the sources.
-    seen: Seen,
-    discover: bool,
-    /// Stops the thread watching for announcements.
-    watching: Option<discovery::Watcher>,
-}
-
-type Seen = Arc<Mutex<Vec<Found>>>;
-
-fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// The address of a camera that announced itself.
-fn origin_of(found: &Found) -> String {
-    format!("http://{}", std::net::SocketAddr::new(found.address, found.port))
+    /// The added streams as they were offered, by id.
+    sources: BTreeMap<String, Arc<NetworkSource>>,
 }
 
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self {
-            media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None, controls: Mutex::default(), seen: Seen::default(),
-            discover: false, watching: None,
-        }
-    }
-
-    /// Looking for cameras that announce themselves on the network.
-    pub fn with_discovery(self) -> Self {
-        Self { discover: true, ..self }
+        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None, sources: BTreeMap::new() }
     }
 
     pub fn with_web(self, web: Arc<dyn Web>) -> Self {
@@ -234,23 +155,59 @@ impl NetworkStreamPlugin {
         Arc::new(self.mics.clone())
     }
 
-    fn source(&self, saved: &Saved) -> Option<Arc<NetworkSource>> {
-        let source = NetworkSource { saved: Some(saved.clone()), ..self.source_at(&saved.id, saved.stream().ok()?) };
-        Some(Arc::new(source))
+    fn source(&mut self, saved: &Saved) -> Option<Arc<NetworkSource>> {
+        let source = NetworkSource { saved: Mutex::new(Some(saved.clone())), web: self.web.clone(), ..self.source_at(&saved.id, saved.stream().ok()?) };
+        let source = Arc::new(source);
+        self.sources.insert(saved.id.clone(), source.clone());
+        Some(source)
+    }
+
+    /// The names of the added streams but one.
+    fn names_but(&self, source_id: &str) -> Vec<String> {
+        self.added.saved.iter().filter(|s| s.id != source_id).map(Saved::name).collect()
+    }
+
+    /// The first connection told what the stream is called: it gets that name, and keeps it from then on.
+    fn name_found(&mut self, host: &mut dyn Host, source_id: &str, address: &str, found: &Value) {
+        let (others, Ok(found)) = (self.names_but(source_id), Named::deserialize(found)) else { return };
+        let Some(saved) = self.added.saved.iter_mut().find(|s| s.id == source_id && s.address == address && !s.named.settled) else { return };
+        let before = saved.name();
+        let tag = std::mem::take(&mut saved.named.tag);
+        saved.named = Named { tag, settled: true, ..found };
+        if saved.name() != before {
+            saved.tell_apart(&others);
+        }
+        let saved = saved.clone();
+        if let Some(source) = self.sources.get(source_id).cloned() {
+            let renamed = saved.name() != before;
+            *source.saved() = Some(saved);
+            if renamed {
+                host.add_stream_source(source);
+                self.hide_names();
+            }
+        }
+        host.schedule_save();
+    }
+
+    /// Titles and device names stay out of Copy diagnostics.
+    fn hide_names(&self) {
+        let names: Vec<String> = self.added.saved.iter().flat_map(|s| [s.named.title.clone(), s.named.device.clone()]).filter(|n| !n.is_empty()).collect();
+        telescope_core::redact::set_hidden("stream", &names);
     }
 
     fn source_at(&self, id: &str, stream: NetworkStream) -> NetworkSource {
-        NetworkSource { id: id.into(), mic: self.mics.of(id, &SOUND), poster: self.poster.clone(), seen: self.seen.clone(),
-                        control: locked(&self.controls).entry(id.into()).or_default().clone(), ..NetworkSource::new(self.media.clone(), stream) }
+        NetworkSource { id: id.into(), mic: self.mics.of(id, &SOUND), poster: self.poster.clone(), ..NetworkSource::new(self.media.clone(), stream) }
     }
 
     /// Offers every source there is; one offered before carries on.
-    fn register(&self, host: &mut dyn Host) {
+    fn register(&mut self, host: &mut dyn Host) {
         if let Some(stream) = &self.added.dev {
             host.add_stream_source(Arc::new(self.source_at(DEV_SOURCE_ID, stream.clone())));
         }
-        for source in self.added.saved.iter().filter_map(|s| self.source(s)) {
-            host.add_stream_source(source);
+        for saved in self.added.saved.clone() {
+            if let Some(source) = self.source(&saved) {
+                host.add_stream_source(source);
+            }
         }
     }
 
@@ -292,59 +249,7 @@ impl NetworkStreamPlugin {
     }
 
     fn announce(&self, host: &mut dyn Host) {
-        // Cameras are named after rooms and people, which stay out of Copy diagnostics
-        let names: Vec<String> = self.added.saved.iter().flat_map(|s| [s.camera.clone(), s.announced.clone()]).chain(locked(&self.seen).iter().map(|f| f.name.clone()))
-            .filter(|n| !n.is_empty()).collect();
-        telescope_core::redact::set_hidden(KIND, &names);
         host.emit(Event::SourceKindOffered { offer: self.offer() });
-        host.emit(Event::FoundKindSources { kind: KIND.into(), sources: self.found() });
-    }
-
-    /// The cameras announcing themselves that aren't added yet.
-    fn found(&self) -> Vec<FoundSource> {
-        locked(&self.seen).iter()
-            .filter(|f| !self.added.saved.iter().any(|s| s.announced == f.name || address::api_origin(&s.address) == Some(origin_of(f).as_str())))
-            .map(|f| FoundSource { id: format!("{KIND}:{}", f.name), name: f.name.clone(), kind: tr("Network camera"), address: f.address.to_string(), icon: "video".into() })
-            .collect()
-    }
-
-    fn add_found(&mut self, host: &mut dyn Host, source_id: &str) {
-        let found = source_id.strip_prefix("network:").and_then(|name| locked(&self.seen).iter().find(|f| f.name == name).cloned());
-        let Some(found) = found.filter(|f| parse_http(&origin_of(f)).is_ok()) else { return };
-        let saved = Saved { camera: found.name.clone(), announced: found.name.clone(), ..Saved::new("http", origin_of(&found), false) };
-        self.keep(host, saved);
-    }
-
-    /// Saves a new source, offers it and says it's there.
-    fn keep(&mut self, host: &mut dyn Host, saved: Saved) {
-        let Some(source) = self.source(&saved) else { return };
-        let source_id = saved.id.clone();
-        self.added.add(host, saved, source);
-        self.announce(host);
-        host.emit(Event::SourceAdded { source_id });
-    }
-
-    /// A camera with the API answered: its name, the address it's at now and the key it took are what to start from next time.
-    fn met(&mut self, host: &mut dyn Host, source_id: &str, name: &str, origin: &str) {
-        let key = locked(&self.controls).get(source_id).map(|c| Key(c.key())).unwrap_or_default();
-        let Some(at) = self.added.saved.iter().position(|s| s.id == source_id) else { return };
-        let saved = &self.added.saved[at];
-        // An answer from before Change address says nothing about the new one
-        let followed = locked(&self.seen).iter().any(|f| !saved.announced.is_empty() && f.name == saved.announced && origin_of(f) == origin);
-        if address::api_origin(&saved.address) != Some(origin) && !followed {
-            return;
-        }
-        let camera = if name.is_empty() { saved.camera.clone() } else { clean_name(name) };
-        let now = Saved { camera, address: origin.into(), key, ..saved.clone() };
-        if now == *saved {
-            return;
-        }
-        self.added.saved[at] = now;
-        if let Some(source) = self.source(&self.added.saved[at]) {
-            host.add_stream_source(source);
-        }
-        host.save_now();
-        self.announce(host);
     }
 
     fn add(&mut self, host: &mut dyn Host, protocol: &str, text: &str) {
@@ -356,8 +261,13 @@ impl NetworkStreamPlugin {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
         let address = address_of(&stream);
-        let numbered = self.added.saved.iter().any(|s| s.protocol == protocol);
-        self.keep(host, Saved::new(protocol, address, numbered));
+        let mut saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, named: Named::default() };
+        saved.tell_apart(&self.names_but(""));
+        let Some(source) = self.source(&saved) else { return };
+        let source_id = saved.id.clone();
+        self.added.add(host, saved, source);
+        self.announce(host);
+        host.emit(Event::SourceAdded { source_id });
     }
 
     /// Change address was pressed: the step opens on what the stream has now, with its password hidden.
@@ -382,15 +292,19 @@ impl NetworkStreamPlugin {
         }
         let address = address_of(&stream);
         if self.added.saved[at].address != address {
+            let others = self.names_but(source_id);
             let saved = &mut self.added.saved[at];
-            // The old camera's key isn't the new address's to know
-            if address::api_origin(&saved.address) != address::api_origin(&address) {
-                (saved.key, saved.camera, saved.announced) = (Key::default(), String::new(), String::new());
-            }
+            let moved = saved.stream().ok().and_then(|s| naming::host_of(&s)) != naming::host_of(&stream);
             saved.address = address;
+            if moved {
+                // Its name was about the camera at the old address
+                saved.named = Named::default();
+                saved.tell_apart(&others);
+            }
+            let saved = saved.clone();
             // Another camera may have no sound
             self.mics.remove(source_id);
-            if let Some(source) = self.source(&self.added.saved[at]) {
+            if let Some(source) = self.source(&saved) {
                 host.add_stream_source(source);
             }
             host.save_now();
@@ -405,7 +319,7 @@ impl NetworkStreamPlugin {
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
             self.mics.remove(source_id);
-            locked(&self.controls).remove(source_id);
+            self.sources.remove(source_id);
             self.announce(host);
         }
     }
@@ -432,6 +346,16 @@ impl Plugin for NetworkStreamPlugin {
     fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
         self.added.load(config);
         self.added.saved.retain(|s| s.stream().is_ok());
+        let mut names: Vec<String> = Vec::new();
+        for saved in &mut self.added.saved {
+            saved.named = std::mem::take(&mut saved.named).cleaned();
+            // Streams from before names were told apart
+            if names.contains(&saved.name()) {
+                saved.tell_apart(&names);
+            }
+            names.push(saved.name());
+        }
+        self.hide_names();
         Ok(())
     }
 
@@ -439,9 +363,6 @@ impl Plugin for NetworkStreamPlugin {
         self.poster = host.poster();
         self.register(host);
         self.announce(host);
-        if let Some(poster) = self.poster.clone().filter(|_| self.discover) {
-            self.watching = discovery::watch(discovery::CAMERAS, move |found| poster.post(P_FOUND, json!(found)));
-        }
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
@@ -457,17 +378,11 @@ impl Plugin for NetworkStreamPlugin {
                     host.emit(Event::SourceSoundFound { source_id: source_id.into() });
                 }
             }
-            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_FOUND => {
-                if let Ok(found) = serde_json::from_value(data.clone()) {
-                    *locked(&self.seen) = found;
-                    self.announce(host);
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_NAMED => {
+                if let (Some(id), Some(address)) = (data["id"].as_str(), data["address"].as_str()) {
+                    self.name_found(host, id, address, &data["named"]);
                 }
             }
-            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_MET => {
-                let text = |key: &str| data[key].as_str().unwrap_or("");
-                self.met(host, text("id"), text("name"), text("origin"));
-            }
-            Event::FoundSourceAdded { source_id } => self.add_found(host, source_id),
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
             Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
             Event::SourceAddressRequested { source_id } => self.offer_address(host, source_id),
@@ -478,7 +393,6 @@ impl Plugin for NetworkStreamPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
-        self.watching = None;
         self.added.withdraw(host);
         host.emit(Event::SourceKindRemoved { kind: KIND.into() });
     }
@@ -487,7 +401,11 @@ impl Plugin for NetworkStreamPlugin {
 struct NetworkSource {
     id: String,
     /// The added stream; None for the dev launcher's.
-    saved: Option<Saved>,
+    saved: Mutex<Option<Saved>>,
+    /// Asks a device for its name.
+    web: Option<Arc<dyn Web>>,
+    /// Finding out what the stream is called has begun.
+    naming: AtomicBool,
     media: Arc<dyn Media>,
     stream: NetworkStream,
     /// Why the last open failed, when the sender itself has to change something.
@@ -498,8 +416,6 @@ struct NetworkSource {
     rate: crate::feed::LastRate,
     mic: Arc<mic::Mic>,
     poster: Option<Arc<dyn Poster>>,
-    control: Arc<Control>,
-    seen: Seen,
 }
 
 /// Hands one connection's sound to the source's mic.
@@ -527,9 +443,33 @@ impl SoundSink for Sound {
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
         Self {
-            id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
-            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None, control: Arc::default(), seen: Seen::default(),
+            id: DEV_SOURCE_ID.into(), saved: Mutex::new(None), web: None, naming: AtomicBool::new(false), media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
+            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None,
         }
+    }
+
+    fn saved(&self) -> MutexGuard<'_, Option<Saved>> {
+        self.saved.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The first connection got through: tells the plugin what the stream and its device call themselves, from a thread as a device takes a moment to answer.
+    fn find_name(&self) {
+        let (Some(saved), Some(poster)) = (self.saved().clone().filter(|s| !s.named.settled), self.poster.clone()) else { return };
+        if self.naming.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (stream, web, origin) = (self.stream.clone(), self.web.clone(), self.notes.origin());
+        let named = Named {
+            title: naming::title_of(&stream, &origin.title).unwrap_or_default(), app: naming::app_of(&origin.encoder).into(),
+            sender: origin.sender, settled: true, ..Named::default()
+        };
+        let work = move || {
+            let at: Option<IpAddr> = named.sender.or_else(|| naming::host_of(&stream)?.parse().ok()).filter(|_| named.title.is_empty());
+            let device = at.zip(web).and_then(|(at, web)| web.device_name(at)).unwrap_or_default();
+            poster.post(P_NAMED, json!({"id": saved.id, "address": saved.address, "named": Named { device, ..named }}));
+        };
+        // Without a thread the name it has now stays
+        let _ = std::thread::Builder::new().name("stream-name".into()).spawn(work);
     }
 
     /// What to tell the person once an open has failed and Telescope waits to try again.
@@ -541,72 +481,32 @@ impl NetworkSource {
     }
 
     /// MJPEG over HTTP, read here: the pictures are JPEGs for the decoder as they come.
-    fn open_http(&self, url: &str, with: http::Request, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        let (url, login) = http::split_credentials(url);
-        let opened = http::open(&url, http::Request { auth: with.auth.clone().or(login), ..with }, open);
+    fn open_http(&self, url: &str, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
+        let (url, auth) = http::split_credentials(url);
+        let opened = http::open(&url, auth, open);
         let problem = match &opened {
             Err(HttpError::Unauthorized) => tr("The camera turned down the user name or password. Check them in the stream address."),
+            Err(HttpError::DigestOnly) => tr("The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."),
             Err(HttpError::NotFound) => tr("The camera has nothing at that address. Check the path at the end of it."),
             Err(HttpError::NotMjpeg(kind)) => tr("That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here.").field("kind", kind),
+            Err(HttpError::NotJpeg) => tr("The picture from that address is broken or isn't a JPEG."),
+            Err(HttpError::NoType) => tr("That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."),
             Err(HttpError::Status(code)) => tr("The camera answered with an error ({code}).").field("code", code),
             Err(HttpError::Certificate) => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
             Err(HttpError::Unreachable(_)) => self.not_started(),
             Err(HttpError::Stopped) | Ok(_) => String::new(),
         };
-        *locked(&self.problem) = problem;
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
             Ok(feed) => {
                 self.rate.remember(feed.as_ref());
+                self.find_name();
                 Ok((Codec::Mjpeg, feed))
             }
             Err(HttpError::Stopped) => Err("Network stream: stopped".into()),
             Err(HttpError::Unauthorized) => Err("Network stream: the camera refused the user name or password".into()),
             Err(e) => Err(format!("Network stream: {e}")),
         }
-    }
-
-    /// Where the camera is now, with the key if that's where it was entered for. A camera that moved asks again: anything can take its name.
-    fn camera_at(&self, typed: &str) -> (String, String) {
-        let Some(saved) = &self.saved else { return (typed.into(), String::new()) };
-        let now = locked(&self.seen).iter().find(|f| !saved.announced.is_empty() && f.name == saved.announced).map_or_else(|| typed.to_string(), origin_of);
-        let key = if now == typed { saved.key.0.clone() } else { String::new() };
-        (now, key)
-    }
-
-    /// A camera with Telescope's camera API at `typed`; None when there's something else, which is then opened as the MJPEG it may be.
-    fn open_camera(&self, typed: &str, explicit: bool, open: &OpenStop) -> Option<Result<(Codec, Box<dyn VideoFeed>), String>> {
-        let (origin, key) = self.camera_at(typed);
-        let (id, poster, at) = (self.id.clone(), self.poster.clone(), origin.clone());
-        let met = Box::new(move |camera: &camera_api::Camera| {
-            if let Some(poster) = &poster {
-                poster.post(P_MET, json!({"id": id, "name": camera.name, "origin": at}));
-            }
-        });
-        let asks_key = || open.report_waiting(&tr("Enter the camera's key on the Camera card"));
-        let refused = |text: String, why: &str| {
-            *locked(&self.problem) = text;
-            Some(Err(format!("Network stream: {why}")))
-        };
-        let (connection, camera, place) = match self.control.connect(&origin, key, open, asks_key, met) {
-            Ok(connected) => connected,
-            Err(Trouble::NotACamera) if !explicit => return None,
-            Err(Trouble::Stopped) => return refused(String::new(), "stopped"),
-            Err(Trouble::Unreachable(why)) => return refused(self.not_started(), &why),
-            Err(Trouble::Certificate) => return refused(tr("The camera's certificate isn't trusted. Use an http:// address if it has one."), "the certificate isn't trusted"),
-            Err(Trouble::TooNew) => return refused(tr("This camera needs a newer version of Telescope."), "the camera API is a later version"),
-            Err(Trouble::Said(text)) => return refused(tr("The camera's message: {text}").field("text", text), "the camera answered with an error"),
-            Err(Trouble::NotACamera | Trouble::Key) => return refused(tr("Telescope can't read the camera's answer."), "the answer isn't the camera API's"),
-        };
-        open.report_waiting(&self.waiting_for());
-        let opened = match camera.video_at(&place.origin) {
-            Some(NetworkStream::Http { url }) => {
-                let (url, host) = place.pinned(&url);
-                self.open_http(&url, http::Request { auth: camera::bearer(&self.control.key()), host, stay: true }, open)
-            }
-            Some(NetworkStream::Rtsp { url }) => self.open_media(&NetworkStream::Rtsp { url: place.pinned(&url).0 }, open),
-            _ => return refused(tr("The camera gives no video address Telescope can use. It has to be on the camera itself, over HTTP or RTSP."), "no usable video address"),
-        };
-        Some(opened.map(|(codec, feed)| (codec, Box::new(camera::WithControls { feed, _connection: connection }) as Box<dyn VideoFeed>)))
     }
 
     fn waiting_for(&self) -> String {
@@ -624,7 +524,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn name(&self) -> String {
-        self.saved.as_ref().map_or_else(|| tr("Network stream"), Saved::name)
+        self.saved().as_ref().map_or_else(|| tr("Network stream"), Saved::name)
     }
 
     fn about(&self) -> SourceAbout {
@@ -636,7 +536,6 @@ impl StreamSource for NetworkSource {
     }
 
     fn prepare(&self, _interactive: bool) -> bool {
-        self.control.begin();
         true
     }
 
@@ -646,45 +545,10 @@ impl StreamSource for NetworkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         open.report_waiting(&self.waiting_for());
-        let NetworkStream::Http { url } = &self.stream else { return self.open_media(&self.stream, open) };
-        if let Some(origin) = address::api_origin(url) {
-            // One that has answered as a camera before, or was typed with the API's path, isn't taken for anything else
-            let explicit = url.contains(camera_api::PATH) || self.saved.as_ref().is_some_and(|s| !s.camera.is_empty());
-            if let Some(opened) = self.open_camera(origin, explicit, open) {
-                return opened;
-            }
+        if let NetworkStream::Http { url } = &self.stream {
+            return self.open_http(url, open);
         }
-        self.open_http(url, http::Request::default(), open)
-    }
-
-    fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        let NetworkStream::Http { url } = &self.stream else { return None };
-        address::api_origin(url).map(|_| Box::new(camera::Client(self.control.clone())) as Box<dyn ControlClient>)
-    }
-
-    fn fps(&self) -> u32 {
-        self.rate.fps()
-    }
-
-    fn waiting_text(&self) -> String {
-        if let Some((width, height)) = self.notes.refused_size() {
-            return tr("The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings.").field("width", width).field("height", height);
-        }
-        locked(&self.problem).clone()
-    }
-
-    fn lost_hint(&self) -> String {
-        match &self.stream {
-            NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => tr("Check that the app or camera is still streaming and on the same network"),
-            _ => tr("Start streaming from the app"),
-        }
-    }
-}
-
-impl NetworkSource {
-    /// RTSP, SRT and RTMP, which FFmpeg reads.
-    fn open_media(&self, stream: &NetworkStream, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        let opened = self.media.open_network_stream(stream, open, &self.notes);
+        let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
             Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
             Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
@@ -692,10 +556,11 @@ impl NetworkSource {
             Err(NetworkError::Failed(_)) => self.not_started(),
             _ => String::new(),
         };
-        *locked(&self.problem) = problem;
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
             Ok(mut feed) => {
                 self.rate.remember(feed.as_ref());
+                self.find_name();
                 feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
                 Ok((Codec::H264, feed))
             }
@@ -706,10 +571,30 @@ impl NetworkSource {
             Err(NetworkError::Failed(why)) => Err(format!("Network stream: {why}")),
         }
     }
+
+    fn control_client(&self) -> Option<Box<dyn ControlClient>> {
+        None
+    }
+
+    fn fps(&self) -> u32 {
+        self.rate.fps()
+    }
+
+    fn waiting_text(&self) -> String {
+        if let Some((width, height)) = self.notes.refused_size() {
+            return tr("The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings.").field("width", width).field("height", height);
+        }
+        self.problem.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn lost_hint(&self) -> String {
+        match &self.stream {
+            NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => tr("Check that the app or camera is still streaming and on the same network"),
+            _ => tr("Start streaming from the app"),
+        }
+    }
 }
 
-#[cfg(test)]
-mod camera_tests;
 #[cfg(test)]
 mod http_tests;
 #[cfg(test)]

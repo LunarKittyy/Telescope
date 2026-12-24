@@ -6,7 +6,7 @@
 
 use crate::chroma_matte;
 use crate::cpu::{rgb_at, Rgb};
-use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, rgb_to_hsv, Paired, PictureReader, Wanted};
+use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, rgb_to_hsv, with_props, Paired, PictureReader, Wanted};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -695,10 +695,7 @@ impl Plugin for ChromaKeyPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = ChromaKeyPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(ChromaKeyPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ChromaKeyCard".into(), props }, region: "right".into() })
     }
 
@@ -769,6 +766,10 @@ impl Plugin for ChromaKeyPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why()
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         // The card is dimmed until a phone is paired, and its shortcuts have nothing to do
@@ -830,12 +831,14 @@ impl Plugin for ChromaKeyPlugin {
             _ => (NO_PICTURE.clone(), [1.0, 1.0], 0.0),
         };
         let [b, g, r] = self.colour;
-        Some(FrameStep::Shader(ShaderStep {
+        let behind = (use_picture == 1.0).then(|| picture.clone());
+        let on_planes = chroma_matte::OnPlanes::new(self.tables(key), [r, g, b], behind);
+        Some(FrameStep::Either(ShaderStep {
             keeps_geometry: false,
             wgsl: WGSL.into(),
-            uniforms: json!({"backdrop": [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, use_picture], "picture": size}),
+            uniforms: json!({"backdrop": [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, use_picture], "picture": size, "pass_sizes": [2]}),
             textures: vec![("keys".into(), keys), ("picture".into(), picture)],
-        }))
+        }, Box::new(on_planes)))
     }
 
     // Always there while keying: it does nothing until a cut-out is wanted, and a request for an unfocused stream finds it already built
@@ -891,6 +894,12 @@ impl Plugin for ChromaKeyPlugin {
         // once, with the whole of it: the next hook with a host shows it
         self.pending = true;
         self.retell_hiding = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

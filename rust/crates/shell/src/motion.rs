@@ -46,6 +46,9 @@ pub fn kde_says(kdeglobals: &str) -> Option<Motion> {
 }
 
 #[cfg(target_os = "linux")]
+const GSETTINGS_TIME: std::time::Duration = std::time::Duration::from_secs(2);
+
+#[cfg(target_os = "linux")]
 fn system() -> Motion {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_lowercase();
     if desktop.contains("kde") {
@@ -54,8 +57,11 @@ fn system() -> Motion {
         return config.and_then(|c| std::fs::read_to_string(c.join("kdeglobals")).ok()).and_then(|t| kde_says(&t)).unwrap_or(Motion::Full);
     }
     if desktop.contains("gnome") || desktop.contains("unity") || desktop.contains("cinnamon") || desktop.contains("budgie") || desktop.contains("pantheon") {
-        let output = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "enable-animations"]).output();
-        return output.ok().and_then(|o| gnome_says(&String::from_utf8_lossy(&o.stdout))).unwrap_or(Motion::Full);
+        use telescope_core::adb::{command, run, Limits};
+        // The window waits for this before it opens
+        let limits = Limits { time: GSETTINGS_TIME, drain: GSETTINGS_TIME, output: 64, stop: None };
+        let ran = run(command("gsettings", ["get", "org.gnome.desktop.interface", "enable-animations"]), None, &limits);
+        return ran.ok().and_then(|r| gnome_says(&String::from_utf8_lossy(&r.out))).unwrap_or(Motion::Full);
     }
     Motion::Full
 }

@@ -279,6 +279,17 @@ fn a_preset_brings_its_lut_back_from_the_file() {
 }
 
 #[test]
+fn the_saved_grade_is_on_the_card_from_the_start() {
+    let mut rig = Rig { plugin: ColourGradingPlugin::new(), host: FakeHost::new() };
+    rig.plugin.setup(&mut rig.host);
+    rig.plugin.set_config(&json!({"vibrance": 25.0})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.event(Event::PhonesChanged { count: 1 });
+    let i = SLIDERS.iter().position(|d| d.key == "vibrance").unwrap();
+    assert_eq!(rig.shown("slider-text")[i], json!("+25"));
+}
+
+#[test]
 fn switching_phones_publishes_the_lut_once_and_reads_the_file_once() {
     let mut r = Rig::new();
     let dir = scratch_dir("lut-switch");
@@ -430,12 +441,14 @@ fn shortcuts_reach_the_main_controls() {
     assert_eq!(r.plugin.run_action(&mut r.host, "colour_grading.lift_master", &json!({"op": "reset"})), Some("Lift master: 0.00".into()));
     // the strength has no slider before a LUT is loaded
     assert_eq!(r.plugin.run_action(&mut r.host, "colour_grading.lut_strength", &json!({"op": "set", "value": 50})), None);
+    assert_eq!(r.plugin.why_not(&mut r.host, "colour_grading.lut_strength", &json!({})).as_deref(), Some("Pick LUT to use this"));
     assert_eq!(r.plugin.run_action(&mut r.host, "colour_grading.on", &json!({"mode": "off"})), Some("Colour grading: off".into()));
     assert!(!r.plugin.is_on());
     assert_eq!(r.plugin.run_action(&mut r.host, "colour_grading.compare", &json!({})), Some("Compare before and after: on".into()));
     // not on the Curves page, where the sliders are hidden
     r.ui("page-picked", vec![json!(1)]);
     assert_eq!(r.plugin.run_action(&mut r.host, "colour_grading.tint", &json!({"op": "up", "amount": 5})), None);
+    assert_eq!(r.plugin.why_not(&mut r.host, "colour_grading.tint", &json!({})).as_deref(), Some("Pick Primaries to use this"));
 }
 
 #[test]

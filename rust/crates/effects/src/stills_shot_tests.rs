@@ -30,8 +30,6 @@ fn photos_shutter_list_stays_in_whole_stops() {
     let c = StillCaps { exposure_min_ns: 250_000, exposure_max_ns: 120_000_000_000, ..StillCaps::default() };
     let expected: Vec<f64> = FAST_N.iter().map(|n| 1.0 / f64::from(*n)).chain(LONG_S).collect();
     assert_eq!(shutter_speeds(&c), expected);
-    let c = StillCaps { exposure_min_ns: 0, ..c };
-    assert_eq!(shutter_speeds(&c), LONG_S.to_vec());
 }
 
 #[test]

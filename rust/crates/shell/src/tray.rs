@@ -7,6 +7,8 @@ use crate::window::{with_window, Window};
 use slint::ComponentHandle;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 use telescope_core::event::Event;
 use telescope_core::i18n::tr;
 use telescope_core::system::TrayItem;
@@ -35,6 +37,46 @@ pub fn take_raise() -> bool {
     RAISE_WAITING.swap(false, Ordering::SeqCst)
 }
 
+/// How far run() is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stage {
+    Opening,
+    Running,
+    Ended,
+}
+
+pub(crate) struct Run(Mutex<Stage>, Condvar);
+
+/// This process's run().
+pub(crate) static RUN: Run = Run::new();
+
+impl Run {
+    const fn new() -> Run {
+        Run(Mutex::new(Stage::Opening), Condvar::new())
+    }
+
+    pub(crate) fn reached(&self, stage: Stage) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = stage;
+        self.1.notify_all();
+    }
+
+    /// Asks a running window to quit and waits for its end, at most this long. There's nothing to wait for before the event loop is up.
+    fn quit_and_wait(&self, ask: impl FnOnce(), wait: Duration) {
+        if *self.0.lock().unwrap_or_else(|e| e.into_inner()) == Stage::Running {
+            ask();
+            let stage = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = self.1.wait_timeout_while(stage, wait, |stage| *stage == Stage::Running);
+        }
+    }
+}
+
+/// The system is ending Telescope (a logout, a shutdown): quits as the tray's Quit does and waits for it. For any thread but the window's.
+pub fn quit_and_wait(wait: Duration) {
+    RUN.quit_and_wait(|| {
+        let _ = slint::invoke_from_event_loop(|| with_window(|w| w.quit("The system is ending Telescope")));
+    }, wait);
+}
+
 /// Starts this copy again, from any thread (win.restart_app()).
 pub fn restart() {
     let _ = slint::invoke_from_event_loop(|| with_window(|w| {
@@ -60,8 +102,9 @@ pub fn tooltip(streaming: bool, camera_on: bool, mic: (bool, bool)) -> String {
 }
 
 impl Window {
+    /// Whether the desktop shows the tray icon right now, which can change while Telescope runs.
     pub(crate) fn has_tray(&self) -> bool {
-        self.services.as_ref().is_some_and(|s| s.tray.is_some())
+        self.services.as_ref().and_then(|s| s.tray.as_ref()).is_some_and(|tray| tray.lock().unwrap().shown())
     }
 
     fn with_tray(&self, f: impl FnOnce(&mut dyn telescope_core::system::Tray)) {
@@ -299,6 +342,25 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_system_ending_telescope_waits_for_a_running_window_but_never_long() {
+        let run = std::sync::Arc::new(Run::new());
+        run.quit_and_wait(|| panic!("no event loop to ask yet"), Duration::from_secs(60));
+        run.reached(Stage::Running);
+        let started = std::time::Instant::now();
+        run.quit_and_wait(|| (), Duration::from_millis(50));
+        assert!(started.elapsed() >= Duration::from_millis(50), "a stuck window is given its time and left");
+        let shut_down = std::sync::Arc::new(AtomicBool::new(false));
+        let window = (run.clone(), shut_down.clone());
+        run.quit_and_wait(move || drop(std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            window.1.store(true, Ordering::SeqCst);
+            window.0.reached(Stage::Ended);
+        })), Duration::from_secs(60));
+        assert!(shut_down.load(Ordering::SeqCst) && started.elapsed() < Duration::from_secs(30));
+        run.quit_and_wait(|| panic!("it has quit already"), Duration::from_secs(60));
+    }
 
     #[test]
     fn the_tray_tip_says_what_streams() {

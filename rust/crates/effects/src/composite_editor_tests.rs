@@ -8,7 +8,7 @@ const AREA: (f64, f64) = (800.0, 450.0);
 fn open() -> Rig {
     let mut r = rig();
     r.two_streams(0.0);
-    r.plugin.shared.hub().main_frame = Some((solid([255, 0, 0], (90, 160)), monotonic_ns() + 3600 * SECOND));
+    r.plugin.shared.hub().main_frame = Some((solid([255, 0, 0], (90, 160)).into(), monotonic_ns() + 3600 * SECOND));
     r.plugin.open_editor(&mut r.host);
     r
 }
@@ -93,6 +93,31 @@ fn dragging_a_stream_moves_it_and_snaps_to_the_middle() {
     let tile = r.tile(1);
     assert!(near(tile.x + tile.w / 2.0, 0.5, 1e-9));
     assert_eq!(r.props()["guide-xs"], json!([]));
+}
+
+#[test]
+fn a_layout_picked_with_a_key_in_the_middle_of_a_drag_stays_whole() {
+    let mut r = open();
+    r.picture(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("a", "", 0.5, 0.0, 0.5, 1.0)]);
+    r.plugin.save_layout(&mut r.host, "Other");
+    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.1, 0.1, 0.3, 0.3)]);
+    r.pointer("down", (0.2, 0.2), false, NO_KEYS);
+    r.pointer("move", (0.3, 0.3), false, CTRL);
+    assert!(r.plugin.pick(&mut r.host, "Other"));
+    r.pointer("move", (0.4, 0.4), false, CTRL);
+    r.pointer("up", (0.4, 0.4), false, NO_KEYS);
+    assert_eq!(r.sources(), ["b", "a"], "no stream twice, none gone");
+    assert_eq!((r.tile(0).x, r.tile(1).x), (0.0, 0.5));
+}
+
+#[test]
+fn a_camera_renamed_after_it_was_put_in_shows_its_new_name() {
+    let mut r = open();
+    r.picture(vec![Tile::boxed("a", "Old name", 0.0, 0.0, 1.0, 1.0), Tile::boxed("gone", "Kitchen", 0.1, 0.1, 0.3, 0.3)]);
+    let now = r.store.frames.lock().unwrap().iter().find(|f| f.source_id == "a").unwrap().name.clone();
+    assert_ne!(now, "Old name");
+    let props = r.props();
+    assert_eq!((&props["tiles"][0]["name"], &props["tiles"][1]["name"]), (&json!(now), &json!("Kitchen")), "one that isn't running keeps the name it had");
 }
 
 #[test]
@@ -426,7 +451,7 @@ fn a_stream_can_swap_places_with_another_and_takes_its_layer_and_its_shape_of_bo
     r.picture(vec![Tile::boxed("a", "Screen", 0.0, 0.0, 0.8, 0.8), Tile::boxed("b", "Face", 0.6, 0.5, 0.3, 0.45), Tile::boxed("c", "Corner", 0.0, 0.85, 0.15, 0.15)]);
     r.plugin.select(0);
     // the picked one isn't in the choice
-    assert_eq!((r.props()["swap-items"].clone(), r.props()["swap-enabled"].clone()), (json!(["Face", "Corner"]), json!(true)));
+    assert_eq!((r.props()["swap-items"].clone(), r.props()["swap-enabled"].clone()), (json!(["Phone B", "Corner"]), json!(true)));
     r.ui("swap-picked", json!([0]));
     // Screen is now the small one in front, Face the big one behind it
     assert_eq!(r.sources(), ["b", "a", "c"]);
@@ -457,48 +482,16 @@ fn typing_a_size_follows_the_shape_lock_that_dragging_follows() {
 }
 
 #[test]
-fn up_and_down_in_the_list_move_the_pick_and_the_list_follows_the_preview() {
+fn the_list_shows_the_pick_made_on_the_preview() {
     let mut r = open();
     r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
     // rows: b (front) then a
     r.ui("stream-picked", json!([0]));
     assert_eq!(r.props()["streams"][0]["picked"], json!(true));
-    r.ui("stream-step", json!([1]));
-    assert_eq!((r.props()["selected"].clone(), r.props()["streams"][1]["picked"].clone()), (json!(0), json!(true)));
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0), "nothing past the last row");
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(1));
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(1), "nothing above the first row");
     // a click on the picture picks the stream under it and the list shows that
     r.pointer("down", (0.1, 0.1), false, NO_KEYS);
     r.pointer("up", (0.1, 0.1), false, NO_KEYS);
     assert_eq!((r.props()["selected"].clone(), r.props()["streams"][1]["picked"].clone(), r.props()["streams"][0]["picked"].clone()), (json!(0), json!(true), json!(false)));
-}
-
-#[test]
-fn the_list_pick_skips_a_stream_with_no_tile_and_copes_with_the_picked_one_going() {
-    let mut r = open();
-    // b is streaming but has no tile: it is a row the pick passes over
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0)]);
-    let rows = r.props()["streams"].clone();
-    assert_eq!((rows[0]["layer"].clone(), rows[1]["layer"].clone()), (json!(true), json!(false)));
-    r.ui("stream-picked", json!([0]));
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0), "nothing below a but a stream without a tile");
-    r.ui("stream-step", json!([-1]));
-    assert_eq!(r.props()["selected"], json!(0));
-    // the picked stream leaves the picture while it is picked: the next step starts from the top
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
-    r.ui("stream-picked", json!([0]));
-    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0)]);
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(0));
-    // no tiles at all
-    r.picture(Vec::new());
-    r.ui("stream-step", json!([1]));
-    assert_eq!(r.props()["selected"], json!(-1));
 }
 
 #[test]
@@ -520,4 +513,32 @@ fn the_cut_out_switch_sets_the_picked_tile_and_the_card_shows_it() {
     r.ui("stream-locked", json!([0, true]));
     r.ui("cut-out-toggled", json!([true]));
     assert!(!r.tile(1).cut_out);
+}
+
+#[test]
+fn a_background_picture_that_cant_be_opened_is_said_in_the_editor() {
+    let mut r = open();
+    let mut look = |picture: &str| {
+        let layout = Layout { picture: picture.into(), ..r.plugin.layout().clone() };
+        r.plugin.set_layout(&mut r.host, layout);
+        r.plugin.editor_timer(&mut r.host);
+        r.props()["picture-problem"].as_str().unwrap().to_string()
+    };
+    assert_eq!(look("/media/usb/beach.jpg"), "Can't open that picture");
+    assert_eq!(look(""), "");
+}
+
+#[test]
+fn saving_one_layout_too_many_keeps_the_prompt_open_and_says_why() {
+    let mut r = open();
+    for i in 0..MAX_LAYOUTS {
+        r.plugin.save_layout(&mut r.host, &format!("Layout {i}"));
+    }
+    r.name("save-clicked", "Interview");
+    let props = r.props();
+    assert!(props["asking-name"] == true && props["ask-problem"].as_str().unwrap().contains(&MAX_LAYOUTS.to_string()), "{props}");
+    r.ui("name-cancelled", json!([]));
+    // One of them can still be saved over, and the next prompt starts clean
+    r.name("save-clicked", &format!("Layout {}", MAX_LAYOUTS - 1));
+    assert_eq!((r.props()["asking-name"].clone(), r.props()["ask-problem"].clone()), (json!(false), json!("")));
 }

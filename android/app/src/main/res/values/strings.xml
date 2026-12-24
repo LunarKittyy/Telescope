@@ -17,8 +17,10 @@
     <string name="black_screen_hint">Double tap to wake</string>
 
     <!-- Update card -->
+    <string name="storage_full_title">This phone\'s storage is full</string>
+    <string name="storage_full_text">Telescope still works, but it can\'t save its pairings. Free up some space. If the phone or the app restarts before that, you may have to pair your computer again.</string>
     <string name="port_busy_title">Another app is using Telescope\'s port</string>
-    <string name="port_busy_text">Your computer can\'t reach this phone because another app is using the port Telescope needs. It is probably another Telescope build, such as Telescope (dev). Close it, then reopen this app.</string>
+    <string name="port_busy_text">Your computer can\'t reach this phone because another app is using the port Telescope needs. It is probably another Telescope build, such as Telescope (dev), or Telescope running for another user of this phone. Close it, then reopen this app.</string>
     <string name="old_computer_title">Computer app is out of date</string>
     <string name="old_computer_text">Update Telescope on %1$s to keep using this phone with it</string>
     <string name="old_computer_text_unnamed">Update Telescope on your computer to keep using this phone with it</string>
@@ -79,9 +81,12 @@
     <string name="allow">Allow</string>
     <string name="open_settings">Open settings</string>
 
-    <!-- Pairing card on the main screen. The line under it says what pairing does while nothing is paired -->
+    <!-- Pairing card on the main screen -->
     <string name="pairing_title">Pairing</string>
-    <string name="pair_intro">Pair with Telescope on your computer so it can use this phone\'s camera.</string>
+    <!-- The same card while nothing is paired: its title, the line under it and its one button -->
+    <string name="connect_title">Connect to your computer</string>
+    <string name="connect_intro">Open Telescope on your computer, then point this phone at the code it shows.</string>
+    <string name="scan_the_code">Scan the code</string>
     <string name="pair_a_computer">Pair a computer</string>
     <string name="manage">Manage</string>
     <plurals name="computers_paired">
@@ -104,7 +109,7 @@
     <string name="remove_all_title">Remove all computers?</string>
     <string name="remove_all_message">None of them will be able to use this phone\'s camera until you pair them again.</string>
     <string name="scan_prompt">Point the camera at the pairing code on your computer</string>
-    <string name="scan_download_link">That code downloads the app. The one for pairing is on the computer under Add a source, Android, Telescope app.</string>
+    <string name="scan_download_link">That code downloads the app. Scan the one under Connect your phone.</string>
     <string name="scan_not_pairing_code">That\'s not a Telescope pairing code.</string>
     <string name="scan_other_version">This code is from a different Telescope version. Update the app on your computer and this app to the same version, then try again.</string>
     <!-- Name saved for a computer that didn't send one -->
@@ -125,6 +130,10 @@
 
     <!-- Pairing failure dialog -->
     <string name="pairing_failed">Pairing failed</string>
+    <!-- The same dialog when the phone has no Wi-Fi, with a button that opens the phone's Wi-Fi settings -->
+    <string name="pairing_no_wifi_title">This phone isn\'t on Wi-Fi</string>
+    <string name="pairing_no_wifi">Connect it to the same Wi-Fi as your computer, then try again.</string>
+    <string name="wifi_settings">Wi-Fi settings</string>
     <string name="pairing_unreachable">Couldn\'t reach your computer.</string>
     <string name="pairing_no_address">The code has no address this phone could try.</string>
     <!-- Heading of the list of addresses the phone tried -->
@@ -150,12 +159,15 @@
     <string name="local_only">Local only - USB</string>
     <string name="local_only_hint">Only a USB connection can reach the camera.</string>
     <string name="wait_for_computer">Wait for my computer</string>
+    <string name="wait_notifications_off">With notifications off, a computer can only start the camera while this app is open. Allow them in Android\'s settings.</string>
     <string name="wait_for_computer_hint">Let a paired computer start the camera while the screen is off.</string>
 
     <!-- Status card. Keep the ● (streaming) or ○ (not streaming) at the start. -->
     <string name="stop_streaming">Stop streaming</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Not streaming</string>
+    <!-- Under Not streaming once a computer is paired. Start streaming is the button in the computer's app -->
+    <string name="status_start_on_computer">Press Start streaming on the computer</string>
     <string name="status_starting">Starting…</string>
     <string name="status_streaming">Streaming</string>
     <!-- Under Streaming: the picture's short side and the frame rate, like "At 1080p 30 fps" -->
@@ -164,6 +176,8 @@
     <string name="status_mic_only">Streaming the mic, camera off</string>
     <string name="status_too_hot">The phone is too hot. The stream is paused until it has cooled down.</string>
     <string name="status_camera_taken">Another app is using the camera. Streaming goes on when it\'s free.</string>
+    <string name="status_camera_access_off">Camera access is switched off on this phone. Switch it on and the picture returns.</string>
+    <string name="status_camera_failed">The phone\'s camera stopped working. Telescope keeps trying to open it again.</string>
     <string name="streaming_started_remotely">Streaming started from your computer</string>
 
     <!-- Settings screen, opened from the gear in the main screen's top bar -->
@@ -269,6 +283,7 @@
     <string name="notif_mic_streaming">Microphone is streaming, camera off</string>
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
+    <string name="notif_wait_again">Tap to keep waiting for your computer</string>
     <string name="notif_usb_link">Linked to your computer over USB</string>
     <string name="notif_usb_files">Use USB for files</string>
     <string name="notif_stop_waiting">Stop waiting</string>
@@ -320,8 +335,6 @@
     <string name="preview_set_focus">Focus set on the computer</string>
     <string name="preview_set_zoom">Zoom set on the computer</string>
     <string name="preview_set_lens">Lens changed on the computer</string>
-    <!-- The controls are off because the computer runs an older Telescope -->
-    <string name="preview_update_computer">Update Telescope on the computer</string>
     <!-- The cog's settings -->
     <string name="preview_settings">Preview settings</string>
     <string name="preview_peaking">Peaking</string>

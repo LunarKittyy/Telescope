@@ -2,6 +2,7 @@ OLDEST_PLUGIN_API = 2
 PLUGIN_API = 2
 event add_iphone_requested()
 event add_phone_requested()
+event add_source_closed()
 event bar_pins_changed(pinned: Vec<String>)
 event camera_fit(source_id: String, width: u32, height: u32)
 event camera_on_changed(on: bool)
@@ -24,7 +25,6 @@ event focus_point_picked(x: f32, y: f32)
 event forget_source_requested(source_id: String)
 event found_kind_sources(kind: String, sources: Vec<FoundSource>)
 event found_source_added(source_id: String)
-event found_sources(sources: Vec<FoundSource>)
 event frame_size_changed(source_id: String, width: u32, height: u32)
 event idle_outputs(slots: Vec<u32>)
 event lens_boxes(boxes: Vec<LensBox>, moved: bool)
@@ -37,6 +37,7 @@ event meter_point_available(available: bool)
 event meter_point_picked(x: f32, y: f32)
 event mic_changed(enabled: bool, muted: bool)
 event motion_seen(source_id: String, owner: String, zones: Vec<u32>)
+event one_size_wanted(on: bool)
 event people_seen(source_id: String, people: Vec<Value>)
 event people_tracked(source_id: String, tracks: Vec<Value>, count: u32)
 event phone_control_refused(source_id: String, session: u64, shown: bool, action: String, error: String)
@@ -87,7 +88,7 @@ event stream_connected(source_id: String)
 event stream_covered(covered: bool)
 event stream_lost(source_id: String)
 event stream_size_held(on: bool)
-event stream_size_trimmed(trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32)
+event stream_size_trimmed(trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool)
 event stream_sources_changed(sources: Vec<SourceName>)
 event stream_start_began()
 event stream_start_failed()
@@ -376,13 +377,15 @@ permission streams
 plugin.actions() [no host]
 plugin.apply_preset(cfg)
 plugin.card() [no host]
+plugin.controls() [no host]
 plugin.diagnostics() [no host]
 plugin.events.<event>(event)
-plugin.frame_step() [no host]
+plugin.frame_step(values?) [no host]
 plugin.get_config() [no host]
 plugin.header_widget() [no host]
 plugin.on_camera_off()
 plugin.on_camera_on()
+plugin.on_control(key)
 plugin.on_focus_gained(stream)
 plugin.on_focus_lost()
 plugin.on_issue_action(key, id)

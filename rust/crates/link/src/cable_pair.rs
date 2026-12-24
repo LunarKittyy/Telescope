@@ -104,7 +104,7 @@ pub fn run(link: &dyn Link, job: &Job, post: &dyn Fn(News)) {
     if hello.protocol > SESSION_PROTOCOL {
         return post(News::Blocked(Blocked::OldDesktop));
     }
-    if !hello.pairs_over_cable || hello.protocol < SESSION_PROTOCOL {
+    if hello.protocol < SESSION_PROTOCOL {
         return post(News::Blocked(Blocked::OldApp));
     }
     if !hello.pairable {
@@ -374,7 +374,7 @@ impl Flow {
             CableRefused::NoRule => says(tr("This computer couldn't open {phone}. Unplug it, plug it back in and try again."), "err", true),
             CableRefused::Closed => says(tr("This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."), "warn", true),
             CableRefused::Busy => says(tr("{phone} is streaming over the cable. Stop the stream and try again."), "warn", true),
-            CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed, unlock the phone and try again."), "warn", true),
+            CableRefused::NoAnswer => says(tr("Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."), "warn", true),
             CableRefused::Unplugged => says(tr("{phone} was unplugged. Plug it back in and try again."), "warn", true),
             CableRefused::Unsupported => says(tr("{phone} can't connect this way. Click Back and pick Telescope app to pair it over Wi-Fi."), "warn", false),
             CableRefused::Debugging => says(tr("{phone} has USB debugging on. Click Back and pick Telescope app to pair it over the cable."), "warn", false),
@@ -424,7 +424,7 @@ impl Flow {
             Stage::Pairing(flow) => {
                 let view = flow.view();
                 let status = match &flow.step {
-                    net_pair::Step::Refused(PairRefused::LocalOnly | PairRefused::Outdated) =>
+                    net_pair::Step::Refused(PairRefused::LocalOnly | PairRefused::Outdated | PairRefused::Newer) =>
                         tr("Telescope on {phone} is too old for this. Update it on the phone and try again.").field("phone", &name),
                     _ => view.status,
                 };

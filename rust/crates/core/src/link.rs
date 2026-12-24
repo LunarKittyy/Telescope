@@ -37,10 +37,10 @@ pub struct StreamRequest {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
-    /// The phone opens with its camera off and the mic alone; an older phone ignores this and opens the camera.
+    /// The phone opens with its camera off and the mic alone.
     #[serde(default)]
     pub camera_off: bool,
-    /// The video is read as H.264, which the start says so the phone opens its camera once with it; an older phone ignores this.
+    /// The video is read as H.264, which the start says so the phone opens its camera once with it.
     #[serde(default)]
     pub h264: bool,
 }
@@ -95,11 +95,6 @@ pub trait PairingOffer: Send + Sync {
     fn offer_over_usb(&self, package: &str) -> usize;
     /// The phone that paired, once one has.
     fn poll(&self) -> Option<PairedPhone>;
-    /// The name of a phone whose app is older than this one that tried to pair since the last call: it can't connect
-    /// until it's updated.
-    fn poll_old_phone(&self) -> Option<String> {
-        None
-    }
     /// Sends the offer to one phone on a cable (the one picked in Add a source), again each time it's called, since the
     /// broadcast only lands while the app is on screen. Blocking.
     fn offer_to(&self, _serial: &str, _package: &str) -> bool {
@@ -129,8 +124,10 @@ pub enum PairRefused {
     Wait(u32),
     /// The phone has Local only on.
     LocalOnly,
-    /// Its app is older than pairing over the network.
+    /// Its app is older than this one.
     Outdated,
+    /// Its app is newer than this one.
+    Newer,
     /// Nothing answered, or something that isn't that phone did.
     Unreachable,
 }
@@ -174,15 +171,6 @@ pub struct UsbHello {
     /// The certificate it answered with: pairing over the cable only saves this one.
     #[serde(default)]
     pub cert_sha256: String,
-    /// Its app is from before pairing over the cable: it can't tell whether it's in front.
-    #[serde(default)]
-    pub outdated: bool,
-    /// Its app can carry the session over the direct USB link.
-    #[serde(default)]
-    pub accessory: bool,
-    /// Its app pairs over the direct cable link too.
-    #[serde(default)]
-    pub pairs_over_cable: bool,
     /// The session protocol its app speaks.
     #[serde(default)]
     pub protocol: i64,
@@ -245,11 +233,13 @@ pub trait Link: Send + Sync {
     fn presence_hint(&self) {}
     /// Whether this computer has a network address a phone could be reached from (none: Wi-Fi is off or unplugged).
     fn network_up(&self) -> bool { true }
+    /// Whether the phone's cable link is down and the last few didn't last.
+    fn cable_keeps_dropping(&self, _serial: &str) -> bool { false }
     /// Called from the presence worker when it has something for presence_updates(), so nothing has to poll for it. None unsets it.
     fn presence_wake(&self, _wake: Option<std::sync::Arc<dyn Fn() + Send + Sync>>) {}
     /// Drains bounded hints without doing network I/O.
     fn presence_updates(&self) -> Vec<PresenceUpdate> { Vec::new() }
-    /// A capable phone's search generation; None retains legacy recovery polling.
+    /// The search generation of a phone that answers over presence; None while it doesn't, which leaves it to the timer.
     fn presence_generation(&self, _phone_id: &str) -> Option<u64> { None }
 
     /// A new computer id and this computer's name, for a settings file that has none yet (what phones know this computer by).
@@ -415,6 +405,14 @@ pub trait Link: Send + Sync {
     fn picked_source(&self) -> Option<String> {
         None
     }
+    /// The name someone gave a source that isn't a phone, in the Sources tab.
+    fn source_name(&self, _source_id: &str) -> Option<String> {
+        None
+    }
+    /// Whether the eye in the Sources tab keeps this source out of the lists.
+    fn source_hidden(&self, _source_id: &str) -> bool {
+        false
+    }
 }
 
 /// What the Stream output card picked, as far as the video path goes.
@@ -422,8 +420,6 @@ pub trait Link: Send + Sync {
 pub struct StreamFormat {
     /// Light (H.264, and this computer decodes it) rather than Heavy (MJPEG).
     pub h264: bool,
-    /// Dynamic bitrate (bitrate_mbps -1).
-    pub dynamic: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).
@@ -515,9 +511,7 @@ pub struct Resolution {
     /// The other paired computer the phone's stream belongs to, if any.
     pub streaming_for: String,
     pub phone_version: String,
-    /// The phone runs Dynamic over UDP from this desktop's reports.
-    pub udp_dynamic: bool,
-    /// Optional HTTPS capability, independent of the session protocol.
+    /// The phone answers presence on the network (Local only turns that off).
     #[serde(default)]
     pub presence: bool,
     /// NOT_PAIRED because the pairing predates TLS, not because the phone dropped it.
@@ -536,7 +530,7 @@ pub struct Resolution {
 impl Resolution {
     pub fn new(status: PhoneStatus) -> Resolution {
         Resolution { status, route: None, usb_note: None, streaming: false, busy: false, streaming_for: String::new(),
-                     phone_version: String::new(), udp_dynamic: false, presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
+                     phone_version: String::new(), presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
     }
 }
 
@@ -556,6 +550,8 @@ pub trait PhoneControl: Send + Sync {
     fn send(&self, body: &Value);
     /// The phone's /v1/state, or None when it didn't answer with one; sends again any setting it doesn't show.
     fn get_state(&self) -> Option<Value>;
+    /// The same without sending anything again, for a look before the phone has had time to take the settings in.
+    fn peek_state(&self) -> Option<Value> { self.get_state() }
     /// The number of the last `camera` control queued (`switch` on the wire and in the frames' lens marks).
     fn switch_number(&self) -> Option<u32> { None }
     /// The same stream on a new route: its stream base ("https://host:port/v1").
@@ -600,8 +596,9 @@ pub trait PhoneStills: Send + Sync {
     /// What the current lens can take ({"formats", "size", "max_res", ...}), or None when it can't take photos.
     fn caps(&self, source_id: Option<&str>) -> Option<Value>;
     fn busy(&self, source_id: Option<&str>) -> bool;
-    /// Starts a photo with the /v1/still options into folder; false while one is being taken there. alive() turning
-    /// false (the stream stopped or restarted) ends it as interrupted. The callbacks come from its own thread.
+    /// Starts a photo with the /v1/still options into folder, after the ones asked for before it; false when it can't. alive() turning
+    /// false (the stream stopped or restarted) ends it as interrupted, with `kept` saying which photo the phone still has. The callbacks
+    /// come from its own thread.
     #[allow(clippy::too_many_arguments)]
     fn take(&self, source_id: Option<&str>, stream_base: &str, phone: &PairedPhone, options: &Value, folder: &str,
             on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
@@ -615,7 +612,15 @@ pub trait PhoneStills: Send + Sync {
         on_done(serde_json::json!({"ok": false, "files": [], "code": "hidden", "error": "No photo was taken while part of the picture is hidden."}));
         true
     }
-    /// At quit: every photo ends, and its phone is told to forget it.
+    /// Fetches the photos the phone still has from this computer, on its own thread and again every now and then while alive() says so.
+    /// `on_saved` gets the plugin that asked for each and what a late photo's progress says.
+    fn collect(&self, _source_id: Option<&str>, _stream_base: &str, _phone: &PairedPhone, _alive: Box<dyn Fn() -> bool + Send + Sync>,
+               _on_saved: Box<dyn Fn(&str, Value) + Send>) {}
+    /// A photo the phone still has isn't wanted.
+    fn let_go(&self, _stream_base: &str, _phone: &PairedPhone, _id: &str) {}
+    /// The picture at `path` stands in for the photo asked for with this number as its `_request` option. The photo takes its place, however late it comes.
+    fn stand_in(&self, _request: u64, _path: &std::path::Path) {}
+    /// At quit: every photo ends, and what the phones still have is fetched the next time they stream.
     fn shutdown(&self);
 }
 

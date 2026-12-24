@@ -576,7 +576,7 @@ fn the_phone_card_folds_away_under_its_own_heading() {
     let dir = telescope_core::testing::scratch_dir("window-warnings");
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| vec![Box::new(telescope_setup::monitoring::MonitoringPlugin::new()) as Box<dyn Plugin>], None, None).unwrap();
     w.ui.show().unwrap();
-    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_checkable() == Some(true)).expect("Phone folds");
+    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_expandable() == Some(true)).expect("Phone folds");
     heading.invoke_accessible_default_action();
     assert_eq!(w.state.borrow().collapse.keys(), ["monitoring/Phone"]);
 }

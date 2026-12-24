@@ -16,7 +16,7 @@
 //! picture going from its last frame for a few seconds, then from the other eye alone, so the camera never sits on one frozen picture.
 
 use crate::stereo::{self, Eye, Look, SyncStatus, Tune, DEFAULT_FRAME_NS, SHIFT_LIMIT, TILT_LIMIT, TIMING_LIMIT_MS};
-use crate::shared::{new_token, token_ok};
+use crate::shared::{main_stream, new_token, token_ok, with_props};
 use crate::stereo_headset::{self, Feed, Headset, Job};
 use crate::stereo_match::{self, Act, Lut, Outcome, Run, Stats, BRIGHTNESS_LIMIT, OWN_LOOK_NS, SIZE_MAX, SIZE_MIN};
 use serde_json::{json, Value};
@@ -27,8 +27,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use telescope_core::actions;
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, StreamFrame, Touch};
-use telescope_core::host::{FrameStore, Host};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
+use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
@@ -139,20 +139,6 @@ pub(crate) struct Shared {
     pub(crate) headset: Arc<Feed>,
 }
 
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
-}
-
 /// The two eyes' newest frames and the streams they come from, left first.
 pub(crate) struct Eyes {
     pub(crate) ids: [String; 2],
@@ -164,8 +150,14 @@ pub(crate) struct Eyes {
 /// says its step is running, which is a frame of its own now whatever it published.
 fn eye_list(store: &dyn FrameStore, target: Option<&str>, in_step: bool, now: u64) -> Vec<(String, Option<Frame>)> {
     let mut eyes: Vec<(String, Option<Frame>)> = Vec::new();
-    for sf in store.stream_frames() {
+    // Asked before the pictures are taken, or a stream that sends its hidden one in between would have its clear one pass
+    let owing = store.streams_owing_hiding();
+    for mut sf in store.stream_frames() {
         let own = Some(sf.source_id.as_str()) == target;
+        // From before a Blur now or the like: one eye never goes out clear next to the other's hidden one
+        if !own && owing.contains(&sf.source_id) && !crate::whole_blur::blur_whole(&mut sf.frame) {
+            continue;
+        }
         if sf.age(now) < STALE_NS || (own && in_step) {
             eyes.push((sf.source_id, if own { None } else { Some(sf.frame) }));
         }
@@ -780,12 +772,7 @@ impl StereoPlugin {
 
     fn follow_camera(&mut self, host: &mut dyn Host) {
         self.canvas = host.canvas_size();
-        let on_camera = host.stream_on_camera(0);
-        let target = on_camera.as_ref().map(|c| c.0.clone());
-        let size = on_camera.as_ref().and_then(|c| match (c.1, c.2) {
-            (Some(w), Some(h)) if w > 0 && h > 0 => Some((w, h)),
-            _ => None,
-        });
+        let (target, size) = main_stream(host);
         if target != self.target {
             self.target = target.clone();
             let mut hub = self.shared.hub();
@@ -869,6 +856,11 @@ impl StereoPlugin {
         let want = self.on && self.headset && self.web.is_some() && !self.shared.hub().shut;
         if want && self.headset_server.is_none() && self.headset_problem.is_empty() {
             self.start_headset();
+        } else if self.headset_server.is_some() && want {
+            // The network may have changed since the page started. With none at the moment, the one picked is kept
+            if !self.headset_addresses().is_empty() {
+                self.fill_headset_address();
+            }
         } else if !want {
             self.stop_headset();
             self.headset_problem.clear();
@@ -980,7 +972,7 @@ impl StereoPlugin {
             Some((SyncStatus::NotSynced, _)) => (
                 tr("Not synced"),
                 "status_warn",
-                tr("Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."),
+                tr("Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."),
             ),
         }
     }
@@ -1071,10 +1063,7 @@ impl StereoPlugin {
         self.wake_clock();
         self.follow_preview(host);
         self.sync_headset();
-        let mut props = self.card_props(Some(host));
-        if let (Value::Object(all), Value::Object(headset)) = (&mut props, self.headset_props()) {
-            all.extend(headset);
-        }
+        let props = with_props(self.card_props(Some(host)), self.headset_props());
         host.set_ui_props("card", &props);
     }
 

@@ -30,6 +30,11 @@ slint-interpreter.workspace = true
 slint.workspace = true
 telescope-ui-kit.workspace = true
 
+# The versions Slint takes, for the test that a closed window leaves the accessibility bus
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+accesskit = "0.24"
+accesskit_unix = "0.22"
+
 # Its own main: confirm_on_terminate has to run before any other thread starts, as at the top of the app's main
 [[test]]
 name = "terminate"

@@ -62,7 +62,7 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
-A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle.
+A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
 `tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
 
@@ -106,6 +106,19 @@ No hairline border round a box. Surfaces separate by tone steps and spacing. A l
 - Long text in a label, option, readout, link, button or box that doesn't fit ends in an ellipsis and must not leave its row. A tip grows down instead.
 - Keyboard focus is the accent ring (`FocusRing`), shown only after Tab or an arrow key.
 
+## Keyboard and screen readers
+
+The kit's controls do all this already. It matters when you draw something new or give a control its words.
+
+- Tab stops once at every control and once in a group of options, a list or a menu, where the arrows move on. Enter and Space do what a click does, Delete resets a slider and Escape leaves whatever opened. F6 goes to the next card, Shift+F10 opens the right-click menu.
+- A drag needs keys that end in the same place (the arrows on a `Pad`, up and down on a row that moves).
+- A control has a role, a name for its purpose ("Zoom", not "2x") and its state. A number is read as it is shown, with its unit (`accessible-value`). The tooltip's words become the description through `Spoken.more`, which leaves out what the name said.
+- Every text is heard once. A word inside a control that already has it as its name gets `accessible-role: none`. Icons get it too.
+- News is announced (a lost phone, a finished download). `Status`, banners and rows with a problem do it already and anything else holds an `Announce`. Each window has one `Voice` for it, which also covers a card that is scrolled away. Never announce something that changes every second.
+- A dialog takes the focus when it opens and its title is read. With a text box in it, set `takes-focus: false` and focus the box.
+
+`telescope-rs scenes OUT --check` goes through every scene with Tab and prints what breaks these rules, and `OUT/<scene>.txt` is what Tab stops at, in order. The app's tests do the same for the windows and one scene of each kind.
+
 ## Control kinds
 
 Each exported widget declares its kind in code: `out property <string> control-kind`. A test checks every widget has one from this list and that cards outside the kit draw no controls of their own.
@@ -124,7 +137,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
 | `field` | TextField, NumberField, TextArea | text, placeholder, icon, skeleton lines |
-| `pad` | Pad | ranges, the drawing on it, readout, a frame handle for a map |
+| `pad` | Pad, KeyPointer | ranges, the drawing on it, readout, a frame handle for a map; the ring the arrow keys move over a picture |
 | `wheel` | ColourWheel | the puck's place, the colour it adds, hue |
 | `dial` | Dial | stops, which of them are named, whether it goes between them (`free`) |
 | `jog` | Jog | range |
@@ -135,9 +148,9 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
-| `list-row` | ListRow, DragRow | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place |
-| `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll |
-| `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu |
+| `list-row` | ListRow, DragRow, DragTile | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it |
+| `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll; `holds-tab` for one drawn in the window instead of a pop-up |
+| `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu; an icon and a dim word for things to pick from |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
 | `tip` | TipBody | name, detail, keys, tint |
@@ -147,7 +160,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -195,7 +208,7 @@ Shift while dragging goes a tenth as far on everything that is dragged (sliders,
 Four controls that the card redesigns need, built on the same states as the rest (muted at rest, a thick border and muted inside when active, `press` or `Theme.held` while held, `dis` on `trough` when disabled, the accent ring from the keyboard). Each holds its size in every state (empty or disabled included).
 
 - `ToggleTile` (kind `toggle`) is a `SwitchTile` without its switch. An icon and a name on a raised tile `Theme.tile` high. The thick border in the card's colour is the state. With no text it is an icon tile (Previous, Play, Next), named by `name`. Space and Enter flip it.
-- `PictureSegmented` (kind `segmented`) is a `Segmented` whose options are drawings. Same tiles, same picking, same keys (Tab stops, arrows move and pick, Space picks). The drawing is the caller's and goes inside the control, with option `i` in the square from `x: i * pitch`, `cell-width` by `art-height` and reads `shown` and its own `disabled` for how to look. `show-names` writes each option's name under its drawing, the drawing (`art-size` tall) and the name centred in the tile as one group; otherwise the name is the tooltip. If any name in the row is too long for its tile, no name in that row is drawn (all names or none, with none cut short or shrunk) and the tooltips carry them all. A drawing takes no pointer and draws no `border-width` (use a `Path` outline).
+- `PictureSegmented` (kind `segmented`) is a `Segmented` whose options are drawings. Same tiles, same picking, same keys (Tab stops once, arrows move and pick). The drawing is the caller's and goes inside the control, with option `i` in the square from `x: i * pitch`, `cell-width` by `art-height` and reads `shown` and its own `disabled` for how to look. `show-names` writes each option's name under its drawing, the drawing (`art-size` tall) and the name centred in the tile as one group; otherwise the name is the tooltip. If any name in the row is too long for its tile, no name in that row is drawn (all names or none, with none cut short or shrunk) and the tooltips carry them all. A drawing takes no pointer and draws no `border-width` (use a `Path` outline).
 - `Pad` (kind `pad`) is one box that sets two numbers (the Transforms card's pan map is the one use now, as Desk mode's sheet size went back to a Width and a Height slider and white balance is two sliders too), `value-x` across and `value-y` up and down (`y-up` sets which way is more), each with its own range and step. Its height is 2 for every 3 of its width unless the caller overrides it (about 230 px in the card's 342 px column) and in a layout it can't be squeezed flatter than 1 for every 2 of width, to give both axes a similar length of movement. A crosshair marks where both are neutral (`centre-x`, `centre-y`), the handle is a circle that takes the card's colour held, with a halo. What is drawn on it (the sheet) and any button on it (a Reset) are its children. A drawing can follow the handle through `handle-x` and `handle-y`. `handle-fill` puts the colour under the handle in the handle. `readout` is a chip at a corner. The pad rounds its own corners over any drawing. Arrow keys move one step, Shift moves a tenth of the range, Home and a double-click go to the default (`has-default`, else the centre). It reports `moved` then `released` with both numbers like a slider and skips both when neither changed. No typed value yet.
 
   With `box-w` and `box-h` the handle is a frame instead of a puck, for a crop on a map. The frame's middle runs from half its size in and always lies on the pad. What is outside it is dimmed (`Theme.stage` at 0.6) and its outline is the card's colour (quiet at rest, full colour while held or hovered, tinted inside while held, `dis` when disabled). A press inside the frame sticks to where it was taken and follows the pointer's own distance without jumping; a press outside brings the frame's middle there. The pad still shows its drawing when disabled (the frame goes grey, no veil over it), `has-centre: false` leaves out the crosshair, `spoken` is what a screen reader reads in place of the readout and `shortcut-adds` gives the add items of a pad that stands for two actions. `held` is true while a press has the handle.
@@ -213,7 +226,9 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 ### Bars: raised squares and one rule for labels
 
-The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Add camera and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+
+When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
 
 On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
 
@@ -296,8 +311,9 @@ A window gets these hooks by exporting `Tips` from its document (the main window
 How a control has one:
 
 - A kit control takes `tip` (and `tip-detail`, `tip-keys`). It contains a `Tip`, written `usage := Tip { says: root.tip; hover: touch.has-hover; inert: !root.enabled; focused: ...; }`, calls `usage.press()` and `usage.wheel()` from its touch area and sets `inert` when its own touch area is off, to let a disabled control still give its reason.
-- A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. `enabled` turns it off (an elided text only gives its tip when it is cut).
-- A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if`, since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
+- A control that can cut its own words short (a label, a value, a readout) passes them as `cut` while they are cut and "" otherwise. The tip then opens with the whole text and `says` moves into the lines under it. Every text that ends in "…" can be read whole this way.
+- A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. An elided text only has its tip while it is cut.
+- A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if` (apart from the tip of an elided text), since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
 - Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups (`DialogFrame`, `Bubble`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
 
 `tests/tooltips.rs` has the timing, the placement and the parts; the specimen's second sheet (`tips-new.png`, `tips-classic.png`, `tips-oled.png`, `tips-light.png`) draws a name, a detail, keys, a long detail, a tint and a tooltip flipped above and held in from the edge.
@@ -344,6 +360,8 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Fade` | An opacity: bubbles, tooltips | 120 ms in, 100 ms out |
 | `Unfold` | A card or section opening and closing | 170 ms open, 130 ms shut |
 | `Press` | A button's face going back after a click | 220 ms, in at once |
+| `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
+| `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second (fewer on a slow computer, in the same time), then a still ring; still from the start with motion reduced or off |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -361,8 +379,10 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
+- A step of an animation is cheap, for a slow computer's sake. What nobody can see follows nothing: a hidden `Tip` or `Peek` doesn't read its `absolute-position`, and neither should a `changed` handler. `rust/app/tests/smooth_motion.rs` counts what a step works out.
+- An animation starts with the first picture that shows it, not with the click, whose work would use up its first steps. Wait for its end with `Gone`, not with a `Timer`.
 - Springs are animated on a built-in element number (a border width), not on a property of the component and not on an x, since the interpreter the app runs the kit through only preserves the speed for built-in non-geometry properties.
 - `transform-scale` (the bubble's pop) is drawn by the femtovg renderer and ignored by the software one, which the tests and renders use.
 - Put a motion that is not a child of a layout inside a Rectangle, since an empty element in a layout takes a cell.

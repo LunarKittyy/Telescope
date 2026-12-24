@@ -21,7 +21,7 @@ export struct SourceZoom {
     tip: string,
 }
 
-// A control only this camera has: a switch, a menu, a slider or a value to read. Where each one is comes apart from it.
+// A control only this camera has: a switch, a menu or a slider. Where each one is comes apart from it.
 export struct OwnControl {
     name: string,
     label: string,
@@ -43,6 +43,10 @@ export component CameraCard inherits Card {
     in property <int> lens-columns: 1;
     // Why a segment can't be picked: the tooltip body of its option, shown when it's hovered
     in property <[string]> exposure-tips;
+    in property <string> exposure-off-tip;
+    in property <string> ae-off-tip;
+    in property <string> wb-off-tip;
+    in property <string> focus-off-tip;
     in property <[string]> wb-tips;
     in property <[string]> focus-tips;
     // What the phone has of the controls below: one with another app than ours lacks some
@@ -212,17 +216,17 @@ export component CameraCard inherits Card {
                         key := TextField {
                             horizontal-stretch: 1;
                             label: @tr("Key");
-                            placeholder: @tr("The camera's key");
                             tip: @tr("Key");
                             tip-detail: @tr("Enter the key from the camera's own settings.");
                             enabled: active;
-                            accepted => { root.key-entered(self.text); }
+                            accepted => { root.key-entered(self.text); self.text = ""; }
                         }
                         Button {
                             horizontal-stretch: 0;
                             text: @tr("Connect");
+                            tip: @tr("Telescope saves the key and only sends it to this camera.");
                             enabled: active && key.text != "";
-                            clicked => { root.key-entered(key.text); }
+                            clicked => { root.key-entered(key.text); key.text = ""; }
                         }
                     }
                     if key-refused: Text {
@@ -336,7 +340,7 @@ export component CameraCard inherits Card {
             if has-iso: RailRow {
                 icon: Icons.grain;
                 label: "ISO";
-                tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-off-tip;
                 hue: root.hue;
                 enabled: active && iso-enabled;
                 Dial {
@@ -353,7 +357,7 @@ export component CameraCard inherits Card {
                     label-from: iso-label-from;
                     free: true;
                     tip: "ISO";
-                    tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                    tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-off-tip;
                     moved(i) => { iso-picked(i); }
                     moved-between(i, off) => { iso-fine(i, off); }
                     typed(text) => { iso-typed(text); }
@@ -362,7 +366,7 @@ export component CameraCard inherits Card {
             if has-shutter: RailRow {
                 icon: Icons.timer;
                 label: @tr("Shutter");
-                tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-off-tip;
                 hue: root.hue;
                 enabled: active && shutter-enabled;
                 Dial {
@@ -379,7 +383,7 @@ export component CameraCard inherits Card {
                     label-from: shutter-label-from;
                     free: true;
                     tip: @tr("Shutter");
-                    tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
+                    tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-off-tip;
                     moved(i) => { shutter-picked(i); }
                     moved-between(i, off) => { shutter-fine(i, off); }
                     typed(text) => { shutter-typed(text); }
@@ -416,7 +420,7 @@ export component CameraCard inherits Card {
             RailRow {
                 icon: Icons.sun;
                 label: @tr("Brightness");
-                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : @tr("Only used in Auto exposure.");
+                tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : ae-off-tip;
                 hue: root.hue;
                 enabled: active && ae-enabled;
                 changed: ae-comp != 0;
@@ -434,7 +438,7 @@ export component CameraCard inherits Card {
                     has-default: true;
                     default-value: 0;
                     tip: @tr("Brightness");
-                    tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : @tr("Only used in Auto exposure.");
+                    tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than automatic exposure does.") : ae-off-tip;
                     moved(v) => { ae-moved(v); }
                     typed(text) => { ae-typed(text); }
                 }
@@ -480,7 +484,7 @@ export component CameraCard inherits Card {
                     has-default: true;
                     default-value: 5500;
                     tip: @tr("Temperature");
-                    tip-detail: wb-enabled ? @tr("Make colours warmer or cooler.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
+                    tip-detail: wb-enabled ? @tr("Make colours warmer or cooler.") : wb-off-tip;
                     moved(v) => { kelvin-moved(v); }
                 }
             }
@@ -501,7 +505,7 @@ export component CameraCard inherits Card {
                     has-default: true;
                     default-value: 0;
                     tip: @tr("Tint");
-                    tip-detail: wb-enabled ? @tr("Shift colours towards green or magenta.") : wb-tips[1] != "" ? wb-tips[1] : @tr("Set White balance to Manual to use this");
+                    tip-detail: wb-enabled ? @tr("Shift colours towards green or magenta.") : wb-off-tip;
                     moved(v) => { tint-moved(v); }
                 }
             }
@@ -554,7 +558,7 @@ export component CameraCard inherits Card {
                     readout: focus-text;
                     typing: focus-text;
                     tip: @tr("Distance");
-                    tip-detail: focus-enabled ? @tr("How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer.") : focus-tips[2] != "" ? focus-tips[2] : @tr("Set Focus to Manual to use this");
+                    tip-detail: focus-enabled ? @tr("How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer.") : focus-off-tip;
                     moved(v) => { focus-moved(v); }
                     typed(text) => { focus-typed(text); }
                 }
@@ -716,16 +720,18 @@ export component CameraCard inherits Card {
             open: own-rows.length > 0 || refused-text != "";
             lead: above-own ? Theme.gap : 0px;
             SectionHeading { text: @tr("More on this camera"); }
-            for row[i] in own-rows: RailRow {
+            for row[i] in own-rows: line := RailRow {
                 icon: Icons.sliders;
                 has-icon: i == 0;
                 label: row.label;
                 hue: root.hue;
                 enabled: active && row.enabled;
+                property <string> own-tip: row.enabled ? @tr("Presets don't save or change this setting.") : @tr("The camera can't use this right now.");
                 VerticalLayout {
                     if row.kind == "switch": ToggleTile {
                         text: row.label;
                         tip: row.label;
+                        tip-detail: line.own-tip;
                         hue: root.hue;
                         enabled: active && row.enabled;
                         checked: own-places[i] == 1;
@@ -734,6 +740,7 @@ export component CameraCard inherits Card {
                     if row.kind == "menu": ChoiceField {
                         caption: row.label;
                         tip: row.label;
+                        tip-detail: line.own-tip;
                         items: row.options;
                         current: own-places[i];
                         follows: true;
@@ -752,6 +759,7 @@ export component CameraCard inherits Card {
                     if row.kind == "slider": Slider {
                         label: row.label;
                         tip: row.label;
+                        tip-detail: line.own-tip;
                         hue: root.hue;
                         enabled: active && row.enabled;
                         minimum: 0;
@@ -760,27 +768,6 @@ export component CameraCard inherits Card {
                         value: own-places[i];
                         readout: own-texts[i];
                         moved(place) => { own-moved(row.name, place); }
-                    }
-                    if row.kind == "text": HorizontalLayout {
-                        height: Theme.row;
-                        spacing: Theme.gap;
-                        Text {
-                            text: row.label;
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.ink2;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: own-texts[i];
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.ink;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
                     }
                 }
             }
