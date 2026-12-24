@@ -566,6 +566,8 @@ const HEADER: &str = r#"
         y: 60px;
         width: root.width;
         height: self.preferred-height;
+        // Between the bars, with some of the cards still in sight
+        cap: max(120px, root.height - 100px - 120px);
         banners: root.banners;
         action(key, i) => { root.banner-action(key, i); }
         dismissed(key) => { root.banner-dismissed(key); }
