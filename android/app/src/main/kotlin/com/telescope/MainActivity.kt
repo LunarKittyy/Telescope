@@ -25,7 +25,6 @@ import android.view.View
 import android.widget.ImageView
 import android.view.WindowManager
 import android.widget.*
-import androidx.cardview.widget.CardView
 import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.button.MaterialButton
 import androidx.core.app.ActivityCompat
@@ -35,27 +34,21 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : LookActivity() {
 
-    private lateinit var btnToggle: MaterialButton
+    private lateinit var btnToggle: LateView
     private lateinit var checkLocalOnly: CompoundButton
     private lateinit var checkWaitForComputer: CompoundButton
     private lateinit var tvStatus: TextView
     private lateinit var tvPairingLine: TextView
-    private lateinit var btnPairFirst: LookButton
-    private lateinit var rowPairedButtons: View
+    private lateinit var btnPairFirst: LateView
+    private lateinit var rowPairedButtons: LateView
     private lateinit var btnPreview: com.google.android.material.button.MaterialButton
     private lateinit var btnBlackScreen: MaterialButton
     private lateinit var blackScreen: BlackScreen
-    private lateinit var cardPermissions: CardView
-    private lateinit var layoutPermissionsContainer: LinearLayout
-    private lateinit var cardUpdate: View
-    private lateinit var cardProblem: View
-    private lateinit var cardOldComputer: View
-    private lateinit var tvOldComputer: TextView
-    private lateinit var cardComputerVersion: View
-    private lateinit var tvComputerVersion: TextView
-    private lateinit var tvUpdateTitle: TextView
-    private lateinit var tvUpdateText: TextView
-    private lateinit var btnUpdate: MaterialButton
+    private lateinit var cardPermissions: LateView
+    private lateinit var cardUpdate: LateView
+    private lateinit var cardProblem: LateView
+    private lateinit var cardOldComputer: LateView
+    private lateinit var cardComputerVersion: LateView
     // An update waiting for "Allow from this source" to be switched on in Settings.
     private var pendingUpdate: UpdateManifest? = null
 
@@ -146,21 +139,20 @@ class MainActivity : LookActivity() {
         // The screen stays on while the app is open (the Wi-Fi locks only work with it on); the power button still turns it off
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        btnToggle         = findViewById<MaterialButton>(R.id.btnToggle)
+        btnToggle         = LateView(findViewById(R.id.stubToggle)) { it.setOnClickListener { onToggleClicked() } }
         tvStatus          = findViewById(R.id.tvStatus)
         blackScreen = BlackScreen(this) { tvStatus.text }
         checkLocalOnly             = findViewById(R.id.checkLocalOnly)
         checkWaitForComputer       = findViewById(R.id.checkWaitForComputer)
         tvPairingLine              = findViewById(R.id.tvPairingLine)
-        btnPairFirst               = findViewById(R.id.btnPairFirst)
-        rowPairedButtons           = findViewById(R.id.rowPairedButtons)
-        btnPairFirst.setOnClickListener { connect() }
-        findViewById<View>(R.id.btnPairNew).setOnClickListener { launchScan() }
-        findViewById<View>(R.id.btnManage).setOnClickListener { manageLauncher.launch(Intent(this, ManageActivity::class.java)) }
+        btnPairFirst               = LateView(findViewById(R.id.stubPairFirst)) { it.setOnClickListener { connect() } }
+        rowPairedButtons           = LateView(findViewById(R.id.stubPairedButtons)) { row ->
+            row.findViewById<View>(R.id.btnPairNew).setOnClickListener { launchScan() }
+            row.findViewById<View>(R.id.btnManage).setOnClickListener { manageLauncher.launch(Intent(this, ManageActivity::class.java)) }
+        }
         btnPreview                 = findViewById(R.id.btnPreview)
         btnBlackScreen             = findViewById(R.id.btnBlackScreen)
-        cardPermissions            = findViewById(R.id.cardPermissions)
-        layoutPermissionsContainer = findViewById(R.id.layoutPermissionsContainer)
+        cardPermissions            = LateView(findViewById(R.id.stubPermissions))
 
         checkLocalOnly.isChecked = StreamPrefs.localOnly(this)
         checkLocalOnly.setOnCheckedChangeListener { _, checked ->
@@ -184,24 +176,16 @@ class MainActivity : LookActivity() {
 
         checkWaitForComputer.setOnCheckedChangeListener(waitListener)
 
-        btnToggle.setOnClickListener { onToggleClicked() }
         btnPreview.setOnClickListener { startActivity(Intent(this, PreviewActivity::class.java)) }
         fitHeader()
         findViewById<View>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnBlackScreen.setOnClickListener { blackScreen.enter() }
         // Icon only, so a long press says what it does
         androidx.appcompat.widget.TooltipCompat.setTooltipText(btnBlackScreen, getString(R.string.black_screen_description))
-        cardUpdate    = findViewById(R.id.cardUpdate)
-        cardProblem   = findViewById(R.id.cardProblem)
-        cardOldComputer = findViewById(R.id.cardOldComputer)
-        tvOldComputer = findViewById(R.id.tvOldComputer)
-        cardComputerVersion = findViewById(R.id.cardComputerVersion)
-        tvComputerVersion = findViewById(R.id.tvComputerVersion)
-        tvUpdateTitle = findViewById<CardHeader>(R.id.headerUpdate).title
-        tvUpdateText  = findViewById(R.id.tvUpdateText)
-        btnUpdate     = findViewById(R.id.btnUpdate)
-        btnUpdate.setOnClickListener { startUpdate() }
-        checkPermissions()
+        cardUpdate = LateView(findViewById(R.id.stubUpdate)) { it.findViewById<View>(R.id.btnUpdate).setOnClickListener { startUpdate() } }
+        cardProblem = LateView(findViewById(R.id.stubProblem))
+        cardOldComputer = computerNotice(R.id.stubOldComputer, R.string.old_computer_title)
+        cardComputerVersion = computerNotice(R.id.stubComputerVersion, R.string.computer_version_title)
         if (savedInstanceState?.getBoolean(KEY_BLACK) == true) blackScreen.enter()
     }
 
@@ -210,21 +194,25 @@ class MainActivity : LookActivity() {
         outState.putBoolean(KEY_BLACK, blackScreen.black)
     }
 
+    private fun computerNotice(stub: Int, title: Int) = LateView(findViewById(stub)) {
+        val header = it.findViewById<CardHeader>(R.id.noticeHeader)
+        header.icon.setImageResource(R.drawable.ic_wifi)
+        header.title.setText(title)
+    }
+
     // What keeps a computer from reaching the phone or finding it again
     private fun renderProblem() {
         val busy = SessionEndpoint.portBusy
-        cardProblem.visibility = if (busy || SessionEndpoint.storageFull) View.VISIBLE else View.GONE
-        findViewById<CardHeader>(R.id.headerProblem).title.show(getString(if (busy) R.string.port_busy_title else R.string.storage_full_title))
-        findViewById<TextView>(R.id.tvProblem).show(getString(if (busy) R.string.port_busy_text else R.string.storage_full_text))
+        val card = cardProblem.show<View>(busy || SessionEndpoint.storageFull) ?: return
+        card.findViewById<CardHeader>(R.id.noticeHeader).title.show(getString(if (busy) R.string.port_busy_title else R.string.storage_full_title))
+        card.findViewById<TextView>(R.id.noticeText).show(getString(if (busy) R.string.port_busy_text else R.string.storage_full_text))
     }
 
     // An older Telescope on a computer keeps asking for this phone: say so, with its name when it's known
     private fun renderOldComputer() {
         val name = SessionEndpoint.oldComputer.current()
-        cardOldComputer.visibility = if (name == null) View.GONE else View.VISIBLE
-        if (name != null) {
-            tvOldComputer.show(if (name.isBlank()) getString(R.string.old_computer_text_unnamed) else getString(R.string.old_computer_text, name))
-        }
+        cardOldComputer.show<View>(name != null)?.findViewById<TextView>(R.id.noticeText)
+            ?.show(if (name.isNullOrBlank()) getString(R.string.old_computer_text_unnamed) else getString(R.string.old_computer_text, name))
     }
 
     override fun onResume() {
@@ -590,8 +578,7 @@ class MainActivity : LookActivity() {
                 null -> null
             }
         }
-        cardComputerVersion.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-        tvComputerVersion.show(lines.joinToString("\n"))
+        cardComputerVersion.show<View>(lines.isNotEmpty())?.findViewById<TextView>(R.id.noticeText)?.show(lines.joinToString("\n"))
     }
     private val updateListener: () -> Unit = { runOnUiThread { renderUpdate() } }
 
@@ -599,51 +586,15 @@ class MainActivity : LookActivity() {
 
     private fun renderUpdate() {
         val state = Updater.state
-        val streaming = streamBusyNow() || starting
-        val manifest = when (state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Downloading -> state.manifest
-            is Updater.State.Installing -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        }
-        if (manifest == null) {
-            cardUpdate.visibility = View.GONE
-            return
-        }
-        cardUpdate.visibility = View.VISIBLE
-        val version = "Telescope ${UpdateLogic.displayVersion(manifest)}"
-        tvUpdateTitle.setText(if (state is Updater.State.Failed) R.string.update_failed_title else R.string.update_available)
-        when (state) {
-            is Updater.State.Downloading -> {
-                tvUpdateText.text = getString(R.string.update_downloading, version, state.percent)
-                btnUpdate.setText(R.string.updating)
-                btnUpdate.isEnabled = false
-            }
-            is Updater.State.Installing -> {
-                tvUpdateText.text = getString(R.string.update_installing, version)
-                btnUpdate.setText(R.string.updating)
-                btnUpdate.isEnabled = false
-            }
-            is Updater.State.Failed -> {
-                tvUpdateText.text = state.message
-                btnUpdate.setText(R.string.try_again)
-                btnUpdate.isEnabled = !streaming
-            }
-            else -> {
-                tvUpdateText.text = if (streaming) getString(R.string.update_stop_streaming_first, version) else version
-                btnUpdate.setText(R.string.update)
-                btnUpdate.isEnabled = !streaming
-            }
-        }
+        val manifest = state.manifest
+        val card = cardUpdate.show<View>(manifest != null)
+        if (manifest == null || card == null) return
+        card.findViewById<CardHeader>(R.id.headerUpdate).title.show(getString(if (state is Updater.State.Failed) R.string.update_failed_title else R.string.update_available))
+        showUpdate(state, manifest, streamBusyNow() || starting, card.findViewById(R.id.tvUpdateText), card.findViewById(R.id.btnUpdate)) { it }
     }
 
     private fun startUpdate() {
-        val manifest = when (val state = Updater.state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        } ?: return
+        val manifest = Updater.state.installable ?: return
         if (streamBusyNow() || starting) return
         installUpdate(manifest) { pendingUpdate = it }
     }
@@ -652,8 +603,8 @@ class MainActivity : LookActivity() {
     private fun renderPairing() {
         val count = PairedComputers.list(this).computers.size
         findViewById<CardHeader>(R.id.headerPairing).title.setText(if (count == 0) R.string.connect_title else R.string.pairing_title)
-        btnPairFirst.visibility = if (count == 0) View.VISIBLE else View.GONE
-        rowPairedButtons.visibility = if (count == 0) View.GONE else View.VISIBLE
+        btnPairFirst.show<View>(count == 0)
+        rowPairedButtons.show<View>(count != 0)
         tvPairingLine.text = if (count == 0) getString(R.string.connect_intro) else resources.getQuantityString(R.plurals.computers_paired, count, count)
     }
 
@@ -703,15 +654,11 @@ class MainActivity : LookActivity() {
     private fun checkPermissions() {
         val steps = setupSteps()
         val current = SetupSteps.current(steps.map { it.done })
-        layoutPermissionsContainer.removeAllViews()
         val refused = steps.any { !it.done && it.permission != null && askedBefore(it.permission) }
-        if (current < 0 || (!refused && PairedComputers.list(this).computers.isEmpty())) {
-            cardPermissions.visibility = View.GONE
-        } else {
-            cardPermissions.visibility = View.VISIBLE
-            steps.forEachIndexed { i, step ->
-                layoutPermissionsContainer.addView(buildStepRow(step, primary = i == current, last = i == steps.lastIndex))
-            }
+        val needed = current >= 0 && (refused || PairedComputers.list(this).computers.isNotEmpty())
+        cardPermissions.show<View>(needed)?.findViewById<LinearLayout>(R.id.layoutPermissionsContainer)?.let { rows ->
+            rows.removeAllViews()
+            steps.forEachIndexed { i, step -> rows.addView(buildStepRow(step, primary = i == current, last = i == steps.lastIndex)) }
         }
 
         updateStatusText()
@@ -880,15 +827,13 @@ class MainActivity : LookActivity() {
         bindToService()
     }
 
-    // Setting a text draws the screen again even when it says the same, and most of these are set every second
-    private fun TextView.show(said: String) { if (text.toString() != said) text = said }
-
     private fun updateStatusText() {
         val streaming = service?.isStreaming == true
         val busy = isBusy()
-        btnToggle.visibility = if (streaming || busy) View.VISIBLE else View.GONE
-        btnToggle.isEnabled = streaming || (busy && service != null)
-        btnToggle.show(getString(if (busy) R.string.cancel else R.string.stop_streaming))
+        btnToggle.show<LookButton>(streaming || busy)?.apply {
+            isEnabled = streaming || (busy && service != null)
+            show(getString(if (busy) R.string.cancel else R.string.stop_streaming))
+        }
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true
@@ -913,7 +858,7 @@ class MainActivity : LookActivity() {
             showStatusDetail(next, R.attr.tsInk2)
         }
         blackScreen.showStatus()
-        if (::cardUpdate.isInitialized && cardUpdate.visibility == View.VISIBLE) renderUpdate()
+        if (::cardUpdate.isInitialized && cardUpdate.shown) renderUpdate()
     }
 
     // "To newmoon over USB" and "At 1080p 30 fps", each its own tag; the size and rate only with the camera on

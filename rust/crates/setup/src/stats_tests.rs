@@ -827,8 +827,8 @@ fn plugins_are_listed_by_their_display_names_with_their_own_icons() {
     snap.sources[0].plugins = vec![timing.clone()];
     snap.app.hooks = vec![NamedTiming { name: "mcp".into(), ..timing }];
     let looks = vec![
-        PluginLook { name: "qr_reader".into(), title: "QR reader".into(), icon: "qr".into() },
-        PluginLook { name: "mcp".into(), title: "MCP".into(), icon: "plug".into() },
+        PluginLook { name: "qr_reader".into(), title: "QR reader".into(), icon: "qr".into(), ..Default::default() },
+        PluginLook { name: "mcp".into(), title: "MCP".into(), icon: "plug".into(), ..Default::default() },
     ];
     let all = rows(&snap, &snap.sources[0], View::Nerd, &Context { looks, ..Context::default() });
     let step = all.iter().find(|r| r.pin == "stats.step_qr_reader").expect("the frame step line");

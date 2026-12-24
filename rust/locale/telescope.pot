@@ -133,6 +133,9 @@ msgid ""
 "Open the log?"
 msgstr ""
 
+msgid "A preset of how everything is set now."
+msgstr ""
+
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
@@ -265,6 +268,9 @@ msgctxt "plugins"
 msgid "All"
 msgstr ""
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr ""
 
@@ -321,6 +327,9 @@ msgid "Also switch it on at every startup"
 msgstr ""
 
 msgid "Also works while another app is in front"
+msgstr ""
+
+msgid "Alt with an arrow key moves a row"
 msgstr ""
 
 msgid "Always fix lens distortion."
@@ -413,6 +422,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another preset has this name"
 msgstr ""
 
 msgid "Another program"
@@ -734,9 +746,6 @@ msgstr ""
 msgid "Bring forward"
 msgstr ""
 
-msgid "Bring this layout"
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr ""
@@ -958,6 +967,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
+msgstr ""
+
+msgid "Changed"
 msgstr ""
 
 msgid "Channel"
@@ -1721,6 +1733,9 @@ msgstr ""
 msgid "Delete to reset"
 msgstr ""
 
+msgid "Deleted"
+msgstr ""
+
 msgid "Denoise"
 msgstr ""
 
@@ -1971,6 +1986,9 @@ msgstr ""
 msgid "Edit picture"
 msgstr ""
 
+msgid "Edit presets"
+msgstr ""
+
 msgid "Edit source"
 msgstr ""
 
@@ -2013,6 +2031,9 @@ msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
+msgstr ""
+
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
 msgstr ""
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
@@ -2447,6 +2468,9 @@ msgid "Give every card in the main window a different colour."
 msgstr ""
 
 msgid "Give the box the stream's original shape again, without cropping or stretching."
+msgstr ""
+
+msgid "Gives the preset its settings from before the update."
 msgstr ""
 
 msgid "Glide"
@@ -2989,6 +3013,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr ""
 
@@ -3085,9 +3112,6 @@ msgstr ""
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr ""
 
-msgid "Leave the layout"
-msgstr ""
-
 msgid "Leave this camera empty. The source stays in your sources."
 msgstr ""
 
@@ -3098,6 +3122,9 @@ msgid "Left and right arrows move it a step."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
+msgid "Left as it is"
 msgstr ""
 
 msgid "Left rail"
@@ -3479,6 +3506,9 @@ msgid "Make the writing on the sheet stand out."
 msgstr ""
 
 msgid "Make the writing stand out"
+msgstr ""
+
+msgid "Makes a second preset with the same settings."
 msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
@@ -3885,6 +3915,9 @@ msgstr ""
 msgid "No wait"
 msgstr ""
 
+msgid "No zones"
+msgstr ""
+
 msgid "Noise reduction"
 msgstr ""
 
@@ -3999,6 +4032,9 @@ msgid "Nothing"
 msgstr ""
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
+msgid "Nothing has changed since it was saved."
 msgstr ""
 
 #, python-brace-format
@@ -4157,9 +4193,6 @@ msgstr ""
 msgid "One picture"
 msgstr ""
 
-msgid "One picture layout"
-msgstr ""
-
 msgid "One-push automatic"
 msgstr ""
 
@@ -4301,6 +4334,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr ""
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -5133,9 +5169,6 @@ msgstr ""
 msgid "Rename layout"
 msgstr ""
 
-msgid "Rename preset"
-msgstr ""
-
 msgid "Rename this layout."
 msgstr ""
 
@@ -5344,7 +5377,10 @@ msgstr ""
 msgid "Save as"
 msgstr ""
 
-msgid "Save current as…"
+msgid "Save as new"
+msgstr ""
+
+msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr ""
 
 msgid "Save in"
@@ -6122,6 +6158,9 @@ msgstr ""
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr ""
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr ""
 
@@ -6718,6 +6757,12 @@ msgstr ""
 msgid "Switch while held, back on release"
 msgstr ""
 
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
+
 msgid "Switched to Heavy"
 msgstr ""
 
@@ -6759,9 +6804,6 @@ msgid "Take a burst of photos when something moves in the zones you draw, for wi
 msgstr ""
 
 msgid "Take a photo on the phone with the settings below."
-msgstr ""
-
-msgid "Take an MJPEG stream and enter its address."
 msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
@@ -6895,6 +6937,13 @@ msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr ""
 
 msgid "Telescope can't open that file."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
 msgstr ""
 
 msgid "Telescope can't read that file as an image"
@@ -7168,11 +7217,21 @@ msgstr ""
 msgid "Text size"
 msgstr ""
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7182,6 +7241,13 @@ msgid "That source isn't available anymore."
 msgstr ""
 
 msgid "That spot has hardly any colour. Click the screen itself."
+msgstr ""
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
 msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
@@ -7333,9 +7399,6 @@ msgid "The camera is producing fewer frames than requested. Dim light lowers the
 msgstr ""
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
-msgstr ""
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
 msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
@@ -7719,9 +7782,6 @@ msgid "The picture can wobble for a moment during the switch."
 msgstr ""
 
 msgid "The picture changed. Take the empty room again."
-msgstr ""
-
-msgid "The picture from that address is broken or isn't a JPEG."
 msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
@@ -8444,6 +8504,9 @@ msgstr ""
 msgid "Two streams required"
 msgstr ""
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr ""
 
@@ -8500,6 +8563,12 @@ msgid "Undid what the AI changed, except {n} that couldn't be restored"
 msgstr ""
 
 msgid "Undo"
+msgstr ""
+
+msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -8573,6 +8642,10 @@ msgid "Update this app"
 msgstr ""
 
 msgid "Update this unzipped folder in place instead of installing Telescope for your user."
+msgstr ""
+
+#, python-brace-format
+msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
@@ -9214,6 +9287,9 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+msgid "You can undo it until you close this window."
+msgstr ""
+
 msgid "You have the latest version."
 msgstr ""
 
@@ -9372,6 +9448,9 @@ msgctxt "search"
 msgid "audio sound voice input volume"
 msgstr ""
 
+msgid "auto exposure"
+msgstr ""
+
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
 msgstr ""
@@ -9427,6 +9506,9 @@ msgid "capped at {n}"
 msgstr ""
 
 msgid "centred"
+msgstr ""
+
+msgid "changed"
 msgstr ""
 
 msgid "close to throttling"
@@ -9642,6 +9724,9 @@ msgstr ""
 msgid "magenta"
 msgstr ""
 
+msgid "manual focus"
+msgstr ""
+
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
 msgstr ""
@@ -9667,6 +9752,9 @@ msgstr ""
 
 msgctxt "search"
 msgid "mirror upside down"
+msgstr ""
+
+msgid "mirrored"
 msgstr ""
 
 msgid "modprobe -r failed"
@@ -9963,6 +10051,9 @@ msgstr ""
 
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
+msgstr ""
+
+msgid "upside down"
 msgstr ""
 
 msgctxt "search"
@@ -10313,6 +10404,12 @@ msgstr ""
 #, python-brace-format
 msgid "{n} s ago"
 msgstr ""
+
+#, python-brace-format
+msgid "{n} zone"
+msgid_plural "{n} zones"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} °C"

@@ -1084,6 +1084,10 @@ impl Plugin for PhotosPlugin {
         }
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        [(&MODES[..], "mode"), (&FORMATS[..], "format")].iter().filter_map(|(names, key)| names.iter().find(|(k, _)| saved[*key] == *k)).map(|(_, name)| tr(name)).collect::<Vec<_>>().join(", ")
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = self.choices.clone();
         // written only when something other than the photos is asked for, so settings that never used it read as they always did
