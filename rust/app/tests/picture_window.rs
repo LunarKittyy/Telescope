@@ -481,9 +481,17 @@ fn small_pictures(r: &Rig) -> ((u32, u32), (f64, f64)) {
 fn the_list_has_a_small_picture_of_each_layout_at_the_screens_own_pixels() {
     let r = opened("pic-thumbs", joined(), true);
     r.w.ui.show().unwrap();
+    // The window is at that scale before the editor is there the first time
+    let draw = |scale| telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, scale).expect("a picture");
+    draw(1.5);
     call(&r, "picture-edit", &[]);
-    for scale in [1.0, 1.5] {
-        telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, scale).expect("a picture");
+    draw(1.5);
+    r.until("their size is told", |r| {
+        r.skip(20);
+        small_pictures(r).1.1 == 51.0
+    });
+    for scale in [1.0_f32, 1.5] {
+        draw(scale);
         r.pump();
         let ((w, h), one) = small_pictures(&r);
         assert_eq!((f64::from(w), f64::from(h)), (one.0, one.1 * 2.0), "one under another");

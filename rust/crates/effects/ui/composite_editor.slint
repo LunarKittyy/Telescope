@@ -440,6 +440,8 @@ component LayoutLine inherits HeldRow {
     in property <image> thumbs;
     in property <int> thumb-w;
     in property <int> thumb-h;
+    in property <int> room-w;
+    in property <int> room-h;
     property <string> action: "composite.layout=" + layout.name;
     property <[string]> caps: Shortcuts.key-chips(action, Shortcuts.version);
     label: layout.on-now ? layout.name + ", " + @tr("On now") : layout.name;
@@ -452,11 +454,12 @@ component LayoutLine inherits HeldRow {
         thumb := Rectangle {
             width: Theme.u(30);
             Image {
-                // Pixel for pixel, or its edges would be soft
+                // Pixel for pixel, or its edges would be soft. As big as its room for the moment it's still drawn for another scale
+                property <float> grown: root.thumb-w > 0 && root.thumb-h > 0 ? min(root.room-w / root.thumb-w, root.room-h / root.thumb-h) : 1;
                 x: round((parent.absolute-position.x + (parent.width - self.width) / 2) / 1phx) * 1phx - parent.absolute-position.x;
                 y: round((parent.absolute-position.y + (parent.height - self.height) / 2) / 1phx) * 1phx - parent.absolute-position.y;
-                width: root.thumb-w * 1phx;
-                height: root.thumb-h * 1phx;
+                width: round(root.thumb-w * self.grown) * 1phx;
+                height: round(root.thumb-h * self.grown) * 1phx;
                 source: root.thumbs;
                 source-clip-y: root.layout.thumb-y;
                 source-clip-width: root.thumb-w;
@@ -592,11 +595,11 @@ export component CompositeEditor inherits Rectangle {
     in property <image> thumbs;
     in property <int> thumb-w;
     in property <int> thumb-h;
-    // The plugin is there to make them, and has to know how many pixels there are for one
-    in property <bool> thumbs-wanted;
+    // The plugin has to know how many pixels there are for one. That's said once it's all there, and again for a window on another screen
     property <int> thumb-room-w: round(Theme.u(30) / 1phx);
     property <int> thumb-room-h: round(Theme.u(17) / 1phx);
-    changed thumbs-wanted => { root.thumb-room(root.thumb-room-w, root.thumb-room-h); }
+    property <bool> room-told;
+    Timer { interval: 1ms; running: !root.room-told; triggered => { root.room-told = true; root.thumb-room(root.thumb-room-w, root.thumb-room-h); } }
     changed thumb-room-h => { root.thumb-room(root.thumb-room-w, root.thumb-room-h); }
     in property <bool> saved;
     in property <bool> changed;
@@ -966,6 +969,8 @@ export component CompositeEditor inherits Rectangle {
                             thumbs: root.thumbs;
                             thumb-w: root.thumb-w;
                             thumb-h: root.thumb-h;
+                            room-w: root.thumb-room-w;
+                            room-h: root.thumb-room-h;
                             tip: row.name;
                             tip-detail: row.changed ? @tr("Changed since it was saved. Click it to undo those changes.") : row.picked ? "" : root.pick-shows ? @tr("People see it as soon as you click it.") : @tr("Open it here. People see it once you show it.");
                             to: layout-list.slot-y(i) + (i >= layout-list.gone-at ? layout-list.pitch : 0px);

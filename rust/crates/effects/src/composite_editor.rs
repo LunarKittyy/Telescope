@@ -855,7 +855,6 @@ impl CompositePlugin {
             let lost_at = lost.and_then(|l| l.from.or_else(|| names.iter().position(|n| n == lost_name).map(|at| at + 1))).unwrap_or(names.len());
             all.insert("thumb-w".into(), json!(thumb_w));
             all.insert("thumb-h".into(), json!(thumb_h));
-            all.insert("thumbs-wanted".into(), json!(true));
             all.insert("lost-shown".into(), json!(lost.is_some()));
             all.insert("lost-deleted".into(), json!(deleted));
             all.insert("lost-name".into(), json!(lost_name));
