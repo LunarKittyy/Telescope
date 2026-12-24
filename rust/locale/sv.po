@@ -2035,6 +2035,9 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Ange kamerans adress, till exempel rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Ange iPhonens IP-adress, till exempel 192.168.1.20."
 
@@ -6921,6 +6924,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kan inte läsa den här sändarens bild. Prova en annan sändare eller kontrollera sändarens utmatningsinställningar."
 
@@ -7371,6 +7377,9 @@ msgstr "Kameran slogs inte på igen"
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kameran slogs inte på igen. En annan app kanske använder den."
 
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
+
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
 
@@ -7402,6 +7411,10 @@ msgid "The camera's certificate isn't trusted. Use an http:// address if it has 
 msgstr ""
 
 msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8107,6 +8120,9 @@ msgid "This camera can't take that kind of photo."
 msgstr "Den här kameran kan inte ta den typen av foto."
 
 msgid "This camera doesn't have this control"
+msgstr ""
+
+msgid "This camera needs a newer version of Telescope."
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."

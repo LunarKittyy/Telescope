@@ -137,7 +137,7 @@ pub fn open(client: &Client, url: &Url, wanted: (u32, u32)) -> Result<Opened, Ht
         Kind::Video(_) if answer.is_file => Err(client.failed(HttpError::Recording)),
         Kind::Video(container) => {
             answer.body.by = None;
-            Ok(Opened::Video(ByteStream { video: Box::new(Direct { body: answer.body, piece: Some(Piece { container, round: 0 }) }), sound: None, pace: None, stop }))
+            Ok(Opened::Video(ByteStream { video: Box::new(Direct { body: answer.body, piece: Some(Piece { container, round: 0 }), _client: client.clone() }), sound: None, pace: None, stop }))
         }
         Kind::Unread("H.265") => Err(client.failed(HttpError::Codec("H.265".into()))),
         Kind::Unread(what) => Err(client.failed(HttpError::Unread(what))),
@@ -150,6 +150,8 @@ pub fn open(client: &Client, url: &Url, wanted: (u32, u32)) -> Result<Opened, Ht
 struct Direct {
     body: Body,
     piece: Option<Piece>,
+    /// Keeps a camera's controls connected while its video is read.
+    _client: Client,
 }
 
 impl Read for Direct {

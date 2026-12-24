@@ -1,6 +1,7 @@
 //! What people type for a network stream, checked before it goes anywhere near FFmpeg.
 
 use telescope_core::media::NetworkStream;
+use url::Url;
 
 const MAX_URL: usize = 2048;
 const RTSP_PORT: u16 = 554;
@@ -62,17 +63,17 @@ pub fn with_scheme(text: &str) -> String {
     if bare { format!("http://{text}") } else { text.into() }
 }
 
-/// The "http://host:port" of an address that may be a camera with Telescope's camera API: one with no path, or with the API's own.
-pub fn api_origin(url: &str) -> Option<&str> {
-    let start = url.find("://")? + 3;
-    let end = url[start..].find(['/', '?']).map_or(url.len(), |at| start + at);
-    let root = matches!(url[end..].trim_end_matches('/'), "" | super::camera_api::PATH);
-    // The API has a key and no user name
-    (root && !url[start..end].contains('@')).then_some(&url[..end])
+/// Where a camera with the camera API may be: an http(s) address with no path, or with the API's own. The API has a key and no user name.
+pub fn api_origin(url: &str) -> Option<Url> {
+    let mut url = Url::parse(url).ok().filter(|url| matches!(url.scheme(), "http" | "https"))?;
+    let root = matches!(url.path().trim_end_matches('/'), "" | super::camera_api::PATH) && url.query().is_none();
+    let login = !url.username().is_empty() || url.password().is_some();
+    url.set_path("/");
+    (root && !login).then_some(url)
 }
 
 /// (host, port) of `host`, `host:port`, `[v6]` or `[v6]:port`, the default port when left out.
-pub(super) fn host_and_port(text: &str, default_port: u16) -> Result<(&str, u16), String> {
+fn host_and_port(text: &str, default_port: u16) -> Result<(&str, u16), String> {
     let (host, port) = if let Some(inner) = text.strip_prefix('[') {
         let (host, after) = inner.split_once(']').ok_or("the address has an unclosed [")?;
         if host.is_empty() || !host.bytes().all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.') || !host.contains(':') {
